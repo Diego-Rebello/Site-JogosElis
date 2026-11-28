@@ -1,6 +1,6 @@
 /*
- * cabecalho.js — a barra de cima com "🏠 Início", o título do jogo e o botão
- * de som. Módulo ES:
+ * cabecalho.js — a barra de cima com "🏠 Início", o título do jogo, o selo
+ * de estrelas conquistadas e o botão de som. Módulo ES:
  *
  *   import { montarCabecalho } from '../../shared/cabecalho.js';
  *   montarCabecalho('Jogo da Forca');
@@ -14,6 +14,7 @@
  * Os jogos em React não usam este arquivo: eles têm o componente Cabecalho,
  * com o mesmo HTML e as mesmas classes.
  */
+import { estrelasDe } from './progresso.js';
 import { alternarMudo, estaMudo, tocar } from './sons.js';
 
 /**
@@ -32,6 +33,12 @@ function caminhoDoInicio() {
   }
   // Fora do padrão (a demo de shared/, por exemplo): sobe um nível.
   return '../index.html';
+}
+
+/** Identifica o slug do jogo atual quando estamos em Games/<slug>/. */
+function slugDoJogo() {
+  const match = location.pathname.match(/\/games\/([^/]+)(?:\/|$)/i);
+  return match ? match[1].toLowerCase() : null;
 }
 
 /** Injeta o cabeçalho no topo do <body>. Chamar mais de uma vez não duplica. */
@@ -70,6 +77,17 @@ export function montarCabecalho(titulo = document.title) {
     if (!agoraMudo) tocar('clique');
   });
 
-  cabecalho.append(inicio, h1, mudo);
+  const slug = slugDoJogo();
+  if (slug) {
+    const estrelas = Math.max(0, Math.min(3, Number(estrelasDe(slug)) || 0));
+    const selo = document.createElement('span');
+    selo.className = 'cabecalho__estrelas';
+    selo.textContent = `${'⭐'.repeat(estrelas)}${'☆'.repeat(3 - estrelas)}`;
+    selo.setAttribute('aria-label', `Seu recorde neste jogo: ${estrelas} de 3 estrelas`);
+    cabecalho.append(inicio, h1, selo, mudo);
+  } else {
+    cabecalho.append(inicio, h1, mudo);
+  }
+
   document.body.insertBefore(cabecalho, document.body.firstChild);
 }

@@ -3,128 +3,885 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Quinze jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
+    <meta name="description" content="Dezesseis jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="pt_BR">
     <meta property="og:title" content="Jogos da Elis">
-    <meta property="og:description" content="Quinze jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
-    <meta name="theme-color" content="#ff69b4">
+    <meta property="og:description" content="Dezesseis jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
+    <meta name="theme-color" content="#c8146a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Elis">
     <title>✨ Bem-vinda aos Jogos da Elis! ✨</title>
+    <link rel="preload" href="shared/fontes/fredoka-one-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="shared/fontes/nunito-var.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icones/icone-192.png">
     <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ctext%20y%3D%220.9em%22%20font-size%3D%2290%22%3E%E2%9C%A8%3C%2Ftext%3E%3C%2Fsvg%3E">
     <link rel="stylesheet" href="shared/base.css">
     <script type="module" src="shared/pwa.js"></script>
     <style>
-        /* Tokens, fontes e reset vêm do shared/base.css.
-           Aqui fica só o que é da página inicial. */
+        /* Tokens, fontes e fundo Aurora vêm do shared/base.css.
+           Aqui fica o portal Bento e os cartuchos ilustrados da home. */
         .container {
-            max-width: 900px;
+            max-width: 1080px;
             margin: 0 auto;
-            text-align: center;
         }
 
-        .topo {
-            padding: 12px 12px 8px;
+        /* --- Barra superior ------------------------------------------------ */
+        .barra-topo {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
         }
 
-        .topo h1 {
-            font-family: var(--fonte-titulo);
-            font-weight: 400;
-            font-size: clamp(2.2rem, 11vw, 3.5rem);
-            color: var(--cor-principal);
-            text-shadow: 3px 3px 0px var(--cor-destaque);
-            margin: 0;
+        .atalho-adultos {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-block-size: var(--toque-confortavel);
+            padding: 8px 16px;
+            border: 2px solid #dfd3ee;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--cor-texto);
+            font-family: var(--fonte-leitura);
+            font-size: 0.98rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 3px 0 #d6c6ea;
+            transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.12s ease;
         }
 
-        .topo p {
-            font-size: clamp(1rem, 4vw, 1.2rem);
-            margin-top: 10px;
+        .atalho-adultos:hover {
+            background: #f8f3fd;
         }
 
-        .games-grid {
+        .atalho-adultos:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #d6c6ea;
+        }
+
+        /* --- Hero Bento (Palco + Passaporte) ------------------------------- */
+        .bento-heroi {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 24px;
-            margin-top: 28px;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 18px;
+            margin-top: 18px;
+            align-items: stretch;
         }
 
-        /* Cada jogo é um .cartao que também é link. */
-        .game-card {
+        .heroi-palco {
+            position: relative;
+            overflow: clip;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 28px;
+            border-radius: 28px;
+            color: #fff;
+            text-align: left;
+            background:
+                radial-gradient(circle at 88% 16%, rgba(251, 191, 36, 0.30) 0%, transparent 38%),
+                radial-gradient(circle at 12% 90%, rgba(244, 114, 182, 0.32) 0%, transparent 42%),
+                linear-gradient(135deg var(--in-oklab), #9d1158 0%, #5b21b6 56%, #be185d 100%);
+            box-shadow:
+                0 6px 0 #4c1d95,
+                0 18px 36px -10px rgba(91, 33, 182, 0.36);
+        }
+
+        .heroi-nivel {
+            display: inline-flex;
+            align-items: center;
+            align-self: flex-start;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1.5px solid rgba(255, 255, 255, 0.32);
+            color: #fff;
+            font-family: var(--fonte-leitura);
+            font-size: 0.92rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .heroi-palco h1 {
+            margin: 10px 0 0;
+            font-family: var(--fonte-corpo);
+            font-weight: 400;
+            font-size: clamp(2.1rem, 5vw, 3.15rem);
+            line-height: 1.1;
+            letter-spacing: -0.01em;
+            color: #fff;
+            text-shadow: 0 3px 0 rgba(45, 31, 61, 0.28);
+        }
+
+        .heroi-palco p {
+            margin: 10px 0 0;
+            max-width: 40ch;
+            font-family: var(--fonte-leitura);
+            font-size: clamp(1rem, 2.2vw, 1.15rem);
+            line-height: 1.45;
+            color: #fce7f3;
+        }
+
+        .heroi-acoes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .btn-heroi-sortear {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-block-size: var(--toque-confortavel);
+            padding: 12px 22px;
+            border: 2px solid #f59e0b;
+            border-radius: 16px;
+            background: #fbbf24;
+            color: #3b1d00;
+            font-family: var(--fonte-corpo);
+            font-size: 1.05rem;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #b45309;
+            transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.12s ease;
+        }
+
+        .btn-heroi-sortear:hover {
+            background: #fcd34d;
+        }
+
+        .btn-heroi-sortear:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #b45309;
+        }
+
+        .btn-heroi-continuar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-block-size: var(--toque-confortavel);
+            padding: 12px 18px;
+            border: 2px solid rgba(255, 255, 255, 0.48);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.16);
+            color: #fff;
+            font-family: var(--fonte-leitura);
+            font-size: 0.98rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background-color 0.15s ease, transform 0.12s ease;
+        }
+
+        .btn-heroi-continuar:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .btn-heroi-continuar[hidden] {
+            display: none;
+        }
+
+        /* Passaporte (coluna direita do Bento) */
+        .heroi-passaporte {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 22px;
+            border-radius: 28px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid rgba(209, 193, 230, 0.75);
+            box-shadow: var(--sombra-cartao);
+            text-align: left;
+        }
+
+        .heroi-passaporte__topo {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .heroi-passaporte h2 {
+            margin: 0;
+            font-size: 1.28rem;
+            color: var(--cor-texto);
+        }
+
+        .passaporte-centro {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .anel-estrelas {
+            --pct-estrelas: 0%;
+            flex: 0 0 auto;
+            inline-size: 98px;
+            block-size: 98px;
+            border-radius: 50%;
+            padding: 9px;
+            background: conic-gradient(#f59e0b var(--pct-estrelas), #efe8f8 0);
+            display: grid;
+            place-items: center;
+            box-shadow: inset 0 2px 6px rgba(45, 31, 61, 0.08);
+        }
+
+        .anel-estrelas__miolo {
+            inline-size: 100%;
+            block-size: 100%;
+            border-radius: 50%;
+            background: #fff;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 16px;
-            padding: 30px 20px;
-            text-decoration: none;
-            color: var(--cor-texto-destaque);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        .game-card:hover {
-            transform: translateY(-10px) scale(1.05);
-        }
-
-        .game-card .icone {
-            font-size: 3.5rem;
-            line-height: 1;
-        }
-
-        .game-card .nome {
-            font-size: 1.35rem;
-        }
-
-        .game-card__progresso {
-            display: grid;
-            gap: 4px;
+            line-height: 1.05;
             font-family: var(--fonte-leitura);
-            font-size: 1.125rem;
             color: var(--cor-suave);
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .anel-estrelas__miolo strong {
+            font-family: var(--fonte-corpo);
+            font-size: 1.45rem;
+            color: var(--cor-texto);
+        }
+
+        .passaporte-metricas {
+            flex: 1 1 auto;
+            min-inline-size: 0;
+            display: grid;
+            gap: 8px;
+            font-family: var(--fonte-leitura);
+        }
+
+        .metrica-linha {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 11px;
+            border-radius: 12px;
+            background: #f6f1fc;
+            font-size: 0.94rem;
+            color: var(--cor-suave);
+        }
+
+        .metrica-linha strong {
+            color: var(--cor-texto);
+            font-weight: 800;
+            text-align: right;
+        }
+
+        /* --- Destaque: Mercadinho ------------------------------------------ */
+        .destaque-wrap {
+            container: destaque / inline-size;
+            margin-top: 20px;
+        }
+
+        .destaque-wrap[hidden] {
+            display: none;
+        }
+
+        .destaque-link {
+            display: grid;
+            grid-template-columns: 1fr;
+            text-decoration: none;
+            color: inherit;
+            border-radius: 26px;
+            background: #ffffff;
+            border: 2px solid #9bdac0;
+            overflow: clip;
+            box-shadow:
+                0 6px 0 #5db893,
+                0 16px 32px -12px rgba(15, 92, 54, 0.20);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            .destaque-link:hover {
+                transform: translateY(-3px);
+                box-shadow:
+                    0 9px 0 #5db893,
+                    0 22px 38px -12px rgba(15, 92, 54, 0.26);
+            }
+        }
+
+        .destaque-link:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #5db893;
+        }
+
+        .destaque-arte {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            min-block-size: 132px;
+            padding: 28px 18px 18px;
+            background:
+                radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.45) 0%, transparent 65%),
+                linear-gradient(135deg var(--in-oklab), #d1fae5 0%, #a7f3d0 55%, #fde68a 100%);
+        }
+
+        /* Toldo listrado de mercadinho feito apenas com gradiente CSS. */
+        .destaque-arte::before {
+            content: "";
+            position: absolute;
+            inset-block-start: 0;
+            inset-inline: 0;
+            block-size: 14px;
+            background: repeating-linear-gradient(90deg, #e11d48 0 20px, #ffffff 0 40px);
+            border-bottom: 2px solid rgba(45, 31, 61, 0.12);
+        }
+
+        .destaque-arte img {
+            inline-size: 56px;
+            block-size: 56px;
+            filter: drop-shadow(0 6px 8px rgba(15, 92, 54, 0.18));
+            transition: transform 0.2s ease;
+        }
+
+        .destaque-arte img:nth-child(2) {
+            inline-size: 68px;
+            block-size: 68px;
+        }
+
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            .destaque-link:hover .destaque-arte img:nth-child(2) {
+                transform: scale(1.1) rotate(-4deg);
+            }
+        }
+
+        .destaque-texto {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 8px;
+            padding: 20px 24px;
+            text-align: left;
+        }
+
+        .destaque-selo {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #0f5c36;
+            color: #fff;
+            font-family: var(--fonte-leitura);
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+        }
+
+        .destaque-texto h2 {
+            margin: 0;
+            font-size: clamp(1.35rem, 3vw, 1.7rem);
+            color: var(--cor-texto);
+        }
+
+        .destaque-texto p {
+            margin: 0;
+            font-family: var(--fonte-leitura);
+            font-size: 1rem;
+            line-height: 1.45;
+            color: var(--cor-suave);
+        }
+
+        .destaque-cta {
+            margin-top: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: #14804a;
+            color: #fff;
+            font-family: var(--fonte-corpo);
+            font-size: 0.98rem;
+            box-shadow: 0 3px 0 #0d5430;
+        }
+
+        @container destaque (min-inline-size: 600px) {
+            .destaque-link {
+                grid-template-columns: 245px 1fr;
+            }
+        }
+
+        /* --- Barra de filtros por assunto ---------------------------------- */
+        .secao-vitrine {
+            margin-top: 26px;
+        }
+
+        .filtros-cabecalho {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .filtros {
+            display: flex;
+            flex-wrap: wrap;
+            flex-wrap: balance;
+            gap: 8px;
+        }
+
+        .filtro-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-block-size: var(--toque-confortavel);
+            padding: 8px 15px;
+            border: 2px solid #dfd3ee;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.94);
+            color: var(--cor-texto);
+            font-family: var(--fonte-corpo);
+            font-size: 0.96rem;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #d6c6ea;
+            transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        .filtro-chip:hover {
+            background: #f8f3fd;
+        }
+
+        .filtro-chip:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #d6c6ea;
+        }
+
+        .filtro-chip[aria-pressed="true"] {
+            background: var(--cor-principal-escura);
+            border-color: var(--cor-principal-profunda);
+            box-shadow: 0 3px 0 var(--cor-principal-profunda);
+            color: #fff;
+        }
+
+        .filtro-chip__qtd {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-inline-size: 22px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(45, 31, 61, 0.08);
+            font-family: var(--fonte-leitura);
+            font-size: 0.82rem;
+            font-weight: 800;
+        }
+
+        .filtro-chip[aria-pressed="true"] .filtro-chip__qtd {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .status-filtro {
+            min-block-size: 1.4em;
+            margin: 10px 0 0;
+            font-family: var(--fonte-leitura);
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--cor-suave);
+            text-align: left;
+        }
+
+        /* View transitions apenas para os cartuchos ao filtrar. */
+        html.filtrando-jogos {
+            view-transition-name: none;
+        }
+
+        ::view-transition {
+            pointer-events: none;
+        }
+
+        ::view-transition-group(.item-jogo) {
+            animation-duration: 0.28s;
+            animation-timing-function: ease-out;
+        }
+
+        /* --- Vitrine de Cartuchos Ilustrados ------------------------------ */
+        .vitrine-jogos {
+            container: vitrine / inline-size;
+            margin-top: 12px;
+        }
+
+        .games-grid {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+            gap: 18px;
+        }
+
+        .games-grid__item {
+            display: grid;
+            grid-row: span 4;
+            grid-template-rows: 104px auto 1fr auto;
+            grid-template-rows: subgrid;
+            view-transition-class: item-jogo;
+        }
+
+        .games-grid__item[hidden] {
+            display: none;
+        }
+
+        .game-card {
+            --borda-tema: #e2b8d8;
+            --sombra-tema: #d49ec7;
+            --capa-fundo: linear-gradient(135deg, #ffe2f1, #ffd0e8);
+            --cor-chip-texto: #9e1155;
+            --cor-chip-fundo: #fde8f3;
+            grid-row: span 4;
+            display: grid;
+            grid-template-rows: 104px auto 1fr auto;
+            grid-template-rows: subgrid;
+            padding: 0;
+            overflow: clip;
+            border-radius: 22px;
+            background: #fff;
+            border: 2px solid var(--borda-tema);
+            box-shadow: 0 5px 0 var(--sombra-tema), 0 12px 24px -10px rgba(45, 31, 61, 0.14);
+            text-decoration: none;
+            text-align: left;
+            color: var(--cor-texto);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .game-card[data-tema="palavras"] {
+            --borda-tema: #edb3d6;
+            --sombra-tema: #de8ec0;
+            --cor-chip-texto: #9e1155;
+            --cor-chip-fundo: #fde8f3;
+            --capa-fundo:
+                radial-gradient(circle, rgba(255, 255, 255, 0.42) 2.5px, transparent 3px) 0 0 / 18px 18px,
+                linear-gradient(135deg var(--in-oklab), #ffcae5 0%, #fbcfe8 55%, #f5d0fe 100%);
+        }
+
+        .game-card[data-tema="contas"] {
+            --borda-tema: #9fdac2;
+            --sombra-tema: #68b896;
+            --cor-chip-texto: #0f5c36;
+            --cor-chip-fundo: #e4f7ee;
+            --capa-fundo:
+                linear-gradient(rgba(255, 255, 255, 0.38) 1px, transparent 1px) 0 0 / 18px 18px,
+                linear-gradient(90deg, rgba(255, 255, 255, 0.38) 1px, transparent 1px) 0 0 / 18px 18px,
+                linear-gradient(135deg var(--in-oklab), #bbf7d0 0%, #a7f3d0 55%, #bae6fd 100%);
+        }
+
+        .game-card[data-tema="logica"] {
+            --borda-tema: #c4b5fd;
+            --sombra-tema: #9f87ef;
+            --cor-chip-texto: #4a2594;
+            --cor-chip-fundo: #ede9fe;
+            --capa-fundo:
+                repeating-conic-gradient(rgba(255, 255, 255, 0.24) 0 25%, transparent 0 50%) 0 0 / 24px 24px,
+                linear-gradient(135deg var(--in-oklab), #ddd6fe 0%, #c7d2fe 55%, #e9d5ff 100%);
+        }
+
+        .game-card[data-tema="aventura"] {
+            --borda-tema: #f3c27a;
+            --sombra-tema: #d99b42;
+            --cor-chip-texto: #7c4300;
+            --cor-chip-fundo: #fff2db;
+            --capa-fundo:
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.26) 0 10px, transparent 0 20px),
+                linear-gradient(135deg var(--in-oklab), #fde68a 0%, #fed7aa 55%, #fecdd3 100%);
+        }
+
+        .game-card[data-completo="true"] {
+            --borda-tema: #f59e0b;
+            --sombra-tema: #d97706;
+        }
+
+        .game-card--sorteado {
+            outline: 4px solid #d97706;
+            outline-offset: 4px;
+        }
+
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            .game-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 9px 0 var(--sombra-tema), 0 20px 30px -10px rgba(45, 31, 61, 0.20);
+            }
+
+            .game-card:hover .icone {
+                transform: scale(1.12) rotate(-5deg);
+            }
+        }
+
+        .game-card:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 var(--sombra-tema), 0 6px 12px -6px rgba(45, 31, 61, 0.14);
+        }
+
+        .game-card__capa {
+            position: relative;
+            inline-size: 100%;
+            block-size: 100%;
+            display: grid;
+            place-items: center;
+            padding: 10px 12px;
+            background: var(--capa-fundo);
+            border-bottom: 1.5px solid rgba(45, 31, 61, 0.08);
+        }
+
+        .game-card__tema {
+            position: absolute;
+            inset-block-start: 8px;
+            inset-inline-start: 10px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.94);
+            color: var(--cor-chip-texto);
+            font-family: var(--fonte-leitura);
+            font-size: 0.76rem;
+            font-weight: 800;
+            box-shadow: 0 2px 6px rgba(45, 31, 61, 0.08);
         }
 
         .game-card__estrelas {
-            color: #a66b00;
-            font-size: 1.2rem;
-            letter-spacing: 2px;
+            position: absolute;
+            inset-block-start: 8px;
+            inset-inline-end: 10px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.94);
+            color: #854d0e;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 6px rgba(45, 31, 61, 0.08);
         }
 
-        .mural {
-            max-width: 620px;
-            margin: 36px auto 0;
-            text-align: center;
+        .game-card .icone {
+            font-size: 3.1rem;
+            line-height: 1;
+            margin-top: 10px;
+            filter: drop-shadow(0 6px 8px rgba(45, 31, 61, 0.18));
+            transition: transform 0.18s ease;
         }
 
-        .mural h2 {
-            margin-top: 0;
-            color: var(--cor-texto-destaque);
-            font-size: clamp(1.5rem, 6vw, 2rem);
+        .game-card .nome {
+            padding: 12px 16px 0;
+            font-size: 1.24rem;
+            line-height: 1.22;
+            color: var(--cor-texto);
+            text-wrap: balance;
         }
 
-        .mural__dados {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 12px 28px;
+        .game-card__resumo {
+            padding: 4px 16px 0;
             font-family: var(--fonte-leitura);
-            font-size: 1.1rem;
+            font-size: 0.93rem;
+            line-height: 1.38;
+            color: var(--cor-suave);
+            align-self: start;
         }
 
+        .game-card__rodape {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 16px 14px;
+            font-family: var(--fonte-leitura);
+            font-size: 0.9rem;
+        }
+
+        .game-card__vezes {
+            color: var(--cor-suave);
+            font-weight: 700;
+        }
+
+        .game-card__acao {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--cor-chip-fundo);
+            color: var(--cor-chip-texto);
+            font-weight: 800;
+            font-size: 0.85rem;
+        }
+
+        /* Em telas estreitas (360px-470px), 2 colunas compactas reduzem rolagem. */
+        @container vitrine (max-inline-size: 470px) {
+            .games-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 12px;
+            }
+
+            .games-grid__item,
+            .game-card {
+                grid-template-rows: 86px auto 0px auto;
+                grid-template-rows: subgrid;
+            }
+
+            .game-card__capa {
+                padding: 8px;
+            }
+
+            .game-card__tema {
+                inset-block-start: 6px;
+                inset-inline-start: 6px;
+                font-size: 0.68rem;
+                padding: 2px 7px;
+            }
+
+            .game-card__estrelas {
+                inset-block-start: 6px;
+                inset-inline-end: 6px;
+                font-size: 0.72rem;
+                padding: 2px 6px;
+            }
+
+            .game-card .icone {
+                font-size: 2.35rem;
+                margin-top: 14px;
+            }
+
+            .game-card .nome {
+                padding: 10px 10px 0;
+                font-size: 1.02rem;
+            }
+
+            .game-card__resumo {
+                display: none;
+            }
+
+            .game-card__rodape {
+                padding: 8px 10px 10px;
+                font-size: 0.78rem;
+            }
+
+            .game-card__acao {
+                padding: 3px 8px;
+                font-size: 0.76rem;
+            }
+        }
+
+        @container vitrine (max-inline-size: 310px) {
+            .games-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* --- Rodapé -------------------------------------------------------- */
         .rodape {
-            margin-top: 50px;
-            padding-bottom: 20px;
+            margin-top: 44px;
+            padding-bottom: 16px;
             color: var(--cor-suave);
             font-family: var(--fonte-leitura);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            border-top: 1.5px solid rgba(45, 31, 61, 0.10);
+            padding-top: 20px;
+        }
+
+        .rodape p {
+            margin: 0;
         }
 
         .rodape a {
-            color: var(--cor-suave);
+            color: var(--cor-texto);
             display: inline-flex;
-            min-height: 44px;
+            min-block-size: var(--toque-confortavel);
             align-items: center;
-            padding: 0 8px;
+            padding: 6px 16px;
+            border-radius: 999px;
+            border: 2px solid #dfd3ee;
+            background: #fff;
+            text-decoration: none;
+            font-weight: 700;
+            box-shadow: 0 3px 0 #d6c6ea;
+        }
+
+        .rodape a:hover {
+            background: #f8f3fd;
+        }
+
+        @media (max-width: 820px) {
+            .bento-heroi {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .barra-topo {
+                justify-content: center;
+            }
+
+            .heroi-palco {
+                padding: 22px 18px;
+                text-align: center;
+            }
+
+            .heroi-nivel {
+                align-self: center;
+            }
+
+            .heroi-palco p {
+                margin-inline: auto;
+            }
+
+            .heroi-acoes {
+                justify-content: center;
+            }
+
+            .passaporte-centro {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .passaporte-metricas {
+                inline-size: 100%;
+            }
+
+            .rodape {
+                justify-content: center;
+                text-align: center;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .filtro-chip,
+            .game-card,
+            .destaque-link,
+            .btn-heroi-sortear,
+            .btn-heroi-continuar,
+            .atalho-adultos,
+            .game-card .icone,
+            .destaque-arte img {
+                transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+            }
+
+            .filtro-chip:active,
+            .game-card:active,
+            .destaque-link:active,
+            .btn-heroi-sortear:active,
+            .atalho-adultos:active {
+                transform: none;
+            }
         }
     </style>
 </head>
@@ -133,133 +890,313 @@
     <div class="pagina__conteudo">
         <div class="container">
 
-            <nav class="trocador" aria-label="Escolher de quem são os jogos">
-                <a class="trocador__aba" href="index.html" aria-current="page">✨ Jogos da Elis</a>
-                <a class="trocador__aba" href="rael/index.html">🚀 Jogos do Rael</a>
-            </nav>
+            <header class="topo-pagina">
+                <div class="barra-topo">
+                    <nav class="trocador" aria-label="Escolher de quem são os jogos">
+                        <a class="trocador__aba" href="index.html" aria-current="page">✨ Jogos da Elis</a>
+                        <a class="trocador__aba" href="rael/index.html">🚀 Jogos do Rael</a>
+                    </nav>
+                    <a class="atalho-adultos" href="configuracoes.html">⚙️ Adultos</a>
+                </div>
 
-            <div class="topo">
-                <h1>Jogos da Elis</h1>
-                <p id="saudacao">Um mundo de diversão e aprendizado espera por você!</p>
-            </div>
+                <div class="bento-heroi">
+                    <div class="heroi-palco">
+                        <div>
+                            <span id="nivel-aventura" class="heroi-nivel">🌱 Nova Aventureira</span>
+                            <h1>Jogos da Elis</h1>
+                            <p id="saudacao">Elis, um mundo de diversão e aprendizado espera por você!</p>
+                        </div>
+                        <div class="heroi-acoes">
+                            <button type="button" id="btn-sortear" class="btn-heroi-sortear">🎲 Sortear desafio</button>
+                            <a id="continuar-jogo" class="btn-heroi-continuar" href="#" hidden></a>
+                        </div>
+                    </div>
 
-            <main>
-                <div class="games-grid">
-                    <a href="Games/forca/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">👻</span>
-                        <span class="nome">Jogo da Forca</span>
-                        <span class="game-card__progresso" data-progresso="forca"></span>
-                    </a>
+                    <section class="heroi-passaporte" aria-labelledby="titulo-mural">
+                        <div class="heroi-passaporte__topo">
+                            <h2 id="titulo-mural">🏆 Meu Passaporte</h2>
+                            <progress id="barra-estrelas" class="so-leitor" max="48" value="0" aria-label="Progresso total de estrelas"></progress>
+                        </div>
+                        <div class="passaporte-centro">
+                            <div id="anel-estrelas" class="anel-estrelas" aria-hidden="true">
+                                <div class="anel-estrelas__miolo">
+                                    <span>⭐</span>
+                                    <strong id="total-estrelas">0</strong>
+                                    <span>de 48</span>
+                                </div>
+                            </div>
+                            <div class="passaporte-metricas">
+                                <div class="metrica-linha">
+                                    <span>🎮 Explorados</span>
+                                    <strong><span id="jogos-explorados">0</span> de 16</strong>
+                                </div>
+                                <div class="metrica-linha">
+                                    <span>👑 3 estrelas</span>
+                                    <strong><span id="jogos-perfeitos">0</span> completos</strong>
+                                </div>
+                                <div class="metrica-linha">
+                                    <span>💖 Favorito</span>
+                                    <strong id="jogo-favorito">Comece a jogar!</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </header>
 
-                    <a href="Games/memoria/" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧠</span>
-                        <span class="nome">Jogo da Memória</span>
-                        <span class="game-card__progresso" data-progresso="memoria"></span>
-                    </a>
-
-                    <a href="Games/matematica/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧮</span>
-                        <span class="nome">Matemática</span>
-                        <span class="game-card__progresso" data-progresso="matematica"></span>
-                    </a>
-
-                    <a href="Games/m-ou-n/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">⌨️</span>
-                        <span class="nome">Jogo do M ou N</span>
-                        <span class="game-card__progresso" data-progresso="m-ou-n"></span>
-                    </a>
-
-                    <a href="Games/ortografia/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">📝</span>
-                        <span class="nome">Ortografia Divertida</span>
-                        <span class="game-card__progresso" data-progresso="ortografia"></span>
-                    </a>
-
-                    <a href="Games/velha/" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">⭕</span>
-                        <span class="nome">Jogo da Velha</span>
-                        <span class="game-card__progresso" data-progresso="velha"></span>
-                    </a>
-
-                    <a href="Games/tabuada/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">⚡</span>
-                        <span class="nome">Tabuada Relâmpago</span>
-                        <span class="game-card__progresso" data-progresso="tabuada"></span>
-                    </a>
-
-                    <a href="Games/caca-palavras/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🔎</span>
-                        <span class="nome">Caça-Palavras</span>
-                        <span class="game-card__progresso" data-progresso="caca-palavras"></span>
-                    </a>
-
-                    <a href="Games/forme-palavra/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧩</span>
-                        <span class="nome">Forme a Palavra</span>
-                        <span class="game-card__progresso" data-progresso="forme-palavra"></span>
-                    </a>
-
-                    <a href="Games/horas/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🕒</span>
-                        <span class="nome">Que Horas São?</span>
-                        <span class="game-card__progresso" data-progresso="horas"></span>
-                    </a>
-
-                    <a href="Games/genius/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🎨</span>
-                        <span class="nome">Genius das Cores</span>
-                        <span class="game-card__progresso" data-progresso="genius"></span>
-                    </a>
-
-                    <a href="Games/sudoku/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧩</span>
-                        <span class="nome">Sudoku de Emojis</span>
-                        <span class="game-card__progresso" data-progresso="sudoku"></span>
-                    </a>
-
-                    <a href="Games/dinheirinho/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🛍️</span>
-                        <span class="nome">Dinheirinho</span>
-                        <span class="game-card__progresso" data-progresso="dinheirinho"></span>
-                    </a>
-
-                    <a href="Games/mercadinho/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🛒</span>
-                        <span class="nome">Mercadinho</span>
-                        <span class="game-card__progresso" data-progresso="mercadinho"></span>
-                    </a>
-
-                    <a href="Games/quiz/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧠</span>
-                        <span class="nome">Quiz Sabe-Tudo</span>
-                        <span class="game-card__progresso" data-progresso="quiz"></span>
-                    </a>
-
-                    <a href="Games/labirinto/index.html" class="cartao game-card">
-                        <span class="icone" aria-hidden="true">🧭</span>
-                        <span class="nome">Labirinto de Aventuras</span>
-                        <span class="game-card__progresso" data-progresso="labirinto"></span>
+            <main id="conteudo-principal">
+                <div class="destaque-wrap" id="destaque-mercadinho">
+                    <a href="Games/mercadinho/index.html" class="destaque-link">
+                        <div class="destaque-arte" aria-hidden="true">
+                            <img src="/figuras/mercadinho/icones/mercado.svg" alt="" width="56" height="56">
+                            <img src="/figuras/mercadinho/icones/carrinho.svg" alt="" width="68" height="68">
+                            <img src="/figuras/mercadinho/icones/porquinho.svg" alt="" width="56" height="56">
+                        </div>
+                        <div class="destaque-texto">
+                            <span class="destaque-selo">✨ NOVIDADE EM CONTAS</span>
+                            <h2>Mercadinho</h2>
+                            <p>Passeie pelos corredores, compare marcas e preços, cuide do orçamento e junte o troco no cofrinho!</p>
+                            <span class="destaque-cta">Entrar no mercado →</span>
+                        </div>
                     </a>
                 </div>
 
-                <section class="cartao mural" aria-labelledby="titulo-mural">
-                    <h2 id="titulo-mural">🏆 Mural de Conquistas</h2>
-                    <div class="mural__dados">
-                        <span>⭐ Total de estrelas: <strong id="total-estrelas">0</strong></span>
-                        <span>💖 Jogo favorito: <strong id="jogo-favorito">Comece a jogar!</strong></span>
+                <section class="secao-vitrine" aria-label="Todos os jogos">
+                    <div class="filtros-cabecalho">
+                        <div class="filtros" role="toolbar" aria-label="Filtrar jogos por assunto">
+                            <button type="button" class="filtro-chip" data-filtro="todos" aria-pressed="true">✨ Todos <span class="filtro-chip__qtd">16</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="palavras" aria-pressed="false">📝 Palavras <span class="filtro-chip__qtd">5</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="contas" aria-pressed="false">🧮 Contas <span class="filtro-chip__qtd">5</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="logica" aria-pressed="false">🧩 Lógica <span class="filtro-chip__qtd">4</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="aventura" aria-pressed="false">🧭 Descobertas <span class="filtro-chip__qtd">2</span></button>
+                        </div>
+                    </div>
+                    <p id="status-filtro" class="status-filtro" aria-live="polite"></p>
+
+                    <div class="vitrine-jogos">
+                        <ul class="games-grid" role="list">
+                            <li class="games-grid__item" data-categoria="palavras" style="view-transition-name: jogo-forca">
+                                <a href="Games/forca/index.html" class="game-card" data-tema="palavras" data-jogo="forca">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Palavras</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="forca" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">👻</span>
+                                    </span>
+                                    <span class="nome">Jogo da Forca</span>
+                                    <span class="game-card__resumo">Descubra a palavra secreta por tema</span>
+                                    <span class="game-card__rodape" data-progresso="forca"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="logica" style="view-transition-name: jogo-memoria">
+                                <a href="Games/memoria/" class="game-card" data-tema="logica" data-jogo="memoria">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Lógica</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="memoria" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🧠</span>
+                                    </span>
+                                    <span class="nome">Jogo da Memória</span>
+                                    <span class="game-card__resumo">Encontre pares de emojis ou contas</span>
+                                    <span class="game-card__rodape" data-progresso="memoria"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="contas" style="view-transition-name: jogo-matematica">
+                                <a href="Games/matematica/index.html" class="game-card" data-tema="contas" data-jogo="matematica">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Contas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="matematica" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🧮</span>
+                                    </span>
+                                    <span class="nome">Matemática</span>
+                                    <span class="game-card__resumo">Desafios de cálculo mental em 5 níveis</span>
+                                    <span class="game-card__rodape" data-progresso="matematica"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="palavras" style="view-transition-name: jogo-m-ou-n">
+                                <a href="Games/m-ou-n/index.html" class="game-card" data-tema="palavras" data-jogo="m-ou-n">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Palavras</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="m-ou-n" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">⌨️</span>
+                                    </span>
+                                    <span class="nome">Jogo do M ou N</span>
+                                    <span class="game-card__resumo">Acerte antes de P e B sem errar</span>
+                                    <span class="game-card__rodape" data-progresso="m-ou-n"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="palavras" style="view-transition-name: jogo-ortografia">
+                                <a href="Games/ortografia/index.html" class="game-card" data-tema="palavras" data-jogo="ortografia">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Palavras</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="ortografia" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">📝</span>
+                                    </span>
+                                    <span class="nome">Ortografia Divertida</span>
+                                    <span class="game-card__resumo">R ou RR, S ou SS, G ou J e mais</span>
+                                    <span class="game-card__rodape" data-progresso="ortografia"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="logica" style="view-transition-name: jogo-velha">
+                                <a href="Games/velha/" class="game-card" data-tema="logica" data-jogo="velha">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Lógica</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="velha" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">⭕</span>
+                                    </span>
+                                    <span class="nome">Jogo da Velha</span>
+                                    <span class="game-card__resumo">Desafie o robô ou jogue em dupla</span>
+                                    <span class="game-card__rodape" data-progresso="velha"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="contas" style="view-transition-name: jogo-tabuada">
+                                <a href="Games/tabuada/index.html" class="game-card" data-tema="contas" data-jogo="tabuada">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Contas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="tabuada" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">⚡</span>
+                                    </span>
+                                    <span class="nome">Tabuada Relâmpago</span>
+                                    <span class="game-card__resumo">Treino visual ou corrida de 60s</span>
+                                    <span class="game-card__rodape" data-progresso="tabuada"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="palavras" style="view-transition-name: jogo-caca-palavras">
+                                <a href="Games/caca-palavras/index.html" class="game-card" data-tema="palavras" data-jogo="caca-palavras">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Palavras</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="caca-palavras" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🔎</span>
+                                    </span>
+                                    <span class="nome">Caça-Palavras</span>
+                                    <span class="game-card__resumo">Ache palavras escondidas no quadro</span>
+                                    <span class="game-card__rodape" data-progresso="caca-palavras"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="palavras" style="view-transition-name: jogo-forme-palavra">
+                                <a href="Games/forme-palavra/index.html" class="game-card" data-tema="palavras" data-jogo="forme-palavra">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Palavras</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="forme-palavra" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🔤</span>
+                                    </span>
+                                    <span class="nome">Forme a Palavra</span>
+                                    <span class="game-card__resumo">Monte palavras juntando as sílabas</span>
+                                    <span class="game-card__rodape" data-progresso="forme-palavra"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="contas" style="view-transition-name: jogo-horas">
+                                <a href="Games/horas/index.html" class="game-card" data-tema="contas" data-jogo="horas">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Contas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="horas" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🕒</span>
+                                    </span>
+                                    <span class="nome">Que Horas São?</span>
+                                    <span class="game-card__resumo">Leia os ponteiros do relógio analógico</span>
+                                    <span class="game-card__rodape" data-progresso="horas"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="logica" style="view-transition-name: jogo-genius">
+                                <a href="Games/genius/index.html" class="game-card" data-tema="logica" data-jogo="genius">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Lógica</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="genius" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🎨</span>
+                                    </span>
+                                    <span class="nome">Genius das Cores</span>
+                                    <span class="game-card__resumo">Repita a sequência de luzes e sons</span>
+                                    <span class="game-card__rodape" data-progresso="genius"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="logica" style="view-transition-name: jogo-sudoku">
+                                <a href="Games/sudoku/index.html" class="game-card" data-tema="logica" data-jogo="sudoku">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Lógica</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="sudoku" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🧩</span>
+                                    </span>
+                                    <span class="nome">Sudoku de Emojis</span>
+                                    <span class="game-card__resumo">Complete o tabuleiro sem repetir figuras</span>
+                                    <span class="game-card__rodape" data-progresso="sudoku"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="contas" style="view-transition-name: jogo-dinheirinho">
+                                <a href="Games/dinheirinho/index.html" class="game-card" data-tema="contas" data-jogo="dinheirinho">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Contas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="dinheirinho" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🛍️</span>
+                                    </span>
+                                    <span class="nome">Dinheirinho</span>
+                                    <span class="game-card__resumo">Pague valores exatos e dê o troco</span>
+                                    <span class="game-card__rodape" data-progresso="dinheirinho"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="contas" style="view-transition-name: jogo-mercadinho">
+                                <a href="Games/mercadinho/index.html" class="game-card" data-tema="contas" data-jogo="mercadinho">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Contas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="mercadinho" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🛒</span>
+                                    </span>
+                                    <span class="nome">Mercadinho</span>
+                                    <span class="game-card__resumo">Compare marcas e faça compras no orçamento</span>
+                                    <span class="game-card__rodape" data-progresso="mercadinho"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="aventura" style="view-transition-name: jogo-quiz">
+                                <a href="Games/quiz/index.html" class="game-card" data-tema="aventura" data-jogo="quiz">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Descobertas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="quiz" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">💡</span>
+                                    </span>
+                                    <span class="nome">Quiz Sabe-Tudo</span>
+                                    <span class="game-card__resumo">Curiosidades de ciências, animais e espaço</span>
+                                    <span class="game-card__rodape" data-progresso="quiz"></span>
+                                </a>
+                            </li>
+
+                            <li class="games-grid__item" data-categoria="aventura" style="view-transition-name: jogo-labirinto">
+                                <a href="Games/labirinto/index.html" class="game-card" data-tema="aventura" data-jogo="labirinto">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Descobertas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="labirinto" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🧭</span>
+                                    </span>
+                                    <span class="nome">Labirinto de Aventuras</span>
+                                    <span class="game-card__resumo">Pegue chaves e encontre a saída</span>
+                                    <span class="game-card__rodape" data-progresso="labirinto"></span>
+                                </a>
+                            </li>
+                        </ul>
                     </div>
                 </section>
             </main>
 
-            <div class="rodape">
-                <p>Feito com ❤️ para a Elis se divertir!</p>
+            <footer class="rodape">
+                <p>Feito com ❤️ para a Elis se divertir — tudo salvo só neste aparelho!</p>
                 <a href="configuracoes.html">⚙️ Configurações dos adultos</a>
-            </div>
+            </footer>
         </div>
     </div>
 
 <script type="module">
     import { obterConfiguracoes, obterProgresso } from './shared/progresso.js';
+    import { tocar } from './shared/sons.js';
 
     const nomes = {
         forca: 'Jogo da Forca',
@@ -279,31 +1216,172 @@
         labirinto: 'Labirinto de Aventuras',
         velha: 'Jogo da Velha',
     };
+
+    const rotulosFiltro = {
+        todos: 'Todos os 16 jogos',
+        palavras: 'Palavras',
+        contas: 'Contas',
+        logica: 'Lógica',
+        aventura: 'Descobertas',
+    };
+
     const progresso = obterProgresso();
     const configuracoes = obterConfiguracoes();
 
-    document.getElementById('saudacao').textContent =
-        `${configuracoes.nomeCrianca}, um mundo de diversão e aprendizado espera por você!`;
+    const textoSaudacao = `${configuracoes.nomeCrianca}, um mundo de diversão e aprendizado espera por você!`;
+    const elSaudacao = document.getElementById('saudacao');
+    if (elSaudacao.textContent !== textoSaudacao) {
+        elSaudacao.textContent = textoSaudacao;
+    }
 
     document.querySelectorAll('[data-progresso]').forEach(elemento => {
-        const registro = progresso[elemento.dataset.progresso] || {};
+        const id = elemento.dataset.progresso;
+        const registro = progresso[id] || {};
         const estrelas = Math.max(0, Math.min(3, Number(registro.melhorEstrelas) || 0));
         const partidas = Math.max(0, Number(registro.partidas) || 0);
+        const cartao = elemento.closest('.game-card');
+
+        if (cartao && estrelas === 3) {
+            cartao.dataset.completo = 'true';
+        }
+
+        const seloEstrelas = cartao?.querySelector('[data-estrelas-card]');
+        if (seloEstrelas) {
+            seloEstrelas.textContent = `${'⭐'.repeat(estrelas)}${'☆'.repeat(3 - estrelas)}`;
+            seloEstrelas.setAttribute('aria-label', `${estrelas} de 3 estrelas`);
+        }
+
+        const textoPartidas = partidas === 0
+            ? '✨ Novo!'
+            : partidas === 1
+                ? '1 partida'
+                : `${partidas} partidas`;
         elemento.innerHTML = `
-            <span class="game-card__estrelas" aria-label="${estrelas} de 3 estrelas">${'⭐'.repeat(estrelas)}${'☆'.repeat(3 - estrelas)}</span>
-            <span>${partidas === 1 ? 'Jogou 1 vez' : `Jogou ${partidas} vezes`}</span>`;
+            <span class="game-card__vezes">${textoPartidas}</span>
+            <span class="game-card__acao">${estrelas === 3 ? 'Rejogar →' : 'Jogar →'}</span>`;
     });
 
     const registros = Object.entries(nomes).map(([id, nome]) => ({
+        id,
         nome,
         partidas: Math.max(0, Number(progresso[id]?.partidas) || 0),
         estrelas: Math.max(0, Math.min(3, Number(progresso[id]?.melhorEstrelas) || 0)),
+        ultimaEm: progresso[id]?.ultimaEm ? Date.parse(progresso[id].ultimaEm) || 0 : 0,
     }));
-    document.getElementById('total-estrelas').textContent =
-        registros.reduce((total, jogo) => total + jogo.estrelas, 0);
+
+    const totalEstrelas = registros.reduce((total, jogo) => total + jogo.estrelas, 0);
+    const totalExplorados = registros.filter(jogo => jogo.partidas > 0).length;
+    const totalPerfeitos = registros.filter(jogo => jogo.estrelas === 3).length;
+    const pctEstrelas = Math.round((totalEstrelas / 48) * 100);
+
+    document.getElementById('total-estrelas').textContent = totalEstrelas;
+    document.getElementById('barra-estrelas').value = totalEstrelas;
+    document.getElementById('anel-estrelas').style.setProperty('--pct-estrelas', `${pctEstrelas}%`);
+    document.getElementById('jogos-explorados').textContent = totalExplorados;
+    document.getElementById('jogos-perfeitos').textContent = totalPerfeitos;
+
+    const nivelBadge = document.getElementById('nivel-aventura');
+    if (totalEstrelas >= 36) nivelBadge.textContent = '👑 Supercampeã';
+    else if (totalEstrelas >= 20) nivelBadge.textContent = '🚀 Mestre dos Desafios';
+    else if (totalEstrelas >= 8) nivelBadge.textContent = '🌟 Exploradora';
+    else nivelBadge.textContent = '🌱 Nova Aventureira';
+
     const favorito = registros.reduce((melhor, jogo) =>
         jogo.partidas > melhor.partidas ? jogo : melhor, { nome: 'Comece a jogar!', partidas: 0 });
     document.getElementById('jogo-favorito').textContent = favorito.nome;
+
+    const jogados = registros.filter(jogo => jogo.partidas > 0);
+    if (jogados.length > 0) {
+        const recente = jogados.reduce((melhor, jogo) => {
+            if (jogo.ultimaEm !== melhor.ultimaEm) return jogo.ultimaEm > melhor.ultimaEm ? jogo : melhor;
+            return jogo.partidas > melhor.partidas ? jogo : melhor;
+        });
+        const cartaoRecente = document.querySelector(`.game-card[data-jogo="${recente.id}"]`);
+        const btnContinuar = document.getElementById('continuar-jogo');
+        if (cartaoRecente && btnContinuar) {
+            btnContinuar.href = cartaoRecente.getAttribute('href');
+            btnContinuar.textContent = `▶️ Continuar: ${recente.nome}`;
+            btnContinuar.hidden = false;
+        }
+    }
+
+    const botoesFiltro = Array.from(document.querySelectorAll('.filtro-chip'));
+    const itensJogo = Array.from(document.querySelectorAll('.games-grid__item'));
+    const elDestaque = document.getElementById('destaque-mercadinho');
+    const elStatusFiltro = document.getElementById('status-filtro');
+    const prefereMenosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let filtroAtual = 'todos';
+
+    function aplicarFiltroDOM(categoria, anunciar = true) {
+        filtroAtual = categoria;
+        let visiveis = 0;
+        itensJogo.forEach(item => {
+            const mostrar = categoria === 'todos' || item.dataset.categoria === categoria;
+            item.hidden = !mostrar;
+            if (mostrar) visiveis++;
+        });
+        if (elDestaque) {
+            elDestaque.hidden = categoria !== 'todos' && categoria !== 'contas';
+        }
+        botoesFiltro.forEach(btn => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.filtro === categoria));
+        });
+        if (anunciar) {
+            elStatusFiltro.textContent = categoria === 'todos'
+                ? ''
+                : `Mostrando ${visiveis} ${visiveis === 1 ? 'jogo' : 'jogos'} de ${rotulosFiltro[categoria]}.`;
+        }
+    }
+
+    function trocarFiltro(categoria, anunciar = true) {
+        if (categoria === filtroAtual) return;
+        if (document.startViewTransition && !prefereMenosMovimento()) {
+            document.documentElement.classList.add('filtrando-jogos');
+            const vt = document.startViewTransition(() => aplicarFiltroDOM(categoria, anunciar));
+            vt.finished.finally(() => {
+                document.documentElement.classList.remove('filtrando-jogos');
+            });
+        } else {
+            aplicarFiltroDOM(categoria, anunciar);
+        }
+    }
+
+    botoesFiltro.forEach(btn => {
+        btn.addEventListener('click', () => {
+            tocar('clique');
+            trocarFiltro(btn.dataset.filtro);
+        });
+    });
+
+    let ultimoSorteadoId = null;
+    document.getElementById('btn-sortear').addEventListener('click', () => {
+        tocar('clique');
+        if (filtroAtual !== 'todos') {
+            aplicarFiltroDOM('todos', false);
+        }
+
+        const semTresEstrelas = registros.filter(jogo => jogo.estrelas < 3 && jogo.id !== ultimoSorteadoId);
+        const candidatos = semTresEstrelas.length > 0
+            ? semTresEstrelas
+            : registros.filter(jogo => jogo.id !== ultimoSorteadoId);
+        const escolhido = candidatos[Math.floor(Math.random() * candidatos.length)];
+        ultimoSorteadoId = escolhido.id;
+
+        document.querySelectorAll('.game-card--sorteado').forEach(el => {
+            el.classList.remove('game-card--sorteado');
+        });
+
+        const cartao = document.querySelector(`.game-card[data-jogo="${escolhido.id}"]`);
+        if (cartao) {
+            cartao.classList.add('game-card--sorteado');
+            cartao.scrollIntoView({
+                behavior: prefereMenosMovimento() ? 'auto' : 'smooth',
+                block: 'center',
+            });
+            cartao.focus({ preventScroll: true });
+        }
+        elStatusFiltro.textContent = `🎲 Sorteado: ${escolhido.nome}!`;
+    });
 </script>
 </body>
 </html>

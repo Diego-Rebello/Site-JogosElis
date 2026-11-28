@@ -8,7 +8,7 @@
   <meta property="og:locale" content="pt_BR">
   <meta property="og:title" content="Configurações — Jogos da Elis">
   <meta property="og:description" content="Ajuste o nome, o som e as preferências dos Jogos da Elis. Tudo fica salvo só neste aparelho.">
-  <meta name="theme-color" content="#ff69b4">
+  <meta name="theme-color" content="#c8146a">
   <title>Configurações — Jogos da Elis</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icones/icone-192.png">
@@ -16,102 +16,260 @@
   <link rel="stylesheet" href="shared/base.css">
   <script type="module" src="shared/pwa.js"></script>
   <style>
-    .configuracoes { max-width: 680px; margin: 0 auto; }
-    .configuracoes h1 { margin-top: 0; color: var(--cor-texto-destaque); text-align: center; }
-    .configuracoes__intro { font-family: var(--fonte-leitura); text-align: center; }
-    .formulario { display: grid; gap: 20px; margin-top: 24px; }
-    .grupo { display: grid; gap: 7px; text-align: left; }
-    .grupo label, .grupo legend { font-family: var(--fonte-leitura); font-weight: 700; }
-    .grupo select { appearance: auto; }
-    .grupo--mudo { display: flex; align-items: center; gap: 12px;
-                   min-height: var(--toque); cursor: pointer; }
-    .grupo--mudo input { width: 28px; height: 28px; flex: 0 0 auto; }
-    .niveis { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; }
-    .acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px; }
-    #mensagem { text-align: center; }
+    .configuracoes {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    .configuracoes__cabecalho {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .configuracoes h1 {
+      margin: 0 0 6px;
+      color: var(--cor-texto);
+      font-size: clamp(1.6rem, 4.5vw, 2.2rem);
+    }
+
+    .configuracoes__intro {
+      margin: 0;
+      font-family: var(--fonte-leitura);
+      color: var(--cor-suave);
+    }
+
+    .formulario {
+      display: grid;
+      gap: 24px;
+    }
+
+    .bloco-perfil {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    .grupo {
+      display: grid;
+      gap: 8px;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: #faf7fe;
+      border: 1.5px solid #e7dcf4;
+    }
+
+    .grupo label,
+    .niveis legend {
+      font-family: var(--fonte-leitura);
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: var(--cor-texto);
+    }
+
+    .grupo .campo {
+      font-size: 1.05rem;
+      text-align: left;
+      padding: 10px 12px;
+    }
+
+    .grupo select {
+      appearance: auto;
+    }
+
+    .grupo--mudo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-block-size: var(--toque-confortavel);
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: #faf7fe;
+      border: 1.5px solid #e7dcf4;
+      font-family: var(--fonte-leitura);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .grupo--mudo input {
+      inline-size: 24px;
+      block-size: 24px;
+      flex: 0 0 auto;
+      accent-color: var(--cor-principal-escura);
+    }
+
+    .niveis {
+      border: 0;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 12px;
+    }
+
+    .niveis legend {
+      margin-bottom: 4px;
+      font-size: 1.08rem;
+    }
+
+    .niveis-grade {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+      gap: 12px;
+    }
+
+    .acoes {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    #mensagem {
+      text-align: center;
+    }
+
+    .botao--perigo {
+      background-color: var(--cor-errado);
+      box-shadow: 0 4px 0 #8e1919;
+    }
+
+    .botao--perigo:hover {
+      background-color: #a71e1e;
+    }
+
+    .botao--perigo:active {
+      box-shadow: 0 1px 0 #8e1919;
+    }
+
+    /* Diálogo modal nativo de confirmação */
+    dialog:modal {
+      overscroll-behavior: contain;
+      max-inline-size: min(92vw, 440px);
+      padding: 26px 24px;
+      border: 2px solid #e7dcf4;
+      border-radius: 24px;
+      background: #fff;
+      color: var(--cor-texto);
+      box-shadow: 0 24px 48px rgba(45, 31, 61, 0.25);
+      text-align: center;
+    }
+
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(45, 31, 61, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .dialogo-confirmacao h1 {
+      margin: 0 0 10px;
+      font-size: 1.45rem;
+      color: var(--cor-texto);
+    }
+
+    .dialogo-confirmacao p {
+      margin: 0 0 20px;
+      font-family: var(--fonte-leitura);
+      color: var(--cor-suave);
+      line-height: 1.5;
+    }
+
+    .dialogo-confirmacao__acoes {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
   </style>
 </head>
 <body class="pagina">
   <main class="pagina__conteudo pagina__conteudo--centro">
     <section class="cartao configuracoes">
-      <h1>Configurações dos adultos</h1>
-      <p class="configuracoes__intro">Escolha como os jogos começam neste aparelho.</p>
+      <div class="configuracoes__cabecalho">
+        <h1>⚙️ Configurações dos adultos</h1>
+        <p class="configuracoes__intro">Escolha o nome, o som e o nível padrão de cada jogo neste aparelho.</p>
+      </div>
 
       <form id="formulario" class="formulario">
-        <div class="grupo">
-          <label for="nome">Nome da criança</label>
-          <input id="nome" name="nome" class="campo" maxlength="40" required>
+        <div class="bloco-perfil">
+          <div class="grupo">
+            <label for="nome">👧 Nome da criança</label>
+            <input id="nome" name="nome" class="campo" maxlength="40" required>
+          </div>
+          <label class="grupo--mudo"><input id="mudo" type="checkbox"> 🔇 Deixar os sons desligados</label>
         </div>
 
         <fieldset class="niveis">
-          <legend>Nível ou modo padrão</legend>
-          <div class="grupo">
-            <label for="forca">Jogo da Forca</label>
-            <select id="forca" class="campo"><option value="facil">Fácil — 8 erros</option><option value="normal">Normal — 6 erros</option><option value="desafio">Desafio — 4 erros</option></select>
-          </div>
-          <div class="grupo">
-            <label for="matematica">Matemática</label>
-            <select id="matematica" class="campo"><option value="1">Nível 1 — contando</option><option value="2">Nível 2 — até 20</option><option value="3">Nível 3 — até 100</option><option value="4">Nível 4 — tabuada</option><option value="5">Nível 5 — desafio</option></select>
-          </div>
-          <div class="grupo">
-            <label for="m-ou-n">Jogo do M ou N</label>
-            <select id="m-ou-n" class="campo"><option value="facil">Fácil — palavras curtas</option><option value="normal">Normal — palavras médias</option><option value="desafio">Desafio — todas as palavras</option></select>
-          </div>
-          <div class="grupo">
-            <label for="ortografia">Ortografia Divertida</label>
-            <select id="ortografia" class="campo"><option value="m-n">Nível 1 — M ou N</option><option value="r-rr">Nível 2 — R ou RR</option><option value="s-ss">Nível 2 — S ou SS</option><option value="g-j">Nível 3 — G ou J</option><option value="x-ch">Nível 3 — X ou CH</option><option value="c-ss-s">Nível 4 — Ç, SS ou S</option><option value="l-u">Nível 4 — L ou U</option><option value="misturado">Misturado — todas as regras</option></select>
-          </div>
-          <div class="grupo">
-            <label for="tabuada">Tabuada Relâmpago</label>
-            <select id="tabuada" class="campo"><option value="2">Tabuada do 2</option><option value="3">Tabuada do 3</option><option value="4">Tabuada do 4</option><option value="5">Tabuada do 5</option><option value="6">Tabuada do 6</option><option value="7">Tabuada do 7</option><option value="8">Tabuada do 8</option><option value="9">Tabuada do 9</option><option value="10">Tabuada do 10</option><option value="todas">Todas</option></select>
-          </div>
-          <div class="grupo">
-            <label for="caca-palavras">Caça-Palavras</label>
-            <select id="caca-palavras" class="campo"><option value="facil">Fácil — 8×8</option><option value="medio">Médio — 10×10 e diagonais</option><option value="dificil">Desafio — 12×12 e invertidas</option></select>
-          </div>
-          <div class="grupo">
-            <label for="forme-palavra">Forme a Palavra</label>
-            <select id="forme-palavra" class="campo"><option value="1">Revisão — 2 sílabas</option><option value="2">Intermediário — 3 sílabas</option><option value="3">Desafio — 4+ sílabas e intrusa</option></select>
-          </div>
-          <div class="grupo">
-            <label for="horas">Que Horas São?</label>
-            <select id="horas" class="campo"><option value="cheia">Hora cheia</option><option value="meia">Meia hora</option><option value="quartos">Quartos de hora</option><option value="cinco">De 5 em 5 minutos</option><option value="desafio">Desafio — minuto a minuto</option></select>
-          </div>
-          <div class="grupo">
-            <label for="genius">Genius das Cores</label>
-            <select id="genius" class="campo"><option value="calmo">Calmo — velocidade fixa</option><option value="rapido">Rápido — acelera a cada rodada</option></select>
-          </div>
-          <div class="grupo">
-            <label for="sudoku">Sudoku de Emojis</label>
-            <select id="sudoku" class="campo"><option value="4">Revisão — 4×4</option><option value="6">Intermediário — 6×6</option><option value="9">Desafio — 9×9</option></select>
-          </div>
-          <div class="grupo">
-            <label for="dinheirinho">Dinheirinho</label>
-            <select id="dinheirinho" class="campo"><option value="1">Revisão — valores inteiros</option><option value="2">Intermediário — valores com centavos</option><option value="3">Desafio — calcular troco</option></select>
-          </div>
-          <div class="grupo">
-            <label for="mercadinho">Mercadinho</label>
-            <select id="mercadinho" class="campo"><option value="1">Revisão — 3 itens e total à mostra</option><option value="2">Intermediário — 5 itens e 2 espiadas</option><option value="3">Desafio — 7 itens e preços de etiqueta</option></select>
-          </div>
-          <div class="grupo">
-            <label for="quiz">Quiz Sabe-Tudo</label>
-            <select id="quiz" class="campo"><option value="misturado">Misturado</option><option value="ciencias">Ciências</option><option value="animais">Animais</option><option value="brasil">Brasil</option><option value="corpo">Corpo humano</option><option value="planetas">Planetas e espaço</option></select>
-          </div>
-          <div class="grupo">
-            <label for="labirinto">Labirinto de Aventuras</label>
-            <select id="labirinto" class="campo"><option value="explorador">Explorador — 5×5</option><option value="aventureiro">Aventureiro — 7×7 e chave</option><option value="desafio">Desafio — 9×9 e dois itens</option></select>
-          </div>
-          <div class="grupo">
-            <label for="memoria">Jogo da Memória</label>
-            <select id="memoria" class="campo"><option value="16">Fácil — 16 cartas</option><option value="24">Normal — 24 cartas</option><option value="32">Desafio — 32 cartas</option></select>
-          </div>
-          <div class="grupo">
-            <label for="velha">Jogo da Velha</label>
-            <select id="velha" class="campo"><option value="PVC">Contra o computador</option><option value="PVP">Com um amigo</option></select>
+          <legend>🎮 Nível ou modo padrão de cada jogo</legend>
+          <div class="niveis-grade">
+            <div class="grupo">
+              <label for="forca">👻 Jogo da Forca</label>
+              <select id="forca" class="campo"><option value="facil">Fácil — 8 erros</option><option value="normal">Normal — 6 erros</option><option value="desafio">Desafio — 4 erros</option></select>
+            </div>
+            <div class="grupo">
+              <label for="matematica">🧮 Matemática</label>
+              <select id="matematica" class="campo"><option value="1">Nível 1 — contando</option><option value="2">Nível 2 — até 20</option><option value="3">Nível 3 — até 100</option><option value="4">Nível 4 — tabuada</option><option value="5">Nível 5 — desafio</option></select>
+            </div>
+            <div class="grupo">
+              <label for="m-ou-n">⌨️ Jogo do M ou N</label>
+              <select id="m-ou-n" class="campo"><option value="facil">Fácil — palavras curtas</option><option value="normal">Normal — palavras médias</option><option value="desafio">Desafio — todas as palavras</option></select>
+            </div>
+            <div class="grupo">
+              <label for="ortografia">📝 Ortografia Divertida</label>
+              <select id="ortografia" class="campo"><option value="m-n">Nível 1 — M ou N</option><option value="r-rr">Nível 2 — R ou RR</option><option value="s-ss">Nível 2 — S ou SS</option><option value="g-j">Nível 3 — G ou J</option><option value="x-ch">Nível 3 — X ou CH</option><option value="c-ss-s">Nível 4 — Ç, SS ou S</option><option value="l-u">Nível 4 — L ou U</option><option value="misturado">Misturado — todas as regras</option></select>
+            </div>
+            <div class="grupo">
+              <label for="tabuada">⚡ Tabuada Relâmpago</label>
+              <select id="tabuada" class="campo"><option value="2">Tabuada do 2</option><option value="3">Tabuada do 3</option><option value="4">Tabuada do 4</option><option value="5">Tabuada do 5</option><option value="6">Tabuada do 6</option><option value="7">Tabuada do 7</option><option value="8">Tabuada do 8</option><option value="9">Tabuada do 9</option><option value="10">Tabuada do 10</option><option value="todas">Todas</option></select>
+            </div>
+            <div class="grupo">
+              <label for="caca-palavras">🔎 Caça-Palavras</label>
+              <select id="caca-palavras" class="campo"><option value="facil">Fácil — 8×8</option><option value="medio">Médio — 10×10 e diagonais</option><option value="dificil">Desafio — 12×12 e invertidas</option></select>
+            </div>
+            <div class="grupo">
+              <label for="forme-palavra">🔤 Forme a Palavra</label>
+              <select id="forme-palavra" class="campo"><option value="1">Revisão — 2 sílabas</option><option value="2">Intermediário — 3 sílabas</option><option value="3">Desafio — 4+ sílabas e intrusa</option></select>
+            </div>
+            <div class="grupo">
+              <label for="horas">🕒 Que Horas São?</label>
+              <select id="horas" class="campo"><option value="cheia">Hora cheia</option><option value="meia">Meia hora</option><option value="quartos">Quartos de hora</option><option value="cinco">De 5 em 5 minutos</option><option value="desafio">Desafio — minuto a minuto</option></select>
+            </div>
+            <div class="grupo">
+              <label for="genius">🎨 Genius das Cores</label>
+              <select id="genius" class="campo"><option value="calmo">Calmo — velocidade fixa</option><option value="rapido">Rápido — acelera a cada rodada</option></select>
+            </div>
+            <div class="grupo">
+              <label for="sudoku">🧩 Sudoku de Emojis</label>
+              <select id="sudoku" class="campo"><option value="4">Revisão — 4×4</option><option value="6">Intermediário — 6×6</option><option value="9">Desafio — 9×9</option></select>
+            </div>
+            <div class="grupo">
+              <label for="dinheirinho">🛍️ Dinheirinho</label>
+              <select id="dinheirinho" class="campo"><option value="1">Revisão — valores inteiros</option><option value="2">Intermediário — valores com centavos</option><option value="3">Desafio — calcular troco</option></select>
+            </div>
+            <div class="grupo">
+              <label for="mercadinho">🛒 Mercadinho</label>
+              <select id="mercadinho" class="campo"><option value="1">Revisão — 3 itens e total à mostra</option><option value="2">Intermediário — 5 itens e 2 espiadas</option><option value="3">Desafio — 7 itens e preços de etiqueta</option></select>
+            </div>
+            <div class="grupo">
+              <label for="quiz">💡 Quiz Sabe-Tudo</label>
+              <select id="quiz" class="campo"><option value="misturado">Misturado</option><option value="ciencias">Ciências</option><option value="animais">Animais</option><option value="brasil">Brasil</option><option value="corpo">Corpo humano</option><option value="planetas">Planetas e espaço</option></select>
+            </div>
+            <div class="grupo">
+              <label for="labirinto">🧭 Labirinto de Aventuras</label>
+              <select id="labirinto" class="campo"><option value="explorador">Explorador — 5×5</option><option value="aventureiro">Aventureiro — 7×7 e chave</option><option value="desafio">Desafio — 9×9 e dois itens</option></select>
+            </div>
+            <div class="grupo">
+              <label for="memoria">🧠 Jogo da Memória</label>
+              <select id="memoria" class="campo"><option value="16">Fácil — 16 cartas</option><option value="24">Normal — 24 cartas</option><option value="32">Desafio — 32 cartas</option></select>
+            </div>
+            <div class="grupo">
+              <label for="velha">⭕ Jogo da Velha</label>
+              <select id="velha" class="campo"><option value="PVC">Contra o computador</option><option value="PVP">Com um amigo</option></select>
+            </div>
           </div>
         </fieldset>
-
-        <label class="grupo--mudo"><input id="mudo" type="checkbox"> Deixar os sons desligados</label>
 
         <div class="acoes">
           <button class="botao botao--sucesso" type="submit">Salvar configurações</button>
@@ -121,6 +279,15 @@
       </form>
     </section>
   </main>
+
+  <dialog id="dialogo-zerar" class="dialogo-confirmacao" aria-labelledby="titulo-zerar">
+    <h1 id="titulo-zerar">Apagar progresso da Elis?</h1>
+    <p>Isso apaga todas as estrelas, partidas salvas e o cofrinho do Mercadinho neste aparelho. O álbum dos Jogos do Rael continua intacto.</p>
+    <form method="dialog" class="dialogo-confirmacao__acoes">
+      <button type="submit" value="cancelar" class="botao botao--neutro" autofocus>Cancelar</button>
+      <button type="submit" value="apagar" class="botao botao--perigo">Sim, zerar tudo</button>
+    </form>
+  </dialog>
 
   <script type="module">
     import { montarCabecalho } from './shared/cabecalho.js';
@@ -133,6 +300,7 @@
     const ids = ['forca', 'matematica', 'm-ou-n', 'ortografia', 'tabuada', 'caca-palavras', 'forme-palavra', 'horas', 'genius', 'sudoku', 'dinheirinho', 'mercadinho', 'quiz', 'labirinto', 'memoria', 'velha'];
     const formulario = document.getElementById('formulario');
     const mensagem = document.getElementById('mensagem');
+    const dialogoZerar = document.getElementById('dialogo-zerar');
     const configuracoes = obterConfiguracoes();
 
     document.getElementById('nome').value = configuracoes.nomeCrianca;
@@ -152,7 +320,14 @@
 
     document.getElementById('zerar').addEventListener('click', () => {
       tocar('clique');
-      if (!window.confirm('Quer mesmo apagar todas as conquistas e partidas da Elis, e o cofrinho do Mercadinho? O álbum dos Jogos do Rael não é afetado.')) return;
+      dialogoZerar.showModal();
+    });
+
+    dialogoZerar.addEventListener('close', () => {
+      const escolha = dialogoZerar.returnValue;
+      dialogoZerar.returnValue = '';
+      if (escolha !== 'apagar') return;
+
       const apagouProgresso = zerarProgresso();
       const apagouCofrinho = zerarCofrinho();
       const apagou = apagouProgresso && apagouCofrinho;

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { estrelasDe } from '../progresso.js';
 import { alternarMudo, estaMudo, tocar } from '../sons.js';
 
 /**
@@ -22,8 +23,15 @@ function caminhoDoInicio(): string {
   return '../../index.html';
 }
 
+function slugDoJogo(): string | null {
+  const match = window.location.pathname.match(/\/games\/([^/]+)(?:\/|$)/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
 const Cabecalho: React.FC<CabecalhoProps> = ({ titulo }) => {
   const [mudo, setMudo] = useState<boolean>(() => estaMudo());
+  const slug = slugDoJogo();
+  const estrelas = slug ? Math.max(0, Math.min(3, Number(estrelasDe(slug)) || 0)) : null;
 
   const clicarMudo = () => {
     const agoraMudo = alternarMudo();
@@ -41,6 +49,14 @@ const Cabecalho: React.FC<CabecalhoProps> = ({ titulo }) => {
         🏠 <span className="cabecalho__inicio-texto">Início</span>
       </a>
       <h1 className="cabecalho__titulo">{titulo}</h1>
+      {estrelas !== null && (
+        <span
+          className="cabecalho__estrelas"
+          aria-label={`Seu recorde neste jogo: ${estrelas} de 3 estrelas`}
+        >
+          {'⭐'.repeat(estrelas)}{'☆'.repeat(3 - estrelas)}
+        </span>
+      )}
       <button
         type="button"
         className="cabecalho__mudo"
