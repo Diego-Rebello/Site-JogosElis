@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Referência de arte — Passeio na Cidade</title>
+  <!--
+    Referência de arte do plano docs/planos/PLANO-PASSEIO-NA-CIDADE.md.
+    NÃO é o jogo: é o alvo visual que o executor deve copiar (cores, proporções,
+    luz, sombra, câmera). Abra com o servidor de desenvolvimento, depois da
+    Etapa 0 (three instalado):
+      npm run dev  →  http://localhost:5173/docs/planos/passeio-na-cidade-referencia/
+    Parâmetros (todos opcionais):
+      ?vista=jogo|geral|perto|ponte|parque  câmera (padrão: jogo)
+      ?ponte=0..1                 0 = levantada, 1 = abaixada (sem o parâmetro, anima)
+      ?portao=0..1                0 = fechado, 1 = aberto (sem o parâmetro, anima)
+      ?sinal=vermelho|amarelo|verde (sem o parâmetro, alterna)
+      ?parado[&tempo=segundos]    congela a animação num instante (para capturas)
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #bfe6ff; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <script type="module" src="./cena.js"></script>
+</body>
+</html>
