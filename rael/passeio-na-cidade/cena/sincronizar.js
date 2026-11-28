@@ -1,26 +1,41 @@
 /**
- * sincronizar.js — lê o estado puro do jogo e atualiza as peças 3D e a câmera
- * suavemente a cada quadro. Não fixa posições de mundo (tudo vem de mapa.js).
+ * sincronizar.js — lê o estado puro do jogo e atualiza as peças 3D, animações
+ * (sobrevoo, balão na antena, porta da casa, marcador, trilha verde, garagem)
+ * e câmera suavemente a cada quadro. Não fixa posições de mundo (tudo vem de mapa.js).
  */
+import * as THREE from 'three';
 import {
   INCLINACAO_MAXIMA,
+  moleDeChegada,
   poseDoCarro,
   puloFofinho,
   suavizar,
 } from '../animacoes.js';
+import { missaoAtualDe, rotaAteAlvo } from '../jogo.js';
 import { limitesDoMapa } from '../mapa.js';
-import { calcularPoseCamera, posicionarCamera } from './camera.js';
+import { alvoDaMissao } from '../missoes.js';
+import { calcularPoseCamera, calcularPoseGeral, posicionarCamera } from './camera.js';
+import { criarTrilhaDeSetas } from './pecas.js';
 
 const RAIO_RODA_MUNDO = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
 const ALTURA_PULO_BUZINA = 0.7;
 const DURACAO_BALANCO = 0.35;
+const DURACAO_SOBREVOO = 2.5;
+const DURACAO_CASA = 1.4;
+const DURACAO_ERRO = 0.5;
+const DURACAO_GARAGEM = 1.8;
 const SUAVIZACAO_CAMERA = 4;
 const SUAVIZACAO_INCLINACAO = 10;
 
 function aplicarEscalaCorpo(corpo, escalaY) {
   const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaY));
   corpo.scale.set(sXZ, escalaY, sXZ);
+}
+
+function suavizarCubico(t) {
+  const k = Math.max(0, Math.min(1, t));
+  return k < 0.5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
 }
 
 /** Cria o sincronizador visual do passeio para a cena e câmera informadas. */
@@ -33,54 +48,432 @@ export function criarSincronizador({
   vista = 'jogo',
   reduzirMovimento = false,
 }) {
+  const trilha = criarTrilhaDeSetas(64);
+  cidade.raiz.add(trilha);
+
+  const dadosBaloes = new Map(mapa.baloes.map(b => [b.cor, b]));
+  const basesCasas = new Map();
+  for (const [numero, info] of cidade.dinamicos.casas.entries()) {
+    basesCasas.set(numero, {
+      portaRotY: info.porta ? info.porta.rotation.y : 0,
+      placaX: info.placa ? info.placa.position.x : 0,
+      placaY: info.placa ? info.placa.position.y : 0,
+    });
+  }
+  const portaGaragem = cidade.dinamicos.garagem?.portaGaragem || null;
+  const baseGaragemY = portaGaragem ? portaGaragem.position.y : 1.15;
+  const baseGaragemScaleX = portaGaragem ? portaGaragem.scale.x : 1;
+
+  const antenaLocal = new THREE.Vector3(0.45, 1.89, 0.6);
+  const antenaMundo = new THREE.Vector3();
+  const matrizSeta = new THREE.Matrix4();
+  const posSeta = new THREE.Vector3();
+  const quatSeta = new THREE.Quaternion();
+  const eulerSeta = new THREE.Euler();
+  const escalaSeta = new THREE.Vector3(1, 1, 1);
+
   let focoAtual = null;
   let inclinacaoAtual = 0;
   let puloTempo = -1;
   let balancoTempo = -1;
+  let sobrevooTempo = -1;
   let tempoAnimacao = 0;
   let larguraTela = 1366;
   let alturaTela = 768;
 
+  const voosBalao = new Map();
+  // Na chegada à garagem o balão sai da antena e fica amarrado na frente dela (senão
+  // atravessaria o telhado quando o carro entra).
+  const baloesNaGaragem = new Map();
+  const animacoesCasa = new Map();
+  const animacoesErro = new Map();
+  let garagemTempo = -1;
+
+  function atualizarAlcanceENeblina(distancia) {
+    const limites = limitesDoMapa(mapa);
+    const alcance = Math.max(200, distancia + (limites?.profundidade || 0) + 80);
+    if (camera.far !== alcance) {
+      camera.far = alcance;
+      camera.updateProjectionMatrix();
+    }
+    if (cena?.fog) {
+      const escala = Math.max(1, distancia / 80);
+      cena.fog.near = 55 * escala;
+      cena.fog.far = 110 * escala;
+    }
+  }
+
   function aplicarCamera(poseCarro, dt, { imediato = false } = {}) {
-    if (vista === 'jogo') {
-      const poseCam = calcularPoseCamera({
-        vista: 'jogo',
+    if (vista !== 'jogo') {
+      posicionarCamera(camera, posicionarSol, {
+        vista,
         mapa,
         limites: limitesDoMapa(mapa),
-        carro: { x: poseCarro.x, y: mapa.carroInicial.y, z: poseCarro.z },
+        carro: cidade.dinamicos.carro.position,
         larguraTela,
         alturaTela,
-        fov: camera.fov,
+        cena,
       });
-      const ox = poseCam.posicao.x - poseCam.foco.x;
-      const oy = poseCam.posicao.y - poseCam.foco.y;
-      const oz = poseCam.posicao.z - poseCam.foco.z;
-
-      if (!focoAtual || imediato) {
-        focoAtual = { ...poseCam.foco };
-      } else if (dt > 0) {
-        focoAtual = {
-          x: suavizar(focoAtual.x, poseCam.foco.x, dt, SUAVIZACAO_CAMERA),
-          y: suavizar(focoAtual.y, poseCam.foco.y, dt, SUAVIZACAO_CAMERA),
-          z: suavizar(focoAtual.z, poseCam.foco.z, dt, SUAVIZACAO_CAMERA),
-        };
-      }
-
-      camera.position.set(focoAtual.x + ox, focoAtual.y + oy, focoAtual.z + oz);
-      camera.lookAt(focoAtual.x, focoAtual.y, focoAtual.z);
-      posicionarSol?.(focoAtual);
       return;
     }
 
-    posicionarCamera(camera, posicionarSol, {
-      vista,
+    const limites = limitesDoMapa(mapa);
+    const poseCam = calcularPoseCamera({
+      vista: 'jogo',
       mapa,
-      limites: limitesDoMapa(mapa),
-      carro: cidade.dinamicos.carro.position,
+      limites,
+      carro: { x: poseCarro.x, y: mapa.carroInicial.y, z: poseCarro.z },
       larguraTela,
       alturaTela,
-      cena,
+      fov: camera.fov,
     });
+
+    if (sobrevooTempo >= 0) {
+      sobrevooTempo += dt;
+      if (sobrevooTempo >= DURACAO_SOBREVOO) {
+        sobrevooTempo = -1;
+        focoAtual = { ...poseCam.foco };
+        atualizarAlcanceENeblina(poseCam.distancia);
+      } else {
+        const poseGeral = calcularPoseGeral(limites, larguraTela, alturaTela, camera.fov);
+        const k = suavizarCubico(sobrevooTempo / DURACAO_SOBREVOO);
+        const fx = THREE.MathUtils.lerp(poseGeral.foco.x, poseCam.foco.x, k);
+        const fy = THREE.MathUtils.lerp(poseGeral.foco.y, poseCam.foco.y, k);
+        const fz = THREE.MathUtils.lerp(poseGeral.foco.z, poseCam.foco.z, k);
+        const px = THREE.MathUtils.lerp(poseGeral.posicao.x, poseCam.posicao.x, k);
+        const py = THREE.MathUtils.lerp(poseGeral.posicao.y, poseCam.posicao.y, k);
+        const pz = THREE.MathUtils.lerp(poseGeral.posicao.z, poseCam.posicao.z, k);
+        const dist = THREE.MathUtils.lerp(poseGeral.distancia, poseCam.distancia, k);
+
+        atualizarAlcanceENeblina(dist);
+        focoAtual = { x: fx, y: fy, z: fz };
+        camera.position.set(px, py, pz);
+        camera.lookAt(fx, fy, fz);
+        posicionarSol?.(focoAtual);
+        return;
+      }
+    }
+
+    const ox = poseCam.posicao.x - poseCam.foco.x;
+    const oy = poseCam.posicao.y - poseCam.foco.y;
+    const oz = poseCam.posicao.z - poseCam.foco.z;
+
+    if (!focoAtual || imediato) {
+      focoAtual = { ...poseCam.foco };
+    } else if (dt > 0) {
+      focoAtual = {
+        x: suavizar(focoAtual.x, poseCam.foco.x, dt, SUAVIZACAO_CAMERA),
+        y: suavizar(focoAtual.y, poseCam.foco.y, dt, SUAVIZACAO_CAMERA),
+        z: suavizar(focoAtual.z, poseCam.foco.z, dt, SUAVIZACAO_CAMERA),
+      };
+    }
+
+    atualizarAlcanceENeblina(poseCam.distancia);
+    camera.position.set(focoAtual.x + ox, focoAtual.y + oy, focoAtual.z + oz);
+    camera.lookAt(focoAtual.x, focoAtual.y, focoAtual.z);
+    posicionarSol?.(focoAtual);
+  }
+
+  function atualizarBaloes(estado, dt, tempoFixo, imediato) {
+    const { carro, baloes } = cidade.dinamicos;
+    carro.updateMatrixWorld(true);
+    antenaMundo.copy(antenaLocal);
+    carro.userData.corpo.localToWorld(antenaMundo);
+
+    const paradoSemMissao = tempoFixo !== null && (!estado.missoes || estado.missoes.length === 0);
+    const visiveis = new Set(estado.baloesVisiveis || []);
+    const presos = estado.baloesNoCarro || [];
+    const duracaoVoo = reduzirMovimento ? 0.25 : 0.75;
+
+    for (const [cor, malhaBalao] of baloes.entries()) {
+      const base = dadosBaloes.get(cor);
+      const preso = presos.includes(cor);
+      const voo = voosBalao.get(cor);
+      const naGaragem = garagemTempo >= 0 && preso;
+      const visivel = paradoSemMissao || preso || visiveis.has(cor) || Boolean(voo);
+      malhaBalao.visible = visivel;
+      if (!visivel) continue;
+
+      const erroBalao = animacoesErro.get(`balao:${cor}`);
+      let rotacaoErro = 0;
+      if (erroBalao) {
+        erroBalao.tempo += dt;
+        if (erroBalao.tempo >= DURACAO_ERRO) {
+          animacoesErro.delete(`balao:${cor}`);
+        } else if (!reduzirMovimento) {
+          const k = erroBalao.tempo / DURACAO_ERRO;
+          rotacaoErro = Math.sin(k * Math.PI * 6) * (1 - k) * 0.25;
+        }
+      }
+
+      if (naGaragem) {
+        let amarrado = baloesNaGaragem.get(cor);
+        if (!amarrado) {
+          const indice = Math.max(0, presos.indexOf(cor));
+          amarrado = {
+            tempo: 0,
+            deX: malhaBalao.position.x,
+            deY: malhaBalao.position.y,
+            deZ: malhaBalao.position.z,
+            paraX: mapa.garagem.x + mapa.garagem.largura / 2 - 0.4 + indice * 0.9,
+            paraY: mapa.garagem.y,
+            paraZ: mapa.garagem.z - 1,
+          };
+          baloesNaGaragem.set(cor, amarrado);
+        }
+        amarrado.tempo += dt;
+        const k = suavizarCubico(amarrado.tempo / duracaoVoo);
+        const arcoY = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.3 : 1.2);
+        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + (base?.fase || 0)) * 0.12;
+        malhaBalao.position.set(
+          THREE.MathUtils.lerp(amarrado.deX, amarrado.paraX, k),
+          THREE.MathUtils.lerp(amarrado.deY, amarrado.paraY, k) + arcoY + balanco,
+          THREE.MathUtils.lerp(amarrado.deZ, amarrado.paraZ, k),
+        );
+        malhaBalao.rotation.set(0, 0, 0);
+        if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = k >= 1;
+      } else if (voo) {
+        voo.tempo += dt;
+        const k = Math.min(1, voo.tempo / duracaoVoo);
+        const arcoY = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.5 : 2.2);
+        const alvoY = antenaMundo.y - 0.2;
+        malhaBalao.position.set(
+          THREE.MathUtils.lerp(voo.deX, antenaMundo.x, k),
+          THREE.MathUtils.lerp(voo.deY, alvoY, k) + arcoY,
+          THREE.MathUtils.lerp(voo.deZ, antenaMundo.z, k),
+        );
+        malhaBalao.rotation.set(0, 0, rotacaoErro);
+        if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = false;
+        if (k >= 1) voosBalao.delete(cor);
+      } else if (preso) {
+        const indicePreso = Math.max(0, presos.indexOf(cor));
+        const leque = (indicePreso - (presos.length - 1) / 2) * 0.14;
+        malhaBalao.position.set(antenaMundo.x, antenaMundo.y - 0.2, antenaMundo.z);
+        if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = false;
+        const balanco = (reduzirMovimento || imediato)
+          ? 0
+          : Math.sin(tempoAnimacao * 2.6 + (base?.fase || 0)) * 0.1;
+        malhaBalao.rotation.set(
+          (reduzirMovimento || imediato) ? 0 : Math.cos(tempoAnimacao * 2.1 + (base?.fase || 0)) * 0.06,
+          0,
+          leque + balanco + rotacaoErro,
+        );
+      } else if (base) {
+        if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = true;
+        const t = tempoFixo !== null ? tempoFixo : tempoAnimacao;
+        const estatico = reduzirMovimento || (imediato && tempoFixo === null);
+        malhaBalao.position.set(
+          base.x,
+          base.y + (estatico ? 0 : Math.sin(t * 1.6 + base.fase) * 0.12),
+          base.z,
+        );
+        malhaBalao.rotation.set(
+          0,
+          0,
+          (estatico ? 0 : Math.sin(t * 1.1 + base.fase) * 0.06) + rotacaoErro,
+        );
+      }
+    }
+  }
+
+  function atualizarCasas(dt) {
+    for (const [numero, info] of cidade.dinamicos.casas.entries()) {
+      const base = basesCasas.get(numero);
+      if (!base) continue;
+
+      let rotPorta = base.portaRotY;
+      let placaY = base.placaY;
+      let escalaPlaca = 1;
+      let placaX = base.placaX;
+
+      const anim = animacoesCasa.get(numero);
+      if (anim) {
+        anim.tempo += dt;
+        if (anim.tempo >= DURACAO_CASA) {
+          animacoesCasa.delete(numero);
+        } else {
+          const aberturaMax = (80 * Math.PI) / 180;
+          let fatorPorta = 0;
+          if (anim.tempo < 0.35) {
+            const k = anim.tempo / 0.35;
+            fatorPorta = reduzirMovimento ? k : moleDeChegada(k);
+          } else if (anim.tempo < 1.0) {
+            fatorPorta = 1;
+          } else {
+            fatorPorta = 1 - (anim.tempo - 1.0) / 0.4;
+          }
+          rotPorta = base.portaRotY - aberturaMax * fatorPorta;
+
+          if (anim.tempo < 0.9) {
+            const pulo = puloFofinho(anim.tempo / 0.9, reduzirMovimento ? 0.3 : 1.0);
+            placaY = base.placaY + pulo.altura;
+            escalaPlaca = pulo.escalaY;
+          }
+        }
+      }
+
+      const erroCasa = animacoesErro.get(`casa:${numero}`);
+      if (erroCasa) {
+        erroCasa.tempo += dt;
+        if (erroCasa.tempo >= DURACAO_ERRO) {
+          animacoesErro.delete(`casa:${numero}`);
+        } else if (!reduzirMovimento) {
+          const k = erroCasa.tempo / DURACAO_ERRO;
+          placaX = base.placaX + Math.sin(k * Math.PI * 6) * (1 - k) * 0.32;
+        }
+      }
+
+      if (info.porta) info.porta.rotation.y = rotPorta;
+      if (info.placa) {
+        const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaPlaca));
+        info.placa.position.x = placaX;
+        info.placa.position.y = placaY;
+        info.placa.scale.set(1.5 * sXZ, 1.5 * escalaPlaca, 1);
+      }
+    }
+  }
+
+  function atualizarMarcador(estado, tempoFixo, imediato) {
+    const { marcador } = cidade.dinamicos;
+    const paradoSemMissao = tempoFixo !== null && (!estado.missoes || estado.missoes.length === 0);
+
+    let alvo = null;
+    if (paradoSemMissao) {
+      alvo = mapa.baloes[0] ? { tipo: 'balao', x: mapa.baloes[0].x, z: mapa.baloes[0].z } : null;
+    } else if (!estado.concluido && sobrevooTempo < 0) {
+      alvo = alvoDaMissao(missaoAtualDe(estado), mapa);
+    }
+
+    if (!alvo) {
+      marcador.visible = false;
+      return;
+    }
+    marcador.visible = true;
+
+    const t = tempoFixo !== null ? tempoFixo : tempoAnimacao;
+    const estatico = reduzirMovimento || (imediato && tempoFixo === null);
+    const ajuda = Boolean(estado.ajudaVisivel);
+    const puloSeta = estatico ? 0 : Math.abs(Math.sin(t * (ajuda ? 4.2 : 3))) * (ajuda ? 0.65 : 0.5);
+    const escalaAnel = estatico ? 1 : (ajuda ? 1.25 : 1) + (ajuda ? 0.2 : 0.12) * Math.sin(t * 4);
+
+    if (alvo.tipo === 'balao') {
+      marcador.position.set(alvo.x, 0.2, alvo.z);
+      marcador.userData.seta.position.y = 3.7 + puloSeta;
+    } else if (alvo.tipo === 'casa') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 3.2 + puloSeta;
+    } else {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 3.6 + puloSeta;
+    }
+
+    marcador.userData.anel.position.y = 0.02;
+    marcador.userData.anel.scale.setScalar(escalaAnel);
+  }
+
+  function atualizarTrilha(estado) {
+    if (!estado.ajudaVisivel || estado.concluido || sobrevooTempo >= 0) {
+      trilha.visible = false;
+      trilha.count = 0;
+      return;
+    }
+
+    const rota = rotaAteAlvo(estado, mapa);
+    if (!rota || rota.pontos.length < 2) {
+      trilha.visible = false;
+      trilha.count = 0;
+      return;
+    }
+
+    const passo = 2.4;
+    let contador = 0;
+    let acumulado = 1.6;
+    let totalComprimento = 0;
+    for (let i = 0; i < rota.pontos.length - 1; i += 1) {
+      const a = rota.pontos[i];
+      const b = rota.pontos[i + 1];
+      totalComprimento += Math.hypot(b.x - a.x, b.z - a.z);
+    }
+    const limiteFim = Math.max(0, totalComprimento - 1.0);
+    let percorrido = 0;
+
+    for (let i = 0; i < rota.pontos.length - 1 && contador < 64; i += 1) {
+      const a = rota.pontos[i];
+      const b = rota.pontos[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const comp = Math.hypot(dx, dz);
+      if (comp < 1e-4) continue;
+
+      const angulo = Math.atan2(dx, dz);
+      eulerSeta.set(0, angulo, 0);
+      quatSeta.setFromEuler(eulerSeta);
+
+      while (acumulado <= percorrido + comp && acumulado <= limiteFim && contador < 64) {
+        const local = (acumulado - percorrido) / comp;
+        posSeta.set(a.x + dx * local, 0.095, a.z + dz * local);
+        const pulso = reduzirMovimento
+          ? 1
+          : 0.92 + 0.14 * Math.sin(tempoAnimacao * 4 - contador * 0.55);
+        escalaSeta.setScalar(pulso);
+        matrizSeta.compose(posSeta, quatSeta, escalaSeta);
+        trilha.setMatrixAt(contador, matrizSeta);
+        contador += 1;
+        acumulado += passo;
+      }
+      percorrido += comp;
+    }
+
+    trilha.count = contador;
+    trilha.visible = contador > 0;
+    if (contador > 0) trilha.instanceMatrix.needsUpdate = true;
+  }
+
+  function atualizarGaragem(dt, carro, pose) {
+    if (garagemTempo < 0) {
+      if (portaGaragem) {
+        portaGaragem.scale.x = baseGaragemScaleX;
+        portaGaragem.position.y = baseGaragemY;
+      }
+      return false;
+    }
+
+    garagemTempo += dt;
+    const progressoPorta = Math.min(1, garagemTempo / 0.8);
+    const kPorta = suavizarCubico(progressoPorta);
+    if (portaGaragem) {
+      const escala = THREE.MathUtils.lerp(baseGaragemScaleX, 0.12, kPorta);
+      portaGaragem.scale.x = escala;
+      portaGaragem.position.y = baseGaragemY + 1.4 * (1 - escala);
+    }
+
+    const progressoCarro = Math.max(0, Math.min(1, (garagemTempo - 0.45) / 1.3));
+    const kCarro = suavizarCubico(progressoCarro);
+    const alvoZ = mapa.garagem.z + 1.5;
+    const zAtual = THREE.MathUtils.lerp(pose.z, alvoZ, kCarro);
+    // Entra pelo meio da porta da garagem, não pelo meio da casa.
+    const xAtual = THREE.MathUtils.lerp(pose.x, mapa.garagem.portaX ?? mapa.garagem.x, kCarro);
+    const deltaZ = zAtual - pose.z;
+
+    carro.position.set(xAtual, mapa.carroInicial.y, zAtual);
+    carro.rotation.y = Math.PI;
+    const anguloRoda = -((pose.distanciaTotal || 0) + Math.abs(deltaZ)) / RAIO_RODA_MUNDO;
+    for (const roda of carro.userData.rodas) {
+      roda.rotation.x = anguloRoda;
+    }
+    return true;
+  }
+
+  function iniciarSobrevoo() {
+    sobrevooTempo = (reduzirMovimento || vista !== 'jogo') ? -1 : 0;
+  }
+
+  function pularSobrevoo() {
+    sobrevooTempo = -1;
+  }
+
+  function estaEmSobrevoo() {
+    return sobrevooTempo >= 0;
   }
 
   function dispararPulo() {
@@ -89,6 +482,31 @@ export function criarSincronizador({
 
   function dispararSemRua() {
     balancoTempo = 0;
+  }
+
+  function dispararPegarBalao(cor) {
+    const malhaBalao = cidade.dinamicos.baloes.get(cor);
+    if (!malhaBalao) return;
+    voosBalao.set(cor, {
+      tempo: 0,
+      deX: malhaBalao.position.x,
+      deY: malhaBalao.position.y,
+      deZ: malhaBalao.position.z,
+    });
+  }
+
+  function dispararChegouCasa(numero) {
+    animacoesCasa.set(numero, { tempo: 0 });
+  }
+
+  function dispararAlvoErrado(alvo) {
+    if (!alvo) return;
+    if (alvo.tipo === 'balao') animacoesErro.set(`balao:${alvo.cor}`, { tempo: 0 });
+    else if (alvo.tipo === 'casa') animacoesErro.set(`casa:${alvo.numero}`, { tempo: 0 });
+  }
+
+  function dispararEntradaGaragem() {
+    garagemTempo = 0;
   }
 
   function atualizar(estado, dt, { larguraTela: l, alturaTela: a, tempoFixo = null, imediato = false } = {}) {
@@ -109,16 +527,23 @@ export function criarSincronizador({
       }
     }
 
-    carro.position.x = pose.x;
-    carro.position.z = pose.z;
-    carro.rotation.y = pose.rotacaoY + balancoY;
+    const entrandoGaragem = atualizarGaragem(dt, carro, {
+      ...pose,
+      distanciaTotal: estado.carro.distanciaTotal || 0,
+    });
 
-    const anguloRoda = -(estado.carro.distanciaTotal || 0) / RAIO_RODA_MUNDO;
-    for (const roda of carro.userData.rodas) {
-      roda.rotation.x = anguloRoda;
+    if (!entrandoGaragem) {
+      carro.position.x = pose.x;
+      carro.position.z = pose.z;
+      carro.rotation.y = pose.rotacaoY + balancoY;
+
+      const anguloRoda = -(estado.carro.distanciaTotal || 0) / RAIO_RODA_MUNDO;
+      for (const roda of carro.userData.rodas) {
+        roda.rotation.x = anguloRoda;
+      }
     }
 
-    const alvoInc = reduzirMovimento ? 0 : pose.inclinacao;
+    const alvoInc = (reduzirMovimento || entrandoGaragem) ? 0 : pose.inclinacao;
     inclinacaoAtual = (imediato || dt <= 0)
       ? alvoInc
       : suavizar(inclinacaoAtual, alvoInc, dt, SUAVIZACAO_INCLINACAO);
@@ -153,14 +578,40 @@ export function criarSincronizador({
     carro.position.y = mapa.carroInicial.y + pulo.altura;
     aplicarEscalaCorpo(carro.userData.corpo, pulo.escalaY);
 
-    aplicarCamera(pose, dt, { imediato });
+    atualizarBaloes(estado, dt, tempoFixo, imediato);
+    atualizarCasas(dt);
+    atualizarMarcador(estado, tempoFixo, imediato);
+    atualizarTrilha(estado);
+    aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, { imediato });
   }
 
   function reiniciar(estado, l, a) {
     puloTempo = -1;
     balancoTempo = -1;
+    sobrevooTempo = -1;
+    garagemTempo = -1;
     inclinacaoAtual = 0;
     focoAtual = null;
+    voosBalao.clear();
+    baloesNaGaragem.clear();
+    animacoesCasa.clear();
+    animacoesErro.clear();
+    trilha.visible = false;
+    trilha.count = 0;
+    if (portaGaragem) {
+      portaGaragem.scale.x = baseGaragemScaleX;
+      portaGaragem.position.y = baseGaragemY;
+    }
+    for (const [numero, info] of cidade.dinamicos.casas.entries()) {
+      const base = basesCasas.get(numero);
+      if (!base) continue;
+      if (info.porta) info.porta.rotation.y = base.portaRotY;
+      if (info.placa) {
+        info.placa.position.x = base.placaX;
+        info.placa.position.y = base.placaY;
+        info.placa.scale.set(1.5, 1.5, 1);
+      }
+    }
     atualizar(estado, 0, { larguraTela: l, alturaTela: a, imediato: true });
   }
 
@@ -175,7 +626,14 @@ export function criarSincronizador({
     atualizar,
     reiniciar,
     redimensionar,
+    iniciarSobrevoo,
+    pularSobrevoo,
+    estaEmSobrevoo,
     dispararPulo,
     dispararSemRua,
+    dispararPegarBalao,
+    dispararChegouCasa,
+    dispararAlvoErrado,
+    dispararEntradaGaragem,
   };
 }

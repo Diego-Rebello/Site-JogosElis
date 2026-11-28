@@ -257,6 +257,11 @@ com a câmera olhando para o sul, o leste aparece à esquerda.
 **Movimento (regras do `jogo.js`):**
 
 1. As ruas formam um **grafo**: nós nos cruzamentos e pontas de rua; arestas nos trechos.
+   O `mapa.js` também tem **nós de passagem** (largada, cabeceiras da ponte, entrada do parque):
+   só duas saídas, em linha reta (`ehNoDePassagem`). O carro **não para** neles sozinho, a curva
+   e o “vire no próximo” atravessam esses nós e as setas mostram as saídas do próximo cruzamento
+   (`proximoNoDeDecisao`). As paradas da regra 5 entram como condição própria no `jogo.js`
+   (“parar aqui se…”), **nunca** criando nó novo no meio da rua.
 2. Parado num nó, um toque numa seta faz o carro seguir pela aresta naquela direção. Se não há
    rua daquele lado, a seta fica **apagada** (desabilitada) e, se tocada assim mesmo (teclado), o
    carro dá uma balançadinha no lugar e toca o som `clique`. Nunca é erro.
@@ -264,11 +269,16 @@ com a câmera olhando para o sul, o leste aparece à esquerda.
    para acelerar e frear. Ao chegar no próximo nó, **para sozinho**, exceto se a seta da mesma
    direção estiver segura (dedo em cima ou tecla apertada): aí continua reto.
 4. No meio de um trecho, a seta oposta faz meia-volta. Setas laterais no meio do trecho ficam
-   guardadas e valem no próximo cruzamento (“vire no próximo”).
+   guardadas e valem no próximo cruzamento (“vire no próximo”). Se a seta oposta vem **durante
+   uma curva** (esquina ou outra meia-volta), a meia-volta fica guardada e acontece quando a
+   curva termina. A meia-volta sai do zero e anda a 40% da velocidade enquanto faz o U.
 5. **Paradas automáticas no trecho:** o carro para sozinho no ponto de um alvo **do tipo da
    missão atual** (qualquer balão se a missão é balão; qualquer casa numerada se é casa), na
    linha de pare do semáforo quando não está verde, e na cabeceira da ponte quando ela está
-   levantada.
+   levantada. **Alvo errado só para o carro quando ele está indo para o lado contrário do
+   caminho mais curto até o alvo certo:** quem dirige para o lado certo passa pelas outras casas
+   e balões sem parar (as casas 1, 2 e 3 ficam em fila; sem isso, ir até a casa 1 contava duas
+   “tentativas” e ligava a ajuda sem a criança errar nada).
 6. O carro anda pela **faixa da direita**, a 1,1 m do eixo da rua. Lado direito =
    `frente × cima` = `(−dz, dx)` (teste). Nas esquinas, o desenho faz um arco de raio 1,5 m; as
    regras continuam no grafo.
@@ -669,6 +679,24 @@ tamanho. A cidade de hoje continua exatamente a da referência.
 - [x] **Portão:** `etapa-3-jogo-computador-1366.png`, `etapa-3-jogo-computador-1920.png`,
   `etapa-3-jogo-paisagem.png`, `etapa-3-jogo-retrato.png` e `etapa-3-perto.png` aprovadas.
 
+Revisão (2026-11-28, Etapas 2 e 3 feitas pelo Gemini num commit só):
+- **Corrigido:** a largada, as cabeceiras da ponte e o parque eram nós comuns. O carro parava
+  sozinho no meio da rua x = 0 (quatro toques do cruzamento até a garagem) e o “vire no próximo”
+  pedido antes da largada se perdia com um clique de “sem rua”. Viraram nós de passagem (regra 1
+  de 2.3).
+- **Corrigido:** seta oposta durante uma curva (▼ e logo ▲, coisa de criança que muda de
+  ideia) fazia o carro pular 2,2 m de faixa e virar de costas num quadro. Agora espera a curva
+  (regra 4 de 2.3). Teste novo cobre o caso.
+- **Corrigido:** em `mapa.js`, o trecho das casas, balões, chave e alavanca vinha escrito à
+  mão (`'x0z0'`, `'x22z0'`); agora sai da posição (regra 1 de crescimento).
+- **Fica para depois (visual):** a curva para a **direita** começa no centro do cruzamento, já
+  depois da faixa de destino; o carro passa do ponto e volta, girando uns 30° além do necessário
+  (um “S” de 1 s). Contínuo, sem salto. Resolver junto com a parada antes da faixa de pedestre,
+  quando a regra 5 entrar (Etapa 4 ou 5).
+- **Fica para a Etapa 4:** o marcador verde aparece sempre sobre o balão vermelho, mesmo sem
+  missão; em 1366×768, na largada, o 🔊 cobre a placa da casa 1 e o cartão da missão cobre a
+  ponte e a alavanca. Conferir o painel com as capturas quando o cartão tiver conteúdo.
+
 > **Prompt:** “Execute a Etapa 3. As regras de movimento ficam no `jogo.js` puro, testadas; a cena
 > só lê a pose. Confira as direções da tela pela tabela 2.3, não pela intuição.”
 
@@ -694,10 +722,34 @@ tamanho. A cidade de hoje continua exatamente a da referência.
    em que nenhuma seta funcione (sem beco sem saída).
 
 **Aceite:**
-- [ ] Passeio curto do início ao fim, só ouvindo a voz, sem precisar ler.
-- [ ] Errar nunca trava, nunca tira nada; a ajuda aparece na segunda tentativa.
-- [ ] Uma rodada registrada por passeio; figurinha aparece no álbum.
-- [ ] Sem nenhuma fala sobreposta (sempre uma por vez).
+- [ ] Passeio curto do início ao fim, só ouvindo a voz, sem precisar ler. (O robô completa os
+  passeios curtos e médios sem nenhuma parada errada, e o passeio foi dirigido no Chrome do
+  começo à garagem; falta o Diego jogar com o som ligado.)
+- [x] Errar nunca trava, nunca tira nada; a ajuda aparece na segunda tentativa.
+- [x] Uma rodada registrada por passeio; figurinha aparece no álbum. (Conferido no Chrome:
+  `rodadas: 1` e a figurinha guardada; a tela de fim mostra a figurinha.)
+- [x] Sem nenhuma fala sobreposta (sempre uma por vez).
+
+Revisão (2026-11-28, Etapa 4 feita pelo Gemini):
+- **Corrigido:** a parada no alvo errado contava tentativa mesmo no caminho certo. As casas 1, 2
+  e 3 ficam em fila na mesma rua: indo até a casa 1, o carro parava na 3 e na 2, a voz dizia
+  “Essa é a casa número três. Procura a casa número um!” e a ajuda ligava sem a criança ter
+  errado. O próprio teste do Gemini afirmava esse comportamento. Agora alvo errado só para o
+  carro quando ele vai para o lado contrário do caminho mais curto (regra 5 de 2.3). O robô
+  roda os passeios curtos e médios (com balão de distração) e não pode ter nenhum `alvoErrado`.
+- **Corrigido:** na garagem, o balão preso na antena atravessava o telhado quando o carro
+  entrava. Agora ele sai da antena e fica amarrado na frente da garagem, com o peso no chão. O
+  carro entra pelo meio da porta da garagem (`portaX`), não pelo meio da casa.
+- **Corrigido (pendência da revisão anterior):** o 🔊 cobria a placa da casa 1 na largada em
+  1366×768. Foi para o grupo da direita, junto de ⛶ e ⏸, e o cartão da missão continua no
+  meio. Fora da lista de arquivos da etapa: `index.html` (só mudou o lugar do botão).
+- **Conferido, sem mudança:** falas iguais às do Apêndice A; marcador só sobre o alvo da missão
+  (some no Passeio livre); trilha verde e seta piscando depois de dois erros; inatividade;
+  “Passear de novo”.
+- **Aviso para quem tirar capturas:** não troque `Math.random` por uma constante antes de a
+  cidade ser montada. O three.js usa `Math.random` para os ids dos materiais; com todos iguais,
+  a junção por material junta as placas das portas e todas mostram o mesmo número. Troque só
+  durante o clique no botão do passeio.
 
 > **Prompt:** “Execute a Etapa 4. Use as falas do Apêndice A sem trocar palavras. Depois prepare o
 > roteiro de validação da seção 7 para o Diego.”

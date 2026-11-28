@@ -1,15 +1,17 @@
 /**
- * tela.js — entrada do Passeio na Cidade: telas de convite, palco 3D e fim,
- * tela cheia, pausa/visibilidade, fala e opções de inspeção em DEV.
+ * tela.js — entrada do Passeio na Cidade: telas de convite, palco 3D, sobrevoo,
+ * missões faladas, ajuda, chegada à garagem, fim e opções de inspeção em DEV.
  */
 import { montarCabecalho } from '../../shared/cabecalho.js';
+import { caminhoDaFigura, figura } from '../../shared/catalogo-figuras.js';
+import { lancarConfete } from '../../shared/confete.js';
 import {
-  conquistasDaAtividade, nivelDaEtapa, obterConfiguracoes,
+  conquistasDaAtividade, nivelDaEtapa, obterConfiguracoes, registrarRodada,
 } from '../../shared/descobertas.js';
 import { cartaoDaConquista, ligarFalaDasConquistas } from '../../shared/conquistas-tela.js';
 import {
-  definirPreferencia, diagnostico as diagnosticoDaFala, falar, falarSequencia,
-  modoAcompanhado, parar as pararFala, preparar, repetir as repetirFala,
+  definirPreferencia, diagnostico as diagnosticoDaFala, falarSequencia,
+  modoAcompanhado, parar as pararFala, preparar,
 } from '../../shared/fala.js';
 import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
@@ -17,8 +19,13 @@ import { VISTAS_VALIDAS } from './cena/camera.js';
 import { aplicarEstadoVisual, montarCidade } from './cena/cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
-import { avancarPasseio, criarEstadoInicial, saidasDisponiveis } from './jogo.js';
+import {
+  avancarPasseio, criarEstadoInicial, criarPasseio, missaoAtualDe, rotaAteAlvo, saidasDisponiveis,
+} from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa } from './mapa.js';
+import {
+  FALAS_FIXAS, falaDaMissao, falaDeAcerto, falaDeErro, textoDaMissao,
+} from './missoes.js';
 
 montarCabecalho('Passeio na Cidade');
 
@@ -30,6 +37,8 @@ const parado = opcoesDev?.has('parado') ?? false;
 const medir = opcoesDev?.has('medir') ?? false;
 const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
+const missaoParam = opcoesDev?.get('missao');
+const missaoDev = ['balao', 'casa', 'garagem'].includes(missaoParam) ? missaoParam : null;
 const vistaParam = opcoesDev?.get('vista');
 const vistaDev = VISTAS_VALIDAS.includes(vistaParam) ? vistaParam : 'jogo';
 const mapaParam = opcoesDev?.get('mapa');
@@ -54,8 +63,8 @@ const DESTAQUE_POR_ETAPA = Object.freeze({
   esperto: 'longo',
 });
 const BOTOES_DE_NIVEL = Object.freeze(['passeio-curto', 'passeio-medio', 'passeio-longo']);
-const FALA_LARGADA = 'Bi-bi! Vamos passear! Use as setas para dirigir.';
 const MENSAGEM_SEM_WEBGL = 'Este aparelho não consegue mostrar a cidade em 3D.';
+const FALA_FIM_PADRAO = 'Chegou em casa! Que passeio legal!';
 
 const DIRECOES = Object.freeze(['cima', 'baixo', 'esquerda', 'direita']);
 const TECLA_PARA_DIRECAO = Object.freeze({
@@ -83,13 +92,43 @@ let alturaPalco = 768;
 let geracaoDoPasseio = 0;
 let geracaoDaPagina = 0;
 let ultimoTextoNarrado = '';
+let temporizadorRetorno = null;
 let temporizadorPerdaContexto = null;
 let contextoPerdido = false;
+let avisouSemRua = false;
+let rodadaRegistrada = false;
+let premioDoPasseio = null;
 
 const teclasSeguradas = [];
 let setaPonteiro = null;
 let ponteiroAtivoId = null;
 let toquePendente = null;
+
+function criarEstadoParaInicio(nivel) {
+  if (parado && !missaoDev && !nivelDev) {
+    return criarEstadoInicial({ nivel });
+  }
+  const sortear = parado ? () => 0 : Math.random;
+  let estado = criarPasseio({ nivel, sortear });
+  if (missaoDev === 'casa') {
+    estado = {
+      ...estado,
+      indiceMissao: 1,
+      baloesNoCarro: estado.missoes[0]?.cor ? [estado.missoes[0].cor] : [],
+    };
+  } else if (missaoDev === 'garagem') {
+    estado = {
+      ...estado,
+      indiceMissao: 2,
+      baloesNoCarro: estado.missoes[0]?.cor ? [estado.missoes[0].cor] : [],
+      carro: {
+        ...estado.carro,
+        no: 'ponteNorte',
+      },
+    };
+  }
+  return estado;
+}
 
 function definirInerteDaCena(ativo) {
   for (const id of ['painel', 'controles', 'buzina', 'cidade']) {
@@ -119,20 +158,111 @@ function atualizarBotaoRepetir() {
   $('repetir').disabled = !pode;
 }
 
-function mostrarTextoNarrado(texto) {
+function mostrarTextoNarrado(texto, { autoLimpar = true } = {}) {
   ultimoTextoNarrado = texto;
   $('retorno').textContent = texto;
   $('roteiro-fala').textContent = texto;
-  $('roteiro').hidden = !modoAcompanhado();
+  $('roteiro').hidden = !modoAcompanhado() || !texto;
+  clearTimeout(temporizadorRetorno);
+  if (autoLimpar && texto) {
+    temporizadorRetorno = setTimeout(() => {
+      if ($('retorno').textContent === texto) $('retorno').textContent = '';
+    }, 4500);
+  }
   atualizarBotaoRepetir();
 }
 
 function limparTextoNarrado() {
+  clearTimeout(temporizadorRetorno);
+  temporizadorRetorno = null;
   ultimoTextoNarrado = '';
   $('retorno').textContent = '';
   $('roteiro-fala').textContent = '';
   $('roteiro').hidden = true;
   atualizarBotaoRepetir();
+}
+
+function narrarSequencia(falas) {
+  const validas = falas.filter(Boolean);
+  if (!validas.length) return Promise.resolve([]);
+  const geracao = geracaoDoPasseio;
+  const pagina = geracaoDaPagina;
+  return falarSequencia(validas, {
+    aoComecar: (_indice, item) => {
+      if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina) return;
+      mostrarTextoNarrado(item.texto);
+    },
+  });
+}
+
+function repetirMissaoAtual() {
+  if ($('repetir').disabled) return;
+  const missao = missaoAtualDe(estadoJogo);
+  const texto = missao ? falaDaMissao(missao) : ultimoTextoNarrado;
+  if (!texto) return;
+  narrarSequencia([texto]);
+}
+
+function atualizarPainelDaMissao() {
+  const missao = missaoAtualDe(estadoJogo);
+  const iconeEl = $('missao-icone');
+  const textoEl = $('missao-texto');
+  const progressoEl = $('progresso-missoes');
+  const canvasEl = $('cidade');
+
+  iconeEl.innerHTML = '';
+  if (missao?.tipo === 'balao') {
+    const bolha = document.createElement('span');
+    bolha.className = `icone-balao icone-balao--${missao.cor}`;
+    iconeEl.appendChild(bolha);
+  } else if (missao?.tipo === 'casa') {
+    const caixaCasa = document.createElement('span');
+    caixaCasa.className = 'icone-casa';
+    const img = document.createElement('img');
+    img.src = '/figuras/casa.svg';
+    img.alt = '';
+    img.width = 34;
+    img.height = 34;
+    const num = document.createElement('strong');
+    num.className = 'icone-casa__numero';
+    num.textContent = String(missao.numero);
+    caixaCasa.append(img, num);
+    iconeEl.appendChild(caixaCasa);
+  } else if (missao?.tipo === 'garagem') {
+    const img = document.createElement('img');
+    img.className = 'icone-figura';
+    img.src = '/figuras/casa.svg';
+    img.alt = '';
+    img.width = 34;
+    img.height = 34;
+    iconeEl.appendChild(img);
+  } else {
+    iconeEl.textContent = '🚗';
+  }
+
+  const titulo = estadoJogo.concluido
+    ? 'Garagem'
+    : (estadoJogo.nivel === 'livre' ? 'Passeio livre' : textoDaMissao(missao));
+  textoEl.textContent = titulo;
+  canvasEl.setAttribute('aria-label', `Cidade em 3D: ${titulo}`);
+
+  progressoEl.innerHTML = '';
+  const missoes = estadoJogo.missoes || [];
+  if (estadoJogo.nivel === 'livre' || !missoes.length) {
+    progressoEl.hidden = true;
+    return;
+  }
+  progressoEl.hidden = false;
+  missoes.forEach((_, indice) => {
+    const item = document.createElement('li');
+    item.className = 'passos__item';
+    if (estadoJogo.concluido || indice < estadoJogo.indiceMissao) {
+      item.classList.add('passos__item--feito');
+    } else if (indice === estadoJogo.indiceMissao) {
+      item.classList.add('passos__item--agora');
+    }
+    progressoEl.appendChild(item);
+  });
 }
 
 function atualizarMedidor() {
@@ -149,22 +279,128 @@ function limparEntradas() {
 }
 
 function atualizarBotoesSeta() {
+  const emChegada = faseDaTela === 'chegada' || estadoJogo.concluido;
   const disponiveis = saidasDisponiveis(estadoJogo, mapaAtual);
+  const setaAjuda = (!emChegada && estadoJogo.ajudaVisivel)
+    ? rotaAteAlvo(estadoJogo, mapaAtual)?.proximaSeta || null
+    : null;
+
   for (const direcao of DIRECOES) {
     const botao = $(`seta-${direcao}`);
-    const desabilitado = !disponiveis[direcao];
+    const desabilitado = emChegada || !disponiveis[direcao];
     if (botao.disabled !== desabilitado) botao.disabled = desabilitado;
+    botao.classList.toggle('botao--seta-ajuda', !desabilitado && direcao === setaAjuda);
     if (desabilitado && setaPonteiro === direcao) {
       setaPonteiro = null;
       ponteiroAtivoId = null;
     }
   }
+  $('buzina').disabled = emChegada;
+  $('pausar').disabled = emChegada;
 }
 
 function buzinar() {
   if (faseDaTela !== 'passeio') return;
+  sincronizador?.pularSobrevoo();
   tocar('buzina');
   sincronizador?.dispararPulo();
+}
+
+function mostrarFim() {
+  if (faseDaTela !== 'chegada') return;
+  faseDaTela = 'fim';
+  renderizador?.parar();
+  limparTextoNarrado();
+  $('tela-pausa').hidden = true;
+  definirInerteDaCena(false);
+  $('texto-fim').textContent = FALA_FIM_PADRAO;
+
+  const figurinha = $('figurinha');
+  const id = premioDoPasseio?.figurinha;
+  figurinha.hidden = !id;
+  if (id) {
+    figurinha.src = caminhoDaFigura(id);
+    figurinha.alt = `Figurinha nova: ${figura(id)?.nome || id}`;
+  }
+
+  mostrarTela('fim');
+  $('de-novo').focus({ preventScroll: true });
+}
+
+function iniciarChegadaNaGaragem(missao) {
+  if (rodadaRegistrada || faseDaTela !== 'passeio') return;
+  rodadaRegistrada = true;
+  faseDaTela = 'chegada';
+  limparEntradas();
+  atualizarBotoesSeta();
+  atualizarPainelDaMissao();
+  sincronizador?.pularSobrevoo();
+  sincronizador?.dispararEntradaGaragem();
+  tocar('vitoria');
+  lancarConfete();
+
+  premioDoPasseio = estadoJogo.nivel !== 'livre'
+    ? registrarRodada('passeio-na-cidade')
+    : null;
+
+  const geracao = geracaoDoPasseio;
+  const pagina = geracaoDaPagina;
+  const espera = new Promise(resolve => setTimeout(resolve, 2000));
+  const falaFinal = narrarSequencia([falaDeAcerto(missao)]).catch(() => {});
+
+  Promise.all([espera, falaFinal]).then(() => {
+    if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina || faseDaTela !== 'chegada') return;
+    mostrarFim();
+  });
+}
+
+function processarEventos(eventos) {
+  if (!eventos.length) return;
+  const falasDoQuadro = [];
+  let atualizouPainel = false;
+
+  for (const evento of eventos) {
+    if (evento.tipo === 'semRua') {
+      tocar('clique');
+      sincronizador?.dispararSemRua();
+      if (!avisouSemRua) {
+        avisouSemRua = true;
+        falasDoQuadro.push(FALAS_FIXAS.semRua);
+      }
+    } else if (evento.tipo === 'alvoErrado') {
+      tocar('erro');
+      sincronizador?.dispararAlvoErrado(evento.alvo);
+      falasDoQuadro.push(falaDeErro(evento.missao, evento.alvo));
+    } else if (evento.tipo === 'alvoCerto') {
+      atualizouPainel = true;
+      if (evento.missao.tipo === 'balao') {
+        tocar('pop');
+        sincronizador?.dispararPegarBalao(evento.missao.cor);
+      } else if (evento.missao.tipo === 'casa') {
+        tocar('mola');
+        sincronizador?.dispararChegouCasa(evento.missao.numero);
+      }
+      if (evento.missao.tipo !== 'garagem') {
+        falasDoQuadro.push(falaDeAcerto(evento.missao));
+        const proxima = missaoAtualDe(estadoJogo);
+        if (proxima) falasDoQuadro.push(falaDaMissao(proxima));
+      }
+    } else if (evento.tipo === 'inatividade') {
+      falasDoQuadro.push(falaDaMissao(evento.missao));
+    } else if (evento.tipo === 'mostrarAjuda') {
+      falasDoQuadro.push(FALAS_FIXAS.ajuda);
+      if (evento.motivo === 'inatividade') {
+        falasDoQuadro.push(falaDaMissao(evento.missao));
+      }
+    } else if (evento.tipo === 'passeioConcluido') {
+      atualizouPainel = true;
+      iniciarChegadaNaGaragem({ tipo: 'garagem' });
+      return;
+    }
+  }
+
+  if (atualizouPainel) atualizarPainelDaMissao();
+  if (falasDoQuadro.length) narrarSequencia(falasDoQuadro);
 }
 
 function aoQuadro(dt = 0) {
@@ -179,23 +415,23 @@ function aoQuadro(dt = 0) {
     return;
   }
 
-  const setaSegurada = setaPonteiro || teclasSeguradas.at(-1) || null;
-  const entrada = toquePendente
-    ? { seta: toquePendente, segurando: false, tocou: null }
-    : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou: null };
-  toquePendente = null;
+  if (faseDaTela === 'passeio') {
+    const setaSegurada = setaPonteiro || teclasSeguradas.at(-1) || null;
+    const entrada = toquePendente
+      ? { seta: toquePendente, segurando: false, tocou: null }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou: null };
+    toquePendente = null;
 
-  const { estado: proximoEstado, eventos } = avancarPasseio(estadoJogo, dt, entrada, mapaAtual);
-  estadoJogo = proximoEstado;
-
-  for (const evento of eventos) {
-    if (evento.tipo === 'semRua') {
-      tocar('clique');
-      sincronizador?.dispararSemRua();
+    if (entrada.seta || entrada.tocou) {
+      sincronizador?.pularSobrevoo();
     }
+
+    const { estado: proximoEstado, eventos } = avancarPasseio(estadoJogo, dt, entrada, mapaAtual);
+    estadoJogo = proximoEstado;
+    processarEventos(eventos);
+    atualizarBotoesSeta();
   }
 
-  atualizarBotoesSeta();
   sincronizador?.atualizar(estadoJogo, dt, {
     larguraTela: larguraPalco,
     alturaTela: alturaPalco,
@@ -234,7 +470,7 @@ function aoRestaurarContexto() {
     $('tela-sem-webgl').hidden = true;
     faseDaTela = 'passeio';
     pausar();
-  } else if (faseDaTela === 'passeio' && !parado) {
+  } else if ((faseDaTela === 'passeio' || faseDaTela === 'chegada') && !parado) {
     renderizador?.iniciar(aoQuadro);
   }
 }
@@ -298,7 +534,10 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
 
   nivelAtual = nivel;
   faseDaTela = 'passeio';
-  estadoJogo = criarEstadoInicial({ nivel });
+  estadoJogo = criarEstadoParaInicio(nivel);
+  avisouSemRua = false;
+  rodadaRegistrada = false;
+  premioDoPasseio = null;
   limparEntradas();
   configuracoes = obterConfiguracoes();
   definirPreferencia(configuracoes.voz);
@@ -313,6 +552,7 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   $('tela-pausa').hidden = true;
   $('tela-sem-webgl').hidden = true;
   definirInerteDaCena(false);
+  atualizarPainelDaMissao();
   mostrarTela('passeio');
   $('medidor-dev').hidden = !medir;
 
@@ -332,6 +572,8 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   instancia.redimensionar();
   sincronizador?.reiniciar(estadoJogo, larguraPalco, alturaPalco);
   atualizarBotoesSeta();
+  atualizarPainelDaMissao();
+
   if (parado) {
     sincronizador?.atualizar(estadoJogo, 0, {
       larguraTela: larguraPalco,
@@ -343,6 +585,10 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
     atualizarMedidor();
     document.documentElement.dataset.pronto = '1';
     return;
+  }
+
+  if (vistaDev === 'jogo') {
+    sincronizador?.iniciarSobrevoo();
   }
 
   if (document.hidden) {
@@ -359,8 +605,11 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
     $('aviso-voz').hidden = false;
   }
   if (!automatico && !document.hidden) {
-    mostrarTextoNarrado(FALA_LARGADA);
-    falar({ texto: FALA_LARGADA });
+    const missaoInicial = missaoAtualDe(estadoJogo);
+    const falas = missaoInicial
+      ? [FALAS_FIXAS.largada, falaDaMissao(missaoInicial)]
+      : [FALAS_FIXAS.largada];
+    narrarSequencia(falas);
   }
 }
 
@@ -400,6 +649,7 @@ function voltarAoConvite() {
   $('tela-sem-webgl').hidden = true;
   definirInerteDaCena(false);
   destacarNivelRecomendado();
+  montarFaixaDeConquistas();
   mostrarTela('convite');
   const botaoFoco = BOTOES_DE_NIVEL
     .map(id => $(id))
@@ -450,15 +700,16 @@ for (const id of BOTOES_DE_NIVEL) {
   });
 }
 
+$('cidade').addEventListener('pointerdown', () => {
+  sincronizador?.pularSobrevoo();
+});
+
 $('pausar').addEventListener('click', pausar);
 $('continuar').addEventListener('click', continuar);
 $('voltar-convite-pausa').addEventListener('click', voltarAoConvite);
 $('tela-cheia').addEventListener('click', alternarTelaCheia);
-$('repetir').addEventListener('click', () => {
-  if (!ultimoTextoNarrado || $('repetir').disabled) return;
-  mostrarTextoNarrado(ultimoTextoNarrado);
-  repetirFala();
-});
+$('repetir').addEventListener('click', repetirMissaoAtual);
+
 for (const direcao of DIRECOES) {
   const botao = $(`seta-${direcao}`);
   const encerrarPonteiro = evento => {
@@ -471,6 +722,7 @@ for (const direcao of DIRECOES) {
     if (evento.pointerType === 'mouse' && evento.button !== 0) return;
     if (faseDaTela !== 'passeio' || botao.disabled) return;
     evento.preventDefault();
+    sincronizador?.pularSobrevoo();
     try {
       botao.setPointerCapture(evento.pointerId);
     } catch {
@@ -485,6 +737,7 @@ for (const direcao of DIRECOES) {
   botao.addEventListener('lostpointercapture', encerrarPonteiro);
   botao.addEventListener('click', evento => {
     if (evento.detail === 0 && faseDaTela === 'passeio' && !botao.disabled) {
+      sincronizador?.pularSobrevoo();
       toquePendente = direcao;
     }
   });
@@ -530,6 +783,7 @@ window.addEventListener('keydown', evento => {
       evento.preventDefault();
     }
     if (direcao) {
+      sincronizador?.pularSobrevoo();
       if (!evento.repeat) {
         const indice = teclasSeguradas.indexOf(direcao);
         if (indice >= 0) teclasSeguradas.splice(indice, 1);
@@ -539,8 +793,7 @@ window.addEventListener('keydown', evento => {
     } else if ((tecla === 'b' || evento.code === 'Space') && !evento.repeat) {
       buzinar();
     } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
-      mostrarTextoNarrado(ultimoTextoNarrado);
-      repetirFala();
+      repetirMissaoAtual();
     } else if (tecla === 'p' && !evento.repeat) {
       pausar();
     }
@@ -565,6 +818,6 @@ atualizarBotaoTelaCheia();
 atualizarBotaoRepetir();
 mostrarTela('convite');
 
-if (parado || nivelDev || simularSemWebGL || vistaParam || mapaParam) {
+if (parado || nivelDev || missaoDev || simularSemWebGL || vistaParam || mapaParam) {
   iniciarPasseio(nivelDev || 'curto', { automatico: true });
 }

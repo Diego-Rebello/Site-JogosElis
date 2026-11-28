@@ -1,9 +1,15 @@
 /**
- * jogo.js — estado e regras puras do movimento do carrinho no grafo de ruas.
+ * jogo.js — estado e regras puras do movimento do carrinho, missões,
+ * paradas automáticas, ajuda por tentativas e inatividade.
  *
  * Não importa three nem toca no DOM.
  */
-import { DIRECOES_DA_TELA, MAPA, NO_LARGADA, obterNo, saidasDoNo } from './mapa.js';
+import {
+  DIRECOES_DA_TELA, MAPA, NO_GARAGEM, NO_LARGADA, caminhoMaisCurto, ehNoDePassagem, obterNo,
+  proximoNoDeDecisao, saidasDoNo,
+} from './mapa.js';
+import { estaNaCurva } from './animacoes.js';
+import { CORES_BALAO, alvoDaMissao, montarPasseio } from './missoes.js';
 
 export const VELOCIDADE_POR_NIVEL = Object.freeze({
   curto: 4.0,
@@ -13,6 +19,9 @@ export const VELOCIDADE_POR_NIVEL = Object.freeze({
 });
 
 export const TEMPO_ACELERACAO = 0.4;
+export const FATOR_MEIA_VOLTA = 0.4;
+export const TEMPO_INATIVIDADE_FALA = 12;
+export const TEMPO_INATIVIDADE_AJUDA = 24;
 
 const SETA_POR_DIRECAO = Object.freeze({
   sul: 'cima',
@@ -34,31 +43,99 @@ function comprimentoEntreNos(idDe, idPara, mapa) {
   return Math.hypot(b.x - a.x, b.z - a.z);
 }
 
+function distanciaNoTrecho(ponto, de, para, mapa) {
+  const noDe = obterNo(de, mapa);
+  const noPara = obterNo(para, mapa);
+  if (!noDe || !noPara) return 0;
+  return Math.hypot(ponto.x - noDe.x, ponto.z - noDe.z);
+}
+
+function arestaIgual(aresta, de, para) {
+  return Array.isArray(aresta)
+    && ((aresta[0] === de && aresta[1] === para) || (aresta[0] === para && aresta[1] === de));
+}
+
+function alvoCompativelComMissao(alvo, missao, baloesVisiveis, baloesNoCarro) {
+  if (!missao) return false;
+  if (missao.tipo === 'balao') {
+    return alvo.tipo === 'balao'
+      && baloesVisiveis.includes(alvo.cor)
+      && !baloesNoCarro.includes(alvo.cor);
+  }
+  if (missao.tipo === 'casa') {
+    return alvo.tipo === 'casa';
+  }
+  return false;
+}
+
+function alvoEhCerto(alvo, missao) {
+  if (!missao || !alvo) return false;
+  if (missao.tipo === 'balao') return alvo.tipo === 'balao' && alvo.cor === missao.cor;
+  if (missao.tipo === 'casa') return alvo.tipo === 'casa' && alvo.numero === missao.numero;
+  if (missao.tipo === 'garagem') return alvo.tipo === 'garagem';
+  return false;
+}
+
+/** Devolve a missão ativa no momento, ou null se o passeio acabou ou é livre. */
+export function missaoAtualDe(estado) {
+  if (!estado || estado.concluido) return null;
+  return estado.missoes?.[estado.indiceMissao] || null;
+}
+
 /** Cria o estado inicial do passeio com o carro parado na largada, virado para o sul. */
-export function criarEstadoInicial({ nivel = 'curto' } = {}) {
+export function criarEstadoInicial({
+  nivel = 'curto',
+  missoes = [],
+  baloesVisiveis = null,
+  ponteBaixa = true,
+  portaoAberto = true,
+  noInicial = NO_LARGADA,
+} = {}) {
   return {
     nivel,
-    missoes: [],
+    missoes: Array.isArray(missoes) ? missoes.map(m => ({ ...m })) : [],
     indiceMissao: 0,
     tentativas: 0,
     ajudaVisivel: false,
+    baloesVisiveis: Array.isArray(baloesVisiveis) ? [...baloesVisiveis] : [...CORES_BALAO],
     carro: {
-      no: NO_LARGADA,
+      no: noInicial,
       trecho: null,
       direcao: 'sul',
       velocidade: 0,
       pedido: null,
       distanciaTotal: 0,
+      paradoNoAlvo: null,
+      alvoIgnorado: null,
+      setaRetidaAoParar: null,
     },
     semaforo: { cor: 'vermelho', tempo: 0 },
-    ponte: { baixa: true, progresso: 1 },
-    portao: { aberto: true, comChave: false },
+    ponte: { baixa: ponteBaixa, progresso: ponteBaixa ? 1 : 0 },
+    portao: { aberto: portaoAberto, comChave: false },
     baloesNoCarro: [],
     blocos: { proximo: 1 },
     feitos: { baloes: 0, casas: [], ponte: false, portao: false, pulos: false },
     inativo: 0,
+    inatividadeAvisada: false,
     concluido: false,
   };
+}
+
+/** Sorteia as missões do nível pedido e devolve o estado inicial pronto para jogar. */
+export function criarPasseio({
+  nivel = 'curto',
+  sortear = Math.random,
+  missoes,
+  baloesVisiveis,
+} = {}) {
+  const plano = montarPasseio(nivel, sortear);
+  return criarEstadoInicial({
+    nivel: plano.nivel,
+    missoes: missoes ?? plano.missoes,
+    baloesVisiveis: baloesVisiveis ?? plano.baloesVisiveis,
+    ponteBaixa: plano.ponteBaixa,
+    portaoAberto: plano.portaoAberto,
+  });
 }
 
 /** Informa quais das 4 setas têm rua disponível no momento (parado ou no próximo nó). */
@@ -76,7 +153,15 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   if (carro.trecho) {
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
     const oposta = SETA_OPOSTA[setaAtual];
-    const saidasProx = saidasDoNo(carro.trecho.para, mapa);
+    if (carro.paradoNoAlvo) {
+      return {
+        cima: setaAtual === 'cima' || oposta === 'cima',
+        baixo: setaAtual === 'baixo' || oposta === 'baixo',
+        esquerda: setaAtual === 'esquerda' || oposta === 'esquerda',
+        direita: setaAtual === 'direita' || oposta === 'direita',
+      };
+    }
+    const saidasProx = saidasDoNo(proximoNoDeDecisao(carro.trecho.para, setaAtual, mapa), mapa);
     return {
       cima: oposta === 'cima' || Boolean(saidasProx.cima),
       baixo: oposta === 'baixo' || Boolean(saidasProx.baixo),
@@ -87,21 +172,199 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   return { cima: false, baixo: false, esquerda: false, direita: false };
 }
 
+function posCarroNoEixo(carro, mapa) {
+  if (carro.no) {
+    const no = obterNo(carro.no, mapa);
+    return no ? { x: no.x, z: no.z } : null;
+  }
+  if (carro.trecho) {
+    const a = obterNo(carro.trecho.de, mapa);
+    const b = obterNo(carro.trecho.para, mapa);
+    if (!a || !b) return null;
+    const f = carro.trecho.comprimento > 0
+      ? Math.max(0, Math.min(1, carro.trecho.distancia / carro.trecho.comprimento))
+      : 0;
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+  }
+  return null;
+}
+
+function adicionarPontoSemDuplicata(lista, ponto) {
+  const ultimo = lista.at(-1);
+  if (ultimo && Math.hypot(ultimo.x - ponto.x, ultimo.z - ponto.z) < 1e-3) return;
+  lista.push({ x: ponto.x, z: ponto.z });
+}
+
+function setaParaSegmento(de, para) {
+  const dx = para.x - de.x;
+  const dz = para.z - de.z;
+  const sx = Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0;
+  const sz = Math.abs(dz) > Math.abs(dx) ? Math.sign(dz) : 0;
+  return Object.keys(DIRECOES_DA_TELA).find(
+    chave => DIRECOES_DA_TELA[chave].dx === sx && DIRECOES_DA_TELA[chave].dz === sz,
+  ) || null;
+}
+
+/**
+ * Calcula a rota mais curta no grafo desde a posição atual do carrinho até a parada
+ * do alvo da missão atual. Devolve `{ pontos, proximaSeta, alvo }` ou `null`.
+ */
+export function rotaAteAlvo(estado, mapa = MAPA) {
+  const missao = missaoAtualDe(estado);
+  const alvo = alvoDaMissao(missao, mapa);
+  if (!alvo || !alvo.aresta || !alvo.parada) return null;
+
+  const { carro } = estado;
+  const posCarro = posCarroNoEixo(carro, mapa);
+  if (!posCarro) return null;
+
+  let pontos = null;
+  if (carro.trecho && arestaIgual(alvo.aresta, carro.trecho.de, carro.trecho.para)) {
+    pontos = [];
+    adicionarPontoSemDuplicata(pontos, posCarro);
+    adicionarPontoSemDuplicata(pontos, alvo.parada);
+  } else {
+    const origens = carro.no
+      ? [{ no: carro.no, dist: 0 }]
+      : [
+        { no: carro.trecho.de, dist: carro.trecho.distancia },
+        { no: carro.trecho.para, dist: Math.max(0, carro.trecho.comprimento - carro.trecho.distancia) },
+      ];
+    const destinos = alvo.aresta[0] === alvo.aresta[1] ? [alvo.aresta[0]] : [alvo.aresta[0], alvo.aresta[1]];
+    let melhorTotal = Infinity;
+    let melhorCaminho = null;
+
+    for (const orig of origens) {
+      for (const destId of destinos) {
+        const caminho = caminhoMaisCurto(orig.no, destId, {
+          mapa,
+          bloquearPonte: !estado.ponte?.baixa,
+          bloquearPortao: !estado.portao?.aberto,
+        });
+        if (!caminho) continue;
+        let comp = orig.dist;
+        for (let i = 0; i < caminho.length - 1; i += 1) {
+          comp += comprimentoEntreNos(caminho[i], caminho[i + 1], mapa);
+        }
+        const noDest = obterNo(destId, mapa);
+        comp += Math.hypot(noDest.x - alvo.parada.x, noDest.z - alvo.parada.z);
+        if (comp < melhorTotal) {
+          melhorTotal = comp;
+          melhorCaminho = caminho;
+        }
+      }
+    }
+
+    if (!melhorCaminho) return null;
+    pontos = [];
+    adicionarPontoSemDuplicata(pontos, posCarro);
+    for (const idNo of melhorCaminho) {
+      const no = obterNo(idNo, mapa);
+      if (no) adicionarPontoSemDuplicata(pontos, no);
+    }
+    adicionarPontoSemDuplicata(pontos, alvo.parada);
+  }
+
+  const proximaSeta = pontos.length >= 2 ? setaParaSegmento(pontos[0], pontos[1]) : null;
+  return { pontos, proximaSeta, alvo };
+}
+
+/** Vira o carro para trás no mesmo trecho, a partir do ponto onde ele está. */
+function fazerMeiaVolta(carro, seta, eventos) {
+  const ant = carro.trecho;
+  const novaDist = Math.max(0, ant.comprimento - ant.distancia);
+  const dirAnterior = carro.direcao;
+  carro.direcao = DIRECOES_DA_TELA[seta].direcao;
+  carro.pedido = null;
+  // Meia-volta sai do zero: a curva em U é mais longa que o trecho que ela ocupa.
+  carro.velocidade = 0;
+  carro.trecho = {
+    de: ant.para,
+    para: ant.de,
+    comprimento: ant.comprimento,
+    distancia: novaDist,
+    direcaoAnterior: dirAnterior,
+    distanciaCurvaInicio: novaDist,
+  };
+  eventos.push({
+    tipo: 'partiu',
+    de: carro.trecho.de,
+    para: carro.trecho.para,
+    direcao: carro.direcao,
+    meiaVolta: true,
+  });
+}
+
+/**
+ * Próximo alvo do tipo da missão à frente do carro, onde ele deve parar sozinho (regra 5).
+ * Alvo errado só para o carro quando ele está indo para o lado contrário do caminho mais curto
+ * até o alvo certo: quem dirige para o lado certo passa pelas casas e balões do caminho sem
+ * parar, e assim a parada errada (que conta tentativa) é sempre um erro de verdade.
+ */
+function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa) {
+  if (!carro.trecho || !missao) return null;
+  const { de, para, comprimento, distancia } = carro.trecho;
+  const baloesVisiveis = estado.baloesVisiveis || CORES_BALAO;
+  const aFrente = [];
+
+  for (const alvo of mapa.alvos) {
+    if (!arestaIgual(alvo.aresta, de, para)) continue;
+    if (!alvoCompativelComMissao(alvo, missao, baloesVisiveis, baloesNoCarro)) continue;
+
+    const distAlvo = distanciaNoTrecho(alvo.parada, de, para, mapa);
+    if (distAlvo < distancia - 1e-4 || distAlvo >= comprimento - 1e-4) continue;
+    if (alvo.id === carro.alvoIgnorado && Math.abs(distAlvo - distancia) < 0.25) continue;
+    aFrente.push({ alvo, distAlvo, certo: alvoEhCerto(alvo, missao) });
+  }
+  if (!aFrente.length) return null;
+  aFrente.sort((a, b) => a.distAlvo - b.distAlvo);
+  if (aFrente[0].certo) return aFrente[0];
+
+  const rota = rotaAteAlvo({ ...estado, carro, missoes: [missao], indiceMissao: 0, concluido: false }, mapa);
+  const noCaminhoCerto = Boolean(rota) && rota.proximaSeta === SETA_POR_DIRECAO[carro.direcao];
+  if (!noCaminhoCerto) return aFrente[0];
+  return aFrente.find(item => item.certo) || null;
+}
+
 /**
  * Avança o estado do passeio por `dt` segundos com base na entrada do jogador.
  * Devolve `{ estado, eventos }` sem mutar o estado recebido.
  */
 export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
+  if (estado.concluido) {
+    return { estado, eventos: [] };
+  }
+
   const carro = {
     ...estado.carro,
     trecho: estado.carro.trecho ? { ...estado.carro.trecho } : null,
   };
+  const baloesNoCarro = [...(estado.baloesNoCarro || [])];
+  const feitos = {
+    ...(estado.feitos || { baloes: 0, casas: [], ponte: false, portao: false, pulos: false }),
+    casas: [...(estado.feitos?.casas || [])],
+  };
+
+  let indiceMissao = estado.indiceMissao || 0;
+  let tentativas = estado.tentativas || 0;
+  let ajudaVisivel = Boolean(estado.ajudaVisivel);
+  let inativo = estado.inativo || 0;
+  let inatividadeAvisada = Boolean(estado.inatividadeAvisada);
+  let concluido = Boolean(estado.concluido);
+
   const dtSeguro = Math.max(0, Math.min(Number(dt) || 0, 0.1));
   const seta = entrada?.seta || null;
   const segurando = Boolean(entrada?.segurando);
   const vMax = VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto;
   const aceleracao = vMax / TEMPO_ACELERACAO;
   const eventos = [];
+
+  if (carro.setaRetidaAoParar && (!segurando || seta !== carro.setaRetidaAoParar)) {
+    carro.setaRetidaAoParar = null;
+  }
+  const entradaBloqueadaAoParar = Boolean(
+    carro.paradoNoAlvo && segurando && seta && seta === carro.setaRetidaAoParar,
+  );
 
   if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
@@ -120,7 +383,40 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         carro.direcao = DIRECOES_DA_TELA[seta].direcao;
         carro.no = null;
         carro.pedido = null;
+        carro.alvoIgnorado = null;
         eventos.push({ tipo: 'partiu', de, para, direcao: carro.direcao });
+      } else if (!segurando) {
+        eventos.push({ tipo: 'semRua', seta });
+      }
+    }
+  } else if (carro.paradoNoAlvo && carro.trecho) {
+    if (seta && DIRECOES_DA_TELA[seta] && !entradaBloqueadaAoParar) {
+      const setaAtual = SETA_POR_DIRECAO[carro.direcao];
+      if (seta === setaAtual) {
+        carro.alvoIgnorado = carro.paradoNoAlvo;
+        carro.paradoNoAlvo = null;
+        carro.setaRetidaAoParar = null;
+        eventos.push({
+          tipo: 'partiu',
+          de: carro.trecho.de,
+          para: carro.trecho.para,
+          direcao: carro.direcao,
+        });
+      } else if (seta === SETA_OPOSTA[setaAtual]) {
+        carro.alvoIgnorado = carro.paradoNoAlvo;
+        carro.paradoNoAlvo = null;
+        carro.setaRetidaAoParar = null;
+        if (estaNaCurva(carro, mapa)) {
+          carro.pedido = seta;
+          eventos.push({
+            tipo: 'partiu',
+            de: carro.trecho.de,
+            para: carro.trecho.para,
+            direcao: carro.direcao,
+          });
+        } else {
+          fazerMeiaVolta(carro, seta, eventos);
+        }
       } else if (!segurando) {
         eventos.push({ tipo: 'semRua', seta });
       }
@@ -128,30 +424,14 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   } else if (carro.trecho && seta && DIRECOES_DA_TELA[seta]) {
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
     if (seta === SETA_OPOSTA[setaAtual]) {
-      const ant = carro.trecho;
-      const novaDist = Math.max(0, ant.comprimento - ant.distancia);
-      const dirAnterior = carro.direcao;
-      carro.direcao = DIRECOES_DA_TELA[seta].direcao;
-      carro.pedido = null;
-      carro.trecho = {
-        de: ant.para,
-        para: ant.de,
-        comprimento: ant.comprimento,
-        distancia: novaDist,
-        direcaoAnterior: dirAnterior,
-        distanciaCurvaInicio: novaDist,
-      };
-      eventos.push({
-        tipo: 'partiu',
-        de: carro.trecho.de,
-        para: carro.trecho.para,
-        direcao: carro.direcao,
-        meiaVolta: true,
-      });
+      // No meio de uma curva (esquina ou outra meia-volta) a meia-volta fica guardada e
+      // acontece quando a curva termina; virar ali faria o carro pular de faixa.
+      if (estaNaCurva(carro, mapa)) carro.pedido = seta;
+      else fazerMeiaVolta(carro, seta, eventos);
     } else if (seta === setaAtual) {
       if (!segurando) carro.pedido = null;
     } else {
-      const saidasProx = saidasDoNo(carro.trecho.para, mapa);
+      const saidasProx = saidasDoNo(proximoNoDeDecisao(carro.trecho.para, setaAtual, mapa), mapa);
       if (saidasProx[seta]) {
         carro.pedido = seta;
       } else if (!segurando) {
@@ -160,51 +440,162 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   }
 
-  if (dtSeguro > 0 && carro.trecho) {
+  if (
+    carro.trecho
+    && !carro.paradoNoAlvo
+    && carro.pedido === SETA_OPOSTA[SETA_POR_DIRECAO[carro.direcao]]
+    && !estaNaCurva(carro, mapa)
+  ) {
+    fazerMeiaVolta(carro, carro.pedido, eventos);
+  }
+
+  const missaoAntesDoPasso = estado.missoes?.[indiceMissao] || null;
+
+  if (dtSeguro > 0 && carro.trecho && !carro.paradoNoAlvo) {
     const saidasProx = saidasDoNo(carro.trecho.para, mapa);
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
-    const proximaSeta = (carro.pedido && saidasProx[carro.pedido])
+    const passagem = ehNoDePassagem(carro.trecho.para, mapa);
+    const seguirReto = (segurando && seta === setaAtual) || passagem;
+    // Meia-volta guardada não vira num nó de passagem: a curva continua do outro lado
+    // dele e a meia-volta acontece quando ela terminar.
+    const pedidoValido = carro.pedido && saidasProx[carro.pedido]
+      && !(passagem && carro.pedido === SETA_OPOSTA[setaAtual]);
+    const proximaSeta = pedidoValido
       ? carro.pedido
-      : ((segurando && seta === setaAtual && saidasProx[setaAtual]) ? setaAtual : null);
+      : ((seguirReto && saidasProx[setaAtual]) ? setaAtual : null);
 
-    const restante = Math.max(0, carro.trecho.comprimento - carro.trecho.distancia);
+    // Na curva em U o caminho desenhado é bem mais longo que o trecho andado: vai devagar.
+    const fazendoMeiaVolta = estaNaCurva(carro, mapa)
+      && SETA_OPOSTA[SETA_POR_DIRECAO[carro.trecho.direcaoAnterior]] === setaAtual;
+    const vTeto = fazendoMeiaVolta ? vMax * FATOR_MEIA_VOLTA : vMax;
+
+    const proximoAlvo = localizarProximoAlvoNoTrecho(
+      estado,
+      carro,
+      missaoAntesDoPasso,
+      baloesNoCarro,
+      mapa,
+    );
+
+    const restanteNo = Math.max(0, carro.trecho.comprimento - carro.trecho.distancia);
+    const restanteAlvo = proximoAlvo
+      ? Math.max(0, proximoAlvo.distAlvo - carro.trecho.distancia)
+      : Infinity;
+    const deveFrearNo = !proximaSeta;
+    const distanciaFreio = proximoAlvo
+      ? (deveFrearNo ? Math.min(restanteNo, restanteAlvo) : restanteAlvo)
+      : (deveFrearNo ? restanteNo : Infinity);
     const distFreio = (carro.velocidade * carro.velocidade) / (2 * aceleracao);
 
-    if (!proximaSeta && restante <= distFreio + 0.05) {
-      const vFreio = Math.max(0.35, Math.sqrt(2 * aceleracao * restante));
-      const vDesejada = Math.min(vMax, vFreio);
+    if (distanciaFreio <= distFreio + 0.05) {
+      const vFreio = Math.max(0.35, Math.sqrt(2 * aceleracao * distanciaFreio));
+      const vDesejada = Math.min(vTeto, vFreio);
       if (carro.velocidade > vDesejada) {
         carro.velocidade = Math.max(vDesejada, carro.velocidade - aceleracao * dtSeguro);
       } else {
         carro.velocidade = Math.min(vDesejada, carro.velocidade + aceleracao * dtSeguro);
       }
     } else {
-      carro.velocidade = Math.min(vMax, carro.velocidade + aceleracao * dtSeguro);
+      carro.velocidade = Math.min(vTeto, carro.velocidade + aceleracao * dtSeguro);
     }
 
+    const distAntes = carro.trecho.distancia;
     const delta = carro.velocidade * dtSeguro;
     carro.trecho.distancia += delta;
     carro.distanciaTotal += delta;
 
-    if (carro.trecho.distancia >= carro.trecho.comprimento) {
+    if (proximoAlvo && distAntes + delta >= proximoAlvo.distAlvo) {
+      const excesso = carro.trecho.distancia - proximoAlvo.distAlvo;
+      carro.trecho.distancia = proximoAlvo.distAlvo;
+      carro.distanciaTotal = Math.max(0, carro.distanciaTotal - excesso);
+      carro.velocidade = 0;
+      carro.pedido = null;
+      carro.paradoNoAlvo = proximoAlvo.alvo.id;
+      carro.setaRetidaAoParar = segurando ? seta : null;
+      eventos.push({ tipo: 'paradaNoAlvo', alvo: proximoAlvo.alvo });
+
+      if (alvoEhCerto(proximoAlvo.alvo, missaoAntesDoPasso)) {
+        if (missaoAntesDoPasso.tipo === 'balao') {
+          if (!baloesNoCarro.includes(missaoAntesDoPasso.cor)) {
+            baloesNoCarro.push(missaoAntesDoPasso.cor);
+          }
+          feitos.baloes += 1;
+        } else if (missaoAntesDoPasso.tipo === 'casa') {
+          if (!feitos.casas.includes(missaoAntesDoPasso.numero)) {
+            feitos.casas.push(missaoAntesDoPasso.numero);
+          }
+        }
+        eventos.push({ tipo: 'alvoCerto', missao: missaoAntesDoPasso, alvo: proximoAlvo.alvo });
+        eventos.push({ tipo: 'missaoCumprida', missao: missaoAntesDoPasso, indice: indiceMissao });
+        indiceMissao += 1;
+        tentativas = 0;
+        ajudaVisivel = false;
+        inativo = 0;
+        inatividadeAvisada = false;
+      } else {
+        tentativas += 1;
+        inativo = 0;
+        inatividadeAvisada = false;
+        eventos.push({
+          tipo: 'alvoErrado',
+          missao: missaoAntesDoPasso,
+          alvo: proximoAlvo.alvo,
+          tentativas,
+        });
+        if (tentativas >= 2 && !ajudaVisivel) {
+          ajudaVisivel = true;
+          eventos.push({
+            tipo: 'mostrarAjuda',
+            missao: missaoAntesDoPasso,
+            motivo: 'tentativas',
+          });
+        }
+      }
+    } else if (carro.trecho.distancia >= carro.trecho.comprimento) {
       const excesso = carro.trecho.distancia - carro.trecho.comprimento;
       const noChegada = carro.trecho.para;
       eventos.push({ tipo: 'chegouNoCruzamento', no: noChegada });
 
-      if (proximaSeta && saidasProx[proximaSeta]) {
+      if (noChegada === NO_GARAGEM && missaoAntesDoPasso?.tipo === 'garagem') {
+        carro.distanciaTotal = Math.max(0, carro.distanciaTotal - excesso);
+        carro.no = noChegada;
+        carro.trecho = null;
+        carro.velocidade = 0;
+        carro.pedido = null;
+        carro.alvoIgnorado = null;
+
+        const alvoGaragem = mapa.alvos.find(a => a.tipo === 'garagem') || { id: 'garagem', tipo: 'garagem' };
+        eventos.push({ tipo: 'paradaNoAlvo', alvo: alvoGaragem });
+        eventos.push({ tipo: 'alvoCerto', missao: missaoAntesDoPasso, alvo: alvoGaragem });
+        eventos.push({ tipo: 'missaoCumprida', missao: missaoAntesDoPasso, indice: indiceMissao });
+        eventos.push({ tipo: 'passeioConcluido', nivel: estado.nivel });
+
+        indiceMissao = estado.missoes.length;
+        tentativas = 0;
+        ajudaVisivel = false;
+        inativo = 0;
+        inatividadeAvisada = false;
+        concluido = true;
+      } else if (proximaSeta && saidasProx[proximaSeta]) {
         const proxSaida = saidasProx[proximaSeta];
         const novoComp = comprimentoEntreNos(noChegada, proxSaida.no, mapa);
         const dirAnterior = carro.direcao;
         carro.direcao = DIRECOES_DA_TELA[proximaSeta].direcao;
-        carro.pedido = null;
+        // Seguindo reto por um nó de passagem, o pedido de virar continua guardado.
+        if (proximaSeta === carro.pedido) carro.pedido = null;
         carro.no = null;
+        carro.alvoIgnorado = null;
+        const reto = proximaSeta === setaAtual;
+        const antigo = carro.trecho;
         carro.trecho = {
           de: noChegada,
           para: proxSaida.no,
           comprimento: novoComp,
           distancia: Math.min(excesso, novoComp * 0.5),
-          direcaoAnterior: dirAnterior,
-          distanciaCurvaInicio: 0,
+          // Seguindo reto, a curva que ainda não terminou (meia-volta perto de um nó de
+          // passagem) continua no trecho novo, medida a partir do novo nó de origem.
+          direcaoAnterior: reto ? antigo.direcaoAnterior : dirAnterior,
+          distanciaCurvaInicio: reto ? (antigo.distanciaCurvaInicio || 0) - antigo.comprimento : 0,
         };
         eventos.push({
           tipo: 'partiu',
@@ -218,12 +609,56 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         carro.trecho = null;
         carro.velocidade = 0;
         carro.pedido = null;
+        carro.alvoIgnorado = null;
+      }
+    }
+
+    if (carro.trecho && carro.alvoIgnorado) {
+      const alvoIgn = mapa.alvos.find(a => a.id === carro.alvoIgnorado);
+      if (!alvoIgn || !arestaIgual(alvoIgn.aresta, carro.trecho.de, carro.trecho.para)) {
+        carro.alvoIgnorado = null;
+      } else {
+        const distIgn = distanciaNoTrecho(alvoIgn.parada, carro.trecho.de, carro.trecho.para, mapa);
+        if (Math.abs(distIgn - carro.trecho.distancia) >= 0.25) {
+          carro.alvoIgnorado = null;
+        }
       }
     }
   }
 
+  const missaoAtual = concluido ? null : (estado.missoes?.[indiceMissao] || null);
+  const emMovimento = Boolean(carro.trecho && !carro.paradoNoAlvo);
+  const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou)
+    || (Boolean(seta) && !entradaBloqueadaAoParar);
+
+  if (emMovimento || houveAcao) {
+    inativo = 0;
+    inatividadeAvisada = false;
+  } else if (!concluido && missaoAtual && dtSeguro > 0) {
+    inativo += dtSeguro;
+    if (!inatividadeAvisada && inativo + 1e-6 >= TEMPO_INATIVIDADE_FALA) {
+      inatividadeAvisada = true;
+      eventos.push({ tipo: 'inatividade', missao: missaoAtual });
+    }
+    if (!ajudaVisivel && inativo + 1e-6 >= TEMPO_INATIVIDADE_AJUDA) {
+      ajudaVisivel = true;
+      eventos.push({ tipo: 'mostrarAjuda', missao: missaoAtual, motivo: 'inatividade' });
+    }
+  }
+
   return {
-    estado: { ...estado, carro },
+    estado: {
+      ...estado,
+      indiceMissao,
+      tentativas,
+      ajudaVisivel,
+      carro,
+      baloesNoCarro,
+      feitos,
+      inativo,
+      inatividadeAvisada,
+      concluido,
+    },
     eventos,
   };
 }

@@ -606,7 +606,29 @@ function construirGrafo(definicao) {
   return { nos, arestas };
 }
 
-function construirAlvos(definicao, construcoes) {
+/** Trecho do grafo que contém o ponto (nas pontas, o primeiro da lista). */
+function arestaQueContem(ponto, { nos, arestas }) {
+  const aresta = arestas.find(({ de, para }) => {
+    const a = nos[de];
+    const b = nos[para];
+    const dentro = ponto.x >= Math.min(a.x, b.x) - 1e-6 && ponto.x <= Math.max(a.x, b.x) + 1e-6
+      && ponto.z >= Math.min(a.z, b.z) - 1e-6 && ponto.z <= Math.max(a.z, b.z) + 1e-6;
+    return dentro && (a.x === b.x ? Math.abs(ponto.x - a.x) < 1e-6 : Math.abs(ponto.z - a.z) < 1e-6);
+  });
+  return aresta ? [aresta.de, aresta.para] : null;
+}
+
+function construirAlvos(definicao, construcoes, grafo) {
+  // Casas, balões e chave ficam na calçada de uma rua leste-oeste: a parada é o ponto da
+  // rua mais próxima em frente ao alvo, e o trecho sai do grafo (nada de ids escritos à mão).
+  const naRuaMaisProxima = item => {
+    const z = definicao.ruasZ.reduce((melhor, rz) => (
+      Math.abs(rz - item.z) < Math.abs(melhor - item.z) ? rz : melhor
+    ));
+    const parada = { x: item.x, z };
+    return { aresta: arestaQueContem(parada, grafo), parada };
+  };
+
   const casasNumeradas = construcoes
     .filter(c => c.numero)
     .sort((a, b) => a.numero - b.numero)
@@ -616,8 +638,7 @@ function construirAlvos(definicao, construcoes) {
       numero: c.numero,
       x: c.x,
       z: c.z,
-      aresta: c.x > 0 ? ['x0z0', 'x22z0'] : ['x0z0', 'x-22z0'],
-      parada: { x: c.x, z: 0 },
+      ...naRuaMaisProxima(c),
     }));
 
   const baloes = definicao.baloes.map(b => ({
@@ -626,8 +647,7 @@ function construirAlvos(definicao, construcoes) {
     cor: b.cor,
     x: b.x,
     z: b.z,
-    aresta: b.x > 0 ? ['x0z0', 'x22z0'] : ['x0z0', 'x-22z0'],
-    parada: { x: b.x, z: 0 },
+    ...naRuaMaisProxima(b),
   }));
 
   const blocos = definicao.blocos.map(b => ({
@@ -648,15 +668,14 @@ function construirAlvos(definicao, construcoes) {
       tipo: 'chave',
       x: definicao.chave.x,
       z: definicao.chave.z,
-      aresta: ['x0z0', 'x-22z0'],
-      parada: { x: definicao.chave.x, z: 0 },
+      ...naRuaMaisProxima(definicao.chave),
     },
     {
       id: 'alavanca',
       tipo: 'alavanca',
       x: definicao.alavanca.x,
       z: definicao.alavanca.z,
-      aresta: ['x0z0', 'ponteNorte'],
+      aresta: arestaQueContem({ x: definicao.ponte.x, z: definicao.alavanca.z }, grafo),
       parada: { x: definicao.ponte.x, z: definicao.alavanca.z },
     },
     {
@@ -755,7 +774,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   const arvoresCidade = quadras.flatMap(q => q.arvores);
   const postes = quadras.flatMap(q => q.postes);
   const { nos, arestas } = construirGrafo(definicao);
-  const alvos = construirAlvos(definicao, construcoes);
+  const alvos = construirAlvos(definicao, construcoes, { nos, arestas });
   const limites = limitesDoMapa(definicao);
 
   return Object.freeze({
@@ -832,6 +851,30 @@ export function saidasDoNo(id, mapa = MAPA) {
     }
   }
   return saidas;
+}
+
+/**
+ * Nó de passagem: só duas saídas, uma oposta à outra (largada, cabeceiras da ponte,
+ * entrada do parque). Não é cruzamento nem ponta de rua, então o carro não para nele
+ * sozinho e o "vire no próximo" vale para o cruzamento seguinte. As paradas da regra 5
+ * de 2.3 (alvo da missão, sinal, ponte levantada) entram como condição própria, não como nó.
+ */
+export function ehNoDePassagem(id, mapa = MAPA) {
+  const saidas = saidasDoNo(id, mapa);
+  const setas = Object.keys(saidas).filter(seta => saidas[seta]);
+  return setas.length === 2 && DIRECOES_DA_TELA[setas[0]].dx === -DIRECOES_DA_TELA[setas[1]].dx
+    && DIRECOES_DA_TELA[setas[0]].dz === -DIRECOES_DA_TELA[setas[1]].dz;
+}
+
+/** Primeiro nó, seguindo reto a partir de `id`, onde dá para virar ou a rua acaba. */
+export function proximoNoDeDecisao(id, seta, mapa = MAPA) {
+  let atual = id;
+  for (let passos = 0; passos < 64 && ehNoDePassagem(atual, mapa); passos += 1) {
+    const saida = saidasDoNo(atual, mapa)[seta];
+    if (!saida) break;
+    atual = saida.no;
+  }
+  return atual;
 }
 
 /**

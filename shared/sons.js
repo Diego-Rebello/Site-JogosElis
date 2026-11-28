@@ -73,6 +73,26 @@ function nota(ctx, { frequencia, duracao, tipo = 'sine', volume = 0.18, inicio =
   oscilador.stop(t0 + duracao + 0.02);
 }
 
+/** Nota cuja frequência desliza suave de `de` até `para` (pop de balão, mola). */
+function glissando(ctx, { de, para, duracao, tipo = 'sine', volume = 0.14, inicio = 0 }) {
+  const t0 = ctx.currentTime + inicio;
+  const oscilador = ctx.createOscillator();
+  const ganho = ctx.createGain();
+
+  oscilador.type = tipo;
+  oscilador.frequency.setValueAtTime(de, t0);
+  oscilador.frequency.exponentialRampToValueAtTime(para, t0 + duracao);
+
+  ganho.gain.setValueAtTime(0.0001, t0);
+  ganho.gain.exponentialRampToValueAtTime(volume, t0 + 0.01);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+
+  oscilador.connect(ganho);
+  ganho.connect(ctx.destination);
+  oscilador.start(t0);
+  oscilador.stop(t0 + duracao + 0.02);
+}
+
 // Frequências das notas usadas (em hertz).
 const DO5 = 523.25;
 const MI5 = 659.25;
@@ -104,9 +124,21 @@ const RECEITAS = {
     nota(ctx, { frequencia: 440, duracao: 0.09, tipo: 'square', volume: 0.08, inicio: 0 });
     nota(ctx, { frequencia: 554.37, duracao: 0.11, tipo: 'square', volume: 0.08, inicio: 0.13 });
   },
+
+  // Estalo alegre e suave de pegar balão.
+  pop: ctx => {
+    glissando(ctx, { de: 300, para: 840, duracao: 0.075, tipo: 'sine', volume: 0.15, inicio: 0 });
+    nota(ctx, { frequencia: 980, duracao: 0.045, tipo: 'sine', volume: 0.09, inicio: 0.06 });
+  },
+
+  // Mola gentil para chegada na casa e pulo de placa/bloco.
+  mola: ctx => {
+    glissando(ctx, { de: 240, para: 540, duracao: 0.1, tipo: 'triangle', volume: 0.13, inicio: 0 });
+    glissando(ctx, { de: 420, para: 660, duracao: 0.11, tipo: 'triangle', volume: 0.11, inicio: 0.09 });
+  },
 };
 
-/** Toca 'clique', 'acerto', 'erro', 'vitoria' ou 'buzina'. Não faz nada no mudo. */
+/** Toca 'clique', 'acerto', 'erro', 'vitoria', 'buzina', 'pop' ou 'mola'. Não faz nada no mudo. */
 export function tocar(nome) {
   if (lerMudo()) return;
   const receita = RECEITAS[nome];

@@ -4,7 +4,7 @@
  *
  * Não importa three nem toca no DOM.
  */
-import { MAPA, obterNo } from './mapa.js';
+import { DIRECOES_DA_TELA, MAPA, obterNo, proximoNoDeDecisao } from './mapa.js';
 
 export const RAIO_CURVA = 1.5;
 export const INCLINACAO_MAXIMA = (6 * Math.PI) / 180;
@@ -65,6 +65,36 @@ export function rotacaoParaDirecao(dx, dz) {
 }
 
 /**
+ * Onde começa e quanto mede a curva do trecho atual (esquina ou meia-volta), em metros
+ * contados a partir do nó de origem do trecho. Sem curva, devolve comprimento 0.
+ * A curva cabe até o próximo nó onde se pode virar: nós de passagem (seguir reto) não a
+ * cortam, e assim ela continua igual quando o carro passa de um trecho para o seguinte.
+ */
+export function curvaDoTrecho(carro, mapa = MAPA) {
+  const { trecho } = carro;
+  if (!trecho || !trecho.direcaoAnterior || trecho.direcaoAnterior === carro.direcao) {
+    return { inicio: 0, comprimento: 0 };
+  }
+  const u1 = VETOR_POR_DIRECAO[trecho.direcaoAnterior];
+  const u2 = VETOR_POR_DIRECAO[carro.direcao];
+  const noDe = obterNo(trecho.de, mapa);
+  const seta = Object.keys(DIRECOES_DA_TELA)
+    .find(chave => DIRECOES_DA_TELA[chave].dx === u2.dx && DIRECOES_DA_TELA[chave].dz === u2.dz);
+  const noLimite = obterNo(proximoNoDeDecisao(trecho.para, seta, mapa), mapa);
+  const alcance = Math.abs(noLimite.x - noDe.x) + Math.abs(noLimite.z - noDe.z);
+  const inicio = trecho.distanciaCurvaInicio || 0;
+  const restante = Math.max(0.01, alcance - inicio);
+  const meiaVolta = u1.dx * u2.dx + u1.dz * u2.dz < -0.5;
+  return { inicio, comprimento: Math.min(meiaVolta ? 3.5 : RAIO_CURVA * 3, restante) };
+}
+
+/** O carro ainda está fazendo a curva do trecho (esquina ou meia-volta)? */
+export function estaNaCurva(carro, mapa = MAPA) {
+  const { inicio, comprimento } = curvaDoTrecho(carro, mapa);
+  return comprimento > 0 && carro.trecho.distancia < inicio + comprimento;
+}
+
+/**
  * Calcula posição XZ, rotação Y e inclinação lateral do carro a partir do estado.
  * Mantém a faixa da direita e faz arco suave nas esquinas e meias-voltas.
  */
@@ -101,12 +131,7 @@ export function poseDoCarro(estado, mapa = MAPA) {
   const r1 = ladoDireito(u1.dx, u1.dz, faixa);
   const dotU = u1.dx * u2.dx + u1.dz * u2.dz;
   const dotR = u2.dx * r1.x + u2.dz * r1.z;
-
-  const s0 = trecho.distanciaCurvaInicio || 0;
-  const restante = Math.max(0.01, trecho.comprimento - s0);
-  const comprimentoCurva = dotU < -0.5
-    ? Math.min(3.5, restante)
-    : Math.min(RAIO_CURVA * 3, restante);
+  const { inicio: s0, comprimento: comprimentoCurva } = curvaDoTrecho(carro, mapa);
 
   if (trecho.distancia >= s0 + comprimentoCurva) {
     return {

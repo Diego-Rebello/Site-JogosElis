@@ -692,9 +692,10 @@ export function criarBalao(cor) {
   const no = malha(new THREE.ConeGeometry(0.1, 0.16, 10), material(cor, brilhoBalao));
   no.position.y = 1.62;
   no.rotation.x = Math.PI;
+  parteSolida.add(esfera, no);
+
   const peso = caixaRedonda(0.3, 0.2, 0.3, 0.06, 0xffffff, brilhoBalao);
   peso.position.y = 0.1;
-  parteSolida.add(esfera, no, peso);
 
   const brilho = malha(
     new THREE.SphereGeometry(0.12, 10, 8),
@@ -710,8 +711,44 @@ export function criarBalao(cor) {
     ]),
     new THREE.LineBasicMaterial({ color: 0x555555 }),
   );
-  g.add(juntarPorMaterial(parteSolida), brilho, fio);
+  const topo = new THREE.Group();
+  topo.add(juntarPorMaterial(parteSolida), brilho);
+  g.add(topo, fio, peso);
+  g.userData = { topo, fio, peso };
   return g;
+}
+
+/** Trilha de setas verdes (chevrons) no asfalto para a ajuda por caminho mais curto. */
+export function criarTrilhaDeSetas(capacidade = 64) {
+  const forma = new THREE.Shape();
+  forma.moveTo(0, 0.48);
+  forma.lineTo(0.55, -0.15);
+  forma.lineTo(0.55, -0.47);
+  forma.lineTo(0, 0.12);
+  forma.lineTo(-0.55, -0.47);
+  forma.lineTo(-0.55, -0.15);
+  forma.closePath();
+
+  const geom = new THREE.ShapeGeometry(forma);
+  // +y da forma 2D vira +z no plano XZ: rotation.y = atan2(dx, dz) aponta para (dx, dz).
+  geom.rotateX(Math.PI / 2);
+
+  const mat = new THREE.MeshBasicMaterial({
+    color: COR.luzVerde,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const malhaSetas = new THREE.InstancedMesh(geom, mat, capacidade);
+  malhaSetas.count = 0;
+  malhaSetas.visible = false;
+  malhaSetas.frustumCulled = false;
+  malhaSetas.castShadow = false;
+  malhaSetas.receiveShadow = false;
+  malhaSetas.renderOrder = 3;
+  return malhaSetas;
 }
 
 /** Seta de missão: cone 0,6 × 1,1 apontando para baixo + anel no chão (seção 0.3). */
