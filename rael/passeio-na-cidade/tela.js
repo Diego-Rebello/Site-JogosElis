@@ -2,7 +2,6 @@
  * tela.js — entrada do Passeio na Cidade: telas de convite, palco 3D e fim,
  * tela cheia, pausa/visibilidade, fala e opções de inspeção em DEV.
  */
-import * as THREE from 'three';
 import { montarCabecalho } from '../../shared/cabecalho.js';
 import {
   conquistasDaAtividade, nivelDaEtapa, obterConfiguracoes,
@@ -13,8 +12,13 @@ import {
   modoAcompanhado, parar as pararFala, preparar, repetir as repetirFala,
 } from '../../shared/fala.js';
 import { tocar } from '../../shared/sons.js';
-import { COR, carregarFonte, material } from './cena/materiais.js';
+import { carregarFonte } from './cena/materiais.js';
+import { VISTAS_VALIDAS } from './cena/camera.js';
+import { aplicarEstadoVisual, montarCidade } from './cena/cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
+import { criarSincronizador } from './cena/sincronizar.js';
+import { avancarPasseio, criarEstadoInicial, saidasDisponiveis } from './jogo.js';
+import { DEFINICAO_GRANDE, MAPA, criarMapa } from './mapa.js';
 
 montarCabecalho('Passeio na Cidade');
 
@@ -26,6 +30,23 @@ const parado = opcoesDev?.has('parado') ?? false;
 const medir = opcoesDev?.has('medir') ?? false;
 const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
+const vistaParam = opcoesDev?.get('vista');
+const vistaDev = VISTAS_VALIDAS.includes(vistaParam) ? vistaParam : 'jogo';
+const mapaParam = opcoesDev?.get('mapa');
+const mapaAtual = mapaParam === 'grande' ? criarMapa(DEFINICAO_GRANDE) : MAPA;
+const numeroDev = (nome, padrao) => (
+  opcoesDev?.has(nome) ? Math.min(1, Math.max(0, Number(opcoesDev.get(nome)) || 0)) : padrao
+);
+const ponteDev = numeroDev('ponte', 1);
+const temPortaoDev = opcoesDev?.has('portao') ?? false;
+const portaoDev = temPortaoDev ? numeroDev('portao', 0) : (parado ? 0 : 1);
+const sinalParam = opcoesDev?.get('sinal');
+const sinalDev = ['vermelho', 'amarelo', 'verde'].includes(sinalParam) ? sinalParam : 'vermelho';
+const tempoBruto = opcoesDev?.get('tempo');
+const tempoDev = tempoBruto !== null && tempoBruto !== undefined && Number.isFinite(Number(tempoBruto))
+  ? Number(tempoBruto)
+  : null;
+const reduzirMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
 const DESTAQUE_POR_ETAPA = Object.freeze({
   facil: 'curto',
@@ -36,17 +57,39 @@ const BOTOES_DE_NIVEL = Object.freeze(['passeio-curto', 'passeio-medio', 'passei
 const FALA_LARGADA = 'Bi-bi! Vamos passear! Use as setas para dirigir.';
 const MENSAGEM_SEM_WEBGL = 'Este aparelho não consegue mostrar a cidade em 3D.';
 
+const DIRECOES = Object.freeze(['cima', 'baixo', 'esquerda', 'direita']);
+const TECLA_PARA_DIRECAO = Object.freeze({
+  arrowup: 'cima',
+  w: 'cima',
+  arrowdown: 'baixo',
+  s: 'baixo',
+  arrowleft: 'esquerda',
+  a: 'esquerda',
+  arrowright: 'direita',
+  d: 'direita',
+});
+
 let faseDaTela = 'convite';
 let nivelAtual = DESTAQUE_POR_ETAPA[nivelDaEtapa()] || 'medio';
 let configuracoes = obterConfiguracoes();
 definirPreferencia(configuracoes.voz);
 
 let renderizador = null;
-let chaoAdicionado = false;
+let cidade = null;
+let sincronizador = null;
+let estadoJogo = criarEstadoInicial({ nivel: nivelAtual });
+let larguraPalco = 1366;
+let alturaPalco = 768;
 let geracaoDoPasseio = 0;
 let geracaoDaPagina = 0;
 let ultimoTextoNarrado = '';
 let temporizadorPerdaContexto = null;
+let contextoPerdido = false;
+
+const teclasSeguradas = [];
+let setaPonteiro = null;
+let ponteiroAtivoId = null;
+let toquePendente = null;
 
 function definirInerteDaCena(ativo) {
   for (const id of ['painel', 'controles', 'buzina', 'cidade']) {
@@ -98,7 +141,65 @@ function atualizarMedidor() {
   $('medidor-dev').textContent = `${est.qps} qps · ${est.quadros} quadros · ${est.chamadas} chamadas · ${est.triangulos} tri`;
 }
 
-function aoQuadro() {
+function limparEntradas() {
+  teclasSeguradas.length = 0;
+  setaPonteiro = null;
+  ponteiroAtivoId = null;
+  toquePendente = null;
+}
+
+function atualizarBotoesSeta() {
+  const disponiveis = saidasDisponiveis(estadoJogo, mapaAtual);
+  for (const direcao of DIRECOES) {
+    const botao = $(`seta-${direcao}`);
+    const desabilitado = !disponiveis[direcao];
+    if (botao.disabled !== desabilitado) botao.disabled = desabilitado;
+    if (desabilitado && setaPonteiro === direcao) {
+      setaPonteiro = null;
+      ponteiroAtivoId = null;
+    }
+  }
+}
+
+function buzinar() {
+  if (faseDaTela !== 'passeio') return;
+  tocar('buzina');
+  sincronizador?.dispararPulo();
+}
+
+function aoQuadro(dt = 0) {
+  if (parado) {
+    sincronizador?.atualizar(estadoJogo, 0, {
+      larguraTela: larguraPalco,
+      alturaTela: alturaPalco,
+      tempoFixo: tempoDev,
+      imediato: true,
+    });
+    atualizarMedidor();
+    return;
+  }
+
+  const setaSegurada = setaPonteiro || teclasSeguradas.at(-1) || null;
+  const entrada = toquePendente
+    ? { seta: toquePendente, segurando: false, tocou: null }
+    : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou: null };
+  toquePendente = null;
+
+  const { estado: proximoEstado, eventos } = avancarPasseio(estadoJogo, dt, entrada, mapaAtual);
+  estadoJogo = proximoEstado;
+
+  for (const evento of eventos) {
+    if (evento.tipo === 'semRua') {
+      tocar('clique');
+      sincronizador?.dispararSemRua();
+    }
+  }
+
+  atualizarBotoesSeta();
+  sincronizador?.atualizar(estadoJogo, dt, {
+    larguraTela: larguraPalco,
+    alturaTela: alturaPalco,
+  });
   atualizarMedidor();
 }
 
@@ -115,6 +216,7 @@ function mostrarErroWebGL() {
 }
 
 function aoPerderContexto() {
+  contextoPerdido = true;
   if (faseDaTela === 'passeio') pausar();
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = setTimeout(() => {
@@ -123,13 +225,18 @@ function aoPerderContexto() {
 }
 
 function aoRestaurarContexto() {
+  contextoPerdido = false;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
-  if (!$('tela-sem-webgl').hidden) {
+  if (faseDaTela === 'sem-webgl') {
+    // A mensagem apareceu porque o contexto demorou a voltar. Ele voltou:
+    // devolve o passeio pausado, para a criança tocar em Continuar.
     $('tela-sem-webgl').hidden = true;
-    definirInerteDaCena(false);
+    faseDaTela = 'passeio';
+    pausar();
+  } else if (faseDaTela === 'passeio' && !parado) {
+    renderizador?.iniciar(aoQuadro);
   }
-  if (faseDaTela === 'passeio' && !parado) renderizador?.iniciar(aoQuadro);
 }
 
 async function garantirRenderizador() {
@@ -143,22 +250,38 @@ async function garantirRenderizador() {
     });
     if (!renderizador) return null;
   }
-  if (!chaoAdicionado) {
-    const chao = new THREE.Mesh(
-      new THREE.BoxGeometry(20, 0.4, 14),
-      material(COR.grama),
-    );
-    chao.position.set(0, -0.2, 0);
-    chao.receiveShadow = true;
-    chao.castShadow = false;
-    renderizador.cena.add(chao);
-    chaoAdicionado = true;
+  if (!cidade) {
+    cidade = montarCidade(mapaAtual);
+    aplicarEstadoVisual(cidade, {
+      sinal: sinalDev,
+      ponte: ponteDev,
+      portao: portaoDev,
+      qualidade: qualidadeDev,
+    });
+    renderizador.cena.add(cidade.raiz);
+    sincronizador = criarSincronizador({
+      cidade,
+      camera: renderizador.camera,
+      posicionarSol: renderizador.posicionarSol,
+      mapa: mapaAtual,
+      cena: renderizador.cena,
+      vista: vistaDev,
+      reduzirMovimento,
+    });
+    renderizador.definirAoRedimensionar((largura, altura) => {
+      larguraPalco = largura;
+      alturaPalco = altura;
+      sincronizador?.redimensionar(estadoJogo, largura, altura);
+    });
   }
   if (import.meta.env.DEV) {
     window.__cena = {
       cena: renderizador.cena,
       renderer: renderizador.renderer,
       camera: renderizador.camera,
+      cidade,
+      mapa: mapaAtual,
+      obterEstado: () => estadoJogo,
     };
   }
   return renderizador;
@@ -175,6 +298,8 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
 
   nivelAtual = nivel;
   faseDaTela = 'passeio';
+  estadoJogo = criarEstadoInicial({ nivel });
+  limparEntradas();
   configuracoes = obterConfiguracoes();
   definirPreferencia(configuracoes.voz);
   limparTextoNarrado();
@@ -198,9 +323,22 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
     mostrarErroWebGL();
     return;
   }
+  if (contextoPerdido) {
+    // O contexto caiu enquanto o convite ou o fim estavam na tela: espera voltar.
+    aoPerderContexto();
+    return;
+  }
 
   instancia.redimensionar();
+  sincronizador?.reiniciar(estadoJogo, larguraPalco, alturaPalco);
+  atualizarBotoesSeta();
   if (parado) {
+    sincronizador?.atualizar(estadoJogo, 0, {
+      larguraTela: larguraPalco,
+      alturaTela: alturaPalco,
+      tempoFixo: tempoDev,
+      imediato: true,
+    });
     instancia.desenharUmQuadro(aoQuadro);
     atualizarMedidor();
     document.documentElement.dataset.pronto = '1';
@@ -229,6 +367,7 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
 function pausar() {
   if (faseDaTela !== 'passeio') return;
   faseDaTela = 'pausa';
+  limparEntradas();
   renderizador?.parar();
   pararFala();
   $('tela-pausa').hidden = false;
@@ -252,6 +391,7 @@ function voltarAoConvite() {
   geracaoDoPasseio += 1;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
+  limparEntradas();
   renderizador?.parar();
   pararFala();
   limparTextoNarrado();
@@ -319,10 +459,38 @@ $('repetir').addEventListener('click', () => {
   mostrarTextoNarrado(ultimoTextoNarrado);
   repetirFala();
 });
-$('buzina').addEventListener('click', () => {
-  if (faseDaTela !== 'passeio') return;
-  tocar('clique');
-});
+for (const direcao of DIRECOES) {
+  const botao = $(`seta-${direcao}`);
+  const encerrarPonteiro = evento => {
+    if (evento.pointerId === ponteiroAtivoId) {
+      setaPonteiro = null;
+      ponteiroAtivoId = null;
+    }
+  };
+  botao.addEventListener('pointerdown', evento => {
+    if (evento.pointerType === 'mouse' && evento.button !== 0) return;
+    if (faseDaTela !== 'passeio' || botao.disabled) return;
+    evento.preventDefault();
+    try {
+      botao.setPointerCapture(evento.pointerId);
+    } catch {
+      /* navegadores sem captura para este ponteiro seguem normalmente */
+    }
+    ponteiroAtivoId = evento.pointerId;
+    setaPonteiro = direcao;
+    toquePendente = direcao;
+  });
+  botao.addEventListener('pointerup', encerrarPonteiro);
+  botao.addEventListener('pointercancel', encerrarPonteiro);
+  botao.addEventListener('lostpointercapture', encerrarPonteiro);
+  botao.addEventListener('click', evento => {
+    if (evento.detail === 0 && faseDaTela === 'passeio' && !botao.disabled) {
+      toquePendente = direcao;
+    }
+  });
+}
+
+$('buzina').addEventListener('click', buzinar);
 $('de-novo').addEventListener('click', () => iniciarPasseio(nivelAtual));
 $('trocar-passeio').addEventListener('click', voltarAoConvite);
 $('passeio-livre').addEventListener('click', () => iniciarPasseio('livre'));
@@ -335,9 +503,13 @@ document.addEventListener('fullscreenchange', () => {
 
 window.addEventListener('resize', () => renderizador?.redimensionar());
 window.addEventListener('orientationchange', () => renderizador?.redimensionar());
+window.addEventListener('blur', limparEntradas);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pausar();
+  if (document.hidden) {
+    limparEntradas();
+    pausar();
+  }
 });
 
 window.addEventListener('pagehide', () => {
@@ -348,14 +520,24 @@ window.addEventListener('pagehide', () => {
 
 window.addEventListener('keydown', evento => {
   if (evento.target instanceof Element && evento.target.closest('input, select, textarea')) return;
+  // Atalhos do navegador (⌘R, ⌘P, Ctrl+B…) seguem sendo do navegador.
+  if (evento.metaKey || evento.ctrlKey || evento.altKey) return;
   const tecla = evento.key.toLowerCase();
 
   if (faseDaTela === 'passeio') {
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(tecla) || evento.code === 'Space') {
+    const direcao = TECLA_PARA_DIRECAO[tecla];
+    if (direcao || evento.code === 'Space') {
       evento.preventDefault();
     }
-    if ((tecla === 'b' || evento.code === 'Space') && !evento.repeat) {
-      tocar('clique');
+    if (direcao) {
+      if (!evento.repeat) {
+        const indice = teclasSeguradas.indexOf(direcao);
+        if (indice >= 0) teclasSeguradas.splice(indice, 1);
+        teclasSeguradas.push(direcao);
+        toquePendente = direcao;
+      }
+    } else if ((tecla === 'b' || evento.code === 'Space') && !evento.repeat) {
+      buzinar();
     } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
       mostrarTextoNarrado(ultimoTextoNarrado);
       repetirFala();
@@ -370,12 +552,19 @@ window.addEventListener('keydown', evento => {
   }
 });
 
+window.addEventListener('keyup', evento => {
+  const direcao = TECLA_PARA_DIRECAO[evento.key.toLowerCase()];
+  if (!direcao) return;
+  const indice = teclasSeguradas.indexOf(direcao);
+  if (indice >= 0) teclasSeguradas.splice(indice, 1);
+});
+
 destacarNivelRecomendado();
 montarFaixaDeConquistas();
 atualizarBotaoTelaCheia();
 atualizarBotaoRepetir();
 mostrarTela('convite');
 
-if (parado || nivelDev || simularSemWebGL) {
+if (parado || nivelDev || simularSemWebGL || vistaParam || mapaParam) {
   iniciarPasseio(nivelDev || 'curto', { automatico: true });
 }

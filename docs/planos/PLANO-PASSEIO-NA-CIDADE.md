@@ -387,7 +387,8 @@ rael/passeio-na-cidade/
   index.html              convite, tela do passeio, tela de fim (mesmo esqueleto da Corrida 3D)
   passeio-na-cidade.css   layout das telas, painel, setas, botões; nada do 3D
   LICENSE-three.txt       cópia de node_modules/three/LICENSE
-  mapa.js        PURO   ruas, nós, arestas, alvos, DIRECOES_DA_TELA, caminhoMaisCurto()
+  mapa.js        PURO   criarMapa(definicao), MAPA, ruas, nós, arestas, quadras, lotes, alvos,
+                         limitesDoMapa(), DIRECOES_DA_TELA, caminhoMaisCurto()
   missoes.js     PURO   catálogo de missões, montarPasseio(), falas de cada missão
   jogo.js        PURO   estado + avancarPasseio(estado, dt, entrada) → { estado, eventos }
   animacoes.js   PURO   puloFofinho, moleDeChegada, suavizar, arco de esquina, poseDoCarro()
@@ -395,7 +396,7 @@ rael/passeio-na-cidade/
   cena/
     materiais.js         COR, cache de materiais, CanvasTexture (número, listras, halo)
     pecas.js             as fábricas da referência, cada uma devolvendo um Group
-    cidade.js            montarCidade(mapa) → { estatico, dinamicos }; junta a parte parada
+    cidade.js            montarCidade(mapa) → { setores, dinamicos }; junta a parte parada por setor
     camera.js            posicionarCamera(), sobrevoo, regra de largura por proporção
     renderizador.js      criarRenderizador(canvas, { qualidade }); laço, resize, contexto perdido
     sincronizar.js       lê o estado do jogo.js e move/anima as peças a cada quadro
@@ -443,6 +444,10 @@ Entradas: `{ seta: 'cima'|'baixo'|'esquerda'|'direita'|null, segurando: boolean,
   não indexado (`geometria.index ? geometria.toNonIndexed() : geometria`; `ExtrudeGeometry` não é
   indexada e o `mergeGeometries` exige igualdade) e juntar com `mergeGeometries` de
   `three/addons/utils/BufferGeometryUtils.js`. Sprites (placas) e tudo que anima ficam separados.
+  **Juntar por setor, não numa malha única** (regra 2 da Etapa 2): cada quadra é um setor, e o
+  rio, a ponte e o parque são setores próprios. Assim o three.js deixa de desenhar o setor fora
+  da câmera (o descarte usa a esfera envolvente de cada malha), e o custo por quadro depende do
+  que aparece na tela, não do tamanho da cidade. É o que permite crescer a cidade depois.
 - **Orçamento por quadro** (medido com `renderer.info.render` no modo `?medir`): **≤ 150
   chamadas de desenho** e **≤ 150 mil triângulos**. A referência faz ~1.000 chamadas e ~80 mil
   triângulos: o merge resolve.
@@ -476,6 +481,7 @@ Lidas com `import.meta.env.DEV ? new URLSearchParams(location.search) : null`; a
 | `?qualidade=alta\|economica` | Força a qualidade |
 | `?medir` | Mostra no canto: quadros por segundo, chamadas, triângulos |
 | `?semwebgl` | Simula aparelho sem WebGL |
+| `?mapa=grande` | Monta a cidade de teste `DEFINICAO_GRANDE` (8×6 quadras) para conferir que a cena só lê o mapa (Etapa 2) |
 
 ---
 
@@ -546,13 +552,16 @@ Lidas com `import.meta.env.DEV ? new URLSearchParams(location.search) : null`; a
 6. Convite → toque num passeio → tela do passeio com chão de grama e céu.
 
 **Aceite:**
-- [ ] Página abre pelo cartão; convite com três botões; o botão em destaque segue `nivelDaEtapa`.
-- [ ] Tela do passeio mostra o céu e o chão, sem erro no console, em 1366×768, 1920×1080,
+- [x] Página abre pelo cartão; convite com três botões; o botão em destaque segue `nivelDaEtapa`.
+- [x] Tela do passeio mostra o céu e o chão, sem erro no console, em 1366×768, 1920×1080,
   1180×820 e 400×760.
 - [ ] Tela cheia entra e sai sem distorcer a imagem.
 - [ ] Girar o aparelho ou redimensionar não distorce a imagem.
-- [ ] `?semwebgl` mostra a mensagem amigável.
-- [ ] Pausa e troca de aba param o laço (conferir com `?medir`: quadros param de contar).
+- [x] `?semwebgl` mostra a mensagem amigável.
+- [x] Pausa e troca de aba param o laço (conferir com `?medir`: quadros param de contar).
+  Revisão (2026-11-28): o contexto WebGL perdido por mais de 3 s e depois restaurado deixava o
+  jogo preso sem pausa; corrigido para voltar à pausa. Tela cheia e girar o aparelho ficam para
+  conferir à mão (o Chrome sem janela não testa isso).
 
 > **Prompt:** “Execute a Etapa 1 do plano. Copie a estrutura de tela de `rael/corrida-3d/` e o
 > visual de luz/céu de `docs/planos/passeio-na-cidade-referencia/cena.js`. Sem cidade ainda.”
@@ -583,18 +592,54 @@ Lidas com `import.meta.env.DEV ? new URLSearchParams(location.search) : null`; a
      (x decrescente);
    - nada com mais de 1 m de altura a menos de 2,5 m de um alvo;
    - `DIRECOES_DA_TELA` bate com a tabela 2.3;
-   - `caminhoMaisCurto` acha o caminho da largada até a garagem passando pela ponte.
+   - `caminhoMaisCurto` acha o caminho da largada até a garagem passando pela ponte;
+   - **os mesmos testes acima, rodados também com `criarMapa(DEFINICAO_GRANDE)`** (regras 1 e 3
+     abaixo): grafo conexo, nenhum lote em cima de rua ou calçada, lado da câmera só com casa
+     baixa, `limitesDoMapa()` contém todas as ruas e lotes.
+
+**Regras para a cidade poder crescer depois** (decididas pelo Diego em 2026-11-28). Valem já
+nesta etapa: custam quase nada agora e evitam 2 a 3 dias de retrabalho se a cidade dobrar de
+tamanho. A cidade de hoje continua exatamente a da referência.
+
+1. **Nenhuma posição solta em `cena/`.** Toda posição no mundo vem do `mapa.js`: ruas, lotes,
+   rio, ponte, parque, garagem, alvos, e também o tamanho do chão, da água e dos muros (a
+   referência usa `LIMITE * 2 + 40`; no jogo isso sai de `limitesDoMapa()` mais uma margem).
+   Medidas *de dentro* das peças (altura da parede, raio da roda, beiral) ficam em
+   `cena/pecas.js`, como na referência. O `mapa.js` exporta `criarMapa(definicao)` e
+   `MAPA = criarMapa(DEFINICAO_DA_CIDADE)`; a definição traz `ruasX`, `ruasZ`, `limite`, rio,
+   ponte, parque, garagem e a lista de lotes. Exporta também `DEFINICAO_GRANDE` (8×6 quadras,
+   mesmo rio, ponte e parque esticados), usada só por testes e por `?mapa=grande`.
+2. **Juntar a parte parada por setor** (seção 3.3): uma malha por material **em cada quadra**;
+   rio, ponte e parque são setores próprios. Nada de uma malha única para a cidade toda.
+3. **Lotes calculados a partir das ruas.** As quadras e os lotes saem de uma função pura do
+   mapa (a mesma conta de `montarQuarteiroes()` da referência: entre ruas vizinhas, descontando
+   rua e calçada). O **conteúdo** de cada lote da cidade de hoje continua numa lista explícita
+   e congelada (item 1 acima), para a arte aprovada não mudar. Lote **sem** entrada na lista
+   recebe o preenchimento padrão, determinístico (semente fixa): casa baixa no lado da câmera
+   (norte da rua), casa ou prédio no outro lado, árvores e postes nas mesmas regras de
+   distância da referência. Hoje todo lote tem entrada; o padrão só aparece numa cidade maior.
+4. **Vista geral e sobrevoo calculados a partir dos limites do mapa.** `cena/camera.js` recebe
+   `limitesDoMapa()` e acha foco e distância para caber a cidade inteira; nada de
+   `foco.set(0, 0, 4)` e `(0, 52, −40)` fixos. O sobrevoo da Etapa 4 usa a mesma função.
+   Para a cidade de hoje, o resultado tem que ficar visualmente igual a `geral.png`.
 
 **Aceite:**
-- [ ] `?parado&vista=geral` lado a lado com `geral.png`: mesma cidade, mesmos números, mesmas
+- [x] `?parado&vista=geral` lado a lado com `geral.png`: mesma cidade, mesmos números, mesmas
   cores. Diferenças só nas correções de 0.3.
-- [ ] `?medir` em `vista=jogo`: ≤ 150 chamadas de desenho, ≤ 150 mil triângulos.
-- [ ] Todos os testes novos passam.
-- [ ] **Portão:** capturas `etapa-2-geral.png` e `etapa-2-jogo-computador-1366.png` aprovadas
+- [x] `?medir` em `vista=jogo`: ≤ 150 chamadas de desenho, ≤ 150 mil triângulos.
+- [x] Todos os testes novos passam, inclusive os rodados com `DEFINICAO_GRANDE`.
+- [x] **Regras de crescimento:** `grep` por números de posição em `cena/` (ex.: `22`, `44`,
+  `RIO`, `LIMITE`) não acha nada além de medidas de peça; `?mapa=grande&vista=geral` monta a
+  cidade de 8×6 quadras sem erro no console; em `?mapa=grande&medir`, na `vista=jogo`, as
+  chamadas e os triângulos ficam **dentro do mesmo orçamento** (prova de que o descarte por
+  setor funciona).
+- [x] **Portão:** capturas `etapa-2-geral.png` e `etapa-2-jogo-computador-1366.png` aprovadas
   pelo Diego.
 
 > **Prompt:** “Execute a Etapa 2. Antes, abra a referência e as capturas. O mapa deve ser dados
-> explícitos em `mapa.js`; a cena só lê o mapa. Pare no portão de captura.”
+> explícitos em `mapa.js`; a cena só lê o mapa. Siga as quatro regras para a cidade poder
+> crescer (posições só no mapa, malhas por setor, lotes calculados das ruas, vista geral pelos
+> limites) e confira com `?mapa=grande`. Pare no portão de captura.”
 
 #### Etapa 3 — Carrinho dirigível e câmera que segue ⟶ portão de captura
 
@@ -616,12 +661,12 @@ Lidas com `import.meta.env.DEV ? new URLSearchParams(location.search) : null`; a
    meia-volta, seta sem rua não move, `poseDoCarro` contínua (sem salto) ao passar pela esquina.
 
 **Aceite:**
-- [ ] Dá para ir a qualquer rua da cidade só com as setas; o carro nunca sai da rua.
-- [ ] Setas sem rua ficam apagadas; nenhuma ação gera mensagem de erro.
-- [ ] Câmera segue sem tremer e sem girar; o carro fica no terço de baixo da tela.
-- [ ] Medidas da tabela 0.4 cumpridas (carro e placas).
-- [ ] Dirigir só com o teclado e só com o mouse, do começo ao fim.
-- [ ] **Portão:** `etapa-3-jogo-computador-1366.png`, `etapa-3-jogo-computador-1920.png`,
+- [x] Dá para ir a qualquer rua da cidade só com as setas; o carro nunca sai da rua.
+- [x] Setas sem rua ficam apagadas; nenhuma ação gera mensagem de erro.
+- [x] Câmera segue sem tremer e sem girar; o carro fica no terço de baixo da tela.
+- [x] Medidas da tabela 0.4 cumpridas (carro e placas).
+- [x] Dirigir só com o teclado e só com o mouse, do começo ao fim.
+- [x] **Portão:** `etapa-3-jogo-computador-1366.png`, `etapa-3-jogo-computador-1920.png`,
   `etapa-3-jogo-paisagem.png`, `etapa-3-jogo-retrato.png` e `etapa-3-perto.png` aprovadas.
 
 > **Prompt:** “Execute a Etapa 3. As regras de movimento ficam no `jogo.js` puro, testadas; a cena

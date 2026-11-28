@@ -98,9 +98,15 @@ const RECEITAS = {
       nota(ctx, { frequencia, duracao: 0.1, inicio: i * 0.1, volume: 0.2 });
     });
   },
+
+  // Duas notas curtinhas de buzina ("bi-bi!"), baixinhas para não assustar.
+  buzina: ctx => {
+    nota(ctx, { frequencia: 440, duracao: 0.09, tipo: 'square', volume: 0.08, inicio: 0 });
+    nota(ctx, { frequencia: 554.37, duracao: 0.11, tipo: 'square', volume: 0.08, inicio: 0.13 });
+  },
 };
 
-/** Toca 'clique', 'acerto', 'erro' ou 'vitoria'. Não faz nada no mudo. */
+/** Toca 'clique', 'acerto', 'erro', 'vitoria' ou 'buzina'. Não faz nada no mudo. */
 export function tocar(nome) {
   if (lerMudo()) return;
   const receita = RECEITAS[nome];

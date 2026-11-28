@@ -206,7 +206,7 @@ export function criarRenderizador(
 
   function obterEstatisticas() {
     return {
-      qps,
+      qps: rodando ? qps : 0,
       quadros,
       chamadas: renderer.info.render.calls,
       triangulos: renderer.info.render.triangles,

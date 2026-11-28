@@ -1,0 +1,881 @@
+/**
+ * mapa.js — definições, cálculo puro de quadras/lotes, limites, grafo de ruas
+ * e dados congelados da cidade do Passeio na Cidade.
+ *
+ * Não importa three nem toca no DOM.
+ */
+
+export const DIRECOES_DA_TELA = Object.freeze({
+  cima: Object.freeze({ direcao: 'sul', dx: 0, dz: 1 }),
+  baixo: Object.freeze({ direcao: 'norte', dx: 0, dz: -1 }),
+  esquerda: Object.freeze({ direcao: 'leste', dx: 1, dz: 0 }),
+  direita: Object.freeze({ direcao: 'oeste', dx: -1, dz: 0 }),
+});
+
+export const NO_LARGADA = 'largada';
+export const NO_PARQUE = 'parque';
+export const NO_GARAGEM = 'garagem';
+
+const CORES_PADRAO = Object.freeze({
+  folhas: [0x4caf50, 0x5fbf4a, 0x3f9e4f, 0x6cc644],
+  paredes: [0xfff3d6, 0xffd9c2, 0xd6ecff, 0xe5f5d0, 0xffe9a8, 0xf6d6f0],
+  telhados: [0xe2553f, 0xd9643a, 0x8e5bd8, 0x2f80ed, 0xe2553f],
+  predios: [0xf4b183, 0x9fd0e8, 0xf7d774, 0xc9b6e4, 0xa8d8a0],
+});
+
+/**
+ * Conteúdo explícito e congelado das 12 quadras da cidade da referência (semente 7),
+ * já com os dois obstáculos de calçada da seção 0.3 removidos:
+ * - (-8.8, 2.9) perto do balão amarelo e da casa 5
+ * - (-10.3, -2.9) perto da chave
+ */
+export const LOTES_DA_CIDADE = Object.freeze({
+  '0,0': {
+    construcoes: [
+      { tipo: 'casa', x: -41.5, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xf6d6f0, corTelhado: 0x2f80ed, chamine: false },
+      { tipo: 'casa', x: -36.8, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0xe2553f, chamine: false },
+      { tipo: 'casa', x: -31.6, z: -26.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0x8e5bd8, chamine: false },
+    ],
+    arvores: [
+      { x: -39.1, y: 0.2, z: -27.3, pequena: true, corFolha: 0x6cc644 },
+      { x: -41.5, y: 0.18, z: -24.9, pequena: false, corFolha: 0x5fbf4a },
+      { x: -34.5, y: 0.18, z: -24.9, pequena: false, corFolha: 0x5fbf4a },
+      { x: -24.9, y: 0.18, z: -41, pequena: false, corFolha: 0x5fbf4a },
+      { x: -24.9, y: 0.18, z: -27, pequena: true, corFolha: 0x5fbf4a },
+    ],
+    postes: [
+      { x: -27.5, y: 0.18, z: -24.9 },
+      { x: -24.9, y: 0.18, z: -34 },
+    ],
+  },
+  '0,1': {
+    construcoes: [
+      { tipo: 'casa', x: -41.5, z: -4.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0xe2553f, chamine: false },
+      { tipo: 'casa', x: -36.8, z: -4.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xe5f5d0, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: -32.1, z: -4.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xe5f5d0, corTelhado: 0x2f80ed, chamine: true },
+      { tipo: 'predio', x: -39.9, z: -17.9, rotacaoY: Math.PI, largura: 7, profundidade: 5, andares: 2, cor: 0xf4b183 },
+      { tipo: 'predio', x: -32, z: -17.9, rotacaoY: Math.PI, largura: 7, profundidade: 5, andares: 2, cor: 0xf7d774 },
+    ],
+    arvores: [
+      { x: -34.4, y: 0.2, z: -5.3, pequena: true, corFolha: 0x5fbf4a },
+      { x: -29.7, y: 0.2, z: -5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: -34.5, y: 0.18, z: -2.9, pequena: true, corFolha: 0x4caf50 },
+      { x: -27.5, y: 0.18, z: -2.9, pequena: false, corFolha: 0x4caf50 },
+      { x: -40, y: 0.18, z: -19.1, pequena: false, corFolha: 0x6cc644 },
+      { x: -33, y: 0.18, z: -19.1, pequena: false, corFolha: 0x3f9e4f },
+      { x: -26, y: 0.18, z: -19.1, pequena: false, corFolha: 0x5fbf4a },
+      { x: -24.9, y: 0.18, z: -16.8, pequena: false, corFolha: 0x5fbf4a },
+      { x: -24.9, y: 0.18, z: -9.8, pequena: true, corFolha: 0x5fbf4a },
+    ],
+    postes: [{ x: -41.5, y: 0.18, z: -2.9 }],
+  },
+  '0,2': {
+    construcoes: [
+      { tipo: 'casa', x: -41, z: 4.1, rotacaoY: Math.PI, largura: 4.8, profundidade: 4.2, corParede: 0xffd9c2, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: -35.8, z: 4.1, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xe5f5d0, corTelhado: 0x2f80ed, chamine: true },
+    ],
+    arvores: [
+      { x: -33.4, y: 0.2, z: 5.3, pequena: true, corFolha: 0x5fbf4a },
+      { x: -24.9, y: 0.18, z: 5.2, pequena: false, corFolha: 0x3f9e4f },
+    ],
+    postes: [],
+  },
+  '1,0': {
+    construcoes: [
+      { tipo: 'casa', x: -15.9, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0xd9643a, chamine: true },
+      { tipo: 'casa', x: -10.7, z: -26.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0xd9643a, chamine: false },
+    ],
+    arvores: [
+      { x: -7.8, y: 0.2, z: -27.3, pequena: true, corFolha: 0x4caf50 },
+      { x: -17.3, y: 0.18, z: -24.9, pequena: false, corFolha: 0x6cc644 },
+      { x: -19.1, y: 0.18, z: -41, pequena: false, corFolha: 0x6cc644 },
+      { x: -19.1, y: 0.18, z: -34, pequena: true, corFolha: 0x5fbf4a },
+      { x: -19.1, y: 0.18, z: -27, pequena: false, corFolha: 0x6cc644 },
+      { x: -2.9, y: 0.18, z: -41, pequena: true, corFolha: 0x6cc644 },
+      { x: -2.9, y: 0.18, z: -34, pequena: false, corFolha: 0x4caf50 },
+      { x: -2.9, y: 0.18, z: -27, pequena: false, corFolha: 0x3f9e4f },
+    ],
+    postes: [{ x: -10.3, y: 0.18, z: -24.9 }],
+  },
+  '1,1': {
+    construcoes: [
+      { tipo: 'casa', x: -15.4, z: -4.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: -9.7, z: -4.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0xd9643a, chamine: true },
+      { tipo: 'predio', x: -14.8, z: -17.9, rotacaoY: Math.PI, largura: 6, profundidade: 5, andares: 2, cor: 0xf7d774 },
+      { tipo: 'casa', x: -9, z: -17.9, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0xd9643a, chamine: true },
+    ],
+    arvores: [
+      { x: -12.5, y: 0.2, z: -5.3, pequena: true, corFolha: 0x4caf50 },
+      { x: -6.6, y: 0.2, z: -16.7, pequena: true, corFolha: 0x3f9e4f },
+      { x: -17.3, y: 0.18, z: -2.9, pequena: false, corFolha: 0x4caf50 },
+      { x: -8.8, y: 0.18, z: -19.1, pequena: false, corFolha: 0x3f9e4f },
+      { x: -19.1, y: 0.18, z: -16.8, pequena: false, corFolha: 0x5fbf4a },
+      { x: -19.1, y: 0.18, z: -9.8, pequena: false, corFolha: 0x4caf50 },
+      { x: -2.9, y: 0.18, z: -16.8, pequena: false, corFolha: 0x3f9e4f },
+      { x: -2.9, y: 0.18, z: -9.8, pequena: false, corFolha: 0x5fbf4a },
+    ],
+    postes: [{ x: -15.8, y: 0.18, z: -19.1 }],
+  },
+  '1,2': {
+    construcoes: [
+      { tipo: 'predio', x: -15.5, z: 4.1, rotacaoY: Math.PI, largura: 4.6, profundidade: 5, andares: 3, cor: 0x9fd0e8, toldo: ['#2f80ed', '#ffffff'] },
+      { tipo: 'casa', x: -10.5, z: 4.1, rotacaoY: Math.PI, largura: 3.6, profundidade: 4.2, corParede: 0xf6d6f0, corTelhado: 0x2f80ed, chamine: true, numero: 5 },
+      { tipo: 'casa', x: -6, z: 4.1, rotacaoY: Math.PI, largura: 3.6, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0x8e5bd8, chamine: false, numero: 4 },
+    ],
+    arvores: [
+      { x: -8.2, y: 0.2, z: 5.3, pequena: true, corFolha: 0x3f9e4f },
+      { x: -3.7, y: 0.2, z: 5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: -19.1, y: 0.18, z: 5.2, pequena: true, corFolha: 0x6cc644 },
+    ],
+    postes: [{ x: -2.9, y: 0.18, z: 5.2 }],
+  },
+  '2,0': {
+    construcoes: [
+      { tipo: 'casa', x: 6.1, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0x8e5bd8, chamine: true },
+      { tipo: 'casa', x: 11.3, z: -26.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0xe2553f, chamine: false },
+    ],
+    arvores: [
+      { x: 14.2, y: 0.2, z: -27.3, pequena: true, corFolha: 0x4caf50 },
+      { x: 4.7, y: 0.18, z: -24.9, pequena: false, corFolha: 0x5fbf4a },
+      { x: 11.7, y: 0.18, z: -24.9, pequena: false, corFolha: 0x6cc644 },
+      { x: 2.9, y: 0.18, z: -41, pequena: true, corFolha: 0x4caf50 },
+      { x: 2.9, y: 0.18, z: -34, pequena: false, corFolha: 0x3f9e4f },
+      { x: 2.9, y: 0.18, z: -27, pequena: false, corFolha: 0x3f9e4f },
+      { x: 19.1, y: 0.18, z: -34, pequena: true, corFolha: 0x4caf50 },
+      { x: 19.1, y: 0.18, z: -27, pequena: false, corFolha: 0x5fbf4a },
+    ],
+    postes: [{ x: 19.1, y: 0.18, z: -41 }],
+  },
+  '2,1': {
+    construcoes: [
+      { tipo: 'casa', x: 6.6, z: -4.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0x8e5bd8, chamine: true },
+      { tipo: 'casa', x: 12.3, z: -4.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0xd9643a, chamine: false },
+      { tipo: 'predio', x: 7.2, z: -17.9, rotacaoY: Math.PI, largura: 6, profundidade: 5, andares: 3, cor: 0xf7d774 },
+      { tipo: 'casa', x: 13.5, z: -17.9, rotacaoY: Math.PI, largura: 4.8, profundidade: 4.2, corParede: 0xf6d6f0, corTelhado: 0x8e5bd8, chamine: true },
+    ],
+    arvores: [
+      { x: 9.5, y: 0.2, z: -5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: 15.2, y: 0.2, z: -5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: 16.4, y: 0.2, z: -16.7, pequena: true, corFolha: 0x5fbf4a },
+      { x: 11.7, y: 0.18, z: -2.9, pequena: false, corFolha: 0x5fbf4a },
+      { x: 13.2, y: 0.18, z: -19.1, pequena: false, corFolha: 0x3f9e4f },
+      { x: 2.9, y: 0.18, z: -16.8, pequena: true, corFolha: 0x6cc644 },
+      { x: 2.9, y: 0.18, z: -9.8, pequena: false, corFolha: 0x5fbf4a },
+      { x: 19.1, y: 0.18, z: -16.8, pequena: true, corFolha: 0x5fbf4a },
+      { x: 19.1, y: 0.18, z: -9.8, pequena: true, corFolha: 0x3f9e4f },
+    ],
+    postes: [{ x: 6.2, y: 0.18, z: -19.1 }],
+  },
+  '2,2': {
+    construcoes: [
+      { tipo: 'casa', x: 6.1, z: 4.1, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0xe2553f, chamine: false, numero: 3 },
+      { tipo: 'casa', x: 10.8, z: 4.1, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xfff3d6, corTelhado: 0x2f80ed, chamine: false, numero: 2 },
+      { tipo: 'casa', x: 15.5, z: 4.1, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0xd9643a, chamine: true, numero: 1 },
+    ],
+    arvores: [
+      { x: 13.2, y: 0.2, z: 5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: 2.9, y: 0.18, z: 5.2, pequena: false, corFolha: 0x5fbf4a },
+      { x: 19.1, y: 0.18, z: 5.2, pequena: false, corFolha: 0x3f9e4f },
+    ],
+    postes: [],
+  },
+  '3,0': {
+    construcoes: [
+      { tipo: 'casa', x: 28.1, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xe5f5d0, corTelhado: 0x8e5bd8, chamine: false },
+      { tipo: 'casa', x: 32.8, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xf6d6f0, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: 37.5, z: -26.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0xe2553f, chamine: false },
+    ],
+    arvores: [
+      { x: 30.5, y: 0.2, z: -27.3, pequena: true, corFolha: 0x4caf50 },
+      { x: 35.2, y: 0.2, z: -27.3, pequena: true, corFolha: 0x4caf50 },
+      { x: 33.7, y: 0.18, z: -24.9, pequena: false, corFolha: 0x5fbf4a },
+      { x: 40.7, y: 0.18, z: -24.9, pequena: false, corFolha: 0x6cc644 },
+      { x: 24.9, y: 0.18, z: -34, pequena: true, corFolha: 0x5fbf4a },
+    ],
+    postes: [
+      { x: 26.7, y: 0.18, z: -24.9 },
+      { x: 24.9, y: 0.18, z: -41 },
+      { x: 24.9, y: 0.18, z: -27 },
+    ],
+  },
+  '3,1': {
+    construcoes: [
+      { tipo: 'casa', x: 28.1, z: -4.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xffd9c2, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: 32.8, z: -4.1, rotacaoY: 0, largura: 3.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0x8e5bd8, chamine: false },
+      { tipo: 'casa', x: 38, z: -4.1, rotacaoY: 0, largura: 4.8, profundidade: 4.2, corParede: 0xe5f5d0, corTelhado: 0xe2553f, chamine: true },
+      { tipo: 'casa', x: 28.1, z: -17.9, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xd6ecff, corTelhado: 0xd9643a, chamine: false },
+      { tipo: 'predio', x: 33.9, z: -17.9, rotacaoY: Math.PI, largura: 6, profundidade: 5, andares: 2, cor: 0xa8d8a0 },
+    ],
+    arvores: [
+      { x: 30.5, y: 0.2, z: -5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: 35.2, y: 0.2, z: -5.3, pequena: true, corFolha: 0x3f9e4f },
+      { x: 26.7, y: 0.18, z: -2.9, pequena: true, corFolha: 0x3f9e4f },
+      { x: 33.7, y: 0.18, z: -2.9, pequena: false, corFolha: 0x6cc644 },
+      { x: 40.7, y: 0.18, z: -2.9, pequena: true, corFolha: 0x5fbf4a },
+      { x: 35.2, y: 0.18, z: -19.1, pequena: false, corFolha: 0x5fbf4a },
+      { x: 42.2, y: 0.18, z: -19.1, pequena: true, corFolha: 0x6cc644 },
+      { x: 24.9, y: 0.18, z: -16.8, pequena: false, corFolha: 0x5fbf4a },
+      { x: 24.9, y: 0.18, z: -9.8, pequena: false, corFolha: 0x5fbf4a },
+    ],
+    postes: [{ x: 28.2, y: 0.18, z: -19.1 }],
+  },
+  '3,2': {
+    construcoes: [
+      { tipo: 'casa', x: 28.6, z: 4.1, rotacaoY: Math.PI, largura: 4.8, profundidade: 4.2, corParede: 0xf6d6f0, corTelhado: 0xd9643a, chamine: true },
+      { tipo: 'casa', x: 33.8, z: 4.1, rotacaoY: Math.PI, largura: 3.8, profundidade: 4.2, corParede: 0xffe9a8, corTelhado: 0x8e5bd8, chamine: true },
+      { tipo: 'predio', x: 39.1, z: 4.1, rotacaoY: Math.PI, largura: 5, profundidade: 5, andares: 1, cor: 0xc9b6e4 },
+    ],
+    arvores: [
+      { x: 36.2, y: 0.2, z: 5.3, pequena: true, corFolha: 0x6cc644 },
+      { x: 24.9, y: 0.18, z: 5.2, pequena: true, corFolha: 0x6cc644 },
+    ],
+    postes: [],
+  },
+});
+
+const FLORES_PARQUE = Object.freeze([
+  { x: 6.35, z: 30.8, cor: 0xffffff },
+  { x: 10.92, z: 21.39, cor: 0xff6b9a },
+  { x: -13.58, z: 21.52, cor: 0xff6b9a },
+  { x: 8.6, z: 24.17, cor: 0xb07cff },
+  { x: 15.68, z: 23.1, cor: 0xffcc1f },
+  { x: 4.85, z: 21.9, cor: 0xff6b9a },
+  { x: 15.96, z: 29.92, cor: 0xff6b9a },
+  { x: 17.79, z: 25.54, cor: 0xff6b9a },
+  { x: 11.33, z: 24.93, cor: 0xb07cff },
+  { x: 3.67, z: 30.8, cor: 0xffcc1f },
+  { x: 17.96, z: 31.31, cor: 0xb07cff },
+  { x: -3.01, z: 21.82, cor: 0xffcc1f },
+  { x: -13.19, z: 34.74, cor: 0xff6b9a },
+  { x: 8.33, z: 27.73, cor: 0xb07cff },
+  { x: -3.18, z: 21.88, cor: 0xff6b9a },
+  { x: 10.36, z: 35.12, cor: 0xb07cff },
+  { x: 16.43, z: 28.32, cor: 0xb07cff },
+  { x: 3.43, z: 24.93, cor: 0xff6b9a },
+  { x: -11.5, z: 31.26, cor: 0xb07cff },
+  { x: -6.64, z: 21.14, cor: 0xb07cff },
+  { x: 17.86, z: 31.36, cor: 0xffcc1f },
+  { x: -3.47, z: 26.21, cor: 0xffcc1f },
+  { x: -12.81, z: 27.34, cor: 0xffcc1f },
+  { x: -13.26, z: 23.23, cor: 0xffffff },
+  { x: -9.73, z: 31.76, cor: 0xffffff },
+  { x: -3.66, z: 30.57, cor: 0xff6b9a },
+  { x: 10.09, z: 26.61, cor: 0xb07cff },
+  { x: -4.67, z: 32.97, cor: 0xb07cff },
+  { x: 9.01, z: 31.12, cor: 0xff6b9a },
+  { x: -7.81, z: 28.28, cor: 0xffcc1f },
+  { x: -15.45, z: 34.42, cor: 0xffcc1f },
+  { x: 3.88, z: 24.38, cor: 0xff6b9a },
+]);
+
+// Árvores do parque (removida (8, 21) que cobria os blocos 2 e 3, conforme seção 0.3).
+const ARVORES_PARQUE = Object.freeze([
+  { x: 12, y: 0.2, z: 25, pequena: false, corFolha: 0x3f9e4f },
+  { x: -16, y: 0.2, z: 27, pequena: false, corFolha: 0x3f9e4f },
+  { x: 15, y: 0.2, z: 30, pequena: false, corFolha: 0x4caf50 },
+  { x: 6, y: 0.2, z: 31, pequena: false, corFolha: 0x4caf50 },
+  { x: -3, y: 0.2, z: 33, pequena: false, corFolha: 0x5fbf4a },
+  { x: -14, y: 0.2, z: 20.5, pequena: false, corFolha: 0x3f9e4f },
+  { x: 17, y: 0.2, z: 20.5, pequena: false, corFolha: 0x4caf50 },
+]);
+
+const BASE_COMUM = {
+  meiaRua: 2.2,
+  calcada: 1.4,
+  faixaDireita: 1.1,
+  margemChao: 20,
+  rio: { norte: 12, sul: 17 },
+  carroInicial: { x: -1.1, y: 0.06, z: -7.5, rotacaoY: Math.PI },
+  semaforo: { x: -2.9, y: 0.18, z: -2.9, rotacaoY: Math.PI, linhaDePare: { x: -1.1, z: -4.5 } },
+  ponte: { x: 0, y: 0.2, z: 11.7, vao: 5.6 },
+  alavanca: { x: -3.1, y: 0.18, z: 10.6 },
+  portao: { x: 0, y: 0.2, z: 19.2 },
+  chave: { x: -9.5, y: 1.3, z: -2.9 },
+  baloes: [
+    { id: 'balao-vermelho', cor: 'vermelho', x: 8.75, y: 0.18, z: 2.7, fase: 0 },
+    { id: 'balao-azul', cor: 'azul', x: 13.85, y: 0.18, z: 2.7, fase: 1.7 },
+    { id: 'balao-amarelo', cor: 'amarelo', x: -9.0, y: 0.18, z: 2.7, fase: 3.4 },
+    { id: 'balao-verde', cor: 'verde', x: -16.5, y: 0.18, z: 2.7, fase: 5.1 },
+  ],
+  blocos: [
+    { numero: 1, x: 12, z: 22.5, altura: 0.7, cor: 0xe8333a },
+    { numero: 2, x: 9.6, z: 21.2, altura: 0.95, cor: 0xff8a1f },
+    { numero: 3, x: 7.1, z: 22.4, altura: 1.2, cor: 0xffcc1f },
+    { numero: 4, x: 4.8, z: 23.8, altura: 0.95, cor: 0x2fbf5a },
+    { numero: 5, x: 7.4, z: 25.6, altura: 0.7, cor: 0x2f6fe8 },
+  ],
+  dinoInicial: { x: 12, y: 0.9, z: 22.5, rotacaoY: 0 },
+  garagem: {
+    x: 0,
+    y: 0.2,
+    z: 30.5,
+    rotacaoY: Math.PI,
+    largura: 6,
+    profundidade: 4.6,
+    corParede: 0xd6ecff,
+    corTelhado: 0xd9643a,
+    chamine: true,
+    portaX: -0.9,
+    portaY: 1.15,
+    portaZ: 30.42,
+  },
+  ondas: [
+    { x: -12, y: -0.43, z: 13.2 },
+    { x: -3, y: -0.43, z: 15.6 },
+    { x: 6, y: -0.43, z: 13.2 },
+    { x: 15, y: -0.43, z: 15.6 },
+    { x: 24, y: -0.43, z: 13.2 },
+    { x: 33, y: -0.43, z: 15.6 },
+  ],
+};
+
+export const DEFINICAO_DA_CIDADE = Object.freeze({
+  ...BASE_COMUM,
+  nome: 'cidade',
+  ruasX: [-22, 0, 22],
+  ruasZ: [-22, 0],
+  xMin: -44,
+  xMax: 44,
+  zMin: -44,
+  zMax: 44,
+  cercas: [
+    { x0: -20, x1: -2.8, z: 19.2 },
+    { x0: 2.8, x1: 20, z: 19.2 },
+  ],
+  parque: {
+    x0: -44,
+    x1: 44,
+    z0: 17.6,
+    z1: 44,
+    ruaComprimento: 12,
+    ruaZ: 23,
+    focoCamera: { x: 7.5, y: 0.8, z: 23.2 },
+    arvores: ARVORES_PARQUE,
+    flores: FLORES_PARQUE,
+  },
+  lotes: LOTES_DA_CIDADE,
+});
+
+export const DEFINICAO_GRANDE = Object.freeze({
+  ...BASE_COMUM,
+  nome: 'grande',
+  ruasX: [-66, -44, -22, 0, 22, 44, 66],
+  ruasZ: [-88, -66, -44, -22, 0],
+  xMin: -88,
+  xMax: 88,
+  zMin: -110,
+  zMax: 44,
+  cercas: [
+    { x0: -64, x1: -2.8, z: 19.2 },
+    { x0: 2.8, x1: 64, z: 19.2 },
+  ],
+  parque: {
+    x0: -88,
+    x1: 88,
+    z0: 17.6,
+    z1: 44,
+    ruaComprimento: 12,
+    ruaZ: 23,
+    focoCamera: { x: 7.5, y: 0.8, z: 23.2 },
+    arvores: ARVORES_PARQUE,
+    flores: FLORES_PARQUE,
+  },
+  // As duas quadras centrais da beira do rio mantêm as casas 1–5 e cores da referência;
+  // todas as outras 46 quadras recebem o preenchimento padrão determinístico.
+  lotes: {
+    '3,5': LOTES_DA_CIDADE['1,2'],
+    '4,5': LOTES_DA_CIDADE['2,2'],
+  },
+});
+
+const r2 = valor => Math.round(valor * 100) / 100;
+
+function sorteador(semente) {
+  let s = (semente >>> 0) || 1;
+  return () => {
+    s = (1664525 * s + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Calcula as quadras (calçada e lote útil) a partir dos eixos das ruas.
+ * Mesma matemática de `montarQuarteiroes()` da referência, pura e testável.
+ */
+export function calcularQuadras(definicao) {
+  const { ruasX, ruasZ, meiaRua, calcada, xMin, xMax, zMin, rio } = definicao;
+  const temRuaX = x => ruasX.includes(x);
+  const temRuaZ = z => ruasZ.includes(z);
+  const xs = [xMin, ...ruasX, xMax];
+  const zs = [zMin, ...ruasZ, rio.norte];
+  const quadras = [];
+
+  for (let i = 0; i < xs.length - 1; i += 1) {
+    for (let j = 0; j < zs.length - 1; j += 1) {
+      const x0 = xs[i] + (temRuaX(xs[i]) ? meiaRua : 0);
+      const x1 = xs[i + 1] - (temRuaX(xs[i + 1]) ? meiaRua : 0);
+      const z0 = zs[j] + (temRuaZ(zs[j]) ? meiaRua : 0);
+      const z1 = zs[j + 1] - (temRuaZ(zs[j + 1]) ? meiaRua : 0) - (zs[j + 1] === rio.norte ? 0.4 : 0);
+      const lote = {
+        x0: r2(x0 + (temRuaX(xs[i]) ? calcada : 0)),
+        x1: r2(x1 - (temRuaX(xs[i + 1]) ? calcada : 0)),
+        z0: r2(z0 + (temRuaZ(zs[j]) ? calcada : 0)),
+        z1: r2(z1 - (temRuaZ(zs[j + 1]) ? calcada : 0.8)),
+      };
+      quadras.push({
+        id: `quadra-${i}-${j}`,
+        chave: `${i},${j}`,
+        i,
+        j,
+        calcada: { x0: r2(x0), x1: r2(x1), z0: r2(z0), z1: r2(z1) },
+        lote,
+        ruas: {
+          oeste: temRuaX(xs[i]),
+          leste: temRuaX(xs[i + 1]),
+          norte: temRuaZ(zs[j]),
+          sul: temRuaZ(zs[j + 1]),
+        },
+      });
+    }
+  }
+  return quadras;
+}
+
+function pertoDeAlvo(x, z, alvos) {
+  return alvos.some(alvo => Math.hypot(x - alvo.x, z - alvo.z) < 2.5);
+}
+
+/**
+ * Preenchimento padrão determinístico para quadras sem entrada explícita.
+ * Segue as regras da referência: lado 'sul' (entre câmera e rua) só recebe casa baixa.
+ */
+function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
+  const sorte = sorteador((quadra.i + 1) * 7919 + (quadra.j + 1) * 104729 + sementeBase);
+  const escolher = lista => lista[Math.floor(sorte() * lista.length)];
+  const { lote, ruas, calcada } = quadra;
+  const fileiras = [];
+  if (ruas.sul) fileiras.push('sul');
+  if (ruas.norte) fileiras.push('norte');
+
+  const profundidadeMaxima = fileiras.length === 2
+    ? (lote.z1 - lote.z0) / 2 - 0.6
+    : (lote.z1 - lote.z0) - 0.8;
+
+  const construcoes = [];
+  const arvores = [];
+  const postes = [];
+
+  for (const lado of fileiras) {
+    let x = lote.x0 + 0.6;
+    while (x < lote.x1 - 3) {
+      const tipo = lado === 'sul' ? 'casa' : (sorte() < 0.5 ? 'predio' : 'casa');
+      const largura = tipo === 'predio' ? 5 + Math.round(sorte() * 2) : 3.8 + Math.round(sorte());
+      if (x + largura > lote.x1 - 0.4) break;
+      const profundidade = r2(Math.min(tipo === 'predio' ? 5 : 4.2, profundidadeMaxima));
+      const zFrente = r2(lado === 'sul' ? lote.z1 - 0.5 : lote.z0 + 0.5);
+
+      if (tipo === 'predio') {
+        construcoes.push({
+          tipo: 'predio',
+          x: r2(x + largura / 2),
+          z: zFrente,
+          rotacaoY: lado === 'sul' ? 0 : Math.PI,
+          largura: r2(largura),
+          profundidade,
+          andares: 1 + Math.round(sorte() * 2),
+          cor: escolher(CORES_PADRAO.predios),
+        });
+      } else {
+        construcoes.push({
+          tipo: 'casa',
+          x: r2(x + largura / 2),
+          z: zFrente,
+          rotacaoY: lado === 'sul' ? 0 : Math.PI,
+          largura: r2(largura),
+          profundidade,
+          corParede: escolher(CORES_PADRAO.paredes),
+          corTelhado: escolher(CORES_PADRAO.telhados),
+          chamine: sorte() < 0.5,
+        });
+      }
+
+      if (tipo === 'casa' && sorte() < 0.6) {
+        const ax = r2(x + largura + 0.5);
+        const az = r2(zFrente - (lado === 'sul' ? 1.2 : -1.2));
+        if (!pertoDeAlvo(ax, az, alvos)) {
+          arvores.push({ x: ax, y: 0.2, z: az, pequena: true, corFolha: escolher(CORES_PADRAO.folhas) });
+        }
+      }
+      x += largura + 0.9;
+    }
+  }
+
+  if (!fileiras.length) {
+    for (let k = 0; k < 5; k += 1) {
+      const ax = r2(lote.x0 + 2 + sorte() * (lote.x1 - lote.x0 - 4));
+      const az = r2(lote.z0 + 2 + sorte() * (lote.z1 - lote.z0 - 4));
+      if (!pertoDeAlvo(ax, az, alvos)) {
+        arvores.push({ x: ax, y: 0.2, z: az, pequena: false, corFolha: escolher(CORES_PADRAO.folhas) });
+      }
+    }
+  }
+
+  const plantar = (px, pz) => {
+    const perto = (pz > 1.5 && pz < 4.5) || (Math.abs(px) < 5 && Math.abs(pz) < 5);
+    if (perto && sorte() < 0.7) return;
+    const x = r2(px);
+    const z = r2(pz);
+    if (pertoDeAlvo(x, z, alvos)) return;
+    if (sorte() < 0.18) {
+      postes.push({ x, y: 0.18, z });
+    } else {
+      arvores.push({ x, y: 0.18, z, pequena: sorte() < 0.25, corFolha: escolher(CORES_PADRAO.folhas) });
+    }
+  };
+
+  const passo = 7;
+  if (ruas.sul) for (let px = calcada.x0 + 2.5; px < calcada.x1 - 1.5; px += passo) plantar(px, calcada.z1 - 0.7);
+  if (ruas.norte) for (let px = calcada.x0 + 4; px < calcada.x1 - 1.5; px += passo) plantar(px, calcada.z0 + 0.7);
+  if (ruas.oeste) for (let pz = calcada.z0 + 3; pz < calcada.z1 - 1.5; pz += passo) plantar(calcada.x0 + 0.7, pz);
+  if (ruas.leste) for (let pz = calcada.z0 + 3; pz < calcada.z1 - 1.5; pz += passo) plantar(calcada.x1 - 0.7, pz);
+
+  return { construcoes, arvores, postes };
+}
+
+function construirGrafo(definicao) {
+  const { ruasX, ruasZ, xMin, xMax, zMin, rio, ponte, alavanca, carroInicial, parque, garagem } = definicao;
+  const nos = {};
+  const arestas = [];
+
+  const adicionarNo = (id, x, z) => {
+    nos[id] = { id, x: r2(x), z: r2(z) };
+    return nos[id];
+  };
+
+  const xPontaOeste = r2(xMin + 6);
+  const xPontaLeste = r2(xMax - 6);
+  const zPontaNorte = r2(zMin + 6);
+  const zPontaSulCidade = Math.round(rio.norte - 2.5);
+
+  for (const x of ruasX) {
+    for (const z of ruasZ) {
+      adicionarNo(`x${x}z${z}`, x, z);
+    }
+  }
+
+  for (const z of ruasZ) {
+    adicionarNo(`x${xPontaLeste}z${z}`, xPontaLeste, z);
+    adicionarNo(`x${xPontaOeste}z${z}`, xPontaOeste, z);
+    const daRua = Object.values(nos)
+      .filter(no => no.z === z)
+      .sort((a, b) => b.x - a.x);
+    for (let k = 0; k < daRua.length - 1; k += 1) {
+      arestas.push({ de: daRua[k].id, para: daRua[k + 1].id });
+    }
+  }
+
+  for (const x of ruasX) {
+    adicionarNo(`x${x}z${zPontaNorte}`, x, zPontaNorte);
+    if (x === ponte.x) {
+      adicionarNo(NO_LARGADA, x, carroInicial.z);
+      adicionarNo('ponteNorte', x, alavanca.z);
+      adicionarNo('ponteSul', x, rio.sul + 1.2);
+      adicionarNo(NO_PARQUE, x, parque.ruaZ);
+      adicionarNo(NO_GARAGEM, x, garagem.z - 1.5);
+    } else {
+      adicionarNo(`x${x}z${zPontaSulCidade}`, x, zPontaSulCidade);
+    }
+
+    const daRua = Object.values(nos)
+      .filter(no => no.x === x)
+      .sort((a, b) => a.z - b.z);
+    for (let k = 0; k < daRua.length - 1; k += 1) {
+      const a = daRua[k];
+      const b = daRua[k + 1];
+      const ponteFlag = a.id === 'ponteNorte' && b.id === 'ponteSul';
+      const portaoFlag = a.id === 'ponteSul' && b.id === NO_PARQUE;
+      arestas.push({
+        de: a.id,
+        para: b.id,
+        ...(ponteFlag ? { ponte: true } : {}),
+        ...(portaoFlag ? { portao: true } : {}),
+      });
+    }
+  }
+
+  return { nos, arestas };
+}
+
+function construirAlvos(definicao, construcoes) {
+  const casasNumeradas = construcoes
+    .filter(c => c.numero)
+    .sort((a, b) => a.numero - b.numero)
+    .map(c => ({
+      id: `casa-${c.numero}`,
+      tipo: 'casa',
+      numero: c.numero,
+      x: c.x,
+      z: c.z,
+      aresta: c.x > 0 ? ['x0z0', 'x22z0'] : ['x0z0', 'x-22z0'],
+      parada: { x: c.x, z: 0 },
+    }));
+
+  const baloes = definicao.baloes.map(b => ({
+    id: b.id,
+    tipo: 'balao',
+    cor: b.cor,
+    x: b.x,
+    z: b.z,
+    aresta: b.x > 0 ? ['x0z0', 'x22z0'] : ['x0z0', 'x-22z0'],
+    parada: { x: b.x, z: 0 },
+  }));
+
+  const blocos = definicao.blocos.map(b => ({
+    id: `bloco-${b.numero}`,
+    tipo: 'bloco',
+    numero: b.numero,
+    x: b.x,
+    z: b.z,
+    aresta: ['ponteSul', NO_PARQUE],
+    parada: { x: definicao.ponte.x, z: definicao.parque.ruaZ },
+  }));
+
+  return [
+    ...casasNumeradas,
+    ...baloes,
+    {
+      id: 'chave',
+      tipo: 'chave',
+      x: definicao.chave.x,
+      z: definicao.chave.z,
+      aresta: ['x0z0', 'x-22z0'],
+      parada: { x: definicao.chave.x, z: 0 },
+    },
+    {
+      id: 'alavanca',
+      tipo: 'alavanca',
+      x: definicao.alavanca.x,
+      z: definicao.alavanca.z,
+      aresta: ['x0z0', 'ponteNorte'],
+      parada: { x: definicao.ponte.x, z: definicao.alavanca.z },
+    },
+    {
+      id: 'portao',
+      tipo: 'portao',
+      x: definicao.portao.x,
+      z: definicao.portao.z,
+      aresta: ['ponteSul', NO_PARQUE],
+      parada: { x: definicao.ponte.x, z: definicao.rio.sul + 1.2 },
+    },
+    ...blocos,
+    {
+      id: 'garagem',
+      tipo: 'garagem',
+      x: definicao.garagem.x,
+      z: definicao.garagem.z,
+      aresta: [NO_PARQUE, NO_GARAGEM],
+      parada: { x: definicao.ponte.x, z: definicao.garagem.z - 1.5 },
+    },
+  ];
+}
+
+/**
+ * Calcula os limites geométricos do mapa para o chão, rio, setores e vista geral da câmera.
+ * Pode receber uma definição ou um mapa já construído.
+ */
+export function limitesDoMapa(mapaOuDefinicao = MAPA) {
+  if (mapaOuDefinicao?.limites) return mapaOuDefinicao.limites;
+
+  const { ruasX, ruasZ, xMin, xMax, zMin, zMax, meiaRua, margemChao, garagem } = mapaOuDefinicao;
+  const largura = xMax - xMin;
+  const profundidade = zMax - zMin;
+  const minRuaX = Math.min(...ruasX);
+  const maxRuaX = Math.max(...ruasX);
+  const minRuaZ = Math.min(...ruasZ);
+  const nucleoXMin = minRuaX - meiaRua - 1.1;
+  const nucleoXMax = maxRuaX + meiaRua + 1.1;
+  const nucleoZMin = minRuaZ;
+  const nucleoZMax = garagem.z;
+
+  return Object.freeze({
+    xMin,
+    xMax,
+    zMin,
+    zMax,
+    largura,
+    profundidade,
+    centroX: (xMin + xMax) / 2,
+    centroZ: (zMin + zMax) / 2,
+    margemChao,
+    nucleo: Object.freeze({
+      xMin: nucleoXMin,
+      xMax: nucleoXMax,
+      zMin: nucleoZMin,
+      zMax: nucleoZMax,
+      largura: nucleoXMax - nucleoXMin,
+      profundidade: nucleoZMax - nucleoZMin,
+      centroX: (nucleoXMin + nucleoXMax) / 2,
+      centroZ: (nucleoZMin + nucleoZMax) / 2,
+    }),
+  });
+}
+
+/**
+ * Monta um objeto mapa completo e congelado a partir de uma definição.
+ * Toda posição usada pela cena vem daqui.
+ */
+export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
+  const quadrasBase = calcularQuadras(definicao);
+  const baseAlvos = [
+    ...definicao.baloes,
+    ...definicao.blocos,
+    definicao.chave,
+    definicao.alavanca,
+    definicao.portao,
+  ];
+
+  // Inclui também as casas numeradas dos lotes explícitos para o filtro de proximidade.
+  for (const conteudo of Object.values(definicao.lotes || {})) {
+    for (const c of conteudo.construcoes || []) {
+      if (c.numero) baseAlvos.push({ x: c.x, z: c.z });
+    }
+  }
+
+  const quadras = quadrasBase.map(q => {
+    const conteudo = definicao.lotes?.[q.chave] || preencherLotePadrao(q, baseAlvos, 7);
+    return Object.freeze({
+      ...q,
+      construcoes: Object.freeze(conteudo.construcoes.map(c => Object.freeze({ ...c }))),
+      arvores: Object.freeze(conteudo.arvores.map(a => Object.freeze({ ...a }))),
+      postes: Object.freeze(conteudo.postes.map(p => Object.freeze({ ...p }))),
+    });
+  });
+
+  const construcoes = quadras.flatMap(q => q.construcoes);
+  const arvoresCidade = quadras.flatMap(q => q.arvores);
+  const postes = quadras.flatMap(q => q.postes);
+  const { nos, arestas } = construirGrafo(definicao);
+  const alvos = construirAlvos(definicao, construcoes);
+  const limites = limitesDoMapa(definicao);
+
+  return Object.freeze({
+    nome: definicao.nome || 'cidade',
+    ruasX: Object.freeze([...definicao.ruasX].sort((a, b) => a - b)),
+    ruasZ: Object.freeze([...definicao.ruasZ].sort((a, b) => a - b)),
+    meiaRua: definicao.meiaRua,
+    calcada: definicao.calcada,
+    faixaDireita: definicao.faixaDireita,
+    margemChao: definicao.margemChao,
+    rio: Object.freeze({ ...definicao.rio }),
+    carroInicial: Object.freeze({ ...definicao.carroInicial }),
+    dinoInicial: Object.freeze({ ...definicao.dinoInicial }),
+    semaforo: Object.freeze({ ...definicao.semaforo }),
+    ponte: Object.freeze({ ...definicao.ponte }),
+    alavanca: Object.freeze({ ...definicao.alavanca }),
+    portao: Object.freeze({ ...definicao.portao }),
+    chave: Object.freeze({ ...definicao.chave }),
+    baloes: Object.freeze(definicao.baloes.map(b => Object.freeze({ ...b }))),
+    blocos: Object.freeze(definicao.blocos.map(b => Object.freeze({ ...b }))),
+    garagem: Object.freeze({ ...definicao.garagem }),
+    cercas: Object.freeze(definicao.cercas.map(c => Object.freeze({ ...c }))),
+    ondas: Object.freeze(definicao.ondas.map(o => Object.freeze({ ...o }))),
+    parque: Object.freeze({
+      ...definicao.parque,
+      focoCamera: Object.freeze({ ...definicao.parque.focoCamera }),
+      arvores: Object.freeze(definicao.parque.arvores.map(a => Object.freeze({ ...a }))),
+      flores: Object.freeze(definicao.parque.flores.map(f => Object.freeze({ ...f }))),
+    }),
+    quadras: Object.freeze(quadras),
+    construcoes: Object.freeze(construcoes),
+    arvores: Object.freeze([...arvoresCidade, ...definicao.parque.arvores]),
+    postes: Object.freeze(postes),
+    nos: Object.freeze(nos),
+    arestas: Object.freeze(arestas.map(a => Object.freeze({ ...a }))),
+    alvos: Object.freeze(alvos.map(a => Object.freeze({ ...a }))),
+    limites,
+  });
+}
+
+export const MAPA = criarMapa(DEFINICAO_DA_CIDADE);
+
+/** Devolve o nó pelo identificador, ou null se não existir. */
+export function obterNo(id, mapa = MAPA) {
+  return mapa.nos[id] || null;
+}
+
+/** Devolve a aresta que liga idA e idB (em qualquer sentido), ou null. */
+export function obterAresta(idA, idB, mapa = MAPA) {
+  return mapa.arestas.find(
+    a => (a.de === idA && a.para === idB) || (a.de === idB && a.para === idA),
+  ) || null;
+}
+
+/**
+ * Mapeia as 4 direções da tela ('cima', 'baixo', 'esquerda', 'direita')
+ * para os vizinhos alcançáveis a partir de um nó do grafo.
+ */
+export function saidasDoNo(id, mapa = MAPA) {
+  const origem = obterNo(id, mapa);
+  const saidas = { cima: null, baixo: null, esquerda: null, direita: null };
+  if (!origem) return saidas;
+
+  for (const aresta of mapa.arestas) {
+    if (aresta.de !== id && aresta.para !== id) continue;
+    const vizinhoId = aresta.de === id ? aresta.para : aresta.de;
+    const vizinho = obterNo(vizinhoId, mapa);
+    const dx = Math.sign(vizinho.x - origem.x);
+    const dz = Math.sign(vizinho.z - origem.z);
+    for (const [tecla, vetor] of Object.entries(DIRECOES_DA_TELA)) {
+      if (vetor.dx === dx && vetor.dz === dz) {
+        saidas[tecla] = { no: vizinhoId, aresta };
+      }
+    }
+  }
+  return saidas;
+}
+
+/**
+ * Busca em largura pelo menor número de trechos entre dois nós do grafo.
+ * Devolve a lista ordenada de ids [de, ..., para] ou null se bloqueado/inalcançável.
+ */
+export function caminhoMaisCurto(
+  de,
+  para,
+  { mapa = MAPA, bloquearPonte = false, bloquearPortao = false } = {},
+) {
+  if (!obterNo(de, mapa) || !obterNo(para, mapa)) return null;
+  if (de === para) return [de];
+
+  const fila = [[de]];
+  const visitados = new Set([de]);
+
+  while (fila.length) {
+    const caminho = fila.shift();
+    const atual = caminho[caminho.length - 1];
+
+    for (const aresta of mapa.arestas) {
+      if (bloquearPonte && aresta.ponte) continue;
+      if (bloquearPortao && aresta.portao) continue;
+      if (aresta.de !== atual && aresta.para !== atual) continue;
+
+      const proximo = aresta.de === atual ? aresta.para : aresta.de;
+      if (visitados.has(proximo)) continue;
+
+      const novoCaminho = [...caminho, proximo];
+      if (proximo === para) return novoCaminho;
+      visitados.add(proximo);
+      fila.push(novoCaminho);
+    }
+  }
+  return null;
+}
+
+/** Retângulo ocupado pelo corpo de uma construção no plano XZ. */
+export function retanguloDaConstrucao(construcao) {
+  const x0 = construcao.x - construcao.largura / 2;
+  const x1 = construcao.x + construcao.largura / 2;
+  const viradaParaCamera = Math.abs(construcao.rotacaoY) > 1;
+  const z0 = viradaParaCamera ? construcao.z : construcao.z - construcao.profundidade;
+  const z1 = viradaParaCamera ? construcao.z + construcao.profundidade : construcao.z;
+  return { x0, x1, z0, z1 };
+}
