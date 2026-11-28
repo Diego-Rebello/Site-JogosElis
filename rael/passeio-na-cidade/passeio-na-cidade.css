@@ -388,6 +388,33 @@
   }
 }
 
+/* --- Botão da ponte (aparece com o carro parado na cabeceira) -------------- */
+
+.botao--baixar-ponte {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  transform: translateX(-50%);
+  min-height: 80px;
+  padding: 12px 30px;
+  border-radius: 999px;
+  background-color: #d92d36;
+  box-shadow: 0 5px 0 #8f1a20, 0 8px 18px rgba(15, 23, 42, 0.24);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.botao--baixar-ponte:hover {
+  background-color: #b9232b;
+}
+
+.botao--baixar-ponte:active {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 2px 0 #8f1a20;
+}
+
 /* --- Sobreposições (pausa e falta de WebGL) ------------------------------- */
 
 .sobreposicao {
@@ -443,6 +470,20 @@
   .botao--seta {
     width: 76px;
     height: 76px;
+  }
+
+  .botao--baixar-ponte {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    transform: none;
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 166px);
+    min-height: 72px;
+    padding: 10px 20px;
+    font-size: 1.25rem;
+  }
+
+  .botao--baixar-ponte:active {
+    transform: translateY(3px);
   }
 
   .botao--buzina {

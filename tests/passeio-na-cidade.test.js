@@ -34,13 +34,23 @@ import {
   suavizar,
 } from '../rael/passeio-na-cidade/animacoes.js';
 import {
+  CICLO_SEMAFORO,
+  DURACAO_PONTE,
+  DURACAO_PORTAO,
+  ESPERA_NO_SINAL,
+  FRENTE_DO_CARRO,
   TEMPO_INATIVIDADE_AJUDA,
   TEMPO_INATIVIDADE_FALA,
   VELOCIDADE_POR_NIVEL,
+  alavancaAtiva,
+  alvoAtualDe,
   avancarPasseio,
+  carroNaCabeceiraDaPonte,
   criarEstadoInicial,
   criarPasseio,
+  linhaDoSemaforo,
   missaoAtualDe,
+  pularParaMissao,
   rotaAteAlvo,
   saidasDisponiveis,
 } from '../rael/passeio-na-cidade/jogo.js';
@@ -49,6 +59,7 @@ import {
   CASAS_CURTO,
   CORES_BALAO,
   FALAS_FIXAS,
+  FALAS_SEMAFORO,
   alvoDaMissao,
   falaDaMissao,
   falaDeAcerto,
@@ -648,7 +659,7 @@ function geradorDeterministico(semente) {
 }
 
 describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
-  it('montarPasseio gera passeio curto, médio, longo e livre conforme a Etapa 4', () => {
+  it('montarPasseio gera passeio curto, médio, longo e livre (Etapa 5: com ponte, chave e portão)', () => {
     const curto = montarPasseio('curto', geradorDeterministico(1));
     expect(curto.ponteBaixa).toBe(true);
     expect(curto.portaoAberto).toBe(true);
@@ -665,10 +676,15 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
     expect(new Set(medio.baloesVisiveis).size).toBe(2);
     expect(medio.baloesVisiveis[0]).toBe(medio.missoes[0].cor);
     expect(CASAS_COMPLETO).toContain(medio.missoes[1].numero);
+    expect(medio.missoes.map(m => m.tipo)).toEqual(['balao', 'casa', 'ponte', 'garagem']);
+    expect(medio.ponteBaixa).toBe(false);
+    expect(medio.portaoAberto).toBe(true);
 
     const longo = montarPasseio('longo', geradorDeterministico(3));
-    expect(longo.baloesVisiveis).toHaveLength(3);
-    expect(new Set(longo.baloesVisiveis).size).toBe(3);
+    expect(longo.baloesVisiveis).toHaveLength(4);
+    expect(new Set(longo.baloesVisiveis).size).toBe(4);
+    expect(longo.ponteBaixa).toBe(false);
+    expect(longo.portaoAberto).toBe(false);
 
     const livre = montarPasseio('livre');
     expect(livre.missoes).toEqual([]);
@@ -898,5 +914,358 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
       expect(disp.direita).toBe(true);
       expect(Object.values(disp).some(Boolean)).toBe(true);
     }
+  });
+});
+
+/** Anda com a entrada fixa até `parar(estado, eventos)` ou até o limite de passos. */
+function rodar(estadoInicial, entrada = {}, { dt = 1 / 30, passos = 600, parar = null } = {}) {
+  let estado = estadoInicial;
+  const eventos = [];
+  for (let i = 0; i < passos; i += 1) {
+    const passo = avancarPasseio(estado, dt, entrada, MAPA);
+    estado = passo.estado;
+    eventos.push(...passo.eventos);
+    if (parar && parar(estado, passo.eventos)) break;
+  }
+  return { estado, eventos };
+}
+
+/** Robô: segue a rota até o alvo e, na missão da ponte, toca na alavanca. */
+function roboCompleta(estadoInicial, maxPassos = 6000) {
+  let estado = estadoInicial;
+  const eventos = [];
+  let passos = 0;
+  while (!estado.concluido && passos < maxPassos) {
+    const tocar = alavancaAtiva(estado) ? 'alavanca' : null;
+    const rota = rotaAteAlvo(estado, MAPA);
+    const passo = avancarPasseio(estado, 1 / 30, { seta: rota?.proximaSeta || null, segurando: false, tocou: tocar }, MAPA);
+    estado = passo.estado;
+    eventos.push(...passo.eventos);
+    passos += 1;
+  }
+  return { estado, eventos, passos };
+}
+
+/** Estado no meio do caminho para o sul em x = 0, com o semáforo numa fase escolhida. */
+function estadoNoSemaforo(cor, tempo) {
+  const base = criarEstadoInicial({ nivel: 'medio', noInicial: 'x0z-22' });
+  return { ...base, semaforo: { ...base.semaforo, cor, tempo } };
+}
+
+describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', () => {
+  it('ciclo do semáforo: verde 6 s, amarelo 1 s, vermelho 3 s, sem carro por perto', () => {
+    expect(CICLO_SEMAFORO).toEqual({ verde: 6, amarelo: 1, vermelho: 3 });
+    // Carro parado longe (na garagem), o ciclo corre livre.
+    let estado = criarEstadoInicial({ noInicial: NO_GARAGEM });
+    expect(estado.semaforo.cor).toBe('verde');
+    const cores = [];
+    for (let i = 0; i < 200; i += 1) {
+      estado = avancarPasseio(estado, 0.1, {}, MAPA).estado;
+      cores.push(estado.semaforo.cor);
+    }
+    // 0,1 s por passo: troca para amarelo no 60º, vermelho no 70º e volta ao verde no 100º.
+    expect(cores[58]).toBe('verde');
+    expect(cores[60]).toBe('amarelo');
+    expect(cores[68]).toBe('amarelo');
+    expect(cores[70]).toBe('vermelho');
+    expect(cores[98]).toBe('vermelho');
+    expect(cores[100]).toBe('verde');
+  });
+
+  it('a linha de pare fica no trecho largada → cruzamento, para quem vai para o sul', () => {
+    const linha = linhaDoSemaforo(MAPA);
+    expect(linha).toMatchObject({ de: NO_LARGADA, para: 'x0z0', direcao: 'sul' });
+    expect(linha.ponto).toEqual({ x: 0, z: MAPA.semaforo.linhaDePare.z });
+    // O carro para com o para-choque na linha, não com o meio dele.
+    expect(linha.distancia).toBeCloseTo(MAPA.semaforo.linhaDePare.z - MAPA.nos[NO_LARGADA].z - FRENTE_DO_CARRO, 6);
+    expect(linha.distancia).toBeGreaterThan(0);
+    expect(linhaDoSemaforo(MAPA_GRANDE)).toMatchObject({ de: NO_LARGADA, para: 'x0z0', direcao: 'sul' });
+  });
+
+  it('nunca passa no vermelho, espera no máximo 3 s e conta um, dois, três até o verde', () => {
+    const linha = linhaDoSemaforo(MAPA);
+    let esperas = 0;
+    const fases = [];
+    for (let t = 0; t < 10; t += 0.25) {
+      if (t < 6) fases.push(['verde', t]);
+      else if (t < 7) fases.push(['amarelo', t - 6]);
+      else fases.push(['vermelho', t - 7]);
+    }
+    for (const [cor, tempo] of fases) {
+      // Segurando ▲: o carro segue reto e só o sinal pode fazê-lo parar.
+      let estado = estadoNoSemaforo(cor, tempo);
+      estado = avancarPasseio(estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA).estado;
+      let parado = 0;
+      let maiorEspera = 0;
+      const eventos = [];
+      for (let i = 0; i < 900 && !(estado.carro.trecho?.de === 'x0z0'); i += 1) {
+        const antes = estado;
+        const passo = avancarPasseio(estado, 1 / 30, { seta: 'cima', segurando: true }, MAPA);
+        estado = passo.estado;
+        eventos.push(...passo.eventos);
+        const noTrechoDaLinha = t => t?.de === linha.de && t?.para === linha.para;
+        const dAntes = noTrechoDaLinha(antes.carro.trecho) ? antes.carro.trecho.distancia : -Infinity;
+        const dDepois = noTrechoDaLinha(estado.carro.trecho) ? estado.carro.trecho.distancia
+          : (estado.carro.trecho?.de === 'x0z0' || estado.carro.no === 'x0z0' ? Infinity : -Infinity);
+        if (dAntes <= linha.distancia + 1e-6 && dDepois > linha.distancia + 1e-6) {
+          // Cruzou a linha neste passo: o sinal (já atualizado antes do movimento) estava verde.
+          expect(estado.semaforo.cor).toBe('verde');
+        }
+        if (estado.carro.paradoNoSinal) {
+          parado += 1 / 30;
+          maiorEspera = Math.max(maiorEspera, parado);
+          // Nada pode ser “furado”: apertar setas não move o carro.
+          expect(saidasDisponiveis(estado, MAPA)).toEqual({ cima: false, baixo: false, esquerda: false, direita: false });
+        } else {
+          parado = 0;
+        }
+      }
+      expect(estado.carro.trecho?.de === 'x0z0' || estado.carro.no === 'x0z0').toBe(true);
+      expect(maiorEspera).toBeLessThanOrEqual(ESPERA_NO_SINAL + 1e-6);
+      if (eventos.some(e => e.tipo === 'paradaNoSinal')) {
+        esperas += 1;
+        const tipos = eventos
+          .filter(e => ['esperandoSinal', 'contagemSinal', 'sinalVerde'].includes(e.tipo))
+          .map(e => (e.tipo === 'contagemSinal' ? `conta${e.numero}` : e.tipo));
+        expect(tipos).toEqual(['esperandoSinal', 'conta1', 'conta2', 'conta3', 'sinalVerde']);
+      }
+    }
+    // Algumas fases chegam no verde e outras no vermelho: as duas situações foram testadas.
+    expect(esperas).toBeGreaterThan(0);
+    expect(esperas).toBeLessThan(fases.length);
+  });
+
+  it('no verde o carro retoma sozinho o trajeto, inclusive o “vire no próximo”', () => {
+    let estado = estadoNoSemaforo('vermelho', 0);
+    estado = avancarPasseio(estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA).estado;
+    estado = rodar(estado, {}, { parar: e => e.carro.paradoNoSinal }).estado;
+    expect(estado.carro.paradoNoSinal).toBe(true);
+    // Durante a espera, a seta é ignorada (não vira pedido, não move).
+    const ignorada = avancarPasseio(estado, 1 / 30, { seta: 'esquerda', segurando: false }, MAPA);
+    expect(ignorada.estado.carro.trecho.distancia).toBe(estado.carro.trecho.distancia);
+    expect(ignorada.eventos.some(e => e.tipo === 'semRua')).toBe(false);
+
+    const comPedido = { ...estado, carro: { ...estado.carro, pedido: 'esquerda' } };
+    const fim = rodar(comPedido, {}, { passos: 900, parar: e => Boolean(e.carro.no) });
+    expect(fim.eventos.some(e => e.tipo === 'sinalVerde')).toBe(true);
+    expect(fim.estado.carro.no).toBe('x22z0');
+  });
+
+  it('o carro nunca entra na ponte levantada e a alavanca só funciona na missão da ponte', () => {
+    let estado = criarPasseio({ nivel: 'medio', sortear: geradorDeterministico(5) });
+    expect(estado.ponte.baixa).toBe(false);
+    estado = { ...estado, carro: { ...estado.carro, no: 'x0z0' } };
+
+    // Tocar na alavanca antes da missão da ponte não faz nada.
+    expect(alavancaAtiva(estado)).toBe(false);
+    const cedo = avancarPasseio(estado, 1 / 30, { tocou: 'alavanca' }, MAPA);
+    expect(cedo.eventos).toContainEqual({ tipo: 'toqueSemEfeito', alvo: 'alavanca' });
+    expect(cedo.estado.ponte.descendo).toBe(false);
+
+    // Segurando ▲ para o sul: para na cabeceira, sem entrar no trecho da ponte.
+    estado = avancarPasseio(estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA).estado;
+    const ida = rodar(estado, { seta: 'cima', segurando: true }, { parar: e => Boolean(e.carro.no) });
+    estado = ida.estado;
+    expect(estado.carro.no).toBe('ponteNorte');
+    expect(ida.eventos).toContainEqual({ tipo: 'ponteLevantada', motivo: 'parada', no: 'ponteNorte' });
+    expect(carroNaCabeceiraDaPonte(estado, MAPA)).toBe(true);
+    expect(saidasDisponiveis(estado, MAPA).cima).toBe(false);
+    const insistir = avancarPasseio(estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA);
+    expect(insistir.estado.carro.no).toBe('ponteNorte');
+    expect(insistir.eventos).toContainEqual({ tipo: 'ponteLevantada', motivo: 'seta', no: 'ponteNorte' });
+    expect(caminhoMaisCurto('ponteNorte', NO_GARAGEM, { bloquearPonte: true })).toBeNull();
+
+    // Na missão da ponte: alavanca → desce em 1,2 s → missão cumprida → pode passar.
+    estado = pularParaMissao(estado, 'ponte');
+    estado = { ...estado, carro: { ...estado.carro, no: 'ponteNorte' } };
+    expect(alavancaAtiva(estado)).toBe(true);
+    expect(alvoAtualDe(estado, MAPA)?.tipo).toBe('alavanca');
+    const toque = avancarPasseio(estado, 1 / 30, { tocou: 'alavanca' }, MAPA);
+    expect(toque.eventos).toContainEqual({ tipo: 'ponteBaixando' });
+    expect(toque.estado.ponte.baixa).toBe(false);
+    expect(saidasDisponiveis(toque.estado, MAPA).cima).toBe(false);
+    expect(carroNaCabeceiraDaPonte(toque.estado, MAPA)).toBe(false);
+    // Enquanto desce, nem segurando ▲ o carro sai do lugar.
+    const descendo = rodar(toque.estado, { seta: 'cima', segurando: true }, { passos: 30 });
+    expect(descendo.estado.ponte.baixa).toBe(false);
+    expect(descendo.estado.carro.no).toBe('ponteNorte');
+    const desceu = rodar(descendo.estado, {}, { parar: e => e.ponte.baixa });
+    expect(desceu.estado.ponte.baixa).toBe(true);
+    expect(desceu.estado.carro.no).toBe('ponteNorte');
+    expect(desceu.eventos.filter(e => e.tipo === 'ponteBaixou')).toHaveLength(1);
+    expect(desceu.eventos.some(e => e.tipo === 'missaoCumprida' && e.missao.tipo === 'ponte')).toBe(true);
+    expect(desceu.estado.feitos.ponte).toBe(true);
+    expect(missaoAtualDe(desceu.estado)).toEqual({ tipo: 'garagem' });
+    const passa = avancarPasseio(desceu.estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA);
+    expect(passa.estado.carro.trecho).toMatchObject({ de: 'ponteNorte', para: 'ponteSul' });
+  });
+
+  it('a ponte leva exatamente DURACAO_PONTE para descer', () => {
+    let estado = pularParaMissao(criarPasseio({ nivel: 'medio', sortear: geradorDeterministico(6) }), 'ponte');
+    estado = avancarPasseio(estado, 0, { tocou: 'alavanca' }, MAPA).estado;
+    let tempo = 0;
+    while (!estado.ponte.baixa && tempo < 5) {
+      estado = avancarPasseio(estado, 0.05, {}, MAPA).estado;
+      tempo += 0.05;
+    }
+    expect(tempo).toBeCloseTo(DURACAO_PONTE, 5);
+    expect(estado.ponte.progresso).toBe(1);
+  });
+
+  it('o portão trancado bloqueia o parque até a chave; com a chave ele abre sozinho', () => {
+    const passeio = criarPasseio({ nivel: 'longo', sortear: geradorDeterministico(7) });
+    expect(passeio.portao.aberto).toBe(false);
+
+    // Sem a chave: para no portão e só ouve o aviso.
+    let semChave = { ...passeio, ponte: { baixa: true, progresso: 1, descendo: false }, carro: { ...passeio.carro, no: 'ponteNorte' } };
+    semChave = avancarPasseio(semChave, 1 / 30, { seta: 'cima', segurando: false }, MAPA).estado;
+    const ida = rodar(semChave, { seta: 'cima', segurando: true }, { parar: e => Boolean(e.carro.no) });
+    expect(ida.estado.carro.no).toBe('ponteSul');
+    expect(ida.eventos).toContainEqual({ tipo: 'portaoTrancado', motivo: 'parada' });
+    expect(saidasDisponiveis(ida.estado, MAPA).cima).toBe(false);
+    const espera = rodar(ida.estado, { seta: 'cima', segurando: true }, { passos: 120 });
+    expect(espera.estado.carro.no).toBe('ponteSul');
+    expect(espera.estado.portao.aberto).toBe(false);
+    expect(caminhoMaisCurto('ponteSul', NO_GARAGEM, { bloquearPortao: true })).toBeNull();
+
+    // Com a chave (missão do portão): encosta, o portão abre em 1,2 s e a missão termina.
+    let comChave = pularParaMissao(passeio, 'portao');
+    expect(comChave.portao.comChave).toBe(true);
+    expect(comChave.ponte.baixa).toBe(true);
+    comChave = avancarPasseio(comChave, 1 / 30, { seta: 'cima', segurando: false }, MAPA).estado;
+    const chegada = rodar(comChave, {}, { parar: e => Boolean(e.carro.no) });
+    expect(chegada.estado.carro.no).toBe('ponteSul');
+    expect(chegada.eventos).toContainEqual({ tipo: 'portaoAbrindo' });
+    const abriu = rodar(chegada.estado, {}, { parar: e => e.portao.aberto });
+    expect(abriu.eventos).toContainEqual({ tipo: 'portaoAbriu' });
+    expect(abriu.eventos.some(e => e.tipo === 'missaoCumprida' && e.missao.tipo === 'portao')).toBe(true);
+    expect(abriu.estado.feitos.portao).toBe(true);
+    let tempo = 0;
+    let medir = chegada.estado;
+    while (!medir.portao.aberto) {
+      medir = avancarPasseio(medir, 0.05, {}, MAPA).estado;
+      tempo += 0.05;
+    }
+    expect(tempo).toBeCloseTo(DURACAO_PORTAO, 5);
+    expect(saidasDisponiveis(abriu.estado, MAPA).cima).toBe(true);
+  });
+
+  it('pega a chave na rua e entrega o balão na casa (missões do passeio longo)', () => {
+    // Chave: para na chave, ela vai para o carro e a missão termina.
+    let estado = criarEstadoInicial({
+      nivel: 'longo',
+      missoes: [{ tipo: 'chave' }, { tipo: 'garagem' }],
+      baloesVisiveis: [],
+      portaoAberto: false,
+      ponteBaixa: false,
+    });
+    expect(alvoAtualDe(estado, MAPA)?.tipo).toBe('chave');
+    estado = rodar(avancarPasseio(estado, 1 / 30, { seta: 'cima' }, MAPA).estado, {}, { parar: e => Boolean(e.carro.no) }).estado;
+    expect(estado.carro.no).toBe('x0z0');
+    const chave = rodar(avancarPasseio(estado, 1 / 30, { seta: 'direita' }, MAPA).estado, {}, { parar: e => Boolean(e.carro.paradoNoAlvo) });
+    expect(chave.estado.carro.paradoNoAlvo).toBe('chave');
+    expect(chave.eventos).toContainEqual({ tipo: 'pegouChave' });
+    expect(chave.estado.portao.comChave).toBe(true);
+    expect(missaoAtualDe(chave.estado)).toEqual({ tipo: 'garagem' });
+
+    // Balão para a casa: primeiro o balão (parcial), depois a casa (entregou).
+    let presente = criarEstadoInicial({
+      nivel: 'longo',
+      missoes: [{ tipo: 'balaoParaCasa', cor: 'azul', numero: 4 }, { tipo: 'garagem' }],
+      baloesVisiveis: ['azul', 'vermelho'],
+    });
+    expect(alvoAtualDe(presente, MAPA)?.id).toBe('balao-azul');
+    const robo = roboCompleta(presente, 3000);
+    const certos = robo.eventos.filter(e => e.tipo === 'alvoCerto');
+    expect(certos[0]).toMatchObject({ alvo: { id: 'balao-azul' }, parcial: true });
+    expect(certos[1]).toMatchObject({ alvo: { id: 'casa-4' } });
+    expect(certos[1].parcial).toBeUndefined();
+    expect(robo.eventos.filter(e => e.tipo === 'alvoErrado')).toHaveLength(0);
+    expect(robo.estado.baloesNoCarro).toEqual([]);
+    expect(robo.estado.baloesEntregues).toEqual([{ cor: 'azul', numero: 4 }]);
+    expect(robo.estado.feitos).toMatchObject({ baloes: 1, casas: [4] });
+
+    // No meio (balão no carro), parar na casa errada conta tentativa com a fala da casa.
+    presente = { ...presente, baloesNoCarro: ['azul'] };
+    expect(alvoAtualDe(presente, MAPA)?.id).toBe('casa-4');
+    expect(falaDaMissao(presente.missoes[0], { baloesNoCarro: ['azul'] }))
+      .toBe('Pegou o balão azul! Agora a casa número quatro.');
+    expect(falaDeErro(presente.missoes[0], { tipo: 'casa', numero: 1 }))
+      .toBe('Essa é a casa número um. Procura a casa número quatro!');
+    expect(falaDeErro(presente.missoes[0], { tipo: 'balao', cor: 'verde' }))
+      .toBe('Esse balão é verde. Procura o balão azul!');
+  });
+
+  it('ordem das missões respeita a geografia e não repete cor nem número (1.000 sementes)', () => {
+    for (const nivel of ['curto', 'medio', 'longo']) {
+      for (let semente = 1; semente <= 1000; semente += 1) {
+        const p = montarPasseio(nivel, geradorDeterministico(semente));
+        const tipos = p.missoes.map(m => m.tipo);
+        expect(tipos.at(-1)).toBe('garagem');
+        for (let i = 1; i < tipos.length; i += 1) expect(tipos[i]).not.toBe(tipos[i - 1]);
+        const daCidade = ['balao', 'casa', 'balaoParaCasa', 'chave'];
+        const ultimaDaCidade = Math.max(...tipos.map((t, i) => (daCidade.includes(t) ? i : -1)));
+        const ponte = tipos.indexOf('ponte');
+        const portao = tipos.indexOf('portao');
+        if (nivel === 'curto') {
+          expect(ponte).toBe(-1);
+          expect(p.ponteBaixa).toBe(true);
+        } else {
+          expect(ponte).toBe(ultimaDaCidade + 1);
+          expect(p.ponteBaixa).toBe(false);
+        }
+        if (nivel === 'longo') {
+          expect(portao).toBe(ponte + 1);
+          expect(tipos[ultimaDaCidade]).toBe('chave');
+          expect(new Set(tipos.slice(0, 3))).toEqual(new Set(['balao', 'casa', 'balaoParaCasa']));
+          expect(p.portaoAberto).toBe(false);
+        } else {
+          expect(portao).toBe(-1);
+          expect(p.portaoAberto).toBe(true);
+        }
+        const cores = p.missoes.filter(m => m.cor).map(m => m.cor);
+        const numeros = p.missoes.filter(m => m.numero).map(m => m.numero);
+        expect(new Set(cores).size).toBe(cores.length);
+        expect(new Set(numeros).size).toBe(numeros.length);
+        expect(new Set(p.baloesVisiveis).size).toBe(p.baloesVisiveis.length);
+        for (const cor of cores) expect(p.baloesVisiveis).toContain(cor);
+      }
+    }
+  });
+
+  it('robô completa passeios médios e longos (com sinal, ponte, chave e portão) sem parada errada', () => {
+    for (const nivel of ['medio', 'longo']) {
+      for (let semente = 1; semente <= 60; semente += 1) {
+        const inicial = criarPasseio({ nivel, sortear: geradorDeterministico(semente * 31 + 7) });
+        const { estado, eventos, passos } = roboCompleta(inicial);
+        expect(estado.concluido, `${nivel} semente ${semente} (${passos} passos)`).toBe(true);
+        expect(eventos.filter(e => e.tipo === 'alvoErrado')).toHaveLength(0);
+        expect(eventos.filter(e => e.tipo === 'passeioConcluido')).toHaveLength(1);
+        expect(estado.feitos.ponte).toBe(true);
+        expect(estado.feitos.portao).toBe(nivel === 'longo');
+        const cumpridas = eventos.filter(e => e.tipo === 'missaoCumprida').map(e => e.missao.tipo);
+        expect(cumpridas).toEqual(inicial.missoes.map(m => m.tipo));
+      }
+    }
+  });
+
+  it('falas do semáforo, da ponte, da chave e do portão são as do Apêndice A', () => {
+    expect(FALAS_SEMAFORO).toEqual({
+      espera: 'Sinal vermelho! Vamos esperar.',
+      contagem: ['Um…', 'dois…', 'três…'],
+      verde: 'Verde! Pode ir!',
+    });
+    expect(falaDaMissao({ tipo: 'ponte' })).toBe('A ponte está levantada! Toque na alavanca vermelha para baixar.');
+    expect(falaDeAcerto({ tipo: 'ponte' })).toBe('A ponte baixou! Pode passar!');
+    expect(falaDaMissao({ tipo: 'chave' })).toBe('O portão do parque está trancado. Vamos achar a chave!');
+    expect(falaDeAcerto({ tipo: 'chave' })).toBe('Achou a chave! Agora vamos até o portão.');
+    expect(falaDeAcerto({ tipo: 'portao' })).toBe('Abriu o portão!');
+    const presente = { tipo: 'balaoParaCasa', cor: 'azul', numero: 2 };
+    expect(falaDaMissao(presente)).toBe('Leve o balão azul para a casa número dois!');
+    expect(falaDeAcerto(presente, { tipo: 'balao' })).toBe('Pegou o balão azul! Agora a casa número dois.');
+    expect(falaDeAcerto(presente, { tipo: 'casa' })).toBe('Entregou o balão! Que presente bonito!');
+    expect(textoDaMissao(presente)).toBe('Balão azul para a casa 2');
+    expect(alvoDaMissao({ tipo: 'ponte' }, MAPA)?.tipo).toBe('alavanca');
+    expect(alvoDaMissao({ tipo: 'portao' }, MAPA)?.tipo).toBe('portao');
   });
 });

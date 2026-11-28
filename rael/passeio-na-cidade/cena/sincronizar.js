@@ -1,7 +1,8 @@
 /**
  * sincronizar.js — lê o estado puro do jogo e atualiza as peças 3D, animações
- * (sobrevoo, balão na antena, porta da casa, marcador, trilha verde, garagem)
- * e câmera suavemente a cada quadro. Não fixa posições de mundo (tudo vem de mapa.js).
+ * (sobrevoo, balão na antena, porta da casa, marcador, trilha verde, garagem,
+ * semáforo, ponte, alavanca, portão e chave) e câmera suavemente a cada quadro.
+ * Não fixa posições de mundo (tudo vem de mapa.js).
  */
 import * as THREE from 'three';
 import {
@@ -11,11 +12,10 @@ import {
   puloFofinho,
   suavizar,
 } from '../animacoes.js';
-import { missaoAtualDe, rotaAteAlvo } from '../jogo.js';
+import { alavancaAtiva, alvoAtualDe, rotaAteAlvo } from '../jogo.js';
 import { limitesDoMapa } from '../mapa.js';
-import { alvoDaMissao } from '../missoes.js';
 import { calcularPoseCamera, calcularPoseGeral, posicionarCamera } from './camera.js';
-import { criarTrilhaDeSetas } from './pecas.js';
+import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 
 const RAIO_RODA_MUNDO = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -27,6 +27,16 @@ const DURACAO_ERRO = 0.5;
 const DURACAO_GARAGEM = 1.8;
 const SUAVIZACAO_CAMERA = 4;
 const SUAVIZACAO_INCLINACAO = 10;
+// Giro da ponte levantada e das folhas do portão abertas (medidas da referência).
+const GIRO_PONTE = -1.25;
+const GIRO_PORTAO = 1.75;
+// O quique da ponte passa do nível da rua; só 25% dele, para a ponta não afundar no rio.
+const QUIQUE_PONTE = 0.25;
+const DURACAO_VOO_CHAVE = 0.6;
+const DURACAO_NAO_ALAVANCA = 0.45;
+// Esfera invisível de toque da alavanca (seção 3.3: raio ≥ 1,2 m) e altura do centro dela.
+const RAIO_TOQUE_ALAVANCA = 1.3;
+const ALTURA_TOQUE_ALAVANCA = 0.9;
 
 function aplicarEscalaCorpo(corpo, escalaY) {
   const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaY));
@@ -37,6 +47,8 @@ function suavizarCubico(t) {
   const k = Math.max(0, Math.min(1, t));
   return k < 0.5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
 }
+
+const limitar01 = t => Math.max(0, Math.min(1, Number(t) || 0));
 
 /** Cria o sincronizador visual do passeio para a cena e câmera informadas. */
 export function criarSincronizador({
@@ -63,6 +75,36 @@ export function criarSincronizador({
   const portaGaragem = cidade.dinamicos.garagem?.portaGaragem || null;
   const baseGaragemY = portaGaragem ? portaGaragem.position.y : 1.15;
   const baseGaragemScaleX = portaGaragem ? portaGaragem.scale.x : 1;
+
+  const {
+    semaforo: pecaSemaforo, ponte: pecaPonte, alavanca, portao: pecaPortao, chave: pecaChave,
+  } = cidade.dinamicos;
+  // A alavanca ganha materiais próprios: o brilho dela não pode acender outras peças.
+  const materiaisBraco = [];
+  alavanca.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.material = obj.material.clone();
+  });
+  alavanca.userData.braco.traverse(obj => {
+    if (obj.isMesh && obj.material.emissive) materiaisBraco.push(obj.material);
+  });
+  const cadeado = pecaPortao.userData.cadeado;
+  const baseCadeadoY = cadeado.position.y;
+  const casasPorNumero = new Map(
+    mapa.construcoes.filter(c => c.numero).map(c => [c.numero, c]),
+  );
+  const raycaster = new THREE.Raycaster();
+  const esferaToque = new THREE.Sphere();
+  const centroAlavanca = new THREE.Vector3();
+  const pontoTela = new THREE.Vector2();
+  const posCadeado = new THREE.Vector3();
+  let corAcesa = null;
+  let relogioBrinquedos = 0;
+  let destaque = null;
+  let naoAlavancaTempo = -1;
+  let vooChave = null;
+  let chaveComCarro = false;
+  const entregas = new Map();
 
   const antenaLocal = new THREE.Vector3(0.45, 1.89, 0.6);
   const antenaMundo = new THREE.Vector3();
@@ -183,10 +225,37 @@ export function criarSincronizador({
     const paradoSemMissao = tempoFixo !== null && (!estado.missoes || estado.missoes.length === 0);
     const visiveis = new Set(estado.baloesVisiveis || []);
     const presos = estado.baloesNoCarro || [];
+    const entregues = new Map((estado.baloesEntregues || []).map(e => [e.cor, e]));
     const duracaoVoo = reduzirMovimento ? 0.25 : 0.75;
 
     for (const [cor, malhaBalao] of baloes.entries()) {
       const base = dadosBaloes.get(cor);
+      const entregue = entregues.get(cor);
+      if (entregue) {
+        // Presente entregue: o balão sai da antena e fica amarrado na frente da porta da casa.
+        const casa = casasPorNumero.get(entregue.numero);
+        malhaBalao.visible = true;
+        if (!casa) continue;
+        let anim = entregas.get(cor);
+        if (!anim) {
+          anim = { tempo: imediato ? duracaoVoo : 0, deX: antenaMundo.x, deY: antenaMundo.y - 0.2, deZ: antenaMundo.z };
+          entregas.set(cor, anim);
+        }
+        anim.tempo += dt;
+        const k = suavizarCubico(anim.tempo / duracaoVoo);
+        const paraX = casa.x + casa.largura / 2 - 0.5;
+        const paraZ = casa.z + (Math.abs(casa.rotacaoY) > 1 ? -0.45 : 0.45);
+        const arcoY = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.3 : 1.2);
+        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + (base?.fase || 0)) * 0.12;
+        malhaBalao.position.set(
+          THREE.MathUtils.lerp(anim.deX, paraX, k),
+          THREE.MathUtils.lerp(anim.deY, mapa.carroInicial.y + 0.12, k) + arcoY + balanco,
+          THREE.MathUtils.lerp(anim.deZ, paraZ, k),
+        );
+        malhaBalao.rotation.set(0, 0, 0);
+        if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = k >= 1;
+        continue;
+      }
       const preso = presos.includes(cor);
       const voo = voosBalao.get(cor);
       const naGaragem = garagemTempo >= 0 && preso;
@@ -341,7 +410,7 @@ export function criarSincronizador({
     if (paradoSemMissao) {
       alvo = mapa.baloes[0] ? { tipo: 'balao', x: mapa.baloes[0].x, z: mapa.baloes[0].z } : null;
     } else if (!estado.concluido && sobrevooTempo < 0) {
-      alvo = alvoDaMissao(missaoAtualDe(estado), mapa);
+      alvo = alvoAtualDe(estado, mapa);
     }
 
     if (!alvo) {
@@ -359,6 +428,10 @@ export function criarSincronizador({
     if (alvo.tipo === 'balao') {
       marcador.position.set(alvo.x, 0.2, alvo.z);
       marcador.userData.seta.position.y = 3.7 + puloSeta;
+    } else if (alvo.tipo === 'alavanca' || alvo.tipo === 'chave') {
+      // Sobre a peça, não sobre a rua: é nela que se toca (alavanca) ou que se pega (chave).
+      marcador.position.set(alvo.x, 0.2, alvo.z);
+      marcador.userData.seta.position.y = (alvo.tipo === 'chave' ? 3.1 : 2.9) + puloSeta;
     } else if (alvo.tipo === 'casa') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.2 + puloSeta;
@@ -427,6 +500,157 @@ export function criarSincronizador({
     trilha.count = contador;
     trilha.visible = contador > 0;
     if (contador > 0) trilha.instanceMatrix.needsUpdate = true;
+  }
+
+  function atualizarSemaforo(estado) {
+    const cor = estado.semaforo?.cor || 'verde';
+    if (cor !== corAcesa) {
+      acenderSemaforo(pecaSemaforo, cor);
+      corAcesa = cor;
+    }
+  }
+
+  /** Quanto a ponte está baixa (0 = levantada, 1 = na rua), com o quique na descida. */
+  function fatorDaPonte(ponte) {
+    if (!ponte) return 1;
+    if (ponte.descendo) {
+      const t = limitar01(ponte.progresso);
+      if (reduzirMovimento) return suavizarCubico(t);
+      const k = moleDeChegada(t);
+      return k > 1 ? 1 + (k - 1) * QUIQUE_PONTE : k;
+    }
+    return ponte.baixa ? 1 : limitar01(ponte.progresso);
+  }
+
+  function atualizarPonteEAlavanca(estado, dt, t) {
+    const ponte = estado.ponte;
+    pecaPonte.userData.tabuleiro.rotation.x = GIRO_PONTE * (1 - fatorDaPonte(ponte));
+
+    // O braço vira logo no começo (é ele que “solta” a ponte).
+    const tBraco = ponte?.descendo
+      ? suavizarCubico(limitar01(ponte.progresso / 0.25))
+      : (!ponte || ponte.baixa ? 1 : limitar01(ponte.progresso));
+    let tremida = 0;
+    if (naoAlavancaTempo >= 0) {
+      naoAlavancaTempo += dt;
+      if (naoAlavancaTempo >= DURACAO_NAO_ALAVANCA) naoAlavancaTempo = -1;
+      else if (!reduzirMovimento) {
+        const k = naoAlavancaTempo / DURACAO_NAO_ALAVANCA;
+        tremida = Math.sin(k * Math.PI * 6) * (1 - k) * 0.12;
+      }
+    }
+    alavanca.userData.braco.rotation.z = 0.7 - 1.4 * tBraco + tremida;
+
+    // Brilho leve: com o mouse em cima ou piscando quando a ajuda está ligada.
+    const ativa = alavancaAtiva(estado);
+    let brilho = 0;
+    if (ativa && destaque === 'alavanca') brilho = 0.55;
+    else if (ativa && estado.ajudaVisivel) brilho = reduzirMovimento ? 0.35 : 0.2 + 0.2 * (1 + Math.sin(t * 5));
+    for (const mat of materiaisBraco) {
+      if (mat.emissiveIntensity !== brilho || mat.emissive.getHex() !== 0xff4b3e) {
+        mat.emissive.setHex(0xff4b3e);
+        mat.emissiveIntensity = brilho;
+      }
+    }
+  }
+
+  function atualizarPortao(estado) {
+    const portao = estado.portao;
+    let tFolhas;
+    let alturaCadeado = 0;
+    let cadeadoVisivel;
+    if (portao?.abrindo) {
+      const p = limitar01(portao.progresso);
+      // Primeiro o cadeado pula e some; depois as folhas giram com a mola.
+      const tCadeado = p / 0.3;
+      cadeadoVisivel = tCadeado < 1;
+      if (cadeadoVisivel) alturaCadeado = puloFofinho(tCadeado, reduzirMovimento ? 0.2 : 0.7).altura;
+      const tGiro = limitar01((p - 0.25) / 0.75);
+      tFolhas = reduzirMovimento ? suavizarCubico(tGiro) : moleDeChegada(tGiro);
+    } else {
+      tFolhas = !portao || portao.aberto ? 1 : limitar01(portao.progresso);
+      cadeadoVisivel = tFolhas < 0.05;
+    }
+    for (const { dobradica, lado } of pecaPortao.userData.folhas) {
+      dobradica.rotation.y = lado * GIRO_PORTAO * tFolhas;
+    }
+    cadeado.visible = cadeadoVisivel;
+    cadeado.position.y = baseCadeadoY + alturaCadeado;
+  }
+
+  function atualizarChave(estado, dt, t, carro) {
+    const portao = estado.portao || { aberto: true, comChave: false };
+    const naRua = !portao.aberto && !portao.comChave && !portao.abrindo;
+    const comCarro = Boolean(portao.comChave && !portao.aberto);
+
+    if (comCarro && !chaveComCarro) {
+      // Acabou de pegar: voa da rua até o carro.
+      vooChave = {
+        tempo: 0,
+        deX: pecaChave.position.x,
+        deY: pecaChave.position.y,
+        deZ: pecaChave.position.z,
+      };
+    }
+    chaveComCarro = comCarro;
+
+    if (naRua) {
+      pecaChave.visible = true;
+      const flutua = reduzirMovimento ? 0 : Math.sin(t * 2) * 0.15;
+      pecaChave.position.set(mapa.chave.x, mapa.chave.y + flutua, mapa.chave.z);
+      pecaChave.rotation.set(0, reduzirMovimento ? 0 : t * 1.8, 0);
+      return;
+    }
+    if (!comCarro) {
+      pecaChave.visible = false;
+      vooChave = null;
+      return;
+    }
+
+    pecaChave.visible = true;
+    // Gira em volta do carro, acima do teto.
+    const angulo = reduzirMovimento ? Math.PI / 4 : t * 2.4;
+    let x = carro.position.x + Math.cos(angulo) * 1.4;
+    let y = carro.position.y + 2.1 + (reduzirMovimento ? 0 : Math.sin(t * 3) * 0.1);
+    let z = carro.position.z + Math.sin(angulo) * 1.4;
+
+    if (portao.abrindo) {
+      // No portão a chave voa até o cadeado e some junto com ele.
+      const k = suavizarCubico(limitar01(portao.progresso) / 0.25);
+      cadeado.getWorldPosition(posCadeado);
+      x = THREE.MathUtils.lerp(x, posCadeado.x, k);
+      y = THREE.MathUtils.lerp(y, posCadeado.y, k);
+      z = THREE.MathUtils.lerp(z, posCadeado.z, k);
+      pecaChave.visible = k < 1;
+    } else if (vooChave) {
+      vooChave.tempo += dt;
+      const k = suavizarCubico(vooChave.tempo / (reduzirMovimento ? 0.25 : DURACAO_VOO_CHAVE));
+      const arco = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.3 : 1.4);
+      x = THREE.MathUtils.lerp(vooChave.deX, x, k);
+      y = THREE.MathUtils.lerp(vooChave.deY, y, k) + arco;
+      z = THREE.MathUtils.lerp(vooChave.deZ, z, k);
+      if (k >= 1) vooChave = null;
+    }
+    pecaChave.position.set(x, y, z);
+    pecaChave.rotation.set(0, reduzirMovimento ? 0 : t * 4, 0);
+  }
+
+  /** Qual alvo tocável está sob o ponto da tela (coordenadas de −1 a 1), ou null. */
+  function alvoNoPonto(ndcX, ndcY) {
+    pontoTela.set(ndcX, ndcY);
+    raycaster.setFromCamera(pontoTela, camera);
+    alavanca.getWorldPosition(centroAlavanca);
+    centroAlavanca.y += ALTURA_TOQUE_ALAVANCA;
+    esferaToque.set(centroAlavanca, RAIO_TOQUE_ALAVANCA);
+    return raycaster.ray.intersectsSphere(esferaToque) ? 'alavanca' : null;
+  }
+
+  function definirDestaque(id) {
+    destaque = id || null;
+  }
+
+  function dispararAlavancaSemEfeito() {
+    naoAlavancaTempo = 0;
   }
 
   function atualizarGaragem(dt, carro, pose) {
@@ -578,6 +802,12 @@ export function criarSincronizador({
     carro.position.y = mapa.carroInicial.y + pulo.altura;
     aplicarEscalaCorpo(carro.userData.corpo, pulo.escalaY);
 
+    if (tempoFixo === null) relogioBrinquedos += dt;
+    const tBrinquedos = tempoFixo !== null ? tempoFixo : relogioBrinquedos;
+    atualizarSemaforo(estado);
+    atualizarPonteEAlavanca(estado, dt, tBrinquedos);
+    atualizarPortao(estado);
+    atualizarChave(estado, dt, tBrinquedos, carro);
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarCasas(dt);
     atualizarMarcador(estado, tempoFixo, imediato);
@@ -594,6 +824,12 @@ export function criarSincronizador({
     focoAtual = null;
     voosBalao.clear();
     baloesNaGaragem.clear();
+    entregas.clear();
+    vooChave = null;
+    chaveComCarro = Boolean(estado?.portao?.comChave && !estado?.portao?.aberto);
+    naoAlavancaTempo = -1;
+    destaque = null;
+    corAcesa = null;
     animacoesCasa.clear();
     animacoesErro.clear();
     trilha.visible = false;
@@ -635,5 +871,8 @@ export function criarSincronizador({
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,
+    dispararAlavancaSemEfeito,
+    alvoNoPonto,
+    definirDestaque,
   };
 }

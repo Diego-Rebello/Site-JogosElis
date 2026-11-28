@@ -136,9 +136,16 @@ const RECEITAS = {
     glissando(ctx, { de: 240, para: 540, duracao: 0.1, tipo: 'triangle', volume: 0.13, inicio: 0 });
     glissando(ctx, { de: 420, para: 660, duracao: 0.11, tipo: 'triangle', volume: 0.11, inicio: 0.09 });
   },
+
+  // "Clanc" metálico e baixinho: a ponte assenta, o portão abre.
+  clanc: ctx => {
+    nota(ctx, { frequencia: 330, duracao: 0.09, tipo: 'square', volume: 0.07, inicio: 0 });
+    nota(ctx, { frequencia: 1320, duracao: 0.14, tipo: 'triangle', volume: 0.06, inicio: 0.01 });
+    glissando(ctx, { de: 180, para: 110, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0.02 });
+  },
 };
 
-/** Toca 'clique', 'acerto', 'erro', 'vitoria', 'buzina', 'pop' ou 'mola'. Não faz nada no mudo. */
+/** Toca 'clique', 'acerto', 'erro', 'vitoria', 'buzina', 'pop', 'mola' ou 'clanc'. Não faz nada no mudo. */
 export function tocar(nome) {
   if (lerMudo()) return;
   const receita = RECEITAS[nome];

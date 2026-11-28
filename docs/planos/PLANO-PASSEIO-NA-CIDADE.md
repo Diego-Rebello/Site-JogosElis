@@ -785,11 +785,49 @@ Fase B.**
 
 **Aceite:**
 - [ ] **Portão:** `etapa-5-ponte.png` (com `?vista=ponte&ponte=0.3&portao=1`) e
-  `etapa-5-jogo-computador-1366.png` (sinal vermelho, mancha no chão) aprovadas.
-- [ ] A alavanca funciona por clique, por toque e pelo botão “Baixar a ponte”; o cursor vira
-  mãozinha sobre ela.
-- [ ] A ponte desce com quique visível e para exatamente no nível da rua.
-- [ ] Nenhuma espera passa de 3 s; nada pode ser “furado”.
+  `etapa-5-jogo-computador-1366.png` (sinal vermelho, mancha no chão) aprovadas. (Capturas
+  tiradas em `/tmp/passeio-capturas/`; falta o “ok” do Diego.)
+- [x] A alavanca funciona por clique, por toque e pelo botão “Baixar a ponte”; o cursor vira
+  mãozinha sobre ela. (Clique e mãozinha conferidos no Chrome; o toque usa o mesmo
+  `pointerdown`, sem teste em tablet. Botão também pela tecla Enter.)
+- [x] A ponte desce com quique visível e para exatamente no nível da rua.
+- [x] Nenhuma espera passa de 3 s; nada pode ser “furado”. (Teste com 40 fases do ciclo.)
+
+Revisão (2026-11-28, Etapa 5 feita pelo Claude, a pedido do Diego, **antes** da validação
+nº 1 com o Rael):
+- **Decidido aqui (rever se quiser):**
+  - No verde o carro **retoma sozinho** o trajeto que fazia (inclusive o “vire no próximo”).
+    Ele só parou por causa do sinal; a criança não precisa apertar nada (“Verde! Pode ir!”).
+  - O semáforo **começa verde**: o primeiro toque na largada já atravessa o cruzamento.
+  - Contagem sincronizada sem passar de 3 s: a voz diz “Sinal vermelho! Vamos esperar.” a
+    10 m da linha (o vermelho segura até o carro parar), e o “Um… dois… três…” vai de 1 em
+    1 s depois da parada, com o verde no 3. Se o aviso veio em cima da hora (carro saindo da
+    largada), a contagem encurta, mas o verde chega em 3 s do mesmo jeito.
+  - O verde não fecha quando o carro já não consegue frear (perto da linha ele “segura”).
+  - O carro para com o **para-choque** na linha de pare, não com o meio
+    (`FRENTE_DO_CARRO`); antes disso a frente invadia a faixa de pedestre.
+  - O quique da ponte é o `moleDeChegada` da referência, mas só 25% do que passa do nível da
+    rua: com o quique inteiro a ponta da ponte afundava ~1,7 m no rio.
+  - A alavanca só funciona **na missão da ponte** (e no Passeio livre, Etapa 7). Fora dela,
+    tocar só balança o braço com um clique; senão a criança baixaria a ponte antes da hora e a
+    missão ficaria sem sentido.
+  - Passeio longo: a **chave fica por último** entre as missões da cidade (as outras três
+    são sorteadas), porque a fala dela é “Achou a chave! Agora vamos até o portão.” e o
+    caminho até o portão passa pela ponte. O Apêndice A não tem pedido para o portão: o 🔊
+    dele usa a segunda frase da chave, “Agora vamos até o portão.”.
+  - `montarPasseio` já monta médio (balão → casa → ponte → garagem) e longo (… → chave →
+    ponte → portão → garagem). Os pulos entram na Etapa 6; a Etapa 7 confere os 1.000
+    sorteios por nível com o robô (hoje: 1.000 sorteios da ordem e 60 robôs por nível).
+- **Fora da lista de arquivos:** `index.html` e `passeio-na-cidade.css` (o botão “👇 Baixar a
+  ponte”) e `shared/sons.d.ts` (tipo do som novo `clanc`).
+- **Limite conhecido:** a fala do semáforo interrompe uma fala em andamento (`fala.js` sempre
+  interrompe). Se o carro chega ao sinal no meio do pedido de uma missão, o pedido é
+  cortado; o cartão, o 🔊 e o lembrete de 12 s continuam valendo.
+- **Para o Diego olhar nas capturas:** vista da câmera do jogo, a ponte levantada parece
+  quase deitada (ela sobe na direção da câmera); só a sombra na água denuncia. É igual na
+  referência. Se o Rael não perceber que ela está levantada, a correção é de arte (por
+  exemplo, giro maior ou cancela listrada na cabeceira), feita primeiro na referência.
+- **Continua pendente (Etapa 3):** o “S” da curva para a direita no cruzamento.
 
 #### Etapa 6 — Parque, dino e pulos ⟶ portão de captura
 
