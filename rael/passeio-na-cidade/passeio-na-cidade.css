@@ -1,0 +1,409 @@
+/*
+ * Passeio na Cidade — layout de computador em tela inteira com HUD sobreposto
+ * e adaptação para tablet e celular em retrato.
+ */
+
+[hidden] {
+  display: none !important;
+}
+
+.descobertas__cartao {
+  max-width: 520px;
+}
+
+/* --- Convite: três passeios com estrelas e destaque do nível -------------- */
+
+.niveis {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 340px);
+  margin: 0 auto;
+}
+
+.niveis .nivel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 72px;
+  border: 4px solid transparent;
+}
+
+.nivel__estrelas {
+  font-size: 1.1em;
+  letter-spacing: -2px;
+}
+
+.niveis .nivel--curto {
+  background: #15803d;
+  box-shadow: 0 4px 0 #14532d;
+}
+
+.niveis .nivel--curto:hover {
+  background: #166534;
+}
+
+.niveis .nivel--medio {
+  background: #b45309;
+  box-shadow: 0 4px 0 #78350f;
+}
+
+.niveis .nivel--medio:hover {
+  background: #92400e;
+}
+
+.niveis .nivel--longo {
+  background: #b91c1c;
+  box-shadow: 0 4px 0 #7f1d1d;
+}
+
+.niveis .nivel--longo:hover {
+  background: #991b1b;
+}
+
+.niveis .nivel.nivel--destaque {
+  border-color: #facc15;
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.5), 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* --- Tela do passeio: canvas na janela inteira com HUD nos cantos ---------- */
+
+.tela-passeio {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100dvw;
+  height: 100dvh;
+  background: #bfe6ff;
+  overflow: hidden;
+}
+
+.palco {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.palco:focus {
+  outline: none;
+}
+
+.palco__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.painel {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.painel > *,
+.painel__acoes > * {
+  pointer-events: auto;
+}
+
+.painel__acoes {
+  display: flex;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.botao--painel {
+  min-width: 72px;
+  min-height: 72px;
+  padding: 0;
+  font-size: 1.75rem;
+  border-radius: 18px;
+}
+
+.painel button:disabled,
+.controles button:disabled {
+  opacity: 0.55;
+}
+
+.missao-cartao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  min-inline-size: 0;
+  max-width: min(560px, 100%);
+  min-height: 72px;
+  padding: 10px 18px;
+  border: 3px solid var(--cor-secundaria);
+  border-radius: 22px;
+  background: rgba(247, 251, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(13, 74, 143, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.missao-cartao__icone {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.missao-cartao__texto {
+  font-size: clamp(1rem, 0.85rem + 0.6vw, 1.35rem);
+  color: var(--cor-texto-destaque);
+  overflow-wrap: break-word;
+}
+
+.passos--passeio {
+  margin: 0;
+}
+
+.tela-passeio .roteiro {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 84px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(calc(100% - 24px), 520px);
+  margin: 0;
+  padding: 8px 14px;
+  background: rgba(232, 244, 253, 0.95);
+  box-shadow: 0 6px 16px rgba(13, 74, 143, 0.16);
+}
+
+.tela-passeio .retorno {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 84px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(calc(100% - 24px), 520px);
+  min-height: 0;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 16px rgba(13, 74, 143, 0.16);
+  text-align: center;
+  font-size: clamp(1rem, 0.9rem + 0.6vw, 1.3rem);
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.tela-passeio .retorno:empty {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* No modo acompanhado o roteiro já mostra a frase; o retorno segue no DOM para aria-live. */
+.tela-passeio:has(.roteiro:not([hidden])) .retorno {
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.medidor-dev {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 84px);
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 6;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
+/* --- Controles de direção e buzina ---------------------------------------- */
+
+.botao--buzina {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  min-width: 80px;
+  min-height: 80px;
+  padding: 8px;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 50%;
+  background-color: #b45309;
+  box-shadow: 0 5px 0 #78350f, 0 8px 18px rgba(15, 23, 42, 0.22);
+  font-size: 1.9rem;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.botao--buzina:hover {
+  background-color: #92400e;
+}
+
+.botao--buzina:active {
+  box-shadow: 0 2px 0 #78350f;
+}
+
+.controles {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(3, 80px);
+  grid-template-rows: repeat(2, 80px);
+  gap: 8px;
+}
+
+.seta--cima { grid-area: 1 / 2; }
+.seta--esquerda { grid-area: 2 / 1; }
+.seta--baixo { grid-area: 2 / 2; }
+.seta--direita { grid-area: 2 / 3; }
+
+.botao--seta {
+  width: 80px;
+  height: 80px;
+  min-width: 72px;
+  min-height: 72px;
+  padding: 4px;
+  flex-direction: column;
+  gap: 0;
+  border-radius: 20px;
+  font-size: 1.9rem;
+  line-height: 1;
+  box-shadow: 0 5px 0 var(--cor-principal-profunda), 0 8px 18px rgba(13, 74, 143, 0.24);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.seta__tecla,
+.botao__tecla {
+  font-family: var(--fonte-leitura);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+@media (pointer: coarse) {
+  .seta__tecla,
+  .botao__tecla {
+    display: none;
+  }
+}
+
+/* --- Sobreposições (pausa e falta de WebGL) ------------------------------- */
+
+.sobreposicao {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background: rgba(247, 251, 255, 0.94);
+  backdrop-filter: blur(6px);
+  text-align: center;
+}
+
+.sem-webgl .instrucao__texto {
+  max-width: 24ch;
+}
+
+/* --- Retrato em celular: setas centralizadas embaixo e buzina acima delas - */
+
+@media (orientation: portrait) and (max-width: 640px) {
+  .painel {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .missao-cartao {
+    order: 3;
+    flex: 1 1 100%;
+    min-height: 58px;
+    padding: 8px 12px;
+  }
+
+  .tela-passeio .roteiro,
+  .tela-passeio .retorno {
+    top: calc(max(12px, env(safe-area-inset-top, 0px)) + 144px);
+  }
+
+  .controles {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    grid-template-columns: repeat(3, 76px);
+    grid-template-rows: repeat(2, 76px);
+    gap: 6px;
+  }
+
+  .botao--seta {
+    width: 76px;
+    height: 76px;
+  }
+
+  .botao--buzina {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 166px);
+    min-width: 72px;
+    min-height: 72px;
+    font-size: 1.65rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .controles {
+    grid-template-columns: repeat(3, 72px);
+    grid-template-rows: repeat(2, 72px);
+    gap: 4px;
+  }
+
+  .botao--seta {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+@media (max-height: 900px) {
+  #tela-fim {
+    gap: 10px;
+  }
+
+  #tela-fim > .convite__figura {
+    display: none;
+  }
+
+  #tela-fim .conclusao__figurinha {
+    width: 110px;
+    height: 110px;
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao--seta,
+  .botao--buzina,
+  .niveis .nivel {
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+}

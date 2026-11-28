@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="tema-rael">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Passeio na Cidade dos Jogos do Rael: dirija o carrinho azul em 3D, cumpra missões pela cidade e chegue à garagem.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Passeio na Cidade — Jogos do Rael">
+  <meta property="og:description" content="Passeio na Cidade dos Jogos do Rael: dirija o carrinho azul em 3D, cumpra missões pela cidade e chegue à garagem.">
+  <meta name="theme-color" content="#0f5aa8">
+  <title>Passeio na Cidade — Jogos do Rael</title>
+  <link rel="manifest" href="/rael.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/rael-192.png">
+  <link rel="icon" href="/icones/rael.svg">
+  <link rel="stylesheet" href="../../shared/base.css">
+  <link rel="stylesheet" href="../../shared/tema-rael.css">
+  <link rel="stylesheet" href="../../shared/descobertas.css">
+  <link rel="stylesheet" href="./passeio-na-cidade.css">
+  <script type="module" src="../../shared/pwa.js"></script>
+</head>
+<body class="pagina">
+  <main class="pagina__conteudo pagina__conteudo--centro">
+    <section class="cartao descobertas descobertas__cartao" id="cartao-jogo">
+      <div class="tela convite" id="tela-convite">
+        <img class="convite__figura" src="/figuras/carro.svg" alt="" aria-hidden="true" width="120" height="120">
+        <h2 class="instrucao__texto">Passeio na Cidade</h2>
+        <p class="convite__texto">Vamos passear na cidade!</p>
+        <div class="niveis" role="group" aria-label="Escolha o tamanho do passeio">
+          <button class="botao botao--gigante nivel nivel--curto" id="passeio-curto" type="button" data-nivel="curto">
+            <span class="nivel__estrelas" aria-hidden="true">⭐</span> Passeio curto
+          </button>
+          <button class="botao botao--gigante nivel nivel--medio" id="passeio-medio" type="button" data-nivel="medio">
+            <span class="nivel__estrelas" aria-hidden="true">⭐⭐</span> Passeio médio
+          </button>
+          <button class="botao botao--gigante nivel nivel--longo" id="passeio-longo" type="button" data-nivel="longo">
+            <span class="nivel__estrelas" aria-hidden="true">⭐⭐⭐</span> Passeio longo
+          </button>
+        </div>
+        <ul class="faixa-conquistas" id="faixa-conquistas" aria-label="Conquistas do Passeio na Cidade: toque para ouvir" hidden></ul>
+        <p class="convite__texto" id="texto-convite-fala" hidden></p>
+        <p class="convite__texto" id="aviso-voz" hidden></p>
+      </div>
+
+      <div class="tela tela-passeio" id="tela-passeio" hidden>
+        <div class="palco" id="palco" tabindex="-1">
+          <canvas class="palco__canvas" id="cidade" aria-label="Cidade em 3D do Passeio na Cidade">Cidade em 3D do Passeio na Cidade.</canvas>
+
+          <div class="painel" id="painel">
+            <button class="botao botao--painel" id="repetir" type="button" aria-label="Ouvir de novo" disabled>🔊</button>
+
+            <div class="missao-cartao" id="missao-cartao">
+              <span class="missao-cartao__icone" id="missao-icone" aria-hidden="true">🚗</span>
+              <span class="missao-cartao__texto" id="missao-texto">Passeio na Cidade</span>
+              <ol class="passos passos--passeio" id="progresso-missoes" aria-label="Missões do passeio"></ol>
+            </div>
+
+            <div class="painel__acoes">
+              <button class="botao botao--painel" id="tela-cheia" type="button" aria-label="Entrar em tela cheia" aria-pressed="false" hidden>⛶</button>
+              <button class="botao botao--painel" id="pausar" type="button" aria-label="Pausar o passeio">⏸</button>
+            </div>
+          </div>
+
+          <div class="roteiro" id="roteiro" hidden>
+            <span class="roteiro__titulo">Para o adulto ler em voz alta</span>
+            <span class="roteiro__fala" id="roteiro-fala"></span>
+          </div>
+
+          <div class="retorno" id="retorno" aria-live="polite"></div>
+          <div class="medidor-dev" id="medidor-dev" aria-hidden="true" hidden></div>
+
+          <button class="botao botao--buzina" id="buzina" type="button" aria-label="Buzinar">
+            <span aria-hidden="true">📯</span>
+            <span class="botao__tecla" aria-hidden="true">B</span>
+          </button>
+
+          <div class="controles" id="controles" role="group" aria-label="Setas para dirigir o carrinho">
+            <button class="botao botao--seta seta--cima" id="seta-cima" type="button" data-direcao="cima" aria-label="Ir para cima">
+              <span aria-hidden="true">▲</span>
+              <span class="seta__tecla" aria-hidden="true">W</span>
+            </button>
+            <button class="botao botao--seta seta--esquerda" id="seta-esquerda" type="button" data-direcao="esquerda" aria-label="Ir para a esquerda">
+              <span aria-hidden="true">◀</span>
+              <span class="seta__tecla" aria-hidden="true">A</span>
+            </button>
+            <button class="botao botao--seta seta--baixo" id="seta-baixo" type="button" data-direcao="baixo" aria-label="Ir para baixo">
+              <span aria-hidden="true">▼</span>
+              <span class="seta__tecla" aria-hidden="true">S</span>
+            </button>
+            <button class="botao botao--seta seta--direita" id="seta-direita" type="button" data-direcao="direita" aria-label="Ir para a direita">
+              <span aria-hidden="true">▶</span>
+              <span class="seta__tecla" aria-hidden="true">D</span>
+            </button>
+          </div>
+
+          <div class="sobreposicao pausa" id="tela-pausa" role="dialog" aria-modal="true" aria-labelledby="titulo-pausa" hidden>
+            <h2 class="instrucao__texto" id="titulo-pausa">Passeio pausado</h2>
+            <button class="botao botao--gigante" id="continuar" type="button">▶ Continuar</button>
+            <button class="botao botao--secundario" id="voltar-convite-pausa" type="button">⭐ Trocar passeio</button>
+            <a class="botao botao--secundario" href="../index.html">🏠 Início</a>
+          </div>
+
+          <div class="sobreposicao sem-webgl" id="tela-sem-webgl" role="alert" hidden>
+            <p class="instrucao__texto" id="mensagem-sem-webgl">Este aparelho não consegue mostrar a cidade em 3D.</p>
+            <a class="botao botao--gigante" id="sem-webgl-inicio" href="../index.html">🏠 Início</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="tela conclusao" id="tela-fim" hidden>
+        <h2 class="instrucao__texto">Chegou em casa!</h2>
+        <img class="convite__figura" src="/figuras/carro.svg" alt="" aria-hidden="true" width="120" height="120">
+        <p class="convite__texto" id="texto-fim"></p>
+        <img class="conclusao__figurinha" id="figurinha" src="" alt="" width="150" height="150" hidden>
+        <div class="conclusao__acoes">
+          <button class="botao botao--gigante" id="de-novo" type="button">🚗 Passear de novo</button>
+          <button class="botao botao--secundario" id="trocar-passeio" type="button">⭐ Trocar passeio</button>
+          <button class="botao botao--secundario" id="passeio-livre" type="button">🏙️ Passear livre</button>
+          <a class="botao botao--secundario" href="../index.html">🏠 Início</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./tela.js"></script>
+</body>
+</html>
