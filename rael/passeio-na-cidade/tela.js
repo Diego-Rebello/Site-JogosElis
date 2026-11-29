@@ -31,6 +31,7 @@ import {
   FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
   textoDaMissao, tipoDaMissao,
 } from './missoes.js';
+import { obterBrincadeira } from './parque/registro.js';
 
 montarCabecalho('Passeio na Cidade');
 
@@ -163,16 +164,20 @@ function aplicarBrinquedosDev(estado) {
   if (dinoDev !== null) {
     const de = Math.floor(dinoDev);
     const fracao = dinoDev - de;
+    const pulo = fracao > 0 && de < 5
+      ? { de, para: de + 1, tempo: fracao * DURACAO_PULO_DINO, duracao: DURACAO_PULO_DINO, festa: false }
+      : null;
     resultado = {
       ...resultado,
       blocos: {
         ...resultado.blocos,
         emCima: de,
         proximo: de + 1,
-        pulo: fracao > 0 && de < 5
-          ? { de, para: de + 1, tempo: fracao * DURACAO_PULO_DINO, duracao: DURACAO_PULO_DINO, festa: false }
-          : null,
+        pulo,
       },
+      brincadeira: resultado.brincadeira
+        ? { ...resultado.brincadeira, emCima: de, proximo: de + 1, pulo }
+        : null,
     };
   }
   return resultado;
@@ -253,11 +258,12 @@ function narrarSequencia(falas) {
   });
 }
 
-/** Fala de pedido da missão com o que ela precisa saber do estado (balão no carro, bloco). */
+/** Fala de pedido da missão com o que ela precisa saber do estado (balão no carro, brincadeira). */
 function falaDaMissaoAgora(missao) {
   return falaDaMissao(missao, {
     baloesNoCarro: estadoJogo.baloesNoCarro,
-    proximoBloco: estadoJogo.blocos?.proximo || 1,
+    brincadeira: estadoJogo.brincadeira,
+    proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
   });
 }
 
@@ -439,18 +445,28 @@ function atualizarBotoesSeta() {
 function atualizarBotoesDeBlocos(emChegada) {
   const tocaveis = !emChegada && faseDaTela === 'passeio' && blocosTocaveis(estadoJogo, mapaAtual);
   const missao = missaoAtualDe(estadoJogo);
-  const quantidade = missao?.tipo === 'pulos' ? (missao.quantidade || 3) : 5;
-  const blocos = estadoJogo.blocos || {};
+  const brincadeira = estadoJogo.brincadeira || {
+    nome: missao?.brincadeira || 'pulos',
+    ativo: Boolean(estadoJogo.blocos?.ativo),
+    quantidade: tipoDaMissao(missao?.tipo)?.estacionaNoParque ? (missao.quantidade || 3) : 5,
+    proximo: estadoJogo.blocos?.proximo || 1,
+    pulo: estadoJogo.blocos?.pulo || null,
+  };
+  const defBrincadeira = obterBrincadeira(brincadeira.nome || 'pulos');
+  const botoes = defBrincadeira ? defBrincadeira.botoes(brincadeira) : [];
+  const idsVisiveis = new Set(botoes.map(b => b.id));
+  const ativo = Boolean(brincadeira.ativo);
+
   const grupo = $('blocos-botoes');
   if (grupo.hidden === tocaveis) grupo.hidden = !tocaveis;
   // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
-  $('palco').classList.toggle('palco--pulos', tocaveis && Boolean(blocos.ativo));
+  $('palco').classList.toggle('palco--pulos', tocaveis && ativo);
   for (const botao of grupo.querySelectorAll('[data-bloco]')) {
     const numero = Number(botao.dataset.bloco);
-    const visivel = numero <= quantidade;
+    const visivel = idsVisiveis.has(`bloco-${numero}`);
     if (botao.hidden === visivel) botao.hidden = !visivel;
-    const ajuda = tocaveis && Boolean(blocos.ativo) && Boolean(estadoJogo.ajudaVisivel)
-      && !blocos.pulo && numero === blocos.proximo;
+    const ajuda = tocaveis && ativo && Boolean(estadoJogo.ajudaVisivel)
+      && !brincadeira.pulo && numero === brincadeira.proximo;
     botao.classList.toggle('botao--bloco-ajuda', ajuda);
   }
 }
@@ -663,7 +679,8 @@ const REACOES = Object.freeze({
   },
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
-    const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque) && estadoJogo.blocos?.ativo;
+    const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque)
+      && Boolean(estadoJogo.brincadeira?.ativo ?? estadoJogo.blocos?.ativo);
     if (!nosBlocos) ctx.falas.push(FALAS_FIXAS.ajuda);
     if (evento.motivo === 'inatividade' || nosBlocos) {
       ctx.falas.push(falaDaMissaoAgora(evento.missao));

@@ -1,0 +1,30 @@
+/**
+ * parque/registro.js — contrato puro e registro das brincadeiras do parque.
+ *
+ * Não importa three nem toca no DOM.
+ */
+
+const REGISTRO = new Map();
+
+/**
+ * Registra uma brincadeira do parque seguindo o contrato da seção 2.3.
+ * @param {object} brincadeira
+ */
+export function registrarBrincadeira(brincadeira) {
+  if (!brincadeira?.nome) {
+    throw new Error('Brincadeira precisa de `nome`');
+  }
+  const entrada = Object.freeze({ ...brincadeira });
+  REGISTRO.set(entrada.nome, entrada);
+  return entrada;
+}
+
+/** Devolve a definição registrada de uma brincadeira pelo nome (ou null). */
+export function obterBrincadeira(nome) {
+  return nome ? (REGISTRO.get(nome) || null) : null;
+}
+
+/** Lista todas as brincadeiras registradas. */
+export function listarBrincadeiras() {
+  return [...REGISTRO.values()];
+}

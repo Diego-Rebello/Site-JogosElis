@@ -13,6 +13,10 @@ import { estaNaCurva } from './animacoes.js';
 import {
   CORES_BALAO, alvoDaMissao, ehMesmoTipoDeMissao, montarPasseio, tipoDaMissao,
 } from './missoes.js';
+import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
+import { obterBrincadeira } from './parque/registro.js';
+
+export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
 export const VELOCIDADE_POR_NIVEL = Object.freeze({
   curto: 4.0,
@@ -36,10 +40,6 @@ export const DISTANCIA_AVISO_SINAL = 10;
 export const TEMPO_FALA_AVISO = 2;
 export const DURACAO_PONTE = 1.2;
 export const DURACAO_PORTAO = 1.2;
-/** Pulo fofinho do dino de um bloco para o próximo (Etapa 6). */
-export const DURACAO_PULO_DINO = 0.9;
-/** Pulo duplo de festa no último bloco, antes de a missão terminar. */
-export const DURACAO_FESTA_DINO = 1.2;
 
 const PROXIMA_COR = Object.freeze({ verde: 'amarelo', amarelo: 'vermelho', vermelho: 'verde' });
 // Folga além da distância de freio: perto assim da linha, o verde não troca (não dá para frear).
@@ -195,7 +195,7 @@ export function missaoAtualDe(estado) {
 export function alvoAtualDe(estado, mapa = MAPA) {
   return alvoDaMissao(missaoAtualDe(estado), mapa, {
     baloesNoCarro: estado?.baloesNoCarro || [],
-    proximoBloco: estado?.blocos?.proximo || 1,
+    proximoBloco: estado?.brincadeira?.proximo || estado?.blocos?.proximo || 1,
   });
 }
 
@@ -230,14 +230,15 @@ export function carroNoParque(estado) {
 }
 
 /**
- * É a vez do dino (a câmera vai para os blocos)? Na missão dos pulos, depois que o carro
+ * É a vez do dino (a câmera vai para os blocos)? Na missão do parque, depois que o carro
  * estacionou; no Passeio livre, enquanto o carro está parado na entrada do parque.
  */
 export function vezDoDino(estado) {
   if (!estado || estado.concluido) return false;
   if (estado.nivel === 'livre') return carroNoParque(estado);
   const missao = missaoAtualDe(estado);
-  return Boolean(estado.blocos?.ativo) && Boolean(tipoDaMissao(missao?.tipo)?.estacionaNoParque);
+  const ativo = estado.brincadeira ? estado.brincadeira.ativo : estado.blocos?.ativo;
+  return Boolean(ativo) && Boolean(tipoDaMissao(missao?.tipo)?.estacionaNoParque);
 }
 
 /** Os blocos do parque respondem ao toque agora? Só na vez do dino. */
@@ -245,12 +246,14 @@ export function blocosTocaveis(estado, _mapa = MAPA) {
   return vezDoDino(estado);
 }
 
-/** Número do bloco num id de toque (`bloco-3` → 3), ou null. */
-function numeroDoBloco(toque, mapa) {
-  const m = /^bloco-(\d+)$/.exec(String(toque || ''));
-  if (!m) return null;
-  const numero = Number(m[1]);
-  return mapa.blocos?.some(b => b.numero === numero) ? numero : null;
+function espelharBlocos(brincadeira, base = {}) {
+  if (!brincadeira) return base;
+  return {
+    ativo: Boolean(brincadeira.ativo),
+    proximo: brincadeira.proximo ?? 1,
+    emCima: brincadeira.emCima ?? 0,
+    pulo: brincadeira.pulo ? { ...brincadeira.pulo } : null,
+  };
 }
 
 /** Cria o estado inicial do passeio com o carro parado na largada, virado para o sul. */
@@ -289,6 +292,7 @@ export function criarEstadoInicial({
     baloesEntregues: [],
     // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
     blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
+    brincadeira: null,
     feitos: { baloes: 0, casas: [], ponte: false, portao: false, pulos: false },
     inativo: 0,
     inatividadeAvisada: false,
@@ -320,7 +324,7 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   // Esperando o sinal abrir, nenhuma seta faz nada: a criança só espera a contagem.
   if (carro.paradoNoSinal) return nenhuma;
   // Estacionado no parque, a vez é do dino: as setas voltam quando os pulos acabam.
-  if (estado.blocos?.ativo) return nenhuma;
+  if (estado.brincadeira?.ativo || estado.blocos?.ativo) return nenhuma;
   if (carro.no) {
     const saidas = saidasLivres(carro.no, estado, mapa).livres;
     return {
@@ -536,8 +540,21 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const ponte = { baixa: true, progresso: 1, descendo: false, subindo: false, ...(estado.ponte || {}) };
   const portao = { aberto: true, comChave: false, progresso: 1, abrindo: false, ...(estado.portao || {}) };
   const brinquedos = { ponte, portao };
-  const blocos = { ativo: false, proximo: 1, emCima: 0, pulo: null, ...(estado.blocos || {}) };
-  if (blocos.pulo) blocos.pulo = { ...blocos.pulo };
+  const blocosBase = { ativo: false, proximo: 1, emCima: 0, pulo: null, ...(estado.blocos || {}) };
+  if (blocosBase.pulo) blocosBase.pulo = { ...blocosBase.pulo };
+  const missaoInicialBrincadeira = estado.concluido ? null : (estado.missoes?.[estado.indiceMissao || 0] || null);
+  let brincadeira = estado.brincadeira
+    ? { ...estado.brincadeira, pulo: estado.brincadeira.pulo ? { ...estado.brincadeira.pulo } : null }
+    : ((blocosBase.ativo || blocosBase.pulo || (estado.nivel === 'livre' && carro.no === NO_PARQUE))
+      ? obterBrincadeira(missaoInicialBrincadeira?.brincadeira || 'pulos').criar(estado.nivel, Math.random, {
+        ativo: Boolean(blocosBase.ativo),
+        livre: estado.nivel === 'livre',
+        quantidade: missaoInicialBrincadeira?.quantidade ?? (estado.nivel === 'livre' ? 5 : 3),
+        proximo: blocosBase.proximo,
+        emCima: blocosBase.emCima,
+        pulo: blocosBase.pulo,
+      })
+      : null);
 
   let indiceMissao = estado.indiceMissao || 0;
   let tentativas = estado.tentativas || 0;
@@ -598,62 +615,47 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   }
 
-  // --- Pulos do dino (Etapa 6) ---------------------------------------------------------
-  if (blocos.pulo && dtSeguro > 0) {
-    const pulo = blocos.pulo;
-    pulo.tempo += dtSeguro;
-    if (pulo.tempo + 1e-9 >= pulo.duracao) {
-      const missao = missaoAgora();
-      if (pulo.festa) {
-        // Fim do pulo duplo no último bloco: missão cumprida, a câmera volta e as setas também.
-        blocos.pulo = null;
-        blocos.ativo = false;
-        feitos.pulos = true;
-        eventos.push({ tipo: 'pulosCompletos', quantidade: missao?.quantidade || blocos.emCima });
-        if (tipoDaMissao(missao?.tipo)?.estacionaNoParque) {
-          cumprirMissao(missao, mapa.alvos.find(a => a.id === `bloco-${blocos.emCima}`) || alvoDoTipo('bloco'));
+  // --- Brincadeira do parque (pulos migrados para parque/pulos.js) --------------------
+  const blocoTocado = numeroDoBloco(entrada?.tocou, mapa);
+  const tocaveisAgora = blocosTocaveis({
+    ...estado,
+    indiceMissao,
+    concluido,
+    carro,
+    brincadeira,
+    blocos: espelharBlocos(brincadeira, blocosBase),
+  }, mapa);
+  if (blocoTocado !== null && !tocaveisAgora) {
+    eventos.push({ tipo: 'toqueSemEfeito', alvo: 'bloco', numero: blocoTocado });
+  }
+  if (brincadeira && (brincadeira.ativo || brincadeira.pulo || (estado.nivel === 'livre' && carro.no === NO_PARQUE))) {
+    const defBrincadeira = obterBrincadeira(brincadeira.nome || 'pulos');
+    const entradaBrincadeira = (blocoTocado !== null && !tocaveisAgora)
+      ? { ...entrada, tocou: null }
+      : entrada;
+    const resBrincadeira = defBrincadeira.avancar(brincadeira, dtSeguro, entradaBrincadeira, mapa);
+    brincadeira = resBrincadeira.b;
+    const missao = missaoAgora();
+    for (const ev of resBrincadeira.eventos) {
+      if (ev.tipo === 'puloErrado') {
+        tentativas += 1;
+        eventos.push({
+          ...ev,
+          missao,
+          tentativas,
+        });
+        if (tentativas >= 2 && !ajudaVisivel) {
+          ajudaVisivel = true;
+          eventos.push({ tipo: 'mostrarAjuda', missao, motivo: 'tentativas' });
         }
       } else {
-        blocos.emCima = pulo.para;
-        eventos.push({ tipo: 'puloCerto', numero: pulo.para });
-        if (tipoDaMissao(missao?.tipo)?.estacionaNoParque && blocos.ativo) {
-          blocos.proximo = pulo.para + 1;
-          blocos.pulo = pulo.para >= (missao.quantidade || 3)
-            ? { de: pulo.para, para: pulo.para, tempo: 0, duracao: DURACAO_FESTA_DINO, festa: true }
-            : null;
-        } else {
-          blocos.pulo = null;
-        }
+        eventos.push(ev);
       }
     }
-  }
-
-  const blocoTocado = numeroDoBloco(entrada?.tocou, mapa);
-  if (blocoTocado !== null) {
-    const tocaveis = blocosTocaveis({ ...estado, indiceMissao, concluido, carro, blocos }, mapa);
-    if (!tocaveis) {
-      eventos.push({ tipo: 'toqueSemEfeito', alvo: 'bloco', numero: blocoTocado });
-    } else if (blocos.pulo) {
-      // No meio de um pulo o toque não vale nada (nem conta tentativa): o dino está no ar.
-    } else if (estado.nivel === 'livre') {
-      // Passeio livre: o dino pula para qualquer bloco tocado (no mesmo bloco, um pulinho).
-      blocos.pulo = { de: blocos.emCima, para: blocoTocado, tempo: 0, duracao: DURACAO_PULO_DINO, festa: false };
-      eventos.push({ tipo: 'puloComecou', numero: blocoTocado });
-    } else if (blocoTocado === blocos.proximo) {
-      blocos.pulo = { de: blocos.emCima, para: blocoTocado, tempo: 0, duracao: DURACAO_PULO_DINO, festa: false };
-      eventos.push({ tipo: 'puloComecou', numero: blocoTocado });
-    } else {
-      tentativas += 1;
-      eventos.push({
-        tipo: 'puloErrado',
-        numero: blocoTocado,
-        esperado: blocos.proximo,
-        missao: missaoAgora(),
-        tentativas,
-      });
-      if (tentativas >= 2 && !ajudaVisivel) {
-        ajudaVisivel = true;
-        eventos.push({ tipo: 'mostrarAjuda', missao: missaoAgora(), motivo: 'tentativas' });
+    if (defBrincadeira.concluida(brincadeira)) {
+      feitos.pulos = true;
+      if (tipoDaMissao(missao?.tipo)?.estacionaNoParque) {
+        cumprirMissao(missao, mapa.alvos.find(a => a.id === `bloco-${brincadeira.emCima}`) || alvoDoTipo('bloco'));
       }
     }
   }
@@ -796,8 +798,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   };
 
-  if (blocos.ativo) {
-    // Estacionado no parque durante os pulos: as setas esperam o dino terminar.
+  if (brincadeira?.ativo) {
+    // Estacionado no parque durante a brincadeira: as setas esperam o dino terminar.
   } else if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
       const { livres, bloqueios } = saidasLivres(carro.no, brinquedos, mapa);
@@ -979,7 +981,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         portao,
         baloesNoCarro,
         baloesEntregues,
-        blocos,
+        blocos: espelharBlocos(brincadeira, blocosBase),
         feitos,
         concluido,
       };
@@ -1029,7 +1031,19 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
 
         const alvoChegada = alvoDoTipo(defChegada.tipo);
         const res = defChegada.aoParar(
-          { ...estado, indiceMissao, carro, ponte, portao, baloesNoCarro, baloesEntregues, blocos, feitos, concluido },
+          {
+            ...estado,
+            indiceMissao,
+            carro,
+            ponte,
+            portao,
+            baloesNoCarro,
+            baloesEntregues,
+            blocos: espelharBlocos(brincadeira, blocosBase),
+            brincadeira,
+            feitos,
+            concluido,
+          },
           missaoAntesDoPasso,
           alvoChegada,
           mapa,
@@ -1095,15 +1109,20 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   }
 
   // --- Chegou ao parque na missão do parque: estaciona e a vez é do dino ------------
+  const missaoParqueAtual = missaoAgora();
   if (
-    carro.no === NO_PARQUE && !blocos.ativo && !blocos.pulo
-    && Boolean(tipoDaMissao(missaoAgora()?.tipo)?.estacionaNoParque)
+    carro.no === NO_PARQUE && !brincadeira?.ativo && !brincadeira?.pulo
+    && Boolean(tipoDaMissao(missaoParqueAtual?.tipo)?.estacionaNoParque)
   ) {
-    blocos.ativo = true;
-    blocos.proximo = Math.max(1, blocos.proximo || 1);
+    const defBrincadeira = obterBrincadeira(missaoParqueAtual?.brincadeira || 'pulos');
+    brincadeira = defBrincadeira.criar(estado.nivel, Math.random, {
+      ativo: true,
+      quantidade: missaoParqueAtual?.quantidade,
+      emCima: brincadeira?.emCima ?? blocosBase.emCima ?? 0,
+    });
     // A trilha até o parque já não serve; a ajuda dos blocos começa do zero.
     zerarAjuda();
-    eventos.push({ tipo: 'chegouNoParque', missao: missaoAgora() });
+    eventos.push({ tipo: 'chegouNoParque', missao: missaoParqueAtual });
   }
 
   // --- Inatividade ---------------------------------------------------------------------
@@ -1111,7 +1130,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const emMovimento = Boolean(carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal);
   // Esperando o sinal, a ponte descer ou o portão abrir, a criança não precisa fazer nada.
   const esperandoBrinquedo = Boolean(
-    carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo || blocos.pulo,
+    carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo || brincadeira?.pulo,
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou)
     || (Boolean(seta) && !entradaBloqueadaAoParar);
@@ -1143,7 +1162,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       portao,
       baloesNoCarro,
       baloesEntregues,
-      blocos,
+      blocos: espelharBlocos(brincadeira, blocosBase),
+      brincadeira,
       feitos,
       inativo,
       inatividadeAvisada,

@@ -1,4 +1,6 @@
 import { MAPA, NO_PARQUE } from '../mapa.js';
+import '../parque/pulos.js';
+import { obterBrincadeira } from '../parque/registro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
 export const missaoParque = registrarMissao({
@@ -8,12 +10,18 @@ export const missaoParque = registrarMissao({
   duracaoEstimada: 40,
   estacionaNoParque: true,
   noPertoDoAlvo: NO_PARQUE,
-  prepararMissao: ({ quantidade = 3 } = {}) => ({ tipo: 'pulos', quantidade }),
+  prepararMissao: ({ quantidade = 3, brincadeira = 'pulos' } = {}) => ({
+    tipo: 'pulos',
+    quantidade,
+    ...(brincadeira !== 'pulos' ? { brincadeira } : {}),
+  }),
   texto: missao => `Pulos do dino: ${Array.from({ length: missao.quantidade || 3 }, (_, i) => i + 1).join('-')}`,
   icone: () => 'dinossauro.svg',
-  falaPedido: (missao, { proximoBloco = 1 } = {}) => (
-    `Ajude o dino a pular! Toque no bloco número ${numeroPorExtenso(proximoBloco)}.`
-  ),
+  falaPedido: (missao, contexto = {}) => {
+    const def = obterBrincadeira(missao?.brincadeira || 'pulos');
+    if (contexto.brincadeira) return def.falaPedido(contexto.brincadeira);
+    return def.falaPedido({ proximo: contexto.proximoBloco || 1 });
+  },
   falaAcerto: missao => {
     const quantidade = Math.max(3, missao?.quantidade || 3);
     const contagem = Array.from({ length: quantidade }, (_, i) => numeroPorExtenso(i + 1)).join(', ');
@@ -21,7 +29,7 @@ export const missaoParque = registrarMissao({
   },
   falaErro: () => null,
   alvoAtual: (_missao, estado, mapa = MAPA) => {
-    const proximoBloco = estado?.blocos?.proximo || 1;
+    const proximoBloco = estado?.brincadeira?.proximo || estado?.blocos?.proximo || 1;
     return mapa?.alvos?.find(a => a.tipo === 'bloco' && a.numero === proximoBloco)
       || mapa?.alvos?.find(a => a.tipo === 'bloco')
       || null;
@@ -33,8 +41,21 @@ export const missaoParque = registrarMissao({
     ...estado,
     feitos: { ...estado.feitos, pulos: true },
   }),
-  aoPularPara: estado => ({
-    ...estado,
-    blocos: { ativo: true, proximo: 1, emCima: 0, pulo: null },
-  }),
+  aoPularPara: (estado, missao) => {
+    const def = obterBrincadeira(missao?.brincadeira || 'pulos');
+    const brincadeira = def.criar(estado.nivel, Math.random, {
+      ativo: true,
+      quantidade: missao?.quantidade,
+    });
+    return {
+      ...estado,
+      brincadeira,
+      blocos: {
+        ativo: Boolean(brincadeira.ativo),
+        proximo: brincadeira.proximo ?? 1,
+        emCima: brincadeira.emCima ?? 0,
+        pulo: brincadeira.pulo ? { ...brincadeira.pulo } : null,
+      },
+    };
+  },
 }, { apelidos: ['parque'] });
