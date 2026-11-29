@@ -1,12 +1,13 @@
 /**
  * jogo.js — estado e regras puras do movimento do carrinho, missões,
- * paradas automáticas, semáforo, ponte, chave e portão, ajuda por tentativas e inatividade.
+ * paradas automáticas, semáforo, ponte, chave e portão, pulos do dino no parque,
+ * ajuda por tentativas e inatividade.
  *
  * Não importa three nem toca no DOM.
  */
 import {
-  DIRECOES_DA_TELA, MAPA, NO_GARAGEM, NO_LARGADA, caminhoMaisCurto, ehNoDePassagem, obterNo,
-  saidasDoNo,
+  DIRECOES_DA_TELA, MAPA, NO_GARAGEM, NO_LARGADA, NO_PARQUE, caminhoMaisCurto, ehNoDePassagem,
+  obterAresta, obterNo, saidasDoNo,
 } from './mapa.js';
 import { estaNaCurva } from './animacoes.js';
 import { CORES_BALAO, alvoDaMissao, balaoJaNoCarro, montarPasseio } from './missoes.js';
@@ -33,6 +34,10 @@ export const DISTANCIA_AVISO_SINAL = 10;
 export const TEMPO_FALA_AVISO = 2;
 export const DURACAO_PONTE = 1.2;
 export const DURACAO_PORTAO = 1.2;
+/** Pulo fofinho do dino de um bloco para o próximo (Etapa 6). */
+export const DURACAO_PULO_DINO = 0.9;
+/** Pulo duplo de festa no último bloco, antes de a missão terminar. */
+export const DURACAO_FESTA_DINO = 1.2;
 
 const PROXIMA_COR = Object.freeze({ verde: 'amarelo', amarelo: 'vermelho', vermelho: 'verde' });
 // Folga além da distância de freio: perto assim da linha, o verde não troca (não dá para frear).
@@ -208,20 +213,62 @@ export function missaoAtualDe(estado) {
 
 /** Alvo do mapa para onde a missão atual manda ir agora (no “balão para a casa”, a parte certa). */
 export function alvoAtualDe(estado, mapa = MAPA) {
-  return alvoDaMissao(missaoAtualDe(estado), mapa, { baloesNoCarro: estado?.baloesNoCarro || [] });
+  return alvoDaMissao(missaoAtualDe(estado), mapa, {
+    baloesNoCarro: estado?.baloesNoCarro || [],
+    proximoBloco: estado?.blocos?.proximo || 1,
+  });
 }
 
 /** O carro está parado num nó ao lado da ponte levantada (é quando aparece “Baixar a ponte”). */
 export function carroNaCabeceiraDaPonte(estado, mapa = MAPA) {
   const no = estado?.carro?.no;
-  if (!no || estado.ponte?.baixa || estado.ponte?.descendo) return false;
+  if (!no || estado.ponte?.baixa || estado.ponte?.descendo || estado.ponte?.subindo) return false;
   return Object.values(saidasDoNo(no, mapa)).some(saida => saida?.aresta?.ponte);
 }
 
-/** A alavanca funciona agora? Só com a ponte levantada, na missão da ponte ou no passeio livre. */
-export function alavancaAtiva(estado) {
-  if (!estado || estado.concluido || estado.ponte?.baixa || estado.ponte?.descendo) return false;
-  return missaoAtualDe(estado)?.tipo === 'ponte' || estado.nivel === 'livre';
+/** O carro está andando (ou parado) em cima do trecho da ponte. */
+function carroSobreAPonte(estado, mapa) {
+  const trecho = estado?.carro?.trecho;
+  return Boolean(trecho && obterAresta(trecho.de, trecho.para, mapa)?.ponte);
+}
+
+/**
+ * A alavanca funciona agora? Com a ponte levantada: na missão da ponte ou no Passeio livre.
+ * Com a ponte baixa: só no Passeio livre (levanta de novo, como brinquedo) e nunca com o
+ * carro em cima dela. Enquanto a ponte se move, não.
+ */
+export function alavancaAtiva(estado, mapa = MAPA) {
+  if (!estado || estado.concluido || estado.ponte?.descendo || estado.ponte?.subindo) return false;
+  if (!estado.ponte?.baixa) return missaoAtualDe(estado)?.tipo === 'ponte' || estado.nivel === 'livre';
+  return estado.nivel === 'livre' && !carroSobreAPonte(estado, mapa);
+}
+
+/** O carro está parado na entrada do parque, ao lado dos blocos. */
+export function carroNoParque(estado) {
+  return estado?.carro?.no === NO_PARQUE;
+}
+
+/**
+ * É a vez do dino (a câmera vai para os blocos)? Na missão dos pulos, depois que o carro
+ * estacionou; no Passeio livre, enquanto o carro está parado na entrada do parque.
+ */
+export function vezDoDino(estado) {
+  if (!estado || estado.concluido) return false;
+  if (estado.nivel === 'livre') return carroNoParque(estado);
+  return Boolean(estado.blocos?.ativo) && missaoAtualDe(estado)?.tipo === 'pulos';
+}
+
+/** Os blocos do parque respondem ao toque agora? Só na vez do dino. */
+export function blocosTocaveis(estado, _mapa = MAPA) {
+  return vezDoDino(estado);
+}
+
+/** Número do bloco num id de toque (`bloco-3` → 3), ou null. */
+function numeroDoBloco(toque, mapa) {
+  const m = /^bloco-(\d+)$/.exec(String(toque || ''));
+  if (!m) return null;
+  const numero = Number(m[1]);
+  return mapa.blocos?.some(b => b.numero === numero) ? numero : null;
 }
 
 /** Cria o estado inicial do passeio com o carro parado na largada, virado para o sul. */
@@ -254,11 +301,12 @@ export function criarEstadoInicial({
     },
     // Começa verde: o primeiro toque na largada já passa pelo cruzamento.
     semaforo: { cor: 'verde', tempo: 0, avisado: false, tempoAviso: 0, espera: null },
-    ponte: { baixa: ponteBaixa, progresso: ponteBaixa ? 1 : 0, descendo: false },
+    ponte: { baixa: ponteBaixa, progresso: ponteBaixa ? 1 : 0, descendo: false, subindo: false },
     portao: { aberto: portaoAberto, comChave: false, progresso: portaoAberto ? 1 : 0, abrindo: false },
     baloesNoCarro: [],
     baloesEntregues: [],
-    blocos: { proximo: 1 },
+    // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
+    blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
     feitos: { baloes: 0, casas: [], ponte: false, portao: false, pulos: false },
     inativo: 0,
     inatividadeAvisada: false,
@@ -289,6 +337,8 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   const nenhuma = { cima: false, baixo: false, esquerda: false, direita: false };
   // Esperando o sinal abrir, nenhuma seta faz nada: a criança só espera a contagem.
   if (carro.paradoNoSinal) return nenhuma;
+  // Estacionado no parque, a vez é do dino: as setas voltam quando os pulos acabam.
+  if (estado.blocos?.ativo) return nenhuma;
   if (carro.no) {
     const saidas = saidasLivres(carro.no, estado, mapa).livres;
     return {
@@ -501,9 +551,11 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     ...semaforoAnterior,
     espera: semaforoAnterior.espera ? { ...semaforoAnterior.espera } : null,
   };
-  const ponte = { baixa: true, progresso: 1, descendo: false, ...(estado.ponte || {}) };
+  const ponte = { baixa: true, progresso: 1, descendo: false, subindo: false, ...(estado.ponte || {}) };
   const portao = { aberto: true, comChave: false, progresso: 1, abrindo: false, ...(estado.portao || {}) };
   const brinquedos = { ponte, portao };
+  const blocos = { ativo: false, proximo: 1, emCima: 0, pulo: null, ...(estado.blocos || {}) };
+  if (blocos.pulo) blocos.pulo = { ...blocos.pulo };
 
   let indiceMissao = estado.indiceMissao || 0;
   let tentativas = estado.tentativas || 0;
@@ -547,16 +599,92 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
 
   // --- Toque num alvo 3D (alavanca) ---------------------------------------------------
   if (entrada?.tocou === 'alavanca') {
-    if (alavancaAtiva({ ...estado, indiceMissao, ponte, concluido })) {
-      ponte.descendo = true;
-      ponte.progresso = 0;
-      eventos.push({ tipo: 'ponteBaixando' });
+    if (alavancaAtiva({ ...estado, indiceMissao, ponte, concluido, carro }, mapa)) {
+      if (ponte.baixa) {
+        // Passeio livre: a ponte sobe de novo (a partir daí já não dá para entrar nela).
+        ponte.baixa = false;
+        ponte.subindo = true;
+        ponte.progresso = 1;
+        eventos.push({ tipo: 'ponteSubindo' });
+      } else {
+        ponte.descendo = true;
+        ponte.progresso = 0;
+        eventos.push({ tipo: 'ponteBaixando' });
+      }
     } else {
       eventos.push({ tipo: 'toqueSemEfeito', alvo: 'alavanca' });
     }
   }
 
+  // --- Pulos do dino (Etapa 6) ---------------------------------------------------------
+  if (blocos.pulo && dtSeguro > 0) {
+    const pulo = blocos.pulo;
+    pulo.tempo += dtSeguro;
+    if (pulo.tempo + 1e-9 >= pulo.duracao) {
+      const missao = missaoAgora();
+      if (pulo.festa) {
+        // Fim do pulo duplo no último bloco: missão cumprida, a câmera volta e as setas também.
+        blocos.pulo = null;
+        blocos.ativo = false;
+        feitos.pulos = true;
+        eventos.push({ tipo: 'pulosCompletos', quantidade: missao?.quantidade || blocos.emCima });
+        if (missao?.tipo === 'pulos') {
+          cumprirMissao(missao, mapa.alvos.find(a => a.id === `bloco-${blocos.emCima}`) || alvoDoTipo('bloco'));
+        }
+      } else {
+        blocos.emCima = pulo.para;
+        eventos.push({ tipo: 'puloCerto', numero: pulo.para });
+        if (missao?.tipo === 'pulos' && blocos.ativo) {
+          blocos.proximo = pulo.para + 1;
+          blocos.pulo = pulo.para >= (missao.quantidade || 3)
+            ? { de: pulo.para, para: pulo.para, tempo: 0, duracao: DURACAO_FESTA_DINO, festa: true }
+            : null;
+        } else {
+          blocos.pulo = null;
+        }
+      }
+    }
+  }
+
+  const blocoTocado = numeroDoBloco(entrada?.tocou, mapa);
+  if (blocoTocado !== null) {
+    const tocaveis = blocosTocaveis({ ...estado, indiceMissao, concluido, carro, blocos }, mapa);
+    if (!tocaveis) {
+      eventos.push({ tipo: 'toqueSemEfeito', alvo: 'bloco', numero: blocoTocado });
+    } else if (blocos.pulo) {
+      // No meio de um pulo o toque não vale nada (nem conta tentativa): o dino está no ar.
+    } else if (estado.nivel === 'livre') {
+      // Passeio livre: o dino pula para qualquer bloco tocado (no mesmo bloco, um pulinho).
+      blocos.pulo = { de: blocos.emCima, para: blocoTocado, tempo: 0, duracao: DURACAO_PULO_DINO, festa: false };
+      eventos.push({ tipo: 'puloComecou', numero: blocoTocado });
+    } else if (blocoTocado === blocos.proximo) {
+      blocos.pulo = { de: blocos.emCima, para: blocoTocado, tempo: 0, duracao: DURACAO_PULO_DINO, festa: false };
+      eventos.push({ tipo: 'puloComecou', numero: blocoTocado });
+    } else {
+      tentativas += 1;
+      eventos.push({
+        tipo: 'puloErrado',
+        numero: blocoTocado,
+        esperado: blocos.proximo,
+        missao: missaoAgora(),
+        tentativas,
+      });
+      if (tentativas >= 2 && !ajudaVisivel) {
+        ajudaVisivel = true;
+        eventos.push({ tipo: 'mostrarAjuda', missao: missaoAgora(), motivo: 'tentativas' });
+      }
+    }
+  }
+
   // --- Ponte descendo e portão abrindo (o carro só passa quando terminam) ------------
+  if (ponte.subindo && dtSeguro > 0) {
+    ponte.progresso = Math.max(0, (ponte.progresso ?? 1) - dtSeguro / DURACAO_PONTE);
+    if (ponte.progresso <= 1e-9) {
+      ponte.progresso = 0;
+      ponte.subindo = false;
+      eventos.push({ tipo: 'ponteSubiu' });
+    }
+  }
   if (ponte.descendo && dtSeguro > 0) {
     ponte.progresso = Math.min(1, (ponte.progresso || 0) + dtSeguro / DURACAO_PONTE);
     if (ponte.progresso >= 1 - 1e-9) {
@@ -684,7 +812,9 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   };
 
-  if (carro.no) {
+  if (blocos.ativo) {
+    // Estacionado no parque durante os pulos: as setas esperam o dino terminar.
+  } else if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
       const { livres, bloqueios } = saidasLivres(carro.no, brinquedos, mapa);
       const saida = livres[seta];
@@ -759,15 +889,22 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
     const { livres: saidasProx, bloqueios: bloqueiosProx } = saidasLivres(carro.trecho.para, brinquedos, mapa);
     // Ponte levantada ou portão trancado à frente: o nó de passagem vira ponto de parada.
-    const passagem = ehNoDePassagem(carro.trecho.para, mapa) && !bloqueiosProx[setaAtual];
+    // No Passeio livre a entrada do parque também é parada (só segurando a seta passa direto),
+    // senão o carro nunca para ao lado dos blocos.
+    const passagem = ehNoDePassagem(carro.trecho.para, mapa) && !bloqueiosProx[setaAtual]
+      && !(estado.nivel === 'livre' && carro.trecho.para === NO_PARQUE);
     const seguirReto = (segurando && seta === setaAtual) || passagem;
     // Meia-volta guardada não vira num nó de passagem: a curva continua do outro lado
     // dele e a meia-volta acontece quando ela terminar.
     const pedidoValido = carro.pedido && saidasProx[carro.pedido]
       && !(passagem && carro.pedido === SETA_OPOSTA[setaAtual]);
-    const proximaSeta = pedidoValido
-      ? carro.pedido
-      : ((seguirReto && saidasProx[setaAtual]) ? setaAtual : null);
+    // Na missão dos pulos o carro estaciona na entrada do parque, mesmo segurando a seta.
+    const estacionaNoParque = carro.trecho.para === NO_PARQUE && missaoAntesDoPasso?.tipo === 'pulos';
+    const proximaSeta = estacionaNoParque
+      ? null
+      : (pedidoValido
+        ? carro.pedido
+        : ((seguirReto && saidasProx[setaAtual]) ? setaAtual : null));
 
     // Na curva em U o caminho desenhado é bem mais longo que o trecho andado: vai devagar.
     const fazendoMeiaVolta = estaNaCurva(carro, mapa)
@@ -971,11 +1108,25 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   }
 
+  // --- Chegou ao parque na missão dos pulos: estaciona e a vez é do dino ---------------
+  if (
+    carro.no === NO_PARQUE && !blocos.ativo && !blocos.pulo
+    && missaoAgora()?.tipo === 'pulos'
+  ) {
+    blocos.ativo = true;
+    blocos.proximo = Math.max(1, blocos.proximo || 1);
+    // A trilha até o parque já não serve; a ajuda dos blocos começa do zero.
+    zerarAjuda();
+    eventos.push({ tipo: 'chegouNoParque', missao: missaoAgora() });
+  }
+
   // --- Inatividade ---------------------------------------------------------------------
   const missaoAtual = missaoAgora();
   const emMovimento = Boolean(carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal);
   // Esperando o sinal, a ponte descer ou o portão abrir, a criança não precisa fazer nada.
-  const esperandoBrinquedo = Boolean(carro.paradoNoSinal || ponte.descendo || portao.abrindo);
+  const esperandoBrinquedo = Boolean(
+    carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo || blocos.pulo,
+  );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou)
     || (Boolean(seta) && !entradaBloqueadaAoParar);
 
@@ -1006,6 +1157,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       portao,
       baloesNoCarro,
       baloesEntregues,
+      blocos,
       feitos,
       inativo,
       inatividadeAvisada,
@@ -1033,13 +1185,19 @@ export function pularParaMissao(estado, tipo, mapa = MAPA) {
     if (missao.tipo === 'chave') portao.comChave = true;
     if (missao.tipo === 'ponte') Object.assign(ponte, { baixa: true, progresso: 1, descendo: false });
     if (missao.tipo === 'portao') Object.assign(portao, { aberto: true, progresso: 1, abrindo: false });
+    if (missao.tipo === 'pulos') estado = { ...estado, feitos: { ...estado.feitos, pulos: true } };
   }
   const pertoDoAlvo = {
     ponte: 'x0z0',
     portao: 'ponteNorte',
+    // Nos pulos o carro já começa estacionado no parque, com a vez do dino.
+    pulos: NO_PARQUE,
     garagem: 'ponteNorte',
   }[tipo] || 'x0z0';
   const no = mapa.nos[pertoDoAlvo] ? pertoDoAlvo : estado.carro.no;
+  const blocos = tipo === 'pulos'
+    ? { ativo: true, proximo: 1, emCima: 0, pulo: null }
+    : { ...estado.blocos };
   return {
     ...estado,
     indiceMissao: indice,
@@ -1047,6 +1205,7 @@ export function pularParaMissao(estado, tipo, mapa = MAPA) {
     baloesEntregues,
     ponte,
     portao,
+    blocos,
     carro: {
       ...estado.carro,
       no,

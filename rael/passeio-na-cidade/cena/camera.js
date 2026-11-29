@@ -57,6 +57,53 @@ export function calcularPoseGeral(limites, larguraTela = 1180, alturaTela = 820,
   return { foco, posicao, distancia };
 }
 
+/**
+ * Câmera dos pulos do dino (Etapa 6): a mesma direção da câmera do jogo (ela nunca gira),
+ * só mais perto, enquadrando os blocos, o lugar de onde o dino sai e, na tela larga, o
+ * carrinho estacionado. Tudo vem do mapa; nada de posição fixa aqui.
+ */
+export function calcularPosePulos({
+  mapa,
+  carro = null,
+  larguraTela = 1366,
+  alturaTela = 768,
+  fov = FOV_PADRAO,
+} = {}) {
+  const larguraSegura = Math.max(1, larguraTela || 1);
+  const alturaSegura = Math.max(1, alturaTela || 1);
+  const aspecto = larguraSegura / alturaSegura;
+  const meiaAltura = Math.tan((fov * Math.PI) / 360);
+  const pontos = [
+    ...(mapa.blocos || []).map(b => ({ x: b.x, z: b.z })),
+    ...(mapa.dinoInicial ? [{ x: mapa.dinoInicial.x, z: mapa.dinoInicial.z }] : []),
+  ];
+  // Só na tela larga cabe também o carrinho sem afastar demais a câmera.
+  if (carro && aspecto >= 1.2) pontos.push({ x: carro.x, z: carro.z });
+  const margem = 1.6;
+  const xMin = Math.min(...pontos.map(p => p.x)) - margem;
+  const xMax = Math.max(...pontos.map(p => p.x)) + margem;
+  const zMin = Math.min(...pontos.map(p => p.z)) - margem;
+  const zMax = Math.max(...pontos.map(p => p.z)) + margem;
+  const dir = normalizar(0, 27, -23);
+  // A profundidade da cena aparece encurtada pela inclinação; 12 m de “altura” no foco
+  // deixa os blocos grandes sem cortar quem pula para o bloco de trás.
+  const alturaVisivel = Math.max(12, (zMax - zMin) * dir.y + 6);
+  const distancia = Math.max(
+    (xMax - xMin) / (2 * meiaAltura * aspecto),
+    alturaVisivel / (2 * meiaAltura),
+  );
+  const foco = { x: (xMin + xMax) / 2, y: 0.6, z: (zMin + zMax) / 2 };
+  return {
+    foco,
+    posicao: {
+      x: foco.x + dir.x * distancia,
+      y: foco.y + dir.y * distancia,
+      z: foco.z + dir.z * distancia,
+    },
+    distancia,
+  };
+}
+
 /** Calcula foco e posição para qualquer uma das 5 vistas do jogo/DEV. */
 export function calcularPoseCamera({
   vista = 'jogo',

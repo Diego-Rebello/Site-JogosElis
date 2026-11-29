@@ -20,12 +20,13 @@ import { aplicarEstadoVisual, montarCidade } from './cena/cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
 import {
-  alavancaAtiva, avancarPasseio, carroNaCabeceiraDaPonte, criarEstadoInicial, criarPasseio,
-  missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis,
+  DURACAO_PULO_DINO, alavancaAtiva, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
+  criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis,
 } from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa } from './mapa.js';
 import {
-  FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, textoDaMissao,
+  FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
+  textoDaMissao,
 } from './missoes.js';
 
 montarCabecalho('Passeio na Cidade');
@@ -39,7 +40,7 @@ const medir = opcoesDev?.has('medir') ?? false;
 const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
 const missaoParam = opcoesDev?.get('missao');
-const missaoDev = ['balao', 'casa', 'balaoParaCasa', 'chave', 'ponte', 'portao', 'garagem'].includes(missaoParam)
+const missaoDev = ['balao', 'casa', 'balaoParaCasa', 'chave', 'ponte', 'portao', 'pulos', 'garagem'].includes(missaoParam)
   ? missaoParam
   : null;
 const vistaParam = opcoesDev?.get('vista');
@@ -54,6 +55,11 @@ const temPortaoDev = opcoesDev?.has('portao') ?? false;
 const portaoDev = temPortaoDev ? numeroDev('portao', 0) : (parado ? 0 : 1);
 const sinalParam = opcoesDev?.get('sinal');
 const sinalDev = ['vermelho', 'amarelo', 'verde'].includes(sinalParam) ? sinalParam : 'vermelho';
+// `?dino=3.5`: o dino no meio do pulo do bloco 3 para o 4 (a captura `parque` da referência).
+const dinoBruto = opcoesDev?.get('dino');
+const dinoDev = dinoBruto !== null && dinoBruto !== undefined && Number.isFinite(Number(dinoBruto))
+  ? Math.min(5, Math.max(0, Number(dinoBruto)))
+  : null;
 const tempoBruto = opcoesDev?.get('tempo');
 const tempoDev = tempoBruto !== null && tempoBruto !== undefined && Number.isFinite(Number(tempoBruto))
   ? Number(tempoBruto)
@@ -134,6 +140,21 @@ function aplicarBrinquedosDev(estado) {
       portao: { ...resultado.portao, aberto: portaoDev >= 1, progresso: portaoDev, abrindo: false },
     };
   }
+  if (dinoDev !== null) {
+    const de = Math.floor(dinoDev);
+    const fracao = dinoDev - de;
+    resultado = {
+      ...resultado,
+      blocos: {
+        ...resultado.blocos,
+        emCima: de,
+        proximo: de + 1,
+        pulo: fracao > 0 && de < 5
+          ? { de, para: de + 1, tempo: fracao * DURACAO_PULO_DINO, duracao: DURACAO_PULO_DINO, festa: false }
+          : null,
+      },
+    };
+  }
   return resultado;
 }
 
@@ -148,7 +169,7 @@ function criarEstadoParaInicio(nivel) {
 }
 
 function definirInerteDaCena(ativo) {
-  for (const id of ['painel', 'controles', 'buzina', 'cidade', 'baixar-ponte']) {
+  for (const id of ['painel', 'controles', 'buzina', 'cidade', 'baixar-ponte', 'blocos-botoes']) {
     const el = $(id);
     if (el) el.inert = ativo;
   }
@@ -212,10 +233,18 @@ function narrarSequencia(falas) {
   });
 }
 
+/** Fala de pedido da missão com o que ela precisa saber do estado (balão no carro, bloco). */
+function falaDaMissaoAgora(missao) {
+  return falaDaMissao(missao, {
+    baloesNoCarro: estadoJogo.baloesNoCarro,
+    proximoBloco: estadoJogo.blocos?.proximo || 1,
+  });
+}
+
 function repetirMissaoAtual() {
   if ($('repetir').disabled) return;
   const missao = missaoAtualDe(estadoJogo);
-  const texto = missao ? falaDaMissao(missao, { baloesNoCarro: estadoJogo.baloesNoCarro }) : ultimoTextoNarrado;
+  const texto = missao ? falaDaMissaoAgora(missao) : ultimoTextoNarrado;
   if (!texto) return;
   narrarSequencia([texto]);
 }
@@ -271,6 +300,8 @@ function atualizarPainelDaMissao() {
     iconeEl.appendChild(criarIconeFigura('/figuras/chave.svg'));
   } else if (missao?.tipo === 'portao') {
     iconeEl.appendChild(criarIconeFigura('/figuras/labirinto/portao.svg'));
+  } else if (missao?.tipo === 'pulos') {
+    iconeEl.appendChild(criarIconeFigura('/figuras/dinossauro.svg'));
   } else if (missao?.tipo === 'garagem') {
     iconeEl.appendChild(criarIconeFigura('/figuras/casa.svg'));
   } else {
@@ -338,10 +369,42 @@ function atualizarBotoesSeta() {
 
   // “Baixar a ponte” só aparece com o carro parado na cabeceira, na missão da ponte.
   const mostrarBaixar = faseDaTela === 'passeio'
-    && alavancaAtiva(estadoJogo)
+    && alavancaAtiva(estadoJogo, mapaAtual)
     && carroNaCabeceiraDaPonte(estadoJogo, mapaAtual);
   const botaoBaixar = $('baixar-ponte');
   if (botaoBaixar.hidden === mostrarBaixar) botaoBaixar.hidden = !mostrarBaixar;
+
+  atualizarBotoesDeBlocos(emChegada);
+}
+
+/**
+ * Números grandes dos blocos: na vez do dino (missão dos pulos, carro estacionado), só os
+ * blocos do passeio (1-2-3 ou 1 a 5); no Passeio livre, os cinco, com o carro parado no parque.
+ */
+function atualizarBotoesDeBlocos(emChegada) {
+  const tocaveis = !emChegada && faseDaTela === 'passeio' && blocosTocaveis(estadoJogo, mapaAtual);
+  const missao = missaoAtualDe(estadoJogo);
+  const quantidade = missao?.tipo === 'pulos' ? (missao.quantidade || 3) : 5;
+  const blocos = estadoJogo.blocos || {};
+  const grupo = $('blocos-botoes');
+  if (grupo.hidden === tocaveis) grupo.hidden = !tocaveis;
+  // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
+  $('palco').classList.toggle('palco--pulos', tocaveis && Boolean(blocos.ativo));
+  for (const botao of grupo.querySelectorAll('[data-bloco]')) {
+    const numero = Number(botao.dataset.bloco);
+    const visivel = numero <= quantidade;
+    if (botao.hidden === visivel) botao.hidden = !visivel;
+    const ajuda = tocaveis && Boolean(blocos.ativo) && Boolean(estadoJogo.ajudaVisivel)
+      && !blocos.pulo && numero === blocos.proximo;
+    botao.classList.toggle('botao--bloco-ajuda', ajuda);
+  }
+}
+
+/** Toque num bloco (clique 3D, número da tela ou tecla 1 a 5). */
+function tocarNoBloco(numero) {
+  if (faseDaTela !== 'passeio') return;
+  sincronizador?.pularSobrevoo();
+  toqueAlvoPendente = `bloco-${numero}`;
 }
 
 /** Fala um lembrete de ponte/portão no máximo a cada 5 s (a criança pode insistir na seta). */
@@ -424,6 +487,22 @@ function processarEventos(eventos) {
       tocar('erro');
       sincronizador?.dispararAlvoErrado(evento.alvo);
       falasDoQuadro.push(falaDeErro(evento.missao, evento.alvo));
+    } else if (evento.tipo === 'chegouNoParque') {
+      atualizouPainel = true;
+      tocar('mola');
+      falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
+    } else if (evento.tipo === 'puloComecou') {
+      tocar('mola');
+    } else if (evento.tipo === 'puloCerto') {
+      tocar('pop');
+      sincronizador?.dispararPousoNoBloco(evento.numero);
+      falasDoQuadro.push(falaDoPulo(evento.numero));
+    } else if (evento.tipo === 'puloErrado') {
+      tocar('erro');
+      sincronizador?.dispararDinoNao();
+      falasDoQuadro.push(falaDePuloErrado(evento.numero, evento.esperado));
+    } else if (evento.tipo === 'pulosCompletos') {
+      tocar('acerto');
     } else if (evento.tipo === 'alvoCerto') {
       atualizouPainel = true;
       if (evento.alvo?.tipo === 'balao') {
@@ -440,7 +519,7 @@ function processarEventos(eventos) {
         const proxima = missaoAtualDe(estadoJogo);
         // Na primeira parte do “balão para a casa” a própria fala já diz para onde ir.
         if (proxima && !evento.parcial) {
-          falasDoQuadro.push(falaDaMissao(proxima, { baloesNoCarro: estadoJogo.baloesNoCarro }));
+          falasDoQuadro.push(falaDaMissaoAgora(proxima));
         }
       }
     } else if (evento.tipo === 'esperandoSinal') {
@@ -455,25 +534,33 @@ function processarEventos(eventos) {
         sincronizador?.dispararSemRua();
       }
       const missao = missaoAtualDe(estadoJogo);
-      if (missao?.tipo === 'ponte') falasDoQuadro.push(lembrarBloqueio(falaDaMissao(missao)));
+      // No Passeio livre a ponte também pode estar levantada (a alavanca sobe e desce).
+      if (missao?.tipo === 'ponte' || estadoJogo.nivel === 'livre') {
+        falasDoQuadro.push(lembrarBloqueio(falaDaMissao({ tipo: 'ponte' })));
+      }
     } else if (evento.tipo === 'portaoTrancado') {
       tocar('clique');
       if (evento.motivo === 'seta') sincronizador?.dispararSemRua();
       falasDoQuadro.push(lembrarBloqueio(falaDaMissao({ tipo: 'chave' })));
     } else if (evento.tipo === 'toqueSemEfeito') {
       tocar('clique');
-      sincronizador?.dispararAlavancaSemEfeito();
-    } else if (evento.tipo === 'ponteBaixando' || evento.tipo === 'portaoAbrindo') {
+      if (evento.alvo === 'bloco') sincronizador?.dispararDinoNao();
+      else sincronizador?.dispararAlavancaSemEfeito();
+    } else if (
+      evento.tipo === 'ponteBaixando' || evento.tipo === 'ponteSubindo' || evento.tipo === 'portaoAbrindo'
+    ) {
       tocar('mola');
       atualizouPainel = true;
-    } else if (evento.tipo === 'ponteBaixou' || evento.tipo === 'portaoAbriu') {
+    } else if (evento.tipo === 'ponteBaixou' || evento.tipo === 'ponteSubiu' || evento.tipo === 'portaoAbriu') {
       tocar('clanc');
     } else if (evento.tipo === 'inatividade') {
-      falasDoQuadro.push(falaDaMissao(evento.missao, { baloesNoCarro: estadoJogo.baloesNoCarro }));
+      falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
     } else if (evento.tipo === 'mostrarAjuda') {
-      falasDoQuadro.push(FALAS_FIXAS.ajuda);
-      if (evento.motivo === 'inatividade') {
-        falasDoQuadro.push(falaDaMissao(evento.missao, { baloesNoCarro: estadoJogo.baloesNoCarro }));
+      // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
+      const nosBlocos = evento.missao?.tipo === 'pulos' && estadoJogo.blocos?.ativo;
+      if (!nosBlocos) falasDoQuadro.push(FALAS_FIXAS.ajuda);
+      if (evento.motivo === 'inatividade' || nosBlocos) {
+        falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
       }
     } else if (evento.tipo === 'passeioConcluido') {
       atualizouPainel = true;
@@ -812,7 +899,8 @@ $('cidade').addEventListener('pointerdown', evento => {
 $('cidade').addEventListener('pointermove', evento => {
   if (evento.pointerType !== 'mouse') return;
   const alvo = alvoSobOPonteiro(evento);
-  const ativo = alvo === 'alavanca' && alavancaAtiva(estadoJogo);
+  const ativo = (alvo === 'alavanca' && alavancaAtiva(estadoJogo, mapaAtual))
+    || (Boolean(alvo?.startsWith('bloco-')) && blocosTocaveis(estadoJogo, mapaAtual));
   $('cidade').style.cursor = ativo ? 'pointer' : '';
   sincronizador?.definirDestaque(ativo ? alvo : null);
 });
@@ -824,6 +912,13 @@ $('baixar-ponte').addEventListener('click', () => {
   toqueAlvoPendente = 'alavanca';
   focarPalco();
 });
+
+for (const botao of $('blocos-botoes').querySelectorAll('[data-bloco]')) {
+  botao.addEventListener('click', () => {
+    tocarNoBloco(Number(botao.dataset.bloco));
+    focarPalco();
+  });
+}
 
 $('pausar').addEventListener('click', pausar);
 $('continuar').addEventListener('click', continuar);
@@ -918,6 +1013,12 @@ window.addEventListener('keydown', evento => {
       // Quem joga só com o teclado baixa a ponte sem precisar do mouse.
       evento.preventDefault();
       $('baixar-ponte').click();
+    } else if (/^[1-5]$/.test(evento.key) && !evento.repeat) {
+      // Teclas 1 a 5 = tocar no bloco com aquele número (só quando os blocos respondem).
+      if (blocosTocaveis(estadoJogo, mapaAtual)) {
+        evento.preventDefault();
+        tocarNoBloco(Number(evento.key));
+      }
     } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
       repetirMissaoAtual();
     } else if (tecla === 'p' && !evento.repeat) {

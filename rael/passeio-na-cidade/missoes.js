@@ -18,6 +18,8 @@ export const NUMEROS_POR_EXTENSO = Object.freeze({
 
 export const CASAS_CURTO = Object.freeze([1, 2, 3]);
 export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
+/** Quantos blocos o dino pula em cada passeio (seção 2.5): 1-2-3 no curto, 1 a 5 nos outros. */
+export const BLOCOS_POR_NIVEL = Object.freeze({ curto: 3, medio: 5, longo: 5 });
 
 export const FALAS_FIXAS = Object.freeze({
   convite: 'Vamos passear na cidade! Escolha o passeio.',
@@ -52,13 +54,15 @@ function tirar(lista, sortear) {
 }
 
 /**
- * Monta um passeio para o nível pedido (seção 2.5; os pulos do dino entram na Etapa 6).
- * - curto: balão → casa → garagem, ponte abaixada, portão aberto.
- * - médio: balão → casa → ponte → garagem, ponte levantada.
- * - longo: [balão, casa, balão para a casa] sorteados → chave → ponte → portão → garagem,
- *   ponte levantada e portão trancado. A chave fica por último na cidade porque a fala dela
- *   é “Achou a chave! Agora vamos até o portão.” e o caminho até o portão passa pela ponte.
- * Nunca repete cor de balão nem número de casa no mesmo passeio.
+ * Monta um passeio para o nível pedido (seção 2.5).
+ * - curto: balão → casa → pulos (1-2-3) → garagem, ponte abaixada, portão aberto.
+ * - médio: balão → casa → ponte → pulos (1 a 5) → garagem, ponte levantada.
+ * - longo: [balão, casa, balão para a casa] sorteados → chave → ponte → portão → pulos
+ *   (1 a 5) → garagem, ponte levantada e portão trancado. A chave fica por último na cidade
+ *   porque a fala dela é “Achou a chave! Agora vamos até o portão.” e o caminho até o portão
+ *   passa pela ponte.
+ * Nunca repete cor de balão nem número de casa no mesmo passeio. Distrações (balões de
+ * outra cor): curto 0, médio 1, longo 2. O Passeio livre não tem missões.
  */
 export function montarPasseio(nivel = 'curto', sortear = Math.random) {
   if (nivel === 'livre') {
@@ -101,6 +105,7 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
     ...daCidade,
     ...(ponteBaixa ? [] : [{ tipo: 'ponte' }]),
     ...(portaoAberto ? [] : [{ tipo: 'portao' }]),
+    { tipo: 'pulos', quantidade: BLOCOS_POR_NIVEL[nivel] ?? BLOCOS_POR_NIVEL.medio },
     { tipo: 'garagem' },
   ];
 
@@ -125,8 +130,18 @@ export function balaoJaNoCarro(missao, baloesNoCarro = []) {
   return missao?.tipo === 'balaoParaCasa' && baloesNoCarro.includes(missao.cor);
 }
 
-/** Fala de pedido da missão (Apêndice A). */
-export function falaDaMissao(missao, { baloesNoCarro = [] } = {}) {
+/** Número por extenso com a primeira letra maiúscula, para começar uma frase (“Três!”). */
+function numeroNoComeco(numero) {
+  const extenso = numeroPorExtenso(numero);
+  return extenso.charAt(0).toUpperCase() + extenso.slice(1);
+}
+
+/**
+ * Fala de pedido da missão (Apêndice A). Nos pulos, o bloco pedido é o próximo da
+ * sequência: no começo é o “um” do Apêndice A; repetida no meio (🔊 ou lembrete), pede o
+ * bloco que falta.
+ */
+export function falaDaMissao(missao, { baloesNoCarro = [], proximoBloco = 1 } = {}) {
   if (!missao) return '';
   if (missao.tipo === 'balao') return `Pega o balão ${missao.cor}!`;
   if (missao.tipo === 'casa') return `Vai até a casa número ${numeroPorExtenso(missao.numero)}!`;
@@ -139,8 +154,21 @@ export function falaDaMissao(missao, { baloesNoCarro = [] } = {}) {
   if (missao.tipo === 'chave') return 'O portão do parque está trancado. Vamos achar a chave!';
   // O Apêndice A não tem pedido próprio para o portão: é a segunda frase da fala da chave.
   if (missao.tipo === 'portao') return 'Agora vamos até o portão.';
+  if (missao.tipo === 'pulos') {
+    return `Ajude o dino a pular! Toque no bloco número ${numeroPorExtenso(proximoBloco)}.`;
+  }
   if (missao.tipo === 'garagem') return 'Agora leve o carrinho para a garagem!';
   return '';
+}
+
+/** Pulos — certo: só o número, a cada pouso (“Dois!”). */
+export function falaDoPulo(numero) {
+  return `${numeroNoComeco(numero)}!`;
+}
+
+/** Pulos — errado: “Esse é o quatro. Agora é o três!”. */
+export function falaDePuloErrado(tocado, esperado) {
+  return `Esse é o ${numeroPorExtenso(tocado)}. Agora é o ${numeroPorExtenso(esperado)}!`;
 }
 
 /**
@@ -159,6 +187,11 @@ export function falaDeAcerto(missao, alvo = null) {
   if (missao.tipo === 'ponte') return 'A ponte baixou! Pode passar!';
   if (missao.tipo === 'chave') return 'Achou a chave! Agora vamos até o portão.';
   if (missao.tipo === 'portao') return 'Abriu o portão!';
+  if (missao.tipo === 'pulos') {
+    const quantidade = Math.max(3, missao.quantidade || 3);
+    const contagem = Array.from({ length: quantidade }, (_, i) => numeroPorExtenso(i + 1)).join(', ');
+    return `${contagem.charAt(0).toUpperCase()}${contagem.slice(1)}! O dino adorou!`;
+  }
   if (missao.tipo === 'garagem') return 'Chegou em casa! Que passeio legal!';
   return '';
 }
@@ -186,15 +219,17 @@ export function textoDaMissao(missao) {
   if (missao.tipo === 'ponte') return 'Baixar a ponte';
   if (missao.tipo === 'chave') return 'Achar a chave';
   if (missao.tipo === 'portao') return 'Portão do parque';
+  if (missao.tipo === 'pulos') return `Pulos do dino: ${Array.from({ length: missao.quantidade || 3 }, (_, i) => i + 1).join('-')}`;
   if (missao.tipo === 'garagem') return 'Garagem';
   return 'Passeio na Cidade';
 }
 
 /**
  * Localiza o alvo do mapa correspondente à missão informada. Na missão “balão para a
- * casa”, o alvo é o balão até ele estar no carro, e depois a casa.
+ * casa”, o alvo é o balão até ele estar no carro, e depois a casa. Nos pulos, é o próximo
+ * bloco (a parada de todos os blocos é a rua na entrada do parque).
  */
-export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [] } = {}) {
+export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [], proximoBloco = 1 } = {}) {
   if (!missao || !mapa?.alvos) return null;
   const achar = teste => mapa.alvos.find(teste) || null;
   if (missao.tipo === 'balao') return achar(a => a.tipo === 'balao' && a.cor === missao.cor);
@@ -207,6 +242,10 @@ export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [] } = {}) {
   if (missao.tipo === 'ponte') return achar(a => a.tipo === 'alavanca');
   if (missao.tipo === 'chave') return achar(a => a.tipo === 'chave');
   if (missao.tipo === 'portao') return achar(a => a.tipo === 'portao');
+  if (missao.tipo === 'pulos') {
+    return achar(a => a.tipo === 'bloco' && a.numero === proximoBloco)
+      || achar(a => a.tipo === 'bloco');
+  }
   if (missao.tipo === 'garagem') return achar(a => a.tipo === 'garagem');
   return null;
 }

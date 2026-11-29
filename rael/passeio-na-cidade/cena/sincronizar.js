@@ -1,7 +1,8 @@
 /**
  * sincronizar.js — lê o estado puro do jogo e atualiza as peças 3D, animações
  * (sobrevoo, balão na antena, porta da casa, marcador, trilha verde, garagem,
- * semáforo, ponte, alavanca, portão e chave) e câmera suavemente a cada quadro.
+ * semáforo, ponte, alavanca, portão, chave, dino e blocos do parque) e câmera
+ * suavemente a cada quadro.
  * Não fixa posições de mundo (tudo vem de mapa.js).
  */
 import * as THREE from 'three';
@@ -12,9 +13,13 @@ import {
   puloFofinho,
   suavizar,
 } from '../animacoes.js';
-import { alavancaAtiva, alvoAtualDe, rotaAteAlvo } from '../jogo.js';
+import {
+  alavancaAtiva, alvoAtualDe, blocosTocaveis, rotaAteAlvo, vezDoDino,
+} from '../jogo.js';
 import { limitesDoMapa } from '../mapa.js';
-import { calcularPoseCamera, calcularPoseGeral, posicionarCamera } from './camera.js';
+import {
+  calcularPoseCamera, calcularPoseGeral, calcularPosePulos, posicionarCamera,
+} from './camera.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 
 const RAIO_RODA_MUNDO = 0.3 * 1.2;
@@ -37,6 +42,18 @@ const DURACAO_NAO_ALAVANCA = 0.45;
 // Esfera invisível de toque da alavanca (seção 3.3: raio ≥ 1,2 m) e altura do centro dela.
 const RAIO_TOQUE_ALAVANCA = 1.3;
 const ALTURA_TOQUE_ALAVANCA = 0.9;
+// Blocos do parque: esfera de toque (≥ 1,2 m), afundada de 0,1 m ao pousar e pulo do dino.
+const RAIO_TOQUE_BLOCO = 1.25;
+const AFUNDAR_BLOCO = 0.1;
+const DURACAO_AFUNDAR = 0.6;
+const ALTURA_PULO_DINO = 1.3;
+const ALTURA_FESTA_DINO = 0.8;
+const DURACAO_NAO_DINO = 0.6;
+const INTERVALO_PISCAR = 3;
+const DURACAO_PISCAR = 0.16;
+const DURACAO_TORCIDA = 0.7;
+// A câmera vai para os blocos (e volta) em 1 s.
+const DURACAO_CAMERA_PARQUE = 1;
 
 function aplicarEscalaCorpo(corpo, escalaY) {
   const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaY));
@@ -49,6 +66,14 @@ function suavizarCubico(t) {
 }
 
 const limitar01 = t => Math.max(0, Math.min(1, Number(t) || 0));
+
+/** Menor diferença entre dois ângulos, em (−π, π]. */
+function diferencaAngular(de, para) {
+  let d = (para - de) % (2 * Math.PI);
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d <= -Math.PI) d += 2 * Math.PI;
+  return d;
+}
 
 /** Cria o sincronizador visual do passeio para a cena e câmera informadas. */
 export function criarSincronizador({
@@ -88,6 +113,31 @@ export function criarSincronizador({
   alavanca.userData.braco.traverse(obj => {
     if (obj.isMesh && obj.material.emissive) materiaisBraco.push(obj.material);
   });
+  // Blocos e dino do parque. Cada bloco ganha material próprio para brilhar sozinho.
+  const { blocos: pecasBlocos, dino } = cidade.dinamicos;
+  const dadosBlocos = new Map(mapa.blocos.map(b => [b.numero, b]));
+  const pecaPorBloco = new Map();
+  const baseYBloco = new Map();
+  const materialDoBloco = new Map();
+  for (const peca of pecasBlocos) {
+    const numero = peca.userData.numero;
+    pecaPorBloco.set(numero, peca);
+    baseYBloco.set(numero, peca.position.y);
+    peca.traverse(obj => {
+      if (!obj.isMesh || !obj.material?.emissive) return;
+      obj.material = obj.material.clone();
+      materialDoBloco.set(numero, obj.material);
+    });
+  }
+  const olhosDino = dino.userData.olhos;
+  const alturaOlhosDino = dino.userData.alturaOlhos || 0;
+  const centroBloco = new THREE.Vector3();
+  const afundamentos = new Map();
+  let rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
+  let naoDinoTempo = -1;
+  let torcidaTempo = -1;
+  let fatorParque = 0;
+
   const cadeado = pecaPortao.userData.cadeado;
   const baseCadeadoY = cadeado.position.y;
   const casasPorNumero = new Map(
@@ -145,7 +195,48 @@ export function criarSincronizador({
     }
   }
 
-  function aplicarCamera(poseCarro, dt, { imediato = false } = {}) {
+  /** Pose da câmera do jogo, indo para a câmera dos pulos quando o carro estaciona no parque. */
+  function poseDoJogo(poseCarro, dt, emParque, imediato) {
+    const limites = limitesDoMapa(mapa);
+    const poseCam = calcularPoseCamera({
+      vista: 'jogo',
+      mapa,
+      limites,
+      carro: { x: poseCarro.x, y: mapa.carroInicial.y, z: poseCarro.z },
+      larguraTela,
+      alturaTela,
+      fov: camera.fov,
+    });
+    const alvo = emParque ? 1 : 0;
+    if (imediato) fatorParque = alvo;
+    else if (dt > 0) {
+      const passo = dt / DURACAO_CAMERA_PARQUE;
+      fatorParque = alvo > fatorParque ? Math.min(alvo, fatorParque + passo) : Math.max(alvo, fatorParque - passo);
+    }
+    if (fatorParque <= 0) return poseCam;
+    const pulos = calcularPosePulos({
+      mapa, carro: poseCarro, larguraTela, alturaTela, fov: camera.fov,
+    });
+    const k = suavizarCubico(fatorParque);
+    const lerp = (a, b) => THREE.MathUtils.lerp(a, b, k);
+    const foco = {
+      x: lerp(poseCam.foco.x, pulos.foco.x),
+      y: lerp(poseCam.foco.y, pulos.foco.y),
+      z: lerp(poseCam.foco.z, pulos.foco.z),
+    };
+    const distancia = lerp(poseCam.distancia, pulos.distancia);
+    // As duas câmeras olham na mesma direção: só o foco e a distância mudam (ela não gira).
+    const dx = (poseCam.posicao.x - poseCam.foco.x) / poseCam.distancia;
+    const dy = (poseCam.posicao.y - poseCam.foco.y) / poseCam.distancia;
+    const dz = (poseCam.posicao.z - poseCam.foco.z) / poseCam.distancia;
+    return {
+      foco,
+      posicao: { x: foco.x + dx * distancia, y: foco.y + dy * distancia, z: foco.z + dz * distancia },
+      distancia,
+    };
+  }
+
+  function aplicarCamera(poseCarro, dt, { imediato = false, emParque = false } = {}) {
     if (vista !== 'jogo') {
       posicionarCamera(camera, posicionarSol, {
         vista,
@@ -160,15 +251,7 @@ export function criarSincronizador({
     }
 
     const limites = limitesDoMapa(mapa);
-    const poseCam = calcularPoseCamera({
-      vista: 'jogo',
-      mapa,
-      limites,
-      carro: { x: poseCarro.x, y: mapa.carroInicial.y, z: poseCarro.z },
-      larguraTela,
-      alturaTela,
-      fov: camera.fov,
-    });
+    const poseCam = poseDoJogo(poseCarro, dt, emParque, imediato);
 
     if (sobrevooTempo >= 0) {
       sobrevooTempo += dt;
@@ -425,7 +508,18 @@ export function criarSincronizador({
     const puloSeta = estatico ? 0 : Math.abs(Math.sin(t * (ajuda ? 4.2 : 3))) * (ajuda ? 0.65 : 0.5);
     const escalaAnel = estatico ? 1 : (ajuda ? 1.25 : 1) + (ajuda ? 0.2 : 0.12) * Math.sin(t * 4);
 
-    if (alvo.tipo === 'balao') {
+    if (alvo.tipo === 'bloco' && estado.blocos?.ativo) {
+      // Estacionado no parque: a seta só aparece como ajuda, em cima do bloco certo.
+      const peca = pecaPorBloco.get(alvo.numero);
+      const dados = dadosBlocos.get(alvo.numero);
+      if (!estado.ajudaVisivel || estado.blocos.pulo || !peca || !dados) {
+        marcador.visible = false;
+        return;
+      }
+      marcador.position.set(dados.x, peca.position.y + dados.altura + 0.01, dados.z);
+      // Baixa: alta demais, a perspectiva a afasta do bloco na tela.
+      marcador.userData.seta.position.y = 1.7 + puloSeta;
+    } else if (alvo.tipo === 'balao') {
       marcador.position.set(alvo.x, 0.2, alvo.z);
       marcador.userData.seta.position.y = 3.7 + puloSeta;
     } else if (alvo.tipo === 'alavanca' || alvo.tipo === 'chave') {
@@ -513,6 +607,8 @@ export function criarSincronizador({
   /** Quanto a ponte está baixa (0 = levantada, 1 = na rua), com o quique na descida. */
   function fatorDaPonte(ponte) {
     if (!ponte) return 1;
+    // Passeio livre: subindo de novo, sem quique (o progresso vai de 1 a 0).
+    if (ponte.subindo) return suavizarCubico(limitar01(ponte.progresso));
     if (ponte.descendo) {
       const t = limitar01(ponte.progresso);
       if (reduzirMovimento) return suavizarCubico(t);
@@ -542,7 +638,7 @@ export function criarSincronizador({
     alavanca.userData.braco.rotation.z = 0.7 - 1.4 * tBraco + tremida;
 
     // Brilho leve: com o mouse em cima ou piscando quando a ajuda está ligada.
-    const ativa = alavancaAtiva(estado);
+    const ativa = alavancaAtiva(estado, mapa);
     let brilho = 0;
     if (ativa && destaque === 'alavanca') brilho = 0.55;
     else if (ativa && estado.ajudaVisivel) brilho = reduzirMovimento ? 0.35 : 0.2 + 0.2 * (1 + Math.sin(t * 5));
@@ -635,14 +731,129 @@ export function criarSincronizador({
     pecaChave.rotation.set(0, reduzirMovimento ? 0 : t * 4, 0);
   }
 
+  /** Onde o dino fica de pé no bloco (0 = no chão, ao lado do bloco 1). */
+  function topoDoBloco(numero) {
+    const dados = dadosBlocos.get(numero);
+    const peca = pecaPorBloco.get(numero);
+    if (!numero || !dados || !peca) {
+      return { x: mapa.dinoInicial.x, y: mapa.dinoInicial.y, z: mapa.dinoInicial.z };
+    }
+    return { x: dados.x, y: peca.position.y + dados.altura, z: dados.z };
+  }
+
+  function atualizarBlocosEDino(estado, dt, t, imediato) {
+    const blocos = estado.blocos || {};
+    const tocaveis = blocosTocaveis(estado, mapa);
+
+    for (const [numero, peca] of pecaPorBloco) {
+      let afundou = 0;
+      const anim = afundamentos.get(numero);
+      if (anim) {
+        anim.tempo += dt;
+        const k = anim.tempo / DURACAO_AFUNDAR;
+        if (k >= 1) afundamentos.delete(numero);
+        else afundou = -AFUNDAR_BLOCO * Math.exp(-5 * k) * Math.cos(k * Math.PI * 3) * (reduzirMovimento ? 0.5 : 1);
+      }
+      peca.position.y = baseYBloco.get(numero) + afundou;
+
+      // Brilho: mouse em cima (quando tocável) ou o bloco certo piscando com a ajuda ligada.
+      let brilho = 0;
+      if (tocaveis && destaque === `bloco-${numero}`) brilho = 0.45;
+      else if (blocos.ativo && estado.ajudaVisivel && !blocos.pulo && numero === blocos.proximo) {
+        brilho = reduzirMovimento ? 0.4 : 0.2 + 0.2 * (1 + Math.sin(t * 5));
+      }
+      const mat = materialDoBloco.get(numero);
+      if (mat && mat.emissiveIntensity !== brilho) {
+        mat.emissive.copy(mat.color);
+        mat.emissiveIntensity = brilho;
+      }
+    }
+
+    const pulo = blocos.pulo;
+    let pos;
+    let escalaY = 1;
+    let rotacaoAlvo = mapa.dinoInicial.rotacaoY || 0;
+    if (pulo) {
+      const tp = limitar01(pulo.tempo / pulo.duracao);
+      const de = topoDoBloco(pulo.de);
+      const para = topoDoBloco(pulo.para);
+      if (pulo.festa) {
+        // Pulo duplo de festa no último bloco, olhando para a câmera.
+        const p = puloFofinho((tp * 2) % 1, ALTURA_FESTA_DINO * (reduzirMovimento ? 0.3 : 1));
+        pos = { x: para.x, y: para.y + p.altura, z: para.z };
+        escalaY = p.escalaY;
+      } else {
+        const p = puloFofinho(tp, ALTURA_PULO_DINO * (reduzirMovimento ? 0.3 : 1));
+        const k = limitar01((tp - 0.15) / 0.6);
+        pos = {
+          x: THREE.MathUtils.lerp(de.x, para.x, k),
+          y: THREE.MathUtils.lerp(de.y, para.y, k) + p.altura,
+          z: THREE.MathUtils.lerp(de.z, para.z, k),
+        };
+        escalaY = p.escalaY;
+        // Só durante o pulo ele olha para o bloco de destino; parado, olha para a câmera.
+        if (pulo.de !== pulo.para && tp < 0.8) rotacaoAlvo = Math.atan2(de.x - para.x, de.z - para.z);
+      }
+    } else {
+      pos = topoDoBloco(blocos.emCima || 0);
+      escalaY = (reduzirMovimento || imediato) ? 1 : 1 + Math.sin(t * 3) * 0.015;
+    }
+
+    rotacaoDino = (imediato || dt <= 0)
+      ? rotacaoAlvo
+      : rotacaoDino + diferencaAngular(rotacaoDino, rotacaoAlvo) * (1 - Math.exp(-14 * dt));
+    let nao = 0;
+    if (naoDinoTempo >= 0) {
+      naoDinoTempo += dt;
+      if (naoDinoTempo >= DURACAO_NAO_DINO) naoDinoTempo = -1;
+      else if (!reduzirMovimento) {
+        const k = naoDinoTempo / DURACAO_NAO_DINO;
+        nao = Math.sin(k * Math.PI * 6) * (1 - k) * 0.45;
+      }
+    }
+
+    dino.position.set(pos.x, pos.y, pos.z);
+    dino.rotation.y = rotacaoDino + nao;
+    aplicarEscalaCorpo(dino.userData.corpo, escalaY);
+
+    // Pisca a cada 3 s (fecha e abre os olhos sem tirá-los do lugar).
+    const fase = ((t % INTERVALO_PISCAR) + INTERVALO_PISCAR) % INTERVALO_PISCAR;
+    const olho = (!reduzirMovimento && fase < DURACAO_PISCAR)
+      ? 1 - 0.9 * Math.sin((fase / DURACAO_PISCAR) * Math.PI)
+      : 1;
+    if (olhosDino) {
+      olhosDino.scale.y = olho;
+      olhosDino.position.y = alturaOlhosDino * (1 - olho);
+    }
+  }
+
   /** Qual alvo tocável está sob o ponto da tela (coordenadas de −1 a 1), ou null. */
   function alvoNoPonto(ndcX, ndcY) {
     pontoTela.set(ndcX, ndcY);
     raycaster.setFromCamera(pontoTela, camera);
+    const { ray } = raycaster;
+    // Esferas invisíveis maiores que as peças; vale a que o raio passa mais perto do centro.
+    let melhor = null;
+    let melhorDistancia = Infinity;
     alavanca.getWorldPosition(centroAlavanca);
     centroAlavanca.y += ALTURA_TOQUE_ALAVANCA;
     esferaToque.set(centroAlavanca, RAIO_TOQUE_ALAVANCA);
-    return raycaster.ray.intersectsSphere(esferaToque) ? 'alavanca' : null;
+    if (ray.intersectsSphere(esferaToque)) {
+      melhor = 'alavanca';
+      melhorDistancia = ray.distanceSqToPoint(centroAlavanca) / (RAIO_TOQUE_ALAVANCA ** 2);
+    }
+    for (const [numero, peca] of pecaPorBloco) {
+      const dados = dadosBlocos.get(numero);
+      centroBloco.set(dados.x, peca.position.y + dados.altura / 2, dados.z);
+      esferaToque.set(centroBloco, RAIO_TOQUE_BLOCO);
+      if (!ray.intersectsSphere(esferaToque)) continue;
+      const distancia = ray.distanceSqToPoint(centroBloco) / (RAIO_TOQUE_BLOCO ** 2);
+      if (distancia < melhorDistancia) {
+        melhor = `bloco-${numero}`;
+        melhorDistancia = distancia;
+      }
+    }
+    return melhor;
   }
 
   function definirDestaque(id) {
@@ -733,6 +944,17 @@ export function criarSincronizador({
     garagemTempo = 0;
   }
 
+  /** O dino pousou: o bloco afunda e volta, e o carrinho “torce”. */
+  function dispararPousoNoBloco(numero) {
+    if (pecaPorBloco.has(numero)) afundamentos.set(numero, { tempo: 0 });
+    torcidaTempo = 0;
+  }
+
+  /** Toque fora de ordem: o dino balança a cabeça. */
+  function dispararDinoNao() {
+    naoDinoTempo = 0;
+  }
+
   function atualizar(estado, dt, { larguraTela: l, alturaTela: a, tempoFixo = null, imediato = false } = {}) {
     if (l) larguraTela = l;
     if (a) alturaTela = a;
@@ -771,9 +993,18 @@ export function criarSincronizador({
     inclinacaoAtual = (imediato || dt <= 0)
       ? alvoInc
       : suavizar(inclinacaoAtual, alvoInc, dt, SUAVIZACAO_INCLINACAO);
+    let torcida = 0;
+    if (torcidaTempo >= 0) {
+      torcidaTempo += dt;
+      if (torcidaTempo >= DURACAO_TORCIDA) torcidaTempo = -1;
+      else if (!reduzirMovimento) {
+        const k = torcidaTempo / DURACAO_TORCIDA;
+        torcida = Math.sin(k * Math.PI * 4) * Math.exp(-3 * k) * 0.07;
+      }
+    }
     carro.userData.corpo.rotation.z = Math.max(
       -INCLINACAO_MAXIMA,
-      Math.min(INCLINACAO_MAXIMA, inclinacaoAtual),
+      Math.min(INCLINACAO_MAXIMA, inclinacaoAtual + torcida),
     );
 
     const alturaMax = reduzirMovimento ? ALTURA_PULO_BUZINA * 0.3 : ALTURA_PULO_BUZINA;
@@ -810,9 +1041,13 @@ export function criarSincronizador({
     atualizarChave(estado, dt, tBrinquedos, carro);
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarCasas(dt);
+    atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
-    aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, { imediato });
+    aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, {
+      imediato,
+      emParque: vezDoDino(estado),
+    });
   }
 
   function reiniciar(estado, l, a) {
@@ -830,6 +1065,11 @@ export function criarSincronizador({
     naoAlavancaTempo = -1;
     destaque = null;
     corAcesa = null;
+    afundamentos.clear();
+    naoDinoTempo = -1;
+    torcidaTempo = -1;
+    fatorParque = 0;
+    rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
     animacoesCasa.clear();
     animacoesErro.clear();
     trilha.visible = false;
@@ -855,7 +1095,7 @@ export function criarSincronizador({
     if (l) larguraTela = l;
     if (a) alturaTela = a;
     const pose = poseDoCarro(estado, mapa);
-    aplicarCamera(pose, 0, { imediato: vista !== 'jogo' });
+    aplicarCamera(pose, 0, { imediato: vista !== 'jogo', emParque: vezDoDino(estado) });
   }
 
   return {
@@ -872,6 +1112,8 @@ export function criarSincronizador({
     dispararAlvoErrado,
     dispararEntradaGaragem,
     dispararAlavancaSemEfeito,
+    dispararPousoNoBloco,
+    dispararDinoNao,
     alvoNoPonto,
     definirDestaque,
   };

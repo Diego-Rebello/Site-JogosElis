@@ -829,7 +829,8 @@ export function criarDino() {
   const olhos = juntarPorMaterial(olhosBrutos);
   corpo.add(olhos);
   g.add(corpo);
-  g.userData = { corpo, olhos };
+  // alturaOlhos: centro dos olhos, para piscar (escala em y) sem tirar os olhos do lugar.
+  g.userData = { corpo, olhos, alturaOlhos: 1.57 };
   return g;
 }
 

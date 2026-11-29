@@ -486,7 +486,8 @@ Lidas com `import.meta.env.DEV ? new URLSearchParams(location.search) : null`; a
 | `?vista=jogo\|geral\|perto\|ponte\|parque` | Câmera das capturas da seção 0.2 |
 | `?parado&tempo=s` | Congela num instante e marca `document.documentElement.dataset.pronto = '1'` depois do primeiro quadro (para o `capturar.mjs`) |
 | `?nivel=curto\|medio\|longo\|livre` | Pula o convite |
-| `?missao=balao\|casa\|ponte\|chave\|pulos\|garagem` | Começa direto naquela missão, com o carro perto |
+| `?missao=balao\|casa\|ponte\|chave\|pulos\|garagem` | Começa direto naquela missão, com o carro perto (nos pulos, já estacionado no parque) |
+| `?dino=n.f` | Dino no meio do pulo do bloco n para o n+1 (fração f); `?dino=3.5` = captura `parque` |
 | `?ponte=0..1&portao=0..1&sinal=cor` | Igual à referência |
 | `?qualidade=alta\|economica` | Força a qualidade |
 | `?medir` | Mostra no canto: quadros por segundo, chamadas, triângulos |
@@ -850,7 +851,41 @@ os blocos, e fica parado durante os pulos (só balança de leve, “torcendo”,
 
 **Aceite:**
 - [ ] **Portão:** `etapa-6-parque.png` aprovada; números dos blocos legíveis e na orientação certa.
-- [ ] O pulo tem agachar, voo, esticar e pouso com balanço, visíveis a olho nu.
+  (Capturas em `/tmp/passeio-capturas/`: `etapa-6-parque.png` com
+  `?parado&vista=parque&portao=1&ponte=1&missao=pulos&nivel=medio&dino=3.5`, lado a lado com
+  `parque.png`, e `etapa-6-jogo-computador-1366/1920.png` e `etapa-6-jogo-retrato.png` com a
+  câmera do jogo na vez do dino; falta o “ok” do Diego.)
+- [ ] O pulo tem agachar, voo, esticar e pouso com balanço, visíveis a olho nu. (É o
+  `puloFofinho` da referência, com 0,9 s; no Chrome sem janela os quadros são lentos demais
+  para julgar: conferir jogando.)
+
+Revisão (2026-11-28, Etapa 6 feita pelo Claude, ainda antes da validação nº 1):
+- **Decidido aqui (rever se quiser):**
+  - O dino começa **no chão**, ao lado do bloco 1 (`dinoInicial` mudou de cima do bloco 1 para
+    x = 14,4, z = 21,8). Assim “Toque no bloco número um” já é um pulo de verdade.
+  - O carro **estaciona no nó do parque** (mesmo segurando ▲) quando a missão é a dos pulos; as
+    setas somem e os números 1 a N aparecem no lugar delas. Elas voltam quando a missão acaba.
+    Tocar num bloco antes de chegar ao parque só faz o dino balançar a cabeça (sem tentativa).
+  - **Câmera dos pulos** (`calcularPosePulos`, em `camera.js`): a mesma direção da câmera do
+    jogo, só mais perto, enquadrando os blocos, o dino e, na tela larga, o carrinho. Não usei a
+    vista `parque` da referência porque ela olha de outro ângulo (a câmera “giraria”) e, em
+    16:9, cortava o dino no chão. A vista `parque` continua no DEV para comparar com a captura.
+  - Toque durante um pulo (dino no ar) não vale nada, nem conta tentativa. Tocar no bloco em que
+    o dino já está conta como fora de ordem.
+  - A fala do pedido repetida no meio (🔊 e lembrete de 12 s) pede o bloco que falta:
+    “Ajude o dino a pular! Toque no bloco número três.” O “Pulos — certo” usa o número por
+    extenso com maiúscula (“Três!”).
+  - Nos blocos a ajuda não fala “Siga as setinhas verdes!” (não há trilha): repete o pedido, o
+    bloco certo brilha, a seta verde baixa sobre ele e o número dele pulsa na tela.
+  - Ao estacionar no parque a ajuda da viagem (trilha) é zerada: a dos blocos começa do zero.
+  - Na chegada, a voz repete o pedido dos pulos (ele já foi dito ao cumprir a missão anterior,
+    com o carro ainda longe).
+- **Fora da lista de arquivos:** `mapa.js` (`dinoInicial`), `cena/camera.js`
+  (`calcularPosePulos`), `index.html` e `passeio-na-cidade.css` (botões dos números).
+- **DEV novo:** `?missao=pulos` (carro já estacionado no parque) e `?dino=3.5` (dino no meio
+  do pulo do bloco 3 para o 4, como a captura `parque.png`).
+- **Visto nas capturas, sem mexer (é da referência):** no parque não há asfalto depois do
+  portão; o carro anda na grama até a garagem.
 
 #### Etapa 7 — Passeios por nível e ajuda completa
 
@@ -863,8 +898,33 @@ os blocos, e fica parado durante os pulos (só balança de leve, “torcendo”,
    robô conclui sempre; Passeio livre nunca chama `registrarRodada`.
 
 **Aceite:**
-- [ ] Os três passeios jogados do início ao fim em paisagem e retrato.
+- [ ] Os três passeios jogados do início ao fim em paisagem e retrato. (O robô conclui os três
+  níveis em 1.000 sementes cada, sem nenhuma parada errada; no Chrome conferi os pulos e o
+  Passeio livre. Falta jogar com o som ligado.)
 - [ ] Duração medida (anotar): curto, médio e longo dentro de 2 a 5 min jogando com calma.
+  (Só dá para medir jogando; o Chrome sem janela é lento demais.)
+
+Revisão (2026-11-28, Etapa 7 feita pelo Claude):
+- `montarPasseio` completo: pulos (3 no curto, 5 nos outros) antes da garagem em todos os
+  níveis; distrações 0/1/2 e velocidades 4/4,5/5 m/s já vinham das Etapas 4 e 5.
+- **Passeio livre (decidido aqui, rever se quiser):**
+  - Começa com a ponte **baixa** e o portão aberto. A alavanca funciona sempre: levanta a
+    ponte (sem quique) e baixa de novo (com quique). Nunca levanta com o carro em cima da
+    ponte. Com a ponte levantada, a voz lembra da alavanca (no máximo a cada 5 s).
+  - A entrada do parque vira **parada** no livre: um toque em ▲ para o carro ao lado dos
+    blocos (segurando, passa direto). Parado ali, a câmera vai para os blocos e o dino pula
+    para **qualquer** bloco tocado (sem ordem, sem tentativa), falando o número. As setas
+    continuam na tela; em telas com menos de 1.000 px de largura, os números sobem para cima
+    delas.
+  - Nada de missão, ajuda, inatividade, `passeioConcluido` ou `registrarRodada`, nem na
+    garagem (teste).
+- **Desempenho:** `caminhoMaisCurto` agora guarda as respostas por mapa (o mapa não muda). A
+  trilha de ajuda e a parada no alvo perguntavam o mesmo caminho a cada quadro.
+- **Teste dos 1.000 sorteios:** cada passeio diferente roda o robô uma vez (o resultado só
+  depende das missões e dos balões sorteados), com passo de 0,1 s: curto e médio repetem
+  muito, o longo tem mais de 500 passeios diferentes.
+- **Fora da lista de arquivos:** `mapa.js` (memória do `caminhoMaisCurto`), `cena/sincronizar.js`
+  (ponte subindo), `passeio-na-cidade.css`.
 
 ### Fase C — Álbum, acabamento e publicação (Etapas 8 e 9)
 

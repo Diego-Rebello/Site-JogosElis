@@ -304,7 +304,9 @@ const BASE_COMUM = {
     { numero: 4, x: 4.8, z: 23.8, altura: 0.95, cor: 0x2fbf5a },
     { numero: 5, x: 7.4, z: 25.6, altura: 0.7, cor: 0x2f6fe8 },
   ],
-  dinoInicial: { x: 12, y: 0.9, z: 22.5, rotacaoY: 0 },
+  // No chão, ao lado do bloco 1 (lado de fora da fila), virado para a câmera: o primeiro
+  // toque (“bloco número um”) já é um pulo de verdade, do chão para o bloco.
+  dinoInicial: { x: 14.4, y: 0.2, z: 21.8, rotacaoY: 0 },
   garagem: {
     x: 0,
     y: 0.2,
@@ -881,11 +883,29 @@ export function proximoNoDeDecisao(id, seta, mapa = MAPA) {
  * Busca em largura pelo menor número de trechos entre dois nós do grafo.
  * Devolve a lista ordenada de ids [de, ..., para] ou null se bloqueado/inalcançável.
  */
+const CAMINHOS_POR_MAPA = new WeakMap();
+
 export function caminhoMaisCurto(
   de,
   para,
   { mapa = MAPA, bloquearPonte = false, bloquearPortao = false } = {},
 ) {
+  // O mapa não muda depois de criado: cada pergunta é respondida uma vez só (a trilha de
+  // ajuda e a parada no alvo perguntam a cada quadro). A lista devolvida é congelada.
+  let guardados = CAMINHOS_POR_MAPA.get(mapa);
+  if (!guardados) {
+    guardados = new Map();
+    CAMINHOS_POR_MAPA.set(mapa, guardados);
+  }
+  const chave = `${de}|${para}|${bloquearPonte ? 1 : 0}|${bloquearPortao ? 1 : 0}`;
+  if (!guardados.has(chave)) {
+    const caminho = buscarCaminho(de, para, mapa, bloquearPonte, bloquearPortao);
+    guardados.set(chave, caminho ? Object.freeze(caminho) : null);
+  }
+  return guardados.get(chave);
+}
+
+function buscarCaminho(de, para, mapa, bloquearPonte, bloquearPortao) {
   if (!obterNo(de, mapa) || !obterNo(para, mapa)) return null;
   if (de === para) return [de];
 
