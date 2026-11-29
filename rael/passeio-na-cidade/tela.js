@@ -8,7 +8,9 @@ import { lancarConfete } from '../../shared/confete.js';
 import {
   conquistasDaAtividade, nivelDaEtapa, obterConfiguracoes, registrarRodada,
 } from '../../shared/descobertas.js';
-import { cartaoDaConquista, ligarFalaDasConquistas } from '../../shared/conquistas-tela.js';
+import {
+  anunciarConquistas, cartaoDaConquista, ligarFalaDasConquistas,
+} from '../../shared/conquistas-tela.js';
 import {
   definirPreferencia, diagnostico as diagnosticoDaFala, falarSequencia,
   modoAcompanhado, parar as pararFala, preparar,
@@ -439,8 +441,33 @@ function mostrarFim() {
     figurinha.alt = `Figurinha nova: ${figura(id)?.nome || id}`;
   }
 
+  // Conquistas novas: cartão logo abaixo do texto e a voz conta (tocar no cartão repete).
+  const geracao = geracaoDoPasseio;
+  const pagina = geracaoDaPagina;
+  const dizer = itens => {
+    if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina || faseDaTela !== 'fim') return;
+    falarSequencia(itens);
+  };
+  const falasDasConquistas = anunciarConquistas(premioDoPasseio?.conquistasNovas || [], {
+    depoisDe: $('texto-fim'),
+    dizer,
+  });
+
   mostrarTela('fim');
   $('de-novo').focus({ preventScroll: true });
+  if (falasDasConquistas.length) dizer(falasDasConquistas);
+}
+
+/** O que o passeio deixa para as conquistas (seção 2.8): somas e conjuntos, nada de tempo. */
+function feitosDoPasseio(estado) {
+  const feitos = estado.feitos || {};
+  return {
+    baloes: Number(feitos.baloes) || 0,
+    casas: Array.isArray(feitos.casas) ? [...feitos.casas] : [],
+    ponte: Boolean(feitos.ponte),
+    portao: Boolean(feitos.portao),
+    pulos: Boolean(feitos.pulos),
+  };
 }
 
 function iniciarChegadaNaGaragem(missao) {
@@ -455,8 +482,9 @@ function iniciarChegadaNaGaragem(missao) {
   tocar('vitoria');
   lancarConfete();
 
+  // Só ao chegar na garagem, e nunca no Passeio livre.
   premioDoPasseio = estadoJogo.nivel !== 'livre'
-    ? registrarRodada('passeio-na-cidade')
+    ? registrarRodada('passeio-na-cidade', { feitos: feitosDoPasseio(estadoJogo) })
     : null;
 
   const geracao = geracaoDoPasseio;

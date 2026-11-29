@@ -15,3 +15,15 @@ shared/catalogo-figuras.js fique legível.
 
 Nenhum desenho foi alterado. Quem redistribuir estes arquivos precisa manter
 esta atribuição e a mesma licença.
+
+Subpasta cidade/ (Passeio na Cidade)
+------------------------------------
+
+Também do OpenMoji, mesma licença (CC BY-SA 4.0), versão colorida (color/svg)
+do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
+(https://github.com/hfg-gmuend/openmoji), apenas renomeado:
+
+  1F388.svg  →  cidade/balao.svg
+
+Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
+entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.

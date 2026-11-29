@@ -944,8 +944,26 @@ Revisão (2026-11-28, Etapa 7 feita pelo Claude):
    “Explorador de brincadeiras” com meta 12.
 
 **Aceite:**
-- [ ] Conquistas aparecem no álbum da casa do Rael e na tela de fim, com fala.
-- [ ] Testes antigos de conquistas continuam passando (ajustar só a meta do “Explorador”).
+- [x] Conquistas aparecem no álbum da casa do Rael e na tela de fim, com fala. (Conferido no
+  Chrome: “Primeiro passeio” na tela de fim e a página “Cidade” no álbum, com o progresso em
+  bolinhas. A fala usa o mesmo `anunciarConquistas` dos outros jogos; falta ouvir com som.)
+- [x] Testes antigos de conquistas continuam passando (ajustar só a meta do “Explorador”).
+  (Nenhum teste antigo precisou mudar: eles leem a meta de `ATIVIDADES_DESCOBERTAS.length`.)
+
+Revisão (2026-11-28, Etapa 8 feita pelo Claude):
+- **Decidido aqui (rever se quiser):** as cinco conquistas próprias ficam numa **página nova
+  “Cidade”** do álbum, entre “Labirinto” e “Brincadeiras”, com o balão como figura (o
+  labirinto tem página própria pelo mesmo motivo). “Primeiro passeio” e “Motorista da cidade”
+  ficam em “Brincadeiras”, como as de todos os jogos.
+- “Abre-ponte” e “Chave do parque” contam passeios **terminados na garagem** em que a ponte
+  baixou ou o portão abriu (a rodada só é registrada na garagem). No passeio curto a ponte já
+  começa baixa e não conta.
+- “Explorador de brincadeiras” passou de 11 para 12 atividades. Quem já tinha a conquista
+  continua com ela.
+- Balão: OpenMoji 1F388, commit `aeb8bb3a` (o mesmo das figuras da corrida), sem alteração;
+  atribuição em `public/figuras/LICENCA.txt`.
+- **Fora da lista de arquivos:** nenhum. `rael/index.html` monta as páginas do álbum a partir
+  de `PAGINAS`, então a página nova aparece sozinha.
 
 #### Etapa 9 — Desempenho, acessibilidade e verificação final ⟶ portão de captura
 

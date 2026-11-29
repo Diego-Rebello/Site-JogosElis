@@ -179,8 +179,8 @@ export function proximaFigurinha(armazenamento = armazenamentoPadrao()) {
  * Guarda uma rodada concluída e entrega a figurinha. Sem acertos, sem erros e
  * sem estrelas: terminar já basta.
  *
- * `feitos` é opcional e diz o que aconteceu na rodada (hoje só o labirinto
- * manda). A resposta traz `conquistasNovas`: as que esta rodada acabou de
+ * `feitos` é opcional e diz o que aconteceu na rodada (o labirinto e o Passeio na Cidade
+ * mandam). A resposta traz `conquistasNovas`: as que esta rodada acabou de
  * alcançar, prontas para a tela de fim celebrar.
  */
 export function registrarRodada(atividade, { figurinha, feitos } = {}, armazenamento = armazenamentoPadrao()) {

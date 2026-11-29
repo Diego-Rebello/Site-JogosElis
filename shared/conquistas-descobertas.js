@@ -15,6 +15,7 @@
  */
 
 export const LABIRINTO = 'meu-primeiro-labirinto';
+export const PASSEIO = 'passeio-na-cidade';
 
 /** Quantas figurinhas comuns o álbum tem (FIGURINHAS em descobertas.js). */
 export const TOTAL_FIGURINHAS = 18;
@@ -35,10 +36,12 @@ export const ATIVIDADES_DESCOBERTAS = [
   { id: 'corrida-do-rael', nome: 'Corrida do Rael', figura: 'carro', estreia: 'Primeira corrida', fa: 'Piloto experiente' },
   { id: 'grande-premio', nome: 'Grande Prêmio do Rael', figura: 'corrida/carro-de-corrida', estreia: 'Primeira bandeirada', fa: 'Campeão das pistas' },
   { id: 'corrida-3d', nome: 'Corrida 3D', figura: 'corrida/carro-de-corrida', estreia: 'Primeira corrida 3D', fa: 'Piloto 3D' },
+  { id: PASSEIO, nome: 'Passeio na Cidade', figura: 'carro', estreia: 'Primeiro passeio', fa: 'Motorista da cidade' },
 ];
 
 export const PAGINAS = [
   { id: 'labirinto', nome: 'Labirinto', figura: '/figuras/carro.svg' },
+  { id: 'cidade', nome: 'Cidade', figura: '/figuras/cidade/balao.svg' },
   { id: 'brincadeiras', nome: 'Brincadeiras', figura: '/figuras/dinossauro.svg' },
   { id: 'geral', nome: 'Geral', figura: '/figuras/sol.svg' },
 ];
@@ -128,6 +131,42 @@ const CONQUISTAS_DO_LABIRINTO = [
   },
 ].map(conquista => ({ ...conquista, pagina: 'labirinto', atividade: LABIRINTO }));
 
+const passeio = contexto => contexto.marcas?.[PASSEIO] || {};
+
+/** Conquistas do Passeio na Cidade (P17): somas e conjuntos, nada de tempo ou acerto. */
+const CONQUISTAS_DA_CIDADE = [
+  {
+    id: 'cidade-baloes', figura: 'cidade/balao.svg', nome: 'Pegador de balões', meta: 10,
+    comoGanhar: 'Pegue dez balões nos passeios pela cidade.',
+    parabens: 'Você já pegou dez balões!',
+    medir: contexto => numero(passeio(contexto).baloes),
+  },
+  {
+    id: 'cidade-carteiro', figura: 'casa.svg', nome: 'Carteiro da cidade', meta: 5,
+    comoGanhar: 'Visite as cinco casas numeradas da cidade.',
+    parabens: 'Você já visitou as cinco casas da cidade!',
+    medir: contexto => (Array.isArray(passeio(contexto).casas) ? new Set(passeio(contexto).casas).size : 0),
+  },
+  {
+    id: 'cidade-ponte', figura: 'labirinto/ponte.svg', nome: 'Abre-ponte', meta: 1,
+    comoGanhar: 'Baixe a ponte com a alavanca e leve o carrinho até a garagem.',
+    parabens: 'Você baixou a ponte da cidade!',
+    medir: contexto => numero(passeio(contexto).ponte),
+  },
+  {
+    id: 'cidade-chave', figura: 'chave.svg', nome: 'Chave do parque', meta: 1,
+    comoGanhar: 'Ache a chave, abra o portão do parque e leve o carrinho até a garagem.',
+    parabens: 'Você abriu o portão do parque com a chave!',
+    medir: contexto => numero(passeio(contexto).portao),
+  },
+  {
+    id: 'cidade-dino', figura: 'dinossauro.svg', nome: 'Amigo do dino', meta: 5,
+    comoGanhar: 'Ajude o dino a pular nos blocos em cinco passeios.',
+    parabens: 'O dino já pulou com você em cinco passeios!',
+    medir: contexto => numero(passeio(contexto).pulos),
+  },
+].map(conquista => ({ ...conquista, pagina: 'cidade', atividade: PASSEIO }));
+
 const CONQUISTAS_DAS_BRINCADEIRAS = ATIVIDADES_DESCOBERTAS.flatMap(atividade => [
   atividade.estreia && {
     id: `${atividade.id}-estreia`, figura: `${atividade.figura}.svg`, nome: atividade.estreia, meta: 1,
@@ -176,7 +215,9 @@ function diasDiferentes(contexto) {
 }
 
 /** O catálogo inteiro, na ordem em que aparece no álbum. */
-export const CONQUISTAS = [...CONQUISTAS_DO_LABIRINTO, ...CONQUISTAS_DAS_BRINCADEIRAS, ...CONQUISTAS_GERAIS]
+export const CONQUISTAS = [
+  ...CONQUISTAS_DO_LABIRINTO, ...CONQUISTAS_DA_CIDADE, ...CONQUISTAS_DAS_BRINCADEIRAS, ...CONQUISTAS_GERAIS,
+]
   .map(conquista => Object.freeze({ ...conquista, figura: `/figuras/${conquista.figura}` }));
 
 /** Data local no formato AAAA-MM-DD: "dia diferente" é o dia do aparelho, não o de Greenwich. */
@@ -211,10 +252,28 @@ function acumularLabirinto(anterior = {}, feitos = {}) {
   return marcas;
 }
 
+const CASAS_DA_CIDADE = [1, 2, 3, 4, 5];
+
+/**
+ * Passeio na Cidade: balões somados, números de casa já visitados (conjunto) e em quantos
+ * passeios a ponte baixou, o portão abriu com a chave e o dino pulou.
+ */
+function acumularPasseio(anterior = {}, feitos = {}) {
+  const casas = lista => (Array.isArray(lista) ? lista.filter(n => CASAS_DA_CIDADE.includes(n)) : []);
+  return {
+    baloes: numero(anterior.baloes) + numero(feitos.baloes),
+    casas: [...new Set([...casas(anterior.casas), ...casas(feitos.casas)])].sort((a, b) => a - b),
+    ponte: numero(anterior.ponte) + (feitos.ponte ? 1 : 0),
+    portao: numero(anterior.portao) + (feitos.portao ? 1 : 0),
+    pulos: numero(anterior.pulos) + (feitos.pulos ? 1 : 0),
+  };
+}
+
 /**
  * Soma os feitos de uma rodada às marcas e devolve marcas novas (não altera
  * as que vieram). Toda rodada marca o dia; o labirinto guarda também mapas,
- * estrelas, obstáculos e mapas sem dica.
+ * estrelas, obstáculos e mapas sem dica; o Passeio na Cidade, balões, casas,
+ * ponte, portão e pulos do dino.
  */
 export function acumularFeitos(atividade, marcasRecebidas, feitos = {}, agora = new Date()) {
   const marcas = { ...limparMarcas(marcasRecebidas) };
@@ -222,6 +281,10 @@ export function acumularFeitos(atividade, marcasRecebidas, feitos = {}, agora = 
   const dias = [...new Set([...diasAntes, diaLocal(agora)])].slice(-MAXIMO_DE_DIAS);
   marcas.geral = { ...(marcas.geral || {}), dias };
   if (atividade === LABIRINTO) marcas[LABIRINTO] = acumularLabirinto(marcas[LABIRINTO], feitos || {});
+  if (atividade === PASSEIO) {
+    const anterior = marcas[PASSEIO] && typeof marcas[PASSEIO] === 'object' ? marcas[PASSEIO] : {};
+    marcas[PASSEIO] = acumularPasseio(anterior, feitos || {});
+  }
   return marcas;
 }
 
