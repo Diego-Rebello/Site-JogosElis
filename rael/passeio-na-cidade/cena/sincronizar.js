@@ -21,6 +21,7 @@ import {
   calcularPoseCamera, calcularPoseGeral, calcularPosePulos, posicionarCamera,
 } from './camera.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
+import { definirVisibilidadeSilhueta } from './silhueta.js';
 
 const RAIO_RODA_MUNDO = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -977,6 +978,7 @@ export function criarSincronizador({
       ...pose,
       distanciaTotal: estado.carro.distanciaTotal || 0,
     });
+    definirVisibilidadeSilhueta(carro, !entrandoGaragem);
 
     if (!entrandoGaragem) {
       carro.position.x = pose.x;

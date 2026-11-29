@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { MAPA, limitesDoMapa } from '../mapa.js';
 import { COR, material } from './materiais.js';
+import { aplicarSilhueta } from './silhueta.js';
 import {
   acenderSemaforo,
   caixa,
@@ -345,6 +346,7 @@ export function montarCidade(mapa = MAPA) {
   carro.scale.setScalar(1.2);
   carro.position.set(mapa.carroInicial.x, mapa.carroInicial.y, mapa.carroInicial.z);
   carro.rotation.y = mapa.carroInicial.rotacaoY;
+  aplicarSilhueta(carro);
   grupoDinamicos.add(carro);
 
   const semaforo = criarSemaforo();
