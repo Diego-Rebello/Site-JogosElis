@@ -29,7 +29,7 @@ import {
 import { DEFINICAO_GRANDE, MAPA, criarMapa } from './mapa.js';
 import {
   FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
-  textoDaMissao,
+  textoDaMissao, tipoDaMissao,
 } from './missoes.js';
 
 montarCabecalho('Passeio na Cidade');
@@ -45,7 +45,7 @@ const medir = opcoesDev?.has('medir') ?? false;
 const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
 const missaoParam = opcoesDev?.get('missao');
-const missaoDev = ['balao', 'casa', 'balaoParaCasa', 'chave', 'ponte', 'portao', 'pulos', 'garagem'].includes(missaoParam)
+const missaoDev = ['balao', 'casa', 'levar', 'balaoParaCasa', 'chave', 'ponte', 'portao', 'pulos', 'garagem'].includes(missaoParam)
   ? missaoParam
   : null;
 const vistaParam = opcoesDev?.get('vista');
@@ -140,7 +140,7 @@ let ultimoLembreteBloqueio = -Infinity;
 /** Nível mínimo que tem a missão pedida em `?missao=` (só DEV). */
 function nivelComAMissao(nivel) {
   if (missaoDev === 'ponte' && nivel === 'curto') return 'medio';
-  if (['balaoParaCasa', 'chave', 'portao'].includes(missaoDev)) return 'longo';
+  if (['levar', 'balaoParaCasa', 'chave', 'portao'].includes(missaoDev)) return 'longo';
   return nivel;
 }
 
@@ -300,6 +300,24 @@ function criarIconeBalao(cor) {
   return bolha;
 }
 
+function preencherIconeDaMissao(iconeEl, missao) {
+  iconeEl.innerHTML = '';
+  const def = tipoDaMissao(missao?.tipo);
+  if (!def) {
+    iconeEl.textContent = '🚗';
+    return;
+  }
+  if (def.iconeTipo === 'balao') {
+    iconeEl.appendChild(criarIconeBalao(missao.cor));
+  } else if (def.iconeTipo === 'casa') {
+    iconeEl.appendChild(criarIconeCasa(missao.numero));
+  } else if (def.iconeTipo === 'levar') {
+    iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
+  } else {
+    iconeEl.appendChild(criarIconeFigura(`/figuras/${def.icone(missao)}`));
+  }
+}
+
 function atualizarPainelDaMissao() {
   const missao = missaoAtualDe(estadoJogo);
   const iconeEl = $('missao-icone');
@@ -307,26 +325,7 @@ function atualizarPainelDaMissao() {
   const progressoEl = $('progresso-missoes');
   const canvasEl = $('cidade');
 
-  iconeEl.innerHTML = '';
-  if (missao?.tipo === 'balao') {
-    iconeEl.appendChild(criarIconeBalao(missao.cor));
-  } else if (missao?.tipo === 'casa') {
-    iconeEl.appendChild(criarIconeCasa(missao.numero));
-  } else if (missao?.tipo === 'balaoParaCasa') {
-    iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
-  } else if (missao?.tipo === 'ponte') {
-    iconeEl.appendChild(criarIconeFigura('/figuras/labirinto/ponte.svg'));
-  } else if (missao?.tipo === 'chave') {
-    iconeEl.appendChild(criarIconeFigura('/figuras/chave.svg'));
-  } else if (missao?.tipo === 'portao') {
-    iconeEl.appendChild(criarIconeFigura('/figuras/labirinto/portao.svg'));
-  } else if (missao?.tipo === 'pulos') {
-    iconeEl.appendChild(criarIconeFigura('/figuras/dinossauro.svg'));
-  } else if (missao?.tipo === 'garagem') {
-    iconeEl.appendChild(criarIconeFigura('/figuras/casa.svg'));
-  } else {
-    iconeEl.textContent = '🚗';
-  }
+  preencherIconeDaMissao(iconeEl, missao);
 
   const titulo = estadoJogo.concluido
     ? 'Garagem'
@@ -553,107 +552,141 @@ function iniciarChegadaNaGaragem(missao) {
   });
 }
 
-function processarEventos(eventos) {
-  if (!eventos.length) return;
-  const falasDoQuadro = [];
-  let atualizouPainel = false;
-
-  for (const evento of eventos) {
-    if (evento.tipo === 'semRua') {
+const REACOES = Object.freeze({
+  semRua: (_evento, ctx) => {
+    tocar('clique');
+    sincronizador?.dispararSemRua();
+    if (!avisouSemRua) {
+      avisouSemRua = true;
+      ctx.falas.push(FALAS_FIXAS.semRua);
+    }
+  },
+  alvoErrado: (evento, ctx) => {
+    tocar('erro');
+    sincronizador?.dispararAlvoErrado(evento.alvo);
+    ctx.falas.push(falaDeErro(evento.missao, evento.alvo));
+  },
+  chegouNoParque: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('mola');
+    ctx.falas.push(falaDaMissaoAgora(evento.missao));
+  },
+  puloComecou: () => {
+    tocar('mola');
+  },
+  puloCerto: (evento, ctx) => {
+    tocar('pop');
+    sincronizador?.dispararPousoNoBloco(evento.numero);
+    ctx.falas.push(falaDoPulo(evento.numero));
+  },
+  puloErrado: (evento, ctx) => {
+    tocar('erro');
+    sincronizador?.dispararDinoNao();
+    ctx.falas.push(falaDePuloErrado(evento.numero, evento.esperado));
+  },
+  pulosCompletos: () => {
+    tocar('acerto');
+  },
+  alvoCerto: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    if (evento.alvo?.tipo === 'balao') {
+      tocar('pop');
+      sincronizador?.dispararPegarBalao(evento.alvo.cor);
+    } else if (evento.alvo?.tipo === 'casa') {
+      tocar('mola');
+      sincronizador?.dispararChegouCasa(evento.alvo.numero);
+    } else if (evento.alvo?.tipo === 'chave') {
+      tocar('acerto');
+    }
+    if (!tipoDaMissao(evento.missao?.tipo)?.noDeChegada) {
+      ctx.falas.push(falaDeAcerto(evento.missao, evento.alvo));
+      const proxima = missaoAtualDe(estadoJogo);
+      // Na primeira parte do “levar” a própria fala já diz para onde ir.
+      if (proxima && !evento.parcial) {
+        ctx.falas.push(falaDaMissaoAgora(proxima));
+      }
+    }
+  },
+  esperandoSinal: (_evento, ctx) => {
+    ctx.falas.push(FALAS_SEMAFORO.espera);
+  },
+  contagemSinal: (evento, ctx) => {
+    ctx.falas.push(FALAS_SEMAFORO.contagem[evento.numero - 1]);
+  },
+  sinalVerde: (_evento, ctx) => {
+    ctx.falas.push(FALAS_SEMAFORO.verde);
+  },
+  ponteLevantada: (evento, ctx) => {
+    if (evento.motivo === 'seta') {
       tocar('clique');
       sincronizador?.dispararSemRua();
-      if (!avisouSemRua) {
-        avisouSemRua = true;
-        falasDoQuadro.push(FALAS_FIXAS.semRua);
-      }
-    } else if (evento.tipo === 'alvoErrado') {
-      tocar('erro');
-      sincronizador?.dispararAlvoErrado(evento.alvo);
-      falasDoQuadro.push(falaDeErro(evento.missao, evento.alvo));
-    } else if (evento.tipo === 'chegouNoParque') {
-      atualizouPainel = true;
-      tocar('mola');
-      falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
-    } else if (evento.tipo === 'puloComecou') {
-      tocar('mola');
-    } else if (evento.tipo === 'puloCerto') {
-      tocar('pop');
-      sincronizador?.dispararPousoNoBloco(evento.numero);
-      falasDoQuadro.push(falaDoPulo(evento.numero));
-    } else if (evento.tipo === 'puloErrado') {
-      tocar('erro');
-      sincronizador?.dispararDinoNao();
-      falasDoQuadro.push(falaDePuloErrado(evento.numero, evento.esperado));
-    } else if (evento.tipo === 'pulosCompletos') {
-      tocar('acerto');
-    } else if (evento.tipo === 'alvoCerto') {
-      atualizouPainel = true;
-      if (evento.alvo?.tipo === 'balao') {
-        tocar('pop');
-        sincronizador?.dispararPegarBalao(evento.alvo.cor);
-      } else if (evento.alvo?.tipo === 'casa') {
-        tocar('mola');
-        sincronizador?.dispararChegouCasa(evento.alvo.numero);
-      } else if (evento.alvo?.tipo === 'chave') {
-        tocar('acerto');
-      }
-      if (evento.missao.tipo !== 'garagem') {
-        falasDoQuadro.push(falaDeAcerto(evento.missao, evento.alvo));
-        const proxima = missaoAtualDe(estadoJogo);
-        // Na primeira parte do “balão para a casa” a própria fala já diz para onde ir.
-        if (proxima && !evento.parcial) {
-          falasDoQuadro.push(falaDaMissaoAgora(proxima));
-        }
-      }
-    } else if (evento.tipo === 'esperandoSinal') {
-      falasDoQuadro.push(FALAS_SEMAFORO.espera);
-    } else if (evento.tipo === 'contagemSinal') {
-      falasDoQuadro.push(FALAS_SEMAFORO.contagem[evento.numero - 1]);
-    } else if (evento.tipo === 'sinalVerde') {
-      falasDoQuadro.push(FALAS_SEMAFORO.verde);
-    } else if (evento.tipo === 'ponteLevantada') {
-      if (evento.motivo === 'seta') {
-        tocar('clique');
-        sincronizador?.dispararSemRua();
-      }
-      const missao = missaoAtualDe(estadoJogo);
-      // No Passeio livre a ponte também pode estar levantada (a alavanca sobe e desce).
-      if (missao?.tipo === 'ponte' || estadoJogo.nivel === 'livre') {
-        falasDoQuadro.push(lembrarBloqueio(falaDaMissao({ tipo: 'ponte' })));
-      }
-    } else if (evento.tipo === 'portaoTrancado') {
-      tocar('clique');
-      if (evento.motivo === 'seta') sincronizador?.dispararSemRua();
-      falasDoQuadro.push(lembrarBloqueio(falaDaMissao({ tipo: 'chave' })));
-    } else if (evento.tipo === 'toqueSemEfeito') {
-      tocar('clique');
-      if (evento.alvo === 'bloco') sincronizador?.dispararDinoNao();
-      else sincronizador?.dispararAlavancaSemEfeito();
-    } else if (
-      evento.tipo === 'ponteBaixando' || evento.tipo === 'ponteSubindo' || evento.tipo === 'portaoAbrindo'
-    ) {
-      tocar('mola');
-      atualizouPainel = true;
-    } else if (evento.tipo === 'ponteBaixou' || evento.tipo === 'ponteSubiu' || evento.tipo === 'portaoAbriu') {
-      tocar('clanc');
-    } else if (evento.tipo === 'inatividade') {
-      falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
-    } else if (evento.tipo === 'mostrarAjuda') {
-      // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
-      const nosBlocos = evento.missao?.tipo === 'pulos' && estadoJogo.blocos?.ativo;
-      if (!nosBlocos) falasDoQuadro.push(FALAS_FIXAS.ajuda);
-      if (evento.motivo === 'inatividade' || nosBlocos) {
-        falasDoQuadro.push(falaDaMissaoAgora(evento.missao));
-      }
-    } else if (evento.tipo === 'passeioConcluido') {
-      atualizouPainel = true;
-      iniciarChegadaNaGaragem({ tipo: 'garagem' });
-      return;
     }
+    const missao = missaoAtualDe(estadoJogo);
+    // No Passeio livre a ponte também pode estar levantada (a alavanca sobe e desce).
+    if (missao?.tipo === 'ponte' || estadoJogo.nivel === 'livre') {
+      ctx.falas.push(lembrarBloqueio(falaDaMissao({ tipo: 'ponte' })));
+    }
+  },
+  portaoTrancado: (evento, ctx) => {
+    tocar('clique');
+    if (evento.motivo === 'seta') sincronizador?.dispararSemRua();
+    ctx.falas.push(lembrarBloqueio(falaDaMissao({ tipo: 'chave' })));
+  },
+  toqueSemEfeito: evento => {
+    tocar('clique');
+    if (evento.alvo === 'bloco') sincronizador?.dispararDinoNao();
+    else sincronizador?.dispararAlavancaSemEfeito();
+  },
+  ponteBaixando: (_evento, ctx) => {
+    tocar('mola');
+    ctx.atualizouPainel = true;
+  },
+  ponteSubindo: (_evento, ctx) => {
+    tocar('mola');
+    ctx.atualizouPainel = true;
+  },
+  portaoAbrindo: (_evento, ctx) => {
+    tocar('mola');
+    ctx.atualizouPainel = true;
+  },
+  ponteBaixou: () => {
+    tocar('clanc');
+  },
+  ponteSubiu: () => {
+    tocar('clanc');
+  },
+  portaoAbriu: () => {
+    tocar('clanc');
+  },
+  inatividade: (evento, ctx) => {
+    ctx.falas.push(falaDaMissaoAgora(evento.missao));
+  },
+  mostrarAjuda: (evento, ctx) => {
+    // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
+    const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque) && estadoJogo.blocos?.ativo;
+    if (!nosBlocos) ctx.falas.push(FALAS_FIXAS.ajuda);
+    if (evento.motivo === 'inatividade' || nosBlocos) {
+      ctx.falas.push(falaDaMissaoAgora(evento.missao));
+    }
+  },
+  passeioConcluido: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    ctx.parar = true;
+    iniciarChegadaNaGaragem({ tipo: 'garagem' });
+  },
+});
+
+function processarEventos(eventos) {
+  if (!eventos.length) return;
+  const ctx = { falas: [], atualizouPainel: false, parar: false };
+
+  for (const evento of eventos) {
+    REACOES[evento.tipo]?.(evento, ctx);
+    if (ctx.parar) return;
   }
 
-  if (atualizouPainel) atualizarPainelDaMissao();
-  const falas = falasDoQuadro.filter(Boolean);
+  if (ctx.atualizouPainel) atualizarPainelDaMissao();
+  const falas = ctx.falas.filter(Boolean);
   if (falas.length) narrarSequencia(falas);
 }
 

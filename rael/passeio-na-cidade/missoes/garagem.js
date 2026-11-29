@@ -1,0 +1,41 @@
+import { MAPA, NO_GARAGEM } from '../mapa.js';
+import { registrarMissao } from './registro.js';
+
+export const missaoGaragem = registrarMissao({
+  tipo: 'garagem',
+  veiculos: ['carro', 'bombeiros', 'policia', 'betoneira', 'tanque'],
+  familia: 'garagem',
+  duracaoEstimada: 20,
+  noDeChegada: NO_GARAGEM,
+  noPertoDoAlvo: 'ponteNorte',
+  prepararMissao: () => ({ tipo: 'garagem' }),
+  texto: () => 'Garagem',
+  icone: () => 'casa.svg',
+  falaPedido: () => 'Agora leve o carrinho para a garagem!',
+  falaAcerto: () => 'Chegou em casa! Que passeio legal!',
+  falaErro: () => null,
+  alvoAtual: (_missao, _estado, mapa = MAPA) => (
+    mapa?.alvos?.find(a => a.tipo === 'garagem') || null
+  ),
+  paraEm: () => false,
+  ehCerto: (_missao, alvo) => Boolean(alvo && alvo.tipo === 'garagem'),
+  aoParar: (estado, missao, alvo) => {
+    const alvoGaragem = alvo || { id: 'garagem', tipo: 'garagem' };
+    return {
+      estado: {
+        ...estado,
+        indiceMissao: estado.missoes.length,
+        concluido: true,
+      },
+      eventos: [
+        { tipo: 'paradaNoAlvo', alvo: alvoGaragem },
+        { tipo: 'alvoCerto', missao, alvo: alvoGaragem },
+        { tipo: 'missaoCumprida', missao, indice: estado.indiceMissao },
+        { tipo: 'passeioConcluido', nivel: estado.nivel },
+      ],
+      cumprida: true,
+      zerarAjuda: true,
+      substituirEventos: true,
+    };
+  },
+});

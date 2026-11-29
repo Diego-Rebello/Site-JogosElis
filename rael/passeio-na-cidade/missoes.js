@@ -1,20 +1,33 @@
 /**
- * missoes.js — catálogo de missões, sorteio de passeios e falas do Apêndice A
- * para o Passeio na Cidade.
+ * missoes.js — fachada de catálogo de missões, sorteio de passeios e falas do
+ * Apêndice A para o Passeio na Cidade.
  *
  * Módulo puro: não importa three nem toca no DOM.
  */
 import { MAPA } from './mapa.js';
+import { CORES_BALAO } from './missoes/balao.js';
+import './missoes/casa.js';
+import './missoes/chave.js';
+import './missoes/garagem.js';
+import { balaoJaNoCarro } from './missoes/levar.js';
+import './missoes/parque.js';
+import './missoes/ponte.js';
+import './missoes/portao.js';
+import {
+  NUMEROS_POR_EXTENSO, ehMesmoTipoDeMissao, listarTiposDeMissao, numeroNoComeco,
+  numeroPorExtenso, registrarMissao, tipoDaMissao,
+} from './missoes/registro.js';
 
-export const CORES_BALAO = Object.freeze(['vermelho', 'azul', 'amarelo', 'verde']);
-
-export const NUMEROS_POR_EXTENSO = Object.freeze({
-  1: 'um',
-  2: 'dois',
-  3: 'três',
-  4: 'quatro',
-  5: 'cinco',
-});
+export {
+  CORES_BALAO,
+  NUMEROS_POR_EXTENSO,
+  balaoJaNoCarro,
+  ehMesmoTipoDeMissao,
+  listarTiposDeMissao,
+  numeroPorExtenso,
+  registrarMissao,
+  tipoDaMissao,
+};
 
 export const CASAS_CURTO = Object.freeze([1, 2, 3]);
 export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
@@ -31,11 +44,6 @@ export const FALAS_FIXAS = Object.freeze({
 function escolher(lista, sortear = Math.random) {
   const indice = Math.min(lista.length - 1, Math.max(0, Math.floor(sortear() * lista.length)));
   return lista[indice];
-}
-
-/** Devolve o número por extenso para a fala (1 a 5). */
-export function numeroPorExtenso(numero) {
-  return NUMEROS_POR_EXTENSO[numero] || String(numero);
 }
 
 function embaralhar(lista, sortear = Math.random) {
@@ -57,7 +65,7 @@ function tirar(lista, sortear) {
  * Monta um passeio para o nível pedido (seção 2.5).
  * - curto: balão → casa → pulos (1-2-3) → garagem, ponte abaixada, portão aberto.
  * - médio: balão → casa → ponte → pulos (1 a 5) → garagem, ponte levantada.
- * - longo: [balão, casa, balão para a casa] sorteados → chave → ponte → portão → pulos
+ * - longo: [balão, casa, levar balão para a casa] sorteados → chave → ponte → portão → pulos
  *   (1 a 5) → garagem, ponte levantada e portão trancado. A chave fica por último na cidade
  *   porque a fala dela é “Achou a chave! Agora vamos até o portão.” e o caminho até o portão
  *   passa pela ponte.
@@ -85,7 +93,8 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
   const coresDasMissoes = [balao.cor];
   if (longo) {
     const presente = {
-      tipo: 'balaoParaCasa',
+      tipo: 'levar',
+      item: 'balao',
       cor: tirar(coresLivres, sortear),
       numero: tirar(numerosLivres, sortear),
     };
@@ -125,40 +134,14 @@ export const FALAS_SEMAFORO = Object.freeze({
   verde: 'Verde! Pode ir!',
 });
 
-/** Na missão “balão para a casa”, diz se o balão já está no carro (falta só entregar). */
-export function balaoJaNoCarro(missao, baloesNoCarro = []) {
-  return missao?.tipo === 'balaoParaCasa' && baloesNoCarro.includes(missao.cor);
-}
-
-/** Número por extenso com a primeira letra maiúscula, para começar uma frase (“Três!”). */
-function numeroNoComeco(numero) {
-  const extenso = numeroPorExtenso(numero);
-  return extenso.charAt(0).toUpperCase() + extenso.slice(1);
-}
-
 /**
  * Fala de pedido da missão (Apêndice A). Nos pulos, o bloco pedido é o próximo da
  * sequência: no começo é o “um” do Apêndice A; repetida no meio (🔊 ou lembrete), pede o
  * bloco que falta.
  */
-export function falaDaMissao(missao, { baloesNoCarro = [], proximoBloco = 1 } = {}) {
-  if (!missao) return '';
-  if (missao.tipo === 'balao') return `Pega o balão ${missao.cor}!`;
-  if (missao.tipo === 'casa') return `Vai até a casa número ${numeroPorExtenso(missao.numero)}!`;
-  if (missao.tipo === 'balaoParaCasa') {
-    return balaoJaNoCarro(missao, baloesNoCarro)
-      ? `Pegou o balão ${missao.cor}! Agora a casa número ${numeroPorExtenso(missao.numero)}.`
-      : `Leve o balão ${missao.cor} para a casa número ${numeroPorExtenso(missao.numero)}!`;
-  }
-  if (missao.tipo === 'ponte') return 'A ponte está levantada! Toque na alavanca vermelha para baixar.';
-  if (missao.tipo === 'chave') return 'O portão do parque está trancado. Vamos achar a chave!';
-  // O Apêndice A não tem pedido próprio para o portão: é a segunda frase da fala da chave.
-  if (missao.tipo === 'portao') return 'Agora vamos até o portão.';
-  if (missao.tipo === 'pulos') {
-    return `Ajude o dino a pular! Toque no bloco número ${numeroPorExtenso(proximoBloco)}.`;
-  }
-  if (missao.tipo === 'garagem') return 'Agora leve o carrinho para a garagem!';
-  return '';
+export function falaDaMissao(missao, contexto = {}) {
+  const def = tipoDaMissao(missao?.tipo);
+  return def ? def.falaPedido(missao, contexto) : '';
 }
 
 /** Pulos — certo: só o número, a cada pouso (“Dois!”). */
@@ -172,80 +155,33 @@ export function falaDePuloErrado(tocado, esperado) {
 }
 
 /**
- * Fala ao cumprir a missão (Apêndice A). Na missão “balão para a casa”, o alvo diz qual
+ * Fala ao cumprir a missão (Apêndice A). Na missão “levar”, o alvo diz qual
  * das duas partes acabou: o balão (pegou) ou a casa (entregou).
  */
 export function falaDeAcerto(missao, alvo = null) {
-  if (!missao) return '';
-  if (missao.tipo === 'balao') return `Pegou o balão ${missao.cor}! Ele vai passear com você.`;
-  if (missao.tipo === 'casa') return `Chegou na casa número ${numeroPorExtenso(missao.numero)}! Toc, toc!`;
-  if (missao.tipo === 'balaoParaCasa') {
-    return alvo?.tipo === 'balao'
-      ? `Pegou o balão ${missao.cor}! Agora a casa número ${numeroPorExtenso(missao.numero)}.`
-      : 'Entregou o balão! Que presente bonito!';
-  }
-  if (missao.tipo === 'ponte') return 'A ponte baixou! Pode passar!';
-  if (missao.tipo === 'chave') return 'Achou a chave! Agora vamos até o portão.';
-  if (missao.tipo === 'portao') return 'Abriu o portão!';
-  if (missao.tipo === 'pulos') {
-    const quantidade = Math.max(3, missao.quantidade || 3);
-    const contagem = Array.from({ length: quantidade }, (_, i) => numeroPorExtenso(i + 1)).join(', ');
-    return `${contagem.charAt(0).toUpperCase()}${contagem.slice(1)}! O dino adorou!`;
-  }
-  if (missao.tipo === 'garagem') return 'Chegou em casa! Que passeio legal!';
-  return '';
+  const def = tipoDaMissao(missao?.tipo);
+  return def ? def.falaAcerto(missao, alvo) : '';
 }
 
 /** Fala gentil quando a criança para no alvo errado (Apêndice A). */
 export function falaDeErro(missao, alvoErrado) {
   if (!missao || !alvoErrado) return '';
-  const tipoDoAlvo = alvoErrado.tipo
-    || (missao.tipo === 'balao' ? 'balao' : missao.tipo === 'casa' ? 'casa' : null);
-  if (tipoDoAlvo === 'balao' && (missao.tipo === 'balao' || missao.tipo === 'balaoParaCasa')) {
-    return `Esse balão é ${alvoErrado.cor}. Procura o balão ${missao.cor}!`;
-  }
-  if (tipoDoAlvo === 'casa' && (missao.tipo === 'casa' || missao.tipo === 'balaoParaCasa')) {
-    return `Essa é a casa número ${numeroPorExtenso(alvoErrado.numero)}. Procura a casa número ${numeroPorExtenso(missao.numero)}!`;
-  }
-  return '';
+  const def = tipoDaMissao(missao.tipo);
+  return def ? (def.falaErro(missao, alvoErrado) || '') : '';
 }
 
 /** Texto curto com algarismo para o cartão da missão na tela. */
 export function textoDaMissao(missao) {
   if (!missao) return 'Passeio livre';
-  if (missao.tipo === 'balao') return `Balão ${missao.cor}`;
-  if (missao.tipo === 'casa') return `Casa ${missao.numero}`;
-  if (missao.tipo === 'balaoParaCasa') return `Balão ${missao.cor} para a casa ${missao.numero}`;
-  if (missao.tipo === 'ponte') return 'Baixar a ponte';
-  if (missao.tipo === 'chave') return 'Achar a chave';
-  if (missao.tipo === 'portao') return 'Portão do parque';
-  if (missao.tipo === 'pulos') return `Pulos do dino: ${Array.from({ length: missao.quantidade || 3 }, (_, i) => i + 1).join('-')}`;
-  if (missao.tipo === 'garagem') return 'Garagem';
-  return 'Passeio na Cidade';
+  const def = tipoDaMissao(missao.tipo);
+  return def ? def.texto(missao) : 'Passeio na Cidade';
 }
 
 /**
- * Localiza o alvo do mapa correspondente à missão informada. Na missão “balão para a
- * casa”, o alvo é o balão até ele estar no carro, e depois a casa. Nos pulos, é o próximo
- * bloco (a parada de todos os blocos é a rua na entrada do parque).
+ * Localiza o alvo do mapa correspondente à missão informada.
  */
 export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [], proximoBloco = 1 } = {}) {
   if (!missao || !mapa?.alvos) return null;
-  const achar = teste => mapa.alvos.find(teste) || null;
-  if (missao.tipo === 'balao') return achar(a => a.tipo === 'balao' && a.cor === missao.cor);
-  if (missao.tipo === 'casa') return achar(a => a.tipo === 'casa' && a.numero === missao.numero);
-  if (missao.tipo === 'balaoParaCasa') {
-    return balaoJaNoCarro(missao, baloesNoCarro)
-      ? achar(a => a.tipo === 'casa' && a.numero === missao.numero)
-      : achar(a => a.tipo === 'balao' && a.cor === missao.cor);
-  }
-  if (missao.tipo === 'ponte') return achar(a => a.tipo === 'alavanca');
-  if (missao.tipo === 'chave') return achar(a => a.tipo === 'chave');
-  if (missao.tipo === 'portao') return achar(a => a.tipo === 'portao');
-  if (missao.tipo === 'pulos') {
-    return achar(a => a.tipo === 'bloco' && a.numero === proximoBloco)
-      || achar(a => a.tipo === 'bloco');
-  }
-  if (missao.tipo === 'garagem') return achar(a => a.tipo === 'garagem');
-  return null;
+  const def = tipoDaMissao(missao.tipo);
+  return def ? def.alvoAtual(missao, { baloesNoCarro, blocos: { proximo: proximoBloco } }, mapa) : null;
 }
