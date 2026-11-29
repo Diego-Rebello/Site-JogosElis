@@ -25,9 +25,10 @@ const CORES_PADRAO = Object.freeze({
 
 /**
  * Conteúdo explícito e congelado das 12 quadras da cidade da referência (semente 7),
- * já com os dois obstáculos de calçada da seção 0.3 removidos:
+ * já com os obstáculos de calçada da seção 0.3 removidos:
  * - (-8.8, 2.9) perto do balão amarelo e da casa 5
  * - (-10.3, -2.9) perto da chave
+ * - (-40, -19.1), (-33, -19.1) e (35.2, -19.1) na frente dos lotes de obra (Etapa A5)
  */
 export const LOTES_DA_CIDADE = Object.freeze({
   '0,0': {
@@ -61,8 +62,6 @@ export const LOTES_DA_CIDADE = Object.freeze({
       { x: -29.7, y: 0.2, z: -5.3, pequena: true, corFolha: 0x6cc644 },
       { x: -34.5, y: 0.18, z: -2.9, pequena: true, corFolha: 0x4caf50 },
       { x: -27.5, y: 0.18, z: -2.9, pequena: false, corFolha: 0x4caf50 },
-      { x: -40, y: 0.18, z: -19.1, pequena: false, corFolha: 0x6cc644 },
-      { x: -33, y: 0.18, z: -19.1, pequena: false, corFolha: 0x3f9e4f },
       { x: -26, y: 0.18, z: -19.1, pequena: false, corFolha: 0x5fbf4a },
       { x: -24.9, y: 0.18, z: -16.8, pequena: false, corFolha: 0x5fbf4a },
       { x: -24.9, y: 0.18, z: -9.8, pequena: true, corFolha: 0x5fbf4a },
@@ -212,7 +211,6 @@ export const LOTES_DA_CIDADE = Object.freeze({
       { x: 26.7, y: 0.18, z: -2.9, pequena: true, corFolha: 0x3f9e4f },
       { x: 33.7, y: 0.18, z: -2.9, pequena: false, corFolha: 0x6cc644 },
       { x: 40.7, y: 0.18, z: -2.9, pequena: true, corFolha: 0x5fbf4a },
-      { x: 35.2, y: 0.18, z: -19.1, pequena: false, corFolha: 0x5fbf4a },
       { x: 42.2, y: 0.18, z: -19.1, pequena: true, corFolha: 0x6cc644 },
       { x: 24.9, y: 0.18, z: -16.8, pequena: false, corFolha: 0x5fbf4a },
       { x: 24.9, y: 0.18, z: -9.8, pequena: false, corFolha: 0x5fbf4a },
@@ -330,6 +328,19 @@ const BASE_COMUM = {
     { x: 33, y: -0.43, z: 15.6 },
   ],
 };
+
+/** Lotes onde a obra pode aparecer (números de `docs/planos/p18-referencia/lugares.js`). */
+export const LOTES_DE_OBRA = Object.freeze([
+  { id: 'obra-1', x: -39.9, z: -17.9, rotacaoY: Math.PI, largura: 7, profundidade: 5 },
+  { id: 'obra-2', x: -32, z: -17.9, rotacaoY: Math.PI, largura: 7, profundidade: 5 },
+  { id: 'obra-3', x: 33.9, z: -17.9, rotacaoY: Math.PI, largura: 6, profundidade: 5 },
+  { id: 'obra-4', x: -15.5, z: 4.1, rotacaoY: Math.PI, largura: 4.6, profundidade: 5 },
+]);
+
+/** Esconderijos do bandido: pontas sem saída menos as do norte (seção 2.7). */
+export const ESCONDERIJOS_DO_BANDIDO = Object.freeze([
+  'x38z-22', 'x-38z-22', 'x38z0', 'x-38z0', 'x-22z10', 'x22z10',
+]);
 
 export const DEFINICAO_DA_CIDADE = Object.freeze({
   ...BASE_COMUM,
@@ -855,6 +866,8 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     arestas: Object.freeze(arestas.map(a => Object.freeze({ ...a }))),
     alvos: Object.freeze(alvos.map(a => Object.freeze({ ...a }))),
     interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
+    lotesDeObra: LOTES_DE_OBRA,
+    esconderijosDoBandido: ESCONDERIJOS_DO_BANDIDO,
     limites,
   });
 }
@@ -983,4 +996,63 @@ export function retanguloDaConstrucao(construcao) {
   const z0 = viradaParaCamera ? construcao.z : construcao.z - construcao.profundidade;
   const z1 = viradaParaCamera ? construcao.z + construcao.profundidade : construcao.z;
   return { x0, x1, z0, z1 };
+}
+
+/**
+ * Pontos candidatos nas ruas da cidade (de `passo` em `passo` metros ao longo das arestas),
+ * para buracos (`{ eixo: true }`) e carros sem combustível (`{ faixaVisivel: true }`).
+ */
+export function pontosDeRua(mapa = MAPA, { eixo = false, faixaVisivel = false, passo = 2 } = {}) {
+  const usarFaixa = Boolean(faixaVisivel) && !eixo;
+  const pontos = [];
+  const zRioNorte = mapa.rio?.norte ?? 12;
+
+  for (const aresta of mapa.arestas || []) {
+    if (aresta.ponte || aresta.portao) continue;
+    const a = obterNo(aresta.de, mapa);
+    const b = obterNo(aresta.para, mapa);
+    if (!a || !b) continue;
+    if (Math.max(a.z, b.z) > zRioNorte) continue;
+
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const comp = Math.hypot(dx, dz);
+    if (comp < passo) continue;
+
+    const horizontal = Math.abs(dz) < 1e-6;
+    if (!usarFaixa && !horizontal) continue;
+
+    const ux = dx / comp;
+    const uz = dz / comp;
+    const faixa = mapa.faixaDireita ?? 1.1;
+
+    for (let d = passo; d < comp - 1e-6; d += passo) {
+      const ex = r2(a.x + ux * d);
+      const ez = r2(a.z + uz * d);
+      if (usarFaixa) {
+        const px = horizontal ? ex : r2(ex - faixa);
+        const pz = horizontal ? r2(ez + faixa) : ez;
+        pontos.push({
+          id: `rua-x${px}z${pz}`,
+          x: px,
+          z: pz,
+          parada: { x: px, z: pz },
+          aresta: [aresta.de, aresta.para],
+          orientacao: horizontal ? 'leste-oeste' : 'norte-sul',
+          direcao: horizontal ? 'leste' : 'sul',
+        });
+      } else {
+        pontos.push({
+          id: `rua-x${ex}z${ez}`,
+          x: ex,
+          z: ez,
+          parada: { x: ex, z: ez },
+          aresta: [aresta.de, aresta.para],
+          orientacao: 'leste-oeste',
+        });
+      }
+    }
+  }
+
+  return pontos;
 }

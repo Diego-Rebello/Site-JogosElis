@@ -32,6 +32,7 @@ import {
   textoDaMissao, tipoDaMissao,
 } from './missoes.js';
 import { obterBrincadeira } from './parque/registro.js';
+import { geradorComSemente } from './sorteio.js';
 
 montarCabecalho('Passeio na Cidade');
 
@@ -70,6 +71,13 @@ const tempoBruto = opcoesDev?.get('tempo');
 const tempoDev = tempoBruto !== null && tempoBruto !== undefined && Number.isFinite(Number(tempoBruto))
   ? Number(tempoBruto)
   : null;
+const sementeBruta = opcoesDev?.get('semente');
+const sementeDev = sementeBruta !== null && sementeBruta !== undefined
+  && sementeBruta !== '' && Number.isFinite(Number(sementeBruta))
+  ? Number(sementeBruta)
+  : null;
+const lugarDev = opcoesDev?.get('lugar') || null;
+const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
 const reduzirMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
 const DESTAQUE_POR_ETAPA = Object.freeze({
@@ -183,12 +191,43 @@ function aplicarBrinquedosDev(estado) {
   return resultado;
 }
 
+function lerHistoricoDeLugares() {
+  try {
+    const bruto = localStorage.getItem(CHAVE_HISTORICO_LUGARES);
+    const lido = bruto ? JSON.parse(bruto) : {};
+    return lido && typeof lido === 'object' ? lido : {};
+  } catch {
+    return {};
+  }
+}
+
+function registrarLugarNoHistorico(tipo, id) {
+  if (!tipo || !id) return;
+  try {
+    const historico = lerHistoricoDeLugares();
+    const lista = Array.isArray(historico[tipo]) ? historico[tipo].filter(item => item !== id) : [];
+    lista.push(id);
+    historico[tipo] = lista.slice(-3);
+    localStorage.setItem(CHAVE_HISTORICO_LUGARES, JSON.stringify(historico));
+  } catch {
+    /* erro de leitura ou gravação não quebra o jogo */
+  }
+}
+
 function criarEstadoParaInicio(nivel) {
   if (parado && !missaoDev && !nivelDev) {
     return aplicarBrinquedosDev(criarEstadoInicial({ nivel }));
   }
-  const sortear = parado ? () => 0 : Math.random;
-  let estado = criarPasseio({ nivel, sortear });
+  const sortear = sementeDev !== null
+    ? geradorComSemente(sementeDev)
+    : (parado ? () => 0 : Math.random);
+  let estado = criarPasseio({
+    nivel,
+    sortear,
+    historico: lerHistoricoDeLugares(),
+    lugarForcado: lugarDev,
+    aoSortearLugar: registrarLugarNoHistorico,
+  });
   if (missaoDev) estado = pularParaMissao(estado, missaoDev, mapaAtual);
   return aplicarBrinquedosDev(estado);
 }
