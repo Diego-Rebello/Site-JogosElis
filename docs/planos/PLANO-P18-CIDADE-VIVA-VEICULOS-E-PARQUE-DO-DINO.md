@@ -1,0 +1,1597 @@
+# Plano de Implementação — P18: Veículos de Trabalho, Cidade Viva e Parque do Dino
+
+> Expansão do **Passeio na Cidade (P17)**, o jogo 3D (three.js) do Rael. Três blocos novos:
+> 1. **Veículos de trabalho.** Ele troca o carrinho azul por um caminhão de bombeiros, um carro
+>    da polícia, uma betoneira ou um caminhão-tanque, e cada um tem missões próprias: apagar
+>    incêndio, pegar o guaxinim bandido, levar cimento para a obra, tapar buraco e abastecer um
+>    carro parado. **O lugar de cada missão é sorteado** e não se repete logo em seguida.
+> 2. **Cidade viva.** Lojas (bolo, pizza, pão, frutas) com entregas no bagageiro, bichinhos nos
+>    pontos de ônibus, estrelas para contar, poça de lama e lava-rápido.
+> 3. **Parque do Dino.** Um dino novo, mais bonito, e quatro brincadeiras além dos pulos:
+>    lanche, esconde-esconde, ninho e dino músico.
+>
+> **Continua sem game over, sem relógio e sem perder nada.**
+>
+> Criado em 2026-11-29. O ponto de partida é o P17 inteiro (Etapas 0 a 9) já em `main`.
+>
+> **Este é o documento de execução para o Gemini.** Tem o mesmo formato do
+> [plano do P17](PLANO-PASSEIO-NA-CIDADE.md): decisões, referência de arte, mecânica,
+> arquitetura e protocolo, depois as etapas com arquivos, passos, testes, critérios de aceite e
+> prompt, e por fim as validações com o Rael. Nenhuma caixa marcada aqui foi executada.
+>
+> **A direção de arte não está só em texto.** Ela está numa cena 3D já montada e conferida em
+> [`p18-referencia/`](p18-referencia/), com 31 capturas em
+> [`p18-referencia/capturas/`](p18-referencia/capturas/). Essa cena usa a cidade de verdade do
+> jogo. O executor copia as peças de lá e compara cada etapa visual com as capturas (seção 0).
+
+---
+
+## Resumo para o Diego
+
+**O que o Rael ganha, na ordem em que vai chegar:**
+
+| Fase | O que aparece para ele | Etapas | Validação |
+|---|---|---|---|
+| 0 | nada (preparação) | 0 | — |
+| A | quase nada visível: o carro passa a aparecer mesmo atrás dos telhados e a curva fica lisa | A1–A5 | — |
+| **B** | **escolhe o veículo no convite** e faz um “plantão” com missões do veículo, em lugares sorteados | B1–B6 | **nº 3** |
+| C | lojas, entregas, passageiros, estrelas, lama e lava-rápido nos passeios do carrinho | C1–C6 | nº 4 |
+| D | dino novo e quatro brincadeiras no parque, mais um modo “Parque do Dino” | D1–D6 | nº 5 |
+| E | passeios que misturam tudo, conquistas novas no álbum, desempenho e verificação final | E1–E3 | — |
+| F | ideias opcionais (gato na árvore, guincho, noite, sorveteria…) | — | — |
+
+**Por que os veículos vêm antes:** é o que o Rael mais gosta, e a Fase B só depende da Fase A
+(base técnica). As Fases B, C e D são independentes entre si: se a validação nº 3 pedir, dá para
+trocar a ordem de C e D sem mexer no plano.
+
+**Como fica o sorteio dos lugares (pedido do Diego):** nenhuma missão nova tem lugar fixo. A cada
+missão, um sorteador escolhe entre todos os lugares possíveis (qualquer casa para o incêndio,
+qualquer trecho de rua para o buraco, um entre 4 lotes para a obra, um entre 6 becos para o
+esconderijo do bandido…). Ele filtra os lugares ruins: perto demais do carro, num cruzamento,
+atrás da ponte levantada, num trecho onde já há outra coisa ou repetido das últimas 3 vezes. O
+sorteio é puro e testável, com semente fixa nos testes e `?semente=` em DEV (seção 1.2). As
+missões da Cidade Viva usam o mesmo sorteador: a loja, a casa da entrega, o ponto do passageiro,
+a fileira de estrelas e a poça mudam a cada passeio.
+
+**Tamanho:** 27 etapas. Pelo ritmo do P17 (uma etapa por sessão do Gemini, com revisão), conte
+umas 4 semanas para A + B, que já é o grosso da diversão para ele.
+
+### Decisões do Diego
+
+Marque a coluna “Decidido”. A recomendação já está no plano; se escolher a alternativa, avise o
+executor antes da etapa indicada. **Em 2026-11-29 o Diego confirmou todas (D1 a D10)
+como recomendado**: ordem B → C → D; caminhão-tanque de combustível; guaxinim; cartões no convite;
+obra que não fica guardada; os 8 SVGs do OpenMoji; lojas no lugar de 2 prédios e 2 casas; modo
+Parque do Dino; conquistas na página “Cidade”; silhueta do carro atrás dos telhados.
+
+| # | Pergunta | Recomendação (já no plano) | Alternativa | Afeta | Decidido |
+|---|---|---|---|---|---|
+| D1 | Ordem das fases | Veículos (B) antes de Cidade Viva (C) e Parque (D) | C → D → B | ordem | ☑ recomendação (2026-11-29) |
+| D2 | “Caminhão tante” é o quê? | **Caminhão-tanque de combustível**: abastece um carro que ficou parado na rua | pipa d’água (rega jardins murchos); guincho | B5 | ☑ recomendação (2026-11-29) |
+| D3 | Quem é o bandido? | **Guaxinim de máscara e camiseta listrada**, cômico, sem arma, que pegou um bolo; quando é pego, levanta as mãos, devolve o bolo e vai no banco de trás | bonequinho humano “ladrão de bolo” (mesma mecânica) | B3 | ☑ recomendação (2026-11-29) |
+| D4 | Onde se escolhe o veículo | **Fileira de 5 cartões no convite**, com miniatura 3D de cada veículo | entrar na garagem 3D e clicar no veículo | B1 | ☑ recomendação (2026-11-29) |
+| D5 | A obra fica pronta para sempre? | **Não.** Cada visita da betoneira faz um prédio inteiro (3 despejos); no passeio seguinte o lote volta ao normal e a próxima obra é sorteada | guardar a obra entre os dias (andar por andar) | B4 | ☑ recomendação (2026-11-29) |
+| D6 | Figuras OpenMoji novas | Baixar **8 SVGs** do mesmo commit já usado (`aeb8bb3a`) só para o álbum e o cartão de missão (lista em 3.1). Os cartões dos veículos usam miniaturas 3D do próprio jogo | nenhuma figura nova (usar `caminhao.svg`/`carro.svg` genéricos) | B1, E2 | ☑ recomendação (2026-11-29) |
+| D7 | Lojas no lugar de 2 prédios e 2 casas | Sim (lista exata em `lugares.js`) | lojas em lotes novos (precisa refazer a referência) | C1 | ☑ recomendação (2026-11-29) |
+| D8 | Modo Parque do Dino | Botão “🦕 Parque do Dino” no convite, **e** as brincadeiras também aparecem nos passeios | só dentro dos passeios | D2 | ☑ recomendação (2026-11-29) |
+| D9 | Conquistas | Todas na página “Cidade” do álbum, na mesma atividade `passeio-na-cidade` (14 novas, seção 1.7) | menos conquistas (só uma por veículo) | E2 | ☑ recomendação (2026-11-29) |
+| D10 | Carro escondido atrás dos telhados (já acontece no P17) | Corrigir já na Fase A com a **silhueta** (o pedaço escondido aparece em azul claro) | subir a câmera (muda o jeito do jogo todo) | A4 | ☑ recomendação (2026-11-29) |
+
+---
+
+## 0. Referência de arte (ler antes de qualquer etapa visual)
+
+### 0.1 O que existe
+
+```
+docs/planos/p18-referencia/
+  index.html        página da referência (canvas em tela cheia)
+  cena.js           monta a cidade REAL do jogo (mapa.js + cidade.js) e põe as peças novas por cima
+  lugares.js        onde ficam as coisas novas e quais são os candidatos do sorteio (números finais)
+  pecas-novas.js    Cidade Viva e Parque do Dino: lojas, ponto, bichinhos, itens, estrela, poça,
+                    lava-rápido, dino novo, frutas, esconderijos, ninho, ovo, onda de som
+  veiculos.js       Veículos de trabalho: bombeiros, polícia, betoneira, tanque, fogo, jato d'água,
+                    guaxinim, obra (4 etapas), buraco, carro sem combustível, pisca da sirene
+  capturas/         31 PNG (seção 0.2)
+```
+
+Abrir: `npm run dev` e depois
+`http://localhost:5173/docs/planos/p18-referencia/?vista=<nome>`. Com `?parado` a cena fica
+congelada (é o que as capturas usam); sem ele as escovas giram, as luzes da sirene piscam, o
+tambor da betoneira gira, as estrelas balançam e os dinos piscam.
+
+Capturar (o mesmo script do P17):
+
+```bash
+node docs/planos/passeio-na-cidade-referencia/capturar.mjs \
+  "http://localhost:5173/docs/planos/p18-referencia/?parado&vista=incendio" /tmp/p18/incendio.png 1366 768
+```
+
+### 0.2 As capturas (o alvo)
+
+Todas em 1366×768, salvo onde diz 1920. “Câmera do jogo” quer dizer `calcularPoseCamera` com
+`vista: 'jogo'`, exatamente o que o Rael vê dirigindo.
+
+| Captura | O que mostra | Câmera | Etapa |
+|---|---|---|---|
+| `veiculos.png` | os 5 veículos lado a lado, 3/4 de frente, de perto | livre | B1 |
+| `veiculos-jogo.png` (+ `-1920`) | a mesma fila vista de cima | como a do jogo | B1 |
+| `incendio.png` (+ `-1920`) | casa (−9; −17,9) pegando fogo, bombeiros com a escada erguida e o jato | jogo | B2 |
+| `policia.png` (+ `-1920`) | guaxinim correndo com o bolo na frente da polícia, na rua z = 0 | jogo | B3 |
+| `guaxinim.png` | guaxinim pego (mãos para cima) e fugindo (com o bolo), de perto | livre | B3 |
+| `obra.png` | obra no lote obra-3, etapa 1, com a betoneira despejando | jogo | B4 |
+| `obra-etapas.png` | as 4 etapas da obra lado a lado (terra, térreo, andar, pronto) | livre | B4 |
+| `buraco.png` | buraco com cones no meio da rua z = 0 e a betoneira chegando | jogo | B4 |
+| `combustivel.png` | carro rosa parado com o pisca-alerta e o balão, tanque chegando por trás | jogo | B5 |
+| `cidade.png` | a cidade inteira com as lojas, os pontos, o lava-rápido, as poças e as estrelas | livre, alta | C1 |
+| `pizzaria.png`, `padaria.png` | carro na frente da loja com o item no bagageiro | jogo | C2, C3 |
+| `bichos.png`, `bichos-jogo.png` | os 4 bichinhos de perto; bichinho no ponto de ônibus com o balão do destino | livre / jogo | C4 |
+| `carro.png` | bagageiro com frutas, coelho no teto solar e o carro sujo de lama | livre | C2, C4, C6 |
+| `estrelas.png` | fileira de 5 estrelas na rua z = −22 | jogo | C5 |
+| `poca.png` | poça de lama e o carro sujo; estrelas no beco do rio | jogo | C5, C6 |
+| `lava.png`, `lava-jogo.png` | pórtico do lava-rápido com as escovas e bolhas | livre / jogo | C6 |
+| `dino.png`, `dino-jogo.png` | dino antigo × dino novo (e o filhote azul), de frente e de cima | livre / jogo | D1 |
+| `parque.png` | o parque com as quatro estações | livre, alta | D2 |
+| `lanche.png`, `esconde.png`, `ninho.png`, `musica.png` | cada estação na câmera de estação | estação | D3–D6 |
+| `hoje-jogo-1366.png`, `hoje-pulos.png` | como o jogo está hoje (P17), para comparar | jogo | — |
+
+### 0.3 O que copiar e o que não copiar
+
+**Copiar:** a forma de cada peça (geometrias, proporções, cores, `userData`), os números de
+`lugares.js` e as regras dos comentários (por exemplo: a estrela fica inclinada 0,86 rad para
+encarar a câmera; o dino parado fica 3/4 de frente, nunca de costas; o fogo é mais amarelo que
+laranja porque os telhados são laranja).
+
+**Não copiar:**
+- **As chamadas de desenho.** A referência junta tudo solto e tem 269 a 330 chamadas. No jogo,
+  as partes paradas de cada peça são juntadas por material (`juntarPorMaterial`, como no
+  `criarCarrinho`), e as peças estáticas da cidade (lojas, pontos, pórtico) entram na junção
+  por setor de `cidade.js`. O orçamento continua ≤ 150 chamadas na vista do jogo (3.3).
+- **Materiais com textura via `new THREE.MeshStandardMaterial`.** Na referência é assim porque o
+  cache de `material()` não distingue texturas. No jogo, use `material(cor, { map })` só se a
+  chave do cache incluir a textura (`textura.uuid`); senão, um cache próprio por peça.
+- **Várias coisas ao mesmo tempo.** A referência mostra 5 dinos, 4 obras e todos os bichinhos de
+  uma vez. No jogo há **um** dino, **uma** obra, **um** veículo e só as peças da missão atual.
+- **`poseEnquadrando` e `poseDoJogoEm`** da `cena.js` são da referência. No jogo, a câmera de
+  estação vira `calcularPoseEstacao` em `cena/camera.js` (Etapa D2), com teste.
+
+### 0.4 Medidas na tela (critério de aceite das etapas visuais)
+
+Medidas em px de CSS, em 1366×768, na câmera do jogo, tiradas das capturas. O jogo precisa
+chegar a **pelo menos 85 %** de cada uma, e nada pode tampar o alvo da missão.
+
+| Peça | Medida na captura | Mínimo no jogo | Captura |
+|---|---|---|---|
+| Caminhão de bombeiros (comprimento) | ~225 px | 190 px | `incendio` |
+| Chamas (largura do conjunto) | ~150 px | 128 px | `incendio` |
+| Coluna de fumaça (altura acima do telhado) | ~240 px | 200 px | `incendio` |
+| Carro da polícia (comprimento) | ~145 px | 123 px | `policia` |
+| Barra de luzes (largura) | ~45 px | 38 px | `policia` |
+| Guaxinim correndo (altura, escala 1,4) | ~85 px | 72 px | `policia` |
+| Betoneira (comprimento) | ~230 px | 195 px | `obra` |
+| Guindaste (altura) | ~280 px | 238 px | `obra` |
+| Caminhão-tanque (comprimento) | ~215 px | 183 px | `combustivel` |
+| Balão do carro parado (diâmetro) | ~55 px | 52 px | `combustivel` |
+| Buraco (largura) | ~115 px | 98 px | `buraco` |
+| Estrela (largura) | ~50 px | 44 px | `estrelas` |
+| Placa da loja (diâmetro) | ~60 px | 52 px | `pizzaria` |
+| Bichinho no ponto (altura) | ~55 px | 47 px | `bichos-jogo` |
+| Dino novo na câmera de pulos (altura) | ~115 px | 98 px | `musica` |
+| Fruta na árvore (diâmetro) | ~45 px | 38 px | `lanche` |
+
+Em 1920×1080 tudo escala junto (as capturas `-1920` são o conferido).
+
+### 0.5 Portão de aprovação por captura
+
+Igual ao P17. Em cada etapa marcada com ⟶ **portão de captura**:
+1. O executor abre o **jogo** (não a referência) em DEV com as opções que levam à mesma cena
+   (`?parado&veiculo=bombeiros&missao=incendio&lugar=casa-x-9z-17.9`, por exemplo; lista em 2.8)
+   e tira a captura com o `capturar.mjs`, que espera `dataset.pronto === '1'`.
+2. Salva em `/tmp/p18-capturas/etapa-<id>-<vista>.png` (fora do repositório) e mostra lado a lado
+   com a da referência.
+3. Mede as peças da tabela 0.4 (pode ser à mão, num editor de imagem) e escreve os números na
+   revisão da etapa.
+4. **Para e espera o “ok” do Diego.** Sem o ok, a etapa não está pronta, mesmo com os testes
+   passando.
+
+---
+
+## 1. Mecânica
+
+### 1.1 O que não muda (regras do P17)
+
+Tudo da seção 2 do plano do P17 continua valendo: câmera ao norte olhando para o sul, sem girar
+(+z = alto da tela, +x = esquerda da tela); carro preso às ruas, que segue reto nos nós de
+passagem e para nos cruzamentos de decisão; paradas automáticas só no alvo do tipo da missão;
+ajuda depois de 2 tentativas ou de 12 s / 24 s parado; uma fala por vez; botões ≥ 72 px; alvos 3D
+com esfera de toque de raio ≥ 1,2; nada com mais de 1 m de altura a menos de 2,5 m de um alvo;
+teclado e mouse no computador como plataforma principal. **Teclas que já existem:** setas e
+W A S D dirigem; Espaço ou B buzinam; R repete a fala; P pausa; 1 a 5 tocam nos blocos.
+
+### 1.2 Sorteio de lugares (aleatório, mas justo)
+
+Arquivo novo **puro** `rael/passeio-na-cidade/sorteio.js` (sem three, sem DOM, sem
+`localStorage`).
+
+**Gerador.** `criarSorteio(sortear = Math.random)` devolve `{ inteiro(n), escolher(lista),
+embaralhar(lista), escolherComPeso(lista, peso) }`. Para testes e DEV, `geradorComSemente(n)`
+(mulberry32) devolve uma função igual a `Math.random`. Hoje `tela.js` usa
+`parado ? () => 0 : Math.random`; passa a usar `?semente=` quando houver (DEV), senão o
+mesmo de hoje.
+
+**Candidatos por tipo de missão** (`CANDIDATOS[tipo](mapa)` devolve a lista completa, sem filtro):
+
+| Missão | Candidatos | De onde vêm |
+|---|---|---|
+| `incendio` | todas as casas (`tipo: 'casa'`, fora as lojas) que têm ponto de parada numa aresta | `mapa.construcoes` + `pontoDeParadaDoLote` |
+| `bandido` | casa roubada: casas numeradas 1 a 5; esconderijo: `ESCONDERIJOS_DO_BANDIDO` (6 becos) | `mapa.alvos`, `lugares.js` |
+| `obra` | `LOTES_DE_OBRA` (4 prédios) | `lugares.js` |
+| `buraco` | pontos no eixo das ruas leste-oeste, de 2 em 2 m | `pontosDeRua(mapa, { eixo: true })` |
+| `combustivel` | pontos na faixa que anda para o leste (ruas leste-oeste) ou para o sul (ruas norte-sul), de 2 em 2 m | `pontosDeRua(mapa, { faixaVisivel: true })` |
+| `loja` / `entrega` | as 4 lojas; casas numeradas 1 a 5 | `LOJAS`, `mapa.alvos` |
+| `passageiro` | os 2 pontos de ônibus × 4 bichinhos × lojas de destino | `PONTOS` |
+| `estrelas` | os 4 grupos de `ESTRELAS` que têm pelo menos N estrelas | `lugares.js` |
+| `lama` | as 2 poças de `POCAS` | `lugares.js` |
+| `balao` (P17) | continua com os lugares fixos de `mapa.baloes`; sorteio na E1 | `mapa.js` |
+
+**Filtros** (`sortearLugar(tipo, contexto)`), na ordem:
+1. **Alcançável:** existe `caminhoMaisCurto` do nó atual do carro até o nó do alvo, sem passar
+   pela ponte levantada nem pelo portão fechado (a não ser que a missão seja abrir).
+2. **Nem perto, nem longe demais:** a distância pela rota fica entre 18 m e 70 m. Se nenhum
+   candidato passar, a faixa vira 10 m a 120 m.
+3. **Fora dos cruzamentos:** o ponto de parada fica a pelo menos 6 m de qualquer nó (buraco e
+   carro parado), ou dentro da aresta com 3 m de folga (casas e lotes).
+4. **Trecho livre:** nenhuma outra coisa ativa (alvo de outra missão, fileira de estrelas,
+   poça, interdição, ponto de ônibus) a menos de 8 m pela rua.
+5. **Sem repetir:** nenhum dos últimos 3 lugares do mesmo tipo (`historico[tipo]`).
+6. **Alvo de asfalto bem à vista:** buraco e carro parado só nas ruas leste-oeste ou nas
+   norte-sul do lado sul, nunca nos 12 m antes de uma ponta do norte (indo para o norte, a câmera
+   mostra pouco do que vem à frente; é o motivo do `recuoNasPontasDoNorte`).
+
+Do que sobra, escolhe **com peso**: peso 3 para 25 m a 50 m de rota, peso 1 para o resto.
+Devolve `null` se nada sobrar. Quem chama troca então de tipo de missão (a montagem do passeio
+nunca trava).
+
+**Histórico.** `tela.js` guarda `historico` em `localStorage['passeio-na-cidade:lugares']`, até 3
+ids por tipo, e passa para o sorteio. Erro de leitura ou de gravação não quebra o jogo: segue sem
+histórico.
+
+**Ponto de parada de um lote** (`pontoDeParadaDoLote(lote, mapa)`): a frente da construção olha
+para a rua (`rotacaoY` 0 → +z; π → −z). O ponto fica no eixo dessa rua, na mesma coordenada
+x do lote, e só vale se cair dentro de uma aresta, com 3 m de folga dos nós. Exemplos conferidos:
+casa (−9; −17,9) → parada (−9; −22); lote obra-3 (33,9; −17,9) → parada (33,9; −22).
+
+### 1.3 Veículos de trabalho
+
+**Escolha (convite).** Acima dos três botões de passeio entra uma fileira **“Escolha o veículo”**
+com 5 cartões: carrinho azul, bombeiros, polícia, betoneira e tanque. Cada cartão tem 132×112 px
+e mostra a miniatura 3D do veículo (PNG gerado da referência, Etapa B1), sem texto visível, com
+`aria-label`. O cartão escolhido fica com borda amarela grossa e sobe 4 px. Tocar num cartão fala
+o nome do veículo (Apêndice A). A escolha fica salva em
+`localStorage['passeio-na-cidade:veiculo']`. A figura do topo do convite passa a ser a miniatura
+do escolhido.
+
+**O que muda com o veículo:**
+- **Carrinho azul:** os passeios de sempre (e os da Cidade Viva e do Parque, quando existirem).
+- **Bombeiros, polícia, betoneira, tanque:** os três botões viram **plantões** do veículo, com 2
+  (curto), 3 (médio) ou 4 (longo) pedidos, cada um num lugar sorteado, e terminam na garagem como
+  o passeio. A polícia faz 1, 2 ou 3, porque cada guaxinim vem com a devolução do bolo.
+- **Buzina vira sirene** nos bombeiros e na polícia: Espaço, B ou o botão tocam a sirene
+  (`sireneBombeiros` ou `sirenePolicia`) e as luzes piscam por 3 s. A betoneira e o tanque têm
+  `buzinaGrossa`. O botão troca o ícone para 🚨 nos dois primeiros.
+- **O veículo troca de verdade:** a peça 3D do carro é trocada pela do veículo (mesmo
+  `userData.corpo`/`rodas`), com a frente de cada um (`frenteDoVeiculo`, Apêndice B). Assim as
+  paradas automáticas param a frente do caminhão no lugar certo.
+
+**A ação (comum aos quatro).** Quando o veículo para no alvo, a missão pede uma **ação**: aparece
+o botão de ação (🔥💧 Água, 🪣 Cimento ou ⛽ Abastecer), de 120 px, acima da buzina, pulsando.
+**Espaço ou Enter** também fazem a ação (enquanto houver ação pendente, Espaço faz a ação e não
+buzina; a tecla B continua buzinando). Cada toque é **um passo de 3**. Segurar conta um passo a
+cada 0,9 s. Cada passo anima 0,8 s; um toque durante a animação fica guardado (no máximo 1). A
+ação nunca falha. Depois de 8 s sem tocar, a voz lembra (“Aperta o botão da água!”) e o botão
+pulsa mais forte. As setas ficam desligadas até a ação acabar.
+
+**Bombeiros: incêndio.**
+1. Sorteia a casa. O fogo (`criarFogo`) aparece em cima da cumeeira (y = 4,35 no lote), com a
+   **coluna de fumaça que se vê de longe** e o marcador verde de sempre por cima.
+2. Fala o pedido. Se a casa tem número, diz o número; senão, só “numa casa”. Não usar a cor do
+   telhado: o vermelho (`0xe2553f`) e o laranja (`0xd9643a`) da cidade quase não se distinguem.
+3. O caminhão para com a frente no ponto de parada. A escada gira para a casa e sobe (0,6 s,
+   `escada.rotation.order = 'YXZ'`, ângulo de subida 0,42 rad, como na captura).
+4. Ação: cada passo solta o jato (`posicionarJato`, 36 gotas) da ponta da escada até o telhado e
+   baixa o fogo 1/3 (`definirFogo` 1 → 0,66 → 0,33 → 0).
+5. Apagou: a fumaça vira vapor branco por 2 s, um bichinho aparece na porta e agradece, a escada
+   desce. Som `acerto`, depois a fala de acerto.
+
+**Polícia: pegar o guaxinim.**
+1. Sorteia a casa roubada (1 a 5) e o esconderijo (um dos 6 becos). Monta a **rota de fuga**:
+   do ponto de parada da casa até o beco, com 2 (curto), 3 (médio) ou 4 (longo) cruzamentos de
+   decisão, sem voltar e sem repetir nó (busca aleatória com o `sortear`; se não achar em 50
+   tentativas, usa `caminhoMaisCurto`).
+2. O guaxinim (`criarGuaxinim`, escala 1,4) sai correndo da porta com o bolo na mão. Fala o
+   pedido.
+3. **Perseguição sem frustração:** o guaxinim corre pela rota a 1,15× a velocidade do carro
+   quando o carro chega a ≤ 9 m (distância pela rota); para e pula no lugar (“Não me pega!”)
+   quando está ≥ 13 m à frente. **Em cada cruzamento ele espera** o carro chegar a ≤ 9 m e só
+   então vira, para a criança ver para que lado ele foi.
+4. Se o carro vira para o lado errado, o guaxinim para e chama (“Ei, polícia! Estou aqui!”). A
+   ajuda (trilha verde) leva até ele, contando tentativa como hoje.
+5. No beco ele para a 2 m da interdição (“Ih, rua sem saída!”). Quando a frente do carro chega a
+   ≤ 3,2 m, ele é **pego**: levanta as mãos, a fala, um `pop`, e ele aparece no banco de trás
+   (`bancoDeTras`). O bolo vai para o teto do carro.
+6. Encadeia na hora a **devolução**: “Agora leve o bolo de volta para a casa número N!”. É uma
+   missão `levar` (a mesma das entregas da Fase C) que termina na casa roubada.
+
+**Betoneira: obra e buraco.**
+- **Obra:** sorteia um lote de `LOTES_DE_OBRA`. O prédio do lote some e entra a obra na etapa 0
+  (tapume, terra e guindaste amarelo, que se vê de longe). A betoneira para com a **traseira**
+  (a calha) na frente da obra: o ponto de parada desta missão usa `traseiraDoVeiculo`. Cada
+  passo da ação despeja cimento (fio cinza da calha até o montinho, tambor girando rápido) e
+  sobe uma etapa: 1 térreo, 2 andar, 3 pronto (sai o guindaste e o tapume, laço vermelho,
+  confete, som `vitoria` curto). O prédio pronto fica até o fim do passeio; no seguinte, o lote
+  volta ao normal (D5).
+- **Buraco:** sorteia um ponto no eixo de uma rua leste-oeste. Buraco com 4 cones. Cada passo
+  diminui o buraco (escala 1 → 0,6 → 0,3) e no último vira remendo cinza; os cones saem pulando.
+- Plantão da betoneira: alterna obra e buraco (obra primeiro), nunca o mesmo lote duas vezes.
+
+**Caminhão-tanque: carro sem combustível.**
+1. Sorteia um ponto na faixa visível (1.2, filtro 6). Um carro de outra cor (rosa, verde-água ou
+   lilás, sorteada) fica parado ali, com o pisca-alerta laranja e o balão com a bomba de
+   combustível (desenhada em canvas, `desenharBombaDeCombustivel`).
+2. O tanque para atrás ou ao lado (o que vier primeiro pela rota: frente do tanque a ≤ 3 m do
+   carro, em qualquer das duas faixas).
+3. Ação: a mangueira liga os dois (linha curva de 8 segmentos) e um medidor de 3 gomos sobre o
+   carro enche um gomo por passo.
+4. Cheio: o carro buzina duas vezes, desliga o pisca, anda 20 m pela rua e some (encolhe em
+   0,3 s). Som `acerto`.
+
+**Plantão.** `montarPlantao(veiculo, nivel, sortear)` devolve a lista de pedidos (tipos) mais
+`garagem` no fim; os lugares são sorteados **na hora em que cada pedido começa** (assim o filtro
+de distância usa a posição real do carro). Não há mistura de veículos num mesmo plantão.
+
+### 1.4 Cidade Viva (carrinho azul)
+
+- **Lojas** (`LOJAS`): bolo, pizzaria, padaria e frutas, no lugar de 2 prédios e 2 casas. Placa
+  flutuante com a figura (OpenMoji já no repositório: `bolo.svg`, `pizza.svg`, `pao.svg`,
+  `maca.svg`) e toldo listrado. Missão `loja`: “Vamos à pizzaria!”. O carro para na frente; o
+  item aparece no **bagageiro** (`criarAcessoriosDoCarro`, vagas 1 e 2, escala 1,25).
+- **Entrega** (`levar`): leva o item da loja para uma casa numerada sorteada. Generaliza o
+  `balaoParaCasa` do P17 (o balão continua funcionando como antes, agora como `levar` com o
+  item `balao`).
+- **Passageiro:** um bichinho (cachorro, gato, coelho ou pato) espera num ponto de ônibus com o
+  balão do destino (a figura de uma loja). O carro para; o teto solar abre e o bichinho aparece
+  com a cabeça para fora (`assentoPassageiro`). O carro leva até a loja do balão; o bichinho
+  desce e acena. No máximo um passageiro por vez.
+- **Estrelas:** uma fileira de 3 (curto), 4 (médio) ou 5 (longo) estrelas num beco. São objetos
+  **de passagem** (o carro não para): cada estrela que o carro atravessa sobe, some num brilho e
+  a voz conta, no feminino: “Uma!”, “Duas!”, “Três!”… No fim: “Cinco estrelas!”.
+- **Lama e lava-rápido:** passar pela poça suja o carro (faixa marrom e respingos,
+  `lama.visible`), a voz reage e a missão seguinte é o lava-rápido. O pórtico tem escovas que
+  giram e bolhas; o carro passa devagar por baixo e sai limpo e brilhando 2 s.
+
+### 1.5 Parque do Dino
+
+- **Dino 2.0** (`criarDinoNovo`): cabeça grande com focinho, olhos com brilho, barriga clara,
+  placas laranja da cabeça ao rabo e rabo comprido. **Parado, fica sempre 3/4 de frente para a
+  câmera** (`rotacaoY` ±0,5), nunca de costas. O filhote é o mesmo modelo em azul, escala 0,45.
+- **Estações** (`PARQUE_DO_DINO.estacoes`): pulos (os blocos de hoje), música (os mesmos
+  blocos), lanche, esconde-esconde e ninho, cada uma com um chão de terra próprio. Cinco árvores
+  do parque mudam de lugar (`moverArvoresDoParque`) para não tampar nada.
+- **Câmera de estação:** `calcularPoseEstacao(estacao, tela)` enquadra os pontos da estação na
+  mesma direção (0; 27; −23) da câmera do jogo, com altura visível mínima de 10 a 11 m.
+- **Lanche:** o dino pede N frutas (“O dino quer duas maçãs!”). As frutas ficam na árvore
+  (6 lugares); a criança toca (ou tecla 1 a 6, ou um dos botões grandes de fruta) e a fruta cai
+  na cesta e depois na boca do dino. Fruta errada: a voz corrige com gentileza e a fruta volta.
+  Curto: 2 de um tipo; médio: 3; longo: 2 + 1 de dois tipos.
+- **Esconde-esconde:** a tela escurece 1 s, o dino se esconde num dos 4 esconderijos sorteados
+  (nunca o mesmo da vez anterior), **com o rabo para fora**. Tocar no esconderijo certo: ele
+  pula para fora, festa. Errado: sai uma surpresa (sapo, borboleta, passarinho, OpenMoji que já
+  existe) e a voz diz “Não está aqui!”. Três rodadas.
+- **Ninho:** o dino traz um ovo colorido (vermelho, azul ou amarelo, sorteado); a criança escolhe
+  o ninho da mesma cor (toque ou teclas 1 a 3). Três ovos; no fim os ovos chocam e nascem
+  filhotes.
+- **Dino músico:** o dino pula em 2, 3 ou 4 blocos tocando uma nota em cada (sequência
+  sorteada); a criança repete tocando os blocos. Errou: “Quase! Escuta de novo.” e repete a
+  mesma sequência. Três sequências.
+- **Pulos** (P17) viram a quinta brincadeira, com o dino novo e a mesma regra de hoje.
+- Nos passeios do carrinho, a missão “brincar com o dino” sorteia uma das cinco brincadeiras
+  (nunca a mesma de antes). No modo Parque do Dino (D8), o carro fica estacionado e as cinco
+  brincadeiras são feitas em sequência sorteada (curto 2, médio 3, longo 5).
+
+### 1.6 Montagem dos passeios (v2, Etapa E1)
+
+`montarPasseio(nivel, sortear, contexto)` deixa de ser lista fixa e passa a sortear de um
+**baralho de missões** com **orçamento de tempo** (soma de `duracaoEstimada`): curto ≈ 150 s,
+médio ≈ 240 s, longo ≈ 330 s. Regras:
+- uma missão de cada família por passeio (balão, casa/entrega, loja, passageiro, estrelas,
+  lama, ponte/chave/portão, parque), sem repetir o tipo da missão anterior;
+- **no máximo 1 passageiro e 2 itens** no carro ao mesmo tempo;
+- ponte e portão continuam onde o P17 os pede (o parque fica atrás da ponte);
+- sempre termina na `garagem`;
+- se o sorteio de lugar devolver `null`, troca a missão e tenta de novo (até 10 vezes).
+
+### 1.7 Álbum e conquistas (Etapa E2, decisão D9)
+
+`feitos` da rodada ganha contadores novos. `acumularPasseio` soma números e junta listas, e é
+compatível com as marcas antigas (o que não existe vale 0 ou lista vazia).
+
+| id | Nome | Meta | Conta | Figura |
+|---|---|---|---|---|
+| `cidade-bombeiro` | Bombeiro herói | 3 | incêndios apagados | `cidade/caminhao-de-bombeiros.svg` |
+| `cidade-policia` | Polícia da cidade | 3 | guaxinins pegos | `cidade/carro-de-policia.svg` |
+| `cidade-construtor` | Construtor | 3 | prédios prontos | `cidade/obra.svg` |
+| `cidade-abastecedor` | Abastecedor | 3 | carros abastecidos | `cidade/bomba-de-combustivel.svg` |
+| `cidade-frota` | Motorista de tudo | 4 | veículos diferentes usados (lista) | `caminhao.svg` |
+| `cidade-fregues` | Freguês | 4 | lojas diferentes (lista) | `pizza.svg` |
+| `cidade-entregador` | Entregador | 5 | entregas | `bolo.svg` |
+| `cidade-motorista-bichos` | Motorista dos bichos | 5 | passageiros | `coelho.svg` |
+| `cidade-estrelas` | Caçador de estrelas | 20 | estrelas | `estrela.svg` |
+| `cidade-lava` | Carro brilhando | 3 | lavagens | `carro.svg` |
+| `cidade-lanche` | Barriga cheia | 3 | lanches completos | `maca.svg` |
+| `cidade-esconde` | Achei o dino | 5 | rodadas de esconde achadas | `dinossauro.svg` |
+| `cidade-ninho` | Ninho cheio | 3 | ninhos completos | `ovo.svg` |
+| `cidade-maestro` | Maestro | 3 | músicas completas | `cidade/nota-musical.svg` |
+
+“Amigo do dino” (`cidade-dino`) passa a contar **qualquer** brincadeira do dino (pulos e as 4
+novas), não só os pulos. O valor guardado só pode subir: quem já tinha 4 pulos continua com 4.
+
+`registrarRodada` continua uma por passeio ou plantão; o **Passeio livre** continua sem
+figurinha.
+
+---
+
+## 2. Arquitetura
+
+### 2.1 Arquivos
+
+```
+rael/passeio-na-cidade/
+  mapa.js              (muda) dados novos de lugares.js; lotes de obra fora da junção; pontosDeRua
+  sorteio.js           (novo, puro) gerador, candidatos, filtros, sortearLugar, pontoDeParadaDoLote
+  veiculos.js          (novo, puro) VEICULOS, frenteDoVeiculo, traseiraDoVeiculo, montarPlantao
+  missoes.js           (muda) vira fachada: reexporta montarPasseio, falas e textos do registro
+  missoes/
+    registro.js        (novo, puro) registrarMissao, tipoDaMissao, lista de tipos
+    balao.js casa.js levar.js ponte.js chave.js portao.js parque.js garagem.js   (P17, migradas)
+    incendio.js bandido.js obra.js buraco.js combustivel.js                     (Fase B)
+    loja.js passageiro.js estrelas.js lama.js lavaRapido.js                     (Fase C)
+  parque/
+    registro.js        (novo, puro) contrato das brincadeiras
+    pulos.js           (migrada do jogo.js)
+    lanche.js esconde.js ninho.js musica.js                                     (Fase D)
+  jogo.js              (muda) avancarPasseio delega para o tipo da missão e para a brincadeira
+  acao.js              (novo, puro) a ação de 3 passos (Fase B)
+  tela.js              (muda) REACOES por evento; convite com veículos; botão de ação; histórico
+  cena/
+    veiculos.js        (novo) criarVeiculo(tipo): carrinho, bombeiros, polícia, betoneira, tanque
+    pecas-missoes.js   (novo) fogo, jato, guaxinim, obra, buraco, carro parado, medidor, mangueira
+    pecas-cidade.js    (novo) loja, ponto, bichinho, itens, acessórios do carro, estrela, poça, lava-rápido
+    pecas-parque.js    (novo) dino novo, frutas, árvore de frutas, cesta, esconderijos, ninho, ovo, onda
+    silhueta.js        (novo) silhueta do veículo atrás dos telhados
+    camera.js          (muda) calcularPoseEstacao
+    cidade.js          (muda) monta as peças novas, troca o veículo, esconde o prédio da obra
+    sincronizar.js     (muda) aplica o estado novo às peças
+public/figuras/cidade/
+  caminhao-de-bombeiros.svg (1F692)  carro-de-policia.svg (1F693)  fogo.svg (1F525)
+  guaxinim.svg (1F99D)  obra.svg (1F3D7)  bomba-de-combustivel.svg (26FD)
+  cone.svg (1F6A7)  nota-musical.svg (1F3B5)
+  veiculos/carro.png bombeiros.png policia.png betoneira.png tanque.png   (miniaturas, Etapa B1)
+shared/sons.js         (muda) sireneBombeiros, sirenePolicia, buzinaGrossa, jato, despejo, nota1..nota5
+shared/conquistas-descobertas.js (muda) conquistas novas e acumularPasseio (E2)
+tests/passeio-na-cidade*.test.js (novos testes por área; ver cada etapa)
+```
+
+Os 8 SVGs vêm do **mesmo commit** do OpenMoji já usado em `cidade/balao.svg`
+(`aeb8bb3a59e2de39c754ac79180c8131c906acea`, pasta `color/svg`). São só renomeados, sem
+nenhuma mudança no desenho. A atribuição entra em `public/figuras/LICENCA.txt`, na seção da
+subpasta `cidade/`, no mesmo formato. **É a única coisa que se baixa de fora em todo o plano.**
+
+### 2.2 Contrato de um tipo de missão
+
+Cada arquivo de `missoes/` exporta um objeto e o registra. Puro: sem three, sem DOM.
+
+```js
+/**
+ * @typedef {object} TipoDeMissao
+ * @property {string} tipo                       'incendio', 'bandido', 'loja'…
+ * @property {string[]} veiculos                 quem faz: ['carro'] ou ['bombeiros'] etc.
+ * @property {string} familia                    'balao' | 'casa' | 'loja' | 'parque' | 'trabalho'…
+ * @property {number} duracaoEstimada            segundos (orçamento do passeio, 1.6)
+ * @property {(ctx) => object|null} prepararMissao   sorteia o lugar e devolve os dados da missão
+ *                                                (ctx = { estado, mapa, sortear, historico })
+ * @property {(missao) => string} texto          texto curto do cartão (aria e roteiro)
+ * @property {(missao) => string} icone          figura do cartão ('cidade/fogo.svg')
+ * @property {(missao) => string} falaPedido
+ * @property {(missao, detalhe) => string} falaAcerto
+ * @property {(missao, alvo) => string|null} falaErro
+ * @property {(missao, estado, mapa) => object|null} alvoAtual    marcador, trilha de ajuda
+ * @property {(missao, alvo, estado) => boolean} paraEm         parada automática aqui?
+ * @property {(missao, alvo, estado) => boolean} ehCerto
+ * @property {(estado, missao, alvo, mapa) => { estado, eventos }} aoParar
+ * @property {(estado, missao, dt, entrada, mapa) => { estado, eventos }} [avancar]
+ *           lógica própria por quadro (guaxinim que corre, ação de 3 passos, estrelas)
+ */
+```
+
+`jogo.js` não tem mais `if (missao.tipo === …)`: chama `tipoDaMissao(missao.tipo).paraEm(...)`
+e assim por diante. Os casos especiais do P17 (semáforo, ponte, portão) continuam no núcleo,
+porque valem para qualquer missão.
+
+`tela.js` troca o `if/else` de `processarEventos` por um mapa `REACOES[evento.tipo](evento)`,
+uma função por evento, cada uma fazendo só fala, som e chamadas ao `sincronizador`.
+
+**Eventos novos** (todos com `{ tipo, ... }`):
+`acaoPedida {acao}`, `acaoPasso {acao, passo, total}`, `acaoConcluida {acao}`,
+`bandidoCorreu`, `bandidoEsperou`, `bandidoEncurralado`, `bandidoPego`, `itemNoCarro {item}`,
+`itemEntregue {item, casa}`, `passageiroEntrou {bicho}`, `passageiroDesceu {bicho}`,
+`estrelaPega {numero, total}`, `carroSujou`, `carroLavado`, `obraSubiu {etapa}`,
+`sireneLigada`, `brincadeiraComecou {nome}`, `brincadeiraPasso {nome, certo}`,
+`brincadeiraConcluida {nome}`.
+
+### 2.3 Contrato de uma brincadeira do parque
+
+```js
+/**
+ * @typedef {object} Brincadeira
+ * @property {string} nome                              'pulos' | 'lanche' | 'esconde' | 'ninho' | 'musica'
+ * @property {string} estacao                           chave de PARQUE_DO_DINO.estacoes
+ * @property {(nivel, sortear) => object} criar          estado inicial (rodadas sorteadas)
+ * @property {(b, dt, entrada) => { b, eventos }} avancar entrada = { tocou: id | null, tecla }
+ * @property {(b) => boolean} concluida
+ * @property {(b) => string} falaPedido
+ * @property {(b) => Array<{id, figura, tecla}>} botoes   botões DOM grandes (≥ 72 px)
+ * @property {(b) => string[]} tocaveis                   ids 3D tocáveis agora (esferas de toque)
+ */
+```
+
+Os pulos do P17 (`blocos: { ativo, proximo, emCima, pulo }`, `vezDoDino`) saem do `jogo.js` e
+viram `parque/pulos.js` **sem mudar o comportamento** (o teste de ouro prova, A1).
+
+### 2.4 Veículos
+
+```js
+export const VEICULOS = Object.freeze([
+  { id: 'carro',     som: 'buzina',          sirene: false, frente: 1.56, traseira: 1.56, missoes: ['passeio'] },
+  { id: 'bombeiros', som: 'sireneBombeiros', sirene: true,  frente: 2.48, traseira: 2.43, missoes: ['incendio'] },
+  { id: 'policia',   som: 'sirenePolicia',   sirene: true,  frente: 1.56, traseira: 1.56, missoes: ['bandido'] },
+  { id: 'betoneira', som: 'buzinaGrossa',    sirene: false, frente: 2.48, traseira: 3.09, missoes: ['obra', 'buraco'] },
+  { id: 'tanque',    som: 'buzinaGrossa',    sirene: false, frente: 2.48, traseira: 2.10, missoes: ['combustivel'] },
+]);
+```
+
+`frente` e `traseira` são as distâncias (m, já com a escala 1,2) do centro do veículo até a
+ponta da frente e até a ponta de trás, com 0,15 m de folga. Elas substituem o `FRENTE_DO_CARRO`
+fixo do `jogo.js`. Os nomes e falas ficam no Apêndice A.
+
+### 2.5 Estado (acréscimos)
+
+```js
+estado = {
+  ...hoje,
+  veiculo: 'carro' | 'bombeiros' | 'policia' | 'betoneira' | 'tanque',
+  acao: null | { acao: 'agua' | 'cimento' | 'combustivel', passo: 0..3, animando: 0, guardado: 0, parado: 0 },
+  sirene: 0,                                   // segundos de luz que faltam
+  bandido: null | { rota: [noIds], s: metros na rota, fase: 'fugindo' | 'esperando' | 'encurralado' | 'pego' },
+  itens: [],                                   // até 2: 'pizza' | 'pao' | 'frutas' | 'bolo' | 'balao'
+  passageiro: null | { bicho, destino },
+  sujo: false,
+  obra: null | { lote, etapa: 0..3 },
+  brincadeira: null | { nome, ... },
+}
+```
+
+### 2.6 Desenho e desempenho
+
+- **Orçamento:** ≤ 150 chamadas e ≤ 150 mil triângulos na vista do jogo, em qualquer missão
+  (medir com `?medir`). Hoje o jogo usa 122 a 130 chamadas.
+- Só existe **um** veículo na cena por vez (trocar = tirar o anterior e chamar `dispose` nas
+  geometrias que não são compartilhadas).
+- As peças de missão (fogo, guaxinim, obra, buraco, carro parado, frutas, ovos) são criadas no
+  começo da missão e liberadas no fim. Gotas, bolhas e estrelas usam `InstancedMesh`.
+- Lojas, pontos de ônibus e pórtico do lava-rápido são estáticos: entram na junção por setor.
+- Os 4 prédios de `LOTES_DE_OBRA` ficam **fora** da junção (um grupo cada), para poderem sumir.
+  Custo: até 4 chamadas.
+- A fumaça usa um material só e no máximo 7 bolas; o fogo, 2 materiais.
+- `qualidade: 'economica'` (P17): sem sombras nas peças de missão e metade das gotas e bolhas.
+
+**Silhueta (Etapa A4, decisão D10).** Nas ruas leste-oeste, o carro que anda para o oeste fica na
+faixa norte e os telhados das casas do lado norte tampam a metade de baixo dele (a primeira
+captura da polícia na referência mostrou isso; por isso a polícia da `capturas/policia.png` anda
+para o leste). A correção:
+1. Para cada malha de `userData.corpo` do veículo, uma cópia que **compartilha a geometria**, com
+   `MeshBasicMaterial({ color: 0x9cc8ff, blending: THREE.AdditiveBlending, depthWrite: false,
+   depthFunc: THREE.GreaterDepth })` e `transparent: false`.
+2. `renderOrder`: cidade 0, silhueta 1, veículo 2. Como a silhueta é opaca (fica na lista de
+   opacos) e é desenhada **antes** do veículo, só aparece onde algo da cidade está na frente; o
+   próprio veículo não se cobre.
+3. Custo: no máximo +6 chamadas. Teste visual: o carro andando para o oeste na rua z = 0
+   entre x = 6 e x = 14 mostra a parte escondida em azul claro.
+4. Se der problema em algum navegador (Safari), alternativa: subir a câmera 2 m quando o carro
+   está na faixa norte de uma rua leste-oeste. Só com o ok do Diego.
+
+### 2.7 Pastas de dados e lugares
+
+Os números de `docs/planos/p18-referencia/lugares.js` vão para o `mapa.js` **sem mudar nada**:
+`LOJAS`, `PONTOS`, `LAVA_RAPIDO`, `POCAS`, `ESTRELAS`, `REMOVER`, `PARQUE_DO_DINO`,
+`LOTES_DE_OBRA`, `ESCONDERIJOS_DO_BANDIDO`. Na Etapa A5 entram os dois últimos e a parte de
+`REMOVER` que fala da obra; na C1, o resto da cidade; na D2, o parque.
+
+### 2.8 Opções de inspeção (só em DEV, como no P17)
+
+| Opção | Efeito |
+|---|---|
+| `?veiculo=bombeiros` | começa com esse veículo, sem passar pelo convite |
+| `?missao=incendio` | começa direto nessa missão (já existe para as do P17) |
+| `?lugar=<id>` | força o lugar do sorteio (`casa-x-9z-17.9`, `obra-3`, `x38z0`, `rua-x-11z0`) |
+| `?semente=42` | sorteio com semente fixa |
+| `?brincadeira=lanche` | vai ao parque e começa a brincadeira |
+| `?acao=2` | começa a ação já no passo 2 (para captura) |
+| `?parado`, `?vista`, `?medir`, `?qualidade` | como hoje |
+
+Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
+
+---
+
+## 3. Protocolo do executor (Gemini)
+
+1. **Branch:** `p18-cidade-viva`, criada a partir de `main`. **Nunca** mesclar em `main` sem o
+   Diego: o Netlify publica cada push em `main` na hora. Push da branch só quando o Diego pedir.
+2. **Um commit por etapa**, em pt-BR, começando com `P18 — Etapa <id>:` (ex.:
+   `P18 — Etapa B2: bombeiros e incêndio`).
+3. **Comandos** (os scripts do `package.json` já usam os binários locais; o `:` no nome da pasta
+   quebra o `PATH`, então **não** chamar `vite`, `vitest` ou `tsc` soltos nem com `npx`):
+   `npm test`, `npm run typecheck`, `npm run build`, `npm run dev`.
+4. **Ao terminar cada etapa:** `npm test && npm run typecheck && npm run build` sem erro, **com a
+   saída colada na resposta**; console do navegador sem erro nem aviso novo; capturas quando a
+   etapa pedir (0.5).
+5. **Arquivos permitidos:** só os da lista da etapa. Precisando de outro, **parar e perguntar**.
+6. **Copiar da referência, não reinventar.** Se uma peça precisar mudar, mudar primeiro na
+   referência, capturar, mostrar ao Diego e só então levar ao jogo.
+7. **Nada de fora**, exceto os 8 SVGs do OpenMoji (2.1), na Etapa B1.
+8. **Cuidados que já deram problema com o Gemini no P17:**
+   - **O teste segue o plano, nunca o código.** No P17, um teste do Gemini afirmava o
+     comportamento errado (parar na casa errada) e por isso passava. Antes de escrever um teste,
+     ache a regra no plano e cite a seção no nome ou num comentário do teste.
+   - **Não reescrever arquivos inteiros.** Mudanças pequenas e localizadas; não renomear funções
+     exportadas que já existem; não apagar comentários.
+   - **Não mudar os números** de `lugares.js` nem as falas do Apêndice A (nem uma vírgula).
+   - **Não trocar `Math.random` por constante antes de a cidade ser montada** (aviso da Etapa 4
+     do P17: os ids dos materiais ficam iguais e a junção mistura as placas).
+   - **Não marcar `[x]` sem prova.** Cada caixa marcada tem de vir com o comando, o teste ou a
+     captura que a prova. O que só dá para conferir à mão fica `[ ]`, com a nota “falta o Diego”.
+   - **Não adicionar dependência** nem mudar a versão do three.
+9. **Revisão ao fim de cada fase:** antes de começar a fase seguinte, o Diego (ou o Claude, a
+   pedido dele) revisa o diff da fase. O executor escreve, no fim de cada etapa, um bloco
+   “Revisão (data)” com o que mudou fora do previsto, como a seção 5 do plano do P17 faz.
+
+---
+
+## 4. Etapas
+
+### Fase 0 — Preparação
+
+#### Etapa 0 — Branch, referência e linha de base
+
+**Arquivos:** nenhum do jogo. Só `/tmp/p18-capturas/` (fora do repositório).
+
+1. A branch `p18-cidade-viva` já existe (criada da `main` em 2026-11-29, só com este plano, a
+   referência e o aviso no `MELHORIAS.md`). Fazer checkout dela e trazer a `main` se ela tiver
+   andado (`git merge main`; sem conflito esperado, porque a branch só mexe em `docs/` e no aviso).
+2. `npm install`, `npm test`, `npm run typecheck`, `npm run build`: tudo passa antes de mudar
+   qualquer coisa. Anotar o número de testes (no fim do P17 eram 660).
+3. `npm run dev`, abrir a referência e passar por todas as vistas da tabela 0.2. Elas devem
+   abrir sem erro no console.
+4. Capturar `incendio` e `veiculos-jogo` da referência e comparar com as de `capturas/`
+   (confere que a máquina desenha igual).
+5. Capturar o **jogo de hoje** em 4 cenas (largada, ponte, parque com pulos, garagem) com
+   `?parado` e guardar como linha de base em `/tmp/p18-capturas/base-*.png`.
+6. Medir com `?medir` a vista do jogo na largada: anotar chamadas e triângulos.
+
+**Aceite:**
+- [ ] Os três comandos passam na `main` sem mudança.
+- [ ] Todas as vistas da referência abrem sem erro.
+- [ ] As capturas da referência batem com as do repositório.
+- [ ] Linha de base guardada e números de `?medir` anotados na resposta.
+
+> **Prompt:** “Execute a Etapa 0 de `docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md`.
+> Leia antes as seções 0, 1.1 e 3. Não mude nenhum arquivo do jogo. Mostre a saída dos três
+> comandos, os números do `?medir` e as capturas lado a lado.”
+
+### Fase A — Base técnica (quase nada muda para o Rael)
+
+#### Etapa A1 — Teste de ouro
+
+**Arquivos:** `tests/passeio-na-cidade-ouro.test.js` (novo),
+`tests/fixtures/passeio-na-cidade-ouro.json` (novo).
+
+1. Escrever um “robô” de teste (pode reaproveitar o dos testes do P17) que joga os passeios
+   **curto, médio e longo** com `sortear` fixo (`geradorComSemente(1)`, `(2)` e `(3)`: 9 rodadas),
+   seguindo `caminhoMaisCurto`, com passos de 1/30 s, e pulando os blocos certos no parque.
+2. Para cada rodada, gravar a **sequência de eventos** (só `tipo` e os campos que não são
+   número de ponto flutuante; posições arredondadas a 0,01) e o estado final resumido
+   (missões feitas, `feitos`).
+3. Com a variável `GRAVAR_OURO=1`, o teste grava o JSON; sem ela, compara e falha mostrando a
+   primeira diferença.
+4. Gravar uma vez **antes** de qualquer refatoração e fazer o commit do JSON.
+
+**Aceite:**
+- [ ] 9 rodadas gravadas; o teste passa sem `GRAVAR_OURO`.
+- [ ] Mudar à toa uma fala no `missoes.js` faz o teste falhar (provar e desfazer).
+
+> **Prompt:** “Execute a Etapa A1. O teste de ouro é a rede de segurança das Etapas A2 e A3: ele
+> precisa pegar qualquer mudança de comportamento. Mostre que ele falha quando você muda uma
+> fala e passa de novo quando desfaz.”
+
+#### Etapa A2 — Registro de missões e reações
+
+**Arquivos:** `missoes.js`, `missoes/registro.js`, `missoes/balao.js`, `missoes/casa.js`,
+`missoes/levar.js`, `missoes/ponte.js`, `missoes/chave.js`, `missoes/portao.js`,
+`missoes/parque.js`, `missoes/garagem.js`, `jogo.js`, `tela.js`, testes.
+
+1. Criar o contrato de 2.2 e mover **cada** tipo do P17 para o seu arquivo, copiando a lógica de
+   `falaDaMissao`, `falaDeAcerto`, `falaDeErro`, `textoDaMissao`, `alvoDaMissao`,
+   `alvoCompativelComMissao`, `alvoEhCerto` e do trecho de parada do `avancarPasseio`.
+2. `balaoParaCasa` vira `levar` com `item: 'balao'`. O texto, as falas e os eventos ficam
+   **iguais** (o teste de ouro não pode mudar).
+3. `missoes.js` continua exportando `montarPasseio`, `falaDaMissao` etc. (fachada), para não
+   quebrar quem importa.
+4. `jogo.js`: trocar os `if (tipo === …)` por chamadas ao tipo registrado. Semáforo, ponte e
+   portão ficam no núcleo.
+5. `tela.js`: `processarEventos` vira `REACOES[evento.tipo]`, e `atualizarPainelDaMissao` usa
+   `tipo.icone(missao)` e `tipo.texto(missao)`.
+6. Testes: cada tipo tem um teste pequeno (pedido, acerto, erro, `paraEm`, `ehCerto`).
+
+**Aceite:**
+- [ ] Teste de ouro passa **sem regravar**.
+- [ ] Nenhum `missao.tipo ===` sobrou em `jogo.js` (fora dos 3 casos do núcleo, comentados).
+- [ ] `npm test`, `typecheck`, `build` passam.
+
+> **Prompt:** “Execute a Etapa A2. É refatoração pura: nada pode mudar para o Rael. Se o teste de
+> ouro falhar, o erro é seu e não do teste; não regrave o JSON. Mostre o diff do `jogo.js`.”
+
+#### Etapa A3 — Brincadeiras do parque (pulos migrados)
+
+**Arquivos:** `parque/registro.js`, `parque/pulos.js`, `jogo.js`, `tela.js`,
+`missoes/parque.js`, testes.
+
+1. Criar o contrato de 2.3. Mover a lógica dos pulos (`blocos`, `vezDoDino`, `blocosTocaveis`,
+   `DURACAO_PULO_DINO`, `DURACAO_FESTA_DINO`, eventos e falas) para `parque/pulos.js`.
+2. `estado.brincadeira` substitui `estado.blocos` (manter `blocosTocaveis(estado)` exportada,
+   agora lendo da brincadeira).
+3. A missão do parque passa a iniciar “uma brincadeira” (hoje sempre `pulos`).
+4. Os botões de bloco (`bloco-1` a `bloco-5`) passam a vir de `brincadeira.botoes(b)`.
+
+**Aceite:**
+- [ ] Teste de ouro passa sem regravar.
+- [ ] Pulos jogados à mão no navegador: igual a antes (captura igual a `base-parque.png`).
+
+> **Prompt:** “Execute a Etapa A3. Mesma regra da A2: comportamento idêntico, o teste de ouro
+> decide.”
+
+#### Etapa A4 — Silhueta e curva sem “S” ⟶ portão de captura
+
+**Arquivos:** `cena/silhueta.js` (novo), `cena/cidade.js`, `cena/sincronizar.js`,
+`animacoes.js`, testes.
+
+1. Silhueta como em 2.6, aplicada ao veículo (hoje o carrinho).
+2. Curva: com `?parado` desligado, registrar a pose do carro a cada 1/30 s numa curva à direita
+   e numa à esquerda (teste puro com `poseDoCarro`/`curvaDoTrecho` de `animacoes.js`).
+   Calcular o desvio lateral em relação ao eixo da faixa de entrada e de saída. **O desvio não
+   pode trocar de sinal** durante a curva (é o “S”). Se trocar, corrigir a curva em
+   `animacoes.js` e deixar o teste como prova.
+3. Captura: carro andando para o oeste na rua z = 0, em x = 10 (atrás das casas 6,6 e 12,3).
+
+**Aceite:**
+- [ ] Na captura, a parte do carro atrás do telhado aparece em azul claro; o resto, normal.
+- [ ] O carro sozinho, sem nada na frente, fica igual a antes (sem tom azul).
+- [ ] Teste da curva passa (sem troca de sinal) nas 8 curvas possíveis (4 direções × 2 lados).
+- [ ] `?medir`: no máximo +6 chamadas.
+- [ ] Portão de captura (0.5) com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa A4. Leia 2.6 (silhueta). Mostre a captura com o carro atrás do
+> telhado e os números do `?medir` antes e depois.”
+
+#### Etapa A5 — Sorteio de lugares
+
+**Arquivos:** `sorteio.js` (novo), `mapa.js` (`pontosDeRua`, `LOTES_DE_OBRA`,
+`ESCONDERIJOS_DO_BANDIDO`, parte da obra no `REMOVER`), `tela.js` (histórico e `?semente`,
+`?lugar`), `tests/passeio-na-cidade-sorteio.test.js` (novo).
+
+1. Escrever tudo da seção 1.2. `pontosDeRua(mapa, opcoes)` em `mapa.js` (puro).
+2. Tirar as 3 árvores da frente dos lotes de obra (`REMOVER`, comentário “lote de obra”).
+3. Testes (com `geradorComSemente`):
+   - mesma semente, mesmo resultado;
+   - 1.000 sorteios de `incendio` a partir da largada: todo resultado passa nos 6 filtros; pelo
+     menos 15 casas diferentes aparecem;
+   - nunca devolve um dos últimos 3 do histórico;
+   - com a ponte levantada, nada atrás dela;
+   - `buraco` e `combustivel` nunca a menos de 6 m de um nó, nem nos 12 m antes de uma ponta do
+     norte;
+   - `pontoDeParadaDoLote` dos exemplos de 1.2;
+   - quando nada passa, devolve `null` (e não trava).
+
+**Aceite:**
+- [ ] Testes acima passam.
+- [ ] Teste de ouro passa sem regravar (o sorteio ainda não é usado pelas missões do P17).
+
+> **Prompt:** “Execute a Etapa A5. O sorteio é puro: nada de `localStorage` dentro de
+> `sorteio.js`. Cada filtro da seção 1.2 tem pelo menos um teste com o número do filtro no nome.”
+
+**Revisão da Fase A** (antes da Fase B): o Diego revisa o diff de A1 a A5.
+
+### Fase B — Veículos de trabalho → validação nº 3 com o Rael
+
+#### Etapa B1 — Os veículos e a escolha no convite ⟶ portão de captura
+
+**Arquivos:** `cena/veiculos.js` (novo), `veiculos.js` (novo), `cena/cidade.js`,
+`cena/sincronizar.js`, `jogo.js` (frente por veículo), `tela.js`, `index.html`,
+`passeio-na-cidade.css`, `shared/sons.js`, `public/figuras/cidade/*.svg` (8),
+`public/figuras/LICENCA.txt`, `public/figuras/cidade/veiculos/*.png` (5),
+`docs/planos/p18-referencia/cena.js` (vista `miniatura`), testes.
+
+1. Copiar de `p18-referencia/veiculos.js` as quatro funções dos veículos, `barraDeLuzes`,
+   `piscarLuzes`, `rodas`, `cabine` e `sombraDeContato`, juntando as partes paradas por material.
+   As luzes da sirene ficam fora da junção (cada uma com material próprio, para piscar).
+   `criarVeiculo('carro')` devolve o `criarCarrinho` de hoje.
+2. `veiculos.js` (puro): `VEICULOS` (2.4), `frenteDoVeiculo`, `traseiraDoVeiculo`. O `jogo.js`
+   usa `frenteDoVeiculo(estado.veiculo)` onde hoje usa `FRENTE_DO_CARRO`.
+3. **Miniaturas:** criar na referência a vista `miniatura&veiculo=<id>` (um veículo só, 3/4 de
+   frente, fundo `#fff6d6` do cartão, 480×320) e gerar os 5 PNG com o `capturar.mjs`. Conferir
+   que cada PNG tem menos de 60 KB.
+4. Convite: fileira “Escolha o veículo” (1.3) acima dos botões de passeio; navegação por Tab e
+   setas ◀ ▶ entre os cartões; Enter escolhe. A figura do convite vira a miniatura escolhida.
+   Com um veículo de trabalho escolhido, os botões dizem “🚒 Plantão curto/médio/longo” (o
+   ícone segue o veículo).
+5. Sons novos em `shared/sons.js` (sintetizados, como os outros): `sireneBombeiros` (desliza de
+   550 Hz para 880 Hz e volta, 1,2 s), `sirenePolicia` (alterna 660 Hz e 880 Hz, 3 vezes por
+   segundo, 1,2 s), `buzinaGrossa` (2 notas graves, 0,5 s).
+6. Buzina vira sirene (1.3) e as luzes piscam por 3 s (`estado.sirene`).
+7. Baixar os 8 SVGs (2.1) e escrever a atribuição.
+8. Por enquanto o veículo de trabalho faz o **passeio normal** (o plantão vem na B6): serve para
+   dirigir e testar.
+
+**Testes:** `frenteDoVeiculo` e `traseiraDoVeiculo` de cada um; o carro de bombeiros para com a frente no ponto da casa
+(robô); a escolha do convite é guardada e lida de volta; sem `localStorage`, o carrinho azul é
+o padrão.
+
+**Captura:** `?parado&veiculo=<id>` na largada para os 5; e a fila no gramado (vista DEV
+`?vista=veiculos`, se existir no jogo; senão, só as 5 largadas).
+
+**Aceite:**
+- [ ] Os 5 veículos dirigíveis, com as rodas girando e as luzes piscando com a sirene.
+- [ ] Medidas da tabela 0.4 (bombeiros ≥ 190 px, polícia ≥ 123 px, betoneira ≥ 195 px,
+  tanque ≥ 183 px).
+- [ ] Convite com os 5 cartões em 1366×768 e 1920×1080, sem rolar a página; em 400×760 os
+  cartões quebram em duas linhas.
+- [ ] `?medir`: ≤ 150 chamadas com qualquer veículo.
+- [ ] Atribuição OpenMoji escrita; nenhum desenho alterado.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa B1. Copie os veículos de `docs/planos/p18-referencia/veiculos.js`
+> sem mudar proporção nem cor. A lista de SVGs de 2.1 já foi aprovada (D6): baixe exatamente esses 8. Mostre as
+> 5 capturas da largada lado a lado com `capturas/veiculos-jogo.png`.”
+
+#### Etapa B2 — Ação de 3 passos e incêndio ⟶ portão de captura
+
+**Arquivos:** `acao.js` (novo), `missoes/incendio.js` (novo), `cena/pecas-missoes.js` (novo:
+fogo, jato), `jogo.js`, `tela.js`, `index.html` (botão de ação), `passeio-na-cidade.css`,
+`cena/sincronizar.js`, `shared/sons.js` (`jato`), testes.
+
+1. `acao.js` (puro): o estado `acao` de 2.5 e `avancarAcao(acao, dt, entrada)`, com as regras de
+   1.3 (3 passos, 0,8 s por passo, 1 guardado, segurar = 1 passo a cada 0,9 s, lembrete aos 8 s).
+2. Botão de ação: 120 px, acima da buzina, `aria-label` com o nome da ação; pulsa (para com
+   “reduzir movimento”). Espaço/Enter fazem a ação só enquanto `estado.acao` existir.
+3. `missoes/incendio.js`: `prepararMissao` chama `sortearLugar('incendio', …)`; o alvo é a casa;
+   a parada usa a frente do veículo. Fala com o número da casa, se ela tiver (Apêndice A).
+4. Peças: `criarFogo`, `definirFogo`, `criarJatoDeAgua`, `posicionarJato` copiados da
+   referência. A escada gira e sobe (1.3). Morador: um `criarBichinho` sorteado aparece na porta
+   e acena (se a Fase C ainda não trouxe os bichinhos, copiar `criarBichinho` agora para
+   `cena/pecas-cidade.js`).
+5. Fumaça visível de longe: a coluna sobe até 7 m e balança devagar; com o carro a mais de 40 m,
+   o marcador verde fica por cima da fumaça.
+
+**Testes:** ação completa com toques e com tecla segurada; toque durante a animação guardado;
+lembrete aos 8 s, uma vez só; robô com `?semente` acha e apaga 20 incêndios seguidos sem
+travar; nunca a mesma casa duas vezes seguidas.
+
+**Captura:** `?parado&veiculo=bombeiros&missao=incendio&lugar=casa-x-9z-17.9&acao=1` comparada a
+`capturas/incendio.png`.
+
+**Aceite:**
+- [ ] Incêndio do pedido ao agradecimento, só ouvindo a voz.
+- [ ] Chamas ≥ 128 px, fumaça ≥ 200 px acima do telhado.
+- [ ] As setas não fazem nada durante a ação; a buzina (B) continua.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa B2. A ação de 3 passos é comum aos quatro veículos: escreva-a
+> genérica em `acao.js`. Falas exatas do Apêndice A.”
+
+#### Etapa B3 — Polícia e o guaxinim ⟶ portão de captura
+
+**Arquivos:** `missoes/bandido.js` (novo), `missoes/levar.js`, `cena/pecas-missoes.js`
+(guaxinim), `jogo.js`, `tela.js`, `cena/sincronizar.js`, testes.
+
+1. Rota de fuga (1.3, passo 1) com o sorteador. O guaxinim é um objeto que anda **na rota**
+   (`s` em metros), com as regras de distância (9 m / 13 m / espera no cruzamento / 2 m antes da
+   interdição / pego a ≤ 3,2 m). Velocidade: 1,15 × `VELOCIDADE_POR_NIVEL[nivel]`.
+2. Animação: pernas balançando ao correr, pulinho quando espera, mãos para cima quando é pego
+   (como em `capturas/guaxinim.png`), escala 1,4 na rua.
+3. Pego: o guaxinim vai para o `bancoDeTras` (aparece pela janela de trás, escala 0,8); o bolo
+   (`criarItem('bolo')` da Fase C, copiar agora se ainda não existe) vai para o teto.
+4. A devolução é uma missão `levar` com `item: 'bolo'` e `casa` = casa roubada, colocada logo
+   em seguida.
+5. A ajuda (trilha verde) aponta para o guaxinim quando ele está esperando por um erro.
+6. Sirene ligada durante toda a perseguição (luzes; o som só quando a criança toca a sirene).
+
+**Testes:** rota com 2/3/4 cruzamentos, sem repetir nó, termina num esconderijo; o guaxinim
+nunca fica a mais de 13 m à frente do carro pela rota; espera em cada cruzamento até o carro
+chegar; com o robô errando de propósito uma vez, ele espera e a ajuda liga na segunda; pego
+sempre (100 sementes); a devolução termina na casa certa.
+
+**Captura:** `?parado&veiculo=policia&missao=bandido&semente=7` com o guaxinim na frente do
+carro, comparada a `capturas/policia.png`.
+
+**Aceite:**
+- [ ] Perseguição do começo à devolução, só ouvindo a voz e seguindo o guaxinim.
+- [ ] Guaxinim ≥ 72 px de altura; nunca some da tela enquanto foge (pode sair por 1 s numa
+  curva; mais que isso é defeito).
+- [ ] Nada assusta: sem som alto de batida, sem “preso”, sem grade.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa B3. A perseguição não pode frustrar: o guaxinim sempre espera.
+> Escreva primeiro os testes de distância e de espera.”
+
+#### Etapa B4 — Betoneira: obra e buraco ⟶ portão de captura
+
+**Arquivos:** `missoes/obra.js`, `missoes/buraco.js` (novos), `cena/pecas-missoes.js` (obra,
+buraco), `cena/cidade.js` (prédios dos lotes de obra fora da junção; esconder e mostrar),
+`jogo.js`, `tela.js`, `cena/sincronizar.js`, `shared/sons.js` (`despejo`), testes.
+
+1. Obra: lote sorteado; o prédio some e entra `criarObra` (etapa 0). A parada usa
+   **`traseiraDoVeiculo`**: a betoneira para com a calha na frente do lote (como em
+   `capturas/obra.png`). Ação: cada passo gira o tambor rápido 0,8 s, mostra o fio de cimento
+   da calha até o montinho e sobe uma etapa (o andar novo sobe do chão com mola, 0,6 s). Etapa
+   3: confete, `vitoria` curto, fala.
+2. No fim do passeio (garagem ou troca de passeio), a obra sai e o prédio volta.
+3. Buraco: ponto sorteado no eixo; cada passo diminui o buraco; no último, o remendo e os cones
+   saem pulando.
+4. Tambor girando devagar o tempo todo (0,8 volta/s), rápido durante o despejo.
+
+**Testes:** nenhum lote de obra se repete no mesmo plantão; o prédio do lote volta no fim; a
+calha fica a ≤ 1 m da frente do lote na parada (robô, 4 lotes); buraco nunca a menos de 6 m de um
+nó.
+
+**Captura:** `?parado&veiculo=betoneira&missao=obra&lugar=obra-3&acao=1` e
+`?parado&veiculo=betoneira&missao=buraco&lugar=rua-x-11z0`.
+
+**Aceite:**
+- [ ] Guindaste ≥ 238 px; obra nunca tampada por árvore nem poste.
+- [ ] As 4 etapas iguais a `capturas/obra-etapas.png`.
+- [ ] `?medir` ≤ 150 chamadas com a obra na tela.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa B4. Atenção à parada pela traseira: é a única missão que para
+> assim. Mostre a captura da obra lado a lado com a referência.”
+
+#### Etapa B5 — Caminhão-tanque e o carro sem combustível ⟶ portão de captura
+
+**Arquivos:** `missoes/combustivel.js` (novo), `cena/pecas-missoes.js` (carro parado, balão
+desenhado, medidor, mangueira), `jogo.js`, `tela.js`, `cena/sincronizar.js`, testes.
+
+1. Ponto sorteado (faixa visível); carro parado com cor sorteada entre rosa `0xff8fc8`,
+   verde-água `0x5fd3c4` e lilás `0xb89cff`; pisca-alerta 1,5 vez por segundo.
+2. O tanque para atrás ou ao lado (1.3). Mangueira: curva de 8 segmentos (`TubeGeometry` de uma
+   `CatmullRomCurve3`) da `mangueira` do tanque até a lateral do carro. Medidor: sprite de 3
+   gomos sobre o carro.
+3. Cheio: buzina dupla, o carro anda 20 m na própria faixa e encolhe até sumir.
+4. O carro parado é um obstáculo: se o tanque vier pela mesma faixa, para atrás dele; nenhum
+   outro veículo atravessa o carro parado.
+
+**Testes:** parada a ≤ 3 m vindo por trás e vindo de frente; o carro sai e é liberado
+(`dispose`); 20 sorteios seguidos sem ponto repetido na sequência.
+
+**Captura:** `?parado&veiculo=tanque&missao=combustivel&lugar=rua-x0z-10.5` comparada a
+`capturas/combustivel.png`.
+
+**Aceite:**
+- [ ] Balão ≥ 52 px e legível (a bomba de combustível se reconhece).
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa B5. Reaproveite `acao.js` sem mudar o contrato.”
+
+#### Etapa B6 — Plantões, falas e verificação da fase
+
+**Arquivos:** `veiculos.js` (`montarPlantao`), `missoes.js`, `tela.js`, `index.html`, testes,
+`MELHORIAS.md` (registro da fase).
+
+1. `montarPlantao(veiculo, nivel, sortear)` (1.3, “Plantão”): bombeiros 2/3/4 incêndios;
+   polícia 1/2/3 guaxinins (cada um com a devolução); betoneira obra, buraco, obra, buraco;
+   tanque 2/3/4 carros. A betoneira faz, pela ordem, obra, buraco, obra, buraco (curto = as 2
+   primeiras). Sempre `garagem` no fim.
+2. Falas de largada e de fim de plantão (Apêndice A). A figurinha da rodada é a mesma do passeio.
+3. `feitos` ganha `incendios`, `bandidos`, `obras`, `buracos`, `abastecidos` e `veiculos`
+   (lista). As conquistas em si ficam para a E2, mas os números já são contados agora.
+4. Robô: 3 plantões de cada veículo, em cada nível, com 5 sementes: todos terminam na garagem.
+5. Medir com `?medir` cada missão nova (anotar a pior).
+6. Registrar a fase no `MELHORIAS.md` (seção do P17, subseção “P18”).
+
+**Aceite:**
+- [ ] 60 plantões do robô terminam (4 veículos × 3 níveis × 5 sementes).
+- [ ] Nenhuma fala sobreposta; 🔊 repete o pedido atual.
+- [ ] O Diego jogou um plantão de cada veículo com o som ligado.
+
+> **Prompt:** “Execute a Etapa B6 e prepare o roteiro da validação nº 3 (seção 6) para o Diego.”
+
+#### ✋ Validação com o Rael nº 3 (fim da Fase B)
+
+Publicar só em preview (como no P17). Observar: se ele entende o cartão do veículo sem ajuda,
+qual veículo escolhe primeiro e se troca; se segue a fumaça e o guaxinim sozinho; se a ação de 3
+toques diverte ou cansa (se cansar, 2 passos); se o guaxinim assusta ou faz rir; se a sirene
+precisa de volume menor. **Ajustar o plano antes da Fase C.**
+
+### Fase C — Cidade Viva → validação nº 4 com o Rael
+
+**Regra do teste de ouro a partir daqui:** cada etapa que muda o passeio do carrinho regrava o
+JSON **uma vez**, e a resposta mostra o diff do JSON explicado linha a linha. Só pode mudar o que
+a etapa pediu.
+
+**Passeios provisórios** (até a E1 trocar tudo pelo baralho): curto = balão → loja → entrega →
+pulos → garagem; médio = balão → loja → entrega → estrelas → ponte → pulos → garagem; longo =
+o médio + passageiro e lama/lava-rápido antes da ponte. Cada missão nova entra na lista quando a
+sua etapa fica pronta.
+
+#### Etapa C1 — Lojas, pontos, pórtico, poças e estrelas no mapa ⟶ portão de captura
+
+**Arquivos:** `mapa.js`, `cena/pecas-cidade.js` (novo), `cena/cidade.js`,
+`tests/passeio-na-cidade-lugares.test.js` (novo).
+
+1. Levar `LOJAS`, `PONTOS`, `LAVA_RAPIDO`, `POCAS`, `ESTRELAS` e o resto de `REMOVER` para o
+   `mapa.js`, sem mudar números. As construções de `substitui` saem de `LOTES_DA_CIDADE` (ou
+   são filtradas em `criarMapa`, como a `cena.js` da referência faz: escolher um dos dois e
+   explicar).
+2. Copiar `criarLoja`, `criarPontoDeOnibus`, `criarLavaRapido`, `criarPocaDeLama`,
+   `criarEstrela` (com a inclinação de 0,86 rad), `texturaDeFigura`, `placaDeFigura` e
+   `balaoDePensamento` de `pecas-novas.js`. Lojas, pontos e pórtico entram na junção por setor;
+   a placa flutuante, as escovas e as bolhas ficam fora.
+3. O que não pode faltar: as figuras das lojas carregam antes do `pronto` (a referência espera
+   `figurasCarregando`).
+4. Teste de lugares (puro, a partir do `MAPA`): nenhuma loja, ponto ou pórtico encosta no
+   asfalto (fora o pórtico, que é por cima); nenhuma árvore ou poste a menos de 2,5 m do ponto
+   de parada de uma loja ou ponto; cada loja e cada ponto têm parada numa aresta; as estrelas
+   ficam no eixo da rua e longe dos nós.
+
+**Captura:** vista geral (`?vista=geral`) comparada a `capturas/cidade.png`; largada.
+
+**Aceite:**
+- [ ] As 4 lojas, os 2 pontos, o pórtico e as poças no lugar da referência.
+- [ ] Placa de loja ≥ 52 px na vista do jogo.
+- [ ] `?medir` ≤ 150 chamadas na vista do jogo (a geral pode passar, como no P17).
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa C1. Os números vêm de `docs/planos/p18-referencia/lugares.js` e
+> não mudam. Ainda sem missões novas.”
+
+#### Etapa C2 — Missão loja e bagageiro ⟶ portão de captura
+
+**Arquivos:** `missoes/loja.js` (novo), `cena/pecas-cidade.js` (acessórios do carro, itens),
+`cena/sincronizar.js`, `jogo.js`, `tela.js`, `missoes.js` (passeio provisório), testes.
+
+1. `criarAcessoriosDoCarro` (bagageiro sempre visível no carrinho azul; teto solar e lama
+   escondidos) e `criarItem('pao' | 'pizza' | 'frutas' | 'bolo')` copiados da referência.
+2. Missão `loja`: loja sorteada (sem repetir a última). Parada na frente da loja; o item salta
+   da porta até a vaga livre do bagageiro (arco de 0,6 s, `pop`).
+3. Loja errada (passou e parou noutra loja): fala de erro, conta tentativa.
+
+**Captura:** `?parado&missao=loja&lugar=loja-pizzaria` com a pizza no bagageiro, comparada a
+`capturas/pizzaria.png`; idem `padaria`.
+
+**Aceite:**
+- [ ] O item no bagageiro se reconhece de cima (pizza, pão, frutas, bolo).
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa C2.”
+
+#### Etapa C3 — Entregas
+
+**Arquivos:** `missoes/levar.js`, `missoes.js`, `tela.js`, testes.
+
+1. `levar` ganha `origem` (loja) e `destino` (casa numerada sorteada, sem repetir a última). O
+   item sai do bagageiro e voa até a porta, que abre e fecha.
+2. Até 2 itens no carro: se o passeio pedir uma terceira coisa, a montagem não deixa (1.6).
+3. O balão do P17 continua igual (é `levar` com `item: 'balao'`, que vai na antena e não no
+   bagageiro).
+
+**Aceite:**
+- [ ] Loja → entrega funcionando com os 4 itens e as 5 casas (robô com 20 sementes).
+- [ ] Teste de ouro regravado só com as mudanças desta etapa.
+
+> **Prompt:** “Execute a Etapa C3. `levar` já existe desde a B3: estenda, não duplique.”
+
+#### Etapa C4 — Passageiros ⟶ portão de captura
+
+**Arquivos:** `missoes/passageiro.js` (novo), `cena/pecas-cidade.js` (bichinhos, teto solar),
+`cena/sincronizar.js`, `tela.js`, testes.
+
+1. Bichinho sorteado sentado no banco do ponto sorteado, de frente para a câmera, com o balão de
+   pensamento mostrando a loja de destino (sorteada).
+2. Parada no ponto: o teto solar abre (0,3 s), o bichinho pula para dentro e fica com a cabeça
+   para fora (escala 0,85, `assentoPassageiro`), olhando para a frente.
+3. Na loja do balão: o bichinho pula para a calçada, acena e some depois de 2 s.
+
+**Captura:** `?parado&missao=passageiro&lugar=ponto-a` comparada a `capturas/bichos-jogo.png`; e
+o carro com o coelho no teto, comparado a `capturas/carro.png`.
+
+**Aceite:**
+- [ ] Bichinho no ponto ≥ 47 px; os 4 se distinguem de cima (orelhas, bico).
+- [ ] No máximo um passageiro por vez.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa C4.”
+
+#### Etapa C5 — Estrelas ⟶ portão de captura
+
+**Arquivos:** `missoes/estrelas.js` (novo), `cena/pecas-cidade.js`, `jogo.js` (objetos de
+passagem), `tela.js`, testes.
+
+1. Grupo sorteado entre os que têm N estrelas (N = 3/4/5 pelo nível). As estrelas são **de
+   passagem**: o carro não para; cada uma que fica a ≤ 1,2 m da frente do carro é pega.
+2. Pegou: a estrela sobe 1,5 m girando, some num brilho, som `pop` com tom subindo a cada uma, e
+   a voz conta no feminino (Apêndice A).
+3. A missão termina quando pega todas; se o carro sai do beco antes, as que faltam ficam e a voz
+   lembra (“Ainda tem estrelas!”). Isso não conta como erro.
+4. Estrelas balançam ±0,5 rad em y (nunca giram inteiras: de lado viram um risco).
+
+**Captura:** `?parado&missao=estrelas&lugar=estrelas-leste` comparada a
+`capturas/estrelas.png`.
+
+**Aceite:**
+- [ ] Estrela ≥ 44 px, com cara de estrela (não de risco) em qualquer ponto da tela.
+- [ ] A contagem nunca pula nem repete um número.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa C5. Contagem no feminino: “Uma!”, “Duas!”.”
+
+#### Etapa C6 — Lama e lava-rápido ⟶ portão de captura
+
+**Arquivos:** `missoes/lama.js`, `missoes/lavaRapido.js` (novos), `cena/pecas-cidade.js`,
+`cena/sincronizar.js`, `jogo.js`, `tela.js`, `shared/sons.js` (`splash`, `escovas`), testes.
+
+1. Poça sorteada entre as 2. É de passagem: o carro passa, espirra (respingos 0,4 s), fica sujo
+   (`lama.visible`), a voz reage. A missão seguinte é o lava-rápido.
+2. Lava-rápido: o carro entra no pórtico, anda a 0,4× da velocidade por 4 m, as escovas giram
+   rápido, as bolhas sobem; ao sair, a lama some, o carro brilha 2 s (`emissiveIntensity`
+   sobe e volta) e a voz comemora.
+3. O carro sujo **não atrapalha nada** (só a aparência) e fica sujo até lavar ou até o fim.
+
+**Captura:** `?parado&missao=lavaRapido` comparada a `capturas/lava-jogo.png`; carro sujo
+comparado a `capturas/carro.png`.
+
+**Aceite:**
+- [ ] Carro sujo se reconhece de cima (faixa marrom e respingos).
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa C6 e prepare o roteiro da validação nº 4.”
+
+#### ✋ Validação com o Rael nº 4 (fim da Fase C)
+
+Observar: se ele reconhece as lojas pela placa; se entende que o item vai no bagageiro; se conta
+as estrelas junto com a voz; se acha graça na lama ou fica chateado com o carro sujo; se o
+passeio longo ficou comprido demais (cronometrar). **Ajustar o plano antes da Fase D.**
+
+### Fase D — Parque do Dino → validação nº 5 com o Rael
+
+#### Etapa D1 — Dino 2.0 ⟶ portão de captura
+
+**Arquivos:** `cena/pecas-parque.js` (novo), `cena/cidade.js`, `cena/sincronizar.js`,
+`animacoes.js` (pose do dino), testes.
+
+1. Copiar `criarDinoNovo` e `abrirBocaDoDino` de `pecas-novas.js`. Juntar por material as
+   partes paradas de cada pivô (corpo, cabeça, mandíbula, olhos, rabo, braços e pés continuam
+   grupos separados, para animar).
+2. Regra de pose (1.5): parado, `rotacaoY` = +0,5 ou −0,5 (o lado que deixa o rabo para fora da
+   estação). Só vira de vez para onde vai durante um pulo ou uma caminhada.
+3. Animações: pisca a cada 3 s (olhos achatam por 0,16 s), rabo balança ±0,15 rad, respira
+   (corpo ±2 % em y), abre a boca na festa e no lanche, pula com achatamento na largada e na
+   chegada (as curvas do P17).
+4. Sai o `criarDino` antigo.
+
+**Captura:** pulos com o dino novo comparado a `capturas/musica.png` e `capturas/dino-jogo.png`.
+
+**Aceite:**
+- [ ] Dino ≥ 98 px de altura na câmera de pulos; placas laranja e rabo visíveis de cima.
+- [ ] Nunca de costas parado.
+- [ ] `?medir` ≤ 150 chamadas no parque.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa D1. O dino antigo parecia uma bola verde de cima: compare as
+> duas capturas antes de pedir o ok.”
+
+#### Etapa D2 — Estações, câmera de estação e modo Parque do Dino ⟶ portão de captura
+
+**Arquivos:** `mapa.js` (`PARQUE_DO_DINO`, árvores movidas), `cena/pecas-parque.js` (chão das
+estações), `cena/camera.js` (`calcularPoseEstacao`), `cena/cidade.js`, `jogo.js`, `tela.js`,
+`index.html`, `missoes/parque.js`, testes.
+
+1. Chão de cada estação (`criarChaoDaEstacao`) e as 5 árvores movidas.
+2. `calcularPoseEstacao(estacao, larguraTela, alturaTela, fov)` puro, igual à
+   `poseEnquadrando` da referência (direção (0; 27; −23), margem 1,6, altura visível mínima 10
+   ou 11). A câmera vai da pose do jogo para a da estação em 0,8 s (suave).
+3. O dino anda entre as estações (1,5 m/s, pulinhos), contornando o que tem no caminho por uma
+   lista fixa de pontos do parque.
+4. Modo Parque do Dino (D8): botão “🦕 Parque do Dino” no convite; o carro fica estacionado na
+   frente da garagem; a sequência de brincadeiras é sorteada (1.5). No fim, “Tchau, dino!” e a
+   tela de fim.
+5. Nos passeios, `missoes/parque.js` sorteia a brincadeira (sem repetir a anterior). Enquanto
+   só existir `pulos`, sorteia sempre `pulos`.
+
+**Captura:** vista do parque comparada a `capturas/parque.png`; câmera de cada estação (com as
+peças da estação que já existirem).
+
+**Aceite:**
+- [ ] Nenhuma árvore tampa uma estação na câmera de estação.
+- [ ] A câmera nunca corta um alvo tocável (teste puro: todos os pontos da estação dentro do
+  quadro em 1366×768, 1920×1080 e 400×760).
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa D2.”
+
+#### Etapa D3 — Lanche do dino ⟶ portão de captura
+
+**Arquivos:** `parque/lanche.js` (novo), `cena/pecas-parque.js` (frutas, árvore, cesta),
+`tela.js` (botões de fruta), `cena/sincronizar.js`, testes.
+
+1. Regras de 1.5. Frutas nas 6 posições de `estacoes.lanche.frutas` (sorteia quais frutas vão
+   onde, garantindo as pedidas mais pelo menos 1 de outro tipo).
+2. Três jeitos de pegar: tocar a fruta (esfera de toque de raio 1,2), teclas 1 a 6 (da esquerda
+   para a direita na tela) ou os 3 botões grandes de fruta (🍎 🍌 🍇, ≥ 96 px) embaixo.
+3. A fruta cai na cesta (0,5 s, quique), depois voa para a boca do dino, que abre a boca, mastiga
+   (mandíbula 3 vezes) e balança o rabo. Conta no feminino.
+
+**Captura:** comparada a `capturas/lanche.png`.
+
+**Aceite:**
+- [ ] Fruta ≥ 38 px na câmera de estação.
+- [ ] Errar nunca tira fruta já dada.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa D3.”
+
+#### Etapa D4 — Esconde-esconde ⟶ portão de captura
+
+**Arquivos:** `parque/esconde.js` (novo), `cena/pecas-parque.js` (esconderijos, surpresa),
+`tela.js`, `cena/sincronizar.js`, testes.
+
+1. Regras de 1.5. Para esconder: a tela escurece até 60 % em 0,4 s, o dino vai para trás do
+   esconderijo sorteado, a tela clareia em 0,4 s. Do esconderijo, só o rabo (e às vezes o alto
+   da cabeça) aparece, como em `capturas/esconde.png`.
+2. Tocar ou tecla 1 a 4 (da esquerda para a direita). Errado: a surpresa (`criarSurpresa` com
+   `sapo.svg`, `borboleta.svg` ou `passarinho.svg`) pula do esconderijo e some em 1,2 s.
+3. Depois de 2 erros, o rabo balança forte (ajuda).
+
+**Aceite:**
+- [ ] O rabo para fora mede ≥ 40 px.
+- [ ] O esconderijo não se repete em duas rodadas seguidas.
+- [ ] Portão de captura com o ok do Diego.
+
+> **Prompt:** “Execute a Etapa D4.”
+
+#### Etapa D5 — Ninho ⟶ portão de captura
+
+**Arquivos:** `parque/ninho.js` (novo), `cena/pecas-parque.js` (ninho, ovo, filhote),
+`tela.js` (botões de cor 1 a 3), `cena/sincronizar.js`, testes.
+
+1. Regras de 1.5. O dino pega o ovo do monte e mostra (ovo nas mãos, como na referência).
+2. Tocar o ninho, tecla 1 a 3 ou o botão da cor. Certo: o dino anda até o ninho e põe o ovo
+   (y = 0,2 + `alturaDentro`). Errado: o dino balança a cabeça e a voz corrige.
+3. Três ovos guardados: os ovos tremem, as cascas abrem (as metades de `criarOvo` se separam)
+   e nasce um filhote azul em cada ninho (escala 0,45), que pula uma vez.
+
+**Aceite:**
+- [ ] Ovo nunca afunda no ninho.
+- [ ] Portão de captura com o ok do Diego (comparar a `capturas/ninho.png`).
+
+> **Prompt:** “Execute a Etapa D5.”
+
+#### Etapa D6 — Dino músico ⟶ portão de captura
+
+**Arquivos:** `parque/musica.js` (novo), `cena/pecas-parque.js` (onda de som), `tela.js`,
+`shared/sons.js` (`nota1` a `nota5`: dó, ré, mi, sol, lá, sintetizadas), testes.
+
+1. Regras de 1.5. O dino começa em cima do bloco 3. Ele mostra a sequência pulando de bloco em
+   bloco (0,9 s por bloco); cada bloco acende (`emissive`), toca a nota e solta a onda de som
+   (`criarOndaDeSom` na cor do bloco, cresce e some em 0,6 s).
+2. A criança repete tocando os blocos (toque, teclas 1 a 5 ou os botões de bloco). Cada toque
+   toca a nota e acende o bloco; o dino pula para lá.
+3. Sequências: curto 2-2-3 notas, médio 2-3-3, longo 3-3-4. Errou: repete a mesma sequência, sem
+   aumentar.
+
+**Aceite:**
+- [ ] Notas afinadas entre si e sem estalo (envelope de 10 ms na entrada e na saída).
+- [ ] Portão de captura com o ok do Diego (comparar a `capturas/musica.png`).
+
+> **Prompt:** “Execute a Etapa D6 e prepare o roteiro da validação nº 5.”
+
+#### ✋ Validação com o Rael nº 5 (fim da Fase D)
+
+Observar: qual brincadeira ele pede de novo; se acha o dino no esconde-esconde sem ajuda; se
+entende “ovo azul no ninho azul”; se consegue repetir 3 notas; se o modo Parque do Dino é
+procurado por ele no convite. **Ajustar o plano antes da Fase E.**
+
+### Fase E — Juntar tudo e publicar
+
+#### Etapa E1 — Passeios v2 (baralho, orçamento de tempo, balões sorteados)
+
+**Arquivos:** `missoes.js` (`montarPasseio` v2), `missoes/*.js` (`duracaoEstimada`),
+`mapa.js` (candidatos de balão), `sorteio.js`, testes.
+
+1. Seção 1.6 inteira. Medir a `duracaoEstimada` de cada missão com o robô (média de 20
+   sementes) e escrever o número no arquivo da missão.
+2. Balões: candidatos = pontos de calçada de 2 em 2 m, a ≥ 6 m dos nós e ≥ 2,5 m de árvores e
+   postes; o sorteio escolhe as cores e os lugares a cada passeio.
+3. Testes: 300 passeios (100 por nível) dentro do orçamento ±20 %; nenhum viola as regras de 1.6;
+   todos terminam com o robô.
+
+**Aceite:**
+- [ ] Dois passeios seguidos nunca são iguais (tipos e lugares).
+- [ ] Testes passam; o teste de ouro vira teste de **propriedades** (o JSON antigo sai, com a
+  explicação no commit).
+
+> **Prompt:** “Execute a Etapa E1.”
+
+#### Etapa E2 — Conquistas e álbum
+
+**Arquivos:** `shared/conquistas-descobertas.js`, `tela.js` (`feitos`), testes do álbum.
+
+1. As 14 conquistas da seção 1.7, na página “Cidade”.
+2. `acumularPasseio`: soma números, une listas sem repetir, aceita marcas antigas.
+3. “Amigo do dino” passa a contar `dinoBrincadeiras` (todas); valor guardado só sobe
+   (`max(anterior, novo)`).
+
+**Aceite:**
+- [ ] Marcas antigas do P17 (gravadas antes da P18) abrem sem erro e não perdem nada (teste com
+  um objeto de marcas real do P17).
+- [ ] Cada conquista nova tem teste de meta.
+
+> **Prompt:** “Execute a Etapa E2. Não mexa nas conquistas de outras atividades.”
+
+#### Etapa E3 — Desempenho, acessibilidade, offline e verificação final ⟶ portão de captura
+
+**Arquivos:** os que precisarem de ajuste pequeno, mais `MELHORIAS.md` e este plano (registro).
+
+1. `?medir` em cada missão e brincadeira; anotar o pior caso. Meta: ≤ 150 chamadas e média de
+   quadro como a do P17 na máquina do Diego.
+2. Acessibilidade: o rótulo do canvas diz a missão nova (“Cidade em 3D: Incêndio, pedido 1 de
+   3”); cartões de veículo com `aria-pressed`; botão de ação anunciado; “reduzir movimento”
+   para pulsar, balançar e piscar.
+3. Offline: figuras novas e miniaturas entram no cache como o `cidade/balao.svg` entrou no P17
+   (ver como foi feito lá).
+4. `conferir-paginas` como na Etapa 9 do P17.
+5. Capturas finais de uma cena de cada fase, em 1366×768 e 1920×1080.
+
+**Aceite:**
+- [ ] Os três comandos passam; `conferir-paginas` sem erro.
+- [ ] Offline: convite, plantão e parque abrem com o servidor desligado.
+- [ ] Portão de captura final com o ok do Diego; merge só com ele.
+
+> **Prompt:** “Execute a Etapa E3. Ao fim, liste o que falta conferir no computador do Rael.”
+
+### Fase F — Ideias para depois (fora deste plano)
+
+- **Gato na árvore** (bombeiros): árvore sorteada, a escada sobe, o gato desce para o cesto e
+  vai para casa no teto.
+- **Guincho:** reboca um carro quebrado até a oficina (pode usar o carro parado da B5).
+- **Caminhão de lixo:** lixeiras sorteadas nas calçadas, braço que levanta.
+- **Ambulância:** leva um bichinho com o pé enfaixado para o “hospital dos bichos”.
+- **Noite:** postes acesos, faróis, estrelas no céu; a sirene fica ainda mais bonita.
+- **Sorveteria** (precisa de 1 figura OpenMoji nova), **bolhas de sabão** no parque, **dino
+  passageiro** no teto solar, **pedras no rio** para o dino pular.
+
+---
+
+## 5. Critérios de aceite comuns (todas as etapas)
+
+- [ ] Nenhuma tela de derrota, nenhum relógio, nenhum ponto perdido, nenhum “errado!” em
+  vermelho. Retorno sempre gentil.
+- [ ] Toda instrução é falada; nada depende de ler. Uma fala por vez; 🔊 sempre repete o pedido.
+- [ ] Botões ≥ 72 px (ação 120 px, frutas 96 px); alvos 3D com esfera de toque de raio ≥ 1,2.
+- [ ] Teclado e mouse no computador (principal); toque no tablet e no celular.
+- [ ] Lugares sempre sorteados nas missões novas; nada repetido das últimas 3 vezes.
+- [ ] Nada de fora além dos 8 SVGs do OpenMoji (2.1).
+- [ ] Sem erro nem aviso novo no console (avisos de depreciação do three contam).
+- [ ] Arquivos puros sem `three` e sem DOM: `sorteio.js`, `veiculos.js`, `acao.js`,
+  `missoes/*`, `parque/*`, `mapa.js`, `jogo.js`, `animacoes.js`.
+- [ ] ≤ 150 chamadas na vista do jogo.
+
+## 6. Validações com o Rael (como fazer)
+
+Como no P17: publicar só em **preview** (deploy de branch no Netlify, nunca `main`), jogar com
+ele no computador dele, o Diego anota sem interferir nos primeiros 5 minutos. Para cada
+validação, o executor prepara uma folha com: o que observar (listas de cada ✋), as perguntas
+para o Rael (“Qual você quer de novo?”, “Teve alguma coisa chata?”), e um espaço para o que ele
+pediu de novo. Depois de cada validação, o Diego decide o que muda e o executor atualiza este
+plano **antes** da fase seguinte.
+
+## 7. Riscos e como reduzir
+
+| Risco | Como reduzir |
+|---|---|
+| Refatoração de A2/A3 muda o jogo sem ninguém ver | teste de ouro (A1); revisão da fase |
+| Sorteio cai num lugar ruim (escondido, longe, preso) | 6 filtros de 1.2 com teste cada; `?lugar=` para reproduzir; histórico |
+| Guaxinim frustra (some, corre demais) | regras de distância e espera com teste; validação nº 3 |
+| Guaxinim ou fogo assustam | visual cômico, sem som de batida, chamas amarelas “de desenho”; Diego aprova na captura |
+| Veículo comprido atravessa a calçada nas curvas | é brinquedo: aceitável; se incomodar, curva com raio maior só para caminhões (`frente` > 2) |
+| Chamadas passam de 150 | uma peça de missão por vez; junção por material; medir em cada etapa |
+| Silhueta falha no Safari | alternativa da câmera (2.6, passo 4) com ok do Diego |
+| O Gemini marca caixa sem prova | protocolo 3.8; revisão por fase |
+| Passeio longo fica comprido demais | orçamento de tempo (1.6); cronometrar na validação |
+
+## 8. Registro
+
+Cada etapa feita ganha, logo abaixo do seu “Aceite”, um bloco **Revisão (data, executor)** com
+o que foi feito, o que mudou fora do previsto e o que falta (como no P17). Ao fim de cada fase,
+um resumo curto no `MELHORIAS.md`, na seção do P17 (“P18 — Fase X”).
+
+---
+
+## Apêndice A — Falas (usar exatamente estas)
+
+`{numero}` é dito como palavra (“três”). Contagens de estrelas e frutas são no feminino.
+
+### A.1 Convite e veículos
+
+| Momento | Fala |
+|---|---|
+| Convite | “Vamos passear na cidade! Escolha o veículo e o passeio.” |
+| Cartão: carrinho azul | “Carrinho azul! Bi-bi!” |
+| Cartão: bombeiros | “Caminhão de bombeiros! Uóóó, uóóó!” |
+| Cartão: polícia | “Carro da polícia! Ui-ui-ui!” |
+| Cartão: betoneira | “Betoneira! Vamos construir!” |
+| Cartão: tanque | “Caminhão-tanque! Vamos abastecer!” |
+| Largada: bombeiros | “Plantão dos bombeiros! Vamos ajudar a cidade.” |
+| Largada: polícia | “Plantão da polícia! Vamos cuidar da cidade.” |
+| Largada: betoneira | “Plantão da betoneira! Vamos construir.” |
+| Largada: tanque | “Plantão do caminhão-tanque! Vamos abastecer.” |
+| Lembrete da ação: água | “Aperta o botão da água!” |
+| Lembrete da ação: cimento | “Aperta o botão do cimento!” |
+| Lembrete da ação: combustível | “Aperta o botão para abastecer!” |
+| Fim do último pedido | “Plantão terminado! Vamos voltar para a garagem.” |
+| Garagem (plantão) | “Que plantão! Você ajudou a cidade inteira!” |
+
+### A.2 Missões dos veículos
+
+| Momento | Fala |
+|---|---|
+| Incêndio — pedido (casa com número) | “Fogo na casa número {numero}! Siga a fumaça!” |
+| Incêndio — pedido (sem número) | “Fogo numa casa! Siga a fumaça!” |
+| Incêndio — chegou | “Chegamos! Aperta o botão da água!” |
+| Incêndio — passo 1 | “Mais água!” |
+| Incêndio — passo 2 | “Está quase apagando!” |
+| Incêndio — apagou | “Apagou o fogo! Os bombeiros salvaram a casa!” |
+| Incêndio — morador | “Obrigado, bombeiros!” |
+| Bandido — pedido | “O guaxinim pegou o bolo da casa número {numero}! Siga o guaxinim!” |
+| Bandido — começou a correr | “Não me pega!” |
+| Bandido — esperando (depois de erro) | “Ei, polícia! Estou aqui!” |
+| Bandido — encurralado | “Ih, rua sem saída!” |
+| Bandido — pego | “Pegou o guaxinim!” |
+| Bandido — guaxinim pego | “Tá bom, tá bom! Eu devolvo o bolo!” |
+| Devolução — pedido | “Agora leve o bolo de volta para a casa número {numero}!” |
+| Devolução — certo | “Devolveu o bolo! Muito bem, polícia!” |
+| Devolução — casa errada | “Essa é a casa número {outroNumero}. O bolo é da casa número {numero}!” |
+| Obra — pedido | “A obra precisa de cimento! Siga o guindaste amarelo!” |
+| Obra — chegou | “Chegamos na obra! Aperta o botão do cimento!” |
+| Obra — etapa 1 | “Subiu o primeiro andar!” |
+| Obra — etapa 2 | “Subiu mais um andar!” |
+| Obra — pronto | “O prédio ficou pronto! Que bonito!” |
+| Buraco — pedido | “Tem um buraco na rua! Procure os cones!” |
+| Buraco — chegou | “Achamos o buraco! Aperta o botão do cimento!” |
+| Buraco — passo 1 | “Mais cimento!” |
+| Buraco — passo 2 | “Quase tapado!” |
+| Buraco — tapado | “Tapou o buraco! A rua ficou lisinha!” |
+| Combustível — pedido | “Um carro ficou sem combustível! Procure o pisca-pisca!” |
+| Combustível — chegou | “Achamos o carro! Aperta o botão para abastecer!” |
+| Combustível — passo 1 | “Enchendo!” |
+| Combustível — passo 2 | “Quase cheio!” |
+| Combustível — cheio | “Tanque cheio! O carro agradece: bi-bi!” |
+
+### A.3 Cidade Viva
+
+Nomes: loja de bolo / pizzaria / padaria / loja de frutas. Placa: do bolo / da pizza / do pão /
+da maçã. Item: o bolo / a pizza / o pão / as frutas. Bichos: cachorrinho / gatinho / coelhinho
+/ patinho.
+
+| Momento | Fala |
+|---|---|
+| Loja — pedido | “Vamos à {loja}! Procure a placa {daPlaca}!” |
+| Loja — certo | “Chegou na {loja}! Pegou {oItem}!” |
+| Loja — errado | “Essa é a {outraLoja}. Procure a placa {daPlaca}!” |
+| Entrega — pedido | “Leve {oItem} para a casa número {numero}!” |
+| Entrega — certo | “Entregou {oItem}! Que delícia!” |
+| Entrega — errado | “Essa é a casa número {outroNumero}. Procura a casa número {numero}!” |
+| Passageiro — pedido | “Tem um {bicho} esperando no ponto de ônibus!” |
+| Passageiro — entrou | “O {bicho} entrou! Ele quer ir à {loja}.” |
+| Passageiro — chegou | “Chegamos! Tchau, {bicho}!” |
+| Estrelas — pedido | “Tem estrelas na rua! Vamos pegar e contar!” |
+| Estrela pega (1 a 5) | “Uma!” / “Duas!” / “Três!” / “Quatro!” / “Cinco!” |
+| Estrelas — fim | “{Numero} estrelas! Muito bem!” (“Três estrelas! Muito bem!”) |
+| Estrelas — saiu antes | “Ainda tem estrelas!” |
+| Lama | “Ih! O carro ficou sujo de lama!” |
+| Lava-rápido — pedido | “Vamos ao lava-rápido deixar o carro limpinho!” |
+| Lava-rápido — lavou | “Que carro limpinho e brilhante!” |
+
+(“Vamos à padaria” e “à pizzaria”, com crase; “Chegou na” fica coloquial, como no P17.)
+
+### A.4 Parque do Dino
+
+| Momento | Fala |
+|---|---|
+| Convite — modo parque | “Vamos brincar no parque do dino!” |
+| Lanche — pedido | “O dino está com fome! Ele quer {pedido}.” (“duas maçãs”; “duas maçãs e uma banana”) |
+| Lanche — fruta certa | contagem: “Uma!” / “Duas!” / “Três!” |
+| Lanche — fruta errada | “Essa é uma {fruta}. O dino quer {frutaPedida}!” |
+| Lanche — fim | “Nham, nham! Barriga cheia!” |
+| Esconde — pedido | “O dino se escondeu! Onde ele está?” |
+| Esconde — achou | “Achou! O dino estava {lugar}!” (atrás do arbusto / no escorregador / na casinha / atrás da árvore) |
+| Esconde — errado | “Não está aqui! Olha, {surpresa}!” (um sapo / uma borboleta / um passarinho) |
+| Esconde — fim | “Você achou o dino três vezes!” |
+| Ninho — pedido | “Guarde o ovo {cor} no ninho {cor}!” |
+| Ninho — certo | “No ninho {cor}! Muito bem!” |
+| Ninho — errado | “Esse ninho é {outraCor}. O ovo é {cor}!” |
+| Ninho — fim | “Os ovos vão chocar… Nasceram os filhotes!” |
+| Música — pedido | “Escuta o dino e toca igual!” |
+| Música — certo | “Igualzinho!” |
+| Música — errado | “Quase! Escuta de novo.” |
+| Música — fim | “Que música bonita! Você é um maestro!” |
+| Despedida | “Tchau, dino! Até a próxima!” |
+
+As falas do P17 (Apêndice A do plano dele) continuam iguais.
+
+## Apêndice B — Medidas, tempos e cores
+
+**Veículos** (modelo; o jogo usa escala 1,2; frente em −z):
+
+| Veículo | Comprimento (modelo) | Largura | Altura | Rodas | Cor principal |
+|---|---|---|---|---|---|
+| Carrinho azul | 2,35 + para-choques | 1,5 | 1,9 (antena) | 4, r 0,3 | `COR.carro` |
+| Bombeiros | −1,94 a +1,90 | 1,56 | 1,98 (luzes) | 4, r 0,34 | `0xe02a2a` + escada `0xf6f7fb` |
+| Polícia | igual ao carrinho | 1,5 | 1,5 (luzes) | 4, r 0,3 | `0xffffff` + `0x1f4fd1` |
+| Betoneira | −1,94 a +2,45 (calha) | 1,56 | 2,2 (tambor) | 6, r 0,32 | `0xff9f1c` + tambor listrado |
+| Tanque | −1,94 a +1,75 | 1,56 | 2,0 (tanque) | 6, r 0,32 | `0xffc41f` + tanque `0xd7dde5` |
+
+**Tempos e distâncias:**
+
+| Coisa | Valor |
+|---|---|
+| Passo da ação | 0,8 s de animação; segurar = 1 passo a cada 0,9 s; 1 toque guardado; lembrete aos 8 s |
+| Sirene | 3 s de luz por toque; luzes alternam 6 vezes por segundo |
+| Escada | gira e sobe em 0,6 s até 0,42 rad |
+| Jato | 36 gotas, arco de 1,2 m acima da reta |
+| Fogo | 1 → 0,66 → 0,33 → 0; vapor branco 2 s |
+| Guaxinim | 1,15 × velocidade do carro; corre com o carro a ≤ 9 m; espera a ≥ 13 m; para 2 m antes da interdição; pego a ≤ 3,2 m; escala 1,4 |
+| Obra | etapa sobe com mola em 0,6 s; tambor 0,8 volta/s (rápido: 3 voltas/s) |
+| Buraco | escala 1 → 0,6 → 0,3 → remendo |
+| Carro parado | pisca 1,5 vez/s; depois de cheio, anda 20 m e encolhe em 0,3 s |
+| Estrela | pega a ≤ 1,2 m da frente; sobe 1,5 m; inclinada 0,86 rad; balança ±0,5 rad |
+| Lava-rápido | 0,4 × velocidade por 4 m; brilho 2 s |
+| Dino | anda 1,5 m/s; pisca a cada 3 s por 0,16 s; rabo ±0,15 rad |
+| Esconde | escurece até 60 % em 0,4 s; surpresa some em 1,2 s |
+| Música | 0,9 s por bloco; onda de 0,6 s |
+
+**Cores novas:** em `COR_NOVA` (`pecas-novas.js`) e `COR_VEICULO` (`veiculos.js`) da
+referência. Usar os mesmos hexadecimais.
+
+## Apêndice C — Lugares (resumo de `lugares.js`)
+
+| O quê | Onde |
+|---|---|
+| Loja de bolo | (−14,8; −17,9), no lugar do prédio |
+| Pizzaria | (7,2; −17,9), no lugar do prédio |
+| Padaria | (28,6; 4,1), no lugar da casa |
+| Loja de frutas | (−35,6; 4,1), no lugar da casa (−35,8; 4,1) |
+| Pontos de ônibus | A (−5; −19,1); B (19,1; −13,3) |
+| Lava-rápido | pórtico sobre a rua x = −22, em z = −11 |
+| Poças | (22; −5) e (−29; 0), raio 1,8 |
+| Estrelas | rua z = −22 (leste e oeste, 5 cada); ruas x = ±22 até o rio (3 cada) |
+| Lotes de obra | obra-1 (−39,9; −17,9), obra-2 (−32; −17,9), obra-3 (33,9; −17,9), obra-4 (−15,5; 4,1) |
+| Esconderijos do bandido | becos `x38z-22`, `x-38z-22`, `x38z0`, `x-38z0`, `x-22z10`, `x22z10` |
+| Saem | 7 árvores e 2 postes (lista em `REMOVER`, com o motivo de cada um) |
+| Parque | estações pulos/música (blocos), lanche (−7; 26,6), esconde (−12,8 a −24,6; 28), ninho (6 a 13,2; 31,4); 5 árvores mudam de lugar |

@@ -9,6 +9,13 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
+> missões em lugares sorteados, Cidade Viva e Parque do Dino), ainda não iniciado. Plano para o
+> Gemini em
+> [docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md](docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md),
+> com a referência de arte conferida em `docs/planos/p18-referencia/`, na branch
+> `p18-cidade-viva`. Decisões D1 a D10 confirmadas pelo Diego como recomendado.
+>
 > Atualizado em 2026-11-29: P17 (Passeio na Cidade, cidade em 3D com three.js) com as Etapas 0
 > a 9 feitas na branch `p17-passeio-na-cidade`; faltam as medidas no computador do Rael, o “ok”
 > das capturas finais e a validação nº 2. Plano em
