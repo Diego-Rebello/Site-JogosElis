@@ -11,6 +11,32 @@ function normalizar(x, y, z) {
   return { x: x / norma, y: y / norma, z: z / norma };
 }
 
+// Ruas sem saída do norte: a câmera olha para o sul, à frente do carro, e a interdição
+// ficaria atrás dele, fora da tela. Perto dessas pontas o foco recua para o norte aos poucos.
+export const RECUO_CAMERA_NORTE = 5.5;
+const DISTANCIA_RAMPA_NORTE = 12;
+
+/**
+ * Quanto o foco da vista de jogo recua para o norte (0 a RECUO_CAMERA_NORTE): cresce em
+ * rampa nos últimos DISTANCIA_RAMPA_NORTE metros antes do nó de uma ponta do norte, e só
+ * quando o carro está na rua dessa ponta.
+ */
+export function recuoNasPontasDoNorte(carro, mapa) {
+  if (!mapa?.interdicoes || !mapa.nos || !carro) return 0;
+  let recuo = 0;
+  for (const item of mapa.interdicoes) {
+    const no = mapa.nos[item.no];
+    if (!no || item.z >= no.z) continue;
+    if (Math.abs(carro.x - no.x) > (mapa.meiaRua || 2.2) + 0.5) continue;
+    const faltam = carro.z - no.z;
+    if (faltam > DISTANCIA_RAMPA_NORTE) continue;
+    const t = Math.min(1, Math.max(0, 1 - faltam / DISTANCIA_RAMPA_NORTE));
+    const suave = t * t * (3 - 2 * t);
+    recuo = Math.max(recuo, RECUO_CAMERA_NORTE * suave);
+  }
+  return recuo;
+}
+
 /**
  * Calcula a distância da câmera na vista de jogo pela regra da referência:
  * maior distância entre caber a largura (27 m paisagem / 17 m retrato)
@@ -144,7 +170,7 @@ export function calcularPoseCamera({
     };
   }
 
-  const foco = { x: carro.x + 0.6, y: 0, z: carro.z + 6.5 };
+  const foco = { x: carro.x + 0.6, y: 0, z: carro.z + 6.5 - recuoNasPontasDoNorte(carro, mapa) };
   const distancia = calcularDistanciaCamera(larguraTela, alturaTela, fov);
   const dir = normalizar(0, 27, -23);
   return {

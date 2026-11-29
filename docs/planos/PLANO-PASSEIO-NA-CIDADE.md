@@ -981,11 +981,56 @@ Revisão (2026-11-28, Etapa 8 feita pelo Claude):
 
 **Aceite:**
 - [ ] No computador do Rael, em tela cheia: ≥ 55 qps na qualidade alta **ou** ≥ 30 qps na
-  econômica, sem travadas perceptíveis ao virar esquina ou ao baixar a ponte.
+  econômica, sem travadas perceptíveis ao virar esquina ou ao baixar a ponte. (Depende do
+  Diego: roteiro abaixo.)
 - [ ] Primeira imagem da cidade em ≤ 3 s depois do clique no passeio (computador do Rael).
-- [ ] Jogo inteiro só com teclado e só com mouse.
-- [ ] `conferir-paginas` limpo; `npm test`, `typecheck` e `build` passam.
-- [ ] **Portão:** oito capturas finais aprovadas pelo Diego.
+  (O medidor agora mostra “1ª imagem”; aqui, no Chrome sem placa de vídeo, deu 3,3 s, o que
+  não vale como medida.)
+- [ ] Jogo inteiro só com teclado e só com mouse. (Teclado conferido no Chrome sem janela: Tab
+  até “Passeio curto”, Enter, setas dirigem sem rolar a página, P pausa e continua, o foco fica
+  preso na pausa, Tab percorre 🔊 ⛶ ⏸ buzina e setas com anel de foco. Mouse: todo comando tem
+  botão na tela, mas falta o Diego jogar um passeio inteiro só com ele.)
+- [x] `conferir-paginas` limpo; `npm test`, `typecheck` e `build` passam. (660 testes; 32
+  páginas, 0 com erro; service worker com 341 itens.)
+- [ ] **Portão:** oito capturas finais aprovadas pelo Diego. (Em `/tmp/passeio-capturas/`,
+  `etapa-9-<nome>.png`, com os parâmetros da tabela 0.2; o parque com
+  `?parado&vista=parque&portao=1&ponte=1&missao=pulos&nivel=medio&dino=3.5`.)
+
+Revisão (2026-11-29, Etapa 9 feita pelo Claude):
+- **Qualidade automática (3.3), que faltava:** `cena/desempenho.js` (puro, testado) decide uma vez
+  por página. Mede o tempo real de cada quadro (o `dt` do laço vem limitado a 50 ms), ignora os
+  15 primeiros quadros (compilação de shaders) e intervalos acima de 250 ms (pausa, aba
+  escondida). Média acima de 24 ms nos primeiros 3 s → `definirQualidade('economica')` e
+  `definirQualidadeDaCidade` (desliga a luz pontual do semáforo; a mancha no chão continua). A
+  troca recompila os materiais uma vez, por isso é só de ida. `?qualidade=` em DEV desliga a troca.
+  Conferido: no Chrome sem placa de vídeo (6 qps) o jogo caiu para a econômica sozinho.
+- **Medidor `?medir`:** qps agora, média desde a largada, pior segundo, quadro mais lento,
+  segundos de passeio, 1ª imagem, qualidade, chamadas e triângulos. Zera a cada passeio.
+- **Acessibilidade:** canvas com `role="img"` e rótulo com a missão e a contagem (“Cidade em 3D:
+  Balão azul, missão 1 de 4”). O bloco que pisca na ajuda (`.botao--bloco-ajuda`) para de pulsar
+  com “reduzir movimento”, como as setas. O resto já existia: `aria-live` no retorno, foco no palco
+  ao começar, pausa como diálogo com o fundo `inert`, menos movimento na cena.
+- **Offline:** conferido com `npm run preview`: o service worker guardou 341 itens, o servidor
+  foi desligado e a rede cortada; o convite abriu e o passeio desenhou a cidade, sem erro.
+  No tablet ou computador de verdade, em modo avião, falta o Diego conferir.
+- **Orçamento:** vista de jogo com 122 a 130 chamadas e até 100 mil triângulos nas quatro
+  telas; a vista geral (só no sobrevoo) tem 155 chamadas, 5 acima do teto, por causa do setor
+  das interdições.
+- **Fora da lista de arquivos:** novo `cena/desempenho.js` e testes em
+  `tests/passeio-na-cidade.test.js`.
+- **Junto na branch, sem commit, e não é desta etapa:** as interdições nas ruas sem saída
+  (`mapa.js`, `pecas.js`, `materiais.js`, `cidade.js`, `camera.js`), o texto todo em caixa alta
+  (`passeio-na-cidade.css`) e os testes delas. Elas aparecem nas capturas da Etapa 9.
+
+**Como medir no computador do Rael (para os dois primeiros itens):**
+1. No Mac: `npm run dev -- --host` (o `?medir` só existe no modo de desenvolvimento). O Vite
+   mostra um endereço `Network: http://<IP>:5173/`.
+2. No computador do Rael, na mesma rede, abrir
+   `http://<IP>:5173/rael/passeio-na-cidade/?medir&qualidade=alta`, clicar em ⭐⭐ Passeio médio,
+   pôr em tela cheia (⛶) e dirigir 60 s virando esquinas e passando pela ponte. Anotar “média”,
+   “pior segundo”, “quadro mais lento” e “1ª imagem”.
+3. Repetir com `?medir&qualidade=economica`. Depois, `?medir` sozinho, para ver qual qualidade
+   o jogo escolhe nesse computador (aparece no medidor depois de 3 s).
 
 ---
 

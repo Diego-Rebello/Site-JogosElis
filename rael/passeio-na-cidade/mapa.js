@@ -700,6 +700,46 @@ function construirAlvos(definicao, construcoes, grafo) {
   ];
 }
 
+// Distância do nó da ponta até o cavalete: o carro para no nó com o bico a 1,4 m dele.
+const RECUO_INTERDICAO = 3;
+// Folga entre o cavalete e o fim do asfalto (beira do mapa ou muro do rio).
+const FOLGA_FIM_DA_RUA = 0.25;
+
+/**
+ * Ruas sem saída: em toda ponta de rua (nó com uma saída só), menos a garagem, que é o
+ * destino, vai um cavalete de interdição com cones e placa. Fica depois do nó, entre o
+ * bico do carro parado e o fim do asfalto. `giroY` vira a peça para o carro que chega.
+ */
+function construirInterdicoes(definicao, nos, arestas) {
+  const { xMin, xMax, zMin, rio } = definicao;
+  const vizinhos = id => arestas
+    .filter(a => a.de === id || a.para === id)
+    .map(a => (a.de === id ? a.para : a.de));
+
+  return Object.values(nos)
+    .filter(no => no.id !== NO_GARAGEM && vizinhos(no.id).length === 1)
+    .map(no => {
+      const vizinho = nos[vizinhos(no.id)[0]];
+      const dx = Math.sign(no.x - vizinho.x);
+      const dz = Math.sign(no.z - vizinho.z);
+      let fimDaRua;
+      if (dx > 0) fimDaRua = xMax;
+      else if (dx < 0) fimDaRua = xMin;
+      else if (dz < 0) fimDaRua = zMin;
+      else fimDaRua = rio.norte;
+      const livre = Math.abs(fimDaRua - (dx ? no.x : no.z)) - FOLGA_FIM_DA_RUA;
+      const recuo = Math.min(RECUO_INTERDICAO, livre);
+      return {
+        id: `interdicao-${no.id}`,
+        no: no.id,
+        x: r2(no.x + dx * recuo),
+        z: r2(no.z + dz * recuo),
+        // O +z local da peça aponta de volta para o nó, de onde o carro vem.
+        giroY: Math.atan2(-dx, -dz),
+      };
+    });
+}
+
 /**
  * Calcula os limites geométricos do mapa para o chão, rio, setores e vista geral da câmera.
  * Pode receber uma definição ou um mapa já construído.
@@ -777,6 +817,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   const postes = quadras.flatMap(q => q.postes);
   const { nos, arestas } = construirGrafo(definicao);
   const alvos = construirAlvos(definicao, construcoes, { nos, arestas });
+  const interdicoes = construirInterdicoes(definicao, nos, arestas);
   const limites = limitesDoMapa(definicao);
 
   return Object.freeze({
@@ -813,6 +854,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     nos: Object.freeze(nos),
     arestas: Object.freeze(arestas.map(a => Object.freeze({ ...a }))),
     alvos: Object.freeze(alvos.map(a => Object.freeze({ ...a }))),
+    interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
     limites,
   });
 }

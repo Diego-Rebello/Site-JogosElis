@@ -116,6 +116,41 @@ export function texturaDeNumero(
   return textura;
 }
 
+/**
+ * Placa retangular com uma palavra em caixa alta: fundo branco, borda vermelha e letras
+ * vermelhas (placa de rua interditada). Proporção 3:1.
+ */
+export function texturaDePlaca(texto, { fundo = '#ffffff', borda = '#d7262e', cor = '#c8202a' } = {}) {
+  const tela = document.createElement('canvas');
+  tela.width = 768;
+  tela.height = 256;
+  const c = tela.getContext('2d');
+  const arredondado = (x, y, l, a, r) => {
+    c.beginPath();
+    c.roundRect(x, y, l, a, r);
+    c.fill();
+  };
+  c.fillStyle = borda;
+  arredondado(0, 0, 768, 256, 40);
+  c.fillStyle = fundo;
+  arredondado(22, 22, 724, 212, 24);
+  c.fillStyle = cor;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const palavra = String(texto).toLocaleUpperCase('pt-BR');
+  let tamanho = 150;
+  c.font = `${tamanho}px ${fonteDosNumeros}`;
+  while (tamanho > 40 && c.measureText(palavra).width > 660) {
+    tamanho -= 6;
+    c.font = `${tamanho}px ${fonteDosNumeros}`;
+  }
+  c.fillText(palavra, 384, 136);
+  const textura = new THREE.CanvasTexture(tela);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  textura.anisotropy = 8;
+  return textura;
+}
+
 /** Textura listrada horizontal usada nos toldos, torres da ponte e garagem. */
 export function texturaDeListras(corA, corB, listras = 6) {
   const tela = document.createElement('canvas');

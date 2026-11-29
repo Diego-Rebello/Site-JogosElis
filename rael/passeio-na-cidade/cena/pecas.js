@@ -13,6 +13,7 @@ import {
   texturaDeHalo,
   texturaDeListras,
   texturaDeNumero,
+  texturaDePlaca,
 } from './materiais.js';
 
 export function malha(geometria, mat, { sombra = true, recebe = true } = {}) {
@@ -664,6 +665,78 @@ export function criarCerca(x0, x1, z) {
   const travessa = caixa(x1 - x0, 0.1, 0.06, mat);
   travessa.position.set((x0 + x1) / 2, 0.6, z - 0.05);
   g.add(travessa);
+  return g;
+}
+
+let materiaisInterdicao = null;
+
+/** Texturas e materiais do cavalete e da placa, uma vez só para todas as pontas de rua. */
+function materiaisDaInterdicao() {
+  if (!materiaisInterdicao) {
+    materiaisInterdicao = {
+      listras: new THREE.MeshStandardMaterial({
+        map: texturaDeListras('#e8333a', '#ffffff', 8),
+        roughness: 0.6,
+      }),
+      placa: new THREE.MeshStandardMaterial({ map: texturaDePlaca('Interditada'), roughness: 0.6 }),
+    };
+  }
+  return materiaisInterdicao;
+}
+
+function criarCone() {
+  const g = new THREE.Group();
+  const base = caixa(0.62, 0.06, 0.62, 0x2b2f36);
+  base.position.y = 0.03;
+  const corpo = malha(new THREE.ConeGeometry(0.28, 0.75, 16), material(0xff7a1a, { roughness: 0.5 }));
+  corpo.position.y = 0.06 + 0.375;
+  const faixa = malha(new THREE.CylinderGeometry(0.135, 0.18, 0.14, 16), material(0xffffff, { roughness: 0.5 }));
+  faixa.position.y = 0.42;
+  g.add(base, corpo, faixa);
+  return g;
+}
+
+/**
+ * Rua sem saída: cavalete listrado de vermelho e branco atravessando a rua, um cone em
+ * cada beira e a placa INTERDITADA num poste no meio. A rua corre no z local; o +z local
+ * aponta para o lado de onde o carro vem. `giroPlaca` é o giro Y local que deixa a placa
+ * de frente para a câmera (que olha para o sul), seja qual for o giro da peça.
+ */
+export function criarInterdicao({ meiaRua, giroPlaca = 0 }) {
+  const g = new THREE.Group();
+  const { listras, placa: matPlaca } = materiaisDaInterdicao();
+  const branco = material(0xf2f2f2);
+  const xPerna = meiaRua - 0.65;
+
+  for (const lado of [-1, 1]) {
+    const perna = caixa(0.1, 1.05, 0.1, branco);
+    perna.position.set(lado * xPerna, 0.525, 0);
+    const pe = caixa(0.14, 0.06, 0.7, 0x2b2f36);
+    pe.position.set(lado * xPerna, 0.03, 0);
+    const cone = criarCone();
+    cone.position.set(lado * (meiaRua - 0.3), 0, 0);
+    g.add(perna, pe, cone);
+  }
+  for (const y of [0.55, 0.9]) {
+    const tabua = caixa(xPerna * 2 + 0.4, 0.28, 0.08, listras);
+    tabua.position.set(0, y, 0.07);
+    g.add(tabua);
+  }
+
+  // Placa um pouco deitada para trás: a câmera vê de cima, e assim as letras não achatam.
+  const conjuntoPlaca = new THREE.Group();
+  conjuntoPlaca.rotation.y = giroPlaca;
+  const poste = malha(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 8), material(0x4a5160));
+  poste.position.y = 0.85;
+  const quadro = new THREE.Group();
+  quadro.position.set(0, 1.85, 0);
+  quadro.rotation.x = -0.45;
+  const frente = malha(new THREE.PlaneGeometry(2.7, 0.9), matPlaca, { sombra: false });
+  frente.position.z = 0.031;
+  const fundo = caixa(2.74, 0.94, 0.06, 0x8a9099);
+  quadro.add(frente, fundo);
+  conjuntoPlaca.add(poste, quadro);
+  g.add(conjuntoPlaca);
   return g;
 }
 

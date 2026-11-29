@@ -9,7 +9,11 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
-> Atualizado em 2026-09-19: P16 (Chute a Gol) feita na branch `p16-chute-a-gol` como porte do
+> Atualizado em 2026-11-29: P17 (Passeio na Cidade, cidade em 3D com three.js) com as Etapas 0
+> a 9 feitas na branch `p17-passeio-na-cidade`; faltam as medidas no computador do Rael, o “ok”
+> das capturas finais e a validação nº 2. Plano em
+> [docs/planos/PLANO-PASSEIO-NA-CIDADE.md](docs/planos/PLANO-PASSEIO-NA-CIDADE.md).
+> Anterior, 2026-09-19: P16 (Chute a Gol) feita na branch `p16-chute-a-gol` como porte do
 > Football-game-in-HTML (Apache 2.0); falta validar no navegador e com o Rael.
 > Anterior, 2026-09-19: P15 (Álbum com Conquistas) implementada na branch
 > `p15-album-conquistas`; falta validar com o Rael.
@@ -26,6 +30,8 @@
 - **P00, P02 a P07** (área, Encaixe as Figuras, Palmas nas Palavras, Rimas com Figuras, Começa com o Mesmo Som, Letras para Explorar, Meu Primeiro Labirinto): a área **Jogos do Rael** está no ar com sete brincadeiras. Falta validar todas com a criança (marcado em cada uma).
 
 **Implementado em branch, aguardando validação com a criança:**
+- **P17** (Passeio na Cidade: dirigir o carrinho numa cidade 3D, com missões faladas, ponte,
+  portão, dino e garagem), branch `p17-passeio-na-cidade`. Detalhes na seção 5.
 - **J15** (Mercadinho: compras com orçamento, troco, corações, cofrinho e sonhos), branch
   `j15-mercadinho-arte`, etapas 1 a 7 do jogo e A1 a A6 da arte feitas em 2026-11-15. Falta a
   aprovação das capturas da A6 pelo Diego, o teste no aparelho da Elis e o merge.
@@ -1487,6 +1493,35 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
   e ~4 manchas por corrida. Sem tocar, todas as combinações terminam.
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
+
+### P17 — Passeio na Cidade
+
+**Etapa 9 — desempenho, acessibilidade e verificação final (2026-11-29).** Branch
+`p17-passeio-na-cidade`. O plano completo, as decisões D1 a D5 e o registro de cada etapa estão em
+[docs/planos/PLANO-PASSEIO-NA-CIDADE.md](docs/planos/PLANO-PASSEIO-NA-CIDADE.md); aqui fica só o
+resumo.
+
+- **O jogo:** cidade fixa em 3D (three.js `0.187.0`), câmera em diagonal que segue o carro sem
+  girar, carro preso às ruas, missões de balão, casa, balão para a casa, ponte, chave e portão,
+  pulos do dino e garagem. Passeio curto, médio e longo, e o Passeio livre (sem missões, não dá
+  figurinha). Conquistas próprias numa página “Cidade” do álbum; “Explorador de brincadeiras”
+  passou a pedir 12 atividades.
+- **Qualidade automática:** novo `rael/passeio-na-cidade/cena/desempenho.js` (puro). Se a média
+  dos primeiros 3 s de passeio passa de 24 ms por quadro (fora os 15 primeiros quadros e as
+  pausas), troca para a econômica uma vez só. `?qualidade=` em DEV desliga a troca.
+- **Medidor `?medir` (só no `npm run dev`):** qps agora, média, pior segundo, quadro mais lento,
+  segundos de passeio, tempo até a primeira imagem, qualidade, chamadas e triângulos.
+- **Acessibilidade:** o canvas virou `role="img"` com rótulo que diz a missão e a contagem
+  (“Cidade em 3D: Balão azul, missão 1 de 4”); o bloco que pisca na ajuda para de pulsar com
+  “reduzir movimento”, como as setas já paravam.
+- **Verificado aqui (Chrome sem janela, renderização por software):** `npm test` 660 testes,
+  `typecheck`, `build`, `conferir-paginas dist clicar` com 32 páginas e 0 erros; offline com o
+  servidor desligado, o convite e o passeio abrem sem erro; jogo só com teclado (Tab, Enter,
+  setas sem rolar a página, P pausa e continua, foco preso na pausa); vista de jogo com 122 a 130
+  chamadas e até 100 mil triângulos (a vista geral do sobrevoo tem 155).
+- **Falta (Diego):** medir no computador do Rael, aprovar as oito capturas `etapa-9-*.png` em
+  `/tmp/passeio-capturas/`, testar só com mouse, ouvir as falas e fazer a validação nº 2 antes
+  do merge.
 
 ### 5.4 Ordem sugerida de entrega
 

@@ -18,7 +18,8 @@ import {
 import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
-import { aplicarEstadoVisual, montarCidade } from './cena/cidade.js';
+import { aplicarEstadoVisual, definirQualidadeDaCidade, montarCidade } from './cena/cidade.js';
+import { criarAvaliadorDeQualidade, criarMedidorDeQuadros } from './cena/desempenho.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
 import {
@@ -36,6 +37,8 @@ montarCabecalho('Passeio na Cidade');
 const $ = id => document.getElementById(id);
 const opcoesDev = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
 const qualidadeDev = opcoesDev?.get('qualidade') === 'economica' ? 'economica' : 'alta';
+// `?qualidade=` força a qualidade: aí a troca automática fica desligada.
+const qualidadeForcada = opcoesDev?.has('qualidade') ?? false;
 const simularSemWebGL = opcoesDev?.has('semwebgl') ?? false;
 const parado = opcoesDev?.has('parado') ?? false;
 const medir = opcoesDev?.has('medir') ?? false;
@@ -118,6 +121,14 @@ let pausaPendente = false;
 // A largada ("Bi-bi!…" + primeira missão) ainda não foi dita: sai no Continuar.
 let largadaPendente = false;
 let conquistasDaFaixa = [];
+// Qualidade da página: começa alta e pode cair para econômica uma vez só (seção 3.3).
+let qualidadeAtual = qualidadeDev;
+const avaliadorDeQualidade = criarAvaliadorDeQualidade();
+let medidorDeQuadros = criarMedidorDeQuadros();
+let instanteDoUltimoQuadro = null;
+// Do clique no passeio até a primeira imagem da cidade (aceite: ≤ 3 s no computador do Rael).
+let instanteDoClique = 0;
+let primeiraImagemMs = null;
 
 const teclasSeguradas = [];
 let setaPonteiro = null;
@@ -321,10 +332,13 @@ function atualizarPainelDaMissao() {
     ? 'Garagem'
     : (estadoJogo.nivel === 'livre' ? 'Passeio livre' : textoDaMissao(missao));
   textoEl.textContent = titulo;
-  canvasEl.setAttribute('aria-label', `Cidade em 3D: ${titulo}`);
 
   progressoEl.innerHTML = '';
   const missoes = estadoJogo.missoes || [];
+  const contagem = (estadoJogo.nivel !== 'livre' && missoes.length && !estadoJogo.concluido)
+    ? `, missão ${Math.min(estadoJogo.indiceMissao + 1, missoes.length)} de ${missoes.length}`
+    : '';
+  canvasEl.setAttribute('aria-label', `Cidade em 3D: ${titulo}${contagem}`);
   if (estadoJogo.nivel === 'livre' || !missoes.length) {
     progressoEl.hidden = true;
     return;
@@ -345,7 +359,40 @@ function atualizarPainelDaMissao() {
 function atualizarMedidor() {
   if (!medir || !renderizador) return;
   const est = renderizador.obterEstatisticas();
-  $('medidor-dev').textContent = `${est.qps} qps · ${est.quadros} quadros · ${est.chamadas} chamadas · ${est.triangulos} tri`;
+  const r = medidorDeQuadros.resumo();
+  const nomeQualidade = est.qualidade === 'economica' ? 'econômica' : 'alta';
+  $('medidor-dev').textContent = [
+    `${est.qps} qps agora`,
+    `média ${r.qpsMedio.toFixed(1)}`,
+    `pior segundo ${r.piorQps.toFixed(1)}`,
+    `quadro mais lento ${r.piorQuadroMs.toFixed(0)} ms`,
+    `${r.segundos.toFixed(0)} s`,
+    `1ª imagem ${primeiraImagemMs === null ? '…' : `${(primeiraImagemMs / 1000).toFixed(1)} s`}`,
+    nomeQualidade,
+    `${est.chamadas} chamadas`,
+    `${est.triangulos} tri`,
+  ].join(' · ');
+}
+
+/**
+ * Tempo real de cada quadro do passeio (o `dt` do laço vem limitado a 50 ms): alimenta o
+ * medidor e, nos primeiros 3 s, a decisão de passar para a qualidade econômica.
+ */
+function medirQuadro() {
+  const agora = performance.now();
+  const anterior = instanteDoUltimoQuadro;
+  instanteDoUltimoQuadro = agora;
+  if (anterior === null) return;
+  // O segundo quadro só começa depois que o primeiro foi desenhado (shaders compilados).
+  if (primeiraImagemMs === null) primeiraImagemMs = agora - instanteDoClique;
+  const quadroMs = agora - anterior;
+  medidorDeQuadros.registrar(quadroMs);
+  if (qualidadeForcada) return;
+  if (avaliadorDeQualidade.registrar(quadroMs) === 'economica') {
+    qualidadeAtual = 'economica';
+    renderizador?.definirQualidade('economica');
+    if (cidade) definirQualidadeDaCidade(cidade, 'economica');
+  }
 }
 
 function limparEntradas() {
@@ -623,6 +670,7 @@ function aoQuadro(dt = 0) {
   }
 
   if (faseDaTela === 'passeio') {
+    medirQuadro();
     const setaSegurada = setaPonteiro || teclasSeguradas.at(-1) || null;
     const tocou = toqueAlvoPendente;
     const entrada = toquePendente
@@ -695,7 +743,7 @@ async function garantirRenderizador() {
   await carregarFonte();
   if (!renderizador) {
     renderizador = criarRenderizador($('cidade'), {
-      qualidade: qualidadeDev,
+      qualidade: qualidadeAtual,
       semWebGL: simularSemWebGL,
       aoPerderContexto,
       aoRestaurarContexto,
@@ -708,7 +756,7 @@ async function garantirRenderizador() {
       sinal: sinalDev,
       ponte: ponteDev,
       portao: portaoDev,
-      qualidade: qualidadeDev,
+      qualidade: qualidadeAtual,
     });
     renderizador.cena.add(cidade.raiz);
     sincronizador = criarSincronizador({
@@ -753,6 +801,10 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   avisouSemRua = false;
   rodadaRegistrada = false;
   premioDoPasseio = null;
+  medidorDeQuadros = criarMedidorDeQuadros();
+  instanteDoUltimoQuadro = null;
+  instanteDoClique = performance.now();
+  primeiraImagemMs = null;
   geracaoEmPreparo = geracao;
   pausaPendente = false;
   largadaPendente = false;

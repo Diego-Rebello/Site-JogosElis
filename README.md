@@ -57,6 +57,7 @@ alvos de toque de 64 px, instrução falada em toda tela e nenhum cronômetro, v
 | Corrida do Rael | `rael/corrida-do-rael/index.html` | Leve o carrinho até o posto para encher o tanque em seis trechos amigáveis |
 | Grande Prêmio do Rael | `rael/grande-premio/index.html` | Corrida de reflexo: desvie e ultrapasse 30 carros, passe no posto para abastecer e ganhe a bandeirada; batida só deixa o carro devagar |
 | Corrida 3D | `rael/corrida-3d/index.html` | A mesma corrida vista de trás, com estrada em perspectiva, três dificuldades (Fácil, Médio, Difícil), álbum e conquistas próprios |
+| Passeio na Cidade | `rael/passeio-na-cidade/index.html` | Cidade em 3D vista de cima: o carrinho azul anda de cruzamento em cruzamento e a voz pede uma coisa de cada vez (balão de uma cor, casa com número, ponte, chave e portão, pulos do dino no parque) até a garagem. Passeio curto, médio ou longo, e o Passeio livre |
 | Configurações | `rael/configuracoes.html` | Nome, opções, tema, voz, formato do labirinto, conjunto de letras e álbum |
 
 O número de opções das configurações é o único botão de dificuldade da etapa: nas brincadeiras
@@ -127,7 +128,8 @@ Desde a T23 o repositório é **um único projeto Vite**, com uma entrada por p�
 │   ├── chute-a-gol/                 index.html + jogo.js + tela.js + CSS (portado, ver Créditos)
 │   ├── corrida-do-rael/             index.html + jogo.js + tela.js + CSS (portado, ver Créditos)
 │   ├── grande-premio/               index.html + jogo.js + tela.js + CSS; motor importa de corrida-do-rael/
-│   └── corrida-3d/                  index.html + tela.js + projecao.js + renderizador.js + CSS; motor importa de grande-premio/
+│   ├── corrida-3d/                  index.html + tela.js + projecao.js + renderizador.js + CSS; motor importa de grande-premio/
+│   └── passeio-na-cidade/           three.js: mapa.js, missoes.js, jogo.js, animacoes.js (puros) + tela.js + cena/ (desenho)
 └── Games/
     ├── forca/                       index.html + jogo.js
     ├── m-ou-n/                      index.html + jogo.js
@@ -485,6 +487,8 @@ Reaproveitamento:
 No convite a criança escolhe **Fácil** (a corrida de sempre), **Médio** (cruzeiro 12% mais rápido, rivais mais frequentes e dupla já a partir de 3 ultrapassagens) ou **Difícil** (20% mais rápido, rivais que ligam o pisca-pisca e mudam para a faixa vizinha e manchas de óleo que escorregam o carro para a faixa ao lado, sem contar batida). Essas regras vivem no motor compartilhado como a opção `criarCorrida({ faixas, dificuldade })`; o padrão `'facil'` mantém o Grande Prêmio idêntico, com a mesma sequência de sorteios. Para os carros surgirem lá no fundo da estrada, a projeção usa a perspectiva física até 50 unidades à frente do carro (contato e colisão iguais) e, além disso, uma cauda que encolhe a escala mais depressa até a névoa do horizonte.
 
 A perspectiva adapta conceitos de projeção e desenho de segmentos de [javascript-racer](https://github.com/jakesgordon/javascript-racer), de Jake Gordon e colaboradores, revisão `3e8a060b5900755db27f899612a74a77427c853e` (licença MIT integral em `rael/corrida-3d/LICENSE-javascript-racer.txt`). A tela e a entrada também adaptam o Grande Prêmio/Pixel Racer (licença MIT em `rael/corrida-3d/LICENSE-pixel-racer.txt`). Todos os carros, pista, posto e efeitos em movimento são desenhos locais; **nenhuma imagem ou música do javascript-racer ou de OutRun foi copiada**. Os SVGs do painel e cartões são os OpenMoji locais já atribuídos abaixo.
+
+**Passeio na Cidade** (`rael/passeio-na-cidade/`) desenha a cidade com o [three.js](https://threejs.org) (`three@0.187.0`, instalado pelo npm, licença MIT; cópia em `rael/passeio-na-cidade/LICENSE-three.txt`). Todas as peças (casas, prédios, carro, ponte, dino, blocos) são montadas no código a partir de caixas, cilindros, cones e esferas, sem modelo, textura, fonte ou som baixados. As regras ficam em arquivos puros (`mapa.js`, `missoes.js`, `jogo.js`, `animacoes.js`) testados no Node; a pasta `cena/` só desenha o estado. A cidade parada é juntada por setor (uma quadra, o rio, a ponte, o parque), o que deixa a vista de jogo com cerca de 130 chamadas de desenho. Se os primeiros 3 s de passeio passam de 24 ms por quadro, o jogo cai sozinho para a qualidade econômica (sombra menor, menos pixels, sem a luz do semáforo) e não volta. O balão das conquistas é o OpenMoji 1F388 (`public/figuras/cidade/balao.svg`), com atribuição em `public/figuras/LICENCA.txt`. Plano e registro das etapas: [docs/planos/PLANO-PASSEIO-NA-CIDADE.md](docs/planos/PLANO-PASSEIO-NA-CIDADE.md).
 
 **Figuras do OpenMoji** em `public/figuras/corrida/` (`carro-de-corrida.svg` = 1F3CE, `bandeira-quadriculada.svg` = 1F3C1, `bomba-de-gasolina.svg` = 26FD), sob CC BY-SA 4.0, sem edição. A atribuição e o commit do OpenMoji usado estão em `public/figuras/corrida/LICENCA.txt`. Ficam numa subpasta para não entrarem no catálogo dos jogos de palavras.
 

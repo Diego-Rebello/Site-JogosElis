@@ -19,6 +19,7 @@ import {
   criarChave,
   criarDino,
   criarGaragem,
+  criarInterdicao,
   criarMarcador,
   criarPonte,
   criarPortao,
@@ -226,6 +227,18 @@ function montarSetoresRuas(mapa, limites) {
   return setores;
 }
 
+/** Cavalete, cones e placa em cada rua sem saída, todos num setor só (poucas chamadas). */
+function montarSetorInterdicoes(mapa) {
+  const bruto = new THREE.Group();
+  for (const item of mapa.interdicoes) {
+    const peca = criarInterdicao({ meiaRua: mapa.meiaRua, giroPlaca: Math.PI - item.giroY });
+    peca.position.set(item.x, 0.06, item.z);
+    peca.rotation.y = item.giroY;
+    bruto.add(peca);
+  }
+  return juntarSetor('interdicoes', bruto);
+}
+
 function montarSetorRio(mapa, limites) {
   const bruto = new THREE.Group();
   const margem = limites.margemChao;
@@ -314,6 +327,7 @@ export function montarCidade(mapa = MAPA) {
   const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(q, grupoDinamicos, casas));
   const setorRuas = montarSetoresRuas(mapa, limites);
   const setorRio = montarSetorRio(mapa, limites);
+  const setorInterdicoes = montarSetorInterdicoes(mapa);
   const { setorParque, garagem } = montarSetorParque(mapa, grupoDinamicos);
 
   const ponte = criarPonte({ vao: mapa.ponte.vao, meiaRua: mapa.meiaRua });
@@ -325,7 +339,7 @@ export function montarCidade(mapa = MAPA) {
   torresPonte.position.copy(ponte.position);
   setorPonte.add(torresPonte);
 
-  grupoSetores.add(...setorQuadras, ...setorRuas, setorRio, setorPonte, setorParque);
+  grupoSetores.add(...setorQuadras, ...setorRuas, setorInterdicoes, setorRio, setorPonte, setorParque);
 
   const carro = criarCarrinho(COR.carro);
   carro.scale.setScalar(1.2);
@@ -398,6 +412,7 @@ export function montarCidade(mapa = MAPA) {
       quadras: setorQuadras,
       ruas: setorRuas,
       rio: setorRio,
+      interdicoes: setorInterdicoes,
       ponte: setorPonte,
       parque: setorParque,
     },
@@ -419,6 +434,14 @@ export function montarCidade(mapa = MAPA) {
   };
 }
 
+/**
+ * Qualidade econômica: sem a luz pontual do semáforo (a mancha colorida no chão continua).
+ * Ligar ou desligar a luz recompila os materiais uma vez; por isso a troca é só de ida.
+ */
+export function definirQualidadeDaCidade(cidade, qualidade) {
+  cidade.dinamicos.semaforo.userData.pontual.visible = qualidade !== 'economica';
+}
+
 /** Aplica um estado estático de sinal, ponte, portão e qualidade nas peças da cidade. */
 export function aplicarEstadoVisual(
   cidade,
@@ -426,7 +449,7 @@ export function aplicarEstadoVisual(
 ) {
   const { semaforo, ponte: aPonte, alavanca, portao: oPortao } = cidade.dinamicos;
   acenderSemaforo(semaforo, sinal);
-  semaforo.userData.pontual.visible = qualidade !== 'economica';
+  definirQualidadeDaCidade(cidade, qualidade);
 
   const tPonte = Math.min(1, Math.max(0, ponte));
   aPonte.userData.tabuleiro.rotation.x = -1.25 * (1 - tPonte);

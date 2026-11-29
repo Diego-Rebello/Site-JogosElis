@@ -24,7 +24,17 @@ import {
   calcularPoseCamera,
   calcularPoseGeral,
   calcularPosePulos,
+  RECUO_CAMERA_NORTE,
+  recuoNasPontasDoNorte,
 } from '../rael/passeio-na-cidade/cena/camera.js';
+import {
+  INTERVALO_DE_PAUSA_MS,
+  JANELA_QUALIDADE_S,
+  LIMITE_QUADRO_MS,
+  QUADROS_DE_AQUECIMENTO,
+  criarAvaliadorDeQualidade,
+  criarMedidorDeQuadros,
+} from '../rael/passeio-na-cidade/cena/desempenho.js';
 import {
   INCLINACAO_MAXIMA,
   ladoDireito,
@@ -268,6 +278,35 @@ describe.each([
     }
   });
 
+  it('põe uma interdição em cada rua sem saída (menos a garagem), além do bico do carro parado', () => {
+    const pontas = Object.keys(mapa.nos).filter(
+      id => Object.values(saidasDoNo(id, mapa)).filter(Boolean).length === 1,
+    );
+    const esperadas = pontas.filter(id => id !== NO_GARAGEM).sort();
+    expect(mapa.interdicoes.map(i => i.no).sort()).toEqual(esperadas);
+    expect(esperadas.length).toBeGreaterThan(0);
+
+    const lim = limitesDoMapa(mapa);
+    const bicoDoCarro = 2.35 * 1.2 / 2;
+    for (const item of mapa.interdicoes) {
+      const no = obterNo(item.no, mapa);
+      const distancia = Math.hypot(item.x - no.x, item.z - no.z);
+      expect(distancia).toBeGreaterThan(bicoDoCarro + 0.3);
+      // Na mesma rua do nó, ainda no asfalto (antes da beira do mapa e do rio).
+      expect(item.x === no.x || item.z === no.z).toBe(true);
+      expect(item.x).toBeGreaterThan(lim.xMin);
+      expect(item.x).toBeLessThan(lim.xMax);
+      expect(item.z).toBeGreaterThan(lim.zMin);
+      expect(item.z).toBeLessThan(mapa.rio.norte);
+      // O +z local (sin, cos do giro) aponta de volta para o nó.
+      expect(Math.sin(item.giroY) * (no.x - item.x) + Math.cos(item.giroY) * (no.z - item.z))
+        .toBeCloseTo(distancia, 6);
+      for (const alvo of mapa.alvos) {
+        expect(Math.hypot(alvo.x - item.x, alvo.z - item.z)).toBeGreaterThanOrEqual(2.5);
+      }
+    }
+  });
+
   it('limitesDoMapa contém todas as ruas, nós, quadras, rio, parque e garagem', () => {
     const lim = limitesDoMapa(mapa);
     for (const rx of mapa.ruasX) {
@@ -320,6 +359,34 @@ describe('Passeio na Cidade — câmera', () => {
 
     expect(geralGrande.foco.z).toBeLessThan(geralPadrao.foco.z);
     expect(geralGrande.distancia).toBeGreaterThan(geralPadrao.distancia * 2);
+  });
+
+  it.each([
+    ['cidade padrão', MAPA],
+    ['cidade grande', MAPA_GRANDE],
+  ])('recua o foco para o norte só perto das ruas sem saída do norte (%s)', (_rotulo, mapa) => {
+    const pontasNorte = mapa.interdicoes.filter(i => i.z < mapa.nos[i.no].z).map(i => mapa.nos[i.no]);
+    expect(pontasNorte.length).toBe(mapa.ruasX.length);
+    for (const no of pontasNorte) {
+      const carro = { x: no.x + mapa.faixaDireita, z: no.z };
+      expect(recuoNasPontasDoNorte(carro, mapa)).toBeCloseTo(RECUO_CAMERA_NORTE, 6);
+      const semRecuo = calcularPoseCamera({ vista: 'jogo', mapa: { ...mapa, interdicoes: [] }, carro });
+      const comRecuo = calcularPoseCamera({ vista: 'jogo', mapa, carro });
+      expect(semRecuo.foco.z - comRecuo.foco.z).toBeCloseTo(RECUO_CAMERA_NORTE, 6);
+      // Cresce sem saltos enquanto o carro sobe pela rua até a ponta.
+      let anterior = 0;
+      for (let z = Math.min(...mapa.ruasZ); z >= no.z; z -= 0.5) {
+        const r = recuoNasPontasDoNorte({ x: carro.x, z }, mapa);
+        expect(r).toBeGreaterThanOrEqual(anterior);
+        expect(r - anterior).toBeLessThan(0.8);
+        anterior = r;
+      }
+    }
+    // Nos cruzamentos, nas outras pontas e na largada, nada muda.
+    const outras = mapa.interdicoes.filter(i => i.z >= mapa.nos[i.no].z).map(i => mapa.nos[i.no]);
+    for (const no of [...Object.values(mapa.nos).filter(n => !pontasNorte.includes(n)), ...outras]) {
+      expect(recuoNasPontasDoNorte(no, mapa)).toBe(0);
+    }
   });
 
   it('suporta todas as cinco vistas válidas sem posições fixas', () => {
@@ -1576,5 +1643,65 @@ describe('Passeio na Cidade — passeios por nível e Passeio livre (Etapa 7)', 
     expect(estado.estado.blocos.emCima).toBe(2);
     expect(estado.eventos.some(e => e.tipo === 'puloErrado' || e.tipo === 'missaoCumprida')).toBe(false);
     expect(estado.estado.tentativas).toBe(0);
+  });
+});
+
+describe('Passeio na Cidade — desempenho', () => {
+  /** Registra quadros de `ms` até somar `segundos` (depois do aquecimento); devolve as respostas. */
+  function alimentar(avaliador, ms, segundos) {
+    const respostas = [];
+    for (let i = 0; i < QUADROS_DE_AQUECIMENTO; i += 1) respostas.push(avaliador.registrar(200));
+    const quadros = Math.ceil((segundos * 1000) / ms) + 1; // +1: a soma em ponto flutuante fica um tiquinho abaixo
+    for (let i = 0; i < quadros; i += 1) respostas.push(avaliador.registrar(ms));
+    return respostas;
+  }
+
+  it('passa para a econômica quando a média dos primeiros 3 s passa de 24 ms, uma vez só', () => {
+    const avaliador = criarAvaliadorDeQualidade();
+    const respostas = alimentar(avaliador, 30, JANELA_QUALIDADE_S);
+    expect(respostas.filter(r => r === 'economica')).toHaveLength(1);
+    // Decide no quadro que fecha os 3 s, nem antes nem depois.
+    const indice = respostas.indexOf('economica');
+    expect(indice - QUADROS_DE_AQUECIMENTO + 1).toBe(Math.ceil((JANELA_QUALIDADE_S * 1000) / 30));
+    expect(avaliador.decisao).toBe('economica');
+    expect(avaliador.mediaMs).toBeCloseTo(30, 6);
+    // Não volta, nem decide de novo.
+    expect(alimentar(avaliador, 30, 3).every(r => r === null)).toBe(true);
+    expect(avaliador.decisao).toBe('economica');
+  });
+
+  it('fica na alta com 60 qps, e a decisão também não muda depois', () => {
+    const avaliador = criarAvaliadorDeQualidade();
+    expect(alimentar(avaliador, 1000 / 60, JANELA_QUALIDADE_S).every(r => r === null)).toBe(true);
+    expect(avaliador.decisao).toBe('alta');
+    expect(alimentar(avaliador, 40, 5).every(r => r === null)).toBe(true);
+    expect(avaliador.decisao).toBe('alta');
+  });
+
+  it('não decide antes de 3 s e ignora o aquecimento e as pausas', () => {
+    const avaliador = criarAvaliadorDeQualidade();
+    // Aquecimento lento (shaders compilando) não pesa na média.
+    for (let i = 0; i < QUADROS_DE_AQUECIMENTO; i += 1) avaliador.registrar(INTERVALO_DE_PAUSA_MS);
+    for (let t = 0; t < 2900; t += 16) expect(avaliador.registrar(16)).toBeNull();
+    // Uma pausa no meio (intervalo longo) não é quadro lento.
+    expect(avaliador.registrar(5000)).toBeNull();
+    expect(avaliador.decisao).toBeNull();
+    for (let i = 0; i < 20; i += 1) avaliador.registrar(16);
+    expect(avaliador.decisao).toBe('alta');
+    expect(avaliador.mediaMs).toBeLessThan(LIMITE_QUADRO_MS);
+  });
+
+  it('o medidor dá média, pior segundo e quadro mais lento, sem contar pausas', () => {
+    const medidor = criarMedidorDeQuadros({ aquecimento: 0 });
+    for (let i = 0; i < 120; i += 1) medidor.registrar(1000 / 60); // 2 s a 60 qps
+    for (let i = 0; i < 30; i += 1) medidor.registrar(1000 / 30); // 1 s a 30 qps
+    medidor.registrar(80); // uma travadinha
+    medidor.registrar(3000); // pausa: fora da conta
+    const r = medidor.resumo();
+    expect(r.segundos).toBeCloseTo(3.08, 2);
+    expect(r.qpsMedio).toBeCloseTo(151 / 3.08, 1);
+    expect(r.piorQps).toBeLessThanOrEqual(31);
+    expect(r.piorQps).toBeGreaterThan(25);
+    expect(r.piorQuadroMs).toBe(80);
   });
 });
