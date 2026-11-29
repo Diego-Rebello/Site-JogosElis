@@ -111,6 +111,13 @@ let contextoPerdido = false;
 let avisouSemRua = false;
 let rodadaRegistrada = false;
 let premioDoPasseio = null;
+// Passeio cujo palco ainda está sendo montado (fonte, renderizador): pausar
+// agora pularia a montagem, então a pausa espera a montagem terminar.
+let geracaoEmPreparo = -1;
+let pausaPendente = false;
+// A largada ("Bi-bi!…" + primeira missão) ainda não foi dita: sai no Continuar.
+let largadaPendente = false;
+let conquistasDaFaixa = [];
 
 const teclasSeguradas = [];
 let setaPonteiro = null;
@@ -487,13 +494,14 @@ function iniciarChegadaNaGaragem(missao) {
     ? registrarRodada('passeio-na-cidade', { feitos: feitosDoPasseio(estadoJogo) })
     : null;
 
+  // A rodada já está guardada: sair da página e voltar (bfcache) não pode
+  // cancelar o fim, então aqui só a geração do passeio conta.
   const geracao = geracaoDoPasseio;
-  const pagina = geracaoDaPagina;
   const espera = new Promise(resolve => setTimeout(resolve, 2000));
   const falaFinal = narrarSequencia([falaDeAcerto(missao)]).catch(() => {});
 
   Promise.all([espera, falaFinal]).then(() => {
-    if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina || faseDaTela !== 'chegada') return;
+    if (geracao !== geracaoDoPasseio || faseDaTela !== 'chegada') return;
     mostrarFim();
   });
 }
@@ -657,7 +665,9 @@ function aoPerderContexto() {
   if (faseDaTela === 'passeio') pausar();
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = setTimeout(() => {
-    if (faseDaTela !== 'convite' && faseDaTela !== 'fim') mostrarErroWebGL();
+    // Na chegada o passeio já acabou e a tela de fim não precisa de WebGL.
+    if (faseDaTela === 'chegada') mostrarFim();
+    else if (faseDaTela !== 'convite' && faseDaTela !== 'fim') mostrarErroWebGL();
   }, 3000);
 }
 
@@ -665,7 +675,12 @@ function aoRestaurarContexto() {
   contextoPerdido = false;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
-  if (faseDaTela === 'sem-webgl') {
+  if (faseDaTela === 'sem-webgl' && (rodadaRegistrada || estadoJogo.concluido)) {
+    // O passeio terminou: em vez de devolver uma pausa sem saída, vai ao fim.
+    $('tela-sem-webgl').hidden = true;
+    faseDaTela = 'chegada';
+    mostrarFim();
+  } else if (faseDaTela === 'sem-webgl') {
     // A mensagem apareceu porque o contexto demorou a voltar. Ele voltou:
     // devolve o passeio pausado, para a criança tocar em Continuar.
     $('tela-sem-webgl').hidden = true;
@@ -731,7 +746,6 @@ function focarPalco() {
 async function iniciarPasseio(nivel, { automatico = false } = {}) {
   if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
   const geracao = ++geracaoDoPasseio;
-  const pagina = geracaoDaPagina;
 
   nivelAtual = nivel;
   faseDaTela = 'passeio';
@@ -739,6 +753,9 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   avisouSemRua = false;
   rodadaRegistrada = false;
   premioDoPasseio = null;
+  geracaoEmPreparo = geracao;
+  pausaPendente = false;
+  largadaPendente = false;
   limparEntradas();
   configuracoes = obterConfiguracoes();
   definirPreferencia(configuracoes.voz);
@@ -758,7 +775,10 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   $('medidor-dev').hidden = !medir;
 
   const instancia = await garantirRenderizador();
-  if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina || faseDaTela !== 'passeio') return;
+  if (geracaoEmPreparo === geracao) geracaoEmPreparo = -1;
+  // Sem olhar a geração da página: se ela foi escondida e voltou do bfcache
+  // durante a espera, a montagem ainda precisa acontecer (e a pausa também).
+  if (geracao !== geracaoDoPasseio || faseDaTela !== 'passeio') return;
 
   if (!instancia) {
     mostrarErroWebGL();
@@ -792,7 +812,7 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
     sincronizador?.iniciarSobrevoo();
   }
 
-  if (document.hidden) {
+  if (document.hidden || pausaPendente) {
     pausar();
   } else {
     instancia.iniciar(aoQuadro);
@@ -800,22 +820,38 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   }
 
   const diagnostico = await preparacao;
-  if (geracao !== geracaoDoPasseio || pagina !== geracaoDaPagina || faseDaTela !== 'passeio') return;
+  if (geracao !== geracaoDoPasseio) return;
   if (!diagnostico.sinteseDisponivel && !diagnostico.mudo && configuracoes.voz !== 'sem-fala') {
     $('aviso-voz').textContent = 'Um adulto pode ler as frases da tela.';
     $('aviso-voz').hidden = false;
   }
-  if (!automatico && !document.hidden) {
-    const missaoInicial = missaoAtualDe(estadoJogo);
-    const falas = missaoInicial
-      ? [FALAS_FIXAS.largada, falaDaMissao(missaoInicial)]
-      : [FALAS_FIXAS.largada];
-    narrarSequencia(falas);
+  if (!automatico) {
+    // Pausado agora (aba escondida, tecla P)? A largada fica para o Continuar.
+    largadaPendente = true;
+    narrarLargadaSePuder();
   }
+}
+
+function narrarLargadaSePuder() {
+  if (!largadaPendente || faseDaTela !== 'passeio' || document.hidden) return;
+  largadaPendente = false;
+  const missaoInicial = missaoAtualDe(estadoJogo);
+  const falas = missaoInicial
+    ? [FALAS_FIXAS.largada, falaDaMissao(missaoInicial)]
+    : [FALAS_FIXAS.largada];
+  narrarSequencia(falas);
 }
 
 function pausar() {
   if (faseDaTela !== 'passeio') return;
+  if (geracaoEmPreparo === geracaoDoPasseio) {
+    // O palco ainda está sendo montado: a pausa entra assim que ele ficar pronto.
+    pausaPendente = true;
+    limparEntradas();
+    pararFala();
+    return;
+  }
+  pausaPendente = false;
   faseDaTela = 'pausa';
   limparEntradas();
   renderizador?.parar();
@@ -835,10 +871,13 @@ function continuar() {
   atualizarBotaoRepetir();
   focarPalco();
   if (!parado) renderizador?.iniciar(aoQuadro);
+  narrarLargadaSePuder();
 }
 
 function voltarAoConvite() {
   geracaoDoPasseio += 1;
+  pausaPendente = false;
+  largadaPendente = false;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
   limparEntradas();
@@ -877,23 +916,25 @@ function alternarTelaCheia() {
   }
 }
 
+/** Só repinta: o toque nos cartões é ligado uma vez, logo abaixo, e lê `conquistasDaFaixa`. */
 function montarFaixaDeConquistas() {
-  const conquistas = conquistasDaAtividade('passeio-na-cidade');
+  conquistasDaFaixa = conquistasDaAtividade('passeio-na-cidade');
   const lista = $('faixa-conquistas');
-  if (!conquistas.length) {
+  if (!conquistasDaFaixa.length) {
     lista.hidden = true;
     return;
   }
-  lista.innerHTML = conquistas.map(c => cartaoDaConquista(c, { compacta: true })).join('');
+  lista.innerHTML = conquistasDaFaixa.map(c => cartaoDaConquista(c, { compacta: true })).join('');
   lista.hidden = false;
-  ligarFalaDasConquistas(lista, conquistas, async itens => {
-    const frase = itens.map(item => item.texto).join(' ');
-    $('texto-convite-fala').textContent = frase;
-    $('texto-convite-fala').hidden = false;
-    await preparar();
-    falarSequencia(itens);
-  });
 }
+
+ligarFalaDasConquistas($('faixa-conquistas'), () => conquistasDaFaixa, async itens => {
+  const frase = itens.map(item => item.texto).join(' ');
+  $('texto-convite-fala').textContent = frase;
+  $('texto-convite-fala').hidden = false;
+  await preparar();
+  falarSequencia(itens);
+});
 
 for (const id of BOTOES_DE_NIVEL) {
   $(id).addEventListener('click', evento => {
@@ -1013,6 +1054,12 @@ window.addEventListener('pagehide', () => {
   pausar();
   geracaoDaPagina += 1;
   pararFala();
+});
+
+window.addEventListener('pageshow', evento => {
+  // Voltou do bfcache no meio da entrada na garagem: a rodada já foi guardada,
+  // então leva direto ao fim (figurinha e conquistas novas).
+  if (evento.persisted && faseDaTela === 'chegada') mostrarFim();
 });
 
 window.addEventListener('keydown', evento => {

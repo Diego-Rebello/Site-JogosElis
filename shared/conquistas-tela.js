@@ -58,11 +58,17 @@ export function cartaoDaConquista(conquista, { compacta = false } = {}) {
 /**
  * Liga o toque das conquistas dentro de `container` à fala. `dizer(itens)`
  * é a função de fala da página (fala.js, roteiro do adulto etc.).
+ * `conquistas` pode ser a lista ou uma função que a devolve: com a função,
+ * a página liga uma vez só e repinta a faixa à vontade, que o toque lê a
+ * lista do momento.
  */
 export function ligarFalaDasConquistas(container, conquistas, dizer) {
-  const porId = new Map(conquistas.map(conquista => [conquista.id, conquista]));
+  const listaFixa = typeof conquistas === 'function'
+    ? null
+    : new Map(conquistas.map(conquista => [conquista.id, conquista]));
   container.addEventListener('click', evento => {
     const botao = evento.target.closest('[data-conquista]');
+    const porId = listaFixa || new Map((conquistas() || []).map(conquista => [conquista.id, conquista]));
     const conquista = botao && porId.get(botao.dataset.conquista);
     if (!conquista) return;
     tocar('clique');
