@@ -1034,10 +1034,12 @@ nó.
 `?parado&veiculo=betoneira&missao=buraco&lugar=rua-x-11z0`.
 
 **Aceite:**
-- [ ] Guindaste ≥ 238 px; obra nunca tampada por árvore nem poste.
-- [ ] As 4 etapas iguais a `capturas/obra-etapas.png`.
-- [ ] `?medir` ≤ 150 chamadas com a obra na tela.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Guindaste ≥ 238 px; obra nunca tampada por árvore nem poste. (Medido em 1366×768: guindaste 283×249 px em `/tmp/p18-capturas/etapa-b4-obra.png`; árvores da frente removidas em A5)
+- [ ] As 4 etapas iguais a `capturas/obra-etapas.png`. (Etapas 0..3 ligadas a `definirEtapaDaObra` + mola de subida; falta conferência visual do Diego)
+- [x] `?medir` ≤ 150 chamadas com a obra na tela. (Medido: 92 chamadas e 60.903 triângulos na obra; 148 chamadas e 90.852 triângulos no buraco)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão B4 (2026-11-29, Antigravity).** Criadas `missoes/obra.js` (`alinhamentoParada: 'traseira'`, controle de lotes feitos sem repetição no plantão, 3 etapas + evento `obraSubiu`) e `missoes/buraco.js` (parada pela frente, 3 passos de cimento), atualizados `sorteio.js` (inclusão do lote `obra-1` junto ao sem saída `x-38z-22` e snap `rua-x<X>z<Z>` para `?lugar`), `shared/sons.js` (`despejo`), `cena/cidade.js` (`prediosObra` fora da junção com `definirPredioDaObraVisivel`/`restaurarPrediosDaObra`), `cena/pecas-missoes.js` (`criarObra`, `definirEtapaDaObra`, `criarBuracoNaRua`), `cena/sincronizar.js` (subida com mola, fio de cimento da `bocaCalha`, tambor 3× mais rápido no despejo, remendo e cones pulando ao tapar o buraco) e `tela.js` (`obraSubiu`, confete na etapa 3 e gancho `?parado`). Tudo passa (`npm test` 48 arquivos / 708 testes, `typecheck`, `build`). Capturas `/tmp/p18-capturas/etapa-b4-obra.png` (92 chamadas, guindaste 249 px) e `/tmp/p18-capturas/etapa-b4-buraco.png` (148 chamadas, buraco 174×126 px). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa B4. Atenção à parada pela traseira: é a única missão que para
 > assim. Mostre a captura da obra lado a lado com a referência.”

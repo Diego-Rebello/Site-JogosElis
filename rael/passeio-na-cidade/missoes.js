@@ -7,11 +7,13 @@
 import { MAPA } from './mapa.js';
 import { CORES_BALAO } from './missoes/balao.js';
 import './missoes/bandido.js';
+import './missoes/buraco.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
+import './missoes/obra.js';
 import './missoes/parque.js';
 import './missoes/ponte.js';
 import './missoes/portao.js';

@@ -268,9 +268,10 @@ function criarEstadoParaInicio(nivel) {
     lugarForcado: lugarDev,
   });
   if (missaoDev) estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
-  if (acaoDev !== null) {
-    const missao = missaoAtualDe(estado);
-    const acaoNome = missao?.tipo === 'incendio' ? 'agua' : (missao?.tipo === 'combustivel' ? 'combustivel' : 'cimento');
+  const missao = missaoAtualDe(estado);
+  const posicionarNoAlvo = acaoDev !== null
+    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel'));
+  if (posicionarNoAlvo) {
     const alvo = missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
       const a = mapaAtual.nos[alvo.aresta[0]];
@@ -287,6 +288,7 @@ function criarEstadoParaInicio(nivel) {
           ? (obterVeiculo(estado.veiculo).traseira)
           : -(obterVeiculo(estado.veiculo).frente + (def?.folgaFrente || 0));
         const distancia = Math.max(0.1, Math.min(comp - 0.1, distEixo + offset));
+        const acaoNome = missao?.tipo === 'incendio' ? 'agua' : (missao?.tipo === 'combustivel' ? 'combustivel' : 'cimento');
         estado = {
           ...estado,
           carro: {
@@ -296,39 +298,40 @@ function criarEstadoParaInicio(nivel) {
             paradoNoAlvo: alvo.id,
             trecho: { de: alvo.aresta[0], para: alvo.aresta[1], comprimento: comp, distancia, direcaoAnterior: dir },
           },
-          acao: criarAcao(acaoNome, { passoInicial: acaoDev, animando: acaoDev > 0 ? 0.5 : 0 }),
-          sirene: obterVeiculo(estado.veiculo).sirene ? 3 : estado.sirene,
+          acao: acaoDev !== null ? criarAcao(acaoNome, { passoInicial: acaoDev, animando: acaoDev > 0 ? 0.5 : 0 }) : estado.acao,
+          obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,
+          sirene: (acaoDev !== null && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
         };
       }
     }
-    if (parado && missao?.tipo === 'bandido' && missao.bandidoInicial) {
-      // Na captura parada da polícia, posiciona o carro e o guaxinim correndo à frente na rua z = 0 (leste).
-      const noDe = 'x0z0';
-      const noPara = 'x22z0';
-      const a = mapaAtual.nos[noDe];
-      const b = mapaAtual.nos[noPara];
-      if (a && b) {
-        const rotaCaptura = {
-          nos: ['x0z0', 'x22z0', 'x38z0'],
-          pontos: [
-            { x: 0, z: 0, s: 0, no: 'x0z0', ehDecisao: false, aresta: [noDe, noPara] },
-            { x: 22, z: 0, s: 22, no: 'x22z0', ehDecisao: true, aresta: [noDe, noPara] },
-            { x: 39, z: 0, s: 39, no: 'x38z0', ehDecisao: false, aresta: ['x22z0', 'x38z0'] },
-          ],
-          comprimentoTotal: 39,
-        };
-        estado = {
-          ...estado,
-          carro: {
-            ...estado.carro,
-            no: null,
-            direcao: 'leste',
-            trecho: { de: noDe, para: noPara, comprimento: 22, distancia: 2.5, direcaoAnterior: 'leste' },
-          },
-          bandido: { ...missao.bandidoInicial, rota: rotaCaptura, s: 10, fase: 'fugindo' },
-          sirene: 3,
-        };
-      }
+  }
+  if (parado && missao?.tipo === 'bandido' && missao.bandidoInicial) {
+    // Na captura parada da polícia, posiciona o carro e o guaxinim correndo à frente na rua z = 0 (leste).
+    const noDe = 'x0z0';
+    const noPara = 'x22z0';
+    const a = mapaAtual.nos[noDe];
+    const b = mapaAtual.nos[noPara];
+    if (a && b) {
+      const rotaCaptura = {
+        nos: ['x0z0', 'x22z0', 'x38z0'],
+        pontos: [
+          { x: 0, z: 0, s: 0, no: 'x0z0', ehDecisao: false, aresta: [noDe, noPara] },
+          { x: 22, z: 0, s: 22, no: 'x22z0', ehDecisao: true, aresta: [noDe, noPara] },
+          { x: 39, z: 0, s: 39, no: 'x38z0', ehDecisao: false, aresta: ['x22z0', 'x38z0'] },
+        ],
+        comprimentoTotal: 39,
+      };
+      estado = {
+        ...estado,
+        carro: {
+          ...estado.carro,
+          no: null,
+          direcao: 'leste',
+          trecho: { de: noDe, para: noPara, comprimento: 22, distancia: 2.5, direcaoAnterior: 'leste' },
+        },
+        bandido: { ...missao.bandidoInicial, rota: rotaCaptura, s: 10, fase: 'fugindo' },
+        sirene: 3,
+      };
     }
   }
   return aplicarBrinquedosDev(estado);
@@ -928,7 +931,7 @@ const REACOES = Object.freeze({
       else if (evento.passo === 2) ctx.falas.push('Está quase apagando!');
     } else if (evento.acao === 'cimento') {
       tocar('despejo');
-      if (evento.missao?.tipo !== 'obra') {
+      if (missaoAtualDe(estadoJogo)?.tipo !== 'obra') {
         if (evento.passo === 1) ctx.falas.push('Mais cimento!');
         else if (evento.passo === 2) ctx.falas.push('Quase tapado!');
       }
@@ -936,6 +939,14 @@ const REACOES = Object.freeze({
       tocar('mola');
       if (evento.passo === 1) ctx.falas.push('Enchendo!');
       else if (evento.passo === 2) ctx.falas.push('Quase cheio!');
+    }
+  },
+  obraSubiu: (evento, ctx) => {
+    if (evento.etapa === 1) ctx.falas.push('Subiu o primeiro andar!');
+    else if (evento.etapa === 2) ctx.falas.push('Subiu mais um andar!');
+    else if (evento.etapa >= 3) {
+      tocar('vitoria');
+      lancarConfete();
     }
   },
   acaoLembrete: (evento, ctx) => {

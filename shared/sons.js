@@ -190,6 +190,12 @@ const RECEITAS = {
     fonte.start(t0);
     fonte.stop(t0 + duracao + 0.02);
   },
+
+  // Despejo de cimento da betoneira: som grave suave (0,65 s).
+  despejo: ctx => {
+    glissando(ctx, { de: 190, para: 110, duracao: 0.45, tipo: 'triangle', volume: 0.14, inicio: 0 });
+    glissando(ctx, { de: 150, para: 95, duracao: 0.35, tipo: 'sine', volume: 0.12, inicio: 0.28 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

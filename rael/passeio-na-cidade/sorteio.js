@@ -134,9 +134,34 @@ export const CANDIDATOS = Object.freeze({
   obra: (mapa = MAPA) => {
     const lista = [];
     for (const lote of mapa.lotesDeObra || []) {
-      const loc = pontoDeParadaDoLote(lote, mapa);
+      let loc = pontoDeParadaDoLote(lote, mapa);
+      let noSemSaida = null;
+      if (!loc && mapa.ruasZ?.length) {
+        const dirZ = Math.cos(lote.rotacaoY || 0) >= 0 ? 1 : -1;
+        const z = dirZ > 0
+          ? Math.min(...mapa.ruasZ.filter(rz => rz >= lote.z - 1e-6))
+          : Math.max(...mapa.ruasZ.filter(rz => rz <= lote.z + 1e-6));
+        const aresta = (mapa.arestas || []).find(ar => {
+          const a = obterNo(ar.de, mapa);
+          const b = obterNo(ar.para, mapa);
+          if (!a || !b || Math.abs(a.z - z) > 1e-6 || Math.abs(b.z - z) > 1e-6) return false;
+          return [a, b].some(n => Math.abs(n.x - lote.x) <= (lote.largura || 6) / 2);
+        });
+        if (aresta) {
+          const a = obterNo(aresta.de, mapa);
+          const b = obterNo(aresta.para, mapa);
+          const extremo = Math.abs(a.x - lote.x) < Math.abs(b.x - lote.x) ? a : b;
+          const outro = extremo === a ? b : a;
+          const dir = Math.sign(outro.x - extremo.x) || 1;
+          loc = {
+            parada: { x: extremo.x + dir * 0.5, z },
+            aresta: [aresta.de, aresta.para],
+          };
+          noSemSaida = extremo.id;
+        }
+      }
       if (!loc) continue;
-      lista.push({ ...lote, tipo: 'obra', ...loc });
+      lista.push({ ...lote, tipo: 'obra', ...loc, ...(noSemSaida ? { noSemSaida } : {}) });
     }
     return lista;
   },
@@ -297,6 +322,7 @@ function passaFiltroForaDosCruzamentos(tipo, alvo, mapa) {
   }
   if (['incendio', 'obra', 'loja', 'entrega'].includes(tipo) && Array.isArray(alvo.aresta)) {
     for (const noId of alvo.aresta) {
+      if (tipo === 'obra' && alvo.noSemSaida === noId) continue;
       const no = obterNo(noId, mapa);
       if (no && Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < 3 - 1e-6) {
         return false;
@@ -332,7 +358,32 @@ export function sortearLugar(tipo, contexto = {}) {
   if (!candidatos.length) return null;
 
   if (contexto.lugarForcado) {
-    return candidatos.find(c => c.id === contexto.lugarForcado) || null;
+    const achado = candidatos.find(c => c.id === contexto.lugarForcado);
+    if (achado) return achado;
+    const matchRua = /^rua-x(-?\d+(?:\.\d+)?)z(-?\d+(?:\.\d+)?)$/.exec(contexto.lugarForcado);
+    if (matchRua && (tipo === 'buraco' || tipo === 'combustivel')) {
+      const px = Number(matchRua[1]);
+      const pz = Number(matchRua[2]);
+      let melhor = null;
+      let melhorDist = Infinity;
+      for (const c of candidatos) {
+        const d = Math.hypot(c.parada.x - px, c.parada.z - pz);
+        if (d < melhorDist) {
+          melhorDist = d;
+          melhor = c;
+        }
+      }
+      if (melhor && melhorDist <= 3) {
+        return {
+          ...melhor,
+          id: contexto.lugarForcado,
+          x: px,
+          z: pz,
+          parada: { x: px, z: pz },
+        };
+      }
+    }
+    return null;
   }
 
   const bloquearPonte = Boolean(

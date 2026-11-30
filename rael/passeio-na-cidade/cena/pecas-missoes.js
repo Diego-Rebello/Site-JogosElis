@@ -4,8 +4,8 @@
  * e materiais próprios sinalizados para descarte seguro.
  */
 import * as THREE from 'three';
-import { material, texturaDeHalo, texturaDeListras } from './materiais.js';
-import { juntarPorMaterial, malha } from './pecas.js';
+import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
+import { caixa, juntarPorMaterial, malha } from './pecas.js';
 import { COR_VEICULO } from './veiculos.js';
 
 /**
@@ -250,5 +250,213 @@ export function criarGuaxinim() {
   g.add(contato);
 
   g.userData = { cabeca, rabo, pernas, bracos, maos, tipo: 'guaxinim' };
+  return g;
+}
+
+let texturaTapumeCache = null;
+function obterTexturaTapume() {
+  if (texturaTapumeCache) return texturaTapumeCache;
+  texturaTapumeCache = texturaDeListras('#ff7a1a', '#ffffff', 10);
+  return texturaTapumeCache;
+}
+
+/**
+ * Obra no lote de um prédio: tapume, terra, guindaste amarelo e prédio em 4 etapas (0..3).
+ */
+export function criarObra({ largura = 6, profundidade = 5, cor = 0xf7d774 } = {}) {
+  const g = new THREE.Group();
+  const tapume = material(0xffffff, { map: obterTexturaTapume(), roughness: 0.6 });
+  const alturaTapume = 0.9;
+  const lados = [
+    [largura + 0.6, 0, -profundidade - 0.3, 0],
+    [profundidade + 0.3, -(largura / 2 + 0.3), -profundidade / 2 - 0.15, Math.PI / 2],
+    [profundidade + 0.3, largura / 2 + 0.3, -profundidade / 2 - 0.15, Math.PI / 2],
+  ];
+  const tapumesBruto = new THREE.Group();
+  for (const [comp, x, z, rot] of lados) {
+    const placa = malha(new THREE.BoxGeometry(comp, alturaTapume, 0.08), tapume);
+    placa.position.set(x, alturaTapume / 2, z);
+    placa.rotation.y = rot;
+    tapumesBruto.add(placa);
+  }
+  const tapumes = juntarPorMaterial(tapumesBruto);
+  g.add(tapumes);
+
+  const terra = malha(new THREE.BoxGeometry(largura, 0.12, profundidade), material(COR_VEICULO.terra, { roughness: 1 }));
+  terra.position.set(0, 0.06, -profundidade / 2);
+  g.add(terra);
+  const monte = malha(new THREE.SphereGeometry(0.9, 14, 10), material(0x9c6a45, { roughness: 1 }));
+  monte.scale.set(1.2, 0.5, 1);
+  monte.position.set(-largura / 2 + 1.3, 0.1, -profundidade + 1.2);
+  g.add(monte);
+
+  const concreto = material(COR_VEICULO.concreto, { roughness: 0.9 });
+  const alturaAndar = 2.2;
+  const andares = [];
+  for (let a = 0; a < 2; a += 1) {
+    const andarBruto = new THREE.Group();
+    const laje = malha(new THREE.BoxGeometry(largura - 0.6, 0.25, profundidade - 0.6), concreto);
+    laje.position.set(0, 0.25, -profundidade / 2);
+    andarBruto.add(laje);
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const coluna = malha(new THREE.BoxGeometry(0.32, alturaAndar, 0.32), concreto);
+      coluna.position.set(x * (largura / 2 - 0.55), 0.25 + alturaAndar / 2, -profundidade / 2 + z * (profundidade / 2 - 0.55));
+      andarBruto.add(coluna);
+    }
+    const andar = juntarPorMaterial(andarBruto);
+    andar.position.y = a * alturaAndar;
+    andar.userData.baseY = a * alturaAndar;
+    g.add(andar);
+    andares.push(andar);
+  }
+  const telhado = malha(new THREE.BoxGeometry(largura - 0.6, 0.25, profundidade - 0.6), concreto);
+  telhado.position.set(0, 0.25 + 2 * alturaAndar, -profundidade / 2);
+  telhado.userData.baseY = 0.25 + 2 * alturaAndar;
+  g.add(telhado);
+
+  const amarelo = material(COR_VEICULO.amareloObra, { roughness: 0.5 });
+  const andaimeBruto = new THREE.Group();
+  for (let i = 0; i < 4; i += 1) {
+    const tubo = malha(new THREE.CylinderGeometry(0.05, 0.05, 4.6, 8), amarelo);
+    tubo.position.set(-largura / 2 + 0.5 + i * ((largura - 1) / 3), 2.3, 0.35);
+    andaimeBruto.add(tubo);
+  }
+  for (const y of [1.2, 2.4, 3.6]) {
+    const tabua = malha(new THREE.BoxGeometry(largura - 0.8, 0.07, 0.4), material(0xc8935a));
+    tabua.position.set(0, y, 0.35);
+    andaimeBruto.add(tabua);
+  }
+  const andaime = juntarPorMaterial(andaimeBruto);
+  g.add(andaime);
+
+  const prontoBruto = new THREE.Group();
+  const paredes = malha(
+    new THREE.BoxGeometry(largura - 0.5, 2 * alturaAndar + 0.25, profundidade - 0.5),
+    material(cor, { roughness: 0.8 }),
+  );
+  paredes.position.set(0, 0.25 + alturaAndar + 0.12, -profundidade / 2);
+  prontoBruto.add(paredes);
+  for (let a = 0; a < 2; a += 1) {
+    for (let i = -1; i <= 1; i += 1) {
+      const janela = caixa(0.9, 0.8, 0.06, COR.vidro, { roughness: 0.1, metalness: 0.3 });
+      janela.position.set(i * (largura / 3.4), 1.6 + a * alturaAndar, -0.2);
+      prontoBruto.add(janela);
+    }
+  }
+  const laco = malha(
+    new THREE.BoxGeometry(largura + 0.2, 0.2, 0.05),
+    material(0xe8333a, { emissive: 0x801010, emissiveIntensity: 0.2 }),
+  );
+  laco.position.set(0, 1.3, 0.1);
+  prontoBruto.add(laco);
+  const pronto = juntarPorMaterial(prontoBruto);
+  g.add(pronto);
+
+  const guindasteBruto = new THREE.Group();
+  const torre = malha(new THREE.BoxGeometry(0.45, 7.2, 0.45), amarelo);
+  torre.position.y = 3.6;
+  const lanca = malha(new THREE.BoxGeometry(5.6, 0.32, 0.32), amarelo);
+  lanca.position.set(-1.9, 7.2, 0);
+  const contrapeso = caixa(0.8, 0.6, 0.6, COR_VEICULO.concretoEscuro);
+  contrapeso.position.set(1.1, 7.0, 0);
+  const cabo = malha(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), material(COR_VEICULO.escuro), { sombra: false });
+  cabo.position.set(-3.8, 5.95, 0);
+  const gancho = caixa(0.5, 0.4, 0.5, COR_VEICULO.bombeiro);
+  gancho.position.set(-3.8, 4.6, 0);
+  guindasteBruto.add(torre, lanca, contrapeso, cabo, gancho);
+  const guindaste = juntarPorMaterial(guindasteBruto);
+  guindaste.position.set(largura / 2 - 0.7, 0, -profundidade + 0.7);
+  g.add(guindaste);
+
+  const montinho = malha(new THREE.SphereGeometry(0.7, 16, 10), material(COR_VEICULO.concretoEscuro, { roughness: 0.6 }));
+  montinho.scale.set(1.1, 0.45, 1);
+  montinho.position.set(0, 0.15, 0.2);
+  g.add(montinho);
+
+  const fio = malha(
+    new THREE.CylinderGeometry(0.16, 0.22, 1, 12),
+    material(COR_VEICULO.concretoEscuro, { roughness: 0.6 }),
+    { sombra: false },
+  );
+  fio.visible = false;
+  g.add(fio);
+
+  g.userData = {
+    andares,
+    telhado,
+    andaime,
+    pronto,
+    guindaste,
+    tapumes,
+    terra,
+    monte,
+    montinho,
+    fio,
+    etapa: 0,
+    tipo: 'obra',
+  };
+  definirEtapaDaObra(g, 0);
+  return g;
+}
+
+export function definirEtapaDaObra(obra, etapa) {
+  const u = obra.userData;
+  u.etapa = etapa;
+  u.andares[0].visible = etapa >= 1;
+  u.andares[1].visible = etapa >= 2;
+  u.telhado.visible = etapa >= 2;
+  u.andaime.visible = etapa >= 1 && etapa < 3;
+  u.pronto.visible = etapa >= 3;
+  u.terra.visible = etapa < 3;
+  u.monte.visible = etapa < 2;
+  u.montinho.visible = false;
+  u.guindaste.visible = etapa < 3;
+  u.tapumes.visible = etapa < 3;
+}
+
+/** Buraco na rua: mancha escura irregular, borda rachada, remendo e 4 cones. */
+export function criarBuracoNaRua() {
+  const g = new THREE.Group();
+  const forma = new THREE.Shape();
+  for (let i = 0; i <= 14; i += 1) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 0.9 + 0.22 * Math.sin(a * 3 + 0.5) + 0.1 * Math.cos(a * 5);
+    if (i === 0) forma.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else forma.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const borda = malha(new THREE.ShapeGeometry(forma), material(0x6b6f76, { roughness: 1 }), { sombra: false });
+  borda.rotation.x = -Math.PI / 2;
+  borda.scale.setScalar(1.25);
+  borda.position.y = 0.205;
+  const buraco = malha(new THREE.ShapeGeometry(forma), material(0x1c1e22, { roughness: 1 }), { sombra: false });
+  buraco.rotation.x = -Math.PI / 2;
+  buraco.position.y = 0.21;
+  g.add(borda, buraco);
+
+  const remendo = malha(new THREE.ShapeGeometry(forma), material(COR_VEICULO.concreto, { roughness: 0.8 }), { sombra: false });
+  remendo.rotation.x = -Math.PI / 2;
+  remendo.scale.setScalar(1.3);
+  remendo.position.y = 0.215;
+  remendo.visible = false;
+  g.add(remendo);
+
+  const cones = [];
+  for (const [x, z] of [[-1.5, -1.2], [1.5, -1.2], [-1.5, 1.2], [1.5, 1.2]]) {
+    const coneBruto = new THREE.Group();
+    const corpo = malha(new THREE.ConeGeometry(0.22, 0.6, 14), material(0xff7a1a, { roughness: 0.5 }));
+    corpo.position.y = 0.5;
+    const faixa = malha(new THREE.CylinderGeometry(0.12, 0.155, 0.12, 14), material(0xffffff), { sombra: false });
+    faixa.position.y = 0.52;
+    const base = caixa(0.5, 0.06, 0.5, 0xff7a1a);
+    base.position.y = 0.23;
+    coneBruto.add(corpo, faixa, base);
+    const cone = juntarPorMaterial(coneBruto);
+    cone.position.set(x, 0, z);
+    cone.userData.baseX = x;
+    cone.userData.baseZ = z;
+    g.add(cone);
+    cones.push(cone);
+  }
+  g.userData = { buraco, borda, remendo, cones, tipo: 'buraco' };
   return g;
 }

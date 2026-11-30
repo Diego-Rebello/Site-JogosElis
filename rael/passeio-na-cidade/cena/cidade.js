@@ -87,7 +87,7 @@ function extrairDinamicosDaCasa(casaGrupo, raizDinamicos, casasMapa) {
   });
 }
 
-function montarSetorQuadra(quadra, raizDinamicos, casasMapa) {
+function montarSetorQuadra(quadra, raizDinamicos, casasMapa, lotesObra, prediosObra) {
   const bruto = new THREE.Group();
   adicionarCalcadaEQuintal(bruto, quadra);
 
@@ -95,6 +95,16 @@ function montarSetorQuadra(quadra, raizDinamicos, casasMapa) {
     const peca = item.tipo === 'predio' ? criarPredio(item) : criarCasa(item);
     peca.position.set(item.x, 0.2, item.z);
     peca.rotation.y = item.rotacaoY;
+    const loteObra = item.tipo === 'predio'
+      ? lotesObra.find(l => Math.hypot(l.x - item.x, l.z - item.z) < 0.35)
+      : null;
+    if (loteObra) {
+      const predioSolto = juntarPorMaterial(peca);
+      predioSolto.name = `predio-${loteObra.id}`;
+      raizDinamicos.add(predioSolto);
+      prediosObra.set(loteObra.id, predioSolto);
+      continue;
+    }
     bruto.add(peca);
     if (item.numero) {
       extrairDinamicosDaCasa(peca, raizDinamicos, casasMapa);
@@ -324,7 +334,9 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
   raiz.add(grupoSetores, grupoDinamicos);
 
   const casas = new Map();
-  const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(q, grupoDinamicos, casas));
+  const lotesObra = mapa.lotesDeObra || [];
+  const prediosObra = new Map();
+  const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(q, grupoDinamicos, casas, lotesObra, prediosObra));
   const setorRuas = montarSetoresRuas(mapa, limites);
   const setorRio = montarSetorRio(mapa, limites);
   const setorInterdicoes = montarSetorInterdicoes(mapa);
@@ -430,9 +442,23 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
       dino,
       ondas,
       casas,
+      prediosObra,
       garagem,
     },
   };
+}
+
+/** Esconde ou mostra o prédio original de um lote de obra (`obra-1`..`obra-4`). */
+export function definirPredioDaObraVisivel(cidade, loteId, visivel) {
+  const predio = cidade?.dinamicos?.prediosObra?.get(loteId);
+  if (predio) predio.visible = Boolean(visivel);
+}
+
+/** Volta todos os prédios dos lotes de obra ao estado normal (visíveis). */
+export function restaurarPrediosDaObra(cidade) {
+  const mapa = cidade?.dinamicos?.prediosObra;
+  if (!mapa) return;
+  for (const predio of mapa.values()) predio.visible = true;
 }
 
 /** Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do anterior. */

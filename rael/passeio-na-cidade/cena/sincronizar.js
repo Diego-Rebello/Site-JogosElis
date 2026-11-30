@@ -20,11 +20,14 @@ import { limitesDoMapa } from '../mapa.js';
 import {
   calcularPoseCamera, calcularPoseGeral, calcularPosePulos, posicionarCamera,
 } from './camera.js';
-import { trocarVeiculo } from './cidade.js';
+import {
+  definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
+} from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 import { criarBichinho, criarItem } from './pecas-cidade.js';
 import {
-  criarFogo, criarGuaxinim, criarJatoDeAgua, definirFogo, posicionarJato,
+  criarBuracoNaRua, criarFogo, criarGuaxinim, criarJatoDeAgua, criarObra,
+  definirEtapaDaObra, definirFogo, posicionarJato,
 } from './pecas-missoes.js';
 import { descartarObjeto3D, piscarLuzes } from './veiculos.js';
 
@@ -194,10 +197,64 @@ export function criarSincronizador({
   const posAlvoTmp = new THREE.Vector3();
   const vecDeTmp = new THREE.Vector3();
   const vecParaTmp = new THREE.Vector3();
+  const vecDirTmp = new THREE.Vector3();
+  const eixoY = new THREE.Vector3(0, 1, 0);
   let incendioVisual = null; // { chave, fogo, jato, morador, vaporTempo, casa, rotEscada, subEscada }
   let jatoTempo = 0;
   let bandidoVisual = null; // { chave, guaxinim, bolo }
   let caronaVisual = null; // { guaxinim, bolo } attached to carro when bandidoNoBanco
+  let obraVisual = null; // { loteId, lote, grupo, etapa, etapaAnimada, tempoSubida }
+  const obrasProntas = new Map(); // loteId -> Group
+  let buracoVisual = null; // { chave, lugar, grupo, tempoSumico }
+  let fioCimento = null;
+
+  function limparFioCimento() {
+    if (!fioCimento) return;
+    grupoMissoes.remove(fioCimento);
+    descartarObjeto3D(fioCimento);
+    fioCimento = null;
+  }
+
+  function atualizarFioCimento(visivel, de = null, para = null) {
+    if (!visivel || !de || !para) {
+      if (fioCimento) fioCimento.visible = false;
+      return;
+    }
+    if (!fioCimento) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd2d6dc, roughness: 0.6 });
+      mat.userData.proprio = true;
+      fioCimento = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 12), mat);
+      grupoMissoes.add(fioCimento);
+    }
+    vecDirTmp.subVectors(para, de);
+    const comp = Math.max(0.1, vecDirTmp.length());
+    vecDirTmp.normalize();
+    fioCimento.position.copy(de).add(para).multiplyScalar(0.5);
+    fioCimento.scale.set(1, comp, 1);
+    fioCimento.quaternion.setFromUnitVectors(eixoY, vecDirTmp);
+    fioCimento.visible = true;
+  }
+
+  function limparObrasVisuais() {
+    if (obraVisual) {
+      grupoMissoes.remove(obraVisual.grupo);
+      descartarObjeto3D(obraVisual.grupo);
+      obraVisual = null;
+    }
+    for (const grupo of obrasProntas.values()) {
+      grupoMissoes.remove(grupo);
+      descartarObjeto3D(grupo);
+    }
+    obrasProntas.clear();
+    restaurarPrediosDaObra(cidade);
+  }
+
+  function limparBuracoVisual() {
+    if (!buracoVisual) return;
+    grupoMissoes.remove(buracoVisual.grupo);
+    descartarObjeto3D(buracoVisual.grupo);
+    buracoVisual = null;
+  }
 
   function limparBandidoVisual() {
     if (bandidoVisual) {
@@ -242,7 +299,7 @@ export function criarSincronizador({
     return { x: u.x, z: u.z, direcao: 'sul' };
   }
 
-  function atualizarBandido(estado, t, imediato) {
+  function atualizarBandido(estado, t, imediato, tempoFixo = null) {
     const missao = estado.missoes?.[estado.indiceMissao];
     const ehBandido = !estado.concluido && missao?.tipo === 'bandido';
     const estadoBandido = estado.bandido || missao?.bandidoInicial;
@@ -441,6 +498,172 @@ export function criarSincronizador({
     } else if (escada && Math.abs(escada.rotation.y) + Math.abs(escada.rotation.x + 0.04) > 0.01) {
       escada.rotation.y = 0;
       escada.rotation.x = -0.04;
+    }
+  }
+
+  function atualizarObra(estado, dt, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const ehObra = !estado.concluido && missao?.tipo === 'obra' && missao.lugar;
+    let usouFio = false;
+
+    if (ehObra) {
+      const lote = missao.lugar;
+      if (!obraVisual || obraVisual.loteId !== lote.id) {
+        if (obraVisual) {
+          if (estado.obrasFeitas?.includes(obraVisual.loteId) && !obrasProntas.has(obraVisual.loteId)) {
+            definirEtapaDaObra(obraVisual.grupo, 3);
+            obrasProntas.set(obraVisual.loteId, obraVisual.grupo);
+          } else {
+            grupoMissoes.remove(obraVisual.grupo);
+            descartarObjeto3D(obraVisual.grupo);
+            definirPredioDaObraVisivel(cidade, obraVisual.loteId, true);
+          }
+          obraVisual = null;
+        }
+        const prontaExistente = obrasProntas.get(lote.id);
+        if (prontaExistente) {
+          grupoMissoes.remove(prontaExistente);
+          descartarObjeto3D(prontaExistente);
+          obrasProntas.delete(lote.id);
+        }
+        definirPredioDaObraVisivel(cidade, lote.id, false);
+        const grupo = criarObra({
+          largura: lote.largura || 6,
+          profundidade: lote.profundidade || 5,
+          cor: lote.cor || 0xf7d774,
+        });
+        grupo.position.set(lote.x, 0.2, lote.z);
+        grupo.rotation.y = lote.rotacaoY ?? Math.PI;
+        grupoMissoes.add(grupo);
+        obraVisual = {
+          loteId: lote.id,
+          lote,
+          grupo,
+          etapa: 0,
+          etapaAnimada: 0,
+          tempoSubida: 0.6,
+        };
+      }
+
+      const etapa = estado.obra?.lote === lote.id
+        ? estado.obra.etapa
+        : (estado.acao?.acao === 'cimento' ? estado.acao.passo : 0);
+      const u = obraVisual.grupo.userData;
+
+      if (etapa > obraVisual.etapa) {
+        definirEtapaDaObra(obraVisual.grupo, etapa);
+        obraVisual.etapa = etapa;
+        obraVisual.etapaAnimada = etapa;
+        obraVisual.tempoSubida = (imediato || reduzirMovimento || etapa >= 3) ? 0.6 : 0;
+      }
+
+      if (obraVisual.tempoSubida < 0.6) {
+        obraVisual.tempoSubida = Math.min(0.6, obraVisual.tempoSubida + dt);
+        const k = Math.max(0.05, Math.min(1.15, moleDeChegada(obraVisual.tempoSubida / 0.6)));
+        if (obraVisual.etapaAnimada === 1) {
+          u.andares[0].scale.y = k;
+        } else if (obraVisual.etapaAnimada === 2) {
+          u.andares[1].scale.y = k;
+          u.telhado.position.y = 2.2 + 0.25 + 2.2 * k;
+        }
+      } else {
+        u.andares[0].scale.y = 1;
+        u.andares[1].scale.y = 1;
+        u.telhado.position.y = u.telhado.userData.baseY;
+      }
+
+      const despejando = estado.acao?.acao === 'cimento'
+        && (estado.acao.animando > 0 || (imediato && estado.acao.passo > 0));
+      u.montinho.visible = Boolean(despejando);
+      if (despejando && cidade.dinamicos.carro?.userData?.bocaCalha) {
+        cidade.dinamicos.carro.updateMatrixWorld(true);
+        obraVisual.grupo.updateMatrixWorld(true);
+        cidade.dinamicos.carro.userData.bocaCalha.getWorldPosition(vecDeTmp);
+        u.montinho.getWorldPosition(vecParaTmp);
+        vecParaTmp.y = Math.max(0.35, vecParaTmp.y);
+        atualizarFioCimento(true, vecDeTmp, vecParaTmp);
+        usouFio = true;
+      }
+      return usouFio;
+    }
+
+    if (obraVisual) {
+      obraVisual.grupo.userData.montinho.visible = false;
+      if (estado.obrasFeitas?.includes(obraVisual.loteId) && !obrasProntas.has(obraVisual.loteId)) {
+        definirEtapaDaObra(obraVisual.grupo, 3);
+        obraVisual.grupo.userData.andares[0].scale.y = 1;
+        obraVisual.grupo.userData.andares[1].scale.y = 1;
+        obraVisual.grupo.userData.telhado.position.y = obraVisual.grupo.userData.telhado.userData.baseY;
+        obrasProntas.set(obraVisual.loteId, obraVisual.grupo);
+      } else {
+        grupoMissoes.remove(obraVisual.grupo);
+        descartarObjeto3D(obraVisual.grupo);
+        definirPredioDaObraVisivel(cidade, obraVisual.loteId, true);
+      }
+      obraVisual = null;
+    }
+    return false;
+  }
+
+  function atualizarBuraco(estado, dt, imediato, fioJaEmUso) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const ehBuraco = !estado.concluido && missao?.tipo === 'buraco' && missao.lugar;
+    let usouFio = false;
+
+    if (ehBuraco) {
+      const lugar = missao.lugar;
+      const chave = `${estado.indiceMissao}:${lugar.id}`;
+      if (!buracoVisual || buracoVisual.chave !== chave) {
+        limparBuracoVisual();
+        const grupo = criarBuracoNaRua();
+        grupo.position.set(lugar.x, 0, lugar.z);
+        grupoMissoes.add(grupo);
+        buracoVisual = { chave, lugar, grupo, tempoSumico: -1 };
+      }
+
+      const acao = estado.acao?.acao === 'cimento' ? estado.acao : null;
+      const passo = acao ? acao.passo : 0;
+      const escalas = [1, 0.6, 0.3];
+      const escala = escalas[Math.min(2, passo)];
+      const u = buracoVisual.grupo.userData;
+      u.buraco.visible = true;
+      u.borda.visible = true;
+      u.remendo.visible = false;
+      u.buraco.scale.set(escala, escala, 1);
+      u.borda.scale.set(1.25 * escala, 1.25 * escala, 1);
+
+      const despejando = acao && (acao.animando > 0 || (imediato && passo > 0));
+      if (despejando && cidade.dinamicos.carro?.userData?.bocaCalha) {
+        cidade.dinamicos.carro.updateMatrixWorld(true);
+        cidade.dinamicos.carro.userData.bocaCalha.getWorldPosition(vecDeTmp);
+        vecParaTmp.set(lugar.x, 0.22, lugar.z);
+        atualizarFioCimento(true, vecDeTmp, vecParaTmp);
+        usouFio = true;
+      }
+    } else if (buracoVisual) {
+      const u = buracoVisual.grupo.userData;
+      if (buracoVisual.tempoSumico < 0) {
+        buracoVisual.tempoSumico = 0;
+        u.buraco.visible = false;
+        u.borda.visible = false;
+        u.remendo.visible = true;
+      }
+      buracoVisual.tempoSumico += dt;
+      const k = Math.min(1, buracoVisual.tempoSumico / 0.6);
+      for (const cone of u.cones) {
+        cone.position.x = cone.userData.baseX * (1 + k * 0.9);
+        cone.position.z = cone.userData.baseZ * (1 + k * 0.9);
+        cone.position.y = Math.sin(k * Math.PI) * 1.1;
+        cone.scale.setScalar(Math.max(0.001, 1 - k));
+        cone.visible = k < 1;
+      }
+      if (buracoVisual.tempoSumico >= 1.8) {
+        limparBuracoVisual();
+      }
+    }
+
+    if (!fioJaEmUso && !usouFio) {
+      atualizarFioCimento(false);
     }
   }
 
@@ -1328,7 +1551,9 @@ export function criarSincronizador({
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarCasas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
-    atualizarBandido(estado, tBrinquedos, imediato);
+    atualizarBandido(estado, tBrinquedos, imediato, tempoFixo);
+    const fioEmUso = atualizarObra(estado, dt, imediato);
+    atualizarBuraco(estado, dt, imediato, fioEmUso);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -1363,6 +1588,9 @@ export function criarSincronizador({
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
+    limparObrasVisuais();
+    limparBuracoVisual();
+    limparFioCimento();
     jatoTempo = 0;
     trilha.visible = false;
     trilha.count = 0;
