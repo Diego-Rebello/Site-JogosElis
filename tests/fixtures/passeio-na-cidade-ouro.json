@@ -9,6 +9,10 @@
           "pedidoInicial": "Pega o balão amarelo!"
         },
         {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
@@ -55,11 +59,95 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -84,7 +172,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -172,7 +260,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -198,7 +286,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -209,7 +297,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -235,6 +323,10 @@
           "pedidoInicial": "Pega o balão amarelo!"
         },
         {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
@@ -281,11 +373,64 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -310,7 +455,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -398,7 +543,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -424,7 +569,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -435,7 +580,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -461,6 +606,10 @@
           "pedidoInicial": "Pega o balão amarelo!"
         },
         {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
@@ -507,11 +656,83 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -536,7 +757,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -624,7 +845,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -650,7 +871,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -661,7 +882,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -685,6 +906,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -737,11 +962,64 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -766,7 +1044,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -790,7 +1068,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -889,7 +1167,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -915,7 +1193,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -926,7 +1204,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -950,6 +1228,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -1002,11 +1284,64 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1031,7 +1366,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -1055,7 +1390,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -1154,7 +1489,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -1180,7 +1515,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -1191,7 +1526,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -1215,6 +1550,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -1267,6 +1606,11 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -1284,6 +1628,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-1",
           "alvoTipo": "casa"
@@ -1296,7 +1689,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -1306,8 +1699,7 @@
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "ponteBaixou"
@@ -1320,7 +1712,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -1419,7 +1811,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -1445,7 +1837,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -1456,7 +1848,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -1478,12 +1870,16 @@
       "semente": 1,
       "missoes": [
         {
+          "texto": "Balão amarelo",
+          "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
         {
-          "texto": "Balão amarelo",
-          "pedidoInicial": "Pega o balão amarelo!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão azul para a casa 5",
@@ -1524,39 +1920,6 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x22z0",
-          "direcao": "leste"
-        },
-        {
-          "tipo": "paradaNoAlvo",
-          "alvo": "casa-1",
-          "alvoTipo": "casa"
-        },
-        {
-          "tipo": "alvoCerto",
-          "alvo": "casa-1",
-          "texto": "Casa 1",
-          "fala": "Chegou na casa número um! Toc, toc!"
-        },
-        {
-          "tipo": "missaoCumprida",
-          "indice": 0,
-          "texto": "Casa 1"
-        },
-        {
-          "tipo": "partiu",
-          "de": "x22z0",
-          "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
-        },
-        {
-          "tipo": "chegouNoCruzamento",
-          "no": "x0z0"
-        },
-        {
-          "tipo": "partiu",
-          "de": "x0z0",
           "para": "x-22z0",
           "direcao": "oeste"
         },
@@ -1573,7 +1936,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 0,
           "texto": "Balão amarelo"
         },
         {
@@ -1595,6 +1958,102 @@
         },
         {
           "tipo": "paradaNoAlvo",
+          "alvo": "casa-1",
+          "alvoTipo": "casa"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "casa-1",
+          "texto": "Casa 1",
+          "fala": "Chegou na casa número um! Toc, toc!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Casa 1"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 2,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
           "alvo": "balao-azul",
           "alvoTipo": "balao"
         },
@@ -1609,8 +2068,7 @@
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1635,7 +2093,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão azul para a casa 5"
         },
         {
@@ -1661,7 +2119,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -1684,7 +2142,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -1725,7 +2183,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -1800,7 +2258,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -1826,7 +2284,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -1837,7 +2295,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -1867,6 +2325,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -1931,6 +2393,11 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -1948,6 +2415,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-2",
           "alvoTipo": "casa"
@@ -1960,15 +2476,14 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -2011,7 +2526,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão vermelho para a casa 4"
         },
         {
@@ -2036,7 +2551,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -2060,7 +2575,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -2101,7 +2616,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -2176,7 +2691,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -2202,7 +2717,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -2213,7 +2728,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2241,12 +2756,16 @@
       "semente": 3,
       "missoes": [
         {
+          "texto": "Balão amarelo",
+          "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
         {
-          "texto": "Balão amarelo",
-          "pedidoInicial": "Pega o balão amarelo!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão azul para a casa 2",
@@ -2287,39 +2806,6 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x22z0",
-          "direcao": "leste"
-        },
-        {
-          "tipo": "paradaNoAlvo",
-          "alvo": "casa-1",
-          "alvoTipo": "casa"
-        },
-        {
-          "tipo": "alvoCerto",
-          "alvo": "casa-1",
-          "texto": "Casa 1",
-          "fala": "Chegou na casa número um! Toc, toc!"
-        },
-        {
-          "tipo": "missaoCumprida",
-          "indice": 0,
-          "texto": "Casa 1"
-        },
-        {
-          "tipo": "partiu",
-          "de": "x22z0",
-          "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
-        },
-        {
-          "tipo": "chegouNoCruzamento",
-          "no": "x0z0"
-        },
-        {
-          "tipo": "partiu",
-          "de": "x0z0",
           "para": "x-22z0",
           "direcao": "oeste"
         },
@@ -2336,7 +2822,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 0,
           "texto": "Balão amarelo"
         },
         {
@@ -2345,6 +2831,155 @@
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "casa-1",
+          "alvoTipo": "casa"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "casa-1",
+          "texto": "Casa 1",
+          "fala": "Chegou na casa número um! Toc, toc!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Casa 1"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 2,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2388,7 +3023,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão azul para a casa 2"
         },
         {
@@ -2423,7 +3058,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -2447,7 +3082,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -2488,7 +3123,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -2563,7 +3198,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -2589,7 +3224,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -2600,7 +3235,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2630,6 +3265,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -2678,11 +3317,83 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2707,7 +3418,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -2795,7 +3506,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -2821,7 +3532,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -2832,7 +3543,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2856,6 +3567,10 @@
         {
           "texto": "Balão verde",
           "pedidoInicial": "Pega o balão verde!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -2904,11 +3619,127 @@
           "texto": "Balão verde"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2933,7 +3764,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -3021,7 +3852,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -3047,7 +3878,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -3058,7 +3889,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -3082,6 +3913,10 @@
         {
           "texto": "Balão vermelho",
           "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -3130,6 +3965,133 @@
           "texto": "Balão vermelho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x22z0",
@@ -3148,7 +4110,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -3236,7 +4198,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -3262,7 +4224,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -3273,7 +4235,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -3297,6 +4259,10 @@
         {
           "texto": "Balão verde",
           "pedidoInicial": "Pega o balão verde!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -3345,11 +4311,127 @@
           "texto": "Balão verde"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -3374,7 +4456,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -3462,7 +4544,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -3488,7 +4570,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -3499,7 +4581,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -3523,6 +4605,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 3",
@@ -3571,11 +4657,105 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
           "direcao": "oeste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -3590,14 +4770,15 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 3"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste"
+          "direcao": "oeste",
+          "meiaVolta": true
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -3677,7 +4858,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -3703,7 +4884,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -3714,7 +4895,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -3738,6 +4919,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -3786,11 +4971,137 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
           "direcao": "oeste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -3805,14 +5116,15 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste"
+          "direcao": "oeste",
+          "meiaVolta": true
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -3892,7 +5204,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -3918,7 +5230,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -3929,7 +5241,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -3954,6 +5266,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 3",
@@ -4122,11 +5438,95 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -4151,7 +5551,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 3"
         },
         {
@@ -4265,7 +5665,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -4291,7 +5691,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -4302,7 +5702,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -4327,6 +5727,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -4537,6 +5941,11 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -4553,6 +5962,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-1",
           "alvoTipo": "casa"
@@ -4565,15 +6023,14 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -4679,7 +6136,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -4705,7 +6162,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -4716,7 +6173,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -4741,6 +6198,10 @@
         {
           "texto": "Balão vermelho",
           "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -5084,6 +6545,101 @@
           "texto": "Balão vermelho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x22z0",
@@ -5102,7 +6658,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -5216,7 +6772,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Pulos do dino: 1-2-3"
         },
         {
@@ -5242,7 +6798,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Garagem"
         },
         {
@@ -5253,7 +6809,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 4,
+        "missoesFeitas": 5,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -5277,6 +6833,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 3",
@@ -5329,11 +6889,127 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -5358,7 +7034,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 3"
         },
         {
@@ -5382,7 +7058,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -5481,7 +7157,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -5507,7 +7183,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -5518,7 +7194,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -5542,6 +7218,10 @@
         {
           "texto": "Balão verde",
           "pedidoInicial": "Pega o balão verde!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -5594,6 +7274,11 @@
           "texto": "Balão verde"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -5611,6 +7296,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-2",
           "alvoTipo": "casa"
@@ -5623,7 +7357,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -5633,8 +7367,7 @@
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "ponteBaixou"
@@ -5647,7 +7380,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -5746,7 +7479,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -5772,7 +7505,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -5783,7 +7516,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -5807,6 +7540,10 @@
         {
           "texto": "Balão vermelho",
           "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 2",
@@ -5859,6 +7596,81 @@
           "texto": "Balão vermelho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x22z0",
@@ -5877,7 +7689,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 2"
         },
         {
@@ -5901,7 +7713,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -6000,7 +7812,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -6026,7 +7838,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -6037,7 +7849,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -6061,6 +7873,10 @@
         {
           "texto": "Balão verde",
           "pedidoInicial": "Pega o balão verde!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -6113,6 +7929,11 @@
           "texto": "Balão verde"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -6130,6 +7951,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-1",
           "alvoTipo": "casa"
@@ -6142,7 +8012,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -6152,8 +8022,7 @@
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "ponteBaixou"
@@ -6166,7 +8035,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -6265,7 +8134,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -6291,7 +8160,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -6302,7 +8171,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -6326,6 +8195,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 4",
@@ -6378,11 +8251,95 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
           "direcao": "oeste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -6407,7 +8364,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 4"
         },
         {
@@ -6431,7 +8388,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -6530,7 +8487,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -6556,7 +8513,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -6567,7 +8524,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -6591,6 +8548,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 3",
@@ -6643,11 +8604,85 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
           "direcao": "oeste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -6662,7 +8697,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 3"
         },
         {
@@ -6672,7 +8707,8 @@
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste"
+          "direcao": "oeste",
+          "meiaVolta": true
         },
         {
           "tipo": "ponteBaixou"
@@ -6685,7 +8721,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -6784,7 +8820,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -6810,7 +8846,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -6821,7 +8857,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -6846,6 +8882,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 4",
@@ -7014,11 +9054,84 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -7033,7 +9146,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 4"
         },
         {
@@ -7056,7 +9169,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -7195,7 +9308,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -7221,7 +9334,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -7232,7 +9345,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -7257,6 +9370,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -7487,11 +9604,83 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -7516,7 +9705,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -7540,7 +9729,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -7679,7 +9868,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -7705,7 +9894,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -7716,7 +9905,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -7741,6 +9930,10 @@
         {
           "texto": "Balão vermelho",
           "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -8004,6 +10197,101 @@
           "texto": "Balão vermelho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x22z0",
@@ -8022,7 +10310,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 1"
         },
         {
@@ -8046,7 +10334,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Baixar a ponte"
         },
         {
@@ -8185,7 +10473,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -8211,7 +10499,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Garagem"
         },
         {
@@ -8222,7 +10510,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 5,
+        "missoesFeitas": 6,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -8246,6 +10534,10 @@
         {
           "texto": "Balão amarelo",
           "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 3",
@@ -8310,6 +10602,11 @@
           "texto": "Balão amarelo"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -8327,6 +10624,55 @@
           "direcao": "leste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-3",
           "alvoTipo": "casa"
@@ -8339,14 +10685,15 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 3"
         },
         {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x22z0",
-          "direcao": "leste"
+          "direcao": "leste",
+          "meiaVolta": true
         },
         {
           "tipo": "paradaNoAlvo",
@@ -8390,7 +10737,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão azul para a casa 4"
         },
         {
@@ -8415,7 +10762,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -8439,7 +10786,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -8480,7 +10827,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -8555,7 +10902,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -8581,7 +10928,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -8592,7 +10939,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -8620,12 +10967,16 @@
       "semente": 7930,
       "missoes": [
         {
+          "texto": "Balão verde",
+          "pedidoInicial": "Pega o balão verde!"
+        },
+        {
           "texto": "Casa 2",
           "pedidoInicial": "Vai até a casa número dois!"
         },
         {
-          "texto": "Balão verde",
-          "pedidoInicial": "Pega o balão verde!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão vermelho para a casa 4",
@@ -8666,6 +11017,39 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "balao-verde",
+          "alvoTipo": "balao"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "balao-verde",
+          "texto": "Balão verde",
+          "fala": "Pegou o balão verde! Ele vai passear com você."
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 0,
+          "texto": "Balão verde"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
           "para": "x22z0",
           "direcao": "leste"
         },
@@ -8682,8 +11066,13 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 0,
+          "indice": 1,
           "texto": "Casa 2"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
         },
         {
           "tipo": "partiu",
@@ -8703,27 +11092,53 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
-          "alvo": "balao-verde",
-          "alvoTipo": "balao"
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "balao-verde",
-          "texto": "Balão verde",
-          "fala": "Pegou o balão verde! Ele vai passear com você."
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
-          "texto": "Balão verde"
+          "indice": 2,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
         },
         {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -8777,7 +11192,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão vermelho para a casa 4"
         },
         {
@@ -8802,7 +11217,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -8826,7 +11241,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -8867,7 +11282,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -8942,7 +11357,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -8968,7 +11383,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -8979,7 +11394,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -9007,12 +11422,16 @@
       "semente": 15849,
       "missoes": [
         {
+          "texto": "Balão vermelho",
+          "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
           "texto": "Casa 2",
           "pedidoInicial": "Vai até a casa número dois!"
         },
         {
-          "texto": "Balão vermelho",
-          "pedidoInicial": "Pega o balão vermelho!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão verde para a casa 4",
@@ -9058,29 +11477,6 @@
         },
         {
           "tipo": "paradaNoAlvo",
-          "alvo": "casa-2",
-          "alvoTipo": "casa"
-        },
-        {
-          "tipo": "alvoCerto",
-          "alvo": "casa-2",
-          "texto": "Casa 2",
-          "fala": "Chegou na casa número dois! Toc, toc!"
-        },
-        {
-          "tipo": "missaoCumprida",
-          "indice": 0,
-          "texto": "Casa 2"
-        },
-        {
-          "tipo": "partiu",
-          "de": "x22z0",
-          "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
-        },
-        {
-          "tipo": "paradaNoAlvo",
           "alvo": "balao-vermelho",
           "alvoTipo": "balao"
         },
@@ -9092,14 +11488,42 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 0,
           "texto": "Balão vermelho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "casa-2",
+          "alvoTipo": "casa"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "casa-2",
+          "texto": "Casa 2",
+          "fala": "Chegou na casa número dois! Toc, toc!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Casa 2"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste"
+          "direcao": "oeste",
+          "meiaVolta": true
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9108,8 +11532,76 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
           "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 2,
+          "texto": "Loja de bolo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -9127,8 +11619,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -9143,7 +11634,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão verde para a casa 4"
         },
         {
@@ -9169,7 +11660,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -9193,7 +11684,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -9234,7 +11725,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -9309,7 +11800,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -9335,7 +11826,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -9346,7 +11837,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -9374,12 +11865,16 @@
       "semente": 23768,
       "missoes": [
         {
+          "texto": "Balão verde",
+          "pedidoInicial": "Pega o balão verde!"
+        },
+        {
           "texto": "Casa 1",
           "pedidoInicial": "Vai até a casa número um!"
         },
         {
-          "texto": "Balão verde",
-          "pedidoInicial": "Pega o balão verde!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão azul para a casa 4",
@@ -9420,6 +11915,39 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "balao-verde",
+          "alvoTipo": "balao"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "balao-verde",
+          "texto": "Balão verde",
+          "fala": "Pegou o balão verde! Ele vai passear com você."
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 0,
+          "texto": "Balão verde"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
           "para": "x22z0",
           "direcao": "leste"
         },
@@ -9436,8 +11964,13 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 0,
+          "indice": 1,
           "texto": "Casa 1"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
         },
         {
           "tipo": "partiu",
@@ -9457,27 +11990,53 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
           "tipo": "paradaNoAlvo",
-          "alvo": "balao-verde",
-          "alvoTipo": "balao"
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "balao-verde",
-          "texto": "Balão verde",
-          "fala": "Pegou o balão verde! Ele vai passear com você."
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
-          "texto": "Balão verde"
+          "indice": 2,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
         },
         {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9531,7 +12090,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão azul para a casa 4"
         },
         {
@@ -9556,7 +12115,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -9580,7 +12139,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -9621,7 +12180,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -9696,7 +12255,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -9722,7 +12281,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -9733,7 +12292,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -9763,6 +12322,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 4",
@@ -9827,6 +12390,11 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-frutas"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -9844,6 +12412,55 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "frutas",
+          "loja": "frutas",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Loja de frutas",
+          "fala": "Chegou na loja de frutas! Pegou as frutas!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Loja de frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "casa-4",
           "alvoTipo": "casa"
@@ -9856,14 +12473,15 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 4"
         },
         {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x-22z0",
-          "direcao": "oeste"
+          "direcao": "oeste",
+          "meiaVolta": true
         },
         {
           "tipo": "paradaNoAlvo",
@@ -9897,7 +12515,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Balão verde para a casa 5"
         },
         {
@@ -9922,7 +12540,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -9945,7 +12563,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -9986,7 +12604,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -10061,7 +12679,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -10087,7 +12705,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -10098,7 +12716,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -10128,6 +12746,10 @@
         {
           "texto": "Balão azul",
           "pedidoInicial": "Pega o balão azul!"
+        },
+        {
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Balão amarelo para a casa 4",
@@ -10192,11 +12814,127 @@
           "texto": "Balão azul"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-pizzaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
           "direcao": "oeste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-pizzaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pizza",
+          "loja": "pizzaria",
+          "lojaId": "loja-pizzaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-pizzaria",
+          "texto": "Pizzaria",
+          "fala": "Chegou na pizzaria! Pegou a pizza!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 1,
+          "texto": "Pizzaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "esperandoSinal",
+          "fala": "Sinal vermelho! Vamos esperar."
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "paradaNoSinal"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 1,
+          "fala": "Um…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 2,
+          "fala": "dois…"
+        },
+        {
+          "tipo": "contagemSinal",
+          "numero": 3,
+          "fala": "três…"
+        },
+        {
+          "tipo": "sinalVerde",
+          "fala": "Verde! Pode ir!"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -10240,7 +12978,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Balão amarelo para a casa 4"
         },
         {
@@ -10272,7 +13010,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Casa 3"
         },
         {
@@ -10308,7 +13046,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -10332,7 +13070,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -10373,7 +13111,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -10448,7 +13186,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -10474,7 +13212,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -10485,7 +13223,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -10514,6 +13252,10 @@
       "erra": true,
       "missoes": [
         {
+          "texto": "Balão amarelo",
+          "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
           "texto": "Balão vermelho para a casa 3",
           "pedidoInicial": "Leve o balão vermelho para a casa número três!"
         },
@@ -10522,8 +13264,8 @@
           "pedidoInicial": "Vai até a casa número quatro!"
         },
         {
-          "texto": "Balão amarelo",
-          "pedidoInicial": "Pega o balão amarelo!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Achar a chave",
@@ -10750,6 +13492,39 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "balao-amarelo",
+          "alvoTipo": "balao"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "balao-amarelo",
+          "texto": "Balão amarelo",
+          "fala": "Pegou o balão amarelo! Ele vai passear com você."
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 0,
+          "texto": "Balão amarelo"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
           "para": "x22z0",
           "direcao": "leste"
         },
@@ -10785,7 +13560,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 0,
+          "indice": 1,
           "texto": "Balão vermelho para a casa 3"
         },
         {
@@ -10817,30 +13592,83 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
+          "indice": 2,
           "texto": "Casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
         },
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
-          "direcao": "oeste"
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
-          "alvo": "balao-amarelo",
-          "alvoTipo": "balao"
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "balao-amarelo",
-          "texto": "Balão amarelo",
-          "fala": "Pegou o balão amarelo! Ele vai passear com você."
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
-          "texto": "Balão amarelo"
+          "indice": 3,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
         },
         {
           "tipo": "partiu",
@@ -10864,7 +13692,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -10888,7 +13716,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -10929,7 +13757,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -11044,7 +13872,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -11070,7 +13898,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -11081,7 +13909,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -11110,12 +13938,16 @@
       "erra": true,
       "missoes": [
         {
+          "texto": "Balão amarelo",
+          "pedidoInicial": "Pega o balão amarelo!"
+        },
+        {
           "texto": "Balão azul para a casa 2",
           "pedidoInicial": "Leve o balão azul para a casa número dois!"
         },
         {
-          "texto": "Balão amarelo",
-          "pedidoInicial": "Pega o balão amarelo!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -11182,11 +14014,15 @@
           "alvoTipo": "balao"
         },
         {
-          "tipo": "alvoErrado",
+          "tipo": "alvoCerto",
           "alvo": "balao-amarelo",
-          "tentativas": 1,
-          "texto": "Balão azul para a casa 2",
-          "fala": "Esse balão é amarelo. Procura o balão azul!"
+          "texto": "Balão amarelo",
+          "fala": "Pegou o balão amarelo! Ele vai passear com você."
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 0,
+          "texto": "Balão amarelo"
         },
         {
           "tipo": "semRua",
@@ -11207,14 +14043,9 @@
         {
           "tipo": "alvoErrado",
           "alvo": "balao-verde",
-          "tentativas": 2,
+          "tentativas": 1,
           "texto": "Balão azul para a casa 2",
           "fala": "Esse balão é verde. Procura o balão azul!"
-        },
-        {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Balão azul para a casa 2"
         },
         {
           "tipo": "semRua",
@@ -11243,9 +14074,14 @@
         {
           "tipo": "alvoErrado",
           "alvo": "balao-verde",
-          "tentativas": 3,
+          "tentativas": 2,
           "texto": "Balão azul para a casa 2",
           "fala": "Esse balão é verde. Procura o balão azul!"
+        },
+        {
+          "tipo": "mostrarAjuda",
+          "motivo": "tentativas",
+          "texto": "Balão azul para a casa 2"
         },
         {
           "tipo": "semRua",
@@ -11312,7 +14148,7 @@
         {
           "tipo": "alvoErrado",
           "alvo": "balao-vermelho",
-          "tentativas": 4,
+          "tentativas": 3,
           "texto": "Balão azul para a casa 2",
           "fala": "Esse balão é vermelho. Procura o balão azul!"
         },
@@ -11475,8 +14311,13 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 0,
+          "indice": 1,
           "texto": "Balão azul para a casa 2"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-bolo"
         },
         {
           "tipo": "partiu",
@@ -11491,31 +14332,77 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
           "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
-          "alvo": "balao-amarelo",
-          "alvoTipo": "balao"
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "bolo",
+          "loja": "bolo",
+          "lojaId": "loja-bolo"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "balao-amarelo",
-          "texto": "Balão amarelo",
-          "fala": "Pegou o balão amarelo! Ele vai passear com você."
+          "alvo": "loja-bolo",
+          "texto": "Loja de bolo",
+          "fala": "Chegou na loja de bolo! Pegou o bolo!"
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 1,
-          "texto": "Balão amarelo"
+          "indice": 2,
+          "texto": "Loja de bolo"
         },
         {
           "tipo": "partiu",
-          "de": "x-22z0",
-          "para": "x0z0",
+          "de": "x-22z-22",
+          "para": "x0z-22",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "largada",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z0",
+          "direcao": "sul"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -11540,7 +14427,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Casa 1"
         },
         {
@@ -11576,7 +14463,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -11600,7 +14487,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -11641,7 +14528,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -11756,7 +14643,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -11782,7 +14669,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -11793,7 +14680,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -11822,12 +14709,16 @@
       "erra": true,
       "missoes": [
         {
+          "texto": "Balão vermelho",
+          "pedidoInicial": "Pega o balão vermelho!"
+        },
+        {
           "texto": "Balão verde para a casa 4",
           "pedidoInicial": "Leve o balão verde para a casa número quatro!"
         },
         {
-          "texto": "Balão vermelho",
-          "pedidoInicial": "Pega o balão vermelho!"
+          "texto": "Ir à loja",
+          "pedidoInicial": "Vamos à loja!"
         },
         {
           "texto": "Casa 1",
@@ -12105,6 +14996,39 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "balao-vermelho",
+          "alvoTipo": "balao"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "balao-vermelho",
+          "texto": "Balão vermelho",
+          "fala": "Pegou o balão vermelho! Ele vai passear com você."
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 0,
+          "texto": "Balão vermelho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
           "para": "x-22z0",
           "direcao": "oeste"
         },
@@ -12140,8 +15064,13 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 0,
+          "indice": 1,
           "texto": "Balão verde para a casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "loja",
+          "lugarId": "loja-padaria"
         },
         {
           "tipo": "partiu",
@@ -12160,26 +15089,53 @@
           "direcao": "leste"
         },
         {
-          "tipo": "paradaNoAlvo",
-          "alvo": "balao-vermelho",
-          "alvoTipo": "balao"
-        },
-        {
-          "tipo": "alvoCerto",
-          "alvo": "balao-vermelho",
-          "texto": "Balão vermelho",
-          "fala": "Pegou o balão vermelho! Ele vai passear com você."
-        },
-        {
-          "tipo": "missaoCumprida",
-          "indice": 1,
-          "texto": "Balão vermelho"
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
         },
         {
           "tipo": "partiu",
-          "de": "x0z0",
-          "para": "x22z0",
+          "de": "x22z0",
+          "para": "x38z0",
           "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "itemNoCarro",
+          "item": "pao",
+          "loja": "padaria",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Padaria",
+          "fala": "Chegou na padaria! Pegou o pão!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 2,
+          "texto": "Padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -12194,15 +15150,14 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 2,
+          "indice": 3,
           "texto": "Casa 1"
         },
         {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -12230,7 +15185,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 3,
+          "indice": 4,
           "texto": "Achar a chave"
         },
         {
@@ -12254,7 +15209,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Baixar a ponte"
         },
         {
@@ -12295,7 +15250,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Portão do parque"
         },
         {
@@ -12410,7 +15365,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -12436,7 +15391,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Garagem"
         },
         {
@@ -12447,7 +15402,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 8,
+        "missoesFeitas": 9,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"

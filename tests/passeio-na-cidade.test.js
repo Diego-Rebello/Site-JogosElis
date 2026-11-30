@@ -738,22 +738,23 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
     const curto = montarPasseio('curto', geradorDeterministico(1));
     expect(curto.ponteBaixa).toBe(true);
     expect(curto.portaoAberto).toBe(true);
-    expect(curto.missoes).toHaveLength(4);
+    expect(curto.missoes).toHaveLength(5);
     expect(curto.missoes[0].tipo).toBe('balao');
     expect(CORES_BALAO).toContain(curto.missoes[0].cor);
-    expect(curto.missoes[1].tipo).toBe('casa');
-    expect(CASAS_CURTO).toContain(curto.missoes[1].numero);
-    expect(curto.missoes[2]).toEqual({ tipo: 'pulos', quantidade: 3 });
-    expect(curto.missoes[3]).toEqual({ tipo: 'garagem' });
+    expect(curto.missoes[1]).toEqual({ tipo: 'loja' });
+    expect(curto.missoes[2].tipo).toBe('casa');
+    expect(CASAS_CURTO).toContain(curto.missoes[2].numero);
+    expect(curto.missoes[3]).toEqual({ tipo: 'pulos', quantidade: 3 });
+    expect(curto.missoes[4]).toEqual({ tipo: 'garagem' });
     expect(curto.baloesVisiveis).toEqual([curto.missoes[0].cor]);
 
     const medio = montarPasseio('medio', geradorDeterministico(2));
     expect(medio.baloesVisiveis).toHaveLength(2);
     expect(new Set(medio.baloesVisiveis).size).toBe(2);
     expect(medio.baloesVisiveis[0]).toBe(medio.missoes[0].cor);
-    expect(CASAS_COMPLETO).toContain(medio.missoes[1].numero);
-    expect(medio.missoes.map(m => m.tipo)).toEqual(['balao', 'casa', 'ponte', 'pulos', 'garagem']);
-    expect(medio.missoes[3]).toEqual({ tipo: 'pulos', quantidade: 5 });
+    expect(CASAS_COMPLETO).toContain(medio.missoes[2].numero);
+    expect(medio.missoes.map(m => m.tipo)).toEqual(['balao', 'loja', 'casa', 'ponte', 'pulos', 'garagem']);
+    expect(medio.missoes[4]).toEqual({ tipo: 'pulos', quantidade: 5 });
     expect(medio.ponteBaixa).toBe(false);
     expect(medio.portaoAberto).toBe(true);
 
@@ -1285,7 +1286,7 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         const tipos = p.missoes.map(m => m.tipo);
         expect(tipos.at(-1)).toBe('garagem');
         for (let i = 1; i < tipos.length; i += 1) expect(tipos[i]).not.toBe(tipos[i - 1]);
-        const daCidade = ['balao', 'casa', 'levar', 'chave'];
+        const daCidade = ['balao', 'loja', 'casa', 'levar', 'chave'];
         const ultimaDaCidade = Math.max(...tipos.map((t, i) => (daCidade.includes(t) ? i : -1)));
         const ponte = tipos.indexOf('ponte');
         const portao = tipos.indexOf('portao');
@@ -1299,7 +1300,7 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         if (nivel === 'longo') {
           expect(portao).toBe(ponte + 1);
           expect(tipos[ultimaDaCidade]).toBe('chave');
-          expect(new Set(tipos.slice(0, 3))).toEqual(new Set(['balao', 'casa', 'levar']));
+          expect(new Set(tipos.slice(0, 4))).toEqual(new Set(['balao', 'loja', 'casa', 'levar']));
           expect(p.portaoAberto).toBe(false);
         } else {
           expect(portao).toBe(-1);

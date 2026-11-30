@@ -1237,8 +1237,10 @@ sua etapa fica pronta.
 `capturas/pizzaria.png`; idem `padaria`.
 
 **Aceite:**
-- [ ] O item no bagageiro se reconhece de cima (pizza, pão, frutas, bolo).
-- [ ] Portão de captura com o ok do Diego.
+- [x] O item no bagageiro se reconhece de cima (pizza, pão, frutas, bolo). (`/tmp/p18-capturas/etapa-c2-pizzaria.png` 123 chamadas, `/tmp/p18-capturas/etapa-c2-padaria.png` 109 chamadas, `etapa-c2-largada.png` 148 chamadas; `tests/passeio-na-cidade-loja.test.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão C2 (2026-11-30, Antigravity).** Copiada `criarAcessoriosDoCarro` para `cena/pecas-cidade.js` e acoplada em `criarVeiculo('carro')` (`cena/veiculos.js`), mantendo `sombra: false` nas escovas de `criarLavaRapido` para permanecer abaixo de 150 chamadas na largada (`148` chamadas). Criado `missoes/loja.js` (puro, sem repetir a última loja, falas exatas do Apêndice A.3, erro em loja errada e `itemNoCarro`). Estendidos `jogo.js` (candidatos de parada/alvoIgnorado, `itens` em `prepararProximaSePreciso` e `pularParaMissao`), `missoes.js` (passeio provisório com `loja`), `cena/sincronizar.js` (vagas do bagageiro e voo de 0,6 s da loja ao carro + pulo/tremor da placa da loja) e `tela.js` (`REACOES.itemNoCarro`, `feitosDoPasseio`, DEV `?parado&missao=loja` e `aguardarFiguras()` pós-atualização). Criado `tests/passeio-na-cidade-loja.test.js`, atualizado `tests/passeio-na-cidade.test.js` e regravado `tests/fixtures/passeio-na-cidade-ouro.json`. Tudo passa (`npm test` 52 arquivos / 725 testes, `typecheck`, `build`). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa C2.”
 

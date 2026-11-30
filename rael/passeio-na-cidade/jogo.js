@@ -319,6 +319,9 @@ export function criarEstadoInicial({
     baloesNoCarro: [],
     baloesEntregues: [],
     itens: [],
+    passageiro: null,
+    sujo: false,
+    lavando: false,
     // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
     blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
     brincadeira: null,
@@ -341,6 +344,11 @@ export function criarEstadoInicial({
       buracos: 0,
       abastecidos: 0,
       veiculos: ehVeiculoDeTrabalho(veiculo) ? [veiculo] : [],
+      lojas: [],
+      entregas: 0,
+      passageiros: 0,
+      estrelas: 0,
+      lavagens: 0,
     },
     inativo: 0,
     inatividadeAvisada: false,
@@ -625,7 +633,7 @@ function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa
   const estadoAlvo = { ...estado, baloesNoCarro };
   const aFrente = [];
 
-  const candidatos = [...mapa.alvos];
+  const candidatos = [...mapa.alvos, ...(mapa.lojas || []), ...(mapa.pontos || [])];
   const alvoMissao = alvoAtualDe(estadoAlvo, mapa);
   if (alvoMissao?.aresta && alvoMissao?.parada && !candidatos.some(a => a.id === alvoMissao.id)) {
     candidatos.push(alvoMissao);
@@ -742,6 +750,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       carro,
       ponte,
       portao,
+      itens,
       historico,
       obrasFeitas,
       concluido,
@@ -1284,7 +1293,12 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
 
     if (carro.trecho && carro.alvoIgnorado) {
-      const alvoIgn = mapa.alvos.find(a => a.id === carro.alvoIgnorado);
+      const alvoIgn = [...mapa.alvos, ...(mapa.lojas || []), ...(mapa.pontos || [])]
+        .find(a => a.id === carro.alvoIgnorado)
+        || (() => {
+          const atual = alvoAtualDe({ ...estado, missoes, indiceMissao, baloesNoCarro, itens, concluido }, mapa);
+          return atual?.id === carro.alvoIgnorado ? atual : null;
+        })();
       if (!alvoIgn || !arestaIgual(alvoIgn.aresta, carro.trecho.de, carro.trecho.para)) {
         carro.alvoIgnorado = null;
       } else {
@@ -1436,7 +1450,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
 export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null } = {}) {
   let indice = (estado.missoes || []).findIndex(m => ehMesmoTipoDeMissao(m.tipo, tipo));
   const defPedido = tipoDaMissao(tipo);
-  if (indice < 0 && defPedido && defPedido.familia === 'trabalho') {
+  if (indice < 0 && defPedido && (defPedido.familia === 'trabalho' || defPedido.veiculos?.includes(estado.veiculo || 'carro'))) {
     const extras = [defPedido.prepararMissao({ estado, mapa, lugarForcado }) || { tipo }, { tipo: 'garagem' }];
     const estadoComMissao = { ...estado, missoes: extras, indiceMissao: 0 };
     const prep = prepararMissaoAtual(estadoComMissao, mapa, { lugarForcado });
@@ -1447,6 +1461,7 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
     ...estado,
     baloesNoCarro: [],
     baloesEntregues: [],
+    itens: [],
     ponte: { ...estado.ponte },
     portao: { ...estado.portao },
   };
@@ -1491,6 +1506,15 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
       carro: {
         ...preparado.carro,
         no: noCasa && mapa.nos[noCasa] ? noCasa : preparado.carro.no,
+      },
+    };
+  }
+  if (!defAlvo?.noPertoDoAlvo && missaoFinal?.lugar?.aresta?.[0] && mapa.nos[missaoFinal.lugar.aresta[0]]) {
+    return {
+      ...preparado,
+      carro: {
+        ...preparado.carro,
+        no: missaoFinal.lugar.aresta[0],
       },
     };
   }

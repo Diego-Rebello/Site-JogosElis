@@ -283,12 +283,12 @@ function criarEstadoParaInicio(nivel) {
   salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
   const posicionarNoAlvo = acaoDev !== null
-    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel'));
+    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja'));
   if (posicionarNoAlvo) {
     const alvo = missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
-      // Lote (incêndio, obra): chega como na referência, na faixa do lado do lote (indo para o
-      // leste a faixa fica em +z), ou entrando no beco quando a aresta termina num. Sem isso, a
+      // Lote (incêndio, obra, loja): chega como na referência, na faixa do lado do lote (indo para
+      // o leste a faixa fica em +z), ou entrando no beco quando a aresta termina num. Sem isso, a
       // ordem da aresta punha o veículo na outra faixa, atrás dos telhados. Alvo de rua (buraco,
       // carro parado): segue a ordem da aresta, que já bate com as capturas da referência.
       let [deId, paraId] = alvo.aresta;
@@ -316,6 +316,9 @@ function criarEstadoParaInicio(nivel) {
           : -(obterVeiculo(estado.veiculo).frente + (def?.folgaFrente || 0));
         const distancia = Math.max(0.1, Math.min(comp - 0.1, distEixo + offset));
         const acaoNome = missao?.tipo === 'incendio' ? 'agua' : (missao?.tipo === 'combustivel' ? 'combustivel' : 'cimento');
+        const itensCaptura = (missao?.tipo === 'loja' && missao.item)
+          ? [missao.item]
+          : estado.itens;
         estado = {
           ...estado,
           carro: {
@@ -325,6 +328,7 @@ function criarEstadoParaInicio(nivel) {
             paradoNoAlvo: alvo.id,
             trecho: { de: deId, para: paraId, comprimento: comp, distancia, direcaoAnterior: dir },
           },
+          itens: itensCaptura,
           acao: acaoDev !== null ? criarAcao(acaoNome, { passoInicial: acaoDev, animando: acaoDev > 0 ? 0.5 : 0 }) : estado.acao,
           obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,
           sirene: (acaoDev !== null && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
@@ -803,6 +807,11 @@ function feitosDoPasseio(estado) {
     buracos: Number(feitos.buracos) || 0,
     abastecidos: Number(feitos.abastecidos) || 0,
     veiculos,
+    lojas: Array.isArray(feitos.lojas) ? [...feitos.lojas] : [],
+    entregas: Number(feitos.entregas) || 0,
+    passageiros: Number(feitos.passageiros) || 0,
+    estrelas: Number(feitos.estrelas) || 0,
+    lavagens: Number(feitos.lavagens) || 0,
   };
 }
 
@@ -1018,6 +1027,10 @@ const REACOES = Object.freeze({
     ctx.falas.push('Tá bom, tá bom! Eu devolvo o bolo!');
     const proxima = missaoAtualDe(estadoJogo);
     if (proxima) ctx.falas.push(falaDaMissaoAgora(proxima));
+  },
+  itemNoCarro: evento => {
+    tocar('pop');
+    sincronizador?.dispararPegarItem(evento.item, evento.lojaId);
   },
   itemEntregue: () => {},
   mostrarAjuda: (evento, ctx) => {
@@ -1252,13 +1265,13 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   atualizarPainelDaMissao();
 
   if (parado) {
-    await aguardarFiguras();
     sincronizador?.atualizar(estadoJogo, 0, {
       larguraTela: larguraPalco,
       alturaTela: alturaPalco,
       tempoFixo: tempoDev,
       imediato: true,
     });
+    await aguardarFiguras();
     instancia.desenharUmQuadro(aoQuadro);
     atualizarMedidor();
     document.documentElement.dataset.pronto = '1';

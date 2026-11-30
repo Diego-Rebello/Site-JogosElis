@@ -380,7 +380,7 @@ export function criarLavaRapido({ larguraRua = 4.4, economica = false } = {}) {
   const geoEscova = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 20);
   for (const x of [-(larguraRua / 2 - 0.15), larguraRua / 2 - 0.15]) {
     const px = x + Math.sign(x) * 0.55;
-    const escova = malha(geoEscova, matEscova, { sombra: !economica });
+    const escova = malha(geoEscova, matEscova, { sombra: false });
     escova.position.set(px, 1.4, 0);
     const eixo = malha(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), material(0xd0d6dc), { sombra: false });
     eixo.position.set(px, 1.9, 0);
@@ -582,6 +582,78 @@ export function criarBichinho(tipo = 'cachorro') {
   cabeca.add(juntarPorMaterial(cabecaBruta));
   g.add(juntarPorMaterial(corpoBruto), cabeca);
   g.userData = { tipo, cabeca, alturaCabeca };
+  return g;
+}
+
+/**
+ * Acessórios do carrinho azul (coordenadas do modelo, antes do scale 1,2; teto em y = 1,37):
+ * bagageiro sempre visível, teto solar e lama escondidos até o uso.
+ */
+export function criarAcessoriosDoCarro() {
+  const g = new THREE.Group();
+  const trilhoMat = material(0x4a5160, { roughness: 0.5, metalness: 0.3 });
+  const bagageiro = new THREE.Group();
+  for (const x of [-0.5, 0.5]) {
+    const trilho = malha(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 8), trilhoMat, { sombra: false });
+    trilho.rotation.x = Math.PI / 2;
+    trilho.position.set(x, 1.45, 0.2);
+    bagageiro.add(trilho);
+    for (const z of [-0.22, 0.62]) {
+      const pe = malha(new THREE.CylinderGeometry(0.025, 0.025, 0.1, 6), trilhoMat, { sombra: false });
+      pe.position.set(x, 1.41, z);
+      bagageiro.add(pe);
+    }
+  }
+  for (const z of [-0.12, 0.52]) {
+    const travessa = malha(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 6), trilhoMat, { sombra: false });
+    travessa.rotation.z = Math.PI / 2;
+    travessa.position.set(0, 1.47, z);
+    bagageiro.add(travessa);
+  }
+  g.add(juntarPorMaterial(bagageiro));
+
+  const tetoSolar = caixaRedonda(0.66, 0.02, 0.56, 0.08, 0x1d2433, { roughness: 0.4 });
+  tetoSolar.castShadow = false;
+  tetoSolar.position.set(0, 1.375, -0.12);
+  tetoSolar.visible = false;
+  g.add(tetoSolar);
+
+  const lama = new THREE.Group();
+  const lamaBruta = new THREE.Group();
+  const lamaMat = material(COR_NOVA.lama, { roughness: 0.35 });
+  for (const lado of [-1, 1]) {
+    const faixa = caixaRedonda(0.08, 0.26, 2.2, 0.04, lamaMat);
+    faixa.castShadow = false;
+    faixa.position.set(lado * 0.755, 0.4, 0);
+    lamaBruta.add(faixa);
+    for (const [y, z, r] of [[0.58, -0.75, 0.17], [0.6, -0.1, 0.2], [0.57, 0.55, 0.16], [0.68, 0.25, 0.1]]) {
+      const pingo = malha(new THREE.SphereGeometry(r, 10, 8), lamaMat, { sombra: false });
+      pingo.scale.set(0.3, 1, 1.2);
+      pingo.position.set(lado * 0.76, y, z);
+      lamaBruta.add(pingo);
+    }
+  }
+  for (const [x, y, z, r] of [
+    [0.3, 0.77, -0.82, 0.24], [-0.32, 0.77, -0.6, 0.19], [0.05, 0.77, -0.98, 0.14],
+    [0.28, 1.38, 0.42, 0.22], [-0.3, 1.38, -0.1, 0.2], [0.0, 1.38, 0.15, 0.12],
+    [-0.35, 0.8, 1.05, 0.16], [0.4, 0.62, 1.14, 0.14],
+  ]) {
+    const mancha = malha(new THREE.SphereGeometry(r, 12, 8), lamaMat, { sombra: false });
+    mancha.scale.set(1.2, 0.18, 1);
+    mancha.position.set(x, y, z);
+    lamaBruta.add(mancha);
+  }
+  lama.add(juntarPorMaterial(lamaBruta));
+  lama.visible = false;
+  g.add(lama);
+
+  g.userData = {
+    bagageiro,
+    vagas: [new THREE.Vector3(0, 1.5, 0.48), new THREE.Vector3(0, 1.5, -0.02)],
+    tetoSolar,
+    assentoPassageiro: new THREE.Vector3(0, 0.66, -0.12),
+    lama,
+  };
   return g;
 }
 

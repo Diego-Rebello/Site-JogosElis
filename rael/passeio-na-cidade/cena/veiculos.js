@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
 import { caixa, caixaRedonda, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
+import { criarAcessoriosDoCarro } from './pecas-cidade.js';
 
 export const COR_VEICULO = Object.freeze({
   bombeiro: 0xe02a2a,
@@ -407,6 +408,9 @@ export function criarVeiculo(tipo = 'carro') {
   if (tipo === 'betoneira') return criarBetoneira();
   if (tipo === 'tanque') return criarCaminhaoTanque();
   const carro = criarCarrinho(COR.carro);
+  const acessorios = criarAcessoriosDoCarro();
+  carro.userData.corpo.add(acessorios);
+  carro.userData.acessorios = acessorios;
   carro.userData.tipo = 'carro';
   carro.userData.luzes = [];
   carro.userData.raioRoda = 0.3;

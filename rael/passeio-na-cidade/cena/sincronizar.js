@@ -24,7 +24,7 @@ import {
   definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
 } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
-import { criarBichinho, criarItem } from './pecas-cidade.js';
+import { ESCALA_ITEM_NO_CARRO, criarBichinho, criarItem } from './pecas-cidade.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -105,6 +105,13 @@ export function criarSincronizador({
   for (const [numero, info] of cidade.dinamicos.casas.entries()) {
     basesCasas.set(numero, {
       portaRotY: info.porta ? info.porta.rotation.y : 0,
+      placaX: info.placa ? info.placa.position.x : 0,
+      placaY: info.placa ? info.placa.position.y : 0,
+    });
+  }
+  const basesLojas = new Map();
+  for (const [id, info] of (cidade.dinamicos.lojas || new Map()).entries()) {
+    basesLojas.set(id, {
       placaX: info.placa ? info.placa.position.x : 0,
       placaY: info.placa ? info.placa.position.y : 0,
     });
@@ -190,8 +197,12 @@ export function criarSincronizador({
   // atravessaria o telhado quando o carro entra).
   const baloesNaGaragem = new Map();
   const animacoesCasa = new Map();
+  const animacoesLoja = new Map();
   const animacoesErro = new Map();
   let garagemTempo = -1;
+  const itensNoBagageiro = []; // { tipo, malha }
+  const voosItens = []; // { tipo, malha, vagaIndice, tempo, duracao, deX, deY, deZ }
+  const vagaMundoTmp = new THREE.Vector3();
 
   // --- Peças dinâmicas das missões da Fase B -----------------------------------------
   const grupoMissoes = new THREE.Group();
@@ -283,6 +294,115 @@ export function criarSincronizador({
       grupoMissoes.remove(item.grupo);
       descartarObjeto3D(item.grupo);
     }
+  }
+
+  function limparBagageiroVisual() {
+    while (itensNoBagageiro.length) {
+      const entry = itensNoBagageiro.pop();
+      entry.malha.parent?.remove(entry.malha);
+      descartarObjeto3D(entry.malha);
+    }
+    while (voosItens.length) {
+      const voo = voosItens.pop();
+      grupoMissoes.remove(voo.malha);
+      descartarObjeto3D(voo.malha);
+    }
+  }
+
+  function atualizarLojas(dt) {
+    const lojasMapa = cidade.dinamicos.lojas;
+    if (!lojasMapa) return;
+    for (const [id, info] of lojasMapa.entries()) {
+      const base = basesLojas.get(id);
+      if (!base || !info.placa) continue;
+
+      let placaX = base.placaX;
+      let placaY = base.placaY;
+      let escalaPlaca = 1;
+
+      const anim = animacoesLoja.get(id);
+      if (anim) {
+        anim.tempo += dt;
+        if (anim.tempo >= 0.9) {
+          animacoesLoja.delete(id);
+        } else {
+          const pulo = puloFofinho(anim.tempo / 0.9, reduzirMovimento ? 0.3 : 1.0);
+          placaY = base.placaY + pulo.altura;
+          escalaPlaca = pulo.escalaY;
+        }
+      }
+
+      const erroLoja = animacoesErro.get(`loja:${id}`);
+      if (erroLoja) {
+        erroLoja.tempo += dt;
+        if (erroLoja.tempo >= DURACAO_ERRO) {
+          animacoesErro.delete(`loja:${id}`);
+        } else if (!reduzirMovimento) {
+          const k = erroLoja.tempo / DURACAO_ERRO;
+          placaX = base.placaX + Math.sin(k * Math.PI * 6) * (1 - k) * 0.32;
+        }
+      }
+
+      const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaPlaca));
+      info.placa.position.x = placaX;
+      info.placa.position.y = placaY;
+      info.placa.scale.set(1.7 * sXZ, 1.7 * escalaPlaca, 1);
+    }
+  }
+
+  function atualizarBagageiro(estado, dt, imediato) {
+    const carro = cidade.dinamicos.carro;
+    const acessorios = carro?.userData?.acessorios;
+    const vagas = acessorios?.userData?.vagas;
+    const itens = acessorios && vagas ? (estado.itens || []).slice(0, 2) : [];
+
+    for (let i = voosItens.length - 1; i >= 0; i -= 1) {
+      const voo = voosItens[i];
+      voo.tempo += dt;
+      const k = Math.min(1, voo.tempo / voo.duracao);
+      const ks = suavizarCubico(k);
+      if (vagas && carro.userData.corpo) {
+        carro.updateMatrixWorld(true);
+        const vagaLocal = vagas[Math.min(voo.vagaIndice, vagas.length - 1)];
+        vagaMundoTmp.copy(vagaLocal);
+        carro.userData.corpo.localToWorld(vagaMundoTmp);
+      }
+      const arcoY = Math.sin(Math.PI * ks) * (reduzirMovimento ? 0.4 : 1.8);
+      voo.malha.position.set(
+        THREE.MathUtils.lerp(voo.deX, vagaMundoTmp.x, ks),
+        THREE.MathUtils.lerp(voo.deY, vagaMundoTmp.y, ks) + arcoY,
+        THREE.MathUtils.lerp(voo.deZ, vagaMundoTmp.z, ks),
+      );
+      if (k >= 1 || imediato) {
+        grupoMissoes.remove(voo.malha);
+        descartarObjeto3D(voo.malha);
+        voosItens.splice(i, 1);
+      }
+    }
+
+    const igual = itensNoBagageiro.length === itens.length
+      && itensNoBagageiro.every((e, idx) => e.tipo === itens[idx]);
+    if (!igual) {
+      while (itensNoBagageiro.length) {
+        const entry = itensNoBagageiro.pop();
+        entry.malha.parent?.remove(entry.malha);
+        descartarObjeto3D(entry.malha);
+      }
+      if (vagas && carro.userData.corpo) {
+        itens.forEach((tipo, idx) => {
+          const malhaItem = criarItem(tipo);
+          malhaItem.scale.setScalar(ESCALA_ITEM_NO_CARRO);
+          malhaItem.position.copy(vagas[idx]);
+          carro.userData.corpo.add(malhaItem);
+          itensNoBagageiro.push({ tipo, malha: malhaItem });
+        });
+      }
+    }
+
+    itensNoBagageiro.forEach((entry, idx) => {
+      const emVoo = voosItens.some(v => v.vagaIndice === idx);
+      entry.malha.visible = !emVoo;
+    });
   }
 
   function limparBandidoVisual() {
@@ -1206,6 +1326,9 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'combustivel') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 4.9 + puloSeta;
+    } else if (alvo.tipo === 'loja') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 3.2 + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -1611,10 +1734,39 @@ export function criarSincronizador({
     animacoesCasa.set(numero, { tempo: 0 });
   }
 
+  function dispararPegarItem(item, lojaId, vagaIndice = null) {
+    if (lojaId) animacoesLoja.set(lojaId, { tempo: 0 });
+    const lojaInfo = cidade.dinamicos.lojas?.get(lojaId);
+    const d = lojaInfo?.dados;
+    if (!item || !d) return;
+    const malhaItem = criarItem(item);
+    malhaItem.scale.setScalar(ESCALA_ITEM_NO_CARRO * 1.2);
+    const dirZ = Math.cos(d.rotacaoY || 0) >= 0 ? 1 : -1;
+    const deX = d.x;
+    const deY = 1.2;
+    const deZ = d.z + dirZ * 0.4;
+    malhaItem.position.set(deX, deY, deZ);
+    grupoMissoes.add(malhaItem);
+    const indiceVaga = vagaIndice !== null
+      ? vagaIndice
+      : Math.max(0, Math.min(1, itensNoBagageiro.length));
+    voosItens.push({
+      tipo: item,
+      malha: malhaItem,
+      vagaIndice: indiceVaga,
+      tempo: 0,
+      duracao: reduzirMovimento ? 0.25 : 0.6,
+      deX,
+      deY,
+      deZ,
+    });
+  }
+
   function dispararAlvoErrado(alvo) {
     if (!alvo) return;
     if (alvo.tipo === 'balao') animacoesErro.set(`balao:${alvo.cor}`, { tempo: 0 });
     else if (alvo.tipo === 'casa') animacoesErro.set(`casa:${alvo.numero}`, { tempo: 0 });
+    else if (alvo.tipo === 'loja') animacoesErro.set(`loja:${alvo.id}`, { tempo: 0 });
   }
 
   function dispararEntradaGaragem() {
@@ -1641,6 +1793,7 @@ export function criarSincronizador({
 
     const tipoVeiculo = estado.veiculo || 'carro';
     if (cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo) {
+      limparBagageiroVisual();
       trocarVeiculo(cidade, tipoVeiculo);
     }
 
@@ -1738,7 +1891,9 @@ export function criarSincronizador({
     atualizarPortao(estado);
     atualizarChave(estado, dt, tBrinquedos, carro);
     atualizarBaloes(estado, dt, tempoFixo, imediato);
+    atualizarBagageiro(estado, dt, imediato);
     atualizarCasas(dt);
+    atualizarLojas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
     atualizarBandido(estado, tBrinquedos, imediato, tempoFixo);
     const fioEmUso = atualizarObra(estado, dt, imediato);
@@ -1774,7 +1929,9 @@ export function criarSincronizador({
     fatorParque = 0;
     rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
     animacoesCasa.clear();
+    animacoesLoja.clear();
     animacoesErro.clear();
+    limparBagageiroVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
@@ -1799,6 +1956,13 @@ export function criarSincronizador({
         info.placa.scale.set(1.5, 1.5, 1);
       }
     }
+    for (const [id, info] of (cidade.dinamicos.lojas || new Map()).entries()) {
+      const base = basesLojas.get(id);
+      if (!base || !info.placa) continue;
+      info.placa.position.x = base.placaX;
+      info.placa.position.y = base.placaY;
+      info.placa.scale.set(1.7, 1.7, 1);
+    }
     atualizar(estado, 0, { larguraTela: l, alturaTela: a, imediato: true });
   }
 
@@ -1819,6 +1983,7 @@ export function criarSincronizador({
     dispararPulo,
     dispararSemRua,
     dispararPegarBalao,
+    dispararPegarItem,
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,
