@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Referência de arte — P19 Ambulância</title>
+  <!--
+    Referência de arte do plano docs/planos/PLANO-P19-AMBULANCIA.md.
+    NÃO é o jogo: monta a cidade de verdade (módulos de rael/passeio-na-cidade/), põe o hospital
+    no lugar da casa (13,5; −17,9) e as peças novas por cima. Abrir com o servidor de desenvolvimento:
+      npm run dev  →  http://localhost:5173/docs/planos/p19-ambulancia-referencia/?vista=chamado
+    Vistas: ambulancia, veiculos-jogo, chamado, maca-casa, a-caminho, hospital, curado,
+            hospital-perto, cidade, dodois, consultorio, miniatura
+    ?parado congela (para as capturas).
+    O cartão do consultório (Fase B) é HTML/CSS de verdade, com as figuras OpenMoji de figuras/:
+    é o alvo da Etapa B2 (copiar a estrutura e as medidas, não desenhar em canvas).
+  -->
+  <style>
+    @font-face {
+      font-family: 'Fredoka One';
+      src: url('../../../shared/fontes/fredoka-one-400.woff2') format('woff2');
+    }
+    html, body { margin: 0; height: 100%; background: #bfe6ff; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* ---------------- consultório (Fase B): alvo da Etapa B2 ---------------- */
+    .consultorio {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      background: rgba(15, 23, 42, 0.38);
+      font-family: 'Fredoka One', 'Trebuchet MS', system-ui, sans-serif;
+      text-transform: uppercase;
+    }
+    .consultorio[hidden] { display: none; }
+    .consultorio__cartao {
+      display: grid;
+      gap: 18px;
+      justify-items: center;
+      padding: 22px 30px 28px;
+      border-radius: 32px;
+      background: #fffdf5;
+      border: 5px solid #e8333a;
+      box-shadow: 0 8px 0 #9b1c22, 0 16px 36px rgba(15, 23, 42, 0.35);
+    }
+    .consultorio__paciente {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 5px solid #e8333a;
+    }
+    .consultorio__paciente img { width: 116px; height: 116px; }
+    /* O dodói desenhado por cima da figura: aqui, o galo na cabeça do cachorrinho. */
+    .consultorio__dodoi--galo::after {
+      content: '';
+      position: absolute;
+      top: 22px;
+      right: 38px;
+      width: 30px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ff9db0;
+      border: 3px solid #c2185b;
+    }
+    .consultorio__cruz {
+      position: absolute;
+      top: -14px;
+      left: -14px;
+      width: 52px;
+      height: 52px;
+    }
+    .consultorio__pergunta {
+      margin: 0;
+      font-size: 1.35rem;
+      color: #7f1d1d;
+      letter-spacing: 0.02em;
+    }
+    .consultorio__opcoes { display: flex; gap: 18px; }
+    .consultorio__opcao {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 128px;
+      height: 128px;
+      padding: 8px;
+      border-radius: 28px;
+      background: #fffdf5;
+      border: 4px solid #0f5aa8;
+      box-shadow: 0 5px 0 #0d4a8f, 0 8px 18px rgba(15, 23, 42, 0.22);
+      color: #17518f;
+      font: inherit;
+      font-size: 0.86rem;
+      text-transform: inherit;
+      cursor: pointer;
+    }
+    .consultorio__opcao img { width: 80px; height: 80px; }
+    .consultorio__tecla {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 0.7rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="consultorio" id="consultorio" hidden>
+    <div class="consultorio__cartao" role="group" aria-label="Consultório: o que ajuda o cachorrinho?">
+      <div class="consultorio__paciente consultorio__dodoi--galo">
+        <img src="/figuras/cachorro.svg" alt="" aria-hidden="true">
+        <svg class="consultorio__cruz" viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="24" fill="#e8333a"/>
+          <rect x="20" y="9" width="12" height="34" rx="3" fill="#fff"/>
+          <rect x="9" y="20" width="34" height="12" rx="3" fill="#fff"/>
+        </svg>
+      </div>
+      <p class="consultorio__pergunta">O que ajuda o galo?</p>
+      <div class="consultorio__opcoes">
+        <button class="consultorio__opcao" type="button" aria-label="Curativo">
+          <img src="./figuras/curativo.svg" alt="" aria-hidden="true">Curativo<span class="consultorio__tecla">1</span>
+        </button>
+        <button class="consultorio__opcao" type="button" aria-label="Gelo">
+          <img src="./figuras/gelo.svg" alt="" aria-hidden="true">Gelo<span class="consultorio__tecla">2</span>
+        </button>
+        <button class="consultorio__opcao" type="button" aria-label="Termômetro">
+          <img src="./figuras/termometro.svg" alt="" aria-hidden="true">Termômetro<span class="consultorio__tecla">3</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./cena.js"></script>
+</body>
+</html>

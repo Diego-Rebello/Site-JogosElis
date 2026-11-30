@@ -1,0 +1,27 @@
+Figuras da referência da P19 (Ambulância)
+=========================================
+
+Todos os arquivos .svg desta pasta são do projeto OpenMoji.
+
+  OpenMoji — the open-source emoji and icon project
+  https://openmoji.org
+  Licença: Creative Commons Attribution-ShareAlike 4.0 International
+           (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/
+
+Baixados da versão colorida (color/svg) do repositório oficial
+(https://github.com/hfg-gmuend/openmoji), no mesmo commit das figuras de
+public/figuras/cidade/ (aeb8bb3a59e2de39c754ac79180c8131c906acea), e apenas
+renomeados. Nenhum desenho foi alterado.
+
+  1F691.svg  →  ambulancia.svg          (vai para o jogo na Etapa A1)
+  1F3E5.svg  →  hospital.svg            (vai para o jogo na Etapa A1)
+  1FA79.svg  →  curativo.svg            (vai para o jogo na Etapa B2)
+  1F9CA.svg  →  gelo.svg                (vai para o jogo na Etapa B2)
+  1F321.svg  →  termometro.svg          (vai para o jogo na Etapa B2)
+  1F915.svg  →  cabeca-machucada.svg    (só referência)
+  1F912.svg  →  febre.svg               (só referência)
+  1FA7A.svg  →  estetoscopio.svg        (só referência; ideia da Fase D)
+  1F4DE.svg  →  telefone-chamando.svg   (só referência; ideia da Fase D)
+
+Ao levar uma figura para public/figuras/cidade/, acrescente a linha dela na
+seção cidade/ de public/figuras/LICENCA.txt (plano da P19, seção 2.1).
