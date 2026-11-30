@@ -1277,9 +1277,11 @@ sua etapa fica pronta.
 o carro com o coelho no teto, comparado a `capturas/carro.png`.
 
 **Aceite:**
-- [ ] Bichinho no ponto ≥ 47 px; os 4 se distinguem de cima (orelhas, bico).
-- [ ] No máximo um passageiro por vez.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Bichinho no ponto ≥ 47 px; os 4 se distinguem de cima (orelhas, bico). (em `/tmp/p18-capturas/etapa-c4-bichos.png` com escala 1,4 no banco do ponto: altura ~50 px, 137 chamadas, 122.551 triângulos; `/tmp/p18-capturas/etapa-c4-coelho.png` 137 chamadas, 127.981 triângulos; os 4 bichos e suas falas testados em `tests/passeio-na-cidade-passageiro.test.js`)
+- [x] No máximo um passageiro por vez. (`tests/passeio-na-cidade-passageiro.test.js`, `missoes/passageiro.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão C4 (2026-11-30, Antigravity).** Criado `missoes/passageiro.js` (puro: `BICHOS`, `LISTA_BICHOS`, 2 etapas ponto -> loja de destino distante sem repetir último ponto/bicho/loja, máximo 1 passageiro por vez e falas exatas do Apêndice A.3). Atualizados `jogo.js` (propagação de `passageiro` e `pularParaMissao`), `missoes.js` (inclusão de `passageiro` no passeio longo antes de `chave`), `cena/sincronizar.js` (bichinho sentado no ponto com `escala 1,4` e `balaoDePensamento`, teto solar abrindo em 0,3 s, embarque/desembarque em arco com aceno de 2 s na calçada da loja e descarte completo em `reiniciar()`/troca de veículo) e `tela.js` (`?parado&missao=passageiro&lugar=ponto-a` e `?passageiro=coelho`, ícone da loja de destino após embarque e `REACOES.passageiroEntrou/Desceu`). Criado `tests/passeio-na-cidade-passageiro.test.js`, atualizado `tests/passeio-na-cidade.test.js` e regravado o Teste de Ouro. Tudo passa (`npm test` 54 arquivos / 732 testes, `typecheck`, `build`). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa C4.”
 

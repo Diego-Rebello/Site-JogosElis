@@ -2006,6 +2006,10 @@
           "pedidoInicial": "Leve o pedido para a casa!"
         },
         {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
           "texto": "Achar a chave",
           "pedidoInicial": "O portão do parque está trancado. Vamos achar a chave!"
         },
@@ -2213,6 +2217,134 @@
           "texto": "Entregar frutas na casa 5"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-b"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "pato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-b",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "pato",
+          "pontoId": "ponto-b",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-b",
+          "parcial": true,
+          "texto": "Levar patinho",
+          "fala": "O patinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "pato",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar patinho",
+          "fala": "Chegamos! Tchau, patinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar patinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -2234,7 +2366,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -2257,7 +2389,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -2298,7 +2430,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -2373,7 +2505,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -2399,7 +2531,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -2410,7 +2542,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2452,6 +2584,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -2723,6 +2859,21 @@
           "texto": "Entregar bolo na casa 2"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "cachorro"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -2736,8 +2887,110 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
           "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "cachorro",
+          "pontoId": "ponto-a",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar cachorrinho",
+          "fala": "O cachorrinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "cachorro",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar cachorrinho",
+          "fala": "Chegamos! Tchau, cachorrinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar cachorrinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -2755,7 +3008,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -2765,8 +3018,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -2779,7 +3031,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -2820,7 +3072,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -2895,7 +3147,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -2921,7 +3173,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -2932,7 +3184,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2973,6 +3225,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -3192,6 +3448,21 @@
           "texto": "Entregar frutas na casa 1"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "gato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -3205,8 +3476,110 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
           "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "gato",
+          "pontoId": "ponto-a",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar gatinho",
+          "fala": "O gatinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "gato",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar gatinho",
+          "fala": "Chegamos! Tchau, gatinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar gatinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -3224,7 +3597,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -3234,8 +3607,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -3248,7 +3620,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -3289,7 +3661,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -3364,7 +3736,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -3390,7 +3762,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -3401,7 +3773,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -11029,6 +11401,10 @@
           "pedidoInicial": "Leve o pedido para a casa!"
         },
         {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
           "texto": "Achar a chave",
           "pedidoInicial": "O portão do parque está trancado. Vamos achar a chave!"
         },
@@ -11266,6 +11642,133 @@
           "texto": "Entregar bolo na casa 5"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "cachorro"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "cachorro",
+          "pontoId": "ponto-a",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar cachorrinho",
+          "fala": "O cachorrinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "cachorro",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar cachorrinho",
+          "fala": "Chegamos! Tchau, cachorrinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar cachorrinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -11287,7 +11790,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -11310,7 +11813,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -11351,7 +11854,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -11426,7 +11929,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -11452,7 +11955,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -11463,7 +11966,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -11505,6 +12008,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -11724,21 +12231,126 @@
           "texto": "Entregar frutas na casa 2"
         },
         {
-          "tipo": "partiu",
-          "de": "x22z0",
-          "para": "x0z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-b"
         },
         {
-          "tipo": "chegouNoCruzamento",
-          "no": "x0z0"
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "cachorro"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-bolo"
         },
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-b",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "cachorro",
+          "pontoId": "ponto-b",
+          "destino": "bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-b",
+          "parcial": true,
+          "texto": "Levar cachorrinho",
+          "fala": "O cachorrinho entrou! Ele quer ir à loja de bolo."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x0z-22",
           "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-bolo",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "cachorro",
+          "lojaId": "loja-bolo"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-bolo",
+          "texto": "Levar cachorrinho",
+          "fala": "Chegamos! Tchau, cachorrinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar cachorrinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -11756,7 +12368,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -11766,8 +12378,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -11780,7 +12391,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -11821,7 +12432,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -11896,7 +12507,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -11922,7 +12533,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -11933,7 +12544,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -11975,6 +12586,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -12173,11 +12788,128 @@
           "texto": "Entregar frutas na casa 4"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-b"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "pato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-b",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "pato",
+          "pontoId": "ponto-b",
+          "destino": "padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-b",
+          "parcial": true,
+          "texto": "Levar patinho",
+          "fala": "O patinho entrou! Ele quer ir à padaria."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "pato",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Levar patinho",
+          "fala": "Chegamos! Tchau, patinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar patinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x-22z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -12195,7 +12927,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -12219,7 +12951,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -12260,7 +12992,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -12335,7 +13067,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -12361,7 +13093,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -12372,7 +13104,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -12414,6 +13146,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -12685,6 +13421,161 @@
           "texto": "Entregar pizza na casa 4"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "coelho"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "coelho",
+          "pontoId": "ponto-a",
+          "destino": "padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar coelhinho",
+          "fala": "O coelhinho entrou! Ele quer ir à padaria."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "coelho",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Levar coelhinho",
+          "fala": "Chegamos! Tchau, coelhinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar coelhinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x-22z0",
@@ -12706,7 +13597,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -12730,7 +13621,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -12771,7 +13662,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -12846,7 +13737,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -12872,7 +13763,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -12883,7 +13774,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -12925,6 +13816,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -13125,11 +14020,128 @@
           "texto": "Entregar frutas na casa 4"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-b"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "gato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-b",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "gato",
+          "pontoId": "ponto-b",
+          "destino": "padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-b",
+          "parcial": true,
+          "texto": "Levar gatinho",
+          "fala": "O gatinho entrou! Ele quer ir à padaria."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "gato",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Levar gatinho",
+          "fala": "Chegamos! Tchau, gatinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar gatinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x-22z0",
-          "direcao": "oeste",
-          "meiaVolta": true
+          "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -13147,7 +14159,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -13171,7 +14183,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -13212,7 +14224,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -13287,7 +14299,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -13313,7 +14325,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -13324,7 +14336,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -13365,6 +14377,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -13647,11 +14663,129 @@
           "texto": "Entregar pizza na casa 5"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-b"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "cachorro"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-padaria"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
           "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-b",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "cachorro",
+          "pontoId": "ponto-b",
+          "destino": "padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-b",
+          "parcial": true,
+          "texto": "Levar cachorrinho",
+          "fala": "O cachorrinho entrou! Ele quer ir à padaria."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "cachorro",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Levar cachorrinho",
+          "fala": "Chegamos! Tchau, cachorrinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar cachorrinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -13669,7 +14803,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -13679,7 +14813,8 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste"
+          "direcao": "leste",
+          "meiaVolta": true
         },
         {
           "tipo": "ponteBaixou"
@@ -13692,7 +14827,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -13733,7 +14868,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -13808,7 +14943,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -13834,7 +14969,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -13845,7 +14980,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -13888,6 +15023,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -14349,6 +15488,21 @@
           "texto": "Entregar pizza na casa 1"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "pato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -14362,8 +15516,110 @@
         {
           "tipo": "partiu",
           "de": "x0z0",
-          "para": "x-22z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
           "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "pato",
+          "pontoId": "ponto-a",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar patinho",
+          "fala": "O patinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "pato",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar patinho",
+          "fala": "Chegamos! Tchau, patinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar patinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -14381,7 +15637,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -14391,8 +15647,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -14405,7 +15660,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -14446,7 +15701,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -14561,7 +15816,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -14587,7 +15842,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -14598,7 +15853,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -14641,6 +15896,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -15045,6 +16304,161 @@
           "texto": "Entregar pão na casa 4"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "gato"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-padaria"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "gato",
+          "pontoId": "ponto-a",
+          "destino": "padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar gatinho",
+          "fala": "O gatinho entrou! Ele quer ir à padaria."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x0z-22",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x22z-22",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x38z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-padaria",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "gato",
+          "lojaId": "loja-padaria"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-padaria",
+          "texto": "Levar gatinho",
+          "fala": "Chegamos! Tchau, gatinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar gatinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x38z0",
+          "para": "x22z0",
+          "direcao": "oeste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
           "para": "x-22z0",
@@ -15066,7 +16480,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -15090,7 +16504,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -15131,7 +16545,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -15246,7 +16660,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -15272,7 +16686,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -15283,7 +16697,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -15325,6 +16739,10 @@
         {
           "texto": "Entregar pedido",
           "pedidoInicial": "Leve o pedido para a casa!"
+        },
+        {
+          "texto": "Buscar passageiro",
+          "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
           "texto": "Achar a chave",
@@ -15780,11 +17198,137 @@
           "texto": "Entregar bolo na casa 4"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiro",
+          "lugarId": "ponto-a"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroBicho",
+          "lugarId": "cachorro"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "passageiroDestino",
+          "lugarId": "loja-frutas"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z0",
+          "para": "largada",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "largada"
+        },
+        {
+          "tipo": "partiu",
+          "de": "largada",
+          "para": "x0z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "ponto-a",
+          "alvoTipo": "ponto"
+        },
+        {
+          "tipo": "passageiroEntrou",
+          "bicho": "cachorro",
+          "pontoId": "ponto-a",
+          "destino": "frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "ponto-a",
+          "parcial": true,
+          "texto": "Levar cachorrinho",
+          "fala": "O cachorrinho entrou! Ele quer ir à loja de frutas."
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z-22",
+          "para": "x-22z-22",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z-22"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
           "para": "x-22z0",
-          "direcao": "oeste",
+          "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "paradaNoAlvo",
+          "alvo": "loja-frutas",
+          "alvoTipo": "loja"
+        },
+        {
+          "tipo": "passageiroDesceu",
+          "bicho": "cachorro",
+          "lojaId": "loja-frutas"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "loja-frutas",
+          "texto": "Levar cachorrinho",
+          "fala": "Chegamos! Tchau, cachorrinho!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 4,
+          "texto": "Levar cachorrinho"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
           "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
         },
         {
           "tipo": "paradaNoAlvo",
@@ -15802,7 +17346,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 4,
+          "indice": 5,
           "texto": "Achar a chave"
         },
         {
@@ -15812,8 +17356,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -15826,7 +17369,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 5,
+          "indice": 6,
           "texto": "Baixar a ponte"
         },
         {
@@ -15867,7 +17410,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 7,
           "texto": "Portão do parque"
         },
         {
@@ -15982,7 +17525,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 8,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -16008,7 +17551,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 9,
           "texto": "Garagem"
         },
         {
@@ -16019,7 +17562,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 9,
+        "missoesFeitas": 10,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"

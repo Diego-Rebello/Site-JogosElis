@@ -677,6 +677,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const baloesNoCarro = [...(estado.baloesNoCarro || [])];
   const baloesEntregues = [...(estado.baloesEntregues || [])];
   const itens = [...(estado.itens || [])];
+  let passageiro = estado.passageiro ? { ...estado.passageiro } : null;
   let missoes = estado.missoes;
   let acao = estado.acao ? { ...estado.acao } : null;
   let bandido = estado.bandido ? { ...estado.bandido } : null;
@@ -751,6 +752,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       ponte,
       portao,
       itens,
+      passageiro,
       historico,
       obrasFeitas,
       concluido,
@@ -1164,6 +1166,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         baloesNoCarro,
         baloesEntregues,
         itens,
+        passageiro,
         acao,
         bandido,
         bandidoNoBanco,
@@ -1181,6 +1184,9 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         baloesNoCarro.splice(0, baloesNoCarro.length, ...(res.estado.baloesNoCarro || []));
         baloesEntregues.splice(0, baloesEntregues.length, ...(res.estado.baloesEntregues || []));
         itens.splice(0, itens.length, ...(res.estado.itens || []));
+        if ('passageiro' in res.estado) {
+          passageiro = res.estado.passageiro ? { ...res.estado.passageiro } : null;
+        }
         Object.assign(feitos, res.estado.feitos);
         Object.assign(portao, res.estado.portao);
         acao = res.estado.acao ?? acao;
@@ -1342,6 +1348,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         baloesNoCarro,
         baloesEntregues,
         itens,
+        passageiro,
         acao,
         bandido,
         bandidoNoBanco,
@@ -1368,6 +1375,9 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         obra = resAvancar.estado.obra !== undefined ? resAvancar.estado.obra : obra;
         if (resAvancar.estado.obrasFeitas) obrasFeitas = [...resAvancar.estado.obrasFeitas];
         if (resAvancar.estado.itens) itens.splice(0, itens.length, ...resAvancar.estado.itens);
+        if ('passageiro' in resAvancar.estado) {
+          passageiro = resAvancar.estado.passageiro ? { ...resAvancar.estado.passageiro } : null;
+        }
         if (resAvancar.estado.missoes) missoes = resAvancar.estado.missoes;
         if (resAvancar.estado.feitos) Object.assign(feitos, resAvancar.estado.feitos);
         if (typeof resAvancar.estado.sirene === 'number') sirene = resAvancar.estado.sirene;
@@ -1424,6 +1434,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       baloesNoCarro,
       baloesEntregues,
       itens,
+      passageiro,
       blocos: espelharBlocos(brincadeira, blocosBase),
       brincadeira,
       acao,
@@ -1462,6 +1473,7 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
     baloesNoCarro: [],
     baloesEntregues: [],
     itens: [],
+    passageiro: null,
     ponte: { ...estado.ponte },
     portao: { ...estado.portao },
   };

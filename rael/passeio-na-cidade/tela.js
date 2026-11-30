@@ -32,6 +32,7 @@ import {
   FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
   textoDaMissao, tipoDaMissao,
 } from './missoes.js';
+import { INFO_LOJAS } from './missoes/loja.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
@@ -57,6 +58,7 @@ const veiculoParam = opcoesDev?.get('veiculo');
 const veiculoDev = ehVeiculoValido(veiculoParam) ? veiculoParam : null;
 const missaoParam = opcoesDev?.get('missao');
 const missaoDev = missaoParam && tipoDaMissao(missaoParam) ? missaoParam : null;
+const passageiroDev = opcoesDev?.get('passageiro') || null;
 const acaoBruta = opcoesDev?.get('acao');
 const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '' && Number.isFinite(Number(acaoBruta))
   ? Math.max(0, Math.min(3, Math.floor(Number(acaoBruta))))
@@ -167,7 +169,7 @@ let ultimoLembreteBloqueio = -Infinity;
 /** Nível mínimo que tem a missão pedida em `?missao=` (só DEV). */
 function nivelComAMissao(nivel) {
   if (missaoDev === 'ponte' && nivel === 'curto') return 'medio';
-  if (['levar', 'balaoParaCasa', 'chave', 'portao'].includes(missaoDev)) return 'longo';
+  if (['levar', 'balaoParaCasa', 'passageiro', 'chave', 'portao'].includes(missaoDev)) return 'longo';
   return nivel;
 }
 
@@ -336,6 +338,47 @@ function criarEstadoParaInicio(nivel) {
       }
     }
   }
+  if (parado && missao?.tipo === 'passageiro' && missao.ponto) {
+    const [deId, paraId] = missao.ponto.aresta || ['x0z-22', 'x-22z-22'];
+    const a = mapaAtual.nos[deId];
+    const b = mapaAtual.nos[paraId];
+    if (a && b) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const comp = Math.hypot(dx, dz) || 1;
+      const dir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
+      const passageiroCaptura = passageiroDev
+        ? {
+            bicho: passageiroDev,
+            destino: missao.destino?.loja || 'pizzaria',
+            lojaId: missao.destino?.id || 'loja-pizzaria',
+            pontoId: missao.ponto.id,
+          }
+        : null;
+      const missoesAtualizadas = passageiroDev
+        ? estado.missoes.map((m, idx) => (idx === estado.indiceMissao ? { ...m, bicho: passageiroDev } : m))
+        : estado.missoes;
+      estado = {
+        ...estado,
+        missoes: missoesAtualizadas,
+        carro: {
+          ...estado.carro,
+          no: null,
+          direcao: dir,
+          paradoNoAlvo: null,
+          trecho: {
+            de: deId,
+            para: paraId,
+            comprimento: comp,
+            distancia: Math.min(comp - 2, passageiroDev ? 10 : 7),
+            direcaoAnterior: dir,
+          },
+        },
+        passageiro: passageiroCaptura,
+        itens: passageiroDev ? ['frutas'] : estado.itens,
+      };
+    }
+  }
   if (parado && missao?.tipo === 'bandido' && missao.bandidoInicial) {
     // Na captura parada da polícia, posiciona o carro e o guaxinim correndo à frente na rua z = 0 (leste).
     const noDe = 'x0z0';
@@ -491,6 +534,7 @@ function falaDaMissaoAgora(missao) {
   return falaDaMissao(missao, {
     baloesNoCarro: estadoJogo.baloesNoCarro,
     itens: estadoJogo.itens,
+    passageiro: estadoJogo.passageiro,
     brincadeira: estadoJogo.brincadeira,
     proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
     veiculo: estadoJogo.veiculo,
@@ -560,6 +604,11 @@ function preencherIconeDaMissao(iconeEl, missao) {
     } else {
       iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
     }
+  } else if (missao?.tipo === 'passageiro' && estadoJogo.passageiro) {
+    const figDestino = INFO_LOJAS[estadoJogo.passageiro.destino]?.figura
+      || missao.destino?.figura
+      || 'pizza.svg';
+    iconeEl.appendChild(criarIconeFigura(`/figuras/${figDestino}`));
   } else {
     iconeEl.appendChild(criarIconeFigura(`/figuras/${def.icone(missao)}`));
   }
@@ -1038,6 +1087,14 @@ const REACOES = Object.freeze({
     if (evento.item && evento.casa) {
       sincronizador?.dispararEntregarItem(evento.item, evento.casa);
     }
+  },
+  passageiroEntrou: evento => {
+    tocar('mola');
+    sincronizador?.dispararPassageiroEntrou(evento.bicho, evento.pontoId);
+  },
+  passageiroDesceu: evento => {
+    tocar('acerto');
+    sincronizador?.dispararPassageiroDesceu(evento.bicho, evento.lojaId);
   },
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.

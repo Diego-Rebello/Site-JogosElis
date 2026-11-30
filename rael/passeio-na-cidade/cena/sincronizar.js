@@ -24,7 +24,9 @@ import {
   definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
 } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
-import { ESCALA_ITEM_NO_CARRO, criarBichinho, criarItem } from './pecas-cidade.js';
+import {
+  ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarItem,
+} from './pecas-cidade.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -204,6 +206,11 @@ export function criarSincronizador({
   const voosItens = []; // { tipo, malha, vagaIndice, tempo, duracao, deX, deY, deZ }
   const voosEntrega = []; // { malha, tempo, duracao, deX, deY, deZ, paraX, paraY, paraZ }
   const vagaMundoTmp = new THREE.Vector3();
+  const assentoMundoTmp = new THREE.Vector3();
+  let passageiroPontoVisual = null; // { chave, bicho, balao, baseBalaoY }
+  let passageiroCarroVisual = null; // { bicho, malha, tempoTeto }
+  let vooPassageiro = null; // { malha, tempo, duracao, deX, deY, deZ }
+  const passageirosSaindo = []; // { malha, tempo, duracaoVoo, duracaoAceno, deX, deY, deZ, paraX, paraY, paraZ }
 
   // --- Peças dinâmicas das missões da Fase B -----------------------------------------
   const grupoMissoes = new THREE.Group();
@@ -312,6 +319,173 @@ export function criarSincronizador({
       const voo = voosEntrega.pop();
       grupoMissoes.remove(voo.malha);
       descartarObjeto3D(voo.malha);
+    }
+  }
+
+  function limparPassageiroPontoVisual() {
+    if (!passageiroPontoVisual) return;
+    for (const obj of [passageiroPontoVisual.bicho, passageiroPontoVisual.balao]) {
+      if (obj) {
+        grupoMissoes.remove(obj);
+        descartarObjeto3D(obj);
+      }
+    }
+    passageiroPontoVisual = null;
+  }
+
+  function limparPassageiroCarroVisual() {
+    const tetoSolar = cidade.dinamicos.carro?.userData?.acessorios?.userData?.tetoSolar;
+    if (tetoSolar) {
+      tetoSolar.visible = false;
+      tetoSolar.scale.setScalar(1);
+    }
+    if (passageiroCarroVisual) {
+      passageiroCarroVisual.malha.parent?.remove(passageiroCarroVisual.malha);
+      descartarObjeto3D(passageiroCarroVisual.malha);
+      passageiroCarroVisual = null;
+    }
+    if (vooPassageiro) {
+      grupoMissoes.remove(vooPassageiro.malha);
+      descartarObjeto3D(vooPassageiro.malha);
+      vooPassageiro = null;
+    }
+  }
+
+  function limparPassageirosSaindoVisual() {
+    while (passageirosSaindo.length) {
+      const item = passageirosSaindo.pop();
+      grupoMissoes.remove(item.malha);
+      descartarObjeto3D(item.malha);
+    }
+  }
+
+  function atualizarPassageiro(estado, dt, t, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const pontoId = missao?.ponto?.id;
+    const pontoInfo = pontoId ? cidade.dinamicos.pontos?.get(pontoId) : null;
+    const esperaNoPonto = !estado.concluido && missao?.tipo === 'passageiro'
+      && pontoInfo && !estado.passageiro && !vooPassageiro;
+
+    if (esperaNoPonto) {
+      const destinoFig = missao.destino?.figura || 'pizza.svg';
+      const chave = `${estado.indiceMissao}:${pontoId}:${missao.bicho}:${destinoFig}`;
+      if (!passageiroPontoVisual || passageiroPontoVisual.chave !== chave) {
+        limparPassageiroPontoVisual();
+        const bicho = criarBichinho(missao.bicho);
+        bicho.scale.setScalar(1.4);
+        bicho.position.copy(pontoInfo.assentoMundo);
+        bicho.rotation.y = 0;
+        grupoMissoes.add(bicho);
+
+        const baseBalaoY = pontoInfo.assentoMundo.y + 2.75;
+        const balao = balaoDePensamento(destinoFig);
+        balao.position.set(pontoInfo.assentoMundo.x + 0.2, baseBalaoY, pontoInfo.assentoMundo.z);
+        grupoMissoes.add(balao);
+
+        passageiroPontoVisual = { chave, bicho, balao, baseBalaoY };
+      }
+      if (!reduzirMovimento && (!imediato || dt > 0)) {
+        if (passageiroPontoVisual.bicho?.userData?.cabeca) {
+          passageiroPontoVisual.bicho.userData.cabeca.rotation.z = Math.sin(t * 2.4) * 0.08;
+        }
+        if (passageiroPontoVisual.balao) {
+          passageiroPontoVisual.balao.position.y = passageiroPontoVisual.baseBalaoY + Math.sin(t * 2.0) * 0.06;
+        }
+      }
+    } else {
+      limparPassageiroPontoVisual();
+    }
+
+    const carro = cidade.dinamicos.carro;
+    const acessorios = carro?.userData?.acessorios;
+    const tetoSolar = acessorios?.userData?.tetoSolar;
+    const assento = acessorios?.userData?.assentoPassageiro;
+
+    if (vooPassageiro) {
+      vooPassageiro.tempo += dt;
+      const k = Math.min(1, vooPassageiro.tempo / vooPassageiro.duracao);
+      const ks = suavizarCubico(k);
+      if (assento && carro?.userData?.corpo) {
+        carro.updateMatrixWorld(true);
+        assentoMundoTmp.copy(assento);
+        carro.userData.corpo.localToWorld(assentoMundoTmp);
+      }
+      const arcoY = Math.sin(Math.PI * ks) * (reduzirMovimento ? 0.5 : 2.0);
+      vooPassageiro.malha.position.set(
+        THREE.MathUtils.lerp(vooPassageiro.deX, assentoMundoTmp.x, ks),
+        THREE.MathUtils.lerp(vooPassageiro.deY, assentoMundoTmp.y, ks) + arcoY,
+        THREE.MathUtils.lerp(vooPassageiro.deZ, assentoMundoTmp.z, ks),
+      );
+      if (tetoSolar) {
+        tetoSolar.visible = true;
+        tetoSolar.scale.setScalar(1);
+      }
+      if (k >= 1 || imediato) {
+        grupoMissoes.remove(vooPassageiro.malha);
+        descartarObjeto3D(vooPassageiro.malha);
+        vooPassageiro = null;
+      }
+    }
+
+    const bichoNoCarro = estado.passageiro?.bicho;
+    if (bichoNoCarro && carro?.userData?.corpo && assento && !vooPassageiro) {
+      if (!passageiroCarroVisual || passageiroCarroVisual.bicho !== bichoNoCarro) {
+        if (passageiroCarroVisual) {
+          passageiroCarroVisual.malha.parent?.remove(passageiroCarroVisual.malha);
+          descartarObjeto3D(passageiroCarroVisual.malha);
+        }
+        const malha = criarBichinho(bichoNoCarro);
+        malha.scale.setScalar(0.85);
+        malha.position.copy(assento);
+        malha.rotation.y = 0;
+        carro.userData.corpo.add(malha);
+        passageiroCarroVisual = { bicho: bichoNoCarro, malha, tempoTeto: imediato ? 0.3 : 0 };
+      }
+      if (tetoSolar) {
+        tetoSolar.visible = true;
+        passageiroCarroVisual.tempoTeto = imediato ? 0.3 : Math.min(0.3, passageiroCarroVisual.tempoTeto + dt);
+        const kTeto = suavizarCubico(Math.min(1, passageiroCarroVisual.tempoTeto / 0.3));
+        tetoSolar.scale.setScalar(kTeto);
+      }
+      if (!reduzirMovimento && (!imediato || dt > 0) && passageiroCarroVisual.malha?.userData?.cabeca) {
+        passageiroCarroVisual.malha.userData.cabeca.rotation.z = Math.sin(t * 3.0) * 0.1;
+      }
+    } else if (!vooPassageiro) {
+      if (tetoSolar) {
+        tetoSolar.visible = false;
+        tetoSolar.scale.setScalar(1);
+      }
+      if (passageiroCarroVisual) {
+        passageiroCarroVisual.malha.parent?.remove(passageiroCarroVisual.malha);
+        descartarObjeto3D(passageiroCarroVisual.malha);
+        passageiroCarroVisual = null;
+      }
+    }
+
+    for (let i = passageirosSaindo.length - 1; i >= 0; i -= 1) {
+      const s = passageirosSaindo[i];
+      s.tempo += dt;
+      if (s.tempo < s.duracaoVoo) {
+        const ks = suavizarCubico(s.tempo / s.duracaoVoo);
+        const arcoY = Math.sin(Math.PI * ks) * (reduzirMovimento ? 0.4 : 1.5);
+        s.malha.position.set(
+          THREE.MathUtils.lerp(s.deX, s.paraX, ks),
+          THREE.MathUtils.lerp(s.deY, s.paraY, ks) + arcoY,
+          THREE.MathUtils.lerp(s.deZ, s.paraZ, ks),
+        );
+      } else {
+        const tAceno = s.tempo - s.duracaoVoo;
+        const pulinho = reduzirMovimento ? 0 : Math.abs(Math.sin(tAceno * 6)) * 0.18;
+        s.malha.position.set(s.paraX, s.paraY + pulinho, s.paraZ);
+        if (!reduzirMovimento && s.malha.userData?.cabeca) {
+          s.malha.userData.cabeca.rotation.z = Math.sin(tAceno * 8) * 0.24;
+        }
+      }
+      if (s.tempo >= s.duracaoVoo + s.duracaoAceno || imediato) {
+        grupoMissoes.remove(s.malha);
+        descartarObjeto3D(s.malha);
+        passageirosSaindo.splice(i, 1);
+      }
     }
   }
 
@@ -1353,6 +1527,9 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'loja') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.2 + puloSeta;
+    } else if (alvo.tipo === 'ponto') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 0.45 + puloSeta * 0.35;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -1816,6 +1993,61 @@ export function criarSincronizador({
     });
   }
 
+  function dispararPassageiroEntrou(bicho, pontoId) {
+    const pontoInfo = pontoId ? cidade.dinamicos.pontos?.get(pontoId) : null;
+    if (!bicho || !pontoInfo) return;
+    if (vooPassageiro) {
+      grupoMissoes.remove(vooPassageiro.malha);
+      descartarObjeto3D(vooPassageiro.malha);
+    }
+    const malha = criarBichinho(bicho);
+    malha.scale.setScalar(0.85);
+    malha.position.copy(pontoInfo.assentoMundo);
+    malha.rotation.y = (pontoInfo.dados?.rotacaoY ?? Math.PI) - Math.PI;
+    grupoMissoes.add(malha);
+    vooPassageiro = {
+      malha,
+      tempo: 0,
+      duracao: reduzirMovimento ? 0.25 : 0.6,
+      deX: pontoInfo.assentoMundo.x,
+      deY: pontoInfo.assentoMundo.y,
+      deZ: pontoInfo.assentoMundo.z,
+    };
+  }
+
+  function dispararPassageiroDesceu(bicho, lojaId) {
+    if (lojaId) animacoesLoja.set(lojaId, { tempo: 0 });
+    const lojaInfo = lojaId ? cidade.dinamicos.lojas?.get(lojaId) : null;
+    const d = lojaInfo?.dados;
+    const carro = cidade.dinamicos.carro;
+    if (!bicho || !d || !carro?.userData?.corpo) return;
+    const assento = carro.userData.acessorios?.userData?.assentoPassageiro || new THREE.Vector3(0, 0.66, -0.12);
+    carro.updateMatrixWorld(true);
+    assentoMundoTmp.copy(assento);
+    carro.userData.corpo.localToWorld(assentoMundoTmp);
+
+    const malha = criarBichinho(bicho);
+    malha.scale.setScalar(0.85);
+    malha.position.copy(assentoMundoTmp);
+    malha.rotation.y = (d.rotacaoY ?? Math.PI) - Math.PI;
+    grupoMissoes.add(malha);
+
+    const dirX = Math.sin((d.rotacaoY ?? 0) - Math.PI);
+    const dirZ = Math.cos((d.rotacaoY ?? 0) - Math.PI);
+    passageirosSaindo.push({
+      malha,
+      tempo: 0,
+      duracaoVoo: reduzirMovimento ? 0.25 : 0.5,
+      duracaoAceno: reduzirMovimento ? 0.8 : 2.0,
+      deX: assentoMundoTmp.x,
+      deY: assentoMundoTmp.y,
+      deZ: assentoMundoTmp.z,
+      paraX: d.x + dirX * 1.1,
+      paraY: 0.25,
+      paraZ: d.z + dirZ * 1.1,
+    });
+  }
+
   function dispararAlvoErrado(alvo) {
     if (!alvo) return;
     if (alvo.tipo === 'balao') animacoesErro.set(`balao:${alvo.cor}`, { tempo: 0 });
@@ -1848,6 +2080,7 @@ export function criarSincronizador({
     const tipoVeiculo = estado.veiculo || 'carro';
     if (cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo) {
       limparBagageiroVisual();
+      limparPassageiroCarroVisual();
       trocarVeiculo(cidade, tipoVeiculo);
     }
 
@@ -1946,6 +2179,7 @@ export function criarSincronizador({
     atualizarChave(estado, dt, tBrinquedos, carro);
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarBagageiro(estado, dt, imediato);
+    atualizarPassageiro(estado, dt, tBrinquedos, imediato);
     atualizarCasas(dt);
     atualizarLojas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
@@ -1986,6 +2220,9 @@ export function criarSincronizador({
     animacoesLoja.clear();
     animacoesErro.clear();
     limparBagageiroVisual();
+    limparPassageiroPontoVisual();
+    limparPassageiroCarroVisual();
+    limparPassageirosSaindoVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
@@ -2039,6 +2276,8 @@ export function criarSincronizador({
     dispararPegarBalao,
     dispararPegarItem,
     dispararEntregarItem,
+    dispararPassageiroEntrou,
+    dispararPassageiroDesceu,
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,
