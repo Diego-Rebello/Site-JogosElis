@@ -301,6 +301,35 @@ function criarEstadoParaInicio(nivel) {
         };
       }
     }
+    if (parado && missao?.tipo === 'bandido' && missao.bandidoInicial) {
+      // Na captura parada da polícia, posiciona o carro e o guaxinim correndo à frente na rua z = 0 (leste).
+      const noDe = 'x0z0';
+      const noPara = 'x22z0';
+      const a = mapaAtual.nos[noDe];
+      const b = mapaAtual.nos[noPara];
+      if (a && b) {
+        const rotaCaptura = {
+          nos: ['x0z0', 'x22z0', 'x38z0'],
+          pontos: [
+            { x: 0, z: 0, s: 0, no: 'x0z0', ehDecisao: false, aresta: [noDe, noPara] },
+            { x: 22, z: 0, s: 22, no: 'x22z0', ehDecisao: true, aresta: [noDe, noPara] },
+            { x: 39, z: 0, s: 39, no: 'x38z0', ehDecisao: false, aresta: ['x22z0', 'x38z0'] },
+          ],
+          comprimentoTotal: 39,
+        };
+        estado = {
+          ...estado,
+          carro: {
+            ...estado.carro,
+            no: null,
+            direcao: 'leste',
+            trecho: { de: noDe, para: noPara, comprimento: 22, distancia: 2.5, direcaoAnterior: 'leste' },
+          },
+          bandido: { ...missao.bandidoInicial, rota: rotaCaptura, s: 10, fase: 'fugindo' },
+          sirene: 3,
+        };
+      }
+    }
   }
   return aplicarBrinquedosDev(estado);
 }
@@ -427,8 +456,10 @@ function narrarSequencia(falas) {
 function falaDaMissaoAgora(missao) {
   return falaDaMissao(missao, {
     baloesNoCarro: estadoJogo.baloesNoCarro,
+    itens: estadoJogo.itens,
     brincadeira: estadoJogo.brincadeira,
     proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
+    veiculo: estadoJogo.veiculo,
   });
 }
 
@@ -483,7 +514,11 @@ function preencherIconeDaMissao(iconeEl, missao) {
   } else if (def.iconeTipo === 'casa') {
     iconeEl.appendChild(criarIconeCasa(missao.numero));
   } else if (def.iconeTipo === 'levar') {
-    iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
+    if (missao?.item === 'bolo') {
+      iconeEl.append(criarIconeFigura('/figuras/bolo.svg'), criarIconeCasa(missao.numero));
+    } else {
+      iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
+    }
   } else {
     iconeEl.appendChild(criarIconeFigura(`/figuras/${def.icone(missao)}`));
   }
@@ -801,15 +836,19 @@ const REACOES = Object.freeze({
       tocar('acerto');
     } else if (evento.missao?.tipo === 'incendio') {
       tocar('acerto');
+    } else if (evento.missao?.tipo === 'levar' && evento.missao?.item === 'bolo') {
+      tocar('acerto');
     }
     if (!tipoDaMissao(evento.missao?.tipo)?.noDeChegada) {
-      ctx.falas.push(falaDeAcerto(evento.missao, evento.alvo));
+      if (evento.missao?.tipo !== 'bandido') {
+        ctx.falas.push(falaDeAcerto(evento.missao, evento.alvo));
+      }
       if (evento.missao?.tipo === 'incendio') {
         ctx.falas.push('Obrigado, bombeiros!');
       }
       const proxima = missaoAtualDe(estadoJogo);
-      // Na primeira parte do “levar” a própria fala já diz para onde ir.
-      if (proxima && !evento.parcial) {
+      // Na primeira parte do “levar” a própria fala já diz para onde ir; no bandido, bandidoPego já falou.
+      if (proxima && !evento.parcial && evento.missao?.tipo !== 'bandido') {
         ctx.falas.push(falaDaMissaoAgora(proxima));
       }
     }
@@ -903,6 +942,24 @@ const REACOES = Object.freeze({
     ctx.falas.push(FALAS_LEMBRETE_ACAO[evento.acao]);
   },
   acaoConcluida: () => {},
+  bandidoCorreu: (_evento, ctx) => {
+    ctx.falas.push('Não me pega!');
+  },
+  bandidoEsperou: (_evento, ctx) => {
+    ctx.falas.push('Ei, polícia! Estou aqui!');
+  },
+  bandidoEncurralado: (_evento, ctx) => {
+    ctx.falas.push('Ih, rua sem saída!');
+  },
+  bandidoPego: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.falas.push('Pegou o guaxinim!');
+    ctx.falas.push('Tá bom, tá bom! Eu devolvo o bolo!');
+    const proxima = missaoAtualDe(estadoJogo);
+    if (proxima) ctx.falas.push(falaDaMissaoAgora(proxima));
+  },
+  itemEntregue: () => {},
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
     const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque)

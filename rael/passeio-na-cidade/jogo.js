@@ -1347,7 +1347,13 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         if (typeof resAvancar.estado.ajudaVisivel === 'boolean') ajudaVisivel = resAvancar.estado.ajudaVisivel;
       }
       if (resAvancar.eventos?.length) eventos.push(...resAvancar.eventos);
-      if (resAvancar.cumprida) cumprirMissao(missaoAvancar, resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo));
+      if (resAvancar.cumprida) {
+        eventos.push({ tipo: 'alvoCerto', missao: missaoAvancar, alvo: resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo) });
+        eventos.push({ tipo: 'missaoCumprida', missao: missaoAvancar, indice: indiceMissao });
+        indiceMissao += 1;
+        zerarAjuda();
+        prepararProximaSePreciso();
+      }
     }
   }
 
@@ -1459,5 +1465,20 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
       paradoNoSinal: false,
     },
   };
-  return prepararMissaoAtual(pulado, mapa, { lugarForcado }).estado;
+  const preparado = prepararMissaoAtual(pulado, mapa, { lugarForcado }).estado;
+  const missaoFinal = preparado.missoes?.[indice];
+  if (missaoFinal?.tipo === 'bandido' && missaoFinal.bandidoInicial) {
+    const casaAresta = missaoFinal.casa?.aresta;
+    const noCasa = casaAresta?.[0];
+    return {
+      ...preparado,
+      bandido: { ...missaoFinal.bandidoInicial },
+      sirene: 3,
+      carro: {
+        ...preparado.carro,
+        no: noCasa && mapa.nos[noCasa] ? noCasa : preparado.carro.no,
+      },
+    };
+  }
+  return preparado;
 }

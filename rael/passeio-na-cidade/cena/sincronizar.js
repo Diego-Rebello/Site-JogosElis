@@ -22,9 +22,9 @@ import {
 } from './camera.js';
 import { trocarVeiculo } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
-import { criarBichinho } from './pecas-cidade.js';
+import { criarBichinho, criarItem } from './pecas-cidade.js';
 import {
-  criarFogo, criarJatoDeAgua, definirFogo, posicionarJato,
+  criarFogo, criarGuaxinim, criarJatoDeAgua, definirFogo, posicionarJato,
 } from './pecas-missoes.js';
 import { descartarObjeto3D, piscarLuzes } from './veiculos.js';
 
@@ -194,8 +194,118 @@ export function criarSincronizador({
   const posAlvoTmp = new THREE.Vector3();
   const vecDeTmp = new THREE.Vector3();
   const vecParaTmp = new THREE.Vector3();
-  let incendioVisual = null; // { chave, fogo, jato, morador, vaporTempo, casa, rotEscadaAtual, subEscadaAtual }
+  let incendioVisual = null; // { chave, fogo, jato, morador, vaporTempo, casa, rotEscada, subEscada }
   let jatoTempo = 0;
+  let bandidoVisual = null; // { chave, guaxinim, bolo }
+  let caronaVisual = null; // { guaxinim, bolo } attached to carro when bandidoNoBanco
+
+  function limparBandidoVisual() {
+    if (bandidoVisual) {
+      if (bandidoVisual.guaxinim) {
+        grupoMissoes.remove(bandidoVisual.guaxinim);
+        descartarObjeto3D(bandidoVisual.guaxinim);
+      }
+      bandidoVisual = null;
+    }
+  }
+
+  function limparCaronaVisual() {
+    if (caronaVisual) {
+      for (const obj of [caronaVisual.guaxinim, caronaVisual.bolo]) {
+        if (obj) {
+          obj.parent?.remove(obj);
+          descartarObjeto3D(obj);
+        }
+      }
+      caronaVisual = null;
+    }
+  }
+
+  function pontoNaRotaDoBandido(rota, s) {
+    if (!rota?.pontos?.length) return { x: 0, z: 0, direcao: 'sul' };
+    const clamped = Math.max(0, Math.min(rota.comprimentoTotal, s));
+    for (let i = 0; i < rota.pontos.length - 1; i += 1) {
+      const a = rota.pontos[i];
+      const b = rota.pontos[i + 1];
+      if (clamped <= b.s + 1e-6 || i === rota.pontos.length - 2) {
+        const span = Math.max(1e-6, b.s - a.s);
+        const f = Math.max(0, Math.min(1, (clamped - a.s) / span));
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const direcao = Math.abs(dx) >= Math.abs(dz)
+          ? (dx >= 0 ? 'leste' : 'oeste')
+          : (dz >= 0 ? 'sul' : 'norte');
+        return { x: a.x + dx * f, z: a.z + dz * f, direcao };
+      }
+    }
+    const u = rota.pontos.at(-1);
+    return { x: u.x, z: u.z, direcao: 'sul' };
+  }
+
+  function atualizarBandido(estado, t, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const ehBandido = !estado.concluido && missao?.tipo === 'bandido';
+    const estadoBandido = estado.bandido || missao?.bandidoInicial;
+
+    if (ehBandido && estadoBandido?.rota && estadoBandido.fase !== 'pego') {
+      const chave = `${estado.indiceMissao}:${missao.esconderijo?.id || ''}`;
+      if (!bandidoVisual || bandidoVisual.chave !== chave) {
+        limparBandidoVisual();
+        const guaxinim = criarGuaxinim();
+        guaxinim.scale.setScalar(1.4);
+        const bolo = criarItem('bolo');
+        bolo.scale.setScalar(0.5);
+        guaxinim.userData.maos.add(bolo);
+        grupoMissoes.add(guaxinim);
+        bandidoVisual = { chave, guaxinim, bolo };
+      }
+
+      const p = pontoNaRotaDoBandido(estadoBandido.rota, estadoBandido.s);
+      const vet = { sul: [0, 1], norte: [0, -1], leste: [1, 0], oeste: [-1, 0] }[p.direcao] || [0, 1];
+      const faixa = mapa.faixaDireita ?? 1.1;
+      const ladoX = -vet[1] * faixa;
+      const ladoZ = vet[0] * faixa;
+      const g = bandidoVisual.guaxinim;
+      const puloEspera = (estadoBandido.fase === 'esperando' || estadoBandido.fase === 'encurralado') && !reduzirMovimento && !imediato
+        ? Math.abs(Math.sin(t * 7)) * 0.25
+        : 0;
+      g.position.set(p.x + ladoX, 0.2 + puloEspera, p.z + ladoZ);
+      g.rotation.y = Math.atan2(-vet[0], -vet[1]);
+
+      if (estadoBandido.fase === 'fugindo' && (!imediato || tempoFixo !== null)) {
+        g.userData.pernas.forEach((perna, i) => {
+          perna.rotation.x = Math.sin(t * 14 + i * Math.PI) * 0.6;
+        });
+      } else {
+        g.userData.pernas.forEach(perna => { perna.rotation.x = 0; });
+      }
+    } else {
+      limparBandidoVisual();
+    }
+
+    const carro = cidade.dinamicos.carro;
+    if (estado.bandidoNoBanco && carro?.userData?.corpo) {
+      if (!caronaVisual) {
+        const guaxinim = criarGuaxinim();
+        guaxinim.scale.setScalar(0.8);
+        guaxinim.userData.bracos.forEach((b, i) => {
+          b.rotation.set(0, 0, (i === 0 ? -1 : 1) * 2.6);
+          b.position.y = 1.0;
+        });
+        const assento = carro.userData.bancoDeTras || new THREE.Vector3(0, 0.75, 0.55);
+        guaxinim.position.copy(assento);
+        carro.userData.corpo.add(guaxinim);
+
+        const bolo = criarItem('bolo');
+        bolo.scale.setScalar(1.25);
+        bolo.position.set(0, 1.38, -0.1);
+        carro.userData.corpo.add(bolo);
+        caronaVisual = { guaxinim, bolo };
+      }
+    } else {
+      limparCaronaVisual();
+    }
+  }
 
   function limparIncendioVisual() {
     if (!incendioVisual) return;
@@ -688,6 +798,9 @@ export function criarSincronizador({
       const altoFumaca = missaoAtual?.tipo === 'incendio' && dist > 40;
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = (altoFumaca ? 11.8 : 3.2) + puloSeta;
+    } else if (alvo.tipo === 'bandido') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 3.2 + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -1114,7 +1227,10 @@ export function criarSincronizador({
     naoDinoTempo = 0;
   }
 
-  function atualizar(estado, dt, { larguraTela: l, alturaTela: a, tempoFixo = null, imediato = false } = {}) {
+  let tempoFixo = null;
+
+  function atualizar(estado, dt, { larguraTela: l, alturaTela: a, tempoFixo: tf = null, imediato = false } = {}) {
+    tempoFixo = tf;
     if (l) larguraTela = l;
     if (a) alturaTela = a;
 
@@ -1212,6 +1328,7 @@ export function criarSincronizador({
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarCasas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
+    atualizarBandido(estado, tBrinquedos, imediato);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -1244,6 +1361,8 @@ export function criarSincronizador({
     animacoesCasa.clear();
     animacoesErro.clear();
     limparIncendioVisual();
+    limparBandidoVisual();
+    limparCaronaVisual();
     jatoTempo = 0;
     trilha.visible = false;
     trilha.count = 0;

@@ -999,11 +999,13 @@ sempre (100 sementes); a devolução termina na casa certa.
 carro, comparada a `capturas/policia.png`.
 
 **Aceite:**
-- [ ] Perseguição do começo à devolução, só ouvindo a voz e seguindo o guaxinim.
-- [ ] Guaxinim ≥ 72 px de altura; nunca some da tela enquanto foge (pode sair por 1 s numa
-  curva; mais que isso é defeito).
-- [ ] Nada assusta: sem som alto de batida, sem “preso”, sem grade.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Perseguição do começo à devolução, só ouvindo a voz e seguindo o guaxinim. (`tests/passeio-na-cidade-bandido.test.js`, `missoes/bandido.js`, `missoes/levar.js`, `tela.js`)
+- [x] Guaxinim ≥ 72 px de altura; nunca some da tela enquanto foge (pode sair por 1 s numa
+  curva; mais que isso é defeito). (Medido em 1366×768: guaxinim 80 px, barra de luzes 61 px, carro da polícia 145 px na rua leste-oeste; regra de espera 9 m/13 m e parada nos cruzamentos testada em 100 sementes)
+- [x] Nada assusta: sem som alto de batida, sem “preso”, sem grade. (Falas e visual cômico da referência; `calls: 135`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão B3 (2026-11-29, Antigravity).** Criado `missoes/bandido.js` (rota de fuga aleatória com 2/3/4 cruzamentos sem repetir nó até esconderijo em `ESCONDERIJOS_DO_BANDIDO`, regras de espera 9 m/13 m/cruzamentos e captura a ≤ 3,2 m da frente), estendido `missoes/levar.js` para `item: 'bolo'` mantendo 100% do comportamento de balão, adicionados `criarItem` em `cena/pecas-cidade.js` e `criarGuaxinim` em `cena/pecas-missoes.js`, além de banco de trás + bolo no teto e reações em `tela.js`. Em `gerarRotaDeFuga` foi ajustada a aresta inicial da parada da casa para que a rota do carro pela rua e a ajuda nunca invertam o trecho inicial. Tudo passa (`npm test` 47 arquivos / 703 testes, `typecheck`, `build`). Captura `/tmp/p18-capturas/etapa-b3-policia.png` com 135 chamadas e guaxinim de 80 px. Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa B3. A perseguição não pode frustrar: o guaxinim sempre espera.
 > Escreva primeiro os testes de distância e de espera.”

@@ -6,6 +6,7 @@
  */
 import { MAPA } from './mapa.js';
 import { CORES_BALAO } from './missoes/balao.js';
+import './missoes/bandido.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/garagem.js';
