@@ -623,6 +623,33 @@ function narrarSequencia(falas) {
   });
 }
 
+/**
+ * Contagem das estrelas (seção 1.4, Etapa C5). O carro pega uma estrela a cada 0,5–0,6 s,
+ * menos do que a voz leva para dizer “Duas!”, e cada `narrarSequencia` corta a anterior: o
+ * Rael ouvia números pela metade. Aqui cada lote espera o anterior terminar. As falas que
+ * chegam enquanto a contagem fala (o acerto e o pedido seguinte, junto com o último número)
+ * entram na mesma fila, depois dela. Pausa ou saída do passeio descartam o que falta.
+ */
+let filaDaContagem = [];
+let contagemFalando = false;
+
+function narrarContagem(falas) {
+  filaDaContagem.push(...falas);
+  if (contagemFalando) return;
+  contagemFalando = true;
+  const geracao = geracaoDoPasseio;
+  const seguir = () => {
+    if (geracao !== geracaoDoPasseio || faseDaTela !== 'passeio' || !filaDaContagem.length) {
+      filaDaContagem = [];
+      contagemFalando = false;
+      return;
+    }
+    const lote = filaDaContagem.splice(0);
+    narrarSequencia(lote).then(seguir, seguir);
+  };
+  seguir();
+}
+
 /** Fala de pedido da missão com o que ela precisa saber do estado (balão no carro, brincadeira). */
 function falaDaMissaoAgora(missao) {
   return falaDaMissao(missao, {
@@ -1195,6 +1222,7 @@ const REACOES = Object.freeze({
     sincronizador?.dispararEstrelaPega(evento.x, evento.z);
     const palavra = CONTAGEM_FEMININA[(evento.numero || 1) - 1];
     if (palavra) ctx.falas.push(`${palavra}!`);
+    ctx.contagem = true;
   },
   estrelasSaiuAntes: (_evento, ctx) => {
     ctx.falas.push('Ainda tem estrelas!');
@@ -1234,7 +1262,7 @@ const REACOES = Object.freeze({
 
 function processarEventos(eventos) {
   if (!eventos.length) return;
-  const ctx = { falas: [], atualizouPainel: false, parar: false };
+  const ctx = { falas: [], atualizouPainel: false, parar: false, contagem: false };
 
   for (const evento of eventos) {
     REACOES[evento.tipo]?.(evento, ctx);
@@ -1243,7 +1271,9 @@ function processarEventos(eventos) {
 
   if (ctx.atualizouPainel) atualizarPainelDaMissao();
   const falas = ctx.falas.filter(Boolean);
-  if (falas.length) narrarSequencia(falas);
+  if (!falas.length) return;
+  if (ctx.contagem || contagemFalando) narrarContagem(falas);
+  else narrarSequencia(falas);
 }
 
 function aoQuadro(dt = 0) {

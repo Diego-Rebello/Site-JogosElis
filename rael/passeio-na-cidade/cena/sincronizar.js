@@ -426,8 +426,13 @@ export function criarSincronizador({
       const lavando = Boolean(estado.lavando);
       const velEscova = lavando ? 8 : 1.2;
       if (!reduzirMovimento && (!imediato || tempoFixo !== null)) {
+        // Soma o ângulo quadro a quadro (como o tambor da betoneira): com `t × velocidade` as
+        // escovas saltavam ao passar de 1,2 para 8 rad/s. Com tempo fixo (capturas), a fórmula.
         lava.escovas.forEach((escova, i) => {
-          escova.rotation.y = t * velEscova * (i % 2 === 0 ? 1 : -1);
+          const sentido = i % 2 === 0 ? 1 : -1;
+          escova.rotation.y = tempoFixo !== null
+            ? t * velEscova * sentido
+            : (escova.rotation.y + dt * velEscova * sentido) % (Math.PI * 2);
         });
       }
       if (lava.bolhas) {
@@ -1706,12 +1711,15 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'loja') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.2 + puloSeta;
-    } else if (alvo.tipo === 'ponto') {
+    } else if (alvo.tipo === 'ponto' || alvo.tipo === 'passageiro') {
+      // O ponto sorteado chega com `tipo: 'passageiro'` (CANDIDATOS do sorteio). Seta baixa, na
+      // rua: mais alta, a perspectiva a punha em cima do bichinho sentado no banco.
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 0.45 + puloSeta * 0.35;
     } else if (alvo.tipo === 'estrelas') {
+      // A estrela fica a 1,3 m: a 2,6 m a ponta da seta encostava nela.
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
-      marcador.userData.seta.position.y = 2.6 + puloSeta;
+      marcador.userData.seta.position.y = 3.1 + puloSeta;
     } else if (alvo.tipo === 'lama' || alvo.tipo === 'lavaRapido') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = (alvo.tipo === 'lavaRapido' ? 4.4 : 2.1) + puloSeta;

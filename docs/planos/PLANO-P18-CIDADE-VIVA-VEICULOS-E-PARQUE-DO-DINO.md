@@ -1333,6 +1333,43 @@ comparado a `capturas/carro.png`.
 
 > **Prompt:** “Execute a Etapa C6 e prepare o roteiro da validação nº 4.”
 
+> **Revisão da Fase C (2026-11-30, Claude, a pedido do Diego).** Os três comandos passavam
+> (741 testes) e os passeios do robô terminam nos 3 níveis. Conferido sem mudança: os números de
+> `lugares.js` estão iguais no `mapa.js` (os pontos só ganharam `quadra`, para a junção por
+> setor); as falas do Apêndice A.3 estão exatas; e as 5 regravações do teste de ouro só mudaram o
+> que as etapas pediram: os 36 passeios do teste, montados como no P17 (sem as missões novas),
+> rodam idênticos no código de antes e no de depois da Fase C, evento a evento. Corrigido:
+> 1. **A seta verde tampava o bichinho no ponto de ônibus.** O ponto sorteado chega com
+>    `tipo: 'passageiro'`, e o ramo do marcador para `'ponto'` (seta baixa, na rua) nunca rodava:
+>    a seta ficava a 3,6 m e, na perspectiva, caía em cima do bichinho sentado. Agora a seta fica
+>    no anel de parada e o bichinho aparece inteiro (`revc-bichos-2.png`).
+> 2. **A contagem das estrelas saía cortada.** O carro pega uma estrela a cada 0,5–0,6 s e cada
+>    fala nova cortava a anterior, então o “Uma!” podia sumir no meio. Agora cada número espera o
+>    anterior terminar, e o “Cinco estrelas! Muito bem!” e o pedido seguinte entram na fila depois
+>    dele. Pausa ou saída do passeio descartam o que falta.
+> 3. **As escovas do lava-rápido davam um salto** quando o carro entrava (de 1,2 para 8 rad/s,
+>    com ângulo = tempo × velocidade, o mesmo defeito do tambor da betoneira na Fase B). Agora o
+>    ângulo é somado a cada quadro.
+> 4. A ponta da seta encostava na 1ª estrela: subiu de 2,6 m para 3,1 m.
+>
+> **Para o Diego decidir:**
+> - **Passeio longo com 13 missões.** O passeio provisório desta fase é “o médio + passageiro e
+>   lama/lava-rápido” (10 missões). O Gemini manteve também o presente, a chave e o portão do
+>   P17. Tempo do robô, que dirige sem errar (20 sementes, mediana): curto 45 s, médio 66 s,
+>   longo 111 s; no P17 eram 28 s, 27 s e 38 s. Com o Rael deve passar de 5 minutos. Dá para
+>   tirar os 3 antes da validação nº 4, mas o teste de ouro perde a cobertura da chave e do
+>   portão até a E1.
+> - **Fala de pedido da lama:** “Olha uma poça de lama na rua!” não está no Apêndice A, que só
+>   tem a reação (“Ih! O carro ficou sujo de lama!”). Aprovar ou trocar.
+> - No ponto B, o poste da placa passa na frente do bichinho (`revc-bichos-b.png`). A peça é a
+>   da referência; ele continua reconhecível.
+> - Durante as outras missões, passar por uma poça não suja o carro. Só a missão da lama e o
+>   passeio livre sujam.
+>
+> **Para o Diego ver:** capturas novas em `/tmp/p18-capturas/revc-*.png` (as do Gemini continuam
+> lá). Chamadas: pizzaria 123, padaria 109, ponto A 137, ponto B 120, estrelas 98, lava-rápido
+> 134, poça 123.
+
 #### ✋ Validação com o Rael nº 4 (fim da Fase C)
 
 Observar: se ele reconhece as lojas pela placa; se entende que o item vai no bagageiro; se conta
