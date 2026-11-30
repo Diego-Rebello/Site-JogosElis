@@ -2323,6 +2323,14 @@
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
+        },
+        {
           "texto": "Achar a chave",
           "pedidoInicial": "O portão do parque está trancado. Vamos achar a chave!"
         },
@@ -2731,6 +2739,11 @@
           "texto": "Levar patinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z-22",
           "para": "x-22z-22",
@@ -2745,6 +2758,76 @@
           "de": "x-22z-22",
           "para": "x-22z0",
           "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2772,7 +2855,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -2795,7 +2878,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -2836,7 +2919,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -2911,7 +2994,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -2937,7 +3020,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -2948,7 +3031,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -2998,6 +3081,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -3458,10 +3549,125 @@
           "texto": "Levar patinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-leste"
+        },
+        {
           "tipo": "partiu",
           "de": "x-38z0",
           "para": "x-22z0",
           "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-leste",
+          "x": 22,
+          "z": -5
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-leste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
           "meiaVolta": true
         },
         {
@@ -3490,7 +3696,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -3513,7 +3719,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -3554,7 +3760,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -3629,7 +3835,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -3655,7 +3861,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -3666,7 +3872,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -3715,6 +3921,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -4134,6 +4348,11 @@
           "texto": "Levar patinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x38z0",
           "para": "x22z0",
@@ -4161,6 +4380,86 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "chave",
           "alvoTipo": "chave"
@@ -4176,7 +4475,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -4186,8 +4485,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -4200,7 +4498,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -4241,7 +4539,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -4316,7 +4614,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -4342,7 +4640,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -4353,7 +4651,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -12917,6 +13215,14 @@
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
         },
         {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
+        },
+        {
           "texto": "Achar a chave",
           "pedidoInicial": "O portão do parque está trancado. Vamos achar a chave!"
         },
@@ -13344,6 +13650,11 @@
           "texto": "Levar coelhinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x0z-22",
           "para": "x-22z-22",
@@ -13358,6 +13669,76 @@
           "de": "x-22z-22",
           "para": "x-22z0",
           "direcao": "sul"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -13385,7 +13766,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -13408,7 +13789,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -13449,7 +13830,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -13524,7 +13905,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -13550,7 +13931,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -13561,7 +13942,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -13611,6 +13992,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -14030,6 +14419,11 @@
           "texto": "Levar coelhinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x38z0",
           "para": "x22z0",
@@ -14057,6 +14451,86 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "chave",
           "alvoTipo": "chave"
@@ -14072,7 +14546,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -14082,8 +14556,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -14096,7 +14569,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -14137,7 +14610,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -14212,7 +14685,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -14238,7 +14711,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -14249,7 +14722,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -14299,6 +14772,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -14687,6 +15168,11 @@
           "texto": "Levar coelhinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x38z0",
           "para": "x22z0",
@@ -14714,6 +15200,86 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "chave",
           "alvoTipo": "chave"
@@ -14729,7 +15295,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -14739,8 +15305,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -14753,7 +15318,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -14794,7 +15359,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -14869,7 +15434,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -14895,7 +15460,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -14906,7 +15471,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"
@@ -14956,6 +15521,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -15407,6 +15980,11 @@
           "texto": "Levar cachorrinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x38z0",
           "para": "x22z0",
@@ -15434,6 +16012,86 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "chave",
           "alvoTipo": "chave"
@@ -15449,7 +16107,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -15459,8 +16117,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -15473,7 +16130,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -15514,7 +16171,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -15589,7 +16246,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -15615,7 +16272,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -15626,7 +16283,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "verde"
@@ -15676,6 +16333,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -16066,6 +16731,11 @@
           "texto": "Levar gatinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-oeste"
+        },
+        {
           "tipo": "partiu",
           "de": "x38z0",
           "para": "x22z0",
@@ -16093,6 +16763,86 @@
           "direcao": "oeste"
         },
         {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-38z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-oeste",
+          "x": -29,
+          "z": 0
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-oeste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-38z0",
+          "para": "x-22z0",
+          "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
           "tipo": "paradaNoAlvo",
           "alvo": "chave",
           "alvoTipo": "chave"
@@ -16108,7 +16858,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -16118,8 +16868,7 @@
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
-          "direcao": "leste",
-          "meiaVolta": true
+          "direcao": "leste"
         },
         {
           "tipo": "ponteBaixou"
@@ -16132,7 +16881,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -16173,7 +16922,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -16248,7 +16997,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -16274,7 +17023,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -16285,7 +17034,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -16334,6 +17083,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -16825,10 +17582,125 @@
           "texto": "Levar patinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-leste"
+        },
+        {
           "tipo": "partiu",
           "de": "x-38z0",
           "para": "x-22z0",
           "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-leste",
+          "x": 22,
+          "z": -5
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-leste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
           "meiaVolta": true
         },
         {
@@ -16857,7 +17729,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -16880,7 +17752,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -16921,7 +17793,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -16996,7 +17868,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -17022,7 +17894,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -17033,7 +17905,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "azul"
@@ -17084,6 +17956,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -17734,10 +18614,125 @@
           "texto": "Levar coelhinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-leste"
+        },
+        {
           "tipo": "partiu",
           "de": "x-38z0",
           "para": "x-22z0",
           "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-leste",
+          "x": 22,
+          "z": -5
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-leste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
           "meiaVolta": true
         },
         {
@@ -17766,7 +18761,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -17789,7 +18784,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -17830,7 +18825,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -17945,7 +18940,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -17971,7 +18966,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -17982,7 +18977,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -18033,6 +19028,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -18637,10 +19640,125 @@
           "texto": "Levar gatinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-leste"
+        },
+        {
           "tipo": "partiu",
           "de": "x-38z0",
           "para": "x-22z0",
           "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-leste",
+          "x": 22,
+          "z": -5
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-leste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
           "meiaVolta": true
         },
         {
@@ -18669,7 +19787,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -18692,7 +19810,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -18733,7 +19851,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -18848,7 +19966,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -18874,7 +19992,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -18885,7 +20003,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "amarelo"
@@ -18935,6 +20053,14 @@
         {
           "texto": "Buscar passageiro",
           "pedidoInicial": "Tem um bichinho esperando no ponto de ônibus!"
+        },
+        {
+          "texto": "Passar na poça",
+          "pedidoInicial": "Olha uma poça de lama na rua!"
+        },
+        {
+          "texto": "Ir ao lava-rápido",
+          "pedidoInicial": "Vamos ao lava-rápido deixar o carro limpinho!"
         },
         {
           "texto": "Achar a chave",
@@ -19600,10 +20726,125 @@
           "texto": "Levar cachorrinho"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "lama",
+          "lugarId": "poca-leste"
+        },
+        {
           "tipo": "partiu",
           "de": "x-38z0",
           "para": "x-22z0",
           "direcao": "leste",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x0z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x22z0",
+          "direcao": "leste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "carroSujou",
+          "pocaId": "poca-leste",
+          "x": 22,
+          "z": -5
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "poca-leste",
+          "texto": "Passar na poça",
+          "fala": "Ih! O carro ficou sujo de lama!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 6,
+          "texto": "Passar na poça"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z-22",
+          "para": "x22z0",
+          "direcao": "sul",
+          "meiaVolta": true
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x22z0",
+          "para": "x0z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x0z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x0z0",
+          "para": "x-22z0",
+          "direcao": "oeste"
+        },
+        {
+          "tipo": "chegouNoCruzamento",
+          "no": "x-22z0"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z0",
+          "para": "x-22z-22",
+          "direcao": "norte"
+        },
+        {
+          "tipo": "lavandoComecou",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "carroLavado",
+          "lavaId": "lava-rapido"
+        },
+        {
+          "tipo": "alvoCerto",
+          "alvo": "lava-rapido",
+          "texto": "Ir ao lava-rápido",
+          "fala": "Que carro limpinho e brilhante!"
+        },
+        {
+          "tipo": "missaoCumprida",
+          "indice": 7,
+          "texto": "Ir ao lava-rápido"
+        },
+        {
+          "tipo": "partiu",
+          "de": "x-22z-22",
+          "para": "x-22z0",
+          "direcao": "sul",
           "meiaVolta": true
         },
         {
@@ -19632,7 +20873,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 6,
+          "indice": 8,
           "texto": "Achar a chave"
         },
         {
@@ -19655,7 +20896,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 7,
+          "indice": 9,
           "texto": "Baixar a ponte"
         },
         {
@@ -19696,7 +20937,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 8,
+          "indice": 10,
           "texto": "Portão do parque"
         },
         {
@@ -19811,7 +21052,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 9,
+          "indice": 11,
           "texto": "Pulos do dino: 1-2-3-4-5"
         },
         {
@@ -19837,7 +21078,7 @@
         },
         {
           "tipo": "missaoCumprida",
-          "indice": 10,
+          "indice": 12,
           "texto": "Garagem"
         },
         {
@@ -19848,7 +21089,7 @@
       ],
       "resumoFinal": {
         "concluido": true,
-        "missoesFeitas": 11,
+        "missoesFeitas": 13,
         "noFinal": "garagem",
         "baloesNoCarro": [
           "vermelho"

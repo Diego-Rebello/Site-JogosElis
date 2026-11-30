@@ -1286,7 +1286,7 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         const tipos = p.missoes.map(m => m.tipo);
         expect(tipos.at(-1)).toBe('garagem');
         for (let i = 1; i < tipos.length; i += 1) expect(tipos[i]).not.toBe(tipos[i - 1]);
-        const daCidade = ['balao', 'loja', 'casa', 'levar', 'estrelas', 'passageiro', 'chave'];
+        const daCidade = ['balao', 'loja', 'casa', 'levar', 'estrelas', 'passageiro', 'lama', 'lavaRapido', 'chave'];
         const ultimaDaCidade = Math.max(...tipos.map((t, i) => (daCidade.includes(t) ? i : -1)));
         const ponte = tipos.indexOf('ponte');
         const portao = tipos.indexOf('portao');
@@ -1300,7 +1300,9 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         if (nivel === 'longo') {
           expect(portao).toBe(ponte + 1);
           expect(tipos[ultimaDaCidade]).toBe('chave');
-          expect(tipos.slice(0, 6)).toEqual(['balao', 'levar', 'loja', 'levar', 'estrelas', 'passageiro']);
+          expect(tipos.slice(0, 8)).toEqual([
+            'balao', 'levar', 'loja', 'levar', 'estrelas', 'passageiro', 'lama', 'lavaRapido',
+          ]);
           expect(p.portaoAberto).toBe(false);
         } else {
           expect(portao).toBe(-1);

@@ -678,6 +678,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const baloesEntregues = [...(estado.baloesEntregues || [])];
   const itens = [...(estado.itens || [])];
   let passageiro = estado.passageiro ? { ...estado.passageiro } : null;
+  let sujo = Boolean(estado.sujo);
+  let lavando = Boolean(estado.lavando);
   let missoes = estado.missoes;
   let acao = estado.acao ? { ...estado.acao } : null;
   let bandido = estado.bandido ? { ...estado.bandido } : null;
@@ -1079,7 +1081,16 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     // Na curva em U o caminho desenhado é bem mais longo que o trecho andado: vai devagar.
     const fazendoMeiaVolta = estaNaCurva(carro, mapa)
       && SETA_OPOSTA[SETA_POR_DIRECAO[carro.trecho.direcaoAnterior]] === setaAtual;
-    const vTeto = fazendoMeiaVolta ? vMax * FATOR_MEIA_VOLTA : vMax;
+    const estadoParaVel = { ...estado, carro, sujo, lavando };
+    const fatorMissao = tipoDaMissao(missaoAntesDoPasso?.tipo)?.fatorVelocidade?.(
+      missaoAntesDoPasso,
+      estadoParaVel,
+      mapa,
+    ) ?? 1;
+    const fatorLivre = (estado.nivel === 'livre' && (estado.veiculo || 'carro') === 'carro')
+      ? (tipoDaMissao('lavaRapido')?.fatorVelocidade?.(null, estadoParaVel, mapa) ?? 1)
+      : 1;
+    const vTeto = (fazendoMeiaVolta ? vMax * FATOR_MEIA_VOLTA : vMax) * Math.min(fatorMissao, fatorLivre);
 
     const proximoAlvo = localizarProximoAlvoNoTrecho(
       { ...estado, portao },
@@ -1167,6 +1178,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         baloesEntregues,
         itens,
         passageiro,
+        sujo,
+        lavando,
         acao,
         bandido,
         bandidoNoBanco,
@@ -1187,6 +1200,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         if ('passageiro' in res.estado) {
           passageiro = res.estado.passageiro ? { ...res.estado.passageiro } : null;
         }
+        if (typeof res.estado.sujo === 'boolean') sujo = res.estado.sujo;
+        if (typeof res.estado.lavando === 'boolean') lavando = res.estado.lavando;
         Object.assign(feitos, res.estado.feitos);
         Object.assign(portao, res.estado.portao);
         acao = res.estado.acao ?? acao;
@@ -1349,6 +1364,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         baloesEntregues,
         itens,
         passageiro,
+        sujo,
+        lavando,
         acao,
         bandido,
         bandidoNoBanco,
@@ -1378,6 +1395,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         if ('passageiro' in resAvancar.estado) {
           passageiro = resAvancar.estado.passageiro ? { ...resAvancar.estado.passageiro } : null;
         }
+        if (typeof resAvancar.estado.sujo === 'boolean') sujo = resAvancar.estado.sujo;
+        if (typeof resAvancar.estado.lavando === 'boolean') lavando = resAvancar.estado.lavando;
         if (resAvancar.estado.missoes) missoes = resAvancar.estado.missoes;
         if (resAvancar.estado.feitos) Object.assign(feitos, resAvancar.estado.feitos);
         if (typeof resAvancar.estado.sirene === 'number') sirene = resAvancar.estado.sirene;
@@ -1391,6 +1410,18 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         indiceMissao += 1;
         zerarAjuda();
         prepararProximaSePreciso();
+      }
+    }
+  } else if (estado.nivel === 'livre' && (estado.veiculo || 'carro') === 'carro') {
+    for (const tipoAmbiente of ['lama', 'lavaRapido']) {
+      const defAmbiente = tipoDaMissao(tipoAmbiente);
+      const resAmb = defAmbiente?.avancarLivre?.({ ...estado, carro, sujo, lavando }, dtSeguro, mapa);
+      if (resAmb) {
+        if (resAmb.estado) {
+          if (typeof resAmb.estado.sujo === 'boolean') sujo = resAmb.estado.sujo;
+          if (typeof resAmb.estado.lavando === 'boolean') lavando = resAmb.estado.lavando;
+        }
+        if (resAmb.eventos?.length) eventos.push(...resAmb.eventos);
       }
     }
   }
@@ -1435,6 +1466,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       baloesEntregues,
       itens,
       passageiro,
+      sujo,
+      lavando,
       blocos: espelharBlocos(brincadeira, blocosBase),
       brincadeira,
       acao,
@@ -1474,6 +1507,8 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
     baloesEntregues: [],
     itens: [],
     passageiro: null,
+    sujo: false,
+    lavando: false,
     ponte: { ...estado.ponte },
     portao: { ...estado.portao },
   };

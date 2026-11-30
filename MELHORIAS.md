@@ -1500,6 +1500,17 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
 
+### P18 — Fase C (Cidade Viva)
+
+**2026-11-30, branch `p18-cidade-viva` (Etapas C1 a C6).** O carrinho azul ganhou atividades variadas pela cidade mantendo ≤ 150 chamadas em `1366×768`:
+- **C1 (`mapa.js`, `sorteio.js`, `cena/pecas-cidade.js`, `cena/cidade.js`):** 4 lojas com toldo listado e placas OpenMoji (`bolo`, `pizzaria`, `padaria`, `frutas`), 2 pontos de ônibus sem telhado (`ponto-a`, `ponto-b`), pórtico de lava-rápido na rua `x = −22`, 2 poças de lama e 4 fileiras de estrelas em becos; estruturas estáticas reunidas por setor/quadra.
+- **C2 (`missoes/loja.js`, bagageiro):** busca em loja sorteada sem repetir a última, item voa da loja ao bagageiro no teto em 0,6 s (`ESCALA_ITEM_NO_CARRO = 1,25`) e falas exatas do Apêndice A.3.
+- **C3 (`missoes/levar.js`, entregas):** entregas estendidas com `origem: 'loja'` até a casa numerada sorteada sem repetir a última (máx. 2 itens no carro), preservando o balão do P17 e o bolo da polícia.
+- **C4 (`missoes/passageiro.js`, `cena/sincronizar.js`):** bichinho sentado no banco do ponto (escala 1,4, balão de pensamento do destino), abertura do teto solar em 0,3 s, viagem no `assentoPassageiro` (0,85) e aceno de 2 s na calçada da loja.
+- **C5 (`missoes/estrelas.js`, `shared/sons.js`):** fileiras de 3/4/5 estrelas por nível em `InstancedMesh` (corpo, halo e sombra em 3 chamadas), inclinação 0,86 rad com oscilação ±0,5 rad em Y, coleta de passagem a ≤ 1,2 m da frente com contagem feminina e tom crescente de `pop`, aviso sem erro ao sair antes (`Ainda tem estrelas!`).
+- **C6 (`missoes/lama.js`, `missoes/lavaRapido.js`, verificação):** passagem pelas 2 poças com respingos `InstancedMesh` de 0,4 s e `sujo: true` (sem penalizar velocidade), lava-rápido a 0,4× nos 4 m do pórtico com escovas rápidas, bolhas subindo, sons `splash`/`escovas` e brilho de 2 s em `emissiveIntensity` (também no Passeio livre); roteiro da **Validação com o Rael nº 4** pronto no plano P18 e suíte completa com 56 arquivos / 741 testes, `typecheck` e `build` passando.
+- **Falta o Diego:** aprovar visualmente os portões de captura C1/C2/C4/C5/C6 em `/tmp/p18-capturas/etapa-c*-*.png` e aplicar a **Validação com o Rael nº 4** antes da Fase D.
+
 ### P18 — Fase B (veículos de trabalho)
 
 **2026-11-29, branch `p18-cidade-viva` (Etapas B1 a B6).** Os 4 veículos de trabalho foram integrados ao convite e aos plantões completos com escolha salva em `localStorage`:

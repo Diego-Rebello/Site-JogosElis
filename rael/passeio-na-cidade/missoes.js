@@ -14,6 +14,8 @@ import './missoes/combustivel.js';
 import './missoes/estrelas.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
+import './missoes/lama.js';
+import './missoes/lavaRapido.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
 import './missoes/loja.js';
 import './missoes/obra.js';
@@ -117,6 +119,8 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
       entrega,
       { tipo: 'estrelas' },
       { tipo: 'passageiro' },
+      { tipo: 'lama' },
+      { tipo: 'lavaRapido' },
       { tipo: 'chave' },
     ];
   }

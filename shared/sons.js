@@ -196,6 +196,64 @@ const RECEITAS = {
     glissando(ctx, { de: 190, para: 110, duracao: 0.45, tipo: 'triangle', volume: 0.14, inicio: 0 });
     glissando(ctx, { de: 150, para: 95, duracao: 0.35, tipo: 'sine', volume: 0.12, inicio: 0.28 });
   },
+
+  // Poça de lama: respingo úmido curto com queda grave (0,32 s).
+  splash: ctx => {
+    const duracao = 0.28;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(900, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(1.8, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+    glissando(ctx, { de: 260, para: 110, duracao: 0.18, tipo: 'sine', volume: 0.12, inicio: 0 });
+  },
+
+  // Escovas e espuma do lava-rápido: chiado macio em ondas (0,8 s).
+  escovas: ctx => {
+    const duracao = 0.8;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(1400, ctx.currentTime);
+    filtro.Q.setValueAtTime(2.0, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.08, t0 + 0.08);
+    ganho.gain.exponentialRampToValueAtTime(0.03, t0 + 0.32);
+    ganho.gain.exponentialRampToValueAtTime(0.09, t0 + 0.52);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

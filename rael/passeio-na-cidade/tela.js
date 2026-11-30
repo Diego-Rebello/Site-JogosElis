@@ -170,7 +170,9 @@ let ultimoLembreteBloqueio = -Infinity;
 /** Nível mínimo que tem a missão pedida em `?missao=` (só DEV). */
 function nivelComAMissao(nivel) {
   if ((missaoDev === 'ponte' || missaoDev === 'estrelas') && nivel === 'curto') return 'medio';
-  if (['levar', 'balaoParaCasa', 'passageiro', 'chave', 'portao'].includes(missaoDev)) return 'longo';
+  if (['levar', 'balaoParaCasa', 'passageiro', 'lama', 'lavaRapido', 'chave', 'portao'].includes(missaoDev)) {
+    return 'longo';
+  }
   return nivel;
 }
 
@@ -408,6 +410,66 @@ function criarEstadoParaInicio(nivel) {
             direcaoAnterior: dir,
           },
         },
+      };
+    }
+  }
+  if (parado && missao?.tipo === 'lama' && missao.lugar?.aresta) {
+    const [deId, paraId] = missao.lugar.aresta;
+    const a = mapaAtual.nos[deId];
+    const b = mapaAtual.nos[paraId];
+    if (a && b) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const comp = Math.hypot(dx, dz) || 1;
+      const dir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
+      const distEixo = ((missao.lugar.x - a.x) * dx + (missao.lugar.z - a.z) * dz) / comp;
+      estado = {
+        ...estado,
+        carro: {
+          ...estado.carro,
+          no: null,
+          direcao: dir,
+          paradoNoAlvo: null,
+          trecho: {
+            de: deId,
+            para: paraId,
+            comprimento: comp,
+            distancia: Math.min(comp - 1.5, distEixo + 2.4),
+            direcaoAnterior: dir,
+          },
+        },
+        sujo: true,
+      };
+    }
+  }
+  if (parado && missao?.tipo === 'lavaRapido' && mapaAtual.lavaRapido) {
+    const lava = mapaAtual.lavaRapido;
+    const [deId, paraId] = lava.aresta || ['x-22z-22', 'x-22z0'];
+    const a = mapaAtual.nos[deId];
+    const b = mapaAtual.nos[paraId];
+    if (a && b) {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const comp = Math.hypot(dx, dz) || 1;
+      const dir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
+      const distEixo = ((lava.x - a.x) * dx + (lava.z - a.z) * dz) / comp;
+      estado = {
+        ...estado,
+        carro: {
+          ...estado.carro,
+          no: null,
+          direcao: dir,
+          paradoNoAlvo: null,
+          trecho: {
+            de: deId,
+            para: paraId,
+            comprimento: comp,
+            distancia: distEixo,
+            direcaoAnterior: dir,
+          },
+        },
+        sujo: true,
+        lavando: true,
       };
     }
   }
@@ -1136,6 +1198,23 @@ const REACOES = Object.freeze({
   },
   estrelasSaiuAntes: (_evento, ctx) => {
     ctx.falas.push('Ainda tem estrelas!');
+  },
+  carroSujou: (evento, ctx) => {
+    tocar('splash');
+    sincronizador?.dispararRespingoLama(evento.x, evento.z);
+    if (estadoJogo.nivel === 'livre') {
+      ctx.falas.push('Ih! O carro ficou sujo de lama!');
+    }
+  },
+  lavandoComecou: () => {
+    tocar('escovas');
+  },
+  carroLavado: (_evento, ctx) => {
+    tocar('acerto');
+    sincronizador?.dispararBrilhoCarro();
+    if (estadoJogo.nivel === 'livre') {
+      ctx.falas.push('Que carro limpinho e brilhante!');
+    }
   },
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.

@@ -408,9 +408,26 @@ export function criarVeiculo(tipo = 'carro') {
   if (tipo === 'betoneira') return criarBetoneira();
   if (tipo === 'tanque') return criarCaminhaoTanque();
   const carro = criarCarrinho(COR.carro);
+  const materiaisBrilho = [];
+  const clonesMat = new Map();
+  carro.userData.corpo.traverse(obj => {
+    if (!obj.isMesh || !obj.material) return;
+    const orig = obj.material;
+    if (orig.isMaterial && orig.color?.getHex?.() === COR.carro && 'emissiveIntensity' in orig) {
+      let copia = clonesMat.get(orig);
+      if (!copia) {
+        copia = orig.clone();
+        copia.userData = { ...(orig.userData || {}), proprio: true };
+        clonesMat.set(orig, copia);
+        materiaisBrilho.push(copia);
+      }
+      obj.material = copia;
+    }
+  });
   const acessorios = criarAcessoriosDoCarro();
   carro.userData.corpo.add(acessorios);
   carro.userData.acessorios = acessorios;
+  carro.userData.materiaisBrilho = materiaisBrilho;
   carro.userData.tipo = 'carro';
   carro.userData.luzes = [];
   carro.userData.raioRoda = 0.3;

@@ -1326,8 +1326,10 @@ passagem), `tela.js`, testes.
 comparado a `capturas/carro.png`.
 
 **Aceite:**
-- [ ] Carro sujo se reconhece de cima (faixa marrom e respingos).
-- [ ] Portão de captura com o ok do Diego.
+- [x] Carro sujo se reconhece de cima (faixa marrom e respingos). (`/tmp/p18-capturas/etapa-c6-lava.png`: 134 chamadas, 108.520 triângulos; `/tmp/p18-capturas/etapa-c6-poca.png`: 123 chamadas, 103.795 triângulos; `tests/passeio-na-cidade-lama.test.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão C6 (2026-11-30, Antigravity).** Adicionados `splash` e `escovas` em `shared/sons.js`. Criadas `missoes/lama.js` (passagem nas 2 poças sem reduzir velocidade nem parar, marcando `sujo: true`, plus `avancarLivre`) e `missoes/lavaRapido.js` (redução de velocidade a 0,4× nos 4 m do pórtico, saída guiada sem meia-volta dentro do pórtico, limpeza `sujo: false` ao sair e `aoPularPara`). Atualizados `jogo.js` (contrato `fatorVelocidade` e ambiente no Passeio livre sem `if (missao.tipo === ...)`), `missoes.js` (`lama` + `lavaRapido` no longo antes da chave), `cena/veiculos.js` (materiais próprios clonados no carro para brilho pós-lavagem), `cena/sincronizar.js` (lama visível no capô/laterais, respingos `InstancedMesh` de 0,4 s, escovas rápidas + bolhas subindo apenas quando `estado.lavando` e brilho de 2 s em `emissiveIntensity`), `tela.js` (`REACOES.carroSujou/lavandoComecou/carroLavado`, DEV `?parado&missao=lavaRapido` e `?parado&missao=lama&lugar=poca-leste`), `tests/passeio-na-cidade-lama.test.js`, `tests/passeio-na-cidade.test.js`, `MELHORIAS.md` e Teste de Ouro. Medições `?medir` em `1366×768` na Fase C: `c1-largada` 149 / `c1-pizzaria` 123 / `c2-padaria` 109 / `c2-largada` 148 / `c4-bichos` 137 / `c4-coelho` 137 / `c5-estrelas` 98 / `c6-lava` 134 / `c6-poca` 123 (todas ≤ 150 chamadas e ≤ 150 mil triângulos). Tudo passa (`npm test` 56 arquivos / 741 testes, `typecheck`, `build`). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa C6 e prepare o roteiro da validação nº 4.”
 
@@ -1336,6 +1338,39 @@ comparado a `capturas/carro.png`.
 Observar: se ele reconhece as lojas pela placa; se entende que o item vai no bagageiro; se conta
 as estrelas junto com a voz; se acha graça na lama ou fica chateado com o carro sujo; se o
 passeio longo ficou comprido demais (cronometrar). **Ajustar o plano antes da Fase D.**
+
+**Roteiro (folha para o Diego, preparado na Etapa C6):**
+
+1. **Antes:** deploy de preview da branch `p18-cidade-viva` (nunca `main`), no computador do
+   Rael, com o som ligado. Deixar o convite aberto no carrinho azul.
+2. **Primeiros 5 minutos:** jogar com ele um passeio **curto** (balão → loja → entrega → pulos → garagem) sem dar dicas antes da fala.
+3. **Depois:** fazer um passeio **médio** (inclui estrelas na rua) e um passeio **longo** (inclui passageiro, lama e lava-rápido), cronometrando a duração do longo.
+
+| O que observar | Anotação |
+|---|---|
+| Reconhece as 4 lojas pela placa (bolo, pizza, pão, maçã) sem a trilha verde? | |
+| Percebe o item no bagageiro do carro após parar na loja e na entrega? | |
+| Entende que o bichinho do ponto quer ir para a loja do balão de pensamento? | |
+| Fica curioso para testar os 4 bichinhos (cachorrinho, gatinho, coelhinho, patinho)? | |
+| Conta as estrelas em voz alta junto com a narração (“Uma!”, “Duas!”…)? | |
+| Se sair do beco antes de pegar todas, entende o aviso “Ainda tem estrelas!” e volta? | |
+| Acha graça da poça de lama ou fica chateado com o carro sujo? | |
+| Entende a desaceleração e a lavagem no pórtico do lava-rápido (escovas, bolhas, brilho)? | |
+| Passeio longo: quanto tempo durou no relógio? Ficou cansativo no final? | |
+
+| Passeio | Duração | Ajuda ligou? | Quantos erros? | Observação |
+|---|---|---|---|---|
+| Curto | | | | |
+| Médio | | | | |
+| Longo | | | | |
+
+**Perguntas para o Rael:** “Qual loja foi sua preferida?” · “Qual bichinho você gostou mais de levar?” ·
+“As estrelas foram fáceis ou difíceis de pegar?” · “O lava-rápido deixou o carro bonito?” ·
+“O passeio longo cansou?”
+
+**O que ele pediu de novo:**
+
+-
 
 ### Fase D — Parque do Dino → validação nº 5 com o Rael
 

@@ -25,7 +25,7 @@ import {
 } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 import {
-  ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
+  COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
 import {
@@ -215,6 +215,10 @@ export function criarSincronizador({
   let estrelasInstVisual = null;
   const estrelaTmp = new THREE.Object3D();
   const estrelasSaindo = []; // { grupo, tempo, duracao, x, z }
+  let respingosLama = null; // { malha, tempo, duracao, origemX, origemZ, particulas }
+  let brilhoCarroTempo = -1;
+  const lamaTmp = new THREE.Object3D();
+  const bolhaTmp = new THREE.Object3D();
 
   // --- Peças dinâmicas das missões da Fase B -----------------------------------------
   const grupoMissoes = new THREE.Group();
@@ -373,6 +377,94 @@ export function criarSincronizador({
       const s = estrelasSaindo.pop();
       grupoMissoes.remove(s.grupo);
       descartarObjeto3D(s.grupo);
+    }
+  }
+
+  function limparLamaELavaVisual() {
+    if (respingosLama) {
+      grupoMissoes.remove(respingosLama.malha);
+      descartarObjeto3D(respingosLama.malha);
+      respingosLama = null;
+    }
+    brilhoCarroTempo = -1;
+    for (const mat of cidade.dinamicos.carro?.userData?.materiaisBrilho || []) {
+      mat.emissive?.setHex(0x000000);
+      mat.emissiveIntensity = 0;
+    }
+  }
+
+  function atualizarLamaELava(estado, dt, t, imediato) {
+    const carro = cidade.dinamicos.carro;
+    const lamaNoCarro = carro?.userData?.acessorios?.userData?.lama;
+    if (lamaNoCarro) {
+      lamaNoCarro.visible = Boolean(estado.sujo);
+    }
+
+    if (respingosLama) {
+      respingosLama.tempo += dt;
+      const k = Math.min(1, respingosLama.tempo / respingosLama.duracao);
+      const { malha, particulas, origemX, origemZ } = respingosLama;
+      for (let i = 0; i < particulas.length; i += 1) {
+        const p = particulas[i];
+        const ts = respingosLama.tempo;
+        const y = Math.max(0.06, 0.28 + p.vy * ts - 4.9 * ts * ts);
+        lamaTmp.position.set(origemX + p.vx * ts, y, origemZ + p.vz * ts);
+        lamaTmp.scale.setScalar(Math.max(0.05, 1 - k * 0.7));
+        lamaTmp.updateMatrix();
+        malha.setMatrixAt(i, lamaTmp.matrix);
+      }
+      malha.instanceMatrix.needsUpdate = true;
+      if (k >= 1 || imediato) {
+        grupoMissoes.remove(malha);
+        descartarObjeto3D(malha);
+        respingosLama = null;
+      }
+    }
+
+    const lava = cidade.dinamicos.lavaRapido;
+    if (lava) {
+      const lavando = Boolean(estado.lavando);
+      const velEscova = lavando ? 8 : 1.2;
+      if (!reduzirMovimento && (!imediato || tempoFixo !== null)) {
+        lava.escovas.forEach((escova, i) => {
+          escova.rotation.y = t * velEscova * (i % 2 === 0 ? 1 : -1);
+        });
+      }
+      if (lava.bolhas) {
+        lava.bolhas.visible = lavando;
+        if (lavando) {
+          const qtd = lava.quantidadeBolhas || 26;
+          for (let i = 0; i < qtd; i += 1) {
+            const a = i * 2.39996 + (reduzirMovimento ? 0 : t * 0.6);
+            const r = 1.0 + (i % 5) * 0.48;
+            const s = 0.6 + ((i * 37) % 10) / 10;
+            const y = 0.5 + (((i * 0.53) + (reduzirMovimento ? 0 : t * 1.6)) % 2.8);
+            bolhaTmp.position.set(Math.cos(a) * r * 0.9, y, Math.sin(a) * 0.9);
+            bolhaTmp.scale.setScalar(s);
+            bolhaTmp.updateMatrix();
+            lava.bolhas.setMatrixAt(i, bolhaTmp.matrix);
+          }
+          lava.bolhas.instanceMatrix.needsUpdate = true;
+        }
+      }
+    }
+
+    if (brilhoCarroTempo >= 0) {
+      brilhoCarroTempo += dt;
+      const mats = carro?.userData?.materiaisBrilho || [];
+      if (brilhoCarroTempo >= 2.0 || imediato) {
+        brilhoCarroTempo = -1;
+        for (const mat of mats) {
+          mat.emissive?.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+        }
+      } else {
+        const brilho = Math.sin((brilhoCarroTempo / 2.0) * Math.PI) * 0.55;
+        for (const mat of mats) {
+          mat.emissive?.setHex(0x8be4ff);
+          mat.emissiveIntensity = brilho;
+        }
+      }
     }
   }
 
@@ -1620,6 +1712,9 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'estrelas') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 2.6 + puloSeta;
+    } else if (alvo.tipo === 'lama' || alvo.tipo === 'lavaRapido') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = (alvo.tipo === 'lavaRapido' ? 4.4 : 2.1) + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -2120,6 +2215,38 @@ export function criarSincronizador({
     });
   }
 
+  function dispararRespingoLama(x, z) {
+    if (x === undefined || z === undefined) return;
+    if (respingosLama) {
+      grupoMissoes.remove(respingosLama.malha);
+      descartarObjeto3D(respingosLama.malha);
+      respingosLama = null;
+    }
+    const qtd = 14;
+    const mat = new THREE.MeshStandardMaterial({ color: COR_NOVA.lama, roughness: 0.35 });
+    mat.userData.proprio = true;
+    const malha = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), mat, qtd);
+    malha.frustumCulled = false;
+    grupoMissoes.add(malha);
+    const particulas = Array.from({ length: qtd }, (_, i) => {
+      const ang = (i / qtd) * Math.PI * 2;
+      const spd = 2.2 + (i % 3) * 0.8;
+      return { vx: Math.cos(ang) * spd, vy: 2.8 + (i % 4) * 0.45, vz: Math.sin(ang) * spd };
+    });
+    respingosLama = {
+      malha,
+      tempo: 0,
+      duracao: reduzirMovimento ? 0.2 : 0.4,
+      origemX: x,
+      origemZ: z,
+      particulas,
+    };
+  }
+
+  function dispararBrilhoCarro() {
+    brilhoCarroTempo = 0;
+  }
+
   function dispararPassageiroDesceu(bicho, lojaId) {
     if (lojaId) animacoesLoja.set(lojaId, { tempo: 0 });
     const lojaInfo = lojaId ? cidade.dinamicos.lojas?.get(lojaId) : null;
@@ -2186,6 +2313,7 @@ export function criarSincronizador({
     if (cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo) {
       limparBagageiroVisual();
       limparPassageiroCarroVisual();
+      brilhoCarroTempo = -1;
       trocarVeiculo(cidade, tipoVeiculo);
     }
 
@@ -2286,6 +2414,7 @@ export function criarSincronizador({
     atualizarBagageiro(estado, dt, imediato);
     atualizarPassageiro(estado, dt, tBrinquedos, imediato);
     atualizarEstrelas(estado, dt, tBrinquedos, imediato);
+    atualizarLamaELava(estado, dt, tBrinquedos, imediato);
     atualizarCasas(dt);
     atualizarLojas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
@@ -2330,6 +2459,7 @@ export function criarSincronizador({
     limparPassageiroCarroVisual();
     limparPassageirosSaindoVisual();
     limparEstrelasVisual();
+    limparLamaELavaVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
@@ -2386,6 +2516,8 @@ export function criarSincronizador({
     dispararPassageiroEntrou,
     dispararPassageiroDesceu,
     dispararEstrelaPega,
+    dispararRespingoLama,
+    dispararBrilhoCarro,
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,
