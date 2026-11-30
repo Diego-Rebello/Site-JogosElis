@@ -46,6 +46,8 @@ export const CASAS_CURTO = Object.freeze([1, 2, 3]);
 export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
 /** Quantos blocos o dino pula em cada passeio (seção 2.5): 1-2-3 no curto, 1 a 5 nos outros. */
 export const BLOCOS_POR_NIVEL = Object.freeze({ curto: 3, medio: 5, longo: 5 });
+/** Famílias que entram em todo passeio do nível (revisão da Fase E: balão sempre no curto). */
+export const FAMILIAS_OBRIGATORIAS = Object.freeze({ curto: Object.freeze(['balao']) });
 /** Orçamento alvo de duração por nível em segundos (seção 1.6, Etapa E1). */
 export const ORCAMENTO_POR_NIVEL = Object.freeze({ curto: 150, medio: 240, longo: 330 });
 
@@ -301,12 +303,19 @@ function tentarMontarPasseio(nivel, sortear, contexto = {}) {
   }
 
   // Escolhe subconjunto de cartas dentro do orçamento ±20 %, dando mais peso a quem fica perto do alvo.
+  // No curto, a carta do balão vai sempre (decisão do Diego na revisão da Fase E, 2026-11-30).
   const n = cartasValidas.length;
+  const obrigatorias = FAMILIAS_OBRIGATORIAS[nivel] || [];
+  let maskObrigatoria = 0;
+  cartasValidas.forEach((carta, i) => {
+    if (obrigatorias.includes(carta.familia)) maskObrigatoria |= (1 << i);
+  });
   const dentroOrcamento = [];
-  let escolhaReserva = [];
+  let escolhaReserva = cartasValidas.filter((_, i) => maskObrigatoria & (1 << i));
   let reservaTotal = -Infinity;
 
   for (let mask = 1; mask < (1 << n); mask += 1) {
+    if ((mask & maskObrigatoria) !== maskObrigatoria) continue;
     const escolhidas = [];
     let somaCidade = 0;
     for (let i = 0; i < n; i += 1) {

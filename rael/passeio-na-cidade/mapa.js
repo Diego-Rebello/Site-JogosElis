@@ -1329,19 +1329,19 @@ export function pontosDeRua(mapa = MAPA, { eixo = false, faixaVisivel = false, p
     }
   }
 
-  if (passo === 2 && mapa && typeof mapa === 'object') {
-    const congelado = Object.freeze(pontos);
-    CALCADAS_POR_MAPA.set(mapa, congelado);
-    return congelado;
-  }
   return pontos;
 }
 
+// Só guarda o resultado de `pontosDeCalcada`. (Revisão da Fase E: `pontosDeRua` gravava aqui os
+// pontos do asfalto e, depois de um plantão de betoneira ou de caminhão-tanque, os balões do
+// passeio seguinte iam para o meio da rua.)
 const CALCADAS_POR_MAPA = new WeakMap();
 
 /**
  * Pontos candidatos nas calçadas da cidade (de `passo` em `passo` metros ao longo das arestas),
  * para sortear lugares dos balões (Etapa E1): ≥ 6 m dos nós e ≥ 2,5 m de árvores, postes e peças.
+ * Revisão da Fase E: também fora da frente das lojas e dos lotes de obra (fachada + 1,5 m de cada
+ * lado) e com a parada a ≥ 8 m das poças e de cada estrela (trecho livre, seção 1.2, filtro 4).
  */
 export function pontosDeCalcada(mapa = MAPA, { passo = 2 } = {}) {
   if (passo === 2 && mapa && typeof mapa === 'object') {
@@ -1366,11 +1366,24 @@ export function pontosDeCalcada(mapa = MAPA, { passo = 2 } = {}) {
   const lava = mapa.lavaRapido || null;
   const vistos = new Set();
 
+  const fachadas = [...(mapa.lojas || []), ...(mapa.lotesDeObra || [])];
+  const pontosAtivos = [
+    ...(mapa.pocas || []).map(p => p.parada || p),
+    ...(mapa.estrelas || []).flatMap(e => e.pontos || []),
+  ];
+
   const longeDosNos = (px, pz) => nos.every(no => Math.hypot(px - no.x, pz - no.z) >= 6 - 1e-6);
   const livreDeObstaculos = (px, pz) => {
     if (lava && Math.hypot(px - lava.x, pz - lava.z) < 4 - 1e-6) return false;
     return obstaculos.every(obs => Math.hypot(px - obs.x, pz - obs.z) >= 2.5 - 1e-6);
   };
+  const naFrenteDeFachada = (px, pz) => fachadas.some(f => {
+    const deLado = Math.abs(Math.abs((f.rotacaoY || 0) % Math.PI) - Math.PI / 2) < 0.1;
+    const [ao, fora, aoF, foraF] = deLado ? [pz, px, f.z, f.x] : [px, pz, f.x, f.z];
+    return Math.max(Math.abs(ao - aoF) - (f.largura || 0) / 2, 0) < 1.5 - 1e-6
+      && Math.abs(fora - foraF) < 3 - 1e-6;
+  });
+  const trechoLivre = (ex, ez) => pontosAtivos.every(a => Math.hypot(ex - a.x, ez - a.z) >= 8 - 1e-6);
 
   for (const aresta of mapa.arestas || []) {
     if (aresta.ponte || aresta.portao) continue;
@@ -1405,6 +1418,7 @@ export function pontosDeCalcada(mapa = MAPA, { passo = 2 } = {}) {
 
       for (const [bx, bz] of lados) {
         if (!longeDosNos(bx, bz) || !livreDeObstaculos(bx, bz)) continue;
+        if (naFrenteDeFachada(bx, bz) || !trechoLivre(ex, ez)) continue;
         const id = `calcada-x${bx}z${bz}`;
         if (vistos.has(id)) continue;
         vistos.add(id);

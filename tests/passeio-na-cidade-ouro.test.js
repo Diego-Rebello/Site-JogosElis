@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAPA, obterNo, pontosDeCalcada } from '../rael/passeio-na-cidade/mapa.js';
+import { MAPA, pontosDeCalcada, pontosDeRua } from '../rael/passeio-na-cidade/mapa.js';
 import {
   alavancaAtiva,
   avancarPasseio,
@@ -15,7 +15,7 @@ import {
   montarPasseio,
   tipoDaMissao,
 } from '../rael/passeio-na-cidade/missoes.js';
-import { distanciaPelaRota, geradorComSemente, sortearLugar } from '../rael/passeio-na-cidade/sorteio.js';
+import { geradorComSemente, sortearLugar } from '../rael/passeio-na-cidade/sorteio.js';
 
 const NIVEIS = ['curto', 'medio', 'longo'];
 
@@ -73,6 +73,38 @@ describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.
     }
   });
 
+  it('pontosDeRua não troca os candidatos de balão (revisão da Fase E: plantão antes do passeio)', () => {
+    // Plantão de betoneira (buraco) e de caminhão-tanque (combustível) chamam pontosDeRua antes.
+    pontosDeRua(MAPA, { eixo: true });
+    pontosDeRua(MAPA, { faixaVisivel: true });
+    const candidatos = pontosDeCalcada(MAPA);
+    expect(candidatos.length).toBeGreaterThan(20);
+    for (const c of candidatos) expect(c.id.startsWith('calcada-'), c.id).toBe(true);
+
+    for (let semente = 1; semente <= 30; semente += 1) {
+      const plano = montarPasseio('curto', geradorComSemente(semente * 7919 + 13));
+      for (const b of Object.values(plano.baloesLugares || {})) {
+        expect(String(b.lugarId).startsWith('calcada-'), b.lugarId).toBe(true);
+      }
+    }
+  });
+
+  it('candidatos de balão ficam fora da frente das lojas e dos lotes de obra e a ≥ 8 m de poças e estrelas (revisão da Fase E; seção 1.2, filtro 4)', () => {
+    const fachadas = [...MAPA.lojas, ...MAPA.lotesDeObra];
+    const pontosAtivos = [...MAPA.pocas.map(p => p.parada), ...MAPA.estrelas.flatMap(e => e.pontos)];
+    for (const c of pontosDeCalcada(MAPA)) {
+      for (const f of fachadas) {
+        // Todas as lojas e lotes olham para uma rua leste-oeste (rotacaoY 0 ou π).
+        const aoLado = Math.max(Math.abs(c.x - f.x) - f.largura / 2, 0);
+        const naFrente = aoLado < 1.5 && Math.abs(c.z - f.z) < 3;
+        expect(naFrente, `${c.id} na frente de ${f.id}`).toBe(false);
+      }
+      for (const a of pontosAtivos) {
+        expect(Math.hypot(c.parada.x - a.x, c.parada.z - a.z), c.id).toBeGreaterThanOrEqual(8 - 1e-6);
+      }
+    }
+  });
+
   it('300 passeios (100 por nível) ficam dentro do orçamento ±20 %, cumprem regras da seção 1.6 e terminam com o robô', () => {
     const familiasCidade = new Set(['balao', 'casa', 'entrega', 'loja', 'passageiro', 'estrelas', 'lama', 'lavaRapido']);
 
@@ -90,6 +122,8 @@ describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.
         expect(duracao, `${nivel} s=${semente} durou ${duracao}`).toBeLessThanOrEqual(max);
 
         const tipos = plano.missoes.map(m => m.tipo);
+        // Balão sempre no curto (decisão do Diego na revisão da Fase E, 2026-11-30).
+        if (nivel === 'curto') expect(tipos, `${nivel} s=${semente}`).toContain('balao');
         expect(tipos.at(-1)).toBe('garagem');
         expect(tipos.at(-2)).toBe('pulos');
 
@@ -124,7 +158,8 @@ describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.
           expect(tipos.slice(-5)).toEqual(['chave', 'ponte', 'portao', 'pulos', 'garagem']);
         }
 
-        // Balões sorteados distantes entre si (≥ 8 m pela rua) e dos nós (≥ 6 m).
+        // Balões sorteados distantes entre si e dos nós (≥ 6 m). A distância em linha reta
+        // nunca passa da distância pela rua, então ≥ 8 m em linha reta garante ≥ 8 m pela rua.
         const baloes = Object.values(plano.baloesLugares || {});
         expect(new Set(plano.baloesVisiveis).size).toBe(plano.baloesVisiveis.length);
         for (let i = 0; i < baloes.length; i += 1) {
@@ -132,8 +167,6 @@ describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.
             expect(Math.hypot(baloes[i].parada.x - no.x, baloes[i].parada.z - no.z)).toBeGreaterThanOrEqual(6 - 1e-6);
           }
           for (let j = i + 1; j < baloes.length; j += 1) {
-            expect(distanciaPelaRota({ no: obterNo(baloes[i].aresta[0], MAPA).id }, baloes[j], { mapa: MAPA }))
-              .toBeGreaterThanOrEqual(0);
             expect(Math.hypot(baloes[i].parada.x - baloes[j].parada.x, baloes[i].parada.z - baloes[j].parada.z))
               .toBeGreaterThanOrEqual(8 - 1e-6);
           }
@@ -158,6 +191,17 @@ describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.
       const primeiro = montarPasseio(nivel, geradorComSemente(101));
       const segundo = montarPasseio(nivel, geradorComSemente(101), { ultimoPasseio: primeiro.assinatura });
       expect(segundo.assinatura).not.toBe(primeiro.assinatura);
+    }
+  });
+
+  it('dois passeios seguidos no jogo não se repetem: a assinatura vai no histórico gravado (seção 1.6)', () => {
+    for (const nivel of NIVEIS) {
+      const primeiro = criarPasseio({ nivel, sortear: geradorComSemente(101) });
+      expect(typeof primeiro.historico.ultimoPasseio).toBe('string');
+      // tela.js grava estado.historico no localStorage e o lê no passeio seguinte.
+      const historicoGravado = JSON.parse(JSON.stringify(primeiro.historico));
+      const segundo = criarPasseio({ nivel, sortear: geradorComSemente(101), historico: historicoGravado });
+      expect(segundo.historico.ultimoPasseio).not.toBe(primeiro.historico.ultimoPasseio);
     }
   });
 

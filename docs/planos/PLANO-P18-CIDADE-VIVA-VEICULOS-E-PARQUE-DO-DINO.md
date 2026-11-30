@@ -1704,6 +1704,44 @@ procurado por ele no convite. **Ajustar o plano antes da Fase E.**
 
 > **Prompt:** “Execute a Etapa E3. Ao fim, liste o que falta conferir no computador do Rael.”
 
+> **Revisão da Fase E (2026-11-30, Claude, a pedido do Diego).** Os três comandos passavam
+> (788 testes). Conferido sem mudança: as 14 conquistas da E2 têm contador incrementado nas
+> missões (`incendio.js`, `bandido.js`, `obra.js`, `combustivel.js`, `loja.js`, `levar.js`,
+> `passageiro.js`, `estrelas.js`, `lavaRapido.js` e as brincadeiras no `jogo.js`); os nomes das
+> lojas batem com `lugares.js`; as 14 figuras existem; marcas do P17 continuam valendo. A mudança
+> de `juntarPorMaterial` na E3 trabalha sobre cópias das geometrias. As capturas
+> `etapa-e3-passeio`, `-bombeiros` e `-parque` (1366) não mostram nada quebrado. Corrigido:
+> 1. **Depois de um plantão, os balões iam para o meio da rua.** O bloco de cache de
+>    `pontosDeCalcada` estava colado também no fim de `pontosDeRua`: o plantão de betoneira
+>    (buraco) ou de caminhão-tanque gravava os pontos do asfalto no cache das calçadas, e como
+>    voltar ao convite não recarrega a página, 284 de 284 balões sorteados depois caíam em
+>    pontos `rua-…`. O bloco saiu de `pontosDeRua`; teste novo chama `pontosDeRua` antes.
+> 2. **Balões na frente das lojas e dos lotes de obra e em cima de poças e estrelas.** Os
+>    candidatos só desviavam de árvores, postes, pontos de ônibus e lava-rápido. Agora ficam fora
+>    da fachada das lojas e dos lotes de obra (mais 1,5 m de cada lado) e com a parada a ≥ 8 m
+>    das poças e de cada estrela (filtro 4 da seção 1.2). Sobram 25 dos 46 pontos.
+> 3. **Balão sempre no passeio curto** (decisão do Diego): o orçamento deixava 55 % dos curtos
+>    sem balão (ex.: lama → lava-rápido → casa). `FAMILIAS_OBRIGATORIAS.curto = ['balao']` em
+>    `missoes.js`; médio e longo continuam só pelo orçamento.
+> 4. **Testes:** saiu `distanciaPelaRota(...) >= 0` (sempre verdadeiro); o “dois passeios
+>    seguidos” ganhou a versão que passa pelo histórico gravado (`criarPasseio` duas vezes, como o
+>    `tela.js` faz pelo `localStorage`). 791 testes, `typecheck` e `build` verdes.
+>
+> **Ficou como está (para o Diego saber):**
+> - **`duracaoEstimada` não foi medida de verdade:** o robô faz cada missão em 4 a 12 s e os
+>   números (25 a 65 s) são folga escolhida a olho. Cronometrar na validação com o Rael e ajustar.
+> - **Lugares de loja, passageiro, estrelas e lama sorteados em `montarPasseio` são descartados:**
+>   a missão sorteia de novo ao começar. Serve só para saber se a carta é possível.
+> - **Desempenho sem margem:** pior caso `bandido (policia)` com 149 988 de 150 000 triângulos,
+>   medido com o carro parado. A P19 (ambulância) precisa abrir espaço antes de pôr peça nova.
+> - **Arte mexida sem passar pela referência (protocolo 3.6):** a E3 mudou rugosidade (cereja,
+>   olhos, escada) e sombras de várias peças para juntar materiais. Diferença pequena nas capturas.
+> - **E1 mexeu em `jogo.js` e `cena/sincronizar.js`** (fora da lista da etapa), necessários para os
+>   balões sorteados; está no bloco da E1.
+>
+> **Para o Diego ver:** as 10 capturas `/tmp/p18-capturas/etapa-e3-*.png` (portão final) e um
+> passeio curto no navegador para ver o balão na calçada.
+
 ### Fase F — Ideias para depois (fora deste plano)
 
 - **Gato na árvore** (bombeiros): árvore sorteada, a escada sobe, o gato desce para o cesto e
