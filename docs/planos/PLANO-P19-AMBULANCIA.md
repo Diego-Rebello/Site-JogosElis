@@ -78,20 +78,23 @@ semanas até a validação P19-1, e mais 1 para B e C.
 Marque a coluna “Decidido”. A recomendação já está no plano. Se escolher a alternativa, avise o
 executor antes da etapa indicada.
 
+**Em 2026-11-30 o Diego confirmou todas (D1 a D12) como recomendado.** O plano já está escrito
+assim: o executor segue o texto das etapas sem nenhuma troca.
+
 | # | Pergunta | Recomendação (já no plano) | Alternativa | Afeta | Decidido |
 |---|---|---|---|---|---|
-| D1 | Jogo novo ou veículo novo? | **6º veículo do Passeio na Cidade**, com plantão de chamados, igual aos outros 4 de trabalho | jogo separado, com cidade, câmera e convite próprios (umas 3 vezes mais etapas) | tudo | ☐ |
-| D2 | Como o Rael chega na ambulância | **Cartão de atalho “Ambulância” na página do Rael**, que abre o Passeio com a ambulância já escolhida (`?veiculo=ambulancia`), **e** o 6º cartão no convite | só o 6º cartão no convite | A6 | ☐ |
-| D3 | De onde sai a branch e quando vai ao ar | Branch **`p19-ambulancia`** a partir da `p18-cidade-viva` (commit do plano da P19, depois de `3960f1d`, com a Fase E da P18 já feita e revisada): a P19 usa os veículos, a ação e o sorteio da P18, cujas Fases D e E ainda não estão em `main`. As validações são em preview. Depois do ok final, mesclar na `p18-cidade-viva`; ela vai para `main` junto com a P18 | (a) levar a P18 para `main` antes de começar a P19 e tirar a branch da `main`; (b) publicar P18 + P19 em `main` logo depois da validação P19-1 | 0, C2 | ☐ |
-| D4 | Símbolo da ambulância e do hospital | **Cruz vermelha**, que a criança reconhece. Nota: o emblema da cruz vermelha em fundo branco é protegido pelas Convenções de Genebra; num site de família isso é comum, mas é uma decisão sua | cruz verde (de farmácia) ou coração vermelho. A troca é **uma função só** (`desenharCruz`) mais as 3 caixas da cruz da lataria | A1–A4 | ☐ |
-| D5 | Onde fica o hospital | **Quadra 2,1, no lugar da casa (13,5; −17,9)**, de frente para a rua z = −22. Conferido nas capturas: aparece inteiro e não tampa nada | outro lote (refazer a referência e as capturas) | A2 | ☐ |
-| D6 | O que a criança faz no hospital | **Só estaciona**: a entrega roda sozinha (4,5 s, com as setas travadas) | uma 2ª ação de 3 toques no hospital (mais toques; na P18 já se perguntou se 3 toques cansam) | A4 | ☐ |
-| D7 | Tem socorrista? | **Não**: a maca anda sozinha, como o jato dos bombeiros e a mangueira do tanque | um bichinho socorrista que desce e empurra a maca (mais peças e mais chamadas de desenho) | A3 | ☐ |
-| D8 | Dodóis e consultório (Fase B) | **Só depois da validação P19-1**, e só se você quiser. O jogo já fica completo na Fase A | fazer tudo de uma vez, sem validar antes | B | ☐ |
-| D9 | Levar o paciente de volta para casa | **Não**: ele sai curado e vai embora pulando | uma 2ª perna do chamado, levando o paciente curado para casa (Fase D) | — | ☐ |
-| D10 | Figuras OpenMoji novas | **5 SVGs** do mesmo commit já usado (`aeb8bb3a`), que já estão na pasta da referência: `ambulancia` e `hospital` na A1, e `curativo`, `gelo` e `termometro` na B2. O cartão do convite usa a miniatura 3D (`capturas/miniatura.png`) | nenhum SVG (o atalho usaria `caminhao.svg`) | A1, B2 | ☐ |
-| D11 | Conquistas | **“Socorrista”** (3 pacientes no hospital) e, se houver Fase B, **“Ajudante do doutor”** (3 consultas), na página “Cidade” do álbum | nenhuma conquista nova | C1 | ☐ |
-| D12 | Som da sirene | **Som novo, `sireneAmbulancia`**: “ni-nó” em dois tons, mais lento e mais grave que o da polícia | reaproveitar `sirenePolicia` | A1 | ☐ |
+| D1 | Jogo novo ou veículo novo? | **6º veículo do Passeio na Cidade**, com plantão de chamados, igual aos outros 4 de trabalho | jogo separado, com cidade, câmera e convite próprios (umas 3 vezes mais etapas) | tudo | ☑ recomendação (2026-11-30) |
+| D2 | Como o Rael chega na ambulância | **Cartão de atalho “Ambulância” na página do Rael**, que abre o Passeio com a ambulância já escolhida (`?veiculo=ambulancia`), **e** o 6º cartão no convite | só o 6º cartão no convite | A6 | ☑ recomendação (2026-11-30) |
+| D3 | De onde sai a branch e quando vai ao ar | Branch **`p19-ambulancia`** a partir da `p18-cidade-viva` (commit do plano da P19, depois de `3960f1d`, com a Fase E da P18 já feita e revisada): a P19 usa os veículos, a ação e o sorteio da P18, cujas Fases D e E ainda não estão em `main`. As validações são em preview. Depois do ok final, mesclar na `p18-cidade-viva`; ela vai para `main` junto com a P18 | (a) levar a P18 para `main` antes de começar a P19 e tirar a branch da `main`; (b) publicar P18 + P19 em `main` logo depois da validação P19-1 | 0, C2 | ☑ recomendação (2026-11-30) |
+| D4 | Símbolo da ambulância e do hospital | **Cruz vermelha**, que a criança reconhece. Nota: o emblema da cruz vermelha em fundo branco é protegido pelas Convenções de Genebra; num site de família isso é comum, mas é uma decisão sua | cruz verde (de farmácia) ou coração vermelho. A troca é **uma função só** (`desenharCruz`) mais as 3 caixas da cruz da lataria | A1–A4 | ☑ recomendação (2026-11-30) |
+| D5 | Onde fica o hospital | **Quadra 2,1, no lugar da casa (13,5; −17,9)**, de frente para a rua z = −22. Conferido nas capturas: aparece inteiro e não tampa nada | outro lote (refazer a referência e as capturas) | A2 | ☑ recomendação (2026-11-30) |
+| D6 | O que a criança faz no hospital | **Só estaciona**: a entrega roda sozinha (4,5 s, com as setas travadas) | uma 2ª ação de 3 toques no hospital (mais toques; na P18 já se perguntou se 3 toques cansam) | A4 | ☑ recomendação (2026-11-30) |
+| D7 | Tem socorrista? | **Não**: a maca anda sozinha, como o jato dos bombeiros e a mangueira do tanque | um bichinho socorrista que desce e empurra a maca (mais peças e mais chamadas de desenho) | A3 | ☑ recomendação (2026-11-30) |
+| D8 | Dodóis e consultório (Fase B) | **Só depois da validação P19-1**, e só se você quiser. O jogo já fica completo na Fase A | fazer tudo de uma vez, sem validar antes | B | ☑ recomendação (2026-11-30) |
+| D9 | Levar o paciente de volta para casa | **Não**: ele sai curado e vai embora pulando | uma 2ª perna do chamado, levando o paciente curado para casa (Fase D) | — | ☑ recomendação (2026-11-30) |
+| D10 | Figuras OpenMoji novas | **5 SVGs** do mesmo commit já usado (`aeb8bb3a`), que já estão na pasta da referência: `ambulancia` e `hospital` na A1, e `curativo`, `gelo` e `termometro` na B2. O cartão do convite usa a miniatura 3D (`capturas/miniatura.png`) | nenhum SVG (o atalho usaria `caminhao.svg`) | A1, B2 | ☑ recomendação (2026-11-30) |
+| D11 | Conquistas | **“Socorrista”** (3 pacientes no hospital) e, se houver Fase B, **“Ajudante do doutor”** (3 consultas), na página “Cidade” do álbum | nenhuma conquista nova | C1 | ☑ recomendação (2026-11-30) |
+| D12 | Som da sirene | **Som novo, `sireneAmbulancia`**: “ni-nó” em dois tons, mais lento e mais grave que o da polícia | reaproveitar `sirenePolicia` | A1 | ☑ recomendação (2026-11-30) |
 
 ---
 

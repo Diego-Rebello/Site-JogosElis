@@ -13,8 +13,8 @@
 > Cidade, que busca o paciente em casa com a maca e o leva ao hospital novo; atalho na página
 > do Rael). **Nada executado.** Plano em
 > [docs/planos/PLANO-P19-AMBULANCIA.md](docs/planos/PLANO-P19-AMBULANCIA.md), com a referência
-> de arte conferida em `docs/planos/p19-ambulancia-referencia/`. Decisões D1 a D12 pendentes
-> do Diego; a branch `p19-ambulancia` sai da `p18-cidade-viva` (D3).
+> de arte conferida em `docs/planos/p19-ambulancia-referencia/`. Decisões D1 a D12 confirmadas
+> pelo Diego como recomendado (2026-11-30); a branch `p19-ambulancia` sai da `p18-cidade-viva` (D3).
 >
 > Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
 > missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A, B, C, D e E feitas** (faltam validações com o Rael, medidas no computador dele e ok das capturas finais). Plano em
