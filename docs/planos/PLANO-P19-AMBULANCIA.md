@@ -684,10 +684,15 @@ fica fora do repositório.
 6. Com `?medir`, anote as chamadas e os triângulos na largada de cada um dos 5 veículos.
 
 **Aceite:**
-- [ ] Os três comandos passam sem mudança no código.
-- [ ] Todas as vistas da referência abrem sem erro.
-- [ ] As capturas da referência batem com as do repositório.
-- [ ] Linha de base guardada e números do `?medir` anotados na resposta.
+- [x] Os três comandos passam sem mudança no código (`npm test`: 61 arquivos, 791 testes; `npm run typecheck`; `npm run build`).
+- [x] Todas as vistas da referência abrem sem erro (12 vistas de 0.2 conferidas via Chrome headless em `http://localhost:5175`).
+- [x] As capturas da referência batem com as do repositório (`chamado` e `hospital` comparadas visualmente).
+- [x] Linha de base guardada (`/tmp/p19-capturas/base-tanque.png` e `base-geral.png`) e números do `?medir` anotados (`carro`: 134 / 129 036 tri; `bombeiros`: 137 / 132 128 tri; `policia`: 135 / 133 756 tri; `betoneira`: 139 / 126 840 tri; `tanque`: 140 / 130 312 tri).
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: branch `p19-ambulancia` criada a partir de `p18-cidade-viva` (`b764aaf`), linha de base validada e capturas salvas fora do repositório.
+- Fora do previsto: servidor DEV subiu na porta `5175` (5173–5174 ocupadas).
+- Falta: nada.
 
 > **Prompt:** “Execute a Etapa 0 de `docs/planos/PLANO-P19-AMBULANCIA.md`. Leia antes as seções
 > 0, 1.1 e 3. Não mude nenhum arquivo do jogo. Mostre a saída dos três comandos, os números do
