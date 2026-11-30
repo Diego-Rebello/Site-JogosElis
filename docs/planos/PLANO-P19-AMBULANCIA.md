@@ -1084,12 +1084,17 @@ material precisar da textura na chave (0.3).
    e anotar o pior caso.
 
 **Aceite:**
-- [ ] 15 plantões do robô terminam (`tests/passeio-na-cidade-plantao.test.js`).
-- [ ] As luzes piscam do primeiro chamado até o último paciente curado e apagam na volta à
-  garagem.
-- [ ] Nenhuma fala sobreposta; 🔊 repete a fala da fase atual.
-- [ ] O pior `?medir` é ≤ 150 chamadas (anotar o número).
+- [x] 15 plantões do robô terminam (`tests/passeio-na-cidade-plantao.test.js`). (75 plantões no total — 5 veículos × 3 níveis × 5 sementes — passando com `feitos.pacientes` igual a 2, 3 e 4)
+- [x] As luzes piscam do primeiro chamado até o último paciente curado e apagam na volta à
+  garagem. (`piscarLuzes` ligado por `(estado.sirene || 0) > 0 || luzesDeEmergencia(estado)` e testado em `tests/passeio-na-cidade-socorro.test.js`)
+- [x] Nenhuma fala sobreposta; 🔊 repete a fala da fase atual. (`repetirMissaoAtual` trata esperando, `maca`, `a-caminho` e `entregando`)
+- [x] O pior `?medir` é ≤ 150 chamadas (pior caso nas 4 cenas: **121 chamadas / 135 151 tri** em `maca`; `chamado`: 119 / 130 897; `hospital`: 107 / 111 478; `curado`: 110 / 112 176).
 - [ ] O Diego jogou um plantão médio com o som ligado. (falta o Diego)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: ramo `ambulancia` (`[2, 3, 4][idx]` socorros + `garagem`) em `montarPlantao` (`veiculos.js`), `luzesDeEmergencia` integrado ao `piscarLuzes` em `cena/sincronizar.js`, repetição da fala em `entregando` e `pacientes`/`consultas` em `feitosDoPasseio` (`tela.js`), 15 plantões do robô em `tests/passeio-na-cidade-plantao.test.js`, teste de `luzesDeEmergencia` em `tests/passeio-na-cidade-socorro.test.js`, e medições `?medir` das 4 cenas.
+- Fora do previsto: nenhum.
+- Falta: o Diego jogar um plantão médio com o som ligado.
 
 > **Prompt:** “Execute a Etapa A5. O plantão é só de socorros (1.7). Mostre os números do
 > `?medir` das 4 cenas.”

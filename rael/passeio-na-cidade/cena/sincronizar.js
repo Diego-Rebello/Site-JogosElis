@@ -24,7 +24,7 @@ import {
 import { limitesDoMapa } from '../mapa.js';
 import { DURACAO_CHOCAR_OVOS, INSTANTE_CASCA_ABRE } from '../parque/ninho.js';
 import { obterBrincadeira } from '../parque/registro.js';
-import { DESPEDIDA, LINHA_DO_TEMPO_DA_ENTREGA } from '../missoes/socorro.js';
+import { DESPEDIDA, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia } from '../missoes/socorro.js';
 import {
   calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
 } from './camera.js';
@@ -3458,7 +3458,7 @@ export function criarSincronizador({
 
     if (tempoFixo === null) relogioBrinquedos += dt;
     const tBrinquedos = tempoFixo !== null ? tempoFixo : relogioBrinquedos;
-    piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0, {
+    piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0 || luzesDeEmergencia(estado), {
       estatico: reduzirMovimento,
     });
     if (carro.userData.tambor && !reduzirMovimento && (!imediato || tempoFixo !== null)) {

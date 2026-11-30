@@ -751,6 +751,10 @@ function repetirMissaoAtual() {
     if (lembrete) narrarSequencia([lembrete]);
     return;
   }
+  if (estadoJogo.socorro?.fase === 'entregando') {
+    narrarSequencia(['Chegamos no hospital!']);
+    return;
+  }
   const missao = missaoAtualDe(estadoJogo);
   // Na festa do modo Parque do Dino a próxima brincadeira ainda não foi sorteada: repete a última fala.
   const naFesta = estadoJogo.intervaloParque?.fase === 'festa';
@@ -1139,6 +1143,8 @@ function feitosDoPasseio(estado) {
     esconde: Number(feitos.esconde) || 0,
     ninhos: Number(feitos.ninhos) || 0,
     musicas: Number(feitos.musicas) || 0,
+    pacientes: Number(feitos.pacientes) || 0,
+    consultas: Number(feitos.consultas) || 0,
   };
 }
 

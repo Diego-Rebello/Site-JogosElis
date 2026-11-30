@@ -143,6 +143,9 @@ export function montarPlantao(veiculo, nivel = 'curto', _sortear = Math.random) 
   } else if (id === 'tanque') {
     const n = [2, 3, 4][idx];
     missoes = Array.from({ length: n }, () => ({ tipo: 'combustivel' }));
+  } else if (id === 'ambulancia') {
+    const n = [2, 3, 4][idx];
+    missoes = Array.from({ length: n }, () => ({ tipo: 'socorro' }));
   }
   missoes.push({ tipo: 'garagem' });
   return {

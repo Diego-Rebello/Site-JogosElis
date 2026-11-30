@@ -6,7 +6,7 @@ import { falaDaMissao, falaDeAcerto } from '../rael/passeio-na-cidade/missoes.js
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 import { FALAS_VEICULOS, montarPlantao } from '../rael/passeio-na-cidade/veiculos.js';
 
-const VEICULOS_TRABALHO = ['bombeiros', 'policia', 'betoneira', 'tanque'];
+const VEICULOS_TRABALHO = ['bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia'];
 const NIVEIS = ['curto', 'medio', 'longo'];
 const SEMENTES = [101, 202, 303, 404, 505];
 
@@ -43,6 +43,10 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
     expect(montarPlantao('tanque', 'medio').missoes.map(m => m.tipo)).toEqual(['combustivel', 'combustivel', 'combustivel', 'garagem']);
     expect(montarPlantao('tanque', 'longo').missoes.map(m => m.tipo)).toEqual(['combustivel', 'combustivel', 'combustivel', 'combustivel', 'garagem']);
 
+    expect(montarPlantao('ambulancia', 'curto').missoes.map(m => m.tipo)).toEqual(['socorro', 'socorro', 'garagem']);
+    expect(montarPlantao('ambulancia', 'medio').missoes.map(m => m.tipo)).toEqual(['socorro', 'socorro', 'socorro', 'garagem']);
+    expect(montarPlantao('ambulancia', 'longo').missoes.map(m => m.tipo)).toEqual(['socorro', 'socorro', 'socorro', 'socorro', 'garagem']);
+
     for (const v of VEICULOS_TRABALHO) {
       const p = montarPlantao(v, 'curto');
       expect(p.ponteBaixa).toBe(true);
@@ -77,7 +81,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
     }
   });
 
-  it('60 plantões do robô (4 veículos × 3 níveis × 5 sementes) terminam sempre na garagem', () => {
+  it('75 plantões do robô (5 veículos × 3 níveis × 5 sementes) terminam sempre na garagem', () => {
     let executados = 0;
     for (const veiculo of VEICULOS_TRABALHO) {
       for (const nivel of NIVEIS) {
@@ -104,10 +108,12 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
             expect(new Set(fim.obrasFeitas).size).toBe(esperadasObras);
           } else if (veiculo === 'tanque') {
             expect(fim.feitos.abastecidos).toBe([2, 3, 4][idx]);
+          } else if (veiculo === 'ambulancia') {
+            expect(fim.feitos.pacientes).toBe([2, 3, 4][idx]);
           }
         }
       }
     }
-    expect(executados).toBe(60);
-  }, 20000);
+    expect(executados).toBe(75);
+  }, 30000);
 });

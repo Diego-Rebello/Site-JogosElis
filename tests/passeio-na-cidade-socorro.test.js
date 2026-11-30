@@ -295,3 +295,21 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
     }
   });
 });
+
+describe('Passeio na Cidade — P19 Etapa A5: luzes de emergência no plantão', () => {
+  it('luzesDeEmergencia fica ligada do primeiro chamado até o fim do último socorro e apaga na garagem e no fim', async () => {
+    const { luzesDeEmergencia } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    expect(luzesDeEmergencia({
+      veiculo: 'ambulancia', indiceMissao: 0, concluido: false, missoes: [{ tipo: 'socorro' }, { tipo: 'garagem' }],
+    })).toBe(true);
+    expect(luzesDeEmergencia({
+      veiculo: 'ambulancia', indiceMissao: 1, concluido: false, missoes: [{ tipo: 'socorro' }, { tipo: 'garagem' }],
+    })).toBe(false);
+    expect(luzesDeEmergencia({
+      veiculo: 'ambulancia', indiceMissao: 0, concluido: true, missoes: [{ tipo: 'socorro' }],
+    })).toBe(false);
+    expect(luzesDeEmergencia({
+      veiculo: 'carro', indiceMissao: 0, concluido: false, missoes: [{ tipo: 'socorro' }],
+    })).toBe(false);
+  });
+});
