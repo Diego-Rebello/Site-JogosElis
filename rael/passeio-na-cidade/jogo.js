@@ -1405,7 +1405,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     });
     // A trilha até o parque já não serve; a ajuda dos blocos começa do zero.
     zerarAjuda();
-    eventos.push({ tipo: 'chegouNoParque', missao: missaoParqueAtual });
+    eventos.push({ tipo: 'chegouNoParque', missao: missaoParqueAtual, brincadeira });
   }
 
   // --- Lógica por quadro da missão ativa (ação de 3 passos, perseguição, etc.) ------
@@ -1599,7 +1599,8 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
       paradoNoSinal: false,
     },
   };
-  let preparado = prepararMissaoAtual(pulado, mapa, { lugarForcado }).estado;
+  const forca = lugarForcado || (tipo === 'pulos' && !missaoAlvo?.brincadeira ? 'pulos' : null);
+  let preparado = prepararMissaoAtual(pulado, mapa, { lugarForcado: forca }).estado;
   const missaoFinal = preparado.missoes?.[indice];
   if (defAlvo?.aoPularPara && missaoFinal) {
     preparado = defAlvo.aoPularPara(preparado, missaoFinal);

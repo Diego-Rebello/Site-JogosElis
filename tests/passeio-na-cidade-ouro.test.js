@@ -112,7 +112,7 @@ function normalizarEvento(evento) {
       return {
         tipo: evento.tipo,
         texto: textoDaMissao(evento.missao),
-        fala: falaDaMissao(evento.missao, { proximoBloco: 1 }),
+        fala: falaDaMissao(evento.missao, { proximoBloco: 1, brincadeira: evento.brincadeira }),
       };
     case 'puloComecou':
       return { tipo: evento.tipo, numero: evento.numero };
@@ -165,15 +165,33 @@ function executarRodada(nivel, semente, { erra = false } = {}) {
   const maxPassos = 20000;
   while (!estado.concluido && passos < maxPassos) {
     let tocou = alavancaAtiva(estado, MAPA) ? 'alavanca' : null;
-    const blocos = estado.brincadeira || estado.blocos;
-    if (blocosTocaveis(estado, MAPA) && !blocos?.pulo) {
-      const proximo = blocos?.proximo || 1;
-      if (erra && errouEsteBloco !== proximo) {
-        // Um toque errado antes de cada pulo (o bloco seguinte ao certo, ou o 1 no último).
-        errouEsteBloco = proximo;
-        tocou = `bloco-${proximo >= 5 ? 1 : proximo + 1}`;
-      } else {
-        tocou = `bloco-${proximo}`;
+    if (blocosTocaveis(estado, MAPA)) {
+      const br = estado.brincadeira || estado.blocos;
+      if (br?.nome === 'lanche' && br.ativo && !br.animacao) {
+        const precisa = br.pedido.find(p => (br.restante?.[p.tipo] || 0) > 0);
+        const fruta = precisa ? br.frutas.find(f => !f.pega && f.tipo === precisa.tipo) : null;
+        if (fruta) {
+          if (erra && errouEsteBloco !== br.comidas + 1) {
+            const errada = br.frutas.find(f => !f.pega && (br.restante?.[f.tipo] || 0) === 0);
+            if (errada) {
+              errouEsteBloco = br.comidas + 1;
+              tocou = errada.id;
+            } else {
+              tocou = fruta.id;
+            }
+          } else {
+            tocou = fruta.id;
+          }
+        }
+      } else if (!br?.pulo) {
+        const proximo = br?.proximo || 1;
+        if (erra && errouEsteBloco !== proximo) {
+          // Um toque errado antes de cada pulo (o bloco seguinte ao certo, ou o 1 no último).
+          errouEsteBloco = proximo;
+          tocou = `bloco-${proximo >= 5 ? 1 : proximo + 1}`;
+        } else {
+          tocou = `bloco-${proximo}`;
+        }
       }
     }
     const aEsmo = erra && passos < SEGUNDOS_A_ESMO * 30;

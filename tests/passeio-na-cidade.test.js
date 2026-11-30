@@ -1019,7 +1019,16 @@ function roboCompleta(estadoInicial, maxPassos = 6000, dt = 1 / 30) {
   let passos = 0;
   while (!estado.concluido && passos < maxPassos) {
     let tocar = alavancaAtiva(estado) ? 'alavanca' : null;
-    if (blocosTocaveis(estado, MAPA) && !estado.blocos.pulo) tocar = `bloco-${estado.blocos.proximo}`;
+    if (blocosTocaveis(estado, MAPA)) {
+      const br = estado.brincadeira;
+      if (br?.nome === 'lanche' && br.ativo && !br.animacao) {
+        const precisa = br.pedido.find(p => (br.restante?.[p.tipo] || 0) > 0);
+        const fruta = precisa ? br.frutas.find(f => !f.pega && f.tipo === precisa.tipo) : null;
+        if (fruta) tocar = fruta.id;
+      } else if (!estado.blocos.pulo) {
+        tocar = `bloco-${estado.blocos.proximo}`;
+      }
+    }
     const rota = rotaAteAlvo(estado, MAPA);
     const passo = avancarPasseio(estado, dt, { seta: rota?.proximaSeta || null, segurando: false, tocou: tocar }, MAPA);
     estado = passo.estado;

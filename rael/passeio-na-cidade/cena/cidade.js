@@ -33,7 +33,12 @@ import {
   criarPocaDeLama,
   criarPontoDeOnibus,
 } from './pecas-cidade.js';
-import { criarChaoDaEstacao, criarDinoNovo } from './pecas-parque.js';
+import {
+  criarArvoreDeFrutas,
+  criarCesta,
+  criarChaoDaEstacao,
+  criarDinoNovo,
+} from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
 function juntarSetor(nome, grupoBruto) {
@@ -380,6 +385,13 @@ function montarSetorParque(mapa, raizDinamicos) {
       const chao = criarChaoDaEstacao(c);
       chao.position.set(c.x, 0.2, c.z);
       bruto.add(chao);
+    }
+    if (estacoes.lanche) {
+      const arvore = criarArvoreDeFrutas();
+      arvore.position.set(estacoes.lanche.arvore.x, 0.2, estacoes.lanche.arvore.z);
+      const cesta = criarCesta();
+      cesta.position.set(estacoes.lanche.cesta.x, 0.2, estacoes.lanche.cesta.z);
+      bruto.add(arvore, cesta);
     }
   }
 

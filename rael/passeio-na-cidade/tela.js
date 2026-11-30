@@ -38,6 +38,7 @@ import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
 import { obterBrincadeira } from './parque/registro.js';
+import { falaFrutaCerta, falaFrutaErrada } from './parque/lanche.js';
 import { geradorComSemente } from './sorteio.js';
 import {
   FALAS_VEICULOS, ehVeiculoDeTrabalho, ehVeiculoValido, lerVeiculoSalvo, obterVeiculo, salvarVeiculo,
@@ -899,7 +900,60 @@ function atualizarBotoesDeBlocos(emChegada) {
   if (grupo.hidden === usarBlocos) grupo.hidden = !usarBlocos;
   const grupoBrincadeira = $('brincadeira-botoes');
   const botoesExtra = tocaveis && !usarBlocos && ativo ? botoes : [];
-  if (grupoBrincadeira && botoesExtra.length === 0) grupoBrincadeira.hidden = true;
+  if (grupoBrincadeira) {
+    if (botoesExtra.length === 0) {
+      grupoBrincadeira.hidden = true;
+    } else {
+      const assinatura = `${brincadeira.nome}:${botoesExtra.map(b => b.id).join(',')}`;
+      if (grupoBrincadeira.dataset.assinatura !== assinatura) {
+        grupoBrincadeira.dataset.assinatura = assinatura;
+        grupoBrincadeira.innerHTML = '';
+        for (const item of botoesExtra) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `botao botao--brincadeira${item.classe ? ` ${item.classe}` : ''}`;
+          btn.dataset.alvo = item.id;
+          btn.setAttribute('aria-label', item.rotulo || item.id);
+          if (item.figura) {
+            const img = document.createElement('img');
+            img.src = `/figuras/${item.figura}`;
+            img.alt = '';
+            img.width = 56;
+            img.height = 56;
+            btn.appendChild(img);
+          } else if (item.icone) {
+            const ic = document.createElement('span');
+            ic.setAttribute('aria-hidden', 'true');
+            ic.style.fontSize = '2.2rem';
+            ic.textContent = item.icone;
+            btn.appendChild(ic);
+          }
+          if (item.tecla) {
+            const tec = document.createElement('span');
+            tec.className = 'botao__tecla';
+            tec.setAttribute('aria-hidden', 'true');
+            tec.textContent = item.tecla;
+            btn.appendChild(tec);
+          }
+          btn.addEventListener('click', () => {
+            if (faseDaTela !== 'passeio') return;
+            sincronizador?.pularSobrevoo();
+            toqueAlvoPendente = item.id;
+            focarPalco();
+          });
+          grupoBrincadeira.appendChild(btn);
+        }
+      }
+      const ocupada = Boolean(defBrincadeira?.ocupada?.(brincadeira));
+      for (const btn of grupoBrincadeira.querySelectorAll('[data-alvo]')) {
+        const spec = botoesExtra.find(b => b.id === btn.dataset.alvo);
+        btn.disabled = Boolean(spec?.desabilitado || ocupada);
+        const ajuda = Boolean(estadoJogo.ajudaVisivel) && !ocupada && Boolean(spec?.ajuda);
+        btn.classList.toggle('botao--brincadeira-ajuda', ajuda);
+      }
+      grupoBrincadeira.hidden = false;
+    }
+  }
   // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
   $('palco').classList.toggle('palco--pulos', tocaveis && ativo);
   for (const botao of grupo.querySelectorAll('[data-bloco]')) {
@@ -1301,8 +1355,23 @@ const REACOES = Object.freeze({
   brincadeiraComecou: (_evento, ctx) => {
     ctx.atualizouPainel = true;
   },
-  brincadeiraPasso: () => {},
-  brincadeiraConcluida: () => {},
+  brincadeiraPasso: (evento, ctx) => {
+    if (evento.nome === 'lanche') {
+      if (evento.certo) {
+        tocar('pop');
+        ctx.falas.push(falaFrutaCerta(evento.numero));
+      } else {
+        tocar('erro');
+        ctx.falas.push(falaFrutaErrada(evento.fruta, evento.frutaPedida));
+      }
+    }
+  },
+  lancheMastigando: () => {
+    tocar('mola');
+  },
+  brincadeiraConcluida: evento => {
+    if (evento.nome === 'lanche') tocar('acerto');
+  },
   passeioConcluido: (evento, ctx) => {
     ctx.atualizouPainel = true;
     ctx.parar = true;
@@ -1732,8 +1801,12 @@ $('cidade').addEventListener('pointerdown', evento => {
 $('cidade').addEventListener('pointermove', evento => {
   if (evento.pointerType !== 'mouse') return;
   const alvo = alvoSobOPonteiro(evento);
+  const br = estadoJogo.brincadeira;
+  const defBr = br?.nome ? obterBrincadeira(br.nome) : null;
+  const tocBr = br?.ativo && defBr ? new Set(defBr.tocaveis(br)) : null;
   const ativo = (alvo === 'alavanca' && alavancaAtiva(estadoJogo, mapaAtual))
-    || (Boolean(alvo?.startsWith('bloco-')) && blocosTocaveis(estadoJogo, mapaAtual));
+    || (Boolean(alvo?.startsWith('bloco-')) && blocosTocaveis(estadoJogo, mapaAtual))
+    || Boolean(alvo && tocBr?.has(alvo));
   $('cidade').style.cursor = ativo ? 'pointer' : '';
   sincronizador?.definirDestaque(ativo ? alvo : null);
 });
@@ -1879,11 +1952,22 @@ window.addEventListener('keydown', evento => {
       // Quem joga só com o teclado baixa a ponte sem precisar do mouse.
       evento.preventDefault();
       $('baixar-ponte').click();
-    } else if (/^[1-5]$/.test(evento.key) && !evento.repeat) {
-      // Teclas 1 a 5 = tocar no bloco com aquele número (só quando os blocos respondem).
+    } else if (/^[1-6]$/.test(evento.key) && !evento.repeat) {
+      // Teclas 1 a 6 = tocar no bloco ou alvo da brincadeira ativa no parque.
       if (blocosTocaveis(estadoJogo, mapaAtual)) {
-        evento.preventDefault();
-        tocarNoBloco(Number(evento.key));
+        const br = estadoJogo.brincadeira;
+        if (br?.nome && br.nome !== 'pulos' && br.nome !== 'musica') {
+          const defBr = obterBrincadeira(br.nome);
+          const alvo = defBr?.teclaParaAlvo?.(br, evento.key);
+          if (alvo) {
+            evento.preventDefault();
+            sincronizador?.pularSobrevoo();
+            toqueAlvoPendente = alvo;
+          }
+        } else if (/^[1-5]$/.test(evento.key)) {
+          evento.preventDefault();
+          tocarNoBloco(Number(evento.key));
+        }
       }
     } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
       repetirMissaoAtual();

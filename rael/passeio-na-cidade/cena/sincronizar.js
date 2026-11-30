@@ -32,7 +32,7 @@ import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
-import { abrirBocaDoDino } from './pecas-parque.js';
+import { abrirBocaDoDino, criarFruta } from './pecas-parque.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -170,6 +170,7 @@ export function criarSincronizador({
   let tempoTransicaoEstacao = DURACAO_CAMERA_PARQUE;
   let dinoEstacaoAtual = 'pulos';
   let caminhadaDino = null;
+  let lancheVisual = null; // { frutas: Map<id, { tipo, malha, base }> }
 
   const cadeado = pecaPortao.userData.cadeado;
   const baseCadeadoY = cadeado.position.y;
@@ -401,6 +402,107 @@ export function criarSincronizador({
     for (const mat of cidade.dinamicos.carro?.userData?.materiaisBrilho || []) {
       mat.emissive?.setHex(0x000000);
       mat.emissiveIntensity = 0;
+    }
+  }
+
+  function limparLancheVisual() {
+    if (!lancheVisual) return;
+    for (const entry of lancheVisual.frutas.values()) {
+      grupoMissoes.remove(entry.malha);
+      descartarObjeto3D(entry.malha);
+    }
+    lancheVisual.frutas.clear();
+    lancheVisual = null;
+  }
+
+  function atualizarLanche(estado, t, imediato) {
+    const b = estado?.brincadeira;
+    if (estado?.concluido || b?.nome !== 'lanche' || !Array.isArray(b.frutas)) {
+      limparLancheVisual();
+      return;
+    }
+
+    const assinatura = b.frutas.map(f => `${f.id}:${f.tipo}`).join('|');
+    if (!lancheVisual || lancheVisual.assinatura !== assinatura) {
+      limparLancheVisual();
+      const frutas = new Map();
+      for (const f of b.frutas) {
+        const malha = criarFruta(f.tipo);
+        malha.position.set(f.x, f.y + 0.2, f.z);
+        grupoMissoes.add(malha);
+        frutas.set(f.id, { tipo: f.tipo, malha, base: f });
+      }
+      lancheVisual = { assinatura, frutas };
+    }
+
+    const anim = b.animacao;
+    const erro = b.erroFruta;
+    const estLanche = mapa.parqueDoDino?.estacoes?.lanche;
+    const cestaPos = estLanche?.cesta || { x: -9.7, z: 24.2 };
+    const dinoPos = estLanche?.dino || { x: -4.5, z: 24.0, rotacaoY: -0.5 };
+    const rot = dinoPos.rotacaoY ?? -0.5;
+    const bocaX = dinoPos.x - Math.sin(rot) * 0.85;
+    const bocaY = 1.45;
+    const bocaZ = dinoPos.z - Math.cos(rot) * 0.85;
+    const pedidasRestantes = new Set(
+      (b.pedido || []).filter(p => (b.restante?.[p.tipo] || 0) > 0).map(p => p.tipo),
+    );
+
+    for (const [id, entry] of lancheVisual.frutas.entries()) {
+      const fState = b.frutas.find(item => item.id === id);
+      const { malha, base } = entry;
+      if (anim?.frutaId === id) {
+        if (anim.fase === 'cesta') {
+          malha.visible = true;
+          const k = limitar01(anim.tempo / anim.duracao);
+          const ks = suavizarCubico(k);
+          const quique = k > 0.65 ? Math.abs(Math.sin(((k - 0.65) / 0.35) * Math.PI)) * 0.28 : 0;
+          malha.position.set(
+            THREE.MathUtils.lerp(base.x, cestaPos.x, ks),
+            THREE.MathUtils.lerp(base.y + 0.2, 0.45, ks) + quique,
+            THREE.MathUtils.lerp(base.z, cestaPos.z, ks),
+          );
+          malha.scale.setScalar(1);
+        } else if (anim.fase === 'boca') {
+          malha.visible = true;
+          const k = limitar01(anim.tempo / anim.duracao);
+          const ks = suavizarCubico(k);
+          const arco = Math.sin(Math.PI * ks) * 1.4;
+          malha.position.set(
+            THREE.MathUtils.lerp(cestaPos.x, bocaX, ks),
+            THREE.MathUtils.lerp(0.45, bocaY, ks) + arco,
+            THREE.MathUtils.lerp(cestaPos.z, bocaZ, ks),
+          );
+          malha.scale.setScalar(THREE.MathUtils.lerp(1, 0.72, ks));
+        } else {
+          malha.visible = false;
+        }
+        continue;
+      }
+
+      if (fState?.pega) {
+        malha.visible = false;
+        continue;
+      }
+
+      malha.visible = true;
+      let dx = 0;
+      if (erro?.frutaId === id && !reduzirMovimento) {
+        const ke = limitar01(erro.tempo / erro.duracao);
+        dx = Math.sin(ke * Math.PI * 6) * (1 - ke) * 0.24;
+      }
+      const emDestaque = destaque === id;
+      const emAjuda = Boolean(estado.ajudaVisivel) && pedidasRestantes.has(base.tipo) && !anim;
+      const escala = emDestaque
+        ? 1.18
+        : (emAjuda && !reduzirMovimento ? 1.12 + 0.1 * Math.sin(t * 6) : (emAjuda ? 1.15 : 1));
+      malha.position.set(base.x + dx, base.y + 0.2, base.z);
+      malha.scale.setScalar(escala);
+      if (!reduzirMovimento && !imediato) {
+        malha.rotation.y = Math.sin(t * 1.8 + base.x) * 0.15;
+      } else {
+        malha.rotation.y = 0;
+      }
     }
   }
 
@@ -1732,6 +1834,13 @@ export function criarSincronizador({
       marcador.position.set(dados.x, peca.position.y + dados.altura + 0.01, dados.z);
       // Baixa: alta demais, a perspectiva a afasta do bloco na tela.
       marcador.userData.seta.position.y = 1.7 + puloSeta;
+    } else if (['lanche', 'esconde', 'ninho', 'musica'].includes(alvo.tipo)) {
+      if (!estado.ajudaVisivel) {
+        marcador.visible = false;
+        return;
+      }
+      marcador.position.set(alvo.x, alvo.y ?? 0.2, alvo.z);
+      marcador.userData.seta.position.y = 1.5 + puloSeta;
     } else if (alvo.tipo === 'balao') {
       marcador.position.set(alvo.x, 0.2, alvo.z);
       marcador.userData.seta.position.y = 3.7 + puloSeta;
@@ -2127,8 +2236,26 @@ export function criarSincronizador({
     dino.position.set(poseDino.x, poseDino.y, poseDino.z);
     dino.rotation.y = rotacaoDino + nao;
     aplicarEscalaCorpo(dino.userData.corpo, poseDino.escalaY);
-    abrirBocaDoDino(dino, poseDino.boca);
-    if (raboDino) raboDino.rotation.y = poseDino.raboY;
+    let bocaDino = poseDino.boca;
+    let inclinacaoCabeca = 0;
+    let raboRotY = poseDino.raboY;
+    if (estado.brincadeira?.nome === 'lanche' && !caminhadaDino) {
+      const anim = estado.brincadeira.animacao;
+      if (anim?.fase === 'boca') {
+        bocaDino = 1;
+        inclinacaoCabeca = 0.28;
+      } else if (anim?.fase === 'mastigando') {
+        const km = limitar01(anim.tempo / anim.duracao);
+        bocaDino = 0.5 * (1 + Math.sin(km * Math.PI * 6 - Math.PI / 2));
+        if (!reduzirMovimento) raboRotY = Math.sin(t * 14) * 0.35;
+      } else if (imediato && !anim) {
+        bocaDino = 1;
+        inclinacaoCabeca = 0.25;
+      }
+    }
+    abrirBocaDoDino(dino, bocaDino);
+    if (dino.userData.cabeca) dino.userData.cabeca.rotation.x = inclinacaoCabeca;
+    if (raboDino) raboDino.rotation.y = raboRotY;
     if (pesDino[0]) pesDino[0].rotation.x = passoPerna;
     if (pesDino[1]) pesDino[1].rotation.x = -passoPerna;
     if (contatoDino) contatoDino.position.y = 0.02 - poseDino.alturaSalto;
@@ -2163,6 +2290,18 @@ export function criarSincronizador({
       if (distancia < melhorDistancia) {
         melhor = `bloco-${numero}`;
         melhorDistancia = distancia;
+      }
+    }
+    if (lancheVisual) {
+      for (const [id, entry] of lancheVisual.frutas.entries()) {
+        if (!entry.malha.visible) continue;
+        esferaToque.set(entry.malha.position, 1.2);
+        if (!ray.intersectsSphere(esferaToque)) continue;
+        const distancia = ray.distanceSqToPoint(entry.malha.position) / (1.2 ** 2);
+        if (distancia < melhorDistancia) {
+          melhor = id;
+          melhorDistancia = distancia;
+        }
       }
     }
     return melhor;
@@ -2548,6 +2687,7 @@ export function criarSincronizador({
     const fioEmUso = atualizarObra(estado, dt, imediato);
     atualizarBuraco(estado, dt, imediato, fioEmUso);
     atualizarCombustivel(estado, dt, tBrinquedos, imediato);
+    atualizarLanche(estado, tBrinquedos, imediato);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -2592,6 +2732,7 @@ export function criarSincronizador({
     limparPassageirosSaindoVisual();
     limparEstrelasVisual();
     limparLamaELavaVisual();
+    limparLancheVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();

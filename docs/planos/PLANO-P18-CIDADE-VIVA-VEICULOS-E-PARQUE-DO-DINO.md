@@ -1485,9 +1485,11 @@ peças da estação que já existirem).
 **Captura:** comparada a `capturas/lanche.png`.
 
 **Aceite:**
-- [ ] Fruta ≥ 38 px na câmera de estação.
-- [ ] Errar nunca tira fruta já dada.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Fruta ≥ 38 px na câmera de estação. _(63,7 a 72,8 px a 18,9 m da câmera em 1366×768)_
+- [x] Errar nunca tira fruta já dada. _(`tests/passeio-na-cidade-lanche.test.js`)_
+- [ ] Portão de captura com o ok do Diego. _(falta o Diego; `/tmp/p18-capturas/etapa-d3-lanche.png` 125 calls / 96 469 tri)_
+
+> **Revisão D3 (2026-11-30, Antigravity).** `parque/lanche.js` (puro) implementado com árvore (6 frutas sorteadas nas 6 posições, garantindo as pedidas e ≥ 1 de outro tipo), cesta e boca do dino (queda 0,5 s, voo 0,5 s, mastigação 3× com balanço de rabo em 0,55 s), contagem no feminino e 3 modos de toque (fruta raio 1,2 m, teclas 1–6 e 3 botões 96×96 px com `maca.svg`/`banana.svg`/`uva.svg`). `pecas-parque.js` + `cidade.js` mesclam a árvore e a cesta estaticamente no `setorParque` (125 draw calls, 96 469 tri). `npm test` (57 arquivos / 752 testes, ouro regravado só nas rodadas sorteadas com lanche), `npm run typecheck` e `npm run build` verdes. Falta apenas o ok do Diego na captura `/tmp/p18-capturas/etapa-d3-lanche.png`.
 
 > **Prompt:** “Execute a Etapa D3.”
 

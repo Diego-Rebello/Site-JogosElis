@@ -1,5 +1,6 @@
 import { MAPA, NO_GARAGEM, NO_PARQUE } from '../mapa.js';
 import '../parque/pulos.js';
+import '../parque/lanche.js';
 import { listarBrincadeiras, obterBrincadeira, sortearDaBrincadeira } from '../parque/registro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
@@ -128,8 +129,9 @@ export const missaoParque = registrarMissao({
   alvoAtual: (missao, estado, mapa = MAPA) => {
     const nome = missao?.brincadeira || estado?.brincadeira?.nome || 'pulos';
     const def = obterBrincadeira(nome);
-    if (nome !== 'pulos' && typeof def?.alvoAtual === 'function') {
-      return def.alvoAtual(estado?.brincadeira, mapa);
+    if (nome !== 'pulos' && estado?.brincadeira?.ativo && typeof def?.alvoAtual === 'function') {
+      const alvo = def.alvoAtual(estado.brincadeira, mapa);
+      if (alvo) return alvo;
     }
     const proximoBloco = estado?.brincadeira?.proximo || estado?.blocos?.proximo || 1;
     return mapa?.alvos?.find(a => a.tipo === 'bloco' && a.numero === proximoBloco)

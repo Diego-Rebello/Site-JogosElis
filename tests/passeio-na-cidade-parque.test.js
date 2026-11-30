@@ -249,7 +249,10 @@ describe('Passeio na Cidade — estações, câmera de estação e modo Parque d
   });
 
   it('modo Parque do Dino estaciona na frente da garagem, sorteia e conclui com o robô', () => {
-    expect(sortearBrincadeiraDoParque({ sortear: geradorComSemente(1), historico: {} })).toBe('pulos');
+    const sorteada = sortearBrincadeiraDoParque({ sortear: geradorComSemente(1), historico: {} });
+    expect(['pulos', 'lanche', 'esconde', 'ninho', 'musica']).toContain(sorteada);
+    const segunda = sortearBrincadeiraDoParque({ sortear: geradorComSemente(1), historico: { parque: [sorteada] } });
+    expect(segunda).not.toBe(sorteada);
     const plano = montarModoParque('medio', geradorComSemente(7));
     expect(plano.modo).toBe('parque');
     expect(plano.noInicial).toBe(NO_GARAGEM);
@@ -261,10 +264,18 @@ describe('Passeio na Cidade — estações, câmera de estação e modo Parque d
     expect(estado.brincadeira?.ativo).toBe(true);
 
     const eventos = [];
-    for (let i = 0; i < 600 && !estado.concluido; i += 1) {
-      const tocou = (blocosTocaveis(estado, MAPA) && !estado.brincadeira?.pulo)
-        ? `bloco-${estado.brincadeira.proximo}`
-        : null;
+    for (let i = 0; i < 1200 && !estado.concluido; i += 1) {
+      let tocou = null;
+      const br = estado.brincadeira;
+      if (blocosTocaveis(estado, MAPA) && br?.ativo) {
+        if (br.nome === 'lanche' && !br.animacao) {
+          const p = br.pedido.find(x => (br.restante?.[x.tipo] || 0) > 0);
+          const f = p ? br.frutas.find(x => !x.pega && x.tipo === p.tipo) : null;
+          if (f) tocou = f.id;
+        } else if (!br.pulo && br.proximo) {
+          tocou = `bloco-${br.proximo}`;
+        }
+      }
       const passo = avancarPasseio(estado, 1 / 30, { tocou }, MAPA);
       estado = passo.estado;
       eventos.push(...passo.eventos);

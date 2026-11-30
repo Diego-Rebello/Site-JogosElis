@@ -173,7 +173,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -218,50 +218,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas bananas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "banana",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "banana",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -495,7 +492,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -540,50 +537,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -788,7 +782,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -832,50 +826,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -1270,7 +1261,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1328,68 +1319,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -1701,7 +1683,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1759,68 +1741,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três bananas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "banana",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "banana",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "banana",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -2152,7 +2125,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2210,68 +2183,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três bananas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "banana",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "banana",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "banana",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -4892,7 +4856,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -4937,50 +4901,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -5206,7 +5167,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -5251,50 +5212,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -5854,7 +5812,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -5899,50 +5857,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -6220,7 +6175,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -6265,50 +6220,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -6554,7 +6506,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -6599,50 +6551,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -7009,7 +6958,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -7054,76 +7003,67 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "uva",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-2",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "uva",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-2",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -9168,7 +9108,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9226,68 +9166,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três uvas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "uva",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -9650,7 +9581,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9708,68 +9639,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três bananas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "banana",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "banana",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "banana",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -10614,7 +10536,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -10672,68 +10594,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três bananas."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "banana",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "banana",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "banana",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "banana"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -11684,7 +11597,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -11742,108 +11655,89 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três uvas."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "maca",
+          "frutaPedida": "uva",
+          "frutaId": "fruta-5",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "maca",
+          "frutaPedida": "uva",
+          "frutaId": "fruta-5",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "maca",
+          "frutaPedida": "uva",
+          "frutaId": "fruta-5",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "uva",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 5,
-          "esperado": 4,
-          "tentativas": 4,
-          "fala": "Esse é o cinco. Agora é o quatro!"
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloErrado",
-          "numero": 1,
-          "esperado": 5,
-          "tentativas": 5,
-          "fala": "Esse é o um. Agora é o cinco!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -12354,7 +12248,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -12412,108 +12306,89 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três maçãs."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "uva",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-4",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "uva",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-4",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "uva",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-4",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 5,
-          "esperado": 4,
-          "tentativas": 4,
-          "fala": "Esse é o cinco. Agora é o quatro!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloErrado",
-          "numero": 1,
-          "esperado": 5,
-          "tentativas": 5,
-          "fala": "Esse é o um. Agora é o cinco!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -13109,7 +12984,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -13167,108 +13042,89 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer três maçãs."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-5",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-5",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-5",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 5,
-          "esperado": 4,
-          "tentativas": 4,
-          "fala": "Esse é o cinco. Agora é o quatro!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloErrado",
-          "numero": 1,
-          "esperado": 5,
-          "tentativas": 5,
-          "fala": "Esse é o um. Agora é o cinco!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -15510,7 +15366,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -15524,68 +15380,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas e uma maçã."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -17959,7 +17806,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -17973,68 +17820,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs e uma uva."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -21118,7 +20956,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -21132,108 +20970,89 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas e uma maçã."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "uva",
+          "frutaId": "fruta-2",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "uva",
+          "frutaId": "fruta-2",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-2",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 5,
-          "esperado": 4,
-          "tentativas": 4,
-          "fala": "Esse é o cinco. Agora é o quatro!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloErrado",
-          "numero": 1,
-          "esperado": 5,
-          "tentativas": 5,
-          "fala": "Esse é o um. Agora é o cinco!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
