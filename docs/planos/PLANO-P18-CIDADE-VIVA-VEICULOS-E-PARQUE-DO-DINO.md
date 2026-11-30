@@ -921,14 +921,16 @@ o padrão.
 `?vista=veiculos`, se existir no jogo; senão, só as 5 largadas).
 
 **Aceite:**
-- [ ] Os 5 veículos dirigíveis, com as rodas girando e as luzes piscando com a sirene.
-- [ ] Medidas da tabela 0.4 (bombeiros ≥ 190 px, polícia ≥ 123 px, betoneira ≥ 195 px,
-  tanque ≥ 183 px).
-- [ ] Convite com os 5 cartões em 1366×768 e 1920×1080, sem rolar a página; em 400×760 os
-  cartões quebram em duas linhas.
-- [ ] `?medir`: ≤ 150 chamadas com qualquer veículo.
-- [ ] Atribuição OpenMoji escrita; nenhum desenho alterado.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Os 5 veículos dirigíveis, com as rodas girando e as luzes piscando com a sirene. (`tests/passeio-na-cidade-veiculos.test.js`, `cena/veiculos.js`, `cena/sincronizar.js`, `etapa-b1-*.png`)
+- [x] Medidas da tabela 0.4 (bombeiros ≥ 190 px, polícia ≥ 123 px, betoneira ≥ 195 px,
+  tanque ≥ 183 px). (Medido em 1366×768: bombeiros 225 px, polícia 133 px [e ≥ 145 px na rua leste-oeste], betoneira 236 px, tanque 220 px)
+- [x] Convite com os 5 cartões em 1366×768 e 1920×1080, sem rolar a página; em 400×760 os
+  cartões quebram em duas linhas. (`scrollHeight === innerHeight` em 1366×768 e 1920×1080; 2 linhas de cartões em 400×760; capturas `etapa-b1-convite-*.png`)
+- [x] `?medir`: ≤ 150 chamadas com qualquer veículo. (130 a 140 chamadas nos 5 veículos)
+- [x] Atribuição OpenMoji escrita; nenhum desenho alterado. (`public/figuras/LICENCA.txt`, 8 SVGs em `public/figuras/cidade/`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão B1 (2026-11-29, Antigravity).** Baixados os 8 SVGs do OpenMoji (`aeb8bb3a59e2de39c754ac79180c8131c906acea`) e geradas as 5 miniaturas em `public/figuras/cidade/veiculos/*.png` (32–42 KB) via nova vista `miniatura` em `docs/planos/p18-referencia/cena.js`. Criados `veiculos.js` (puro) e `cena/veiculos.js` (partes estáticas unidas com `juntarPorMaterial`; luzes da sirene com material próprio). Integrados convite, persistência em `localStorage`, sons novos (`sireneBombeiros`, `sirenePolicia`, `buzinaGrossa`), troca de veículo e parada pela frente nos veículos de trabalho. Ajustado `tests/passeio-na-cidade.test.js` para a nova frase fixa `FALAS_FIXAS.convite` do Apêndice A.1. Tudo passa (`npm test` 44 arquivos / 693 testes, `typecheck`, `build`). Falta aprovação visual do Diego nas capturas em `/tmp/p18-capturas/`.
 
 > **Prompt:** “Execute a Etapa B1. Copie os veículos de `docs/planos/p18-referencia/veiculos.js`
 > sem mudar proporção nem cor. A lista de SVGs de 2.1 já foi aprovada (D6): baixe exatamente esses 8. Mostre as

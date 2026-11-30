@@ -23,9 +23,26 @@
   <main class="pagina__conteudo pagina__conteudo--centro">
     <section class="cartao descobertas descobertas__cartao" id="cartao-jogo">
       <div class="tela convite" id="tela-convite">
-        <img class="convite__figura" src="/figuras/carro.svg" alt="" aria-hidden="true" width="120" height="120">
+        <img class="convite__figura" id="convite-figura" src="/figuras/cidade/veiculos/carro.png" alt="" aria-hidden="true" width="132" height="88">
         <h2 class="instrucao__texto">Passeio na Cidade</h2>
-        <p class="convite__texto">Vamos passear na cidade!</p>
+        <p class="convite__texto">Vamos passear na cidade! Escolha o veículo e o passeio.</p>
+        <div class="veiculos" id="lista-veiculos" role="group" aria-label="Escolha o veículo">
+          <button class="veiculo-cartao" type="button" data-veiculo="carro" aria-label="Carrinho azul" aria-pressed="true">
+            <img src="/figuras/cidade/veiculos/carro.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="bombeiros" aria-label="Caminhão de bombeiros" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/bombeiros.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="policia" aria-label="Carro da polícia" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/policia.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="betoneira" aria-label="Betoneira" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/betoneira.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="tanque" aria-label="Caminhão-tanque" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/tanque.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+        </div>
         <div class="niveis" role="group" aria-label="Escolha o tamanho do passeio">
           <button class="botao botao--gigante nivel nivel--curto" id="passeio-curto" type="button" data-nivel="curto">
             <span class="nivel__estrelas" aria-hidden="true">⭐</span> Passeio curto
@@ -69,7 +86,7 @@
           <div class="medidor-dev" id="medidor-dev" aria-hidden="true" hidden></div>
 
           <button class="botao botao--buzina" id="buzina" type="button" aria-label="Buzinar">
-            <span aria-hidden="true">📯</span>
+            <span class="buzina__icone" id="buzina-icone" aria-hidden="true">📯</span>
             <span class="botao__tecla" aria-hidden="true">B</span>
           </button>
 
@@ -121,7 +138,7 @@
 
       <div class="tela conclusao" id="tela-fim" hidden>
         <h2 class="instrucao__texto">Chegou em casa!</h2>
-        <img class="convite__figura" src="/figuras/carro.svg" alt="" aria-hidden="true" width="120" height="120">
+        <img class="convite__figura" id="fim-figura" src="/figuras/cidade/veiculos/carro.png" alt="" aria-hidden="true" width="132" height="88">
         <p class="convite__texto" id="texto-fim"></p>
         <img class="conclusao__figurinha" id="figurinha" src="" alt="" width="150" height="150" hidden>
         <div class="conclusao__acoes">

@@ -24,6 +24,14 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
 (https://github.com/hfg-gmuend/openmoji), apenas renomeado:
 
   1F388.svg  →  cidade/balao.svg
+  1F692.svg  →  cidade/caminhao-de-bombeiros.svg
+  1F693.svg  →  cidade/carro-de-policia.svg
+  1F525.svg  →  cidade/fogo.svg
+  1F99D.svg  →  cidade/guaxinim.svg
+  1F3D7.svg  →  cidade/obra.svg
+  26FD.svg   →  cidade/bomba-de-combustivel.svg
+  1F6A7.svg  →  cidade/cone.svg
+  1F3B5.svg  →  cidade/nota-musical.svg
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
 entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.

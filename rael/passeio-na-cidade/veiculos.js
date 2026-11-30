@@ -1,0 +1,128 @@
+/**
+ * veiculos.js — catálogo puro dos veículos do Passeio na Cidade, dimensões de parada,
+ * falas do Apêndice A.1 e helpers puros de persistência.
+ *
+ * Módulo puro: não importa three, não toca no DOM e não acessa localStorage diretamente.
+ */
+
+export const CHAVE_VEICULO_SALVO = 'passeio-na-cidade:veiculo';
+
+export const VEICULOS = Object.freeze([
+  Object.freeze({
+    id: 'carro',
+    nome: 'Carrinho azul',
+    icone: '🚗',
+    miniatura: '/figuras/cidade/veiculos/carro.png',
+    som: 'buzina',
+    sirene: false,
+    frente: 1.56,
+    traseira: 1.56,
+    missoes: Object.freeze(['passeio']),
+  }),
+  Object.freeze({
+    id: 'bombeiros',
+    nome: 'Caminhão de bombeiros',
+    icone: '🚒',
+    miniatura: '/figuras/cidade/veiculos/bombeiros.png',
+    som: 'sireneBombeiros',
+    sirene: true,
+    frente: 2.48,
+    traseira: 2.43,
+    missoes: Object.freeze(['incendio']),
+  }),
+  Object.freeze({
+    id: 'policia',
+    nome: 'Carro da polícia',
+    icone: '🚓',
+    miniatura: '/figuras/cidade/veiculos/policia.png',
+    som: 'sirenePolicia',
+    sirene: true,
+    frente: 1.56,
+    traseira: 1.56,
+    missoes: Object.freeze(['bandido']),
+  }),
+  Object.freeze({
+    id: 'betoneira',
+    nome: 'Betoneira',
+    icone: '🚛',
+    miniatura: '/figuras/cidade/veiculos/betoneira.png',
+    som: 'buzinaGrossa',
+    sirene: false,
+    frente: 2.48,
+    traseira: 3.09,
+    missoes: Object.freeze(['obra', 'buraco']),
+  }),
+  Object.freeze({
+    id: 'tanque',
+    nome: 'Caminhão-tanque',
+    icone: '⛽',
+    miniatura: '/figuras/cidade/veiculos/tanque.png',
+    som: 'buzinaGrossa',
+    sirene: false,
+    frente: 2.48,
+    traseira: 2.10,
+    missoes: Object.freeze(['combustivel']),
+  }),
+]);
+
+const POR_ID = new Map(VEICULOS.map(v => [v.id, v]));
+
+export const FALAS_VEICULOS = Object.freeze({
+  cartao: Object.freeze({
+    carro: 'Carrinho azul! Bi-bi!',
+    bombeiros: 'Caminhão de bombeiros! Uóóó, uóóó!',
+    policia: 'Carro da polícia! Ui-ui-ui!',
+    betoneira: 'Betoneira! Vamos construir!',
+    tanque: 'Caminhão-tanque! Vamos abastecer!',
+  }),
+  largada: Object.freeze({
+    bombeiros: 'Plantão dos bombeiros! Vamos ajudar a cidade.',
+    policia: 'Plantão da polícia! Vamos cuidar da cidade.',
+    betoneira: 'Plantão da betoneira! Vamos construir.',
+    tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
+  }),
+  fimDoUltimoPedido: 'Plantão terminado! Vamos voltar para a garagem.',
+  garagemPlantao: 'Que plantão! Você ajudou a cidade inteira!',
+});
+
+export function ehVeiculoValido(id) {
+  return Boolean(id && POR_ID.has(id));
+}
+
+export function obterVeiculo(id = 'carro') {
+  return POR_ID.get(id) || VEICULOS[0];
+}
+
+export function ehVeiculoDeTrabalho(id) {
+  const v = obterVeiculo(id);
+  return v.id !== 'carro';
+}
+
+export function frenteDoVeiculo(id = 'carro') {
+  return obterVeiculo(id).frente;
+}
+
+export function traseiraDoVeiculo(id = 'carro') {
+  return obterVeiculo(id).traseira;
+}
+
+/** Lê o veículo salvo em um objeto compatível com Storage (sem depender de global). */
+export function lerVeiculoSalvo(storage) {
+  try {
+    const salvo = storage?.getItem?.(CHAVE_VEICULO_SALVO);
+    return ehVeiculoValido(salvo) ? salvo : 'carro';
+  } catch {
+    return 'carro';
+  }
+}
+
+/** Grava o veículo escolhido em um objeto compatível com Storage; falhas são ignoradas. */
+export function salvarVeiculo(id, storage) {
+  const valido = ehVeiculoValido(id) ? id : 'carro';
+  try {
+    storage?.setItem?.(CHAVE_VEICULO_SALVO, valido);
+  } catch {
+    /* erro de armazenamento não quebra o jogo */
+  }
+  return valido;
+}

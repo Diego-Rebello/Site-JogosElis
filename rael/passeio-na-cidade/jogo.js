@@ -15,6 +15,7 @@ import {
 } from './missoes.js';
 import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
 import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
+import { frenteDoVeiculo } from './veiculos.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
@@ -46,7 +47,7 @@ const PROXIMA_COR = Object.freeze({ verde: 'amarelo', amarelo: 'vermelho', verme
 const FOLGA_COMPROMISSO = 0.6;
 // Do centro do carro ao para-choque da frente (2,35 m × escala 1,2, Apêndice B) e uma folga:
 // no sinal o carro para com a frente na linha de pare, não com o meio.
-export const FRENTE_DO_CARRO = (2.35 * 1.2) / 2 + 0.15;
+export const FRENTE_DO_CARRO = frenteDoVeiculo('carro');
 
 const SETA_POR_DIRECAO = Object.freeze({
   sul: 'cima',
@@ -121,8 +122,15 @@ const LINHAS_POR_MAPA = new WeakMap();
  * descontada) e o sentido que o semáforo controla. O semáforo olha
  * para quem chega (rotacaoY π = de frente para o norte), então controla quem vai para o sul.
  */
-export function linhaDoSemaforo(mapa = MAPA) {
-  if (LINHAS_POR_MAPA.has(mapa)) return LINHAS_POR_MAPA.get(mapa);
+export function linhaDoSemaforo(mapa = MAPA, veiculo = 'carro') {
+  let porVeiculo = LINHAS_POR_MAPA.get(mapa);
+  if (!porVeiculo) {
+    porVeiculo = new Map();
+    LINHAS_POR_MAPA.set(mapa, porVeiculo);
+  }
+  const frente = frenteDoVeiculo(veiculo);
+  const chave = `${veiculo}:${frente}`;
+  if (porVeiculo.has(chave)) return porVeiculo.get(chave);
   let linha = null;
   const { semaforo } = mapa;
   if (semaforo?.linhaDePare) {
@@ -151,13 +159,13 @@ export function linhaDoSemaforo(mapa = MAPA) {
             para,
             direcao: vetor.direcao,
             ponto: Object.freeze(ponto),
-            distancia: Math.max(0, Math.hypot(ponto.x - a.x, ponto.z - a.z) - FRENTE_DO_CARRO),
+            distancia: Math.max(0, Math.hypot(ponto.x - a.x, ponto.z - a.z) - frente),
           });
         }
       }
     }
   }
-  LINHAS_POR_MAPA.set(mapa, linha);
+  porVeiculo.set(chave, linha);
   return linha;
 }
 
@@ -259,6 +267,7 @@ function espelharBlocos(brincadeira, base = {}) {
 /** Cria o estado inicial do passeio com o carro parado na largada, virado para o sul. */
 export function criarEstadoInicial({
   nivel = 'curto',
+  veiculo = 'carro',
   missoes = [],
   baloesVisiveis = null,
   ponteBaixa = true,
@@ -268,6 +277,7 @@ export function criarEstadoInicial({
 } = {}) {
   return {
     nivel,
+    veiculo,
     // Semente das brincadeiras do parque (sortearDaBrincadeira), tirada do sorteio do passeio.
     semente,
     missoes: Array.isArray(missoes) ? missoes.map(m => ({ ...m })) : [],
@@ -296,6 +306,7 @@ export function criarEstadoInicial({
     // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
     blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
     brincadeira: null,
+    sirene: 0,
     feitos: { baloes: 0, casas: [], ponte: false, portao: false, pulos: false },
     inativo: 0,
     inatividadeAvisada: false,
@@ -306,6 +317,7 @@ export function criarEstadoInicial({
 /** Sorteia as missões do nível pedido e devolve o estado inicial pronto para jogar. */
 export function criarPasseio({
   nivel = 'curto',
+  veiculo = 'carro',
   sortear = Math.random,
   missoes,
   baloesVisiveis,
@@ -316,6 +328,7 @@ export function criarPasseio({
   return criarEstadoInicial({
     semente,
     nivel: plano.nivel,
+    veiculo,
     missoes: missoes ?? plano.missoes,
     baloesVisiveis: baloesVisiveis ?? plano.baloesVisiveis,
     ponteBaixa: plano.ponteBaixa,
@@ -500,7 +513,11 @@ function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa
     if (!arestaIgual(alvo.aresta, de, para)) continue;
     if (!alvoCompativelComMissao(alvo, missao, estadoAlvo)) continue;
 
-    const distAlvo = distanciaNoTrecho(alvo.parada, de, para, mapa);
+    const distEixo = distanciaNoTrecho(alvo.parada, de, para, mapa);
+    const veiculo = estado.veiculo || 'carro';
+    const distAlvo = (veiculo !== 'carro' && alvo.tipo === 'casa')
+      ? Math.max(0.1, Math.min(comprimento - 0.1, distEixo - frenteDoVeiculo(veiculo)))
+      : distEixo;
     if (distAlvo < distancia - 1e-4 || distAlvo >= comprimento - 1e-4) continue;
     if (alvo.id === carro.alvoIgnorado && Math.abs(distAlvo - distancia) < 0.25) continue;
     aFrente.push({ alvo, distAlvo, certo: alvoEhCerto(alvo, missao, estadoAlvo) });
@@ -575,7 +592,12 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const vMax = VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto;
   const aceleracao = vMax / TEMPO_ACELERACAO;
   const eventos = [];
-  const linha = linhaDoSemaforo(mapa);
+  const linha = linhaDoSemaforo(mapa, estado.veiculo || 'carro');
+  let sirene = Math.max(0, (estado.sirene || 0) - dtSeguro);
+  if (entrada?.sirene) {
+    sirene = 3;
+    eventos.push({ tipo: 'sireneLigada' });
+  }
 
   const missaoAgora = () => (concluido ? null : (estado.missoes?.[indiceMissao] || null));
   const alvoDoTipo = tipo => mapa.alvos.find(a => a.tipo === tipo) || { id: tipo, tipo };
@@ -1170,6 +1192,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       baloesEntregues,
       blocos: espelharBlocos(brincadeira, blocosBase),
       brincadeira,
+      sirene,
       feitos,
       inativo,
       inatividadeAvisada,

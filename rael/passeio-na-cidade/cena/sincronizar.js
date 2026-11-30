@@ -20,9 +20,11 @@ import { limitesDoMapa } from '../mapa.js';
 import {
   calcularPoseCamera, calcularPoseGeral, calcularPosePulos, posicionarCamera,
 } from './camera.js';
+import { trocarVeiculo } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
+import { piscarLuzes } from './veiculos.js';
 
-const RAIO_RODA_MUNDO = 0.3 * 1.2;
+const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
 const ALTURA_PULO_BUZINA = 0.7;
 const DURACAO_BALANCO = 0.35;
@@ -892,7 +894,7 @@ export function criarSincronizador({
 
     carro.position.set(xAtual, mapa.carroInicial.y, zAtual);
     carro.rotation.y = Math.PI;
-    const anguloRoda = -((pose.distanciaTotal || 0) + Math.abs(deltaZ)) / RAIO_RODA_MUNDO;
+    const anguloRoda = -((pose.distanciaTotal || 0) + Math.abs(deltaZ)) / ((carro.userData.raioRoda || 0.3) * 1.2 || RAIO_RODA_BASE);
     for (const roda of carro.userData.rodas) {
       roda.rotation.x = anguloRoda;
     }
@@ -959,6 +961,11 @@ export function criarSincronizador({
     if (l) larguraTela = l;
     if (a) alturaTela = a;
 
+    const tipoVeiculo = estado.veiculo || 'carro';
+    if (cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo) {
+      trocarVeiculo(cidade, tipoVeiculo);
+    }
+
     const pose = poseDoCarro(estado, mapa);
     const { carro } = cidade.dinamicos;
 
@@ -983,7 +990,8 @@ export function criarSincronizador({
       carro.position.z = pose.z;
       carro.rotation.y = pose.rotacaoY + balancoY;
 
-      const anguloRoda = -(estado.carro.distanciaTotal || 0) / RAIO_RODA_MUNDO;
+      const raioRodaMundo = (carro.userData.raioRoda || 0.3) * 1.2 || RAIO_RODA_BASE;
+      const anguloRoda = -(estado.carro.distanciaTotal || 0) / raioRodaMundo;
       for (const roda of carro.userData.rodas) {
         roda.rotation.x = anguloRoda;
       }
@@ -1035,6 +1043,11 @@ export function criarSincronizador({
 
     if (tempoFixo === null) relogioBrinquedos += dt;
     const tBrinquedos = tempoFixo !== null ? tempoFixo : relogioBrinquedos;
+    piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0);
+    if (carro.userData.tambor && !reduzirMovimento && (!imediato || tempoFixo !== null)) {
+      const rotPorSeg = (estado.acao?.animando || 0) > 0 ? 3 : 0.8;
+      carro.userData.tambor.rotation.z = tBrinquedos * rotPorSeg * Math.PI * 2;
+    }
     atualizarSemaforo(estado);
     atualizarPonteEAlavanca(estado, dt, tBrinquedos);
     atualizarPortao(estado);

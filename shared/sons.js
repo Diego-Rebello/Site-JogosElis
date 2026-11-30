@@ -143,9 +143,29 @@ const RECEITAS = {
     nota(ctx, { frequencia: 1320, duracao: 0.14, tipo: 'triangle', volume: 0.06, inicio: 0.01 });
     glissando(ctx, { de: 180, para: 110, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0.02 });
   },
+
+  // Sirene dos bombeiros: desliza de 550 Hz para 880 Hz e volta (1,2 s).
+  sireneBombeiros: ctx => {
+    glissando(ctx, { de: 550, para: 880, duracao: 0.58, tipo: 'triangle', volume: 0.12, inicio: 0 });
+    glissando(ctx, { de: 880, para: 550, duracao: 0.6, tipo: 'triangle', volume: 0.12, inicio: 0.58 });
+  },
+
+  // Sirene da polícia: alterna 660 Hz e 880 Hz, 3 vezes por segundo, 1,2 s.
+  sirenePolicia: ctx => {
+    for (let i = 0; i < 6; i += 1) {
+      const freq = i % 2 === 0 ? 660 : 880;
+      nota(ctx, { frequencia: freq, duracao: 0.17, tipo: 'triangle', volume: 0.1, inicio: i * 0.2 });
+    }
+  },
+
+  // Buzina grossa de caminhão: 2 notas graves (0,5 s).
+  buzinaGrossa: ctx => {
+    nota(ctx, { frequencia: 164.81, duracao: 0.16, tipo: 'sawtooth', volume: 0.07, inicio: 0 });
+    nota(ctx, { frequencia: 146.83, duracao: 0.24, tipo: 'sawtooth', volume: 0.07, inicio: 0.22 });
+  },
 };
 
-/** Toca 'clique', 'acerto', 'erro', 'vitoria', 'buzina', 'pop', 'mola' ou 'clanc'. Não faz nada no mudo. */
+/** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */
 export function tocar(nome) {
   if (lerMudo()) return;
   const receita = RECEITAS[nome];

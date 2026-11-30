@@ -13,7 +13,6 @@ import {
   criarArvore,
   criarBalao,
   criarBlocoDePular,
-  criarCarrinho,
   criarCasa,
   criarCerca,
   criarChave,
@@ -29,6 +28,7 @@ import {
   juntarPorMaterial,
   malha,
 } from './pecas.js';
+import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
 function juntarSetor(nome, grupoBruto) {
   const setor = juntarPorMaterial(grupoBruto, { ignorarDinamicos: true });
@@ -314,7 +314,7 @@ function montarSetorParque(mapa, raizDinamicos) {
 }
 
 /** Monta toda a cidade 3D a partir do mapa e devolve `{ raiz, setores, dinamicos }`. */
-export function montarCidade(mapa = MAPA) {
+export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
   const limites = limitesDoMapa(mapa);
   const raiz = new THREE.Group();
   raiz.name = `cidade-${mapa.nome}`;
@@ -341,7 +341,7 @@ export function montarCidade(mapa = MAPA) {
 
   grupoSetores.add(...setorQuadras, ...setorRuas, setorInterdicoes, setorRio, setorPonte, setorParque);
 
-  const carro = criarCarrinho(COR.carro);
+  const carro = criarVeiculo(veiculo);
   carro.scale.setScalar(1.2);
   carro.position.set(mapa.carroInicial.x, mapa.carroInicial.y, mapa.carroInicial.z);
   carro.rotation.y = mapa.carroInicial.rotacaoY;
@@ -418,6 +418,7 @@ export function montarCidade(mapa = MAPA) {
     },
     dinamicos: {
       carro,
+      grupoDinamicos,
       semaforo,
       ponte,
       alavanca,
@@ -432,6 +433,25 @@ export function montarCidade(mapa = MAPA) {
       garagem,
     },
   };
+}
+
+/** Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do anterior. */
+export function trocarVeiculo(cidade, tipo = 'carro') {
+  const atual = cidade?.dinamicos?.carro;
+  if (!atual) return null;
+  if (atual.userData?.tipo === tipo) return atual;
+  const novo = criarVeiculo(tipo);
+  novo.scale.setScalar(1.2);
+  novo.position.copy(atual.position);
+  novo.rotation.copy(atual.rotation);
+  const pai = atual.parent || cidade.dinamicos.grupoDinamicos;
+  if (pai) {
+    pai.remove(atual);
+    pai.add(novo);
+  }
+  descartarObjeto3D(atual);
+  cidade.dinamicos.carro = novo;
+  return novo;
 }
 
 /**

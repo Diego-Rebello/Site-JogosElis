@@ -35,7 +35,7 @@ export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
 export const BLOCOS_POR_NIVEL = Object.freeze({ curto: 3, medio: 5, longo: 5 });
 
 export const FALAS_FIXAS = Object.freeze({
-  convite: 'Vamos passear na cidade! Escolha o passeio.',
+  convite: 'Vamos passear na cidade! Escolha o veículo e o passeio.',
   largada: 'Bi-bi! Vamos passear! Use as setas para dirigir.',
   ajuda: 'Siga as setinhas verdes!',
   semRua: 'Por aí não tem rua.',

@@ -621,6 +621,31 @@ const VISTAS = {
     void betoneira;
     return poseDoJogoEm(-6.5, 0);
   },
+  miniatura: () => {
+    const id = parametros.get('veiculo') || 'carro';
+    const fabricas = {
+      carro: () => criarCarrinho(COR.carro),
+      bombeiros: criarCaminhaoDeBombeiros,
+      policia: criarCarroDePolicia,
+      betoneira: criarBetoneira,
+      tanque: criarCaminhaoTanque,
+    };
+    const criar = fabricas[id] || fabricas.carro;
+    cidade.raiz.visible = false;
+    pecasNovas.clear();
+    cena.background = new THREE.Color('#fff6d6');
+    cena.fog = null;
+    const v = criar();
+    v.scale.setScalar(1.2);
+    v.position.set(0, 0, 0);
+    v.rotation.y = 0.55;
+    pecasNovas.add(v);
+    const caminhao = ['bombeiros', 'betoneira', 'tanque'].includes(id);
+    return poseLivre(
+      [0, caminhao ? 1.15 : 0.9, 0],
+      caminhao ? [0, 3.8, -8.5] : [0, 3.0, -6.7],
+    );
+  },
 };
 
 const montarVista = VISTAS[VISTA] || VISTAS.cidade;
@@ -633,9 +658,11 @@ function enquadrar() {
   posicionarSol(pose.foco);
   // Mesma regra do posicionarCamera do jogo: névoa e alcance crescem com a distância.
   const distancia = pose.posicao.distanceTo(pose.foco);
-  const escala = Math.max(1, distancia / 80);
-  cena.fog.near = 55 * escala;
-  cena.fog.far = 110 * escala;
+  if (cena.fog) {
+    const escala = Math.max(1, distancia / 80);
+    cena.fog.near = 55 * escala;
+    cena.fog.far = 110 * escala;
+  }
   camera.far = Math.max(200, distancia + 160);
   camera.updateProjectionMatrix();
 }

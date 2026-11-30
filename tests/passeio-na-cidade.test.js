@@ -771,7 +771,7 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
 
   it('produz as falas exatas do Apêndice A sem trocar palavras', () => {
     expect(FALAS_FIXAS).toEqual({
-      convite: 'Vamos passear na cidade! Escolha o passeio.',
+      convite: 'Vamos passear na cidade! Escolha o veículo e o passeio.',
       largada: 'Bi-bi! Vamos passear! Use as setas para dirigir.',
       ajuda: 'Siga as setinhas verdes!',
       semRua: 'Por aí não tem rua.',
