@@ -272,6 +272,8 @@ describe('Passeio na Cidade — estações, câmera de estação e modo Parque d
           const p = br.pedido.find(x => (br.restante?.[x.tipo] || 0) > 0);
           const f = p ? br.frutas.find(x => !x.pega && x.tipo === p.tipo) : null;
           if (f) tocou = f.id;
+        } else if (br.nome === 'esconde') {
+          if (br.fase === 'procurando') tocou = br.esconderijoId;
         } else if (!br.pulo && br.proximo) {
           tocou = `bloco-${br.proximo}`;
         }

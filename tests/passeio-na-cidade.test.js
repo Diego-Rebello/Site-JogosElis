@@ -1025,6 +1025,8 @@ function roboCompleta(estadoInicial, maxPassos = 6000, dt = 1 / 30) {
         const precisa = br.pedido.find(p => (br.restante?.[p.tipo] || 0) > 0);
         const fruta = precisa ? br.frutas.find(f => !f.pega && f.tipo === precisa.tipo) : null;
         if (fruta) tocar = fruta.id;
+      } else if (br?.nome === 'esconde' && br.ativo) {
+        if (br.fase === 'procurando') tocar = br.esconderijoId;
       } else if (!estado.blocos.pulo) {
         tocar = `bloco-${estado.blocos.proximo}`;
       }

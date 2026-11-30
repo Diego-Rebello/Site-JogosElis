@@ -38,6 +38,7 @@ import {
   criarCesta,
   criarChaoDaEstacao,
   criarDinoNovo,
+  criarEsconderijo,
 } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
@@ -392,6 +393,13 @@ function montarSetorParque(mapa, raizDinamicos) {
       const cesta = criarCesta();
       cesta.position.set(estacoes.lanche.cesta.x, 0.2, estacoes.lanche.cesta.z);
       bruto.add(arvore, cesta);
+    }
+    if (estacoes.esconde) {
+      for (const esc of estacoes.esconde.esconderijos) {
+        const peca = criarEsconderijo(esc.tipo);
+        peca.position.set(esc.x, 0.2, esc.z);
+        bruto.add(peca);
+      }
     }
   }
 

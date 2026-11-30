@@ -38,6 +38,7 @@ import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
 import { obterBrincadeira } from './parque/registro.js';
+import { falaEscondeCerto, falaEscondeErrado } from './parque/esconde.js';
 import { falaFrutaCerta, falaFrutaErrada } from './parque/lanche.js';
 import { geradorComSemente } from './sorteio.js';
 import {
@@ -289,6 +290,12 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   });
   if (brincadeiraDev && obterBrincadeira(brincadeiraDev)) {
     estado = pularParaMissao(estado, 'pulos', mapaAtual, { lugarForcado: brincadeiraDev });
+    if (parado && brincadeiraDev === 'esconde') {
+      estado = {
+        ...estado,
+        brincadeira: obterBrincadeira('esconde').criar(estado.nivel, sortear, { ativo: true, parado: true }),
+      };
+    }
   } else if (missaoDev) {
     estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
   }
@@ -1363,6 +1370,14 @@ const REACOES = Object.freeze({
       } else {
         tocar('erro');
         ctx.falas.push(falaFrutaErrada(evento.fruta, evento.frutaPedida));
+      }
+    } else if (evento.nome === 'esconde') {
+      if (evento.certo) {
+        tocar('acerto');
+        ctx.falas.push(falaEscondeCerto(evento.lugar));
+      } else {
+        tocar('pop');
+        ctx.falas.push(falaEscondeErrado(evento.surpresa));
       }
     }
   },

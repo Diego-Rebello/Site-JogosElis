@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import { COR, material, texturaDeHalo } from './materiais.js';
-import { juntarPorMaterial, malha } from './pecas.js';
-import { COR_NOVA } from './pecas-cidade.js';
+import { caixaRedonda, criarArvore, criarCasa, juntarPorMaterial, malha } from './pecas.js';
+import { COR_NOVA, texturaDeFigura } from './pecas-cidade.js';
 
 /**
  * Dino 2.0: cabeça grande com focinho, olhos grandes com brilho, bochechas, barriga
@@ -311,4 +311,100 @@ export function criarCesta() {
   bruto.add(corpo, fundo, alca);
   g.add(juntarPorMaterial(bruto));
   return g;
+}
+
+/** Arbusto grande e redondo (esconde o dino agachado). */
+export function criarArbusto() {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const folha = material(0x4caf50, { flatShading: true, roughness: 0.85 });
+  for (const [x, y, z, r] of [[0, 0.95, 0, 1.15], [-0.95, 0.7, 0.1, 0.85], [0.95, 0.7, 0.1, 0.85], [0, 1.5, 0.25, 0.75]]) {
+    const bola = malha(new THREE.IcosahedronGeometry(r, 1), folha);
+    bola.position.set(x, y, z);
+    bruto.add(bola);
+  }
+  for (const [x, y, z, c] of [[-0.5, 1.6, -0.75, 0xff6b9a], [0.6, 1.2, -0.95, 0xffcc1f], [0.1, 0.65, -1.1, 0xffffff], [-1.1, 0.9, -0.6, 0xb07cff]]) {
+    const flor = malha(new THREE.SphereGeometry(0.11, 10, 8), material(c), { sombra: false });
+    flor.position.set(x, y, z);
+    bruto.add(flor);
+  }
+  g.add(juntarPorMaterial(bruto));
+  return g;
+}
+
+/** Escorregador: escada, plataforma com grade e rampa amarela. */
+export function criarEscorregador() {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const vermelho = material(COR_NOVA.vermelho, { roughness: 0.5 });
+  const amarelo = material(0xffcc1f, { roughness: 0.4 });
+  for (const x of [-0.45, 0.45]) {
+    for (const z of [0.55, 1.35]) {
+      const pe = malha(new THREE.CylinderGeometry(0.06, 0.06, 1.9, 8), vermelho);
+      pe.position.set(x, 0.95, z);
+      bruto.add(pe);
+    }
+  }
+  const plataforma = caixaRedonda(1.1, 0.12, 1.0, 0.04, vermelho);
+  plataforma.position.set(0, 1.8, 0.95);
+  bruto.add(plataforma);
+  for (let k = 0; k < 5; k += 1) {
+    const degrau = malha(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 6), material(0xffffff));
+    degrau.rotation.z = Math.PI / 2;
+    degrau.position.set(0, 0.3 + k * 0.33, 1.5 + k * 0.02);
+    bruto.add(degrau);
+  }
+  const rampa = caixaRedonda(0.95, 0.1, 2.5, 0.04, amarelo);
+  rampa.position.set(0, 1.05, -0.55);
+  rampa.rotation.x = -0.72;
+  bruto.add(rampa);
+  for (const x of [-0.5, 0.5]) {
+    const borda = caixaRedonda(0.08, 0.22, 2.5, 0.03, amarelo);
+    borda.position.set(x, 1.15, -0.55);
+    borda.rotation.x = -0.72;
+    bruto.add(borda);
+  }
+  const perfil = juntarPorMaterial(bruto);
+  // De perfil para a câmera: escada à direita da tela, rampa descendo para a esquerda.
+  perfil.rotation.y = Math.PI / 2;
+  g.add(perfil);
+  return g;
+}
+
+/** Casinha de brincar: a casa da cidade em miniatura, rosa, com telhado azul. */
+export function criarCasinha() {
+  const casa = criarCasa({ largura: 2.6, profundidade: 2.4, corParede: 0xffd1e3, corTelhado: 0x2f80ed, chamine: false });
+  casa.rotation.y = Math.PI;
+  casa.position.z = 0;
+  const g = new THREE.Group();
+  casa.scale.setScalar(0.85);
+  g.add(casa);
+  return g;
+}
+
+/** Árvore grande de esconder (a árvore da cidade, um pouco maior). */
+export function criarArvoreDeEsconder() {
+  const arvore = criarArvore({ pequena: false, corFolha: 0x5fbf4a });
+  arvore.scale.setScalar(1.3);
+  return arvore;
+}
+
+export function criarEsconderijo(tipo) {
+  if (tipo === 'arbusto') return criarArbusto();
+  if (tipo === 'escorregador') return criarEscorregador();
+  if (tipo === 'casinha') return criarCasinha();
+  return criarArvoreDeEsconder();
+}
+
+/** Surpresa que pula de um esconderijo vazio (sapo, borboleta, passarinho). */
+export function criarSurpresa(arquivo) {
+  const mat = new THREE.SpriteMaterial({
+    map: texturaDeFigura(arquivo, { redonda: false, escalaIcone: 1 }),
+    depthWrite: false,
+  });
+  mat.userData.proprio = true;
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.2, 1.2, 1);
+  sprite.renderOrder = 6;
+  return sprite;
 }

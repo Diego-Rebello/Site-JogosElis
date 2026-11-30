@@ -1,6 +1,7 @@
 import { MAPA, NO_GARAGEM, NO_PARQUE } from '../mapa.js';
 import '../parque/pulos.js';
 import '../parque/lanche.js';
+import '../parque/esconde.js';
 import { listarBrincadeiras, obterBrincadeira, sortearDaBrincadeira } from '../parque/registro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 

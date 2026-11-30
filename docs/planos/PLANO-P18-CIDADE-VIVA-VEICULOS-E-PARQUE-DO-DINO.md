@@ -1506,9 +1506,11 @@ peças da estação que já existirem).
 3. Depois de 2 erros, o rabo balança forte (ajuda).
 
 **Aceite:**
-- [ ] O rabo para fora mede ≥ 40 px.
-- [ ] O esconderijo não se repete em duas rodadas seguidas.
-- [ ] Portão de captura com o ok do Diego.
+- [x] O rabo para fora mede ≥ 40 px. _(79 px para fora do arbusto em 1366×768 na câmera de estação)_
+- [x] O esconderijo não se repete em duas rodadas seguidas. _(`tests/passeio-na-cidade-esconde.test.js`)_
+- [ ] Portão de captura com o ok do Diego. _(falta o Diego; `/tmp/p18-capturas/etapa-d4-esconde.png` 83 calls / 75 156 tri)_
+
+> **Revisão D4 (2026-11-30, Antigravity).** `parque/esconde.js` (puro) implementado com 3 rodadas sem repetir esconderijo consecutivo, cortina `#cortina-esconde` (0 → 60 % em 0,4 s, troca no meio e clareia em 0,4 s), surpresas (`sapo.svg`, `borboleta.svg`, `passarinho.svg`) por 1,2 s, ajuda no rabo (`raboForte` após 2 erros), 3 modos de toque (esfera raio 1,6 m, teclas 1–4 da esquerda para a direita e botões `🌿`/`🛝`/`🏠`/`🌳`) e falas do Apêndice A.4. `pecas-parque.js` + `cidade.js` mesclam arbusto, escorregador, casinha e árvore grande estaticamente no `setorParque` (83 draw calls, 75 156 tri; rabo medido em 79 px). `npm test` (58 arquivos / 756 testes, ouro regravado só no parque), `npm run typecheck` e `npm run build` verdes. Falta apenas o ok do Diego na captura `/tmp/p18-capturas/etapa-d4-esconde.png`.
 
 > **Prompt:** “Execute a Etapa D4.”
 

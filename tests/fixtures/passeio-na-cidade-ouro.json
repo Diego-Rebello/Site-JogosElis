@@ -173,7 +173,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -218,47 +218,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas bananas."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "banana",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "banana",
-          "frutaId": "fruta-6"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -492,7 +492,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -537,47 +537,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-5"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -1261,7 +1261,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1319,59 +1319,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "maca",
-          "frutaId": "fruta-1"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -1683,7 +1671,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -1741,59 +1729,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três bananas."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "banana",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "banana",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "banana",
-          "frutaId": "fruta-6"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -2125,7 +2101,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2183,59 +2159,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três bananas."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "banana",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "banana",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "banana",
-          "frutaId": "fruta-6"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -2919,7 +2883,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -2933,68 +2897,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs e uma uva."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -4549,7 +4504,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -4563,68 +4518,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas e uma maçã."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-5"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -4856,7 +4802,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -4901,47 +4847,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-3"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -5812,7 +5758,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -5857,47 +5803,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-5"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -6175,7 +6121,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -6220,47 +6166,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-4"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -6506,7 +6452,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -6551,47 +6497,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-1"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-escorregador",
+          "lugar": "no escorregador"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -6958,7 +6904,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "partiu",
@@ -7003,67 +6949,77 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer duas maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "uva",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-2",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "uma borboleta",
+          "arquivo": "borboleta.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "uva",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-2",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "uma borboleta",
+          "arquivo": "borboleta.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-1"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": false,
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "uma borboleta",
+          "arquivo": "borboleta.svg",
+          "tentativas": 1,
+          "texto": "Esconde-esconde do dino"
+        },
+        {
+          "tipo": "brincadeiraPasso",
+          "nome": "esconde",
+          "certo": true,
+          "rodada": 3,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -8191,7 +8147,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -8236,76 +8192,67 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs."
         },
         {
-          "tipo": "puloErrado",
-          "numero": 2,
-          "esperado": 1,
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-5",
           "tentativas": 1,
-          "fala": "Esse é o dois. Agora é o um!"
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 3,
-          "esperado": 2,
-          "tentativas": 2,
-          "fala": "Esse é o três. Agora é o dois!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "mostrarAjuda",
-          "motivo": "tentativas",
-          "texto": "Pulos do dino: 1-2-3"
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": false,
+          "fruta": "banana",
+          "frutaPedida": "maca",
+          "frutaId": "fruta-5",
+          "tentativas": 1,
+          "texto": "Lanche do dino"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-1"
         },
         {
-          "tipo": "puloErrado",
-          "numero": 4,
-          "esperado": 3,
-          "tentativas": 3,
-          "fala": "Esse é o quatro. Agora é o três!"
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 3,
-          "fala": "Três!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 3
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-3",
-          "texto": "Pulos do dino: 1-2-3",
-          "fala": "Um, dois, três! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 3,
-          "texto": "Pulos do dino: 1-2-3"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -9581,7 +9528,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9639,59 +9586,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três bananas."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "banana",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "banana",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "banana",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -10536,7 +10471,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -10594,59 +10529,47 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três bananas."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "banana",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "banana",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "banana",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "banana"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -12248,7 +12171,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -12306,89 +12229,77 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "uva",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-4",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "um passarinho",
+          "arquivo": "passarinho.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "uva",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-4",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "um passarinho",
+          "arquivo": "passarinho.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-5"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "uva",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-4",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "uma borboleta",
+          "arquivo": "borboleta.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "maca",
-          "frutaId": "fruta-3"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -12984,7 +12895,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "lanche"
+          "lugarId": "esconde"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -13042,89 +12953,77 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Lanche do dino",
-          "fala": "O dino está com fome! Ele quer três maçãs."
+          "texto": "Esconde-esconde do dino",
+          "fala": "O dino se escondeu! Onde ele está?"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "banana",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-5",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "um sapo",
+          "arquivo": "sapo.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 1,
-          "fruta": "maca",
-          "frutaId": "fruta-2"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 1,
+          "esconderijoId": "esconderijo-arvore",
+          "lugar": "atrás da árvore"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "banana",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-5",
+          "esconderijoId": "esconderijo-arbusto",
+          "surpresa": "uma borboleta",
+          "arquivo": "borboleta.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 2,
-          "fruta": "maca",
-          "frutaId": "fruta-4"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 2,
+          "esconderijoId": "esconderijo-casinha",
+          "lugar": "na casinha"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": false,
-          "fruta": "banana",
-          "frutaPedida": "maca",
-          "frutaId": "fruta-5",
+          "esconderijoId": "esconderijo-escorregador",
+          "surpresa": "um sapo",
+          "arquivo": "sapo.svg",
           "tentativas": 1,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "brincadeiraPasso",
-          "nome": "lanche",
+          "nome": "esconde",
           "certo": true,
-          "numero": 3,
-          "fruta": "maca",
-          "frutaId": "fruta-6"
-        },
-        {
-          "tipo": "lancheMastigando",
-          "fruta": "maca"
+          "rodada": 3,
+          "esconderijoId": "esconderijo-arbusto",
+          "lugar": "atrás do arbusto"
         },
         {
           "tipo": "brincadeiraConcluida",
-          "nome": "lanche"
+          "nome": "esconde"
         },
         {
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
-          "texto": "Lanche do dino",
-          "fala": "Nham, nham! Barriga cheia!"
+          "texto": "Esconde-esconde do dino",
+          "fala": "Você achou o dino três vezes!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 5,
-          "texto": "Lanche do dino"
+          "texto": "Esconde-esconde do dino"
         },
         {
           "tipo": "partiu",
@@ -13827,7 +13726,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -13841,68 +13740,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas uvas e uma maçã."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "uva",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "uva",
+          "frutaId": "fruta-3"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "maca",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",
@@ -16174,7 +16064,7 @@
         {
           "tipo": "lugarSorteado",
           "missaoTipo": "parque",
-          "lugarId": "pulos"
+          "lugarId": "lanche"
         },
         {
           "tipo": "partiu",
@@ -16188,68 +16078,59 @@
         },
         {
           "tipo": "chegouNoParque",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Ajude o dino a pular! Toque no bloco número um."
+          "texto": "Lanche do dino",
+          "fala": "O dino está com fome! Ele quer duas maçãs e uma uva."
         },
         {
-          "tipo": "puloComecou",
-          "numero": 1
-        },
-        {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 1,
-          "fala": "Um!"
+          "fruta": "maca",
+          "frutaId": "fruta-2"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 2
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 2,
-          "fala": "Dois!"
+          "fruta": "maca",
+          "frutaId": "fruta-6"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 3
+          "tipo": "lancheMastigando",
+          "fruta": "maca"
         },
         {
-          "tipo": "puloCerto",
+          "tipo": "brincadeiraPasso",
+          "nome": "lanche",
+          "certo": true,
           "numero": 3,
-          "fala": "Três!"
+          "fruta": "uva",
+          "frutaId": "fruta-4"
         },
         {
-          "tipo": "puloComecou",
-          "numero": 4
+          "tipo": "lancheMastigando",
+          "fruta": "uva"
         },
         {
-          "tipo": "puloCerto",
-          "numero": 4,
-          "fala": "Quatro!"
-        },
-        {
-          "tipo": "puloComecou",
-          "numero": 5
-        },
-        {
-          "tipo": "puloCerto",
-          "numero": 5,
-          "fala": "Cinco!"
-        },
-        {
-          "tipo": "pulosCompletos",
-          "quantidade": 5
+          "tipo": "brincadeiraConcluida",
+          "nome": "lanche"
         },
         {
           "tipo": "alvoCerto",
-          "alvo": "bloco-5",
-          "texto": "Pulos do dino: 1-2-3-4-5",
-          "fala": "Um, dois, três, quatro, cinco! O dino adorou!"
+          "alvo": "bloco-1",
+          "texto": "Lanche do dino",
+          "fala": "Nham, nham! Barriga cheia!"
         },
         {
           "tipo": "missaoCumprida",
           "indice": 11,
-          "texto": "Pulos do dino: 1-2-3-4-5"
+          "texto": "Lanche do dino"
         },
         {
           "tipo": "partiu",

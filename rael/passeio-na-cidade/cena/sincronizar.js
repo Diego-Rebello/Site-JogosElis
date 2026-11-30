@@ -32,7 +32,7 @@ import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
-import { abrirBocaDoDino, criarFruta } from './pecas-parque.js';
+import { abrirBocaDoDino, criarFruta, criarSurpresa } from './pecas-parque.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -171,6 +171,8 @@ export function criarSincronizador({
   let dinoEstacaoAtual = 'pulos';
   let caminhadaDino = null;
   let lancheVisual = null; // { frutas: Map<id, { tipo, malha, base }> }
+  let escondeSurpresaVisual = null; // { chave, sprite }
+  let escondeAtivo = false;
 
   const cadeado = pecaPortao.userData.cadeado;
   const baseCadeadoY = cadeado.position.y;
@@ -504,6 +506,51 @@ export function criarSincronizador({
         malha.rotation.y = 0;
       }
     }
+  }
+
+  function limparEscondeVisual() {
+    escondeAtivo = false;
+    if (!escondeSurpresaVisual) return;
+    grupoMissoes.remove(escondeSurpresaVisual.sprite);
+    descartarObjeto3D(escondeSurpresaVisual.sprite);
+    escondeSurpresaVisual = null;
+  }
+
+  function atualizarEsconde(estado) {
+    const b = estado?.brincadeira;
+    if (estado?.concluido || b?.nome !== 'esconde' || !b?.ativo) {
+      limparEscondeVisual();
+      return;
+    }
+    escondeAtivo = b.fase === 'procurando';
+    const surpresa = b.surpresa;
+    if (!surpresa) {
+      if (escondeSurpresaVisual) {
+        grupoMissoes.remove(escondeSurpresaVisual.sprite);
+        descartarObjeto3D(escondeSurpresaVisual.sprite);
+        escondeSurpresaVisual = null;
+      }
+      return;
+    }
+    const chave = `${surpresa.esconderijoId}:${surpresa.arquivo}:${b.indiceSurpresa || 0}`;
+    if (!escondeSurpresaVisual || escondeSurpresaVisual.chave !== chave) {
+      if (escondeSurpresaVisual) {
+        grupoMissoes.remove(escondeSurpresaVisual.sprite);
+        descartarObjeto3D(escondeSurpresaVisual.sprite);
+      }
+      const sprite = criarSurpresa(surpresa.arquivo);
+      grupoMissoes.add(sprite);
+      escondeSurpresaVisual = { chave, sprite };
+    }
+    const esc = mapa.parqueDoDino?.estacoes?.esconde?.esconderijos?.find(
+      item => item.id === surpresa.esconderijoId,
+    );
+    if (!esc) return;
+    const k = limitar01(surpresa.tempo / surpresa.duracao);
+    const puloY = 2.0 + Math.sin(Math.PI * k) * 1.5;
+    escondeSurpresaVisual.sprite.position.set(esc.x, puloY, esc.z - 0.6);
+    const escala = 1.1 + 0.15 * Math.sin(Math.PI * k);
+    escondeSurpresaVisual.sprite.scale.set(escala, escala, 1);
   }
 
   function atualizarLamaELava(estado, dt, t, imediato) {
@@ -2252,6 +2299,40 @@ export function criarSincronizador({
         bocaDino = 1;
         inclinacaoCabeca = 0.25;
       }
+    } else if (estado.brincadeira?.nome === 'esconde' && estado.brincadeira?.ativo && !caminhadaDino) {
+      const bEsc = estado.brincadeira;
+      const escId = bEsc.visualEsconderijoId || bEsc.esconderijoId;
+      const esc = mapa.parqueDoDino?.estacoes?.esconde?.esconderijos?.find(item => item.id === escId);
+      if (esc) {
+        const escondidoX = esc.x - 0.6;
+        const escondidoZ = esc.z + 1.15;
+        if (bEsc.fase === 'achou') {
+          const ka = limitar01(bEsc.tempoFase / 1.2);
+          const salto = Math.sin(Math.PI * ka) * 1.4;
+          dino.position.set(
+            THREE.MathUtils.lerp(escondidoX, esc.x, Math.min(1, ka * 1.3)),
+            0.2 + salto,
+            THREE.MathUtils.lerp(escondidoZ, esc.z - 1.5, Math.min(1, ka * 1.3)),
+          );
+          rotacaoDino = ROTACAO_DINO_ESTACAO.esconde ?? 0.2;
+          dino.rotation.y = rotacaoDino;
+          dino.userData.corpo?.scale.set(1, 1, 1);
+          bocaDino = 1;
+          if (!reduzirMovimento) raboRotY = Math.sin(t * 12) * 0.32;
+        } else {
+          // Agachado atrás do esconderijo, virado para o leste: o rabo sai pela direita da tela (−x).
+          dino.position.set(escondidoX, 0.2, escondidoZ);
+          rotacaoDino = -Math.PI / 2 - 0.3;
+          dino.rotation.y = rotacaoDino;
+          dino.userData.corpo?.scale.set(1, 0.62, 1);
+          const ajudaRabo = Boolean(bEsc.raboForte || estado.ajudaVisivel);
+          if (!reduzirMovimento && !imediato) {
+            raboRotY = ajudaRabo ? Math.sin(t * 10) * 0.45 : Math.sin(t * 3.2) * 0.16;
+          } else {
+            raboRotY = ajudaRabo ? 0.35 : 0.12;
+          }
+        }
+      }
     }
     abrirBocaDoDino(dino, bocaDino);
     if (dino.userData.cabeca) dino.userData.cabeca.rotation.x = inclinacaoCabeca;
@@ -2300,6 +2381,18 @@ export function criarSincronizador({
         const distancia = ray.distanceSqToPoint(entry.malha.position) / (1.2 ** 2);
         if (distancia < melhorDistancia) {
           melhor = id;
+          melhorDistancia = distancia;
+        }
+      }
+    }
+    if (escondeAtivo) {
+      for (const esc of mapa.parqueDoDino?.estacoes?.esconde?.esconderijos || []) {
+        posAlvoTmp.set(esc.x, 1.2, esc.z);
+        esferaToque.set(posAlvoTmp, 1.6);
+        if (!ray.intersectsSphere(esferaToque)) continue;
+        const distancia = ray.distanceSqToPoint(posAlvoTmp) / (1.6 ** 2);
+        if (distancia < melhorDistancia) {
+          melhor = esc.id;
           melhorDistancia = distancia;
         }
       }
@@ -2688,6 +2781,7 @@ export function criarSincronizador({
     atualizarBuraco(estado, dt, imediato, fioEmUso);
     atualizarCombustivel(estado, dt, tBrinquedos, imediato);
     atualizarLanche(estado, tBrinquedos, imediato);
+    atualizarEsconde(estado);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -2733,6 +2827,7 @@ export function criarSincronizador({
     limparEstrelasVisual();
     limparLamaELavaVisual();
     limparLancheVisual();
+    limparEscondeVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
