@@ -1350,8 +1350,13 @@ Igual à P19-1, com estas perguntas a mais:
 - Nenhuma conquista antiga muda.
 
 **Aceite:**
-- [ ] Os três comandos passam.
-- [ ] O álbum, página “Cidade”, mostra as conquistas novas (captura).
+- [x] Os três comandos passam. (`npm test`: 62 arquivos, 814 testes; `npm run typecheck` sem erro; `npm run build` com 373 endereços no precache)
+- [x] O álbum, página “Cidade”, mostra as conquistas novas (captura). (`/tmp/p19-capturas/etapa-c1-conquistas.png`: ambulância no fim da 4ª linha e curativo na 5ª, com 3 bolinhas de meta cada)
+
+**Revisão (2026-11-30, Antigravity + Claude):**
+- Feito: `cidade-socorrista` e `cidade-doutor` em `CONQUISTAS_DA_CIDADE` (texto exato do passo 2), `pacientes` e `consultas` no objeto de `acumularPasseio` sem tirar nenhum contador da P18, e testes em `tests/conquistas-descobertas.test.js` (marcas antigas valem 0, soma de duas rodadas, libera com 3, `cidade-ponte` continua ganha; as duas entram no teste de meta da E2). Fase B feita, então as duas conquistas entram. O `tela.js` já mandava `pacientes` e `consultas` em `feitosDoPasseio` desde a A4/B2. `passeio-na-cidade-ouro.test.js` passou sem regravar.
+- Fora do previsto: o Gemini escreveu o código e a captura e parou sem commit (fim dos limites); o Claude conferiu, rodou os três comandos e fez o commit.
+- Falta: nada.
 
 > **Prompt:** “Execute a Etapa C1. Só `cidade-socorrista`, se a Fase B não foi feita.”
 

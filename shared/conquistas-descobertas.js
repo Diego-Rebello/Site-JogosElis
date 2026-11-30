@@ -257,6 +257,18 @@ const CONQUISTAS_DA_CIDADE = [
     parabens: 'Você já tocou três músicas inteiras com o dino!',
     medir: contexto => numero(passeio(contexto).musicas),
   },
+  {
+    id: 'cidade-socorrista', figura: 'cidade/ambulancia.svg', nome: 'Socorrista', meta: 3,
+    comoGanhar: 'Leve três pacientes da ambulância até o hospital.',
+    parabens: 'Você já levou três pacientes ao hospital!',
+    medir: contexto => numero(passeio(contexto).pacientes),
+  },
+  {
+    id: 'cidade-doutor', figura: 'cidade/curativo.svg', nome: 'Ajudante do doutor', meta: 3,
+    comoGanhar: 'Ajude o doutor a cuidar de três pacientes.',
+    parabens: 'Você já ajudou o doutor três vezes!',
+    medir: contexto => numero(passeio(contexto).consultas),
+  },
 ].map(conquista => ({ ...conquista, pagina: 'cidade', atividade: PASSEIO }));
 
 const CONQUISTAS_DAS_BRINCADEIRAS = ATIVIDADES_DESCOBERTAS.flatMap(atividade => [
@@ -389,6 +401,8 @@ function acumularPasseio(anterior = {}, feitos = {}) {
     esconde: numero(anterior.esconde) + numero(feitos.esconde),
     ninhos: numero(anterior.ninhos) + numero(feitos.ninhos),
     musicas: numero(anterior.musicas) + numero(feitos.musicas),
+    pacientes: numero(anterior.pacientes) + numero(feitos.pacientes),
+    consultas: numero(anterior.consultas) + numero(feitos.consultas),
   };
 }
 

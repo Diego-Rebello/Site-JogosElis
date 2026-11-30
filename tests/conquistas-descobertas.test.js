@@ -459,7 +459,7 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
       ['cidade-chave', 'Chave do parque', 1, '/figuras/chave.svg'],
       ['cidade-dino', 'Amigo do dino', 5, '/figuras/dinossauro.svg'],
     ]);
-    expect(daCidade).toHaveLength(19);
+    expect(daCidade).toHaveLength(21);
     daCidade.forEach(c => expect(c.atividade).toBe(PASSEIO));
     expect(ids(CONQUISTAS.filter(c => c.atividade === PASSEIO && c.pagina === 'brincadeiras')))
       .toEqual([`${PASSEIO}-estreia`, `${PASSEIO}-fa`]);
@@ -500,7 +500,7 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     expect(ids(decimo.conquistasNovas)).toEqual(['cidade-baloes', `${PASSEIO}-fa`]);
 
     const daAtividade = conquistasDaAtividade(PASSEIO, armazenamento);
-    expect(daAtividade).toHaveLength(21);
+    expect(daAtividade).toHaveLength(23);
     expect(daAtividade.filter(c => c.ganha)).toHaveLength(7);
 
     // Conquista nunca se perde, mesmo se as marcas sumirem.
@@ -595,6 +595,8 @@ describe('Conquistas — Passeio na Cidade (P18, Etapa E2, seção 1.7)', () => 
     ['cidade-esconde', { esconde: 4 }, { esconde: 1 }],
     ['cidade-ninho', { ninhos: 2 }, { ninhos: 1 }],
     ['cidade-maestro', { musicas: 2 }, { musicas: 1 }],
+    ['cidade-socorrista', { pacientes: 2 }, { pacientes: 1 }],
+    ['cidade-doutor', { consultas: 2 }, { consultas: 1 }],
   ])('teste de meta para %s: só libera ao atingir a meta e não repete depois', (id, antesDaMeta, fechamento) => {
     const armazenamento = criarArmazenamento();
     const antes = registrarRodada(PASSEIO, { feitos: antesDaMeta }, armazenamento);
@@ -605,5 +607,41 @@ describe('Conquistas — Passeio na Cidade (P18, Etapa E2, seção 1.7)', () => 
 
     const depois = registrarRodada(PASSEIO, { feitos: fechamento }, armazenamento);
     expect(ids(depois.conquistasNovas)).not.toContain(id);
+  });
+});
+
+describe('Conquistas — P19 Etapa C1: Socorrista e Ajudante do doutor', () => {
+  it('marcas antigas sem pacientes/consultas valem 0, soma entre rodadas e libera com 3 sem mudar conquistas antigas', () => {
+    const semCampos = {
+      versao: 2,
+      atividades: { [PASSEIO]: { rodadas: 2 } },
+      figurinhas: [],
+      marcas: {
+        geral: { dias: ['2026-11-28'] },
+        [PASSEIO]: { baloes: 4, casas: [1], ponte: 1, portao: 0, pulos: 2 },
+      },
+      conquistas: { 'cidade-ponte': '2026-11-28' },
+    };
+    const arm = criarArmazenamento(semCampos);
+    const album = obterAlbum(arm);
+    expect(album.conquistas.find(c => c.id === 'cidade-socorrista')).toMatchObject({
+      nome: 'Socorrista', meta: 3, progresso: 0, ganha: false, pagina: 'cidade',
+    });
+    expect(album.conquistas.find(c => c.id === 'cidade-doutor')).toMatchObject({
+      nome: 'Ajudante do doutor', meta: 3, progresso: 0, ganha: false, pagina: 'cidade',
+    });
+    expect(album.conquistas.find(c => c.id === 'cidade-ponte').ganha).toBe(true);
+
+    // Soma de duas rodadas: 2 + 1 = 3.
+    const r1 = registrarRodada(PASSEIO, { feitos: { pacientes: 2, consultas: 1 } }, arm);
+    expect(ids(r1.conquistasNovas)).not.toContain('cidade-socorrista');
+    expect(ids(r1.conquistasNovas)).not.toContain('cidade-doutor');
+
+    const r2 = registrarRodada(PASSEIO, { feitos: { pacientes: 1, consultas: 2 } }, arm);
+    expect(ids(r2.conquistasNovas)).toContain('cidade-socorrista');
+    expect(ids(r2.conquistasNovas)).toContain('cidade-doutor');
+    expect(obterEstado(arm).marcas[PASSEIO]).toMatchObject({
+      pacientes: 3, consultas: 3, baloes: 4, ponte: 1,
+    });
   });
 });
