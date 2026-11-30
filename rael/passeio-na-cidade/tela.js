@@ -915,9 +915,12 @@ function atualizarPainelDaMissao() {
 
   progressoEl.innerHTML = '';
   const missoes = estadoJogo.missoes || [];
+  // P19, Etapa C2: a ambulância atende “chamados” (“Cidade em 3D: Socorro, chamado 1 de 3”).
   const unidade = estadoJogo.modo === 'parque'
     ? 'brincadeira'
-    : (ehVeiculoDeTrabalho(estadoJogo.veiculo) ? 'pedido' : 'missão');
+    : (estadoJogo.veiculo === 'ambulancia'
+      ? 'chamado'
+      : (ehVeiculoDeTrabalho(estadoJogo.veiculo) ? 'pedido' : 'missão'));
   const contagem = (estadoJogo.nivel !== 'livre' && missoes.length && !estadoJogo.concluido)
     ? `, ${unidade} ${Math.min(estadoJogo.indiceMissao + 1, missoes.length)} de ${missoes.length}`
     : '';

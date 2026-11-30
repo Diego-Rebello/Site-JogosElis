@@ -11,7 +11,8 @@
 >
 > Planejado em 2026-11-30: **P19** (Ambulância, pedido do Rael: 6º veículo do Passeio na
 > Cidade, que busca o paciente em casa com a maca e o leva ao hospital novo; atalho na página
-> do Rael). **Nada executado.** Plano em
+> do Rael). **Fases A, B e C feitas** (faltam o ok das capturas, as validações P19-1 e P19-2 com
+> o Rael e a mescla, só com o Diego). Plano em
 > [docs/planos/PLANO-P19-AMBULANCIA.md](docs/planos/PLANO-P19-AMBULANCIA.md), com a referência
 > de arte conferida em `docs/planos/p19-ambulancia-referencia/`. Decisões D1 a D12 confirmadas
 > pelo Diego como recomendado (2026-11-30); a branch `p19-ambulancia` sai da `p18-cidade-viva` (D3).
@@ -1514,6 +1515,15 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
 - **A2 (`mapa.js`, `cena/pecas-cidade.js`, `cena/cidade.js`, `cena/sincronizar.js`):** hospital em `(14,6; −17,9)` com faixa `PRONTO-SOCORRO`, marquise, portas corrediças de vidro, heliponto e placa flutuante da cruz; removidas 3 árvores e 1 poste da calçada em frente e substituída a casa `(13,5; −17,9)`.
 - **A3–A5 (`missoes/socorro.js`, `acao.js`, `sorteio.js`, `jogo.js`, `cena/pecas-missoes.js`, `tela.js`):** 7 casas do socorro (`tipo: 'casaDoSocorro'`), bichinhos alternados com balão da cruz vermelha, parada pela traseira com recuo `RECUO_DA_MACA = 1,5 m` nos dois sentidos, maca em 3 passos (`fase: 'a-caminho'`), entrega automática no hospital em `4,5 s` com setas travadas, paciente curado com curativo e coração, luzes acesas do primeiro chamado até o último paciente curado e plantões de 2/3/4 chamados + garagem (pior `?medir`: `121` chamadas em `maca`; `75` plantões do robô e teste de ouro verdes).
 - **A6 (`rael/index.html`, `veiculos.js`, `tela.js`):** cartão-atalho “Ambulância” na página inicial do Rael abrindo `passeio-na-cidade/index.html?veiculo=ambulancia` com pré-seleção no convite (`veiculoDaBusca`) também em produção.
+
+### P19 — Ambulância (Fases B e C)
+
+**2026-11-30, branch `p19-ambulancia` (Etapas B1, B2, C1 e C2).** Feitas sem a validação P19-1 antes (o D8 pedia validar a Fase A primeiro).
+- **B1:** dodóis (galo, arranhão, febre) sorteados sem repetir, falas do Apêndice A.3, dodói no paciente em pé e na maca, e o curado mostra o cuidado.
+- **B2:** consultório (`<dialog>` modal) com gelo, curativo e termômetro, teclas 1–3, dica no 2º erro e aos 20 s, sem som de erro; figuras OpenMoji `curativo`, `gelo` e `termometro`.
+- **C1:** conquistas “Socorrista” (3 pacientes) e “Ajudante do doutor” (3 consultas) na página “Cidade”; `acumularPasseio` soma `pacientes` e `consultas`.
+- **C2:** pior `?medir` de 141 chamadas (largada da ambulância); offline conferido com o servidor desligado; `conferir-paginas` sem erro; o rótulo do canvas da ambulância passou a dizer “chamado”, e a seta do alvo some depois de chegar no socorro, para não tampar o paciente nem a maca.
+- **Falta o Diego:** aprovar as capturas em `/tmp/p19-capturas/etapa-{b1,b2,c2}-*.png`, jogar um plantão offline no computador do Rael, fazer as validações P19-1 e P19-2 com ele e decidir quando mesclar na `p18-cidade-viva` (D3).
 
 ### P18 — Fase E (juntar tudo e verificação final)
 

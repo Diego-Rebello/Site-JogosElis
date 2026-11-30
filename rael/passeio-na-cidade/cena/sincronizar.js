@@ -24,7 +24,7 @@ import {
 import { limitesDoMapa } from '../mapa.js';
 import { DURACAO_CHOCAR_OVOS, INSTANTE_CASCA_ABRE } from '../parque/ninho.js';
 import { obterBrincadeira } from '../parque/registro.js';
-import { DESPEDIDA, DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia } from '../missoes/socorro.js';
+import { DESPEDIDA, DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia, socorroTravaOCarro } from '../missoes/socorro.js';
 import {
   calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
 } from './camera.js';
@@ -2486,7 +2486,11 @@ export function criarSincronizador({
       alvo = alvoAtualDe(estado, mapa);
     }
 
-    if (!alvo) {
+    // P19, Etapa C2: no socorro, depois de chegar (maca na casa, entrega e consulta no
+    // hospital), a seta não serve mais e caía, em perspectiva, em cima do paciente e da maca.
+    const socorroChegou = (alvo?.tipo === 'casaDoSocorro' && estado.acao?.acao === 'maca')
+      || (alvo?.tipo === 'hospital' && socorroTravaOCarro(estado));
+    if (!alvo || socorroChegou) {
       marcador.visible = false;
       return;
     }

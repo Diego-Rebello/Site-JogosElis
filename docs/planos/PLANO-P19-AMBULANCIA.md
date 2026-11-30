@@ -1382,9 +1382,30 @@ Igual à P19-1, com estas perguntas a mais:
 6. **Publicação:** só com o Diego, como ficou decidido em D3.
 
 **Aceite:**
-- [ ] Os três comandos passam; `conferir-paginas` sem erro.
-- [ ] Offline: o atalho, o convite e um plantão inteiro funcionam com o servidor desligado.
-- [ ] Portão de captura final com o ok do Diego; mesclar só com ele.
+- [x] Os três comandos passam; `conferir-paginas` sem erro. (`npm test`: 62 arquivos, 814 testes, ouro sem regravar; `typecheck` sem erro; `build` com 373 endereços no precache; `conferir-paginas dist`: 39 páginas, 0 com erro; `conferir-paginas dist clicar`: 46 páginas, 0 com erro em 3 de 4 passadas — numa delas 1 página falhou e o erro não se repetiu nas 3 seguintes)
+- [ ] Offline: o atalho, o convite e um plantão inteiro funcionam com o servidor desligado. (conferido no Chrome sem janela, com o `dist` servido e o servidor desligado depois de o cache encher com 373 itens: a página do Rael abre com o cartão “Ambulância”; o atalho abre o convite com a ambulância pré-escolhida e nenhuma imagem quebrada; “Passeio curto” começa o plantão com o rótulo “Cidade em 3D: Socorro, chamado 1 de 3”, sem erro no console. As falas usam a voz do navegador, sem arquivos de áudio. **Falta o Diego:** jogar um plantão inteiro offline no computador do Rael)
+- [ ] Portão de captura final com o ok do Diego; mesclar só com ele. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-c2-{chamado,maca,hospital,curado,consultorio}-{1366,1920}.png`)
+
+**Medidas (`?medir`, 1366×768, 22 cenas):** largada da ambulância **141 chamadas / 131 122 tri**
+(pior caso na vista do jogo); chamado 127; maca nos passos 0–3: 124 a 127 (até 140 983 tri);
+a caminho 68; entregando em t = 0 a 4,0: 96 a 111; curado 110 (106 a 110 com os 3 cuidados);
+consulta 96 (os 3 dodóis); `?vista=geral` 149 / 147 867 tri. Tudo ≤ 150 chamadas e ≤ 150 mil
+triângulos.
+
+**Acessibilidade:** rótulo do canvas “Cidade em 3D: Socorro, chamado 1 de 3”, depois “Levar o
+coelhinho ao hospital, chamado 1 de 3”; os 6 cartões com `aria-pressed`; botão da maca anunciado
+como “Pegar o paciente com a maca”; consultório como `<dialog>` modal com
+`aria-labelledby="consultorio-pergunta"` e o foco no 1º botão; com “reduzir movimento”, as luzes
+ficam acesas paradas (`piscarLuzes` com `estatico`), a placa do hospital não balança nem pulsa, o
+paciente não balança e o botão da dica não pulsa (a animação só existe com
+`prefers-reduced-motion: no-preference`).
+
+**Revisão (2026-11-30, Claude):**
+- Feito: medidas, acessibilidade, offline, `conferir-paginas` e capturas finais em 1366×768 e 1920×1080, todas sem erro no console (fora os avisos do Chrome sem janela: `GPU stall due to ReadPixels`, `AudioContext` sem gesto e, só em DEV, o `sw.js` modelo, que já existiam antes da P19).
+- Fora do previsto, dois ajustes pequenos:
+  - `tela.js`: o rótulo do canvas dizia “Socorro, **pedido** 1 de 3”, a unidade que a P18 usa para todos os veículos de trabalho. Agora a ambulância diz “**chamado**”, como no passo 2 e nas falas. Os outros veículos não mudam.
+  - `cena/sincronizar.js`: a seta verde do alvo continuava visível depois de chegar e, em perspectiva, caía em cima do paciente durante a maca e em cima da maca e da placa “PRONTO-SOCORRO” durante a entrega (risco “Paciente escondido”, seção 7). Agora ela some só no socorro, durante a ação `maca` na casa e com `socorroTravaOCarro` no hospital (entrega e consulta). Na aproximação ela continua a 4,4 m e a 5,2 m, como em A3 e A4. Na pose de inspeção `?socorro=curado` a seta ainda aparece no hospital, porque essa opção mantém a missão “levar ao hospital”; no jogo o `pacienteCurado` sai junto com o `alvoCerto`, e a seta já vai para o chamado seguinte.
+- Falta: o ok do Diego nas capturas (B1, B2 e C2), o plantão offline no computador do Rael, a validação P19-1 com o Rael (pulada antes da Fase B, ao contrário do D8) e a P19-2. Mesclar na `p18-cidade-viva` só com o Diego (D3).
 
 > **Prompt:** “Execute a Etapa C2. Ao fim, liste o que falta conferir no computador do Rael.”
 
