@@ -35,7 +35,6 @@ export const missaoGaragem = registrarMissao({
       ],
       cumprida: true,
       zerarAjuda: true,
-      substituirEventos: true,
     };
   },
 });

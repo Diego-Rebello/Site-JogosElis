@@ -14,7 +14,7 @@ import {
   CORES_BALAO, alvoDaMissao, ehMesmoTipoDeMissao, montarPasseio, tipoDaMissao,
 } from './missoes.js';
 import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
-import { obterBrincadeira } from './parque/registro.js';
+import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
@@ -264,9 +264,12 @@ export function criarEstadoInicial({
   ponteBaixa = true,
   portaoAberto = true,
   noInicial = NO_LARGADA,
+  semente = 0,
 } = {}) {
   return {
     nivel,
+    // Semente das brincadeiras do parque (sortearDaBrincadeira), tirada do sorteio do passeio.
+    semente,
     missoes: Array.isArray(missoes) ? missoes.map(m => ({ ...m })) : [],
     indiceMissao: 0,
     tentativas: 0,
@@ -308,7 +311,10 @@ export function criarPasseio({
   baloesVisiveis,
 } = {}) {
   const plano = montarPasseio(nivel, sortear);
+  // Depois de montar o passeio, para não mudar as missões sorteadas com a mesma semente.
+  const semente = Math.floor(sortear() * 4294967296) >>> 0;
   return criarEstadoInicial({
+    semente,
     nivel: plano.nivel,
     missoes: missoes ?? plano.missoes,
     baloesVisiveis: baloesVisiveis ?? plano.baloesVisiveis,
@@ -546,7 +552,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   let brincadeira = estado.brincadeira
     ? { ...estado.brincadeira, pulo: estado.brincadeira.pulo ? { ...estado.brincadeira.pulo } : null }
     : ((blocosBase.ativo || blocosBase.pulo || (estado.nivel === 'livre' && carro.no === NO_PARQUE))
-      ? obterBrincadeira(missaoInicialBrincadeira?.brincadeira || 'pulos').criar(estado.nivel, Math.random, {
+      ? obterBrincadeira(missaoInicialBrincadeira?.brincadeira || 'pulos').criar(estado.nivel, sortearDaBrincadeira(estado), {
         ativo: Boolean(blocosBase.ativo),
         livre: estado.nivel === 'livre',
         quantidade: missaoInicialBrincadeira?.quantidade ?? (estado.nivel === 'livre' ? 5 : 3),
@@ -1115,7 +1121,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     && Boolean(tipoDaMissao(missaoParqueAtual?.tipo)?.estacionaNoParque)
   ) {
     const defBrincadeira = obterBrincadeira(missaoParqueAtual?.brincadeira || 'pulos');
-    brincadeira = defBrincadeira.criar(estado.nivel, Math.random, {
+    brincadeira = defBrincadeira.criar(estado.nivel, sortearDaBrincadeira(estado, indiceMissao), {
       ativo: true,
       quantidade: missaoParqueAtual?.quantidade,
       emCima: brincadeira?.emCima ?? blocosBase.emCima ?? 0,

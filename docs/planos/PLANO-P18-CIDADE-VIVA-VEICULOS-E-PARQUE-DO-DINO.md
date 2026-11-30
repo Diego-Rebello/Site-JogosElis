@@ -62,7 +62,8 @@ Marque a coluna “Decidido”. A recomendação já está no plano; se escolher
 executor antes da etapa indicada. **Em 2026-11-29 o Diego confirmou todas (D1 a D10)
 como recomendado**: ordem B → C → D; caminhão-tanque de combustível; guaxinim; cartões no convite;
 obra que não fica guardada; os 8 SVGs do OpenMoji; lojas no lugar de 2 prédios e 2 casas; modo
-Parque do Dino; conquistas na página “Cidade”; silhueta do carro atrás dos telhados.
+Parque do Dino; conquistas na página “Cidade”. A D10 (silhueta) foi desfeita depois de vista:
+veja a tabela.
 
 | # | Pergunta | Recomendação (já no plano) | Alternativa | Afeta | Decidido |
 |---|---|---|---|---|---|
@@ -75,7 +76,7 @@ Parque do Dino; conquistas na página “Cidade”; silhueta do carro atrás dos
 | D7 | Lojas no lugar de 2 prédios e 2 casas | Sim (lista exata em `lugares.js`) | lojas em lotes novos (precisa refazer a referência) | C1 | ☑ recomendação (2026-11-29) |
 | D8 | Modo Parque do Dino | Botão “🦕 Parque do Dino” no convite, **e** as brincadeiras também aparecem nos passeios | só dentro dos passeios | D2 | ☑ recomendação (2026-11-29) |
 | D9 | Conquistas | Todas na página “Cidade” do álbum, na mesma atividade `passeio-na-cidade` (14 novas, seção 1.7) | menos conquistas (só uma por veículo) | E2 | ☑ recomendação (2026-11-29) |
-| D10 | Carro escondido atrás dos telhados (já acontece no P17) | Corrigir já na Fase A com a **silhueta** (o pedaço escondido aparece em azul claro) | subir a câmera (muda o jeito do jogo todo) | A4 | ☑ recomendação (2026-11-29) |
+| D10 | Carro escondido atrás dos telhados (já acontece no P17) | ~~Silhueta azul-clara~~ → **sem silhueta.** Feita na A4, o Diego viu a captura e não gostou (2026-11-29). O telhado tampa só a parte de baixo do carro e ele continua bem visível (`/tmp/p18-capturas/sem-silhueta-15.png`) | subir a câmera só nos trechos em que um veículo ou alvo sumir demais, **só com ok do Diego** | A4 | ☑ Diego (2026-11-29): sem silhueta |
 
 ---
 
@@ -467,7 +468,6 @@ rael/passeio-na-cidade/
     pecas-missoes.js   (novo) fogo, jato, guaxinim, obra, buraco, carro parado, medidor, mangueira
     pecas-cidade.js    (novo) loja, ponto, bichinho, itens, acessórios do carro, estrela, poça, lava-rápido
     pecas-parque.js    (novo) dino novo, frutas, árvore de frutas, cesta, esconderijos, ninho, ovo, onda
-    silhueta.js        (novo) silhueta do veículo atrás dos telhados
     camera.js          (muda) calcularPoseEstacao
     cidade.js          (muda) monta as peças novas, troca o veículo, esconde o prédio da obra
     sincronizar.js     (muda) aplica o estado novo às peças
@@ -528,6 +528,23 @@ uma função por evento, cada uma fazendo só fala, som e chamadas ao `sincroniz
 `sireneLigada`, `brincadeiraComecou {nome}`, `brincadeiraPasso {nome, certo}`,
 `brincadeiraConcluida {nome}`.
 
+**Acréscimos ao contrato feitos na Etapa A2** (estão em `missoes/*.js`; os tipos novos usam
+quando precisarem):
+
+| Campo | Para quê |
+|---|---|
+| `aoParar(...)` devolve `{ estado, eventos, cumprida, alvo?, zerarAjuda? }` | `cumprida: false` = a missão continua (ex.: 1ª parte do `levar`) |
+| `iconeTipo` | `'balao'`, `'casa'` ou `'levar'`: o painel desenha o ícone em vez de usar `icone()` |
+| `estacionaNoParque` | o carro estaciona na entrada do parque e começa uma brincadeira (`pulos`) |
+| `noDeChegada` | a missão termina ao chegar a esse nó (`garagem`) |
+| `noPertoDoAlvo` | onde `?missao=` põe o carro |
+| `aplicarPuloAnterior(estado, missao)` | o que `?missao=` dá como feito para as missões anteriores |
+| `aoPularPara(estado, missao)` | preparo extra quando `?missao=` começa nessa missão |
+
+Nos tipos do P17, `prepararMissao` recebe os próprios campos da missão (`{ cor }`, `{ numero }`)
+e `montarPasseio` ainda não o chama. Os tipos novos (Fase B em diante) seguem o contrato acima:
+`prepararMissao({ estado, mapa, sortear, historico })`, que chama `sortearLugar`.
+
 ### 2.3 Contrato de uma brincadeira do parque
 
 ```js
@@ -546,6 +563,12 @@ uma função por evento, cada uma fazendo só fala, som e chamadas ao `sincroniz
 
 Os pulos do P17 (`blocos: { ativo, proximo, emCima, pulo }`, `vezDoDino`) saem do `jogo.js` e
 viram `parque/pulos.js` **sem mudar o comportamento** (o teste de ouro prova, A1).
+
+O `sortear` que `criar` recebe vem de `sortearDaBrincadeira(estado, indiceDaMissao)`
+(`parque/registro.js`), tirado de `estado.semente`, que `criarPasseio` sorteia com o mesmo gerador
+das missões. **Nunca** `Math.random` dentro do `jogo.js`: com `?semente=` e nos testes, as rodadas
+de lanche, esconde-esconde etc. têm de sair iguais. `estado.blocos` continua existindo como
+espelho de `estado.brincadeira` (quem lê `blocos` não quebrou); escreva sempre na brincadeira.
 
 ### 2.4 Veículos
 
@@ -594,20 +617,16 @@ estado = {
 - A fumaça usa um material só e no máximo 7 bolas; o fogo, 2 materiais.
 - `qualidade: 'economica'` (P17): sem sombras nas peças de missão e metade das gotas e bolhas.
 
-**Silhueta (Etapa A4, decisão D10).** Nas ruas leste-oeste, o carro que anda para o oeste fica na
-faixa norte e os telhados das casas do lado norte tampam a metade de baixo dele (a primeira
-captura da polícia na referência mostrou isso; por isso a polícia da `capturas/policia.png` anda
-para o leste). A correção:
-1. Para cada malha de `userData.corpo` do veículo, uma cópia que **compartilha a geometria**, com
-   `MeshBasicMaterial({ color: 0x9cc8ff, blending: THREE.AdditiveBlending, depthWrite: false,
-   depthFunc: THREE.GreaterDepth })` e `transparent: false`.
-2. `renderOrder`: cidade 0, silhueta 1, veículo 2. Como a silhueta é opaca (fica na lista de
-   opacos) e é desenhada **antes** do veículo, só aparece onde algo da cidade está na frente; o
-   próprio veículo não se cobre.
-3. Custo: no máximo +6 chamadas. Teste visual: o carro andando para o oeste na rua z = 0
-   entre x = 6 e x = 14 mostra a parte escondida em azul claro.
-4. Se der problema em algum navegador (Safari), alternativa: subir a câmera 2 m quando o carro
-   está na faixa norte de uma rua leste-oeste. Só com o ok do Diego.
+**Carro atrás dos telhados (decisão D10, revista em 2026-11-29).** Nas ruas leste-oeste, o
+carro que anda para o oeste fica na faixa norte e os telhados das casas da frente tampam a parte
+de baixo dele. **Não há silhueta:** ela foi feita na A4 e tirada depois que o Diego viu a
+captura. Na câmera do jogo o carro continua bem visível, e os caminhões, mais altos, aparecem
+ainda mais. Regras para as fases seguintes:
+1. Peça de missão no asfalto (buraco, carro sem combustível) e esconderijo do bandido seguem os
+   filtros de 1.2, que já evitam os lugares de pouca visão.
+2. Se uma captura mostrar um veículo ou alvo escondido demais, **parar e mostrar ao Diego**. A
+   saída prevista é subir a câmera 2 m só quando o veículo está na faixa norte de uma rua
+   leste-oeste, e só entra com o ok dele. Não recriar a silhueta.
 
 ### 2.7 Pastas de dados e lugares
 
@@ -626,6 +645,7 @@ Os números de `docs/planos/p18-referencia/lugares.js` vão para o `mapa.js` **s
 | `?semente=42` | sorteio com semente fixa |
 | `?brincadeira=lanche` | vai ao parque e começa a brincadeira |
 | `?acao=2` | começa a ação já no passo 2 (para captura) |
+| `?trecho=x22z0,x0z0,15` | põe o carro nesse trecho, a 15 m do primeiro nó (capturas de carro atrás de telhado e de alvos de rua; já existe) |
 | `?parado`, `?vista`, `?medir`, `?qualidade` | como hoje |
 
 Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
@@ -715,8 +735,10 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 4. Gravar uma vez **antes** de qualquer refatoração e fazer o commit do JSON.
 
 **Aceite:**
-- [ ] 9 rodadas gravadas; o teste passa sem `GRAVAR_OURO`.
-- [ ] Mudar à toa uma fala no `missoes.js` faz o teste falhar (provar e desfazer).
+- [x] 9 rodadas gravadas; o teste passa sem `GRAVAR_OURO`. (Na revisão da Fase A viraram 36,
+  ver abaixo.)
+- [x] Mudar à toa uma fala faz o teste falhar (revisão da Fase A: “Ele vai passear com voce.”
+  em `missoes/balao.js` → falha em `rodadas[0].eventos[4].fala`; desfeito).
 
 > **Prompt:** “Execute a Etapa A1. O teste de ouro é a rede de segurança das Etapas A2 e A3: ele
 > precisa pegar qualquer mudança de comportamento. Mostre que ele falha quando você muda uma
@@ -742,9 +764,11 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 6. Testes: cada tipo tem um teste pequeno (pedido, acerto, erro, `paraEm`, `ehCerto`).
 
 **Aceite:**
-- [ ] Teste de ouro passa **sem regravar**.
-- [ ] Nenhum `missao.tipo ===` sobrou em `jogo.js` (fora dos 3 casos do núcleo, comentados).
-- [ ] `npm test`, `typecheck`, `build` passam.
+- [x] Teste de ouro passa **sem regravar** (JSON sem mudança de A1 a A5; e 120 rodadas extras
+  iguais no código de antes e de depois, na revisão).
+- [x] Nenhum `missao.tipo ===` sobrou em `jogo.js` fora do núcleo: `alavancaAtiva` (ponte),
+  `ponteBaixou` (ponte) e `portaoAbriu` (portão), os três com o comentário “Núcleo P17”.
+- [x] `npm test`, `typecheck`, `build` passam.
 
 > **Prompt:** “Execute a Etapa A2. É refatoração pura: nada pode mudar para o Rael. Se o teste de
 > ouro falhar, o erro é seu e não do teste; não regrave o JSON. Mostre o diff do `jogo.js`.”
@@ -762,18 +786,19 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 4. Os botões de bloco (`bloco-1` a `bloco-5`) passam a vir de `brincadeira.botoes(b)`.
 
 **Aceite:**
-- [ ] Teste de ouro passa sem regravar.
-- [ ] Pulos jogados à mão no navegador: igual a antes (captura igual a `base-parque.png`).
+- [x] Teste de ouro passa sem regravar.
+- [ ] Pulos jogados à mão no navegador: igual a antes. **Falta o Diego** (as rodadas com erro do
+  teste de ouro já cobrem bloco errado e ajuda, mas não substituem jogar).
 
 > **Prompt:** “Execute a Etapa A3. Mesma regra da A2: comportamento idêntico, o teste de ouro
 > decide.”
 
-#### Etapa A4 — Silhueta e curva sem “S” ⟶ portão de captura
+#### Etapa A4 — Curva sem “S” (a silhueta foi feita e tirada) ⟶ portão de captura
 
-**Arquivos:** `cena/silhueta.js` (novo), `cena/cidade.js`, `cena/sincronizar.js`,
-`animacoes.js`, testes.
+**Arquivos:** `animacoes.js`, testes. (A versão original da etapa também criava
+`cena/silhueta.js`; ela foi removida na revisão da Fase A, decisão D10.)
 
-1. Silhueta como em 2.6, aplicada ao veículo (hoje o carrinho).
+1. ~~Silhueta como em 2.6.~~ Tirada: ver D10 e 2.6.
 2. Curva: com `?parado` desligado, registrar a pose do carro a cada 1/30 s numa curva à direita
    e numa à esquerda (teste puro com `poseDoCarro`/`curvaDoTrecho` de `animacoes.js`).
    Calcular o desvio lateral em relação ao eixo da faixa de entrada e de saída. **O desvio não
@@ -782,14 +807,18 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 3. Captura: carro andando para o oeste na rua z = 0, em x = 10 (atrás das casas 6,6 e 12,3).
 
 **Aceite:**
-- [ ] Na captura, a parte do carro atrás do telhado aparece em azul claro; o resto, normal.
-- [ ] O carro sozinho, sem nada na frente, fica igual a antes (sem tom azul).
-- [ ] Teste da curva passa (sem troca de sinal) nas 8 curvas possíveis (4 direções × 2 lados).
-- [ ] `?medir`: no máximo +6 chamadas.
-- [ ] Portão de captura (0.5) com o ok do Diego.
+- ~~Na captura, a parte do carro atrás do telhado aparece em azul claro.~~ Silhueta feita,
+  vista pelo Diego (`etapa-a4-silhueta-telhado.png`) e tirada (D10).
+- [x] Sem a silhueta, o carro atrás do telhado continua bem visível
+  (`/tmp/p18-capturas/sem-silhueta-15.png`, `?parado&nivel=livre&trecho=x22z0,x0z0,15`). Ok do
+  Diego em 2026-11-29.
+- [x] Teste da curva passa (sem troca de sinal) nas 8 curvas possíveis (4 direções × 2 lados).
+- [x] Sem silhueta, as chamadas voltam às da linha de base (130 na largada).
+- [ ] Jogar um cruzamento à mão: a freada suave antes do cruzamento fica natural? **Falta o
+  Diego.**
 
-> **Prompt:** “Execute a Etapa A4. Leia 2.6 (silhueta). Mostre a captura com o carro atrás do
-> telhado e os números do `?medir` antes e depois.”
+> **Prompt (já executado; não repetir):** “Execute a Etapa A4. Mostre o teste da curva e uma
+> captura do carro fazendo uma curva.”
 
 #### Etapa A5 — Sorteio de lugares
 
@@ -811,13 +840,47 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
    - quando nada passa, devolve `null` (e não trava).
 
 **Aceite:**
-- [ ] Testes acima passam.
-- [ ] Teste de ouro passa sem regravar (o sorteio ainda não é usado pelas missões do P17).
+- [x] Testes acima passam (`tests/passeio-na-cidade-sorteio.test.js`, um teste por filtro).
+- [x] Teste de ouro passa sem regravar (o sorteio ainda não é usado pelas missões do P17).
 
 > **Prompt:** “Execute a Etapa A5. O sorteio é puro: nada de `localStorage` dentro de
 > `sorteio.js`. Cada filtro da seção 1.2 tem pelo menos um teste com o número do filtro no nome.”
 
 **Revisão da Fase A** (antes da Fase B): o Diego revisa o diff de A1 a A5.
+
+> **Revisão da Fase A (2026-11-29, Claude, a pedido do Diego).** Gemini fez A1 a A5 em 5
+> commits (`126808d` a `43a0a83`); `npm test` 685, `typecheck` e `build` passavam. O que estava
+> certo: a refatoração de A2/A3 não mudou nada (120 rodadas extras iguais no código de antes e
+> de depois), o sorteio é puro e tem um teste por filtro, lotes e esconderijos iguais à
+> referência. O que foi corrigido nesta revisão:
+>
+> 1. **O carro freava em todo cruzamento (A4).** Para tirar o “S”, o carro passou a chegar à
+>    borda do cruzamento (2,2 m antes do centro), com o atraso espalhado numa rampa reta de
+>    4,5 m: andava a 0,5× antes de **todo** cruzamento e a 1,5× depois, com saltos de velocidade,
+>    mesmo seguindo reto. Agora a rampa é suave (smoothstep) e vai até 8 m
+>    (`ZONA_MAXIMA_RECUO` em `animacoes.js`): a velocidade na tela muda sem saltos, entre cerca de
+>    0,6× e 1,4× (0,56× no trecho mais curto, de 7,5 m), e nenhum alvo sai mais de 0,6 m do lugar. Parado no cruzamento, o carro continua na
+>    borda (é o que tira o “S”). Dois testes novos em `passeio-na-cidade-curva.test.js`; o da
+>    velocidade falha com a versão anterior.
+> 2. **Silhueta tirada.** A captura do Gemini mostrava a silhueta só sobre a árvore. Com a nova
+>    opção DEV `?trecho=` (2.8) saiu uma captura com o telhado cobrindo o carro. O Diego viu e não
+>    gostou; sem ela o carro continua bem visível. `cena/silhueta.js` foi apagado e a D10 mudou
+>    para “sem silhueta” (2.6).
+> 3. **Teste de ouro fraco (culpa do plano).** As sementes 1, 2 e 3 sorteavam “Balão amarelo” em
+>    8 das 9 rodadas, e o robô nunca errava (sem semáforo, alvo errado, bloco errado, ajuda).
+>    Agora são 36 rodadas: as 9 do A1 (iguais), 18 com sementes espalhadas e 9 em que o robô
+>    anda a esmo por 45 s e toca um bloco errado antes de cada pulo. O JSON foi gravado com o
+>    código **de antes da Fase A** (`73067d1`) e o código de agora passa igual. Repetições
+>    seguidas iguais viram uma entrada com `vezes`. Prova: exigir 3 erros em vez de 2 para a
+>    ajuda faz falhar em `rodadas[15]`, que as 9 antigas não pegavam.
+> 4. **`Math.random` no `jogo.js`** (criar a brincadeira) trocado por
+>    `sortearDaBrincadeira` (2.3), com teste.
+> 5. Campo `substituirEventos` (sem uso) tirado de `missoes/garagem.js`; os acréscimos ao
+>    contrato estão em 2.2.
+>
+> O Gemini não escreveu os blocos “Revisão” nem marcou as caixas (seção 3, item 9): **na Fase B,
+> cada etapa termina com o bloco e as provas.** Falta o Diego: jogar os pulos e um cruzamento à
+> mão (a freada suave fica natural ou incomoda?).
 
 ### Fase B — Veículos de trabalho → validação nº 3 com o Rael
 
@@ -1421,7 +1484,7 @@ plano **antes** da fase seguinte.
 | Guaxinim ou fogo assustam | visual cômico, sem som de batida, chamas amarelas “de desenho”; Diego aprova na captura |
 | Veículo comprido atravessa a calçada nas curvas | é brinquedo: aceitável; se incomodar, curva com raio maior só para caminhões (`frente` > 2) |
 | Chamadas passam de 150 | uma peça de missão por vez; junção por material; medir em cada etapa |
-| Silhueta falha no Safari | alternativa da câmera (2.6, passo 4) com ok do Diego |
+| Veículo ou alvo escondido atrás de telhado | parar e mostrar ao Diego; câmera 2 m mais alta nesse trecho só com o ok dele (2.6) |
 | O Gemini marca caixa sem prova | protocolo 3.8; revisão por fase |
 | Passeio longo fica comprido demais | orçamento de tempo (1.6); cronometrar na validação |
 

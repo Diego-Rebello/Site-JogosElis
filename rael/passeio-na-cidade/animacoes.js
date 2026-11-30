@@ -102,18 +102,34 @@ function ehCruzamento(id, mapa) {
 }
 
 /**
+ * Até quantos metros antes e depois de um cruzamento o recuo se espalha (revisão da Fase A).
+ * Com 4,5 m e rampa reta o carro andava a 0,5× antes de todo cruzamento e a 1,5× depois,
+ * com saltos de velocidade, mesmo seguindo reto. Com 8 m e rampa suave a velocidade muda
+ * sem saltos, e o alvo mais perto de um cruzamento (5,5 m) fica a no máximo 0,6 m do lugar.
+ */
+export const ZONA_MAXIMA_RECUO = 8;
+
+/** Rampa de 0 a 1 com derivada zero nas duas pontas (smoothstep). */
+function rampaSuave(x) {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+}
+
+/**
  * Deslocamento longitudinal nas pontas de um trecho junto a cruzamentos, para a curva
  * de 90° entrar na borda do cruzamento sem nunca cruzar o eixo da faixa de saída (sem "S").
+ * No nó o recuo é inteiro (`meiaRua`); ele some aos poucos até `ZONA_MAXIMA_RECUO` metros.
  */
 function deslocamentoReto(s, comprimento, recuoDe, recuoPara) {
   if (comprimento <= 0) return 0;
-  const zona = Math.min(RAIO_CURVA * 3, comprimento / 2);
+  const doisLados = recuoDe > 0 && recuoPara > 0;
+  const zona = Math.min(ZONA_MAXIMA_RECUO, doisLados ? comprimento / 2 : comprimento);
   let delta = 0;
   if (recuoDe > 0 && s < zona) {
-    delta -= recuoDe * (1 - s / zona);
+    delta -= recuoDe * rampaSuave(1 - s / zona);
   }
   if (recuoPara > 0 && s > comprimento - zona) {
-    delta -= recuoPara * ((s - (comprimento - zona)) / zona);
+    delta -= recuoPara * rampaSuave((s - (comprimento - zona)) / zona);
   }
   return delta;
 }

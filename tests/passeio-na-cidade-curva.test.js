@@ -22,7 +22,7 @@ function diferencaAngularComSinal(de, para) {
   return d;
 }
 
-describe('Passeio na Cidade — curva sem S e silhueta (Etapa A4)', () => {
+describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
   it('nenhuma das 8 curvas (4 direções × 2 lados) troca o sinal do desvio lateral nem da rotação', () => {
     const no = obterNo('x0z0', MAPA);
     const saidas = saidasDoNo('x0z0', MAPA);
@@ -161,6 +161,69 @@ describe('Passeio na Cidade — curva sem S e silhueta (Etapa A4)', () => {
           expect(sinais.size).toBe(1);
         }
       }
+    }
+  });
+  // Revisão da Fase A: a correção do “S” não pode fazer o carro frear e acelerar de supetão
+  // em todo cruzamento quando ele só segue reto (plano, Etapa A4: “só a curva muda”).
+  it('seguindo reto por um cruzamento, a velocidade na tela muda devagar (sem saltos) e fica entre 0,55× e 1,45×', () => {
+    for (const [direcao, de, para] of [['leste', 'x-22z0', 'x0z0'], ['sul', 'x0z-22', 'x0z0']]) {
+      const u = VETOR_POR_DIRECAO[direcao];
+      const a = obterNo(de, MAPA);
+      const b = obterNo(para, MAPA);
+      const comprimento = Math.hypot(b.x - a.x, b.z - a.z);
+      const passo = 0.05;
+      const posicoes = [];
+      // Dois trechos seguidos na mesma direção: chegando ao cruzamento e saindo dele.
+      for (let s = 0; s <= 2 * comprimento + 1e-9; s += passo) {
+        const noTrecho = s < comprimento;
+        const distancia = noTrecho ? s : s - comprimento;
+        const origemTrecho = noTrecho ? a : b;
+        const pose = poseDoCarro({
+          carro: {
+            no: null,
+            direcao,
+            trecho: {
+              de: noTrecho ? de : para,
+              para: noTrecho ? para : `${direcao === 'leste' ? 'x22z0' : 'ponteNorte'}`,
+              comprimento: noTrecho ? comprimento : Math.hypot(
+                obterNo(direcao === 'leste' ? 'x22z0' : 'ponteNorte', MAPA).x - origemTrecho.x,
+                obterNo(direcao === 'leste' ? 'x22z0' : 'ponteNorte', MAPA).z - origemTrecho.z,
+              ),
+              distancia,
+              direcaoAnterior: direcao,
+            },
+          },
+        }, MAPA);
+        posicoes.push(pose.x * u.dx + pose.z * u.dz);
+      }
+      const velocidades = [];
+      for (let i = 1; i < posicoes.length; i += 1) velocidades.push((posicoes[i] - posicoes[i - 1]) / passo);
+      for (let i = 0; i < velocidades.length; i += 1) {
+        expect(velocidades[i]).toBeGreaterThan(0.55);
+        expect(velocidades[i]).toBeLessThan(1.45);
+        if (i > 0) expect(Math.abs(velocidades[i] - velocidades[i - 1])).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it('o recuo dos cruzamentos tira cada alvo do lugar em no máximo 0,6 m', () => {
+    for (const alvo of MAPA.alvos) {
+      if (!alvo.aresta || !alvo.parada) continue;
+      const [de, para] = alvo.aresta;
+      const a = obterNo(de, MAPA);
+      const b = obterNo(para, MAPA);
+      const comprimento = Math.hypot(b.x - a.x, b.z - a.z);
+      const distancia = Math.hypot(alvo.parada.x - a.x, alvo.parada.z - a.z);
+      const dx = (b.x - a.x) / comprimento;
+      const dz = (b.z - a.z) / comprimento;
+      const direcao = Object.keys(VETOR_POR_DIRECAO)
+        .find(d => VETOR_POR_DIRECAO[d].dx === Math.round(dx) && VETOR_POR_DIRECAO[d].dz === Math.round(dz));
+      const pose = poseDoCarro({
+        carro: { no: null, direcao, trecho: { de, para, comprimento, distancia, direcaoAnterior: direcao } },
+      }, MAPA);
+      const r = ladoDireito(dx, dz, MAPA.faixaDireita);
+      const esperado = { x: a.x + dx * distancia + r.x, z: a.z + dz * distancia + r.z };
+      expect(Math.hypot(pose.x - esperado.x, pose.z - esperado.z), alvo.id).toBeLessThanOrEqual(0.6);
     }
   });
 });

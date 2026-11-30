@@ -77,6 +77,8 @@ const sementeDev = sementeBruta !== null && sementeBruta !== undefined
   ? Number(sementeBruta)
   : null;
 const lugarDev = opcoesDev?.get('lugar') || null;
+// `?trecho=x22z0,x0z0,12`: põe o carro nesse trecho, a essa distância do primeiro nó (capturas).
+const trechoDev = (opcoesDev?.get('trecho') || '').split(',');
 const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
 const reduzirMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
@@ -168,6 +170,27 @@ function aplicarBrinquedosDev(estado) {
       ...resultado,
       portao: { ...resultado.portao, aberto: portaoDev >= 1, progresso: portaoDev, abrindo: false },
     };
+  }
+  if (trechoDev.length === 3) {
+    const [de, para, distanciaTexto] = trechoDev;
+    const noDe = mapaAtual.nos[de];
+    const noPara = mapaAtual.nos[para];
+    if (noDe && noPara) {
+      const dx = noPara.x - noDe.x;
+      const dz = noPara.z - noDe.z;
+      const comprimento = Math.hypot(dx, dz);
+      const direcao = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
+      const distancia = Math.min(comprimento, Math.max(0, Number(distanciaTexto) || 0));
+      resultado = {
+        ...resultado,
+        carro: {
+          ...resultado.carro,
+          no: null,
+          direcao,
+          trecho: { de, para, comprimento, distancia, direcaoAnterior: direcao },
+        },
+      };
+    }
   }
   if (dinoDev !== null) {
     const de = Math.floor(dinoDev);

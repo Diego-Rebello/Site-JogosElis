@@ -10,7 +10,7 @@
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
 > Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
-> missões em lugares sorteados, Cidade Viva e Parque do Dino), ainda não iniciado. Plano para o
+> missões em lugares sorteados, Cidade Viva e Parque do Dino), Fase A feita e revisada. Plano para o
 > Gemini em
 > [docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md](docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md),
 > com a referência de arte conferida em `docs/planos/p18-referencia/`, na branch
@@ -1500,6 +1500,16 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
   e ~4 manchas por corrida. Sem tocar, todas as combinações terminam.
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
+
+### P18 — Fase A (base técnica)
+
+**2026-11-29, branch `p18-cidade-viva`.** Feita pelo Gemini (A1 a A5) e revisada pelo Claude; o
+registro completo está no plano P18, “Revisão da Fase A”. Para o Rael quase nada muda: missões
+em arquivos próprios (`missoes/`), pulos do dino em `parque/pulos.js`, curva sem “S” (o carro
+espera na borda do cruzamento e freia de leve antes dele) e o sorteio de lugares pronto para a
+Fase B. A silhueta do carro atrás dos telhados foi feita e tirada a pedido do Diego (D10). Teste
+de ouro com 36 rodadas, gravado no código de antes da fase. **Falta o Diego:** jogar um passeio
+à mão.
 
 ### P17 — Passeio na Cidade
 

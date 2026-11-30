@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { criarPasseio } from '../rael/passeio-na-cidade/jogo.js';
+import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
 import '../rael/passeio-na-cidade/missoes.js';
-import { listarBrincadeiras, obterBrincadeira } from '../rael/passeio-na-cidade/parque/registro.js';
+import { listarBrincadeiras, obterBrincadeira, sortearDaBrincadeira } from '../rael/passeio-na-cidade/parque/registro.js';
 import {
   DURACAO_FESTA_DINO,
   DURACAO_PULO_DINO,
@@ -88,4 +90,21 @@ describe('Passeio na Cidade — brincadeiras do parque e pulos (Etapa A3)', () =
     expect(falaDoPulo(2)).toBe('Dois!');
     expect(falaDePuloErrado(4, 3)).toBe('Esse é o quatro. Agora é o três!');
   });
+
+  // Revisão da Fase A: as brincadeiras da Fase D sorteiam rodadas; com a mesma semente do
+  // passeio (`?semente=`, testes) elas têm de sair iguais, sem `Math.random` dentro do jogo.
+  it('a brincadeira usa a semente do passeio: mesma semente, mesmos números', () => {
+    const a = criarPasseio({ nivel: 'medio', sortear: geradorComSemente(42) });
+    const b = criarPasseio({ nivel: 'medio', sortear: geradorComSemente(42) });
+    const c = criarPasseio({ nivel: 'medio', sortear: geradorComSemente(43) });
+    expect(a.semente).toBe(b.semente);
+    expect(a.semente).not.toBe(c.semente);
+    const indice = a.missoes.findIndex(m => m.tipo === 'pulos');
+    const sa = sortearDaBrincadeira(a, indice);
+    const sb = sortearDaBrincadeira(b, indice);
+    const numerosA = [sa(), sa(), sa()];
+    expect([sb(), sb(), sb()]).toEqual(numerosA);
+    expect(sortearDaBrincadeira(a, indice + 1)()).not.toBe(numerosA[0]);
+  });
 });
+

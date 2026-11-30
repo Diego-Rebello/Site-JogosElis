@@ -1,6 +1,6 @@
 import { MAPA, NO_PARQUE } from '../mapa.js';
 import '../parque/pulos.js';
-import { obterBrincadeira } from '../parque/registro.js';
+import { obterBrincadeira, sortearDaBrincadeira } from '../parque/registro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
 export const missaoParque = registrarMissao({
@@ -43,7 +43,8 @@ export const missaoParque = registrarMissao({
   }),
   aoPularPara: (estado, missao) => {
     const def = obterBrincadeira(missao?.brincadeira || 'pulos');
-    const brincadeira = def.criar(estado.nivel, Math.random, {
+    const indice = Math.max(0, (estado.missoes || []).indexOf(missao));
+    const brincadeira = def.criar(estado.nivel, sortearDaBrincadeira(estado, indice), {
       ativo: true,
       quantidade: missao?.quantidade,
     });

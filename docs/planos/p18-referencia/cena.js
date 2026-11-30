@@ -520,7 +520,7 @@ const VISTAS = {
   policia: () => {
     // Perseguição: o guaxinim corre na frente (com o bolo) e a polícia vem atrás, sirene ligada.
     // Indo para o LESTE (faixa sul): na faixa norte das ruas leste-oeste os telhados das casas
-    // do lado norte tampam o carro (ver Etapa A4, silhueta).
+    // do lado norte tampam parte do carro (decisão D10: sem silhueta).
     tirarCarroDeCena();
     const policia = veiculoNaRua(criarCarroDePolicia, 2.5, 0, 'leste');
     const g = criarGuaxinim();
