@@ -953,6 +953,10 @@ const REACOES = Object.freeze({
     ctx.falas.push(FALAS_LEMBRETE_ACAO[evento.acao]);
   },
   acaoConcluida: () => {},
+  carroAbastecido: () => {
+    tocar('buzina');
+    setTimeout(() => tocar('buzina'), 260);
+  },
   bandidoCorreu: (_evento, ctx) => {
     ctx.falas.push('Não me pega!');
   },

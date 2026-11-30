@@ -10,6 +10,7 @@ import './missoes/bandido.js';
 import './missoes/buraco.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
+import './missoes/combustivel.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
 import { balaoJaNoCarro } from './missoes/levar.js';

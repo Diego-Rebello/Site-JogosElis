@@ -374,12 +374,14 @@ export function sortearLugar(tipo, contexto = {}) {
         }
       }
       if (melhor && melhorDist <= 3) {
+        const xAlinhado = tipo === 'combustivel' && melhor.orientacao === 'norte-sul' ? melhor.x : px;
+        const zAlinhado = tipo === 'combustivel' && melhor.orientacao === 'leste-oeste' ? melhor.z : pz;
         return {
           ...melhor,
           id: contexto.lugarForcado,
-          x: px,
-          z: pz,
-          parada: { x: px, z: pz },
+          x: xAlinhado,
+          z: zAlinhado,
+          parada: { x: xAlinhado, z: zAlinhado },
         };
       }
     }

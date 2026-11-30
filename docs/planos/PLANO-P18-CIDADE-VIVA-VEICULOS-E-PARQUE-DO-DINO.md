@@ -1065,8 +1065,10 @@ desenhado, medidor, mangueira), `jogo.js`, `tela.js`, `cena/sincronizar.js`, tes
 `capturas/combustivel.png`.
 
 **Aceite:**
-- [ ] Balão ≥ 52 px e legível (a bomba de combustível se reconhece).
-- [ ] Portão de captura com o ok do Diego.
+- [x] Balão ≥ 52 px e legível (a bomba de combustível se reconhece). (Medido em 1366×768: balão 100×100 px com bomba desenhada em verde, seta acima sem tampar o desenho, `145` chamadas e `97.857` triângulos em `/tmp/p18-capturas/etapa-b5-combustivel.png`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão B5 (2026-11-29, Antigravity).** Criada `missoes/combustivel.js` (cores `0xff8fc8`/`0x5fd3c4`/`0xb89cff`, `alinhamentoParada: 'frente'`, `folgaFrente: 1.9`, falas exatas do Apêndice A.2 e evento `carroAbastecido`), adicionados `criarCarroSemCombustivel`, `desenharBombaDeCombustivel`, `balaoDesenhado`, `criarMedidorDeCombustivel`, `atualizarMedidorDeCombustivel`, `criarMangueira` e `posicionarMangueira` em `cena/pecas-missoes.js` (materiais e texturas próprios marcados para descarte via `descartarObjeto3D`), integrados em `cena/sincronizar.js` (pisca-alerta a 1,5 Hz, medidor de 3 gomos, mangueira em curva de 8 segmentos e saída do carro de 20 m + encolhimento de 0,3 s com descarte) e buzina dupla em `tela.js`. Passam `npm test` (49 arquivos / 712 testes, incluindo `tests/passeio-na-cidade-combustivel.test.js`), `typecheck` e `build`. Falta aprovação visual do Diego para `/tmp/p18-capturas/etapa-b5-combustivel.png`.
 
 > **Prompt:** “Execute a Etapa B5. Reaproveite `acao.js` sem mudar o contrato.”
 

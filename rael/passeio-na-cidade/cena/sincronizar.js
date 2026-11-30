@@ -26,8 +26,10 @@ import {
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 import { criarBichinho, criarItem } from './pecas-cidade.js';
 import {
-  criarBuracoNaRua, criarFogo, criarGuaxinim, criarJatoDeAgua, criarObra,
-  definirEtapaDaObra, definirFogo, posicionarJato,
+  atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
+  criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
+  criarMangueira, criarMedidorDeCombustivel, criarObra, definirEtapaDaObra,
+  definirFogo, desenharBombaDeCombustivel, posicionarJato, posicionarMangueira,
 } from './pecas-missoes.js';
 import { descartarObjeto3D, piscarLuzes } from './veiculos.js';
 
@@ -206,6 +208,8 @@ export function criarSincronizador({
   let obraVisual = null; // { loteId, lote, grupo, etapa, etapaAnimada, tempoSubida }
   const obrasProntas = new Map(); // loteId -> Group
   let buracoVisual = null; // { chave, lugar, grupo, tempoSumico }
+  let combustivelVisual = null; // { chave, indice, lugar, direcaoCarro, grupo, balao, medidor, mangueira, mangaChave }
+  const carrosSaindo = [];
   let fioCimento = null;
 
   function limparFioCimento() {
@@ -254,6 +258,31 @@ export function criarSincronizador({
     grupoMissoes.remove(buracoVisual.grupo);
     descartarObjeto3D(buracoVisual.grupo);
     buracoVisual = null;
+  }
+
+  function descartarCombustivelAtivo() {
+    if (!combustivelVisual) return;
+    for (const obj of [
+      combustivelVisual.grupo,
+      combustivelVisual.balao,
+      combustivelVisual.medidor,
+      combustivelVisual.mangueira,
+    ]) {
+      if (obj) {
+        grupoMissoes.remove(obj);
+        descartarObjeto3D(obj);
+      }
+    }
+    combustivelVisual = null;
+  }
+
+  function limparCombustivelVisual() {
+    descartarCombustivelAtivo();
+    while (carrosSaindo.length) {
+      const item = carrosSaindo.pop();
+      grupoMissoes.remove(item.grupo);
+      descartarObjeto3D(item.grupo);
+    }
   }
 
   function limparBandidoVisual() {
@@ -667,6 +696,158 @@ export function criarSincronizador({
     }
   }
 
+  function atualizarCombustivel(estado, dt, t, imediato) {
+    // Avança carros recém-abastecidos (20 m na faixa + encolhe 0,3 s no fim + dispose).
+    const vetPorDir = { sul: [0, 1], norte: [0, -1], leste: [1, 0], oeste: [-1, 0] };
+    for (let i = carrosSaindo.length - 1; i >= 0; i -= 1) {
+      const item = carrosSaindo[i];
+      item.tempo += dt;
+      const duracao = 1.8;
+      const f = Math.min(1, item.tempo / duracao);
+      const vet = vetPorDir[item.direcaoCarro] || [0, 1];
+      item.grupo.position.set(
+        item.xBase + vet[0] * 20 * f,
+        mapa.carroInicial.y,
+        item.zBase + vet[1] * 20 * f,
+      );
+      for (const roda of item.grupo.userData.rodas || []) {
+        roda.rotation.x -= (dt * (20 / duracao)) / RAIO_RODA_BASE;
+      }
+      if (item.tempo >= duracao - 0.3) {
+        const s = Math.max(0.001, 1.2 * (1 - (item.tempo - (duracao - 0.3)) / 0.3));
+        item.grupo.scale.setScalar(s);
+      }
+      if (item.tempo >= duracao) {
+        grupoMissoes.remove(item.grupo);
+        descartarObjeto3D(item.grupo);
+        carrosSaindo.splice(i, 1);
+      }
+    }
+
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const ehCombustivel = !estado.concluido && missao?.tipo === 'combustivel' && missao.lugar;
+
+    if (ehCombustivel) {
+      const lugar = missao.lugar;
+      const chave = `${estado.indiceMissao}:${lugar.id}`;
+      const direcaoCarro = missao.direcaoCarro || lugar.direcao || (lugar.orientacao === 'leste-oeste' ? 'leste' : 'sul');
+      const vet = vetPorDir[direcaoCarro] || [0, 1];
+
+      if (!combustivelVisual || combustivelVisual.chave !== chave) {
+        if (combustivelVisual) {
+          if (estado.indiceMissao > combustivelVisual.indice) {
+            for (const obj of [combustivelVisual.balao, combustivelVisual.medidor, combustivelVisual.mangueira]) {
+              if (obj) {
+                grupoMissoes.remove(obj);
+                descartarObjeto3D(obj);
+              }
+            }
+            for (const pisca of combustivelVisual.grupo.userData.piscas || []) pisca.visible = false;
+            carrosSaindo.push({
+              grupo: combustivelVisual.grupo,
+              direcaoCarro: combustivelVisual.direcaoCarro,
+              xBase: combustivelVisual.xBase,
+              zBase: combustivelVisual.zBase,
+              tempo: 0,
+            });
+            combustivelVisual = null;
+          } else {
+            descartarCombustivelAtivo();
+          }
+        }
+        const grupo = criarCarroSemCombustivel(missao.cor || 0xff8fc8);
+        grupo.scale.setScalar(1.2);
+        grupo.position.set(lugar.x, mapa.carroInicial.y, lugar.z);
+        grupo.rotation.y = Math.atan2(-vet[0], -vet[1]);
+        grupoMissoes.add(grupo);
+
+        const balao = balaoDesenhado(desenharBombaDeCombustivel);
+        balao.position.set(lugar.x, 3.2, lugar.z);
+        grupoMissoes.add(balao);
+
+        const medidor = criarMedidorDeCombustivel();
+        medidor.position.set(lugar.x, 3.4, lugar.z);
+        medidor.visible = false;
+        grupoMissoes.add(medidor);
+
+        const mangueira = criarMangueira();
+        mangueira.visible = false;
+        grupoMissoes.add(mangueira);
+
+        combustivelVisual = {
+          chave,
+          indice: estado.indiceMissao,
+          lugar,
+          direcaoCarro,
+          xBase: lugar.x,
+          zBase: lugar.z,
+          grupo,
+          balao,
+          medidor,
+          mangueira,
+          mangaChave: '',
+        };
+      }
+
+      const aceso = imediato || (Math.floor(t * 3) % 2 === 0);
+      for (const pisca of combustivelVisual.grupo.userData.piscas || []) {
+        pisca.visible = aceso;
+      }
+
+      const acao = estado.acao?.acao === 'combustivel' ? estado.acao : null;
+      if (acao) {
+        combustivelVisual.balao.visible = false;
+        combustivelVisual.medidor.visible = true;
+        atualizarMedidorDeCombustivel(combustivelVisual.medidor, acao.passo);
+        const enchendo = acao.animando > 0 || (imediato && acao.passo > 0);
+        if (enchendo && cidade.dinamicos.carro?.userData?.mangueira) {
+          cidade.dinamicos.carro.updateMatrixWorld(true);
+          combustivelVisual.grupo.updateMatrixWorld(true);
+          cidade.dinamicos.carro.userData.mangueira.getWorldPosition(vecDeTmp);
+          vecParaTmp.set(0.75, 0.55, 0.6);
+          combustivelVisual.grupo.localToWorld(vecParaTmp);
+          const mChave = `${vecDeTmp.x.toFixed(2)},${vecDeTmp.z.toFixed(2)}:${vecParaTmp.x.toFixed(2)},${vecParaTmp.z.toFixed(2)}`;
+          if (mChave !== combustivelVisual.mangaChave) {
+            posicionarMangueira(combustivelVisual.mangueira, vecDeTmp, vecParaTmp);
+            combustivelVisual.mangaChave = mChave;
+          }
+          combustivelVisual.mangueira.visible = true;
+        } else {
+          combustivelVisual.mangueira.visible = false;
+        }
+      } else {
+        const flutuar = (reduzirMovimento || imediato) ? 0 : Math.sin(t * 3) * 0.14;
+        combustivelVisual.balao.visible = true;
+        combustivelVisual.balao.position.set(lugar.x, 3.2 + flutuar, lugar.z);
+        combustivelVisual.medidor.visible = false;
+        combustivelVisual.mangueira.visible = false;
+      }
+      return;
+    }
+
+    if (combustivelVisual) {
+      if (estado.indiceMissao > combustivelVisual.indice) {
+        for (const obj of [combustivelVisual.balao, combustivelVisual.medidor, combustivelVisual.mangueira]) {
+          if (obj) {
+            grupoMissoes.remove(obj);
+            descartarObjeto3D(obj);
+          }
+        }
+        for (const pisca of combustivelVisual.grupo.userData.piscas || []) pisca.visible = false;
+        carrosSaindo.push({
+          grupo: combustivelVisual.grupo,
+          direcaoCarro: combustivelVisual.direcaoCarro,
+          xBase: combustivelVisual.xBase,
+          zBase: combustivelVisual.zBase,
+          tempo: 0,
+        });
+        combustivelVisual = null;
+      } else {
+        descartarCombustivelAtivo();
+      }
+    }
+  }
+
   function atualizarAlcanceENeblina(distancia) {
     const limites = limitesDoMapa(mapa);
     const alcance = Math.max(200, distancia + (limites?.profundidade || 0) + 80);
@@ -1024,6 +1205,9 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'bandido') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.2 + puloSeta;
+    } else if (alvo.tipo === 'combustivel') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 4.9 + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -1554,6 +1738,7 @@ export function criarSincronizador({
     atualizarBandido(estado, tBrinquedos, imediato, tempoFixo);
     const fioEmUso = atualizarObra(estado, dt, imediato);
     atualizarBuraco(estado, dt, imediato, fioEmUso);
+    atualizarCombustivel(estado, dt, tBrinquedos, imediato);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -1590,6 +1775,7 @@ export function criarSincronizador({
     limparCaronaVisual();
     limparObrasVisuais();
     limparBuracoVisual();
+    limparCombustivelVisual();
     limparFioCimento();
     jatoTempo = 0;
     trilha.visible = false;

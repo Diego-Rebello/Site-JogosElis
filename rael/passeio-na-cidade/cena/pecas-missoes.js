@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
-import { caixa, juntarPorMaterial, malha } from './pecas.js';
+import { caixa, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
 import { COR_VEICULO } from './veiculos.js';
 
 /**
@@ -459,4 +459,169 @@ export function criarBuracoNaRua() {
   }
   g.userData = { buraco, borda, remendo, cones, tipo: 'buraco' };
   return g;
+}
+
+/** Carrinho parado sem gasolina com os 4 piscas nas esquinas. */
+export function criarCarroSemCombustivel(cor = 0xff8fc8) {
+  const g = criarCarrinho(cor);
+  const matPisca = new THREE.MeshStandardMaterial({
+    color: 0xffa21f,
+    emissive: 0xff8a00,
+    emissiveIntensity: 1.2,
+  });
+  matPisca.userData.proprio = true;
+  const geomPisca = new THREE.SphereGeometry(0.1, 12, 8);
+  const piscas = [];
+  for (const [x, z] of [[-0.62, -1.16], [0.62, -1.16], [-0.62, 1.16], [0.62, 1.16]]) {
+    const pisca = malha(geomPisca, matPisca, { sombra: false });
+    pisca.position.set(x, 0.66, z);
+    g.add(pisca);
+    piscas.push(pisca);
+  }
+  g.userData = { ...g.userData, piscas, tipo: 'semCombustivel' };
+  return g;
+}
+
+/** Bomba de combustível desenhada no canvas do balão de pensamento. */
+export function desenharBombaDeCombustivel(ctx, tamanho) {
+  const s = tamanho / 100;
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.fillStyle = '#2f9e44';
+  ctx.strokeStyle = '#1d2433';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(24, 18, 38, 64, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(30, 26, 26, 18, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1d2433';
+  ctx.fillRect(18, 80, 50, 8);
+  ctx.beginPath();
+  ctx.moveTo(62, 34);
+  ctx.lineTo(74, 34);
+  ctx.lineTo(78, 64);
+  ctx.lineTo(70, 66);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Balão branco arredondado com rabicho e ícone desenhado em canvas 2D. */
+export function balaoDesenhado(desenhar, tamanho = 160) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+  ctx.beginPath();
+  ctx.roundRect(28, 22, 200, 174, 48);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#1d2433';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.roundRect(24, 14, 200, 174, 48);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(106, 184);
+  ctx.lineTo(128, 226);
+  ctx.lineTo(154, 184);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(102, 174, 56, 16);
+
+  ctx.save();
+  ctx.translate(124 - tamanho / 2, 100 - tamanho / 2);
+  desenhar(ctx, tamanho);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  mat.userData.proprio = true;
+  mat.userData.texturaPropria = true;
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.2, 2.2, 1);
+  return sprite;
+}
+
+function pintarMedidor(canvas, passo) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#1d2433';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.roundRect(12, 12, 232, 88, 26);
+  ctx.fill();
+  ctx.stroke();
+
+  for (let i = 0; i < 3; i += 1) {
+    ctx.fillStyle = i < passo ? '#2f9e44' : '#e4e8ef';
+    ctx.strokeStyle = '#1d2433';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(28 + i * 70, 28, 56, 56, 10);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+/** Medidor de 3 gomos mostrado sobre o carro durante o abastecimento. */
+export function criarMedidorDeCombustivel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 112;
+  pintarMedidor(canvas, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  mat.userData.proprio = true;
+  mat.userData.texturaPropria = true;
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.1, 0.92, 1);
+  sprite.userData = { canvas, tex, passo: 0 };
+  return sprite;
+}
+
+export function atualizarMedidorDeCombustivel(sprite, passo) {
+  const p = Math.max(0, Math.min(3, Math.floor(Number(passo) || 0)));
+  if (!sprite || sprite.userData.passo === p) return;
+  sprite.userData.passo = p;
+  pintarMedidor(sprite.userData.canvas, p);
+  sprite.userData.tex.needsUpdate = true;
+}
+
+/** Mangueira curva de 8 segmentos entre o caminhão-tanque e o carro parado. */
+export function criarMangueira() {
+  const curva = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.5, 0),
+    new THREE.Vector3(0.5, 0.2, 0.5),
+    new THREE.Vector3(1, 0.5, 1),
+  ]);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.7 });
+  mat.userData.proprio = true;
+  const malhaMangueira = new THREE.Mesh(new THREE.TubeGeometry(curva, 8, 0.07, 8, false), mat);
+  malhaMangueira.castShadow = false;
+  return malhaMangueira;
+}
+
+export function posicionarMangueira(malhaMangueira, de, para) {
+  if (!malhaMangueira) return;
+  const meio = new THREE.Vector3().addVectors(de, para).multiplyScalar(0.5);
+  meio.y = Math.max(0.28, Math.min(de.y, para.y) - 0.35);
+  const curva = new THREE.CatmullRomCurve3([de.clone(), meio, para.clone()]);
+  malhaMangueira.geometry?.dispose?.();
+  malhaMangueira.geometry = new THREE.TubeGeometry(curva, 8, 0.07, 8, false);
 }
