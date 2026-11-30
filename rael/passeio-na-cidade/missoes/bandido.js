@@ -283,6 +283,7 @@ export const missaoBandido = registrarMissao({
       esconderijo,
       rota,
       bandidoInicial: {
+        esconderijoId: esconderijo.id,
         rota,
         s: sInicial,
         fase: 'esperando',
@@ -300,14 +301,19 @@ export const missaoBandido = registrarMissao({
   falaAcerto: () => 'Pegou o guaxinim!',
   falaErro: () => null,
   alvoAtual: (missao, estado, mapa = MAPA) => {
-    const b = estado?.bandido || missao?.bandidoInicial;
+    const b = (estado?.bandido && estado.bandido.fase !== 'pego' && estado.bandido.esconderijoId === missao?.esconderijo?.id)
+      ? estado.bandido
+      : missao?.bandidoInicial;
     return criarAlvoDoBandido(b, missao, mapa);
   },
   paraEm: () => false,
   ehCerto: () => false,
   aoParar: estado => ({ estado, eventos: [], cumprida: false }),
   avancar: (estado, missao, dt, _entrada, mapa = MAPA) => {
-    const atual = estado.bandido ? { ...estado.bandido } : { ...missao.bandidoInicial };
+    const bAtivo = estado.bandido
+      && estado.bandido.fase !== 'pego'
+      && estado.bandido.esconderijoId === missao?.esconderijo?.id;
+    const atual = bAtivo ? { ...estado.bandido } : { ...missao.bandidoInicial };
     if (!atual?.rota || atual.fase === 'pego') return null;
 
     const eventos = [];
@@ -346,7 +352,7 @@ export const missaoBandido = registrarMissao({
       return {
         estado: {
           ...estado,
-          bandido: atual,
+          bandido: null,
           bandidoNoBanco: true,
           itens,
           missoes,

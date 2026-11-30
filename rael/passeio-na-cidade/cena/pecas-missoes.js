@@ -142,26 +142,21 @@ function obterTexturaCamisetaGuaxinim() {
 /**
  * Guaxinim bandido: máscara preta nos olhos, camiseta listrada, rabo com anéis e maos para o bolo.
  */
-export function criarGuaxinim() {
+export function criarGuaxinim({ bracosParaCima = false } = {}) {
   const g = new THREE.Group();
   const pelo = material(COR_VEICULO.guaxinim, { roughness: 0.75 });
   const claro = material(COR_VEICULO.guaxinimClaro, { roughness: 0.7 });
   const escuro = material(COR_VEICULO.guaxinimEscuro, { roughness: 0.6 });
   const camiseta = material(0xffffff, { map: obterTexturaCamisetaGuaxinim(), roughness: 0.7 });
 
-  const corpo = malha(new THREE.SphereGeometry(0.3, 20, 14), camiseta);
-  corpo.scale.set(1, 1.2, 0.9);
-  corpo.position.y = 0.62;
-  g.add(corpo);
-
   const pernas = [];
   for (const lado of [-1, 1]) {
     const pernaGrupo = new THREE.Group();
     pernaGrupo.position.set(lado * 0.14, 0.34, 0);
     const pernaBruta = new THREE.Group();
-    const perna = malha(new THREE.CapsuleGeometry(0.09, 0.22, 4, 10), pelo);
+    const perna = malha(new THREE.CapsuleGeometry(0.09, 0.22, 4, 10), pelo, { sombra: false });
     perna.position.set(0, -0.14, 0);
-    const pe = malha(new THREE.SphereGeometry(0.1, 12, 8), escuro);
+    const pe = malha(new THREE.SphereGeometry(0.1, 12, 8), escuro, { sombra: false });
     pe.scale.set(1, 0.6, 1.4);
     pe.position.set(0, -0.29, -0.05);
     pernaBruta.add(perna, pe);
@@ -170,25 +165,30 @@ export function criarGuaxinim() {
     pernas.push(pernaGrupo);
   }
 
+  const corpoEstatico = new THREE.Group();
+  const corpo = malha(new THREE.SphereGeometry(0.3, 20, 14), camiseta);
+  corpo.scale.set(1, 1.2, 0.9);
+  corpo.position.y = 0.62;
+  corpoEstatico.add(corpo);
+
   const cabeca = new THREE.Group();
   cabeca.position.y = 1.12;
-  const cabecaBruta = new THREE.Group();
   const cranio = malha(new THREE.SphereGeometry(0.3, 22, 16), pelo);
   cranio.scale.set(1.12, 0.95, 1);
-  cabecaBruta.add(cranio);
+  cabeca.add(cranio);
   const mascara = malha(
     new THREE.SphereGeometry(0.305, 22, 10, Math.PI * 0.95, Math.PI * 1.1, Math.PI * 0.36, Math.PI * 0.2),
     escuro,
     { sombra: false },
   );
   mascara.scale.set(1.13, 0.96, 1.02);
-  cabecaBruta.add(mascara);
+  cabeca.add(mascara);
   const focinho = malha(new THREE.SphereGeometry(0.14, 16, 12), claro);
   focinho.scale.set(1.1, 0.8, 1);
   focinho.position.set(0, -0.08, -0.26);
   const nariz = malha(new THREE.SphereGeometry(0.055, 12, 8), escuro, { sombra: false });
   nariz.position.set(0, -0.03, -0.39);
-  cabecaBruta.add(focinho, nariz);
+  cabeca.add(focinho, nariz);
   for (const lado of [-1, 1]) {
     const olho = malha(new THREE.SphereGeometry(0.075, 14, 10), material(0xffffff, { roughness: 0.3 }), { sombra: false });
     olho.position.set(lado * 0.12, 0.05, -0.25);
@@ -203,36 +203,38 @@ export function criarGuaxinim() {
     const orelhaDentro = malha(new THREE.SphereGeometry(0.06, 10, 6), escuro, { sombra: false });
     orelhaDentro.scale.set(1, 1.1, 0.4);
     orelhaDentro.position.set(lado * 0.22, 0.25, -0.04);
-    cabecaBruta.add(olho, pupila, sobrancelha, orelha, orelhaDentro);
+    cabeca.add(olho, pupila, sobrancelha, orelha, orelhaDentro);
   }
   const sorriso = malha(new THREE.TorusGeometry(0.06, 0.014, 6, 16, Math.PI), escuro, { sombra: false });
   sorriso.rotation.z = Math.PI;
   sorriso.position.set(0, -0.12, -0.36);
-  cabecaBruta.add(sorriso);
-  cabeca.add(juntarPorMaterial(cabecaBruta));
-  g.add(cabeca);
+  cabeca.add(sorriso);
+  corpoEstatico.add(cabeca);
 
   const rabo = new THREE.Group();
   rabo.position.set(0, 0.45, 0.25);
   rabo.rotation.x = -0.9;
-  const raboBruto = new THREE.Group();
   for (let i = 0; i < 5; i += 1) {
     const anel = malha(new THREE.SphereGeometry(0.11 - i * 0.008, 12, 8), i % 2 === 0 ? pelo : escuro);
     anel.scale.set(1, 1, 1.15);
     anel.position.set(0, 0, i * 0.15);
-    raboBruto.add(anel);
+    rabo.add(anel);
   }
-  rabo.add(juntarPorMaterial(raboBruto));
-  g.add(rabo);
+  corpoEstatico.add(rabo);
 
-  const bracos = [];
   for (const lado of [-1, 1]) {
     const braco = malha(new THREE.CapsuleGeometry(0.06, 0.2, 4, 8), pelo);
-    braco.position.set(lado * 0.24, 0.72, -0.18);
-    braco.rotation.x = -1.1;
-    g.add(braco);
-    bracos.push(braco);
+    if (bracosParaCima) {
+      braco.position.set(lado * 0.24, 1.0, -0.18);
+      braco.rotation.set(0, 0, lado * 2.6);
+    } else {
+      braco.position.set(lado * 0.24, 0.72, -0.18);
+      braco.rotation.x = -1.1;
+    }
+    corpoEstatico.add(braco);
   }
+
+  g.add(juntarPorMaterial(corpoEstatico));
   const maos = new THREE.Object3D();
   maos.position.set(0, 0.78, -0.42);
   g.add(maos);
@@ -249,7 +251,7 @@ export function criarGuaxinim() {
   contato.position.y = 0.02;
   g.add(contato);
 
-  g.userData = { cabeca, rabo, pernas, bracos, maos, tipo: 'guaxinim' };
+  g.userData = { cabeca, rabo, pernas, maos, tipo: 'guaxinim' };
   return g;
 }
 

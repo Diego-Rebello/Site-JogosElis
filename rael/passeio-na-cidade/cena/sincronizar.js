@@ -341,6 +341,7 @@ export function criarSincronizador({
         guaxinim.scale.setScalar(1.4);
         const bolo = criarItem('bolo');
         bolo.scale.setScalar(0.5);
+        bolo.traverse(o => { if (o.isMesh) o.castShadow = false; });
         guaxinim.userData.maos.add(bolo);
         grupoMissoes.add(guaxinim);
         bandidoVisual = { chave, guaxinim, bolo };
@@ -372,12 +373,8 @@ export function criarSincronizador({
     const carro = cidade.dinamicos.carro;
     if (estado.bandidoNoBanco && carro?.userData?.corpo) {
       if (!caronaVisual) {
-        const guaxinim = criarGuaxinim();
+        const guaxinim = criarGuaxinim({ bracosParaCima: true });
         guaxinim.scale.setScalar(0.8);
-        guaxinim.userData.bracos.forEach((b, i) => {
-          b.rotation.set(0, 0, (i === 0 ? -1 : 1) * 2.6);
-          b.position.y = 1.0;
-        });
         const assento = carro.userData.bancoDeTras || new THREE.Vector3(0, 0.75, 0.55);
         guaxinim.position.copy(assento);
         carro.userData.corpo.add(guaxinim);

@@ -10,8 +10,7 @@
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
 > Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
-> missões em lugares sorteados, Cidade Viva e Parque do Dino), Fase A feita e revisada. Plano para o
-> Gemini em
+> missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A e B feitas** (falta validação nº 3 com o Rael). Plano em
 > [docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md](docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md),
 > com a referência de arte conferida em `docs/planos/p18-referencia/`, na branch
 > `p18-cidade-viva`. Decisões D1 a D10 confirmadas pelo Diego como recomendado.
@@ -1500,6 +1499,17 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
   e ~4 manchas por corrida. Sem tocar, todas as combinações terminam.
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
+
+### P18 — Fase B (veículos de trabalho)
+
+**2026-11-29, branch `p18-cidade-viva` (Etapas B1 a B6).** Os 4 veículos de trabalho foram integrados ao convite e aos plantões completos com escolha salva em `localStorage`:
+- **B1 (`veiculos.js`, `cena/veiculos.js`, miniaturas + OpenMoji):** caminhão de bombeiros (`sireneBombeiros`), carro de polícia (`sirenePolicia`), betoneira e caminhão-tanque (`buzinaGrossa`), troca do veículo na cena sem recriar a cidade e rolagem de cartões cabendo no convite em 1366×768 e 1920×1080.
+- **B2 (`acao.js`, `missoes/incendio.js`):** botão grande de ação de 3 passos (`agua` / `cimento` / `combustivel`, clique ou `Espaço`/`Enter`), chama/fumaça visível acima dos telhados, escada giratória e jato de água parabólico com morador agradecendo.
+- **B3 (`missoes/bandido.js`, `missoes/levar.js`):** perseguição justa do guaxinim ladrão de bolo (rota aleatória 2–4 cruzamentos, regras 9 m / 13 m / espera nos cruzamentos / 2 m antes de interdição), captura a ≤ 3,2 m com carona no banco de trás e devolução do bolo à casa certa (corrigido também o reinício do `estado.bandido` entre chamados seguidos no mesmo plantão).
+- **B4 (`missoes/obra.js`, `missoes/buraco.js`, `cena/cidade.js`):** parada pela traseira (`traseiraDoVeiculo`) na frente do lote sem repetir lote no plantão, prédio original oculto durante a obra e restaurado ao sair/reiniciar, construção em 3 passos com mola de subida, além da missão de tapar buraco com cimento e cones saltando.
+- **B5 (`missoes/combustivel.js`, `cena/pecas-missoes.js`):** carro parado com pisca-alerta a 1,5 Hz, balão desenhado da bomba de combustível (`balaoDesenhado`), medidor de 3 gomos e mangueira em curva de 8 segmentos (`TubeGeometry`), buzina dupla ao encher e saída de 20 m + `dispose()`.
+- **B6 (`montarPlantao`, falas e verificação):** plantões por veículo/nível com ponte e portão livres, falas do Apêndice A.1/A.2, repetições de lembrete pelo 🔊 durante ações, 60 plantões-robô concluídos (4 veículos × 3 níveis × 5 sementes), Teste de Ouro intacto e `?medir` ≤ 149 chamadas em `1366×768` nas 5 missões (pior caso: `bandido` com 149 chamadas e 103.536 triângulos; `incendio` 130; `obra` 90; `buraco` 142; `combustivel` 139).
+- **Falta o Diego:** aprovar os portões de captura em `/tmp/p18-capturas/` e fazer a **Validação com o Rael nº 3** com o som ligado antes da Fase C.
 
 ### P18 — Fase A (base técnica)
 

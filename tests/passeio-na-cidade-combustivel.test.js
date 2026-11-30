@@ -25,8 +25,8 @@ function dirigirAteParar(estadoInicial, direcao = null) {
 describe('Passeio na Cidade — caminhão-tanque e combustível (Etapa B5, seção 1.3)', () => {
   it('falas, textos e cores do Apêndice A.2 para combustível', () => {
     const missao = { tipo: 'combustivel', lugar: { id: 'rua-x-1.1z-10', x: -1.1, z: -10 } };
-    expect(falaDaMissao(missao)).toBe('Um carro ficou sem gasolina! Procure o pisca-alerta!');
-    expect(falaDeAcerto(missao)).toBe('Tanque cheio! O carro seguiu viagem!');
+    expect(falaDaMissao(missao)).toBe('Um carro ficou sem combustível! Procure o pisca-pisca!');
+    expect(falaDeAcerto(missao)).toBe('Tanque cheio! O carro agradece: bi-bi!');
     expect(textoDaMissao(missao)).toBe('Abastecer o carro');
     expect(CORES_CARRO_SEM_COMBUSTIVEL).toEqual([0xff8fc8, 0x5fd3c4, 0xb89cff]);
   });

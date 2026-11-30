@@ -468,6 +468,11 @@ function falaDaMissaoAgora(missao) {
 
 function repetirMissaoAtual() {
   if ($('repetir').disabled) return;
+  if (estadoJogo.acao) {
+    const lembrete = FALAS_LEMBRETE_ACAO[estadoJogo.acao.acao];
+    if (lembrete) narrarSequencia([lembrete]);
+    return;
+  }
   const missao = missaoAtualDe(estadoJogo);
   const texto = missao ? falaDaMissaoAgora(missao) : ultimoTextoNarrado;
   if (!texto) return;
@@ -724,7 +729,9 @@ function mostrarFim() {
   limparTextoNarrado();
   $('tela-pausa').hidden = true;
   definirInerteDaCena(false);
-  $('texto-fim').textContent = FALA_FIM_PADRAO;
+  $('texto-fim').textContent = ehVeiculoDeTrabalho(estadoJogo.veiculo)
+    ? FALAS_VEICULOS.garagemPlantao
+    : FALA_FIM_PADRAO;
 
   const figurinha = $('figurinha');
   const id = premioDoPasseio?.figurinha;
@@ -754,12 +761,21 @@ function mostrarFim() {
 /** O que o passeio deixa para as conquistas (seção 2.8): somas e conjuntos, nada de tempo. */
 function feitosDoPasseio(estado) {
   const feitos = estado.feitos || {};
+  const veiculos = Array.isArray(feitos.veiculos) && feitos.veiculos.length
+    ? [...feitos.veiculos]
+    : (ehVeiculoDeTrabalho(estado.veiculo) ? [estado.veiculo] : []);
   return {
     baloes: Number(feitos.baloes) || 0,
     casas: Array.isArray(feitos.casas) ? [...feitos.casas] : [],
     ponte: Boolean(feitos.ponte),
     portao: Boolean(feitos.portao),
     pulos: Boolean(feitos.pulos),
+    incendios: Number(feitos.incendios) || 0,
+    bandidos: Number(feitos.bandidos) || 0,
+    obras: Number(feitos.obras) || 0,
+    buracos: Number(feitos.buracos) || 0,
+    abastecidos: Number(feitos.abastecidos) || 0,
+    veiculos,
   };
 }
 
@@ -784,7 +800,9 @@ function iniciarChegadaNaGaragem(missao) {
   // cancelar o fim, então aqui só a geração do passeio conta.
   const geracao = geracaoDoPasseio;
   const espera = new Promise(resolve => setTimeout(resolve, 2000));
-  const falaFinal = narrarSequencia([falaDeAcerto(missao)]).catch(() => {});
+  const falaFinal = narrarSequencia([
+    falaDeAcerto(missao, null, { veiculo: estadoJogo.veiculo }),
+  ]).catch(() => {});
 
   Promise.all([espera, falaFinal]).then(() => {
     if (geracao !== geracaoDoPasseio || faseDaTela !== 'chegada') return;
@@ -844,7 +862,7 @@ const REACOES = Object.freeze({
     }
     if (!tipoDaMissao(evento.missao?.tipo)?.noDeChegada) {
       if (evento.missao?.tipo !== 'bandido') {
-        ctx.falas.push(falaDeAcerto(evento.missao, evento.alvo));
+        ctx.falas.push(falaDeAcerto(evento.missao, evento.alvo, { veiculo: estadoJogo.veiculo }));
       }
       if (evento.missao?.tipo === 'incendio') {
         ctx.falas.push('Obrigado, bombeiros!');
@@ -1243,9 +1261,12 @@ function narrarLargadaSePuder() {
   if (!largadaPendente || faseDaTela !== 'passeio' || document.hidden) return;
   largadaPendente = false;
   const missaoInicial = missaoAtualDe(estadoJogo);
+  const largada = ehVeiculoDeTrabalho(estadoJogo.veiculo)
+    ? (FALAS_VEICULOS.largada[estadoJogo.veiculo] || FALAS_FIXAS.largada)
+    : FALAS_FIXAS.largada;
   const falas = missaoInicial
-    ? [FALAS_FIXAS.largada, falaDaMissao(missaoInicial)]
-    : [FALAS_FIXAS.largada];
+    ? [largada, falaDaMissaoAgora(missaoInicial)]
+    : [largada];
   narrarSequencia(falas);
 }
 

@@ -1089,9 +1089,11 @@ desenhado, medidor, mangueira), `jogo.js`, `tela.js`, `cena/sincronizar.js`, tes
 6. Registrar a fase no `MELHORIAS.md` (seção do P17, subseção “P18”).
 
 **Aceite:**
-- [ ] 60 plantões do robô terminam (4 veículos × 3 níveis × 5 sementes).
-- [ ] Nenhuma fala sobreposta; 🔊 repete o pedido atual.
-- [ ] O Diego jogou um plantão de cada veículo com o som ligado.
+- [x] 60 plantões do robô terminam (4 veículos × 3 níveis × 5 sementes). (`tests/passeio-na-cidade-plantao.test.js`, incluindo multi-perseguição da polícia após correção de `esconderijoId`/reset em `missoes/bandido.js`)
+- [x] Nenhuma fala sobreposta; 🔊 repete o pedido atual. (`narrarLargadaSePuder` e `mostrarFim` usando `FALAS_VEICULOS`, `repetirMissaoAtual` repetindo `FALAS_LEMBRETE_ACAO` durante ações, e `falaDeAcerto` recebendo `{ veiculo }` para a garagem)
+- [ ] O Diego jogou um plantão de cada veículo com o som ligado. (falta o Diego)
+
+> **Revisão B6 (2026-11-29, Antigravity).** Exportado `montarPlantao(veiculo, nivel, sortear)` em `veiculos.js` e ligado em `jogo.js` para veículos de trabalho mantendo o `carro` idêntico (Teste de Ouro intocado). Atualizados `missoes.js`, `missoes/garagem.js` e `tela.js` para falas de plantão (Apêndice A.1), lembretes de ação no 🔊 e contadores em `feitosDoPasseio`. Corrigido bug em `missoes/bandido.js` quando o mesmo plantão tem 2+ perseguições (`estado.bandido` persistia em `fase: 'pego'`). Otimizada a junção de malhas de `criarGuaxinim` em `cena/pecas-missoes.js` (reduzindo a cena `bandido` de 161 para 149 chamadas). Medições `?medir` em 1366×768 nas 5 missões: `incendio` 130 chamadas (92.848 tri), `bandido` 149 chamadas (103.536 tri), `obra` 90 chamadas (59.095 tri), `buraco` 142 chamadas (87.096 tri), `combustivel` 139 chamadas (94.101 tri). Resumo da fase gravado em `MELHORIAS.md`. Tudo passa (`npm test` 50 arquivos / 715 testes, `typecheck`, `build`). Falta a validação nº 3 com o Rael e aprovação das capturas pelo Diego.
 
 > **Prompt:** “Execute a Etapa B6 e prepare o roteiro da validação nº 3 (seção 6) para o Diego.”
 

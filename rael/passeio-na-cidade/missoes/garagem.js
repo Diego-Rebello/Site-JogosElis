@@ -1,4 +1,5 @@
 import { MAPA, NO_GARAGEM } from '../mapa.js';
+import { FALAS_VEICULOS, ehVeiculoDeTrabalho } from '../veiculos.js';
 import { registrarMissao } from './registro.js';
 
 export const missaoGaragem = registrarMissao({
@@ -11,8 +12,16 @@ export const missaoGaragem = registrarMissao({
   prepararMissao: () => ({ tipo: 'garagem' }),
   texto: () => 'Garagem',
   icone: () => 'casa.svg',
-  falaPedido: () => 'Agora leve o carrinho para a garagem!',
-  falaAcerto: () => 'Chegou em casa! Que passeio legal!',
+  falaPedido: (_missao, ctx) => (
+    ehVeiculoDeTrabalho(ctx?.veiculo)
+      ? FALAS_VEICULOS.fimDoUltimoPedido
+      : 'Agora leve o carrinho para a garagem!'
+  ),
+  falaAcerto: (_missao, _alvo, ctx) => (
+    ehVeiculoDeTrabalho(ctx?.veiculo)
+      ? FALAS_VEICULOS.garagemPlantao
+      : 'Chegou em casa! Que passeio legal!'
+  ),
   falaErro: () => null,
   alvoAtual: (_missao, _estado, mapa = MAPA) => (
     mapa?.alvos?.find(a => a.tipo === 'garagem') || null

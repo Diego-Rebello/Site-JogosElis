@@ -163,9 +163,9 @@ export function falaDePuloErrado(tocado, esperado) {
  * Fala ao cumprir a missão (Apêndice A). Na missão “levar”, o alvo diz qual
  * das duas partes acabou: o balão (pegou) ou a casa (entregou).
  */
-export function falaDeAcerto(missao, alvo = null) {
+export function falaDeAcerto(missao, alvo = null, contexto = {}) {
   const def = tipoDaMissao(missao?.tipo);
-  return def ? def.falaAcerto(missao, alvo) : '';
+  return def ? def.falaAcerto(missao, alvo, contexto) : '';
 }
 
 /** Fala gentil quando a criança para no alvo errado (Apêndice A). */

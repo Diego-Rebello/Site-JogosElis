@@ -98,6 +98,49 @@ export function ehVeiculoDeTrabalho(id) {
   return v.id !== 'carro';
 }
 
+const QUANTIDADE_POR_NIVEL = Object.freeze({ curto: 0, medio: 1, longo: 2 });
+
+/**
+ * Monta o plantão completo (lista de chamados + garagem no fim) de um veículo de trabalho.
+ * Ponte e portão começam sempre abertos e sem balões soltos pela cidade.
+ */
+export function montarPlantao(veiculo, nivel = 'curto', _sortear = Math.random) {
+  const id = obterVeiculo(veiculo).id;
+  if (nivel === 'livre') {
+    return {
+      nivel: 'livre',
+      missoes: [],
+      baloesVisiveis: [],
+      ponteBaixa: true,
+      portaoAberto: true,
+    };
+  }
+  const idx = QUANTIDADE_POR_NIVEL[nivel] ?? 0;
+  let missoes = [];
+  if (id === 'bombeiros') {
+    const n = [2, 3, 4][idx];
+    missoes = Array.from({ length: n }, () => ({ tipo: 'incendio' }));
+  } else if (id === 'policia') {
+    const n = [1, 2, 3][idx];
+    missoes = Array.from({ length: n }, () => ({ tipo: 'bandido' }));
+  } else if (id === 'betoneira') {
+    const ordem = ['obra', 'buraco', 'obra', 'buraco'];
+    const n = [2, 3, 4][idx];
+    missoes = ordem.slice(0, n).map(tipo => ({ tipo }));
+  } else if (id === 'tanque') {
+    const n = [2, 3, 4][idx];
+    missoes = Array.from({ length: n }, () => ({ tipo: 'combustivel' }));
+  }
+  missoes.push({ tipo: 'garagem' });
+  return {
+    nivel,
+    missoes,
+    baloesVisiveis: [],
+    ponteBaixa: true,
+    portaoAberto: true,
+  };
+}
+
 export function frenteDoVeiculo(id = 'carro') {
   return obterVeiculo(id).frente;
 }

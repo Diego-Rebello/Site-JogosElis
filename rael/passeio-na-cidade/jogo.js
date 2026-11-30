@@ -16,7 +16,9 @@ import {
 import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
 import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
 import { geradorComSemente } from './sorteio.js';
-import { ehVeiculoDeTrabalho, frenteDoVeiculo, traseiraDoVeiculo } from './veiculos.js';
+import {
+  ehVeiculoDeTrabalho, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
+} from './veiculos.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
@@ -399,7 +401,9 @@ export function criarPasseio({
   lugarForcado = null,
   mapa = MAPA,
 } = {}) {
-  const plano = montarPasseio(nivel, sortear);
+  const plano = ehVeiculoDeTrabalho(veiculo)
+    ? montarPlantao(veiculo, nivel, sortear)
+    : montarPasseio(nivel, sortear);
   // Depois de montar o passeio, para não mudar as missões sorteadas com a mesma semente.
   const semente = Math.floor(sortear() * 4294967296) >>> 0;
   const inicial = criarEstadoInicial({
