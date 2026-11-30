@@ -125,10 +125,10 @@ const RECEITAS = {
     nota(ctx, { frequencia: 554.37, duracao: 0.11, tipo: 'square', volume: 0.08, inicio: 0.13 });
   },
 
-  // Estalo alegre e suave de pegar balão.
-  pop: ctx => {
-    glissando(ctx, { de: 300, para: 840, duracao: 0.075, tipo: 'sine', volume: 0.15, inicio: 0 });
-    nota(ctx, { frequencia: 980, duracao: 0.045, tipo: 'sine', volume: 0.09, inicio: 0.06 });
+  // Estalo alegre e suave de pegar balão (e estrelas com tom crescente).
+  pop: (ctx, { fator = 1 } = {}) => {
+    glissando(ctx, { de: 300 * fator, para: 840 * fator, duracao: 0.075, tipo: 'sine', volume: 0.15, inicio: 0 });
+    nota(ctx, { frequencia: 980 * fator, duracao: 0.045, tipo: 'sine', volume: 0.09, inicio: 0.06 });
   },
 
   // Mola gentil para chegada na casa e pulo de placa/bloco.
@@ -199,13 +199,13 @@ const RECEITAS = {
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */
-export function tocar(nome) {
+export function tocar(nome, opcoes = {}) {
   if (lerMudo()) return;
   const receita = RECEITAS[nome];
   if (!receita) return;
   try {
     const ctx = obterContexto();
-    if (ctx) receita(ctx);
+    if (ctx) receita(ctx, opcoes);
   } catch {
     /* som é enfeite: se falhar, o jogo continua */
   }

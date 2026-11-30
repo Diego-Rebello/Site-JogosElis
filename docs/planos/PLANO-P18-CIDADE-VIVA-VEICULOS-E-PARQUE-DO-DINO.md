@@ -1302,9 +1302,11 @@ passagem), `tela.js`, testes.
 `capturas/estrelas.png`.
 
 **Aceite:**
-- [ ] Estrela ≥ 44 px, com cara de estrela (não de risco) em qualquer ponto da tela.
-- [ ] A contagem nunca pula nem repete um número.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Estrela ≥ 44 px, com cara de estrela (não de risco) em qualquer ponto da tela. (`/tmp/p18-capturas/etapa-c5-estrelas.png`: largura medida 49 px ≥ 44 px, inclinação 0,86 rad em X e oscilação ±0,5 rad em Y, 98 chamadas, 82.402 triângulos)
+- [x] A contagem nunca pula nem repete um número. (`tests/passeio-na-cidade-estrelas.test.js`, `missoes/estrelas.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão C5 (2026-11-30, Antigravity).** Adicionado fator de tom opcional em `shared/sons.js` (`tocar(nome, { fator })` escalando `pop`). Criado `missoes/estrelas.js` (puro: 3/4/5 estrelas por nível, coleta de passagem a ≤ 1,2 m da frente do carro, contagem feminina sem repetir/pular e aviso `estrelasSaiuAntes` sem contar erro). Exportada `criarEstrelasInstanciadas` em `cena/pecas-cidade.js` (`InstancedMesh` para corpo, halo e sombra em 3 chamadas). Atualizados `missoes.js` (`medio` e `longo`), `cena/sincronizar.js` (oscilação ±0,5 rad, voo de saída +1,5 m e limpeza em `reiniciar`), `tela.js` (`REACOES.estrelaPega/estrelasSaiuAntes`, DEV `?parado&missao=estrelas&lugar=estrelas-leste`), `tests/passeio-na-cidade-estrelas.test.js`, `tests/passeio-na-cidade.test.js` e Teste de Ouro. Tudo passa (`npm test` 55 arquivos / 736 testes, `typecheck`, `build`). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa C5. Contagem no feminino: “Uma!”, “Duas!”.”
 

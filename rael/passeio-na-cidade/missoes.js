@@ -11,6 +11,7 @@ import './missoes/buraco.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/combustivel.js';
+import './missoes/estrelas.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
@@ -97,7 +98,9 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
   const balao = { tipo: 'balao', cor: tirar(coresLivres, sortear) };
   const loja = { tipo: 'loja' };
   const entrega = { tipo: 'levar', origem: 'loja' };
-  let daCidade = [balao, loja, entrega];
+  let daCidade = nivel === 'medio'
+    ? [balao, loja, entrega, { tipo: 'estrelas' }]
+    : [balao, loja, entrega];
   const coresDasMissoes = [balao.cor];
   if (longo) {
     const presente = {
@@ -107,7 +110,15 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
       numero: tirar(numerosLivres, sortear),
     };
     coresDasMissoes.push(presente.cor);
-    daCidade = [balao, presente, loja, entrega, { tipo: 'passageiro' }, { tipo: 'chave' }];
+    daCidade = [
+      balao,
+      presente,
+      loja,
+      entrega,
+      { tipo: 'estrelas' },
+      { tipo: 'passageiro' },
+      { tipo: 'chave' },
+    ];
   }
 
   const quantidadeDistracoes = longo ? 2 : nivel === 'medio' ? 1 : 0;

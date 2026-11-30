@@ -249,9 +249,7 @@ export function criarPontoDeOnibus() {
   return g;
 }
 
-/** Estrela dourada gordinha inclinada 0,86 rad para encarar a câmera do jogo. */
-export function criarEstrela() {
-  const g = new THREE.Group();
+function geometriaDeEstrela() {
   const forma = new THREE.Shape();
   for (let i = 0; i < 10; i += 1) {
     const r = i % 2 === 0 ? 0.46 : 0.21;
@@ -266,8 +264,14 @@ export function criarEstrela() {
     depth: 0.12, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 3,
   });
   geometria.center();
+  return geometria;
+}
+
+/** Estrela dourada gordinha inclinada 0,86 rad para encarar a câmera do jogo. */
+export function criarEstrela() {
+  const g = new THREE.Group();
   const estrela = malha(
-    geometria,
+    geometriaDeEstrela(),
     material(COR_NOVA.estrela, { roughness: 0.3, metalness: 0.25, emissive: 0xffa800, emissiveIntensity: 0.35 }),
   );
   const inclinacao = new THREE.Group();
@@ -294,6 +298,46 @@ export function criarEstrela() {
   sombra.rotation.x = -Math.PI / 2;
   g.add(sombra);
   g.userData = { estrela, brilho, sombra };
+  return g;
+}
+
+/** Conjunto de estrelas instanciadas (corpo + halo + sombra em 3 chamadas de desenho). */
+export function criarEstrelasInstanciadas(maximo = 5, { economica = false } = {}) {
+  const g = new THREE.Group();
+  const geoCorpo = geometriaDeEstrela();
+  const matCorpo = material(COR_NOVA.estrela, {
+    roughness: 0.3, metalness: 0.25, emissive: 0xffa800, emissiveIntensity: 0.35,
+  });
+  const estrelas = new THREE.InstancedMesh(geoCorpo, matCorpo, maximo);
+  estrelas.castShadow = !economica;
+  estrelas.receiveShadow = false;
+  estrelas.frustumCulled = false;
+  estrelas.count = 0;
+
+  const matBrilho = new THREE.MeshBasicMaterial({
+    map: texturaDeHalo(),
+    color: 0xfff1a0,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  matBrilho.userData.proprio = true;
+  const brilhos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, 1.9), matBrilho, maximo);
+  brilhos.frustumCulled = false;
+  brilhos.count = 0;
+
+  const matSombra = new THREE.MeshBasicMaterial({
+    color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false,
+  });
+  matSombra.userData.proprio = true;
+  const sombras = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 24), matSombra, maximo);
+  sombras.frustumCulled = false;
+  sombras.count = 0;
+
+  g.add(sombras, estrelas, brilhos);
+  g.userData = { estrelas, brilhos, sombras, maximo };
   return g;
 }
 

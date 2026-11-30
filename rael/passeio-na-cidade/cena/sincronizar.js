@@ -25,7 +25,8 @@ import {
 } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
 import {
-  ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarItem,
+  ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
+  criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
@@ -211,6 +212,9 @@ export function criarSincronizador({
   let passageiroCarroVisual = null; // { bicho, malha, tempoTeto }
   let vooPassageiro = null; // { malha, tempo, duracao, deX, deY, deZ }
   const passageirosSaindo = []; // { malha, tempo, duracaoVoo, duracaoAceno, deX, deY, deZ, paraX, paraY, paraZ }
+  let estrelasInstVisual = null;
+  const estrelaTmp = new THREE.Object3D();
+  const estrelasSaindo = []; // { grupo, tempo, duracao, x, z }
 
   // --- Peças dinâmicas das missões da Fase B -----------------------------------------
   const grupoMissoes = new THREE.Group();
@@ -356,6 +360,89 @@ export function criarSincronizador({
       const item = passageirosSaindo.pop();
       grupoMissoes.remove(item.malha);
       descartarObjeto3D(item.malha);
+    }
+  }
+
+  function limparEstrelasVisual() {
+    if (estrelasInstVisual) {
+      grupoMissoes.remove(estrelasInstVisual);
+      descartarObjeto3D(estrelasInstVisual);
+      estrelasInstVisual = null;
+    }
+    while (estrelasSaindo.length) {
+      const s = estrelasSaindo.pop();
+      grupoMissoes.remove(s.grupo);
+      descartarObjeto3D(s.grupo);
+    }
+  }
+
+  function atualizarEstrelas(estado, dt, t, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const pendentes = (!estado.concluido && missao?.tipo === 'estrelas' && Array.isArray(missao.pontos))
+      ? missao.pontos.filter(p => !p.pega)
+      : [];
+
+    if (pendentes.length > 0) {
+      if (!estrelasInstVisual) {
+        estrelasInstVisual = criarEstrelasInstanciadas(5, { economica });
+        grupoMissoes.add(estrelasInstVisual);
+      }
+      const { estrelas, brilhos, sombras, maximo } = estrelasInstVisual.userData;
+      const qtd = Math.min(maximo, pendentes.length);
+      estrelasInstVisual.visible = true;
+      estrelas.count = qtd;
+      brilhos.count = qtd;
+      sombras.count = qtd;
+      for (let i = 0; i < qtd; i += 1) {
+        const p = pendentes[i];
+        const osc = reduzirMovimento ? 0 : Math.sin(t * 2.2 + p.indice) * 0.5;
+        estrelaTmp.rotation.order = 'XYZ';
+        estrelaTmp.position.set(p.x, 1.3, p.z);
+        estrelaTmp.rotation.set(0.86, osc, 0);
+        estrelaTmp.scale.setScalar(1);
+        estrelaTmp.updateMatrix();
+        estrelas.setMatrixAt(i, estrelaTmp.matrix);
+
+        estrelaTmp.position.set(p.x, 1.3, p.z);
+        estrelaTmp.rotation.set(-0.78, 0, 0);
+        estrelaTmp.scale.setScalar(1 + 0.08 * Math.sin(t * 3 + p.indice));
+        estrelaTmp.updateMatrix();
+        brilhos.setMatrixAt(i, estrelaTmp.matrix);
+
+        estrelaTmp.position.set(p.x, 0.08, p.z);
+        estrelaTmp.rotation.set(-Math.PI / 2, 0, 0);
+        estrelaTmp.scale.setScalar(1);
+        estrelaTmp.updateMatrix();
+        sombras.setMatrixAt(i, estrelaTmp.matrix);
+      }
+      estrelas.instanceMatrix.needsUpdate = true;
+      brilhos.instanceMatrix.needsUpdate = true;
+      sombras.instanceMatrix.needsUpdate = true;
+    } else if (estrelasInstVisual) {
+      estrelasInstVisual.visible = false;
+      estrelasInstVisual.userData.estrelas.count = 0;
+      estrelasInstVisual.userData.brilhos.count = 0;
+      estrelasInstVisual.userData.sombras.count = 0;
+    }
+
+    for (let i = estrelasSaindo.length - 1; i >= 0; i -= 1) {
+      const s = estrelasSaindo[i];
+      s.tempo += dt;
+      const k = Math.min(1, s.tempo / s.duracao);
+      const ks = suavizarCubico(k);
+      s.grupo.position.set(s.x, 1.3 + ks * 1.5, s.z);
+      if (!reduzirMovimento && s.grupo.userData?.estrela) {
+        s.grupo.userData.estrela.rotation.y = ks * Math.PI * 3;
+      }
+      if (s.grupo.userData?.brilho?.material) {
+        s.grupo.userData.brilho.material.opacity = (1 - k) * 0.9;
+        s.grupo.userData.brilho.scale.setScalar(1.9 + k * 1.1);
+      }
+      if (k >= 1 || imediato) {
+        grupoMissoes.remove(s.grupo);
+        descartarObjeto3D(s.grupo);
+        estrelasSaindo.splice(i, 1);
+      }
     }
   }
 
@@ -1530,6 +1617,9 @@ export function criarSincronizador({
     } else if (alvo.tipo === 'ponto') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 0.45 + puloSeta * 0.35;
+    } else if (alvo.tipo === 'estrelas') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 2.6 + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -2015,6 +2105,21 @@ export function criarSincronizador({
     };
   }
 
+  function dispararEstrelaPega(x, z) {
+    if (x === undefined || z === undefined) return;
+    const grupo = criarEstrela();
+    if (grupo.userData?.sombra) grupo.userData.sombra.visible = false;
+    grupo.position.set(x, 1.3, z);
+    grupoMissoes.add(grupo);
+    estrelasSaindo.push({
+      grupo,
+      tempo: 0,
+      duracao: reduzirMovimento ? 0.25 : 0.5,
+      x,
+      z,
+    });
+  }
+
   function dispararPassageiroDesceu(bicho, lojaId) {
     if (lojaId) animacoesLoja.set(lojaId, { tempo: 0 });
     const lojaInfo = lojaId ? cidade.dinamicos.lojas?.get(lojaId) : null;
@@ -2180,6 +2285,7 @@ export function criarSincronizador({
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarBagageiro(estado, dt, imediato);
     atualizarPassageiro(estado, dt, tBrinquedos, imediato);
+    atualizarEstrelas(estado, dt, tBrinquedos, imediato);
     atualizarCasas(dt);
     atualizarLojas(dt);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
@@ -2223,6 +2329,7 @@ export function criarSincronizador({
     limparPassageiroPontoVisual();
     limparPassageiroCarroVisual();
     limparPassageirosSaindoVisual();
+    limparEstrelasVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
@@ -2278,6 +2385,7 @@ export function criarSincronizador({
     dispararEntregarItem,
     dispararPassageiroEntrou,
     dispararPassageiroDesceu,
+    dispararEstrelaPega,
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,

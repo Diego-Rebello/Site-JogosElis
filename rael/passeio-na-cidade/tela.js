@@ -32,6 +32,7 @@ import {
   FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
   textoDaMissao, tipoDaMissao,
 } from './missoes.js';
+import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
@@ -168,7 +169,7 @@ let ultimoLembreteBloqueio = -Infinity;
 
 /** Nível mínimo que tem a missão pedida em `?missao=` (só DEV). */
 function nivelComAMissao(nivel) {
-  if (missaoDev === 'ponte' && nivel === 'curto') return 'medio';
+  if ((missaoDev === 'ponte' || missaoDev === 'estrelas') && nivel === 'curto') return 'medio';
   if (['levar', 'balaoParaCasa', 'passageiro', 'chave', 'portao'].includes(missaoDev)) return 'longo';
   return nivel;
 }
@@ -376,6 +377,37 @@ function criarEstadoParaInicio(nivel) {
         },
         passageiro: passageiroCaptura,
         itens: passageiroDev ? ['frutas'] : estado.itens,
+      };
+    }
+  }
+  if (parado && missao?.tipo === 'estrelas' && missao.lugar?.aresta && missao.lugar?.pontos?.[0]) {
+    const [n0, n1] = missao.lugar.aresta;
+    const p0 = missao.lugar.pontos[0];
+    const no0 = mapaAtual.nos[n0];
+    const no1 = mapaAtual.nos[n1];
+    if (no0 && no1) {
+      const d0 = Math.hypot(no0.x - p0.x, no0.z - p0.z);
+      const d1 = Math.hypot(no1.x - p0.x, no1.z - p0.z);
+      const [deId, paraId, a, b] = d0 <= d1 ? [n0, n1, no0, no1] : [n1, n0, no1, no0];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const comp = Math.hypot(dx, dz) || 1;
+      const dir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
+      estado = {
+        ...estado,
+        carro: {
+          ...estado.carro,
+          no: null,
+          direcao: dir,
+          paradoNoAlvo: null,
+          trecho: {
+            de: deId,
+            para: paraId,
+            comprimento: comp,
+            distancia: 1,
+            direcaoAnterior: dir,
+          },
+        },
       };
     }
   }
@@ -1095,6 +1127,15 @@ const REACOES = Object.freeze({
   passageiroDesceu: evento => {
     tocar('acerto');
     sincronizador?.dispararPassageiroDesceu(evento.bicho, evento.lojaId);
+  },
+  estrelaPega: (evento, ctx) => {
+    tocar('pop', { fator: 1 + ((evento.numero || 1) - 1) * 0.14 });
+    sincronizador?.dispararEstrelaPega(evento.x, evento.z);
+    const palavra = CONTAGEM_FEMININA[(evento.numero || 1) - 1];
+    if (palavra) ctx.falas.push(`${palavra}!`);
+  },
+  estrelasSaiuAntes: (_evento, ctx) => {
+    ctx.falas.push('Ainda tem estrelas!');
   },
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
