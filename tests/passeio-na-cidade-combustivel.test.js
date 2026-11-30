@@ -70,6 +70,8 @@ describe('Passeio na Cidade — caminhão-tanque e combustível (Etapa B5, seç�
     const traseiraCarroX = lugar.x - 1.56;
     expect(frenteTanqueX).toBeLessThan(traseiraCarroX);
     expect(traseiraCarroX - frenteTanqueX).toBeLessThanOrEqual(3.0);
+    // Vão visível entre os dois na câmera do jogo, como em `capturas/combustivel.png` (~1 m).
+    expect(traseiraCarroX - frenteTanqueX).toBeGreaterThanOrEqual(0.8);
 
     // 2) Vindo de frente na faixa oposta (oeste, saindo de x0z0)
     let frente = criarEstadoInicial({

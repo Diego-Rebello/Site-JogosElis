@@ -28,6 +28,46 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
     expect(cruzamentos).toBeGreaterThanOrEqual(2);
   });
 
+  it('rota de fuga tem exatamente 2 (curto), 3 (médio) ou 4 (longo) cruzamentos de decisão (seção 1.3, passo 1)', () => {
+    const esperado = { curto: 2, medio: 3, longo: 4 };
+    for (const nivel of Object.keys(esperado)) {
+      for (let s = 1; s <= 100; s += 1) {
+        let estado = criarEstadoInicial({
+          nivel,
+          veiculo: 'policia',
+          missoes: [{ tipo: 'bandido' }, { tipo: 'garagem' }],
+          noInicial: NO_LARGADA,
+          semente: s * 31,
+        });
+        estado = prepararMissaoAtual(estado, MAPA).estado;
+        const { rota, esconderijo } = estado.missoes[0];
+        expect(rota.pontos.filter(p => p.ehDecisao)).toHaveLength(esperado[nivel]);
+        expect(new Set(rota.nos).size).toBe(rota.nos.length);
+        expect(rota.nos.at(-1)).toBe(esconderijo.id);
+        expect(MAPA.esconderijosDoBandido).toContain(esconderijo.id);
+      }
+    }
+  });
+
+  it('casa roubada não se repete entre os guaxinins seguidos de um plantão (seção 1.2, filtro 5)', () => {
+    for (let s = 1; s <= 40; s += 1) {
+      let estado = criarEstadoInicial({
+        nivel: 'longo',
+        veiculo: 'policia',
+        missoes: [{ tipo: 'bandido' }, { tipo: 'bandido' }, { tipo: 'bandido' }, { tipo: 'garagem' }],
+        noInicial: NO_LARGADA,
+        semente: s * 13,
+      });
+      const casas = [];
+      for (let i = 0; i < 3; i += 1) {
+        estado = prepararMissaoAtual({ ...estado, indiceMissao: i }, MAPA).estado;
+        casas.push(estado.missoes[i].casa.id);
+      }
+      expect(new Set(casas).size).toBe(3);
+      expect(estado.historico.bandidoCasa).toEqual(casas);
+    }
+  });
+
   it('guaxinim espera no cruzamento e quando carro erra; ajuda liga no 2º erro', () => {
     let estado = criarEstadoInicial({
       nivel: 'curto',

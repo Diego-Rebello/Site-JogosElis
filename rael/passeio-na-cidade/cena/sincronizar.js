@@ -1200,8 +1200,9 @@ export function criarSincronizador({
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = (altoFumaca ? 11.8 : 3.2) + puloSeta;
     } else if (alvo.tipo === 'bandido') {
+      // O guaxinim (escala 1,4) chega a ~2,6 m com o pulinho: a seta a 3,2 m tampava a cabeça.
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
-      marcador.userData.seta.position.y = 3.2 + puloSeta;
+      marcador.userData.seta.position.y = 4.4 + puloSeta;
     } else if (alvo.tipo === 'combustivel') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 4.9 + puloSeta;
@@ -1723,7 +1724,14 @@ export function criarSincronizador({
     piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0);
     if (carro.userData.tambor && !reduzirMovimento && (!imediato || tempoFixo !== null)) {
       const rotPorSeg = (estado.acao?.animando || 0) > 0 ? 3 : 0.8;
-      carro.userData.tambor.rotation.z = tBrinquedos * rotPorSeg * Math.PI * 2;
+      // Soma o ângulo quadro a quadro: com `t × velocidade` o tambor saltava ao trocar de 0,8
+      // para 3 voltas/s. Com tempo fixo (capturas) continua a fórmula, para a imagem não mudar.
+      if (tempoFixo !== null) {
+        carro.userData.tambor.rotation.z = tBrinquedos * rotPorSeg * Math.PI * 2;
+      } else {
+        carro.userData.tambor.rotation.z = (carro.userData.tambor.rotation.z + dt * rotPorSeg * Math.PI * 2)
+          % (Math.PI * 2);
+      }
     }
     atualizarSemaforo(estado);
     atualizarPonteEAlavanca(estado, dt, tBrinquedos);

@@ -1002,7 +1002,7 @@ carro, comparada a `capturas/policia.png`.
 - [x] Perseguição do começo à devolução, só ouvindo a voz e seguindo o guaxinim. (`tests/passeio-na-cidade-bandido.test.js`, `missoes/bandido.js`, `missoes/levar.js`, `tela.js`)
 - [x] Guaxinim ≥ 72 px de altura; nunca some da tela enquanto foge (pode sair por 1 s numa
   curva; mais que isso é defeito). (Medido em 1366×768: guaxinim 80 px, barra de luzes 61 px, carro da polícia 145 px na rua leste-oeste; regra de espera 9 m/13 m e parada nos cruzamentos testada em 100 sementes)
-- [x] Nada assusta: sem som alto de batida, sem “preso”, sem grade. (Falas e visual cômico da referência; `calls: 135`)
+- [ ] Nada assusta: sem som alto de batida, sem “preso”, sem grade. (Falas e visual cômico da referência; `calls: 135`. Falta o Diego: é julgamento, não tem prova automática.)
 - [ ] Portão de captura com o ok do Diego. (falta o Diego)
 
 > **Revisão B3 (2026-11-29, Antigravity).** Criado `missoes/bandido.js` (rota de fuga aleatória com 2/3/4 cruzamentos sem repetir nó até esconderijo em `ESCONDERIJOS_DO_BANDIDO`, regras de espera 9 m/13 m/cruzamentos e captura a ≤ 3,2 m da frente), estendido `missoes/levar.js` para `item: 'bolo'` mantendo 100% do comportamento de balão, adicionados `criarItem` em `cena/pecas-cidade.js` e `criarGuaxinim` em `cena/pecas-missoes.js`, além de banco de trás + bolo no teto e reações em `tela.js`. Em `gerarRotaDeFuga` foi ajustada a aresta inicial da parada da casa para que a rota do carro pela rua e a ajuda nunca invertam o trecho inicial. Tudo passa (`npm test` 47 arquivos / 703 testes, `typecheck`, `build`). Captura `/tmp/p18-capturas/etapa-b3-policia.png` com 135 chamadas e guaxinim de 80 px. Falta aprovação visual do Diego.
@@ -1097,12 +1097,86 @@ desenhado, medidor, mangueira), `jogo.js`, `tela.js`, `cena/sincronizar.js`, tes
 
 > **Prompt:** “Execute a Etapa B6 e prepare o roteiro da validação nº 3 (seção 6) para o Diego.”
 
+> **Revisão da Fase B (2026-11-29, Claude, a pedido do Diego).** Os três comandos passavam
+> (715 testes) e os plantões funcionam do convite à garagem. Corrigido:
+> 1. **Rota do guaxinim com o número errado de cruzamentos.** A contagem incluía o beco do fim,
+>    e de algumas casas o beco sorteado só permitia 1 cruzamento: 1 rota em cada 5 tinha 1
+>    cruzamento só, e no médio e no longo saíam de 1 a 5. Agora a contagem é a mesma de
+>    `ehDecisao` e, se o beco sorteado não dá o número do nível, tenta os outros becos e depois
+>    as outras casas. 900 de 900 rotas com 2/3/4 exatos (teste novo, seção 1.3).
+> 2. **A casa roubada podia repetir:** `historico.bandidoCasa` era lido, mas nunca gravado.
+>    `prepararMissao` devolve `outrosLugares`, que `prepararMissaoAtual` grava (teste novo: 3
+>    guaxinins num plantão, 3 casas diferentes).
+> 3. **O histórico no `localStorage` perdia o 1º lugar de cada plantão:** o evento
+>    `lugarSorteado` da 1ª missão ficava dentro de `criarPasseio`. Agora `tela.js` grava o
+>    histórico do estado logo depois de criar o passeio.
+> 4. **O tanque parava encostado no carro parado:** na câmera do jogo a cabine tampava a
+>    traseira do carro. Vindo por trás, a frente para a 3 m do centro do carro (vão de ~1,5 m);
+>    vindo de frente, a 1,9 m, ao lado. As duas ≤ 3 m (1.3); o teste ganhou o vão mínimo.
+> 5. **O tambor da betoneira saltava** ao trocar de 0,8 para 3 voltas/s (ângulo = tempo ×
+>    velocidade). Agora o ângulo é somado a cada quadro.
+> 6. **A seta verde tampava a cabeça do guaxinim:** subiu de 3,2 m para 4,4 m.
+> 7. **Capturas de incêndio e obra com o veículo na faixa errada:** `?acao=` seguia a ordem da
+>    aresta e punha os bombeiros e a betoneira indo para o oeste, atrás dos telhados (a
+>    betoneira quase sumia). Num lote, o veículo agora chega pela faixa do lado do lote, como
+>    nas capturas da referência. Só afeta o DEV.
+> 8. A caixa “Nada assusta” (B3) foi desmarcada: é julgamento do Diego.
+>
+> **Mantido, fora do previsto:** o lote `obra-1` (−39,9; −17,9) fica depois do nó do beco
+> `x-38z-22` e, pela regra de 1.2, não teria parada. O Gemini o incluiu em `sorteio.js` (fora
+> da lista de arquivos da B4), com a parada 0,5 m depois do nó. Fica, porque a referência já
+> tirava a árvore da frente dele para o cimento cair à vista, e na captura a obra aparece
+> inteira. Mas nessa obra a betoneira entra no beco pela faixa de baixo: os telhados tampam as
+> rodas e o fio de cimento atravessa a rua até o lote (`etapa-b4-obra1-revisao.png`). **O Diego
+> decide** se fica assim ou se o `obra-1` sai do sorteio.
+>
+> **Para o Diego ver:** capturas novas em `/tmp/p18-capturas/etapa-b*-revisao.png` (as do
+> Gemini continuam lá). Chamadas: incêndio 128, polícia 149, obra 86, obra-1 93, buraco 142,
+> combustível 137. Em algumas posições da avenida x = 0 (a do carro sem combustível, por
+> exemplo) a captura mostra **a rua verde**: o asfalto, 6 cm acima da grama, perde para ela na
+> profundidade. Já acontecia antes da Fase B, com o carrinho azul, e não aparece nas outras
+> cenas; a suspeita é o renderizador sem placa de vídeo das capturas (SwiftShader). **Conferir
+> no computador** com `?veiculo=tanque&missao=combustivel&lugar=rua-x0z-10.5`: se a rua ficar
+> verde lá também, é defeito do jogo e entra antes da Fase C.
+
 #### ✋ Validação com o Rael nº 3 (fim da Fase B)
 
 Publicar só em preview (como no P17). Observar: se ele entende o cartão do veículo sem ajuda,
 qual veículo escolhe primeiro e se troca; se segue a fumaça e o guaxinim sozinho; se a ação de 3
 toques diverte ou cansa (se cansar, 2 passos); se o guaxinim assusta ou faz rir; se a sirene
 precisa de volume menor. **Ajustar o plano antes da Fase C.**
+
+**Roteiro (folha para o Diego, preparado na revisão da Fase B):**
+
+1. **Antes:** deploy de preview da branch `p18-cidade-viva` (nunca `main`), no computador do
+   Rael, com o som ligado. Deixar o convite aberto, com o carrinho azul escolhido.
+2. **Primeiros 5 minutos:** só olhar. Não explicar os cartões nem os botões.
+3. **Depois**, se ele não tiver tentado sozinho, sugerir um plantão curto de cada veículo que
+   faltar.
+
+| O que observar | Anotação |
+|---|---|
+| Entende sozinho que os cartões trocam o veículo? Qual escolhe primeiro? Troca depois? | |
+| Bombeiros: segue a fumaça sem ajuda? | |
+| Polícia: segue o guaxinim? A trilha verde precisou aparecer? Quantas vezes? | |
+| O guaxinim faz rir ou assusta? | |
+| Betoneira: acha o guindaste amarelo e os cones? | |
+| Tanque: acha o carro com o pisca-pisca? | |
+| Ação de 3 toques: diverte ou cansa? Aperta sem a voz pedir? Usa Espaço ou o mouse? | |
+| Sirene e buzina grossa: volume bom? Ele toca de propósito? | |
+| Algum veículo ou alvo some atrás dos telhados? | |
+| Qual nível escolhe (curto, médio, longo)? Termina o plantão? | |
+
+| Veículo | Nível | Terminou? | Ajuda ligou? | Observação |
+|---|---|---|---|---|
+| | | | | |
+
+**Perguntas para o Rael:** “Qual veículo você quer de novo?” · “Teve alguma coisa chata?” ·
+“O guaxinim é engraçado ou dá medo?” · “O que mais o caminhão de bombeiros podia fazer?”
+
+**O que ele pediu de novo:**
+
+-
 
 ### Fase C — Cidade Viva → validação nº 4 com o Rael
 

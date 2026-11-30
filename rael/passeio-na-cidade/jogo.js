@@ -381,9 +381,19 @@ export function prepararMissaoAtual(estado, mapa = MAPA, { lugarForcado = null, 
   if (!preparada) return { estado, eventos: [] };
 
   const missoes = estado.missoes.map((m, i) => (i === indice ? { ...m, ...preparada, preparada: true } : m));
-  const lugarId = preparada.lugar?.id || null;
-  const historico = lugarId ? registrarNoHistorico(estado.historico, missao.tipo, lugarId) : estado.historico;
-  const eventos = lugarId ? [{ tipo: 'lugarSorteado', missaoTipo: missao.tipo, lugarId }] : [];
+  // O lugar principal vai no histórico com o tipo da missão; `outrosLugares` ({ tipo: id }) guarda
+  // os sorteios extras da mesma missão (a casa roubada do bandido).
+  const registros = [];
+  if (preparada.lugar?.id) registros.push([missao.tipo, preparada.lugar.id]);
+  for (const [tipo, id] of Object.entries(preparada.outrosLugares || {})) {
+    if (id) registros.push([tipo, id]);
+  }
+  let historico = estado.historico;
+  const eventos = [];
+  for (const [tipo, id] of registros) {
+    historico = registrarNoHistorico(historico, tipo, id);
+    eventos.push({ tipo: 'lugarSorteado', missaoTipo: tipo, lugarId: id });
+  }
   return {
     estado: { ...estado, missoes, historico },
     eventos,

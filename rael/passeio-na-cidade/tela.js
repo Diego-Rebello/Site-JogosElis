@@ -26,7 +26,7 @@ import {
   DURACAO_PULO_DINO, alavancaAtiva, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
   criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis,
 } from './jogo.js';
-import { DEFINICAO_GRANDE, MAPA, criarMapa } from './mapa.js';
+import { DEFINICAO_GRANDE, MAPA, criarMapa, saidasDoNo } from './mapa.js';
 import {
   FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
   textoDaMissao, tipoDaMissao,
@@ -239,6 +239,15 @@ function lerHistoricoDeLugares() {
   }
 }
 
+function salvarHistoricoDeLugares(historico) {
+  if (!historico || typeof historico !== 'object') return;
+  try {
+    localStorage.setItem(CHAVE_HISTORICO_LUGARES, JSON.stringify(historico));
+  } catch {
+    /* erro de gravação não quebra o jogo */
+  }
+}
+
 function registrarLugarNoHistorico(tipo, id) {
   if (!tipo || !id) return;
   try {
@@ -268,14 +277,31 @@ function criarEstadoParaInicio(nivel) {
     lugarForcado: lugarDev,
   });
   if (missaoDev) estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
+  // O lugar da 1ª missão é sorteado dentro de `criarPasseio`, que não devolve o evento
+  // `lugarSorteado`: grava aqui o histórico do estado (o lido do localStorage mais esse sorteio).
+  salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
   const posicionarNoAlvo = acaoDev !== null
     || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel'));
   if (posicionarNoAlvo) {
     const alvo = missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
-      const a = mapaAtual.nos[alvo.aresta[0]];
-      const b = mapaAtual.nos[alvo.aresta[1]];
+      // Lote (incêndio, obra): chega como na referência, na faixa do lado do lote (indo para o
+      // leste a faixa fica em +z), ou entrando no beco quando a aresta termina num. Sem isso, a
+      // ordem da aresta punha o veículo na outra faixa, atrás dos telhados. Alvo de rua (buraco,
+      // carro parado): segue a ordem da aresta, que já bate com as capturas da referência.
+      let [deId, paraId] = alvo.aresta;
+      const n0 = mapaAtual.nos[deId];
+      const n1 = mapaAtual.nos[paraId];
+      const ehLote = typeof alvo.rotacaoY === 'number' && Number.isFinite(alvo.z);
+      if (ehLote && n0 && n1 && Math.abs(n1.z - n0.z) < 1e-6) {
+        const ehBeco = id => Object.values(saidasDoNo(id, mapaAtual)).filter(Boolean).length === 1;
+        const querLeste = alvo.z > alvo.parada.z;
+        const vaiParaLeste = n1.x > n0.x;
+        if (ehBeco(deId) || (!ehBeco(paraId) && vaiParaLeste !== querLeste)) [deId, paraId] = [paraId, deId];
+      }
+      const a = mapaAtual.nos[deId];
+      const b = mapaAtual.nos[paraId];
       if (a && b) {
         const dx = b.x - a.x;
         const dz = b.z - a.z;
@@ -296,7 +322,7 @@ function criarEstadoParaInicio(nivel) {
             no: null,
             direcao: dir,
             paradoNoAlvo: alvo.id,
-            trecho: { de: alvo.aresta[0], para: alvo.aresta[1], comprimento: comp, distancia, direcaoAnterior: dir },
+            trecho: { de: deId, para: paraId, comprimento: comp, distancia, direcaoAnterior: dir },
           },
           acao: acaoDev !== null ? criarAcao(acaoNome, { passoInicial: acaoDev, animando: acaoDev > 0 ? 0.5 : 0 }) : estado.acao,
           obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,

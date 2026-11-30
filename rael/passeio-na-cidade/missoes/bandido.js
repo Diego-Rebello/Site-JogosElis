@@ -70,10 +70,12 @@ export function gerarRotaDeFuga(casa, esconderijo, nivel = 'curto', mapa = MAPA,
     let prev = anterior;
 
     for (let passo = 0; passo < 30; passo += 1) {
-      if (!ehNoDePassagem(atual, mapa)) decisoes += 1;
+      // O beco do fim não conta: são os cruzamentos em que ele vira no caminho (os mesmos que
+      // `pontos` marca com `ehDecisao`), e o plano pede 2, 3 ou 4 deles (seção 1.3).
       if (atual === alvoId) {
         return { nos, decisoes };
       }
+      if (!ehNoDePassagem(atual, mapa)) decisoes += 1;
       const saidas = Object.values(saidasDoNo(atual, mapa)).filter(s => (
         s
         && s.no !== prev
@@ -253,26 +255,48 @@ export const missaoBandido = registrarMissao({
     lugarForcado = null,
     ocupados = [],
   } = {}) => {
-    const { escolher } = criarSorteio(sortear);
+    const { escolher, embaralhar } = criarSorteio(sortear);
     const casas = CANDIDATOS.entrega(mapa);
     if (!casas.length) return null;
+    // Sem repetir as últimas 3 casas roubadas (1.2, filtro 5); `bandidoCasa` é gravado no
+    // histórico por `prepararMissaoAtual` (campo `outrosLugares`).
     const historicoCasas = (historico?.bandidoCasa || []).slice(-3);
     const casasLivres = casas.filter(c => !historicoCasas.includes(c.id));
-    const casa = escolher(casasLivres.length ? casasLivres : casas);
+    const casaSorteada = escolher(casasLivres.length ? casasLivres : casas);
 
-    const esconderijo = sortearLugar('bandido', {
-      estado,
-      mapa,
-      sortear,
-      historico,
-      lugarForcado,
-      ocupados,
-      origem: casa.aresta?.[0],
-    }) || CANDIDATOS.bandido(mapa)[0];
-    if (!esconderijo) return null;
-
-    const rota = gerarRotaDeFuga(casa, esconderijo, estado?.nivel || 'curto', mapa, sortear, estado);
-    if (!rota) return null;
+    // A rota precisa de 2, 3 ou 4 cruzamentos (1.3, passo 1). O mapa é pequeno: de algumas
+    // casas, o beco sorteado fica a um cruzamento só. Então tenta os outros becos (fora do
+    // histórico) e, se nenhum der o número certo, as outras casas livres; fica com o primeiro
+    // par exato ou, sem nenhum, com o mais perto do número pedido.
+    const nivel = estado?.nivel || 'curto';
+    const meta = CRUZAMENTOS_POR_NIVEL[nivel] ?? 2;
+    const historicoBecos = historico?.bandido || [];
+    const ordemDasCasas = [casaSorteada, ...embaralhar(casasLivres.filter(c => c.id !== casaSorteada.id))];
+    let melhor = null;
+    for (const casa of ordemDasCasas) {
+      const sorteado = sortearLugar('bandido', {
+        estado,
+        mapa,
+        sortear,
+        historico,
+        lugarForcado,
+        ocupados,
+        origem: casa.aresta?.[0],
+      }) || CANDIDATOS.bandido(mapa)[0];
+      if (!sorteado) continue;
+      const outros = lugarForcado ? [] : embaralhar(CANDIDATOS.bandido(mapa)
+        .filter(c => c.id !== sorteado.id && !historicoBecos.includes(c.id)));
+      for (const candidato of [sorteado, ...outros]) {
+        const rotaCandidata = gerarRotaDeFuga(casa, candidato, nivel, mapa, sortear, estado);
+        if (!rotaCandidata) continue;
+        const desvio = Math.abs(rotaCandidata.pontos.filter(p => p.ehDecisao).length - meta);
+        if (!melhor || desvio < melhor.desvio) melhor = { casa, esconderijo: candidato, rota: rotaCandidata, desvio };
+        if (desvio === 0) break;
+      }
+      if (melhor?.desvio === 0) break;
+    }
+    if (!melhor) return null;
+    const { casa, esconderijo, rota } = melhor;
 
     const sInicial = Math.min(rota.comprimentoTotal, 2.5);
     return {
@@ -292,6 +316,7 @@ export const missaoBandido = registrarMissao({
         avisouEncurralado: false,
         errouUltimoTrecho: false,
       },
+      outrosLugares: { bandidoCasa: casa.id },
       preparada: true,
     };
   },

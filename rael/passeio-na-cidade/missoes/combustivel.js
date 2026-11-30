@@ -7,7 +7,11 @@
 import { avancarAcao, criarAcao } from '../acao.js';
 import { MAPA } from '../mapa.js';
 import { sortearLugar } from '../sorteio.js';
+import { frenteDoVeiculo } from '../veiculos.js';
 import { registrarMissao } from './registro.js';
+
+const FOLGA_MESMA_FAIXA = 3.0;
+const FOLGA_OUTRA_FAIXA = 1.9;
 
 export const CORES_CARRO_SEM_COMBUSTIVEL = Object.freeze([0xff8fc8, 0x5fd3c4, 0xb89cff]);
 
@@ -26,7 +30,15 @@ export const missaoCombustivel = registrarMissao({
   duracaoEstimada: 40,
   sorteiaLugar: true,
   alinhamentoParada: 'frente',
-  folgaFrente: 1.9,
+  // Vindo por trás (mesma faixa), a frente do tanque para a 3 m do centro do carro parado:
+  // ~1,5 m de vão, como na referência (com 1,9 a cabine tampava a traseira do carro na câmera do
+  // jogo). Vindo de frente (outra faixa), para a 1,9 m, ao lado. As duas ≤ 3 m do carro (1.3).
+  folgaFrente: FOLGA_MESMA_FAIXA,
+  distanciaDeParada: (missao, _alvo, estado, { distEixo, comprimento, direcao }) => {
+    const folga = direcao === missao?.direcaoCarro ? FOLGA_MESMA_FAIXA : FOLGA_OUTRA_FAIXA;
+    const d = distEixo - frenteDoVeiculo(estado?.veiculo || 'tanque') - folga;
+    return Math.max(0.1, Math.min(comprimento - 0.1, d));
+  },
   prepararMissao: ({
     estado,
     mapa = MAPA,
