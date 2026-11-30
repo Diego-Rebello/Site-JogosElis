@@ -1206,8 +1206,13 @@ com os 3 dodóis, e `…&socorro=curado` com os 3 cuidados. Compare com `dodois.
 perto: no jogo o dodói é pequeno e só precisa aparecer (1.8).
 
 **Aceite:**
-- [ ] Os 3 dodóis aparecem no paciente em pé e na maca; os 3 curados aparecem na despedida.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Os 3 dodóis aparecem no paciente em pé e na maca; os 3 curados aparecem na despedida. (conferido visualmente nas 6 capturas `/tmp/p19-capturas/etapa-b1-{dodoi,curado}-{galo,arranhao,febre}.png`, com 106–127 chamadas e 108 288–136 729 triângulos, zero erros)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-b1-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: `DODOIS` e `LISTA_DODOIS` em `missoes/socorro.js`, sorteio sem repetir `historico.socorroDodoi`, falas do Apêndice A.3 em `falaPedido`, `cuidado` resolvido por `DODOIS[dodoi]` em `pacienteCurado` e em `cena/sincronizar.js` (incluindo coração `1,8` sem termômetro na febre curada), parâmetro dev `?dodoi=` em `tela.js`, e testes da Etapa B1 em `tests/passeio-na-cidade-socorro.test.js`. `passeio-na-cidade-ouro.test.js` passou sem regravar.
+- Fora do previsto: nenhum.
+- Falta: confirmação visual pelo Diego.
 
 > **Prompt:** “Execute a Etapa B1. O consultório é a B2: aqui o hospital ainda cura sozinho.”
 

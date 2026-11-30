@@ -35,7 +35,7 @@ import {
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
-import { alvoDoHospital } from './missoes/socorro.js';
+import { DODOIS, alvoDoHospital } from './missoes/socorro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
@@ -71,6 +71,8 @@ const modoDev = opcoesDev?.get('modo') === 'parque' ? 'parque' : null;
 const passageiroDev = opcoesDev?.get('passageiro') || null;
 const bichoParam = opcoesDev?.get('bicho');
 const bichoDev = bichoParam && BICHOS[bichoParam] ? bichoParam : null;
+const dodoiParam = opcoesDev?.get('dodoi');
+const dodoiDev = dodoiParam && DODOIS[dodoiParam] ? dodoiParam : null;
 const socorroParam = opcoesDev?.get('socorro') || '';
 const socorroDev = (() => {
   if (!socorroParam) return null;
@@ -321,7 +323,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   } else if (missaoDev) {
     estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
   }
-  if (bichoDev || socorroDev) {
+  if (bichoDev || dodoiDev || socorroDev) {
     const idx = estado.indiceMissao || 0;
     const mAtual = estado.missoes?.[idx];
     if (mAtual?.tipo === 'socorro') {
@@ -330,6 +332,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
         missoes: estado.missoes.map((m, i) => (i === idx ? {
           ...m,
           ...(bichoDev ? { bicho: bichoDev } : {}),
+          ...(dodoiDev ? { dodoi: dodoiDev } : {}),
           ...(socorroDev ? { aBordo: true } : {}),
         } : m)),
         ...(socorroDev?.modo === 'a-caminho'
@@ -1771,7 +1774,9 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   if (parado) {
     if (socorroDev?.modo === 'curado') {
       const mCurado = missaoAtualDe(estadoJogo);
-      sincronizador?.dispararPacienteCurado(mCurado?.bicho || bichoDev || 'coelho', 'curativo', { imediato: true });
+      const dodoiCurado = dodoiDev || mCurado?.dodoi;
+      const cuidadoCurado = (dodoiCurado && DODOIS[dodoiCurado]?.cuidado) || 'curativo';
+      sincronizador?.dispararPacienteCurado(mCurado?.bicho || bichoDev || 'coelho', cuidadoCurado, { imediato: true });
     }
     sincronizador?.atualizar(estadoJogo, 0, {
       larguraTela: larguraPalco,

@@ -313,3 +313,57 @@ describe('Passeio na Cidade — P19 Etapa A5: luzes de emergência no plantão',
     })).toBe(false);
   });
 });
+
+describe('Passeio na Cidade — P19 Etapa B1: dodóis no paciente (seção 1.8 e Apêndice A.3)', () => {
+  it('dodói sorteado nunca repete o anterior (200 sementes)', () => {
+    let historico = {};
+    const vistos = new Set();
+    for (let s = 1; s <= 200; s += 1) {
+      const estado = criarPasseio({
+        nivel: 'curto',
+        veiculo: 'ambulancia',
+        missoes: [{ tipo: 'socorro' }, { tipo: 'garagem' }],
+        sortear: geradorComSemente(s * 541 + 7),
+        historico,
+        mapa: MAPA,
+      });
+      const m1 = estado.missoes[0];
+      expect(['galo', 'arranhao', 'febre']).toContain(m1.dodoi);
+      vistos.add(m1.dodoi);
+      if (historico.socorroDodoi?.length) {
+        expect(m1.dodoi).not.toBe(historico.socorroDodoi.at(-1));
+      }
+      historico = estado.historico;
+    }
+    expect(vistos.size).toBe(3);
+  });
+
+  it('falas exatas dos 3 dodóis com e sem número (Apêndice A.3)', () => {
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'coelho', dodoi: 'galo', lugar: { numero: 4 }, aBordo: false }))
+      .toBe('Alô, ambulância! O coelhinho bateu a cabeça na casa número quatro. Siga a cruz vermelha!');
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'coelho', dodoi: 'galo', lugar: { numero: null }, aBordo: false }))
+      .toBe('Alô, ambulância! O coelhinho bateu a cabeça. Siga a cruz vermelha!');
+
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'gato', dodoi: 'arranhao', lugar: { numero: 2 }, aBordo: false }))
+      .toBe('Alô, ambulância! O gatinho ralou a testa na casa número dois. Siga a cruz vermelha!');
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'gato', dodoi: 'arranhao', lugar: { numero: null }, aBordo: false }))
+      .toBe('Alô, ambulância! O gatinho ralou a testa. Siga a cruz vermelha!');
+
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'pato', dodoi: 'febre', lugar: { numero: 1 }, aBordo: false }))
+      .toBe('Alô, ambulância! O patinho está com febre na casa número um. Siga a cruz vermelha!');
+    expect(falaDaMissao({ tipo: 'socorro', bicho: 'pato', dodoi: 'febre', lugar: { numero: null }, aBordo: false }))
+      .toBe('Alô, ambulância! O patinho está com febre. Siga a cruz vermelha!');
+  });
+
+  it('pacienteCurado traz o cuidado de DODOIS[dodoi] durante a B1 (sem consultório)', async () => {
+    const { DODOIS, missaoSocorro } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    for (const dodoi of ['galo', 'arranhao', 'febre']) {
+      const m = { tipo: 'socorro', bicho: 'coelho', dodoi, aBordo: true };
+      let estado = criarEstadoInicial({ nivel: 'curto', veiculo: 'ambulancia', missoes: [m, { tipo: 'garagem' }] });
+      estado = { ...estado, socorro: { fase: 'entregando', t: 4.4, cuidado: null, entrouEmitido: true } };
+      const res = missaoSocorro.avancar(estado, m, 0.2, {}, MAPA);
+      const curado = res.eventos.find(e => e.tipo === 'pacienteCurado');
+      expect(curado?.cuidado).toBe(DODOIS[dodoi].cuidado);
+    }
+  });
+});

@@ -25,6 +25,41 @@ export const DESPEDIDA = Object.freeze({
   vaiEmbora: 2.0,
 });
 
+export const DODOIS = Object.freeze({
+  galo: Object.freeze({
+    id: 'galo',
+    cuidado: 'gelo',
+    motivo: 'bateu a cabeça',
+    perguntaCartao: 'O que ajuda o galo?',
+    perguntaFala: 'bateu a cabeça e ficou com um galo. O que ajuda?',
+    acerto: 'Isso! O gelo ajuda o galo a passar.',
+    erradoDoItem: 'O gelo é para o galo. Tenta de novo!',
+    dica: 'É o gelo! Toque no gelo.',
+  }),
+  arranhao: Object.freeze({
+    id: 'arranhao',
+    cuidado: 'curativo',
+    motivo: 'ralou a testa',
+    perguntaCartao: 'O que ajuda o machucado?',
+    perguntaFala: 'ralou a testa. O que ajuda?',
+    acerto: 'Isso! O curativo protege o machucado.',
+    erradoDoItem: 'O curativo é para quando rala. Tenta de novo!',
+    dica: 'É o curativo! Toque no curativo.',
+  }),
+  febre: Object.freeze({
+    id: 'febre',
+    cuidado: 'termometro',
+    motivo: 'está com febre',
+    perguntaCartao: 'O que ajuda na febre?',
+    perguntaFala: 'está com febre. O que ajuda?',
+    acerto: 'Isso! O termômetro mede a febre. Agora ele descansa.',
+    erradoDoItem: 'O termômetro é para a febre. Tenta de novo!',
+    dica: 'É o termômetro! Toque no termômetro.',
+  }),
+});
+
+export const LISTA_DODOIS = Object.freeze(Object.keys(DODOIS));
+
 const cacheAlvoHospital = new WeakMap();
 
 /** Alvo do hospital derivado do mapa atual (com parada no eixo da rua z = −22). */
@@ -105,15 +140,20 @@ export const missaoSocorro = registrarMissao({
     const bichosLivres = LISTA_BICHOS.filter(b => b !== ultimoBicho);
     const bicho = escolher(bichosLivres.length ? bichosLivres : LISTA_BICHOS) || 'coelho';
 
+    const ultimoDodoi = historico?.socorroDodoi?.slice(-1)?.[0] || null;
+    const dodoisLivres = LISTA_DODOIS.filter(d => d !== ultimoDodoi);
+    const dodoi = escolher(dodoisLivres.length ? dodoisLivres : LISTA_DODOIS) || 'galo';
+
     return {
       tipo: 'socorro',
       lugar,
       bicho,
-      dodoi: null,
+      dodoi,
       aBordo: false,
       preparada: true,
       outrosLugares: {
         socorroBicho: bicho,
+        socorroDodoi: dodoi,
       },
     };
   },
@@ -128,6 +168,13 @@ export const missaoSocorro = registrarMissao({
     const bicho = nomeDoBicho(missao?.bicho);
     if (missao?.aBordo) {
       return `Leve o ${bicho} para o hospital. Siga a cruz vermelha!`;
+    }
+    const infoDodoi = missao?.dodoi ? DODOIS[missao.dodoi] : null;
+    if (infoDodoi) {
+      if (missao?.lugar?.numero) {
+        return `Alô, ambulância! O ${bicho} ${infoDodoi.motivo} na casa número ${numeroPorExtenso(missao.lugar.numero)}. Siga a cruz vermelha!`;
+      }
+      return `Alô, ambulância! O ${bicho} ${infoDodoi.motivo}. Siga a cruz vermelha!`;
     }
     if (missao?.lugar?.numero) {
       return `Alô, ambulância! O ${bicho} precisa de ajuda na casa número ${numeroPorExtenso(missao.lugar.numero)}. Siga a cruz vermelha!`;
@@ -182,11 +229,12 @@ export const missaoSocorro = registrarMissao({
         eventos.push({ tipo: 'pacienteEntrou', bicho: missao.bicho, dodoi: missao.dodoi || null });
       }
       if (t >= tTotal - 1e-6) {
+        const cuidadoResolvido = estado.socorro.cuidado || DODOIS[missao.dodoi]?.cuidado || 'curativo';
         eventos.push({
           tipo: 'pacienteCurado',
           bicho: missao.bicho,
           dodoi: missao.dodoi || null,
-          cuidado: 'curativo',
+          cuidado: cuidadoResolvido,
         });
         return {
           estado: {

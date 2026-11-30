@@ -24,7 +24,7 @@ import {
 import { limitesDoMapa } from '../mapa.js';
 import { DURACAO_CHOCAR_OVOS, INSTANTE_CASCA_ABRE } from '../parque/ninho.js';
 import { obterBrincadeira } from '../parque/registro.js';
-import { DESPEDIDA, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia } from '../missoes/socorro.js';
+import { DESPEDIDA, DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia } from '../missoes/socorro.js';
 import {
   calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
 } from './camera.js';
@@ -1387,7 +1387,8 @@ export function criarSincronizador({
         paciente.visible = false;
 
         if (!socorroVisual.pacienteCurado) {
-          const cuidadoVisual = soc.cuidado === 'termometro' ? null : (soc.cuidado || 'curativo');
+          const cuidadoResolvido = soc.cuidado || DODOIS[dodoi]?.cuidado || 'curativo';
+          const cuidadoVisual = cuidadoResolvido === 'termometro' ? null : cuidadoResolvido;
           const curado = criarPaciente(bicho, cuidadoVisual, { economica });
           curado.scale.setScalar(1.5);
           grupoMissoes.add(curado);
