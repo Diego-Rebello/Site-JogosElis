@@ -1255,8 +1255,10 @@ sua etapa fica pronta.
    bagageiro).
 
 **Aceite:**
-- [ ] Loja → entrega funcionando com os 4 itens e as 5 casas (robô com 20 sementes).
-- [ ] Teste de ouro regravado só com as mudanças desta etapa.
+- [x] Loja → entrega funcionando com os 4 itens e as 5 casas (robô com 20 sementes). (`tests/passeio-na-cidade-entregas.test.js`, `missoes/levar.js`, `missoes.js`)
+- [x] Teste de ouro regravado só com as mudanças desta etapa. (`tests/fixtures/passeio-na-cidade-ouro.json` atualizado para substituir `casa` por `levar` de origem `loja` no passeio provisório)
+
+> **Revisão C3 (2026-11-30, Antigravity).** Estendido `missoes/levar.js` (sem duplicar) para suportar entregas com `origem: 'loja'` usando `sortearLugar('entrega', ...)` (sem repetir a última casa), falas exatas do Apêndice A.3, `MAX_ITENS_NO_CARRO = 2` e preservação integral do balão do P17 e da devolução do bolo da polícia (B3). Atualizados `missoes.js` (passeios provisórios substituindo `casa` por `{ tipo: 'levar', origem: 'loja' }`, no longo como `balao -> levar(balao) -> loja -> levar(loja) -> chave` para evitar tipos consecutivos iguais), `cena/sincronizar.js` (`dispararEntregarItem` com arco de 0,6 s do bagageiro até a porta da casa abrindo/fechando) e `tela.js` (ícone do item + casa e `REACOES.itemEntregue`). Criado `tests/passeio-na-cidade-entregas.test.js`, ajustado `tests/passeio-na-cidade.test.js` (variedade estática de `montarPasseio` até a E1) e regravado o Teste de Ouro. Tudo passa (`npm test` 53 arquivos / 728 testes, `typecheck`, `build`).
 
 > **Prompt:** “Execute a Etapa C3. `levar` já existe desde a B3: estenda, não duplique.”
 

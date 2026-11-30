@@ -202,6 +202,7 @@ export function criarSincronizador({
   let garagemTempo = -1;
   const itensNoBagageiro = []; // { tipo, malha }
   const voosItens = []; // { tipo, malha, vagaIndice, tempo, duracao, deX, deY, deZ }
+  const voosEntrega = []; // { malha, tempo, duracao, deX, deY, deZ, paraX, paraY, paraZ }
   const vagaMundoTmp = new THREE.Vector3();
 
   // --- Peças dinâmicas das missões da Fase B -----------------------------------------
@@ -307,6 +308,11 @@ export function criarSincronizador({
       grupoMissoes.remove(voo.malha);
       descartarObjeto3D(voo.malha);
     }
+    while (voosEntrega.length) {
+      const voo = voosEntrega.pop();
+      grupoMissoes.remove(voo.malha);
+      descartarObjeto3D(voo.malha);
+    }
   }
 
   function atualizarLojas(dt) {
@@ -403,6 +409,24 @@ export function criarSincronizador({
       const emVoo = voosItens.some(v => v.vagaIndice === idx);
       entry.malha.visible = !emVoo;
     });
+
+    for (let i = voosEntrega.length - 1; i >= 0; i -= 1) {
+      const voo = voosEntrega[i];
+      voo.tempo += dt;
+      const k = Math.min(1, voo.tempo / voo.duracao);
+      const ks = suavizarCubico(k);
+      const arcoY = Math.sin(Math.PI * ks) * (reduzirMovimento ? 0.4 : 1.8);
+      voo.malha.position.set(
+        THREE.MathUtils.lerp(voo.deX, voo.paraX, ks),
+        THREE.MathUtils.lerp(voo.deY, voo.paraY, ks) + arcoY,
+        THREE.MathUtils.lerp(voo.deZ, voo.paraZ, ks),
+      );
+      if (k >= 1 || imediato) {
+        grupoMissoes.remove(voo.malha);
+        descartarObjeto3D(voo.malha);
+        voosEntrega.splice(i, 1);
+      }
+    }
   }
 
   function limparBandidoVisual() {
@@ -1762,6 +1786,36 @@ export function criarSincronizador({
     });
   }
 
+  function dispararEntregarItem(item, numeroCasa) {
+    if (!item || !numeroCasa) return;
+    dispararChegouCasa(numeroCasa);
+    const casa = casasPorNumero.get(numeroCasa);
+    const carro = cidade.dinamicos.carro;
+    if (!casa || !carro?.userData?.corpo) return;
+    const vagas = carro.userData.acessorios?.userData?.vagas;
+    carro.updateMatrixWorld(true);
+    vagaMundoTmp.copy(vagas?.[0] || new THREE.Vector3(0, 1.5, 0.48));
+    carro.userData.corpo.localToWorld(vagaMundoTmp);
+
+    const malhaItem = criarItem(item);
+    malhaItem.scale.setScalar(ESCALA_ITEM_NO_CARRO * 1.2);
+    malhaItem.position.copy(vagaMundoTmp);
+    grupoMissoes.add(malhaItem);
+
+    const dirZ = Math.abs(casa.rotacaoY) > 1 ? -1 : 1;
+    voosEntrega.push({
+      malha: malhaItem,
+      tempo: 0,
+      duracao: reduzirMovimento ? 0.25 : 0.6,
+      deX: vagaMundoTmp.x,
+      deY: vagaMundoTmp.y,
+      deZ: vagaMundoTmp.z,
+      paraX: casa.x - casa.largura * 0.18,
+      paraY: 1.0,
+      paraZ: casa.z + dirZ * 0.35,
+    });
+  }
+
   function dispararAlvoErrado(alvo) {
     if (!alvo) return;
     if (alvo.tipo === 'balao') animacoesErro.set(`balao:${alvo.cor}`, { tempo: 0 });
@@ -1984,6 +2038,7 @@ export function criarSincronizador({
     dispararSemRua,
     dispararPegarBalao,
     dispararPegarItem,
+    dispararEntregarItem,
     dispararChegouCasa,
     dispararAlvoErrado,
     dispararEntradaGaragem,

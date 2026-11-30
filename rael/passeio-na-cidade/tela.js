@@ -553,8 +553,10 @@ function preencherIconeDaMissao(iconeEl, missao) {
   } else if (def.iconeTipo === 'casa') {
     iconeEl.appendChild(criarIconeCasa(missao.numero));
   } else if (def.iconeTipo === 'levar') {
-    if (missao?.item === 'bolo') {
-      iconeEl.append(criarIconeFigura('/figuras/bolo.svg'), criarIconeCasa(missao.numero));
+    if (missao?.item && missao.item !== 'balao') {
+      const fig = criarIconeFigura(`/figuras/${def.icone(missao)}`);
+      if (missao?.numero) iconeEl.append(fig, criarIconeCasa(missao.numero));
+      else iconeEl.appendChild(fig);
     } else {
       iconeEl.append(criarIconeBalao(missao.cor), criarIconeCasa(missao.numero));
     }
@@ -1032,7 +1034,11 @@ const REACOES = Object.freeze({
     tocar('pop');
     sincronizador?.dispararPegarItem(evento.item, evento.lojaId);
   },
-  itemEntregue: () => {},
+  itemEntregue: evento => {
+    if (evento.item && evento.casa) {
+      sincronizador?.dispararEntregarItem(evento.item, evento.casa);
+    }
+  },
   mostrarAjuda: (evento, ctx) => {
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
     const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque)

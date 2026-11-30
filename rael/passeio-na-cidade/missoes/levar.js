@@ -1,9 +1,40 @@
 import { MAPA } from '../mapa.js';
+import { sortearLugar } from '../sorteio.js';
 import { CORES_BALAO } from './balao.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
+export const MAX_ITENS_NO_CARRO = 2;
+
+const ARTIGO_POR_ITEM = Object.freeze({
+  bolo: 'o bolo',
+  pizza: 'a pizza',
+  pao: 'o pão',
+  frutas: 'as frutas',
+});
+
+const FIGURA_POR_ITEM = Object.freeze({
+  bolo: 'bolo.svg',
+  pizza: 'pizza.svg',
+  pao: 'pao.svg',
+  frutas: 'maca.svg',
+});
+
+const NOME_CURTO_POR_ITEM = Object.freeze({
+  bolo: 'bolo',
+  pizza: 'pizza',
+  pao: 'pão',
+  frutas: 'frutas',
+});
+
+function ehEntregaDeLoja(missao) {
+  return missao?.origem === 'loja';
+}
+
 /** Na missão “levar” (ou legado “balaoParaCasa”), diz se o item já está no carro. */
 export function balaoJaNoCarro(missao, baloesNoCarro = [], itens = []) {
+  if (ehEntregaDeLoja(missao)) {
+    return true;
+  }
   const item = missao?.item ?? 'balao';
   if (item === 'bolo') {
     return itens.includes('bolo') || Boolean(missao?.preparada);
@@ -18,13 +49,80 @@ export const missaoLevar = registrarMissao({
   veiculos: ['carro', 'policia'],
   familia: 'entrega',
   duracaoEstimada: 40,
-  prepararMissao: ({ item = 'balao', cor, numero }) => ({ tipo: 'levar', item, cor, numero }),
-  texto: missao => (missao?.item === 'bolo'
-    ? `Devolver bolo à casa ${missao.numero}`
-    : `Balão ${missao.cor} para a casa ${missao.numero}`),
-  icone: missao => (missao?.item === 'bolo' ? 'bolo.svg' : 'cidade/balao.svg'),
+  sorteiaLugar: true,
+  prepararMissao: (ctx = {}) => {
+    const {
+      estado,
+      mapa = MAPA,
+      sortear = Math.random,
+      historico = {},
+      lugarForcado = null,
+      ocupados = [],
+      origem,
+      item: itemCtx,
+      cor,
+      numero,
+    } = ctx;
+    const missaoAtual = estado?.missoes?.[estado?.indiceMissao || 0];
+    if (!estado && origem !== 'loja' && (cor !== undefined || numero !== undefined)) {
+      return { tipo: 'levar', item: itemCtx || 'balao', cor, numero };
+    }
+    if (origem !== 'loja' && !ehEntregaDeLoja(missaoAtual)) return null;
+
+    const item = missaoAtual?.item || itemCtx || estado?.itens?.at(-1) || 'pizza';
+    let casa = sortearLugar('entrega', {
+      estado,
+      mapa,
+      sortear,
+      historico,
+      lugarForcado,
+      ocupados,
+    });
+    if (!casa && !lugarForcado) {
+      casa = sortearLugar('entrega', {
+        estado,
+        mapa,
+        sortear,
+        historico: { entrega: (historico?.entrega || []).slice(-1) },
+        ocupados,
+      });
+    }
+    if (!casa && !lugarForcado) {
+      casa = sortearLugar('entrega', { estado, mapa, sortear, historico: {}, ocupados });
+    }
+    if (!casa) return null;
+    return {
+      tipo: 'levar',
+      origem: 'loja',
+      item,
+      numero: casa.numero,
+      lugar: casa,
+      outrosLugares: { entrega: casa.id },
+      preparada: true,
+    };
+  },
+  texto: missao => {
+    if (ehEntregaDeLoja(missao)) {
+      const nome = NOME_CURTO_POR_ITEM[missao?.item] || 'pedido';
+      return missao?.numero ? `Entregar ${nome} na casa ${missao.numero}` : 'Entregar pedido';
+    }
+    return missao?.item === 'bolo'
+      ? `Devolver bolo à casa ${missao.numero}`
+      : `Balão ${missao.cor} para a casa ${missao.numero}`;
+  },
+  icone: missao => {
+    if (missao?.item && missao.item !== 'balao') {
+      return FIGURA_POR_ITEM[missao.item] || 'bolo.svg';
+    }
+    return 'cidade/balao.svg';
+  },
   iconeTipo: 'levar',
   falaPedido: (missao, { baloesNoCarro = [], itens = [] } = {}) => {
+    if (ehEntregaDeLoja(missao)) {
+      if (!missao?.numero) return 'Leve o pedido para a casa!';
+      const artigo = ARTIGO_POR_ITEM[missao.item] || 'o pedido';
+      return `Leve ${artigo} para a casa número ${numeroPorExtenso(missao.numero)}!`;
+    }
     if (missao?.item === 'bolo') {
       return `Agora leve o bolo de volta para a casa número ${numeroPorExtenso(missao.numero)}!`;
     }
@@ -33,6 +131,10 @@ export const missaoLevar = registrarMissao({
       : `Leve o balão ${missao.cor} para a casa número ${numeroPorExtenso(missao.numero)}!`;
   },
   falaAcerto: (missao, alvo = null) => {
+    if (ehEntregaDeLoja(missao)) {
+      const artigo = ARTIGO_POR_ITEM[missao.item] || 'o pedido';
+      return `Entregou ${artigo}! Que delícia!`;
+    }
     if (missao?.item === 'bolo') {
       return 'Devolveu o bolo! Muito bem, polícia!';
     }
@@ -42,6 +144,9 @@ export const missaoLevar = registrarMissao({
   },
   falaErro: (missao, alvoErrado) => {
     const tipoDoAlvo = alvoErrado?.tipo;
+    if (ehEntregaDeLoja(missao) && tipoDoAlvo === 'casa') {
+      return `Essa é a casa número ${numeroPorExtenso(alvoErrado.numero)}. Procura a casa número ${numeroPorExtenso(missao.numero)}!`;
+    }
     if (missao?.item === 'bolo' && tipoDoAlvo === 'casa') {
       return `Essa é a casa número ${numeroPorExtenso(alvoErrado.numero)}. O bolo é da casa número ${numeroPorExtenso(missao.numero)}!`;
     }
@@ -54,6 +159,9 @@ export const missaoLevar = registrarMissao({
     return null;
   },
   alvoAtual: (missao, estado, mapa = MAPA) => {
+    if (ehEntregaDeLoja(missao)) {
+      return missao?.lugar || (mapa?.alvos?.find(a => a.tipo === 'casa' && a.numero === missao.numero) || null);
+    }
     const baloesNoCarro = estado?.baloesNoCarro || [];
     const itens = estado?.itens || [];
     return balaoJaNoCarro(missao, baloesNoCarro, itens)
@@ -61,6 +169,9 @@ export const missaoLevar = registrarMissao({
       : (mapa?.alvos?.find(a => a.tipo === 'balao' && a.cor === missao.cor) || null);
   },
   paraEm: (missao, alvo, estado) => {
+    if (ehEntregaDeLoja(missao)) {
+      return alvo.tipo === 'casa';
+    }
     const baloesNoCarro = estado?.baloesNoCarro || [];
     const itens = estado?.itens || [];
     const baloesVisiveis = estado?.baloesVisiveis || CORES_BALAO;
@@ -71,6 +182,9 @@ export const missaoLevar = registrarMissao({
   },
   ehCerto: (missao, alvo, estado) => {
     if (!alvo) return false;
+    if (ehEntregaDeLoja(missao)) {
+      return alvo.tipo === 'casa' && alvo.numero === missao.numero;
+    }
     const baloesNoCarro = estado?.baloesNoCarro || [];
     const itens = estado?.itens || [];
     return balaoJaNoCarro(missao, baloesNoCarro, itens)
@@ -82,6 +196,23 @@ export const missaoLevar = registrarMissao({
     const baloesEntregues = [...(estado.baloesEntregues || [])];
     const itens = [...(estado.itens || [])];
     const casas = [...(estado.feitos?.casas || [])];
+    if (ehEntregaDeLoja(missao)) {
+      const idxItem = itens.indexOf(missao.item);
+      if (idxItem >= 0) itens.splice(idxItem, 1);
+      else if (itens.length) itens.pop();
+      if (missao.numero && !casas.includes(missao.numero)) casas.push(missao.numero);
+      const feitos = {
+        ...estado.feitos,
+        casas,
+        entregas: (estado.feitos?.entregas || 0) + 1,
+      };
+      return {
+        estado: { ...estado, itens, feitos },
+        eventos: [{ tipo: 'itemEntregue', item: missao.item, casa: missao.numero }],
+        cumprida: true,
+        alvo,
+      };
+    }
     if (missao?.item === 'bolo') {
       const idxItem = itens.indexOf('bolo');
       if (idxItem >= 0) itens.splice(idxItem, 1);
@@ -123,8 +254,23 @@ export const missaoLevar = registrarMissao({
       alvo,
     };
   },
-  aplicarPuloAnterior: (estado, missao) => ({
-    ...estado,
-    baloesEntregues: [...(estado.baloesEntregues || []), { cor: missao.cor, numero: missao.numero }],
-  }),
+  aplicarPuloAnterior: (estado, missao) => {
+    if (ehEntregaDeLoja(missao)) {
+      const itens = [...(estado.itens || [])];
+      const idx = missao.item ? itens.indexOf(missao.item) : -1;
+      if (idx >= 0) itens.splice(idx, 1);
+      else if (itens.length) itens.pop();
+      return { ...estado, itens };
+    }
+    return {
+      ...estado,
+      baloesEntregues: [...(estado.baloesEntregues || []), { cor: missao.cor, numero: missao.numero }],
+    };
+  },
+  aoPularPara: (estado, missao) => {
+    if (ehEntregaDeLoja(missao) && (!estado.itens || !estado.itens.length)) {
+      return { ...estado, itens: [missao.item || 'pizza'] };
+    }
+    return estado;
+  },
 }, { apelidos: ['balaoParaCasa'] });

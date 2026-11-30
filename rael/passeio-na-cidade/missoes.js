@@ -95,8 +95,8 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
 
   const balao = { tipo: 'balao', cor: tirar(coresLivres, sortear) };
   const loja = { tipo: 'loja' };
-  const casa = { tipo: 'casa', numero: tirar(numerosLivres, sortear) };
-  let daCidade = [balao, loja, casa];
+  const entrega = { tipo: 'levar', origem: 'loja' };
+  let daCidade = [balao, loja, entrega];
   const coresDasMissoes = [balao.cor];
   if (longo) {
     const presente = {
@@ -106,7 +106,7 @@ export function montarPasseio(nivel = 'curto', sortear = Math.random) {
       numero: tirar(numerosLivres, sortear),
     };
     coresDasMissoes.push(presente.cor);
-    daCidade = [balao, ...embaralhar([loja, casa, presente], sortear), { tipo: 'chave' }];
+    daCidade = [balao, presente, loja, entrega, { tipo: 'chave' }];
   }
 
   const quantidadeDistracoes = longo ? 2 : nivel === 'medio' ? 1 : 0;

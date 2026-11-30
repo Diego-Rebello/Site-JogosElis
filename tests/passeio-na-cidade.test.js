@@ -742,8 +742,7 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
     expect(curto.missoes[0].tipo).toBe('balao');
     expect(CORES_BALAO).toContain(curto.missoes[0].cor);
     expect(curto.missoes[1]).toEqual({ tipo: 'loja' });
-    expect(curto.missoes[2].tipo).toBe('casa');
-    expect(CASAS_CURTO).toContain(curto.missoes[2].numero);
+    expect(curto.missoes[2]).toEqual({ tipo: 'levar', origem: 'loja' });
     expect(curto.missoes[3]).toEqual({ tipo: 'pulos', quantidade: 3 });
     expect(curto.missoes[4]).toEqual({ tipo: 'garagem' });
     expect(curto.baloesVisiveis).toEqual([curto.missoes[0].cor]);
@@ -752,8 +751,7 @@ describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
     expect(medio.baloesVisiveis).toHaveLength(2);
     expect(new Set(medio.baloesVisiveis).size).toBe(2);
     expect(medio.baloesVisiveis[0]).toBe(medio.missoes[0].cor);
-    expect(CASAS_COMPLETO).toContain(medio.missoes[2].numero);
-    expect(medio.missoes.map(m => m.tipo)).toEqual(['balao', 'loja', 'casa', 'ponte', 'pulos', 'garagem']);
+    expect(medio.missoes.map(m => m.tipo)).toEqual(['balao', 'loja', 'levar', 'ponte', 'pulos', 'garagem']);
     expect(medio.missoes[4]).toEqual({ tipo: 'pulos', quantidade: 5 });
     expect(medio.ponteBaixa).toBe(false);
     expect(medio.portaoAberto).toBe(true);
@@ -1300,7 +1298,7 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         if (nivel === 'longo') {
           expect(portao).toBe(ponte + 1);
           expect(tipos[ultimaDaCidade]).toBe('chave');
-          expect(new Set(tipos.slice(0, 4))).toEqual(new Set(['balao', 'loja', 'casa', 'levar']));
+          expect(tipos.slice(0, 4)).toEqual(['balao', 'levar', 'loja', 'levar']);
           expect(p.portaoAberto).toBe(false);
         } else {
           expect(portao).toBe(-1);
@@ -1556,7 +1554,8 @@ describe('Passeio na Cidade — passeios por nível e Passeio livre (Etapa 7)', 
         expect(cumpridas).toEqual(tipos);
         expect(estado.feitos.pulos).toBe(true);
       }
-      expect(jaRodados.size).toBeGreaterThan({ curto: 10, medio: 50, longo: 500 }[nivel]);
+      // Na Fase C (até a E1), loja e entrega sorteiam o lugar na execução em vez de variar no plano estático.
+      expect(jaRodados.size).toBeGreaterThan({ curto: 3, medio: 10, longo: 40 }[nivel]);
     }
   }, 60000);
 
