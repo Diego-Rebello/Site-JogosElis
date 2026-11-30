@@ -1505,9 +1505,9 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
 
 **2026-11-29, branch `p18-cidade-viva`.** Feita pelo Gemini (A1 a A5) e revisada pelo Claude; o
 registro completo está no plano P18, “Revisão da Fase A”. Para o Rael quase nada muda: missões
-em arquivos próprios (`missoes/`), pulos do dino em `parque/pulos.js`, curva sem “S” (o carro
-espera na borda do cruzamento e freia de leve antes dele) e o sorteio de lugares pronto para a
-Fase B. A silhueta do carro atrás dos telhados foi feita e tirada a pedido do Diego (D10). Teste
+em arquivos próprios (`missoes/`), pulos do dino em `parque/pulos.js`, e o sorteio de lugares pronto para a Fase B.
+A silhueta do carro atrás dos telhados (D10) e a curva sem “S” (que fazia o carro frear em todo
+cruzamento) foram feitas e tiradas depois que o Diego viu e jogou: o carro anda como no P17. Teste
 de ouro com 36 rodadas, gravado no código de antes da fase. **Falta o Diego:** jogar um passeio
 à mão.
 

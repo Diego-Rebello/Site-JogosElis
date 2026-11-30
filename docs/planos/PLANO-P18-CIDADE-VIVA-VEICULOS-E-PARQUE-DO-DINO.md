@@ -793,18 +793,19 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 > **Prompt:** “Execute a Etapa A3. Mesma regra da A2: comportamento idêntico, o teste de ouro
 > decide.”
 
-#### Etapa A4 — Curva sem “S” (a silhueta foi feita e tirada) ⟶ portão de captura
+#### Etapa A4 — Curva e silhueta: feitas e desfeitas (o carro anda como no P17)
 
-**Arquivos:** `animacoes.js`, testes. (A versão original da etapa também criava
-`cena/silhueta.js`; ela foi removida na revisão da Fase A, decisão D10.)
+**Resultado (2026-11-29):** `animacoes.js` voltou a ser **igual ao da `main`** (P17) e
+`cena/silhueta.js` foi apagado. Só ficaram os testes, que travam o jeito do P17. **Não mexer na
+pose do carro nem recriar a silhueta sem o Diego pedir.**
 
 1. ~~Silhueta como em 2.6.~~ Tirada: ver D10 e 2.6.
-2. Curva: com `?parado` desligado, registrar a pose do carro a cada 1/30 s numa curva à direita
-   e numa à esquerda (teste puro com `poseDoCarro`/`curvaDoTrecho` de `animacoes.js`).
-   Calcular o desvio lateral em relação ao eixo da faixa de entrada e de saída. **O desvio não
-   pode trocar de sinal** durante a curva (é o “S”). Se trocar, corrigir a curva em
-   `animacoes.js` e deixar o teste como prova.
-3. Captura: carro andando para o oeste na rua z = 0, em x = 10 (atrás das casas 6,6 e 12,3).
+2. ~~Curva sem “S”.~~ Para tirar o “S” da curva à direita, o carro precisava esperar na borda do
+   cruzamento, e isso o fazia frear antes de todo cruzamento, mesmo seguindo reto. O Diego jogou
+   e não gostou da freada. Fica o P17: velocidade constante; curva à esquerda sem “S”; curva à
+   direita com o “S” pequeno de sempre (começa no centro do cruzamento, passa 1,45 m da faixa e
+   gira 31° além, em cerca de 1 s).
+3. Captura: carro andando para o oeste na rua z = 0 (`?trecho=x22z0,x0z0,15`).
 
 **Aceite:**
 - ~~Na captura, a parte do carro atrás do telhado aparece em azul claro.~~ Silhueta feita,
@@ -812,10 +813,11 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 - [x] Sem a silhueta, o carro atrás do telhado continua bem visível
   (`/tmp/p18-capturas/sem-silhueta-15.png`, `?parado&nivel=livre&trecho=x22z0,x0z0,15`). Ok do
   Diego em 2026-11-29.
-- [x] Teste da curva passa (sem troca de sinal) nas 8 curvas possíveis (4 direções × 2 lados).
 - [x] Sem silhueta, as chamadas voltam às da linha de base (130 na largada).
-- [ ] Jogar um cruzamento à mão: a freada suave antes do cruzamento fica natural? **Falta o
-  Diego.**
+- [x] Freada nos cruzamentos: o Diego jogou e não gostou (2026-11-29); movimento do P17
+  restaurado. `tests/passeio-na-cidade-curva.test.js` prova: seguindo reto, velocidade na tela
+  1×; parado num alvo, o carro fica no ponto de parada; curva à esquerda sem “S”; à direita, o
+  “S” não passa de 1,5 m nem de 32° além.
 
 > **Prompt (já executado; não repetir):** “Execute a Etapa A4. Mostre o teste da curva e uma
 > captura do carro fazendo uma curva.”
@@ -855,13 +857,11 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 > referência. O que foi corrigido nesta revisão:
 >
 > 1. **O carro freava em todo cruzamento (A4).** Para tirar o “S”, o carro passou a chegar à
->    borda do cruzamento (2,2 m antes do centro), com o atraso espalhado numa rampa reta de
->    4,5 m: andava a 0,5× antes de **todo** cruzamento e a 1,5× depois, com saltos de velocidade,
->    mesmo seguindo reto. Agora a rampa é suave (smoothstep) e vai até 8 m
->    (`ZONA_MAXIMA_RECUO` em `animacoes.js`): a velocidade na tela muda sem saltos, entre cerca de
->    0,6× e 1,4× (0,56× no trecho mais curto, de 7,5 m), e nenhum alvo sai mais de 0,6 m do lugar. Parado no cruzamento, o carro continua na
->    borda (é o que tira o “S”). Dois testes novos em `passeio-na-cidade-curva.test.js`; o da
->    velocidade falha com a versão anterior.
+>    borda do cruzamento (2,2 m antes do centro): andava a 0,5× antes de **todo** cruzamento e
+>    a 1,5× depois, mesmo seguindo reto. Primeiro tentei suavizar (rampa de 8 m, 0,6× a 1,4×);
+>    o Diego jogou e não gostou de freada nenhuma. **`animacoes.js` voltou ao do P17** (o
+>    “S” pequeno da curva à direita volta, como sempre foi), e os testes travam a velocidade
+>    constante.
 > 2. **Silhueta tirada.** A captura do Gemini mostrava a silhueta só sobre a árvore. Com a nova
 >    opção DEV `?trecho=` (2.8) saiu uma captura com o telhado cobrindo o carro. O Diego viu e não
 >    gostou; sem ela o carro continua bem visível. `cena/silhueta.js` foi apagado e a D10 mudou
@@ -879,8 +879,8 @@ Todas passam por `opcoesDev`, que só existe com `import.meta.env.DEV`.
 >    contrato estão em 2.2.
 >
 > O Gemini não escreveu os blocos “Revisão” nem marcou as caixas (seção 3, item 9): **na Fase B,
-> cada etapa termina com o bloco e as provas.** Falta o Diego: jogar os pulos e um cruzamento à
-> mão (a freada suave fica natural ou incomoda?).
+> cada etapa termina com o bloco e as provas.** O Diego jogou em 2026-11-29 e pediu para tirar a
+> silhueta e a freada (feito); jogou de novo e aprovou o carro sem freada. A Fase B pode começar.
 
 ### Fase B — Veículos de trabalho → validação nº 3 com o Rael
 

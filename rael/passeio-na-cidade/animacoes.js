@@ -4,11 +4,10 @@
  *
  * Não importa three nem toca no DOM.
  */
-import { DIRECOES_DA_TELA, MAPA, obterNo, proximoNoDeDecisao, saidasDoNo } from './mapa.js';
+import { DIRECOES_DA_TELA, MAPA, obterNo, proximoNoDeDecisao } from './mapa.js';
 
 export const RAIO_CURVA = 1.5;
 export const INCLINACAO_MAXIMA = (6 * Math.PI) / 180;
-const K_ARCO = 0.5522847498;
 
 export const VETOR_POR_DIRECAO = Object.freeze({
   sul: Object.freeze({ dx: 0, dz: 1 }),
@@ -95,45 +94,6 @@ export function estaNaCurva(carro, mapa = MAPA) {
   return comprimento > 0 && carro.trecho.distancia < inicio + comprimento;
 }
 
-/** Um nó é cruzamento quando tem saída tanto na vertical quanto na horizontal. */
-function ehCruzamento(id, mapa) {
-  const s = saidasDoNo(id, mapa);
-  return Boolean((s.cima || s.baixo) && (s.esquerda || s.direita));
-}
-
-/**
- * Até quantos metros antes e depois de um cruzamento o recuo se espalha (revisão da Fase A).
- * Com 4,5 m e rampa reta o carro andava a 0,5× antes de todo cruzamento e a 1,5× depois,
- * com saltos de velocidade, mesmo seguindo reto. Com 8 m e rampa suave a velocidade muda
- * sem saltos, e o alvo mais perto de um cruzamento (5,5 m) fica a no máximo 0,6 m do lugar.
- */
-export const ZONA_MAXIMA_RECUO = 8;
-
-/** Rampa de 0 a 1 com derivada zero nas duas pontas (smoothstep). */
-function rampaSuave(x) {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
-}
-
-/**
- * Deslocamento longitudinal nas pontas de um trecho junto a cruzamentos, para a curva
- * de 90° entrar na borda do cruzamento sem nunca cruzar o eixo da faixa de saída (sem "S").
- * No nó o recuo é inteiro (`meiaRua`); ele some aos poucos até `ZONA_MAXIMA_RECUO` metros.
- */
-function deslocamentoReto(s, comprimento, recuoDe, recuoPara) {
-  if (comprimento <= 0) return 0;
-  const doisLados = recuoDe > 0 && recuoPara > 0;
-  const zona = Math.min(ZONA_MAXIMA_RECUO, doisLados ? comprimento / 2 : comprimento);
-  let delta = 0;
-  if (recuoDe > 0 && s < zona) {
-    delta -= recuoDe * rampaSuave(1 - s / zona);
-  }
-  if (recuoPara > 0 && s > comprimento - zona) {
-    delta -= recuoPara * rampaSuave((s - (comprimento - zona)) / zona);
-  }
-  return delta;
-}
-
 /**
  * Calcula posição XZ, rotação Y e inclinação lateral do carro a partir do estado.
  * Mantém a faixa da direita e faz arco suave nas esquinas e meias-voltas.
@@ -141,16 +101,14 @@ function deslocamentoReto(s, comprimento, recuoDe, recuoPara) {
 export function poseDoCarro(estado, mapa = MAPA) {
   const { carro } = estado;
   const faixa = mapa.faixaDireita;
-  const recuo = mapa.meiaRua;
   const u2 = VETOR_POR_DIRECAO[carro.direcao] || VETOR_POR_DIRECAO.sul;
   const r2 = ladoDireito(u2.dx, u2.dz, faixa);
 
   if (!carro.trecho) {
     const no = obterNo(carro.no, mapa);
-    const recuoNo = ehCruzamento(carro.no, mapa) ? recuo : 0;
     return {
-      x: no.x + r2.x - u2.dx * recuoNo,
-      z: no.z + r2.z - u2.dz * recuoNo,
+      x: no.x + r2.x,
+      z: no.z + r2.z,
       rotacaoY: rotacaoParaDirecao(u2.dx, u2.dz),
       inclinacao: 0,
     };
@@ -160,14 +118,11 @@ export function poseDoCarro(estado, mapa = MAPA) {
   const noDe = obterNo(trecho.de, mapa);
   const dirAnt = trecho.direcaoAnterior || carro.direcao;
   const u1 = VETOR_POR_DIRECAO[dirAnt] || u2;
-  const recuoDe = ehCruzamento(trecho.de, mapa) ? recuo : 0;
-  const recuoPara = ehCruzamento(trecho.para, mapa) ? recuo : 0;
 
   if (dirAnt === carro.direcao) {
-    const sVis = trecho.distancia + deslocamentoReto(trecho.distancia, trecho.comprimento, recuoDe, recuoPara);
     return {
-      x: noDe.x + u2.dx * sVis + r2.x,
-      z: noDe.z + u2.dz * sVis + r2.z,
+      x: noDe.x + u2.dx * trecho.distancia + r2.x,
+      z: noDe.z + u2.dz * trecho.distancia + r2.z,
       rotacaoY: rotacaoParaDirecao(u2.dx, u2.dz),
       inclinacao: 0,
     };
@@ -179,41 +134,32 @@ export function poseDoCarro(estado, mapa = MAPA) {
   const { inicio: s0, comprimento: comprimentoCurva } = curvaDoTrecho(carro, mapa);
 
   if (trecho.distancia >= s0 + comprimentoCurva) {
-    const sVis = trecho.distancia + deslocamentoReto(trecho.distancia, trecho.comprimento, recuoDe, recuoPara);
     return {
-      x: noDe.x + u2.dx * sVis + r2.x,
-      z: noDe.z + u2.dz * sVis + r2.z,
+      x: noDe.x + u2.dx * trecho.distancia + r2.x,
+      z: noDe.z + u2.dz * trecho.distancia + r2.z,
       rotacaoY: rotacaoParaDirecao(u2.dx, u2.dz),
       inclinacao: 0,
     };
   }
 
   const t = Math.min(1, Math.max(0, (trecho.distancia - s0) / comprimentoCurva));
-  const sEndRaw = s0 + comprimentoCurva;
-  const sEnd = sEndRaw <= trecho.comprimento
-    ? sEndRaw + deslocamentoReto(sEndRaw, trecho.comprimento, recuoDe, recuoPara)
-    : sEndRaw;
+  const p0 = { x: noDe.x + u2.dx * s0 + r1.x, z: noDe.z + u2.dz * s0 + r1.z };
   const p1 = {
-    x: noDe.x + u2.dx * sEnd + r2.x,
-    z: noDe.z + u2.dz * sEnd + r2.z,
+    x: noDe.x + u2.dx * (s0 + comprimentoCurva) + r2.x,
+    z: noDe.z + u2.dz * (s0 + comprimentoCurva) + r2.z,
   };
 
-  let p0;
   let h1;
   let h2;
   if (dotU < -0.5) {
-    const s0Vis = s0 >= 0
-      ? s0 - deslocamentoReto(s0, trecho.comprimento, recuoDe, recuoPara)
-      : s0;
-    p0 = { x: noDe.x + u2.dx * s0Vis + r1.x, z: noDe.z + u2.dz * s0Vis + r1.z };
     h1 = Math.min(RAIO_CURVA * 2, comprimentoCurva * 0.9);
     h2 = h1;
+  } else if (dotR < 0) {
+    h1 = Math.min(faixa, comprimentoCurva * 0.35);
+    h2 = Math.min(RAIO_CURVA * 1.5, comprimentoCurva * 0.5);
   } else {
-    p0 = { x: noDe.x + r1.x - u1.dx * recuoDe, z: noDe.z + r1.z - u1.dz * recuoDe };
-    const d1 = recuoDe - dotR;
-    const d2 = sEnd - dotR;
-    h1 = Math.max(0.1, d1 * K_ARCO);
-    h2 = Math.max(0.1, Math.min(d2 * K_ARCO, d1 * 1.2));
+    h1 = Math.min(RAIO_CURVA * 0.8, comprimentoCurva * 0.35);
+    h2 = Math.min(1.0, comprimentoCurva * 0.25);
   }
 
   const c1 = { x: p0.x + u1.dx * h1, z: p0.z + u1.dz * h1 };

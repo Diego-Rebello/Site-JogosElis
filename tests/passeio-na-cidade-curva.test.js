@@ -22,8 +22,15 @@ function diferencaAngularComSinal(de, para) {
   return d;
 }
 
-describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
-  it('nenhuma das 8 curvas (4 direções × 2 lados) troca o sinal do desvio lateral nem da rotação', () => {
+// Decisão do Diego (2026-11-29, revisão da Fase A): o carro anda com velocidade constante, como
+// no P17. Tirar o “S” da curva à direita exigia o carro frear antes de todo cruzamento, e ele não
+// gostou. Fica assim: curva à esquerda sem “S”; curva à direita com o “S” pequeno do P17 (o carro
+// começa a virar no centro do cruzamento, já depois da faixa de destino), que não pode crescer.
+const S_MAXIMO_DIREITA_M = 1.5;
+const GIRO_ALEM_MAXIMO_DIREITA = (32 * Math.PI) / 180;
+
+describe('Passeio na Cidade — curvas e velocidade do carro (Etapa A4, revista)', () => {
+  it('curva à esquerda sem “S”; à direita, o “S” do P17 não cresce (≤ 1,5 m e ≤ 32° além)', () => {
     const no = obterNo('x0z0', MAPA);
     const saidas = saidasDoNo('x0z0', MAPA);
     const direcoes = ['sul', 'norte', 'leste', 'oeste'];
@@ -77,6 +84,19 @@ describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
         const desviosSaida = poses.map(
           p => (p.x - (no.x + r2.x)) * u1.dx + (p.z - (no.z + r2.z)) * u1.dz,
         );
+
+        const direita = u2.dx * r1.x + u2.dz * r1.z > 0;
+        if (direita) {
+          const rotEntrada = Math.atan2(-u1.dx, -u1.dz);
+          const passou = Math.max(...desviosSaida);
+          const giroAlem = Math.max(...poses.map(
+            p => Math.abs(diferencaAngularComSinal(rotEntrada, p.rotacaoY)) - Math.PI / 2,
+          ));
+          expect(passou, `${dirEntrada} -> ${dirSaida} passa da faixa`).toBeLessThanOrEqual(S_MAXIMO_DIREITA_M);
+          expect(giroAlem, `${dirEntrada} -> ${dirSaida} gira além`).toBeLessThanOrEqual(GIRO_ALEM_MAXIMO_DIREITA);
+          expect(Math.abs(desviosSaida.at(-1)), `${dirEntrada} -> ${dirSaida} termina na faixa`).toBeLessThan(0.05);
+          continue;
+        }
 
         const sinaisEntrada = new Set(desviosEntrada.filter(v => Math.abs(v) > 1e-4).map(Math.sign));
         const sinaisSaida = new Set(desviosSaida.filter(v => Math.abs(v) > 1e-4).map(Math.sign));
@@ -151,21 +171,25 @@ describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
           for (let i = 1; i < poses.length; i += 1) {
             const dist = Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z);
             expect(dist).toBeLessThan(0.3);
-            expect(Math.abs(diferencaAngularComSinal(poses[i - 1].rotacaoY, poses[i].rotacaoY))).toBeLessThan(0.28);
+            // P17: a curva à direita gira até 0,29 rad (17°) num quadro de 1/30 s; contínuo, sem salto.
+            expect(Math.abs(diferencaAngularComSinal(poses[i - 1].rotacaoY, poses[i].rotacaoY))).toBeLessThan(0.3);
           }
           expect(posesCurva.length).toBeGreaterThan(5);
-          const desviosSaida = posesCurva.map(
-            p => (p.x - (origem.x + r2.x)) * u1.dx + (p.z - (origem.z + r2.z)) * u1.dz,
-          );
-          const sinais = new Set(desviosSaida.filter(v => Math.abs(v) > 1e-4).map(Math.sign));
-          expect(sinais.size).toBe(1);
+          // Só a curva à esquerda é sem “S” (ver o comentário do topo).
+          if (u2.dx * r1.x + u2.dz * r1.z <= 0) {
+            const desviosSaida = posesCurva.map(
+              p => (p.x - (origem.x + r2.x)) * u1.dx + (p.z - (origem.z + r2.z)) * u1.dz,
+            );
+            const sinais = new Set(desviosSaida.filter(v => Math.abs(v) > 1e-4).map(Math.sign));
+            expect(sinais.size).toBe(1);
+          }
         }
       }
     }
   });
-  // Revisão da Fase A: a correção do “S” não pode fazer o carro frear e acelerar de supetão
-  // em todo cruzamento quando ele só segue reto (plano, Etapa A4: “só a curva muda”).
-  it('seguindo reto por um cruzamento, a velocidade na tela muda devagar (sem saltos) e fica entre 0,55× e 1,45×', () => {
+  // O Diego não gostou do carro freando nos cruzamentos: seguindo reto, a velocidade na tela é
+  // a mesma do jogo, sem freada nem arrancada.
+  it('seguindo reto por um cruzamento, o carro não freia: velocidade na tela constante (1×)', () => {
     for (const [direcao, de, para] of [['leste', 'x-22z0', 'x0z0'], ['sul', 'x0z-22', 'x0z0']]) {
       const u = VETOR_POR_DIRECAO[direcao];
       const a = obterNo(de, MAPA);
@@ -198,15 +222,14 @@ describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
       }
       const velocidades = [];
       for (let i = 1; i < posicoes.length; i += 1) velocidades.push((posicoes[i] - posicoes[i - 1]) / passo);
-      for (let i = 0; i < velocidades.length; i += 1) {
-        expect(velocidades[i]).toBeGreaterThan(0.55);
-        expect(velocidades[i]).toBeLessThan(1.45);
-        if (i > 0) expect(Math.abs(velocidades[i] - velocidades[i - 1])).toBeLessThan(0.05);
+      for (const v of velocidades) {
+        expect(v).toBeGreaterThan(0.99);
+        expect(v).toBeLessThan(1.01);
       }
     }
   });
 
-  it('o recuo dos cruzamentos tira cada alvo do lugar em no máximo 0,6 m', () => {
+  it('parado num alvo, o carro fica exatamente no ponto de parada (na faixa da direita)', () => {
     for (const alvo of MAPA.alvos) {
       if (!alvo.aresta || !alvo.parada) continue;
       const [de, para] = alvo.aresta;
@@ -223,7 +246,7 @@ describe('Passeio na Cidade — curva sem S (Etapa A4)', () => {
       }, MAPA);
       const r = ladoDireito(dx, dz, MAPA.faixaDireita);
       const esperado = { x: a.x + dx * distancia + r.x, z: a.z + dz * distancia + r.z };
-      expect(Math.hypot(pose.x - esperado.x, pose.z - esperado.z), alvo.id).toBeLessThanOrEqual(0.6);
+      expect(Math.hypot(pose.x - esperado.x, pose.z - esperado.z), alvo.id).toBeLessThan(0.01);
     }
   });
 });
