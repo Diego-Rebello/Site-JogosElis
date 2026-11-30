@@ -68,6 +68,36 @@
       background: #ff9db0;
       border: 3px solid #c2185b;
     }
+    .consultorio__dodoi--arranhao::after {
+      content: '';
+      position: absolute;
+      top: 30px;
+      left: 58px;
+      width: 34px;
+      height: 5px;
+      background: #e53935;
+      border-radius: 3px;
+      transform: rotate(-20deg);
+      box-shadow: 4px 9px 0 #e53935;
+    }
+    .consultorio__dodoi--febre::after {
+      content: '';
+      position: absolute;
+      bottom: 40px;
+      left: 36px;
+      width: 22px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 90, 90, 0.75);
+      box-shadow: 56px 0 0 rgba(255, 90, 90, 0.75);
+    }
+    [data-bicho="gato"].consultorio__dodoi--galo::after { top: 26px; right: 44px; }
+    [data-bicho="gato"].consultorio__dodoi--arranhao::after { top: 44px; left: 58px; }
+    [data-bicho="coelho"].consultorio__dodoi--galo::after { top: 52px; right: 56px; width: 24px; height: 20px; }
+    [data-bicho="coelho"].consultorio__dodoi--arranhao::after { top: 58px; left: 60px; width: 28px; }
+    [data-bicho="pato"].consultorio__dodoi--galo::after { top: 22px; right: 74px; width: 22px; height: 18px; }
+    [data-bicho="pato"].consultorio__dodoi--arranhao::after { top: 38px; left: 48px; width: 22px; height: 4px; }
+    [data-bicho="pato"].consultorio__dodoi--febre::after { bottom: 92px; left: 50px; width: 16px; height: 11px; box-shadow: none; }
     .consultorio__cruz {
       position: absolute;
       top: -14px;

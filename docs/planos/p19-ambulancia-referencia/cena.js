@@ -29,6 +29,8 @@ import {
 const parametros = new URLSearchParams(location.search);
 const VISTA = parametros.get('vista') || 'chamado';
 const PARADO = parametros.has('parado');
+const DODOI_REF = ['galo', 'arranhao', 'febre'].includes(parametros.get('dodoi')) ? parametros.get('dodoi') : 'galo';
+const BICHO_REF = ['cachorro', 'gato', 'coelho', 'pato'].includes(parametros.get('bicho')) ? parametros.get('bicho') : 'cachorro';
 
 // ---------------------------------------------------------------- definição com o hospital
 const perto = (a, b, d = 0.3) => Math.hypot(a.x - b.x, a.z - b.z) < d;
@@ -278,7 +280,19 @@ const VISTAS = {
     abrirPortas(amb, 1);
     luzesLigadas(amb);
     abrirPortasDoHospital(hospital, 1);
-    document.getElementById('consultorio').hidden = false;
+    const el = document.getElementById('consultorio');
+    const pac = el.querySelector('.consultorio__paciente');
+    const img = pac.querySelector('img');
+    img.src = `/figuras/${BICHO_REF}.svg`;
+    pac.dataset.bicho = BICHO_REF;
+    pac.className = `consultorio__paciente consultorio__dodoi--${DODOI_REF}`;
+    const perguntas = {
+      galo: 'O que ajuda o galo?',
+      arranhao: 'O que ajuda o machucado?',
+      febre: 'O que ajuda na febre?',
+    };
+    el.querySelector('.consultorio__pergunta').textContent = perguntas[DODOI_REF];
+    el.hidden = false;
     return poseDoJogoEm(amb.position.x - 2.5, amb.position.z);
   },
   miniatura: () => {

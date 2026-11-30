@@ -1603,7 +1603,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     || socorroTravaOCarro({ socorro }) || intervaloParque,
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
-    || (Boolean(seta) && !entradaBloqueadaAoParar);
+    || Boolean(entrada?.cuidado) || (Boolean(seta) && !entradaBloqueadaAoParar);
 
   if (emMovimento || houveAcao || esperandoBrinquedo) {
     inativo = 0;

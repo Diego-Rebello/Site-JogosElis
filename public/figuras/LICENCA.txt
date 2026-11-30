@@ -34,6 +34,9 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
   1F3B5.svg  →  cidade/nota-musical.svg
   1F691.svg  →  cidade/ambulancia.svg
   1F3E5.svg  →  cidade/hospital.svg
+  1FA79.svg  →  cidade/curativo.svg
+  1F9CA.svg  →  cidade/gelo.svg
+  1F321.svg  →  cidade/termometro.svg
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
 entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.

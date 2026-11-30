@@ -913,3 +913,225 @@ body a {
     animation: none;
   }
 }
+
+/* --- Consultório do hospital (P19 Fase B) -------------------------------- */
+
+dialog.consultorio {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: visible;
+  text-transform: uppercase;
+}
+
+dialog.consultorio[open] {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  opacity: 1;
+}
+
+dialog.consultorio:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.consultorio::backdrop {
+  background: rgba(15, 23, 42, 0.38);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.consultorio {
+    opacity: 0;
+    transition: opacity 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete;
+  }
+
+  dialog.consultorio[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.consultorio[open] {
+      opacity: 0;
+    }
+  }
+
+  dialog.consultorio::backdrop {
+    opacity: 0;
+    transition: opacity 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete;
+  }
+
+  dialog.consultorio[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.consultorio[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+.consultorio__cartao {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 22px 30px 28px;
+  border-radius: 32px;
+  background: #fffdf5;
+  border: 5px solid #e8333a;
+  box-shadow: 0 8px 0 #9b1c22, 0 16px 36px rgba(15, 23, 42, 0.35);
+  text-align: center;
+}
+
+.consultorio__paciente {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 5px solid #e8333a;
+}
+
+.consultorio__paciente img {
+  width: 116px;
+  height: 116px;
+}
+
+.consultorio__dodoi--galo::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  right: 38px;
+  width: 30px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ff9db0;
+  border: 3px solid #c2185b;
+}
+
+.consultorio__dodoi--arranhao::after {
+  content: '';
+  position: absolute;
+  top: 30px;
+  left: 58px;
+  width: 34px;
+  height: 5px;
+  background: #e53935;
+  border-radius: 3px;
+  transform: rotate(-20deg);
+  box-shadow: 4px 9px 0 #e53935;
+}
+
+.consultorio__dodoi--febre::after {
+  content: '';
+  position: absolute;
+  bottom: 40px;
+  left: 36px;
+  width: 22px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255, 90, 90, 0.75);
+  box-shadow: 56px 0 0 rgba(255, 90, 90, 0.75);
+}
+
+[data-bicho="gato"].consultorio__dodoi--galo::after { top: 26px; right: 44px; }
+[data-bicho="gato"].consultorio__dodoi--arranhao::after { top: 44px; left: 58px; }
+[data-bicho="coelho"].consultorio__dodoi--galo::after { top: 52px; right: 56px; width: 24px; height: 20px; }
+[data-bicho="coelho"].consultorio__dodoi--arranhao::after { top: 58px; left: 60px; width: 28px; }
+[data-bicho="pato"].consultorio__dodoi--galo::after { top: 22px; right: 74px; width: 22px; height: 18px; }
+[data-bicho="pato"].consultorio__dodoi--arranhao::after { top: 38px; left: 48px; width: 22px; height: 4px; }
+[data-bicho="pato"].consultorio__dodoi--febre::after { bottom: 92px; left: 50px; width: 16px; height: 11px; box-shadow: none; }
+
+.consultorio__cruz {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 52px;
+  height: 52px;
+}
+
+.consultorio__pergunta {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #7f1d1d;
+  letter-spacing: 0.02em;
+}
+
+.consultorio__opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+}
+
+.consultorio__opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 128px;
+  height: 128px;
+  padding: 8px;
+  border-radius: 28px;
+  background: #fffdf5;
+  border: 4px solid #0f5aa8;
+  box-shadow: 0 5px 0 #0d4a8f, 0 8px 18px rgba(15, 23, 42, 0.22);
+  color: #17518f;
+  font: inherit;
+  font-size: 0.86rem;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.consultorio__opcao:focus-visible {
+  outline: 4px solid #fbbf24;
+  outline-offset: 4px;
+}
+
+.consultorio__opcao img {
+  width: 80px;
+  height: 80px;
+}
+
+.consultorio__tecla {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.consultorio__opcao--dica {
+  border-color: #facc15;
+  border-width: 6px;
+  box-shadow: 0 5px 0 #ca8a04, 0 0 0 4px rgba(250, 204, 21, 0.45);
+}
+
+@keyframes consultorio-dica-pulso {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .consultorio__opcao--dica {
+    animation: consultorio-dica-pulso 1.1s ease-in-out infinite;
+  }
+}
+
+@media (max-width: 480px) {
+  .consultorio__cartao {
+    padding: 18px 16px 22px;
+    gap: 14px;
+  }
+
+  .consultorio__opcoes {
+    gap: 12px;
+  }
+}

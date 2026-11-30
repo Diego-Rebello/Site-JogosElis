@@ -35,7 +35,14 @@ import {
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
-import { DODOIS, alvoDoHospital } from './missoes/socorro.js';
+import {
+  DODOIS,
+  alvoDoHospital,
+  falaAcertoConsultorio,
+  falaDicaConsultorio,
+  falaErroConsultorio,
+  falaPerguntaConsultorio,
+} from './missoes/socorro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
@@ -76,7 +83,7 @@ const dodoiDev = dodoiParam && DODOIS[dodoiParam] ? dodoiParam : null;
 const socorroParam = opcoesDev?.get('socorro') || '';
 const socorroDev = (() => {
   if (!socorroParam) return null;
-  if (socorroParam === 'a-caminho' || socorroParam === 'curado') {
+  if (socorroParam === 'a-caminho' || socorroParam === 'curado' || socorroParam === 'consulta') {
     return { modo: socorroParam, t: 0 };
   }
   if (socorroParam.startsWith('entregando')) {
@@ -194,6 +201,8 @@ let sirenePendente = false;
 let acaoToquePendente = false;
 let acaoPonteiroAtivo = false;
 let acaoTeclaSegurada = false;
+let cuidadoPendente = null;
+const CUIDADOS_TECLA = Object.freeze(['curativo', 'gelo', 'termometro']);
 let ultimoLembreteBloqueio = -Infinity;
 
 /** Nível mínimo que tem a missão pedida em `?missao=` (só DEV). */
@@ -346,7 +355,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
   const posicionarNoAlvo = acaoDev !== null
-    || Boolean(missao?.tipo === 'socorro' && (socorroDev?.modo === 'entregando' || socorroDev?.modo === 'curado'))
+    || Boolean(missao?.tipo === 'socorro' && (socorroDev?.modo === 'entregando' || socorroDev?.modo === 'curado' || socorroDev?.modo === 'consulta'))
     || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja'));
   if (posicionarNoAlvo) {
     const alvo = (missao?.tipo === 'socorro' && missao.aBordo) ? alvoDoHospital(mapaAtual) : missao?.lugar;
@@ -415,13 +424,24 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
                 parado: 0,
                 entrouEmitido: socorroDev.t >= 2.2,
               }
-            : ((missao?.tipo === 'socorro' && socorroDev?.modo === 'curado')
-              ? null
-              : ((acaoDev !== null && missao?.tipo === 'socorro')
-                ? { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 }
-                : estado.socorro)),
+            : ((missao?.tipo === 'socorro' && socorroDev?.modo === 'consulta')
+              ? {
+                  fase: 'consulta',
+                  t: 2.2,
+                  cuidado: null,
+                  erros: 0,
+                  parado: 0,
+                  entrouEmitido: true,
+                  perguntaRepetida: false,
+                  dicaEmitida: false,
+                }
+              : ((missao?.tipo === 'socorro' && socorroDev?.modo === 'curado')
+                ? null
+                : ((acaoDev !== null && missao?.tipo === 'socorro')
+                  ? { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 }
+                  : estado.socorro))),
           obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,
-          sirene: ((acaoDev !== null || socorroDev?.modo === 'entregando') && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
+          sirene: ((acaoDev !== null || socorroDev?.modo === 'entregando' || socorroDev?.modo === 'consulta') && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
         };
       }
     }
@@ -750,11 +770,61 @@ function falaDaMissaoAgora(missao) {
   });
 }
 
+function abrirConsultorio(bicho = 'coelho', dodoi = 'galo') {
+  const dialogo = $('consultorio');
+  const info = DODOIS[dodoi] || DODOIS.galo;
+  const tipoBicho = BICHOS[bicho] ? bicho : 'coelho';
+  const pac = $('consultorio-paciente');
+  const img = $('consultorio-bicho');
+  if (img) img.src = `/figuras/${tipoBicho}.svg`;
+  if (pac) {
+    pac.dataset.bicho = tipoBicho;
+    pac.className = `consultorio__paciente consultorio__dodoi--${info.id}`;
+  }
+  const pergunta = $('consultorio-pergunta');
+  if (pergunta) pergunta.textContent = info.perguntaCartao;
+  for (const botao of dialogo?.querySelectorAll('.consultorio__opcao') || []) {
+    botao.classList.remove('consultorio__opcao--dica');
+  }
+  if (dialogo && !dialogo.open) {
+    if (typeof dialogo.showModal === 'function') dialogo.showModal();
+    else dialogo.setAttribute('open', '');
+  }
+  dialogo?.querySelector('.consultorio__opcao')?.focus({ preventScroll: true });
+}
+
+function fecharConsultorio() {
+  const dialogo = $('consultorio');
+  cuidadoPendente = null;
+  if (!dialogo) return;
+  for (const botao of dialogo.querySelectorAll('.consultorio__opcao')) {
+    botao.classList.remove('consultorio__opcao--dica');
+  }
+  if (dialogo.open) {
+    if (typeof dialogo.close === 'function') dialogo.close();
+    else dialogo.removeAttribute('open');
+  }
+}
+
+function destacarDicaConsultorio(cuidado) {
+  const dialogo = $('consultorio');
+  if (!dialogo) return;
+  for (const botao of dialogo.querySelectorAll('.consultorio__opcao')) {
+    botao.classList.toggle('consultorio__opcao--dica', botao.dataset.cuidado === cuidado);
+  }
+}
+
 function repetirMissaoAtual() {
   if ($('repetir').disabled) return;
   if (estadoJogo.acao) {
     const lembrete = FALAS_LEMBRETE_ACAO[estadoJogo.acao.acao];
     if (lembrete) narrarSequencia([lembrete]);
+    return;
+  }
+  if (estadoJogo.socorro?.fase === 'consulta') {
+    const missaoAtual = missaoAtualDe(estadoJogo);
+    const fala = falaPerguntaConsultorio(missaoAtual?.bicho, missaoAtual?.dodoi);
+    if (fala) narrarSequencia([fala]);
     return;
   }
   if (estadoJogo.socorro?.fase === 'entregando') {
@@ -917,6 +987,7 @@ function limparEntradas() {
   acaoToquePendente = false;
   acaoPonteiroAtivo = false;
   acaoTeclaSegurada = false;
+  cuidadoPendente = null;
 }
 
 function atualizarBotoesSeta() {
@@ -1395,6 +1466,23 @@ const REACOES = Object.freeze({
     ctx.falas.push('Chegamos no hospital!');
   },
   pacienteEntrou: () => {},
+  consultaPedida: (evento, ctx) => {
+    if (!evento.repetida) abrirConsultorio(evento.bicho, evento.dodoi);
+    ctx.falas.push(falaPerguntaConsultorio(evento.bicho, evento.dodoi));
+  },
+  consultaErrada: (evento, ctx) => {
+    ctx.falas.push(falaErroConsultorio(evento.tocado));
+  },
+  consultaDica: (evento, ctx) => {
+    destacarDicaConsultorio(evento.cuidado);
+    ctx.falas.push(falaDicaConsultorio(evento.dodoi));
+  },
+  consultaCerta: (evento, ctx) => {
+    tocar('acerto');
+    fecharConsultorio();
+    focarPalco();
+    ctx.falas.push(falaAcertoConsultorio(evento.dodoi));
+  },
   pacienteCurado: evento => {
     sincronizador?.dispararPacienteCurado(evento.bicho, evento.cuidado || 'curativo');
   },
@@ -1586,13 +1674,15 @@ function aoQuadro(dt = 0) {
     const sirene = sirenePendente;
     const acaoToque = acaoToquePendente;
     const acaoSegurando = acaoPonteiroAtivo || acaoTeclaSegurada;
+    const cuidado = cuidadoPendente;
     const entrada = toquePendente
-      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando }
-      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando };
+      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado };
     toquePendente = null;
     toqueAlvoPendente = null;
     sirenePendente = false;
     acaoToquePendente = false;
+    cuidadoPendente = null;
 
     if (entrada.seta || entrada.tocou) {
       sincronizador?.pularSobrevoo();
@@ -1772,6 +1862,12 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   atualizarPainelDaMissao();
 
   if (parado) {
+    if (socorroDev?.modo === 'consulta') {
+      const mCons = missaoAtualDe(estadoJogo);
+      abrirConsultorio(mCons?.bicho || bichoDev || 'cachorro', mCons?.dodoi || dodoiDev || 'galo');
+    } else {
+      fecharConsultorio();
+    }
     if (socorroDev?.modo === 'curado') {
       const mCurado = missaoAtualDe(estadoJogo);
       const dodoiCurado = dodoiDev || mCurado?.dodoi;
@@ -1844,6 +1940,7 @@ function pausar() {
   limparEntradas();
   renderizador?.parar();
   pararFala();
+  fecharConsultorio();
   $('tela-pausa').hidden = false;
   definirInerteDaCena(true);
   atualizarBotaoRepetir();
@@ -1858,6 +1955,10 @@ function continuar() {
   definirInerteDaCena(false);
   atualizarBotaoRepetir();
   focarPalco();
+  if (estadoJogo.socorro?.fase === 'consulta') {
+    const mCons = missaoAtualDe(estadoJogo);
+    abrirConsultorio(mCons?.bicho || 'coelho', mCons?.dodoi || 'galo');
+  }
   if (!parado) renderizador?.iniciar(aoQuadro);
   narrarLargadaSePuder();
 }
@@ -1871,6 +1972,7 @@ function voltarAoConvite() {
   limparEntradas();
   renderizador?.parar();
   pararFala();
+  fecharConsultorio();
   limparTextoNarrado();
   faseDaTela = 'convite';
   $('tela-pausa').hidden = true;
@@ -2006,6 +2108,14 @@ $('voltar-convite-pausa').addEventListener('click', voltarAoConvite);
 $('tela-cheia').addEventListener('click', alternarTelaCheia);
 $('repetir').addEventListener('click', repetirMissaoAtual);
 
+$('consultorio')?.addEventListener('cancel', evento => evento.preventDefault());
+for (const botao of $('consultorio')?.querySelectorAll('.consultorio__opcao') || []) {
+  botao.addEventListener('click', () => {
+    if (faseDaTela !== 'passeio') return;
+    cuidadoPendente = botao.dataset.cuidado || null;
+  });
+}
+
 for (const direcao of DIRECOES) {
   const botao = $(`seta-${direcao}`);
   const encerrarPonteiro = evento => {
@@ -2101,6 +2211,15 @@ window.addEventListener('keydown', evento => {
   const tecla = evento.key.toLowerCase();
 
   if (faseDaTela === 'passeio') {
+    if ($('consultorio')?.open) {
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+      } else if (!evento.repeat && /^[123]$/.test(evento.key)) {
+        evento.preventDefault();
+        cuidadoPendente = CUIDADOS_TECLA[Number(evento.key) - 1] || null;
+      }
+      return;
+    }
     const direcao = TECLA_PARA_DIRECAO[tecla];
     if (direcao || evento.code === 'Space') {
       evento.preventDefault();

@@ -367,3 +367,119 @@ describe('Passeio na Cidade — P19 Etapa B1: dodóis no paciente (seção 1.8 e
     }
   });
 });
+
+describe('Passeio na Cidade — P19 Etapa B2: consultório do hospital (seção 1.8 e Apêndice A.3)', () => {
+  it('certo de primeira fecha o consultório, sobe feitos.consultas e termina com cuidado certo', async () => {
+    const {
+      DODOIS, falaAcertoConsultorio, falaPerguntaConsultorio,
+    } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    const lugar = CANDIDATOS.socorro(MAPA)[0];
+    let estado = criarEstadoInicial({
+      nivel: 'curto',
+      veiculo: 'ambulancia',
+      noInicial: 'x0z-22',
+      missoes: [
+        { tipo: 'socorro', lugar, bicho: 'cachorro', dodoi: 'galo', aBordo: true, preparada: true },
+        { tipo: 'garagem' },
+      ],
+    });
+    estado = {
+      ...estado,
+      carro: {
+        ...estado.carro,
+        no: null,
+        direcao: 'leste',
+        paradoNoAlvo: 'hospital',
+        trecho: { de: 'x0z-22', para: 'x22z-22', comprimento: 22, distancia: 18.67, direcaoAnterior: 'leste' },
+      },
+      socorro: { fase: 'entregando', t: 2.15, cuidado: null, entrouEmitido: false },
+    };
+
+    // Em t >= 2,2 abre o consultório e trava as setas.
+    const rAbre = avancarPasseio(estado, 0.1, {}, MAPA);
+    estado = rAbre.estado;
+    expect(estado.socorro?.fase).toBe('consulta');
+    expect(saidasDisponiveis(estado, MAPA)).toEqual({ cima: false, baixo: false, esquerda: false, direita: false });
+    expect(rAbre.eventos.some(e => e.tipo === 'consultaPedida' && !e.repetida)).toBe(true);
+    expect(falaPerguntaConsultorio('cachorro', 'galo')).toBe('O cachorrinho bateu a cabeça e ficou com um galo. O que ajuda?');
+
+    // Resposta certa: volta a entregando em t = 2,2 e sobe consultas.
+    const rCerto = avancarPasseio(estado, 1 / 30, { cuidado: DODOIS.galo.cuidado }, MAPA);
+    estado = rCerto.estado;
+    expect(rCerto.eventos.some(e => e.tipo === 'consultaCerta' && e.cuidado === 'gelo')).toBe(true);
+    expect(falaAcertoConsultorio('galo')).toBe('Isso! O gelo ajuda o galo a passar.');
+    expect(estado.socorro?.fase).toBe('entregando');
+    expect(estado.feitos.consultas).toBe(1);
+
+    // Conclui os últimos 2,3 s da entrega.
+    let curado = null;
+    for (let i = 0; i < 100 && estado.indiceMissao === 0; i += 1) {
+      const r = avancarPasseio(estado, 1 / 30, {}, MAPA);
+      estado = r.estado;
+      curado = curado || r.eventos.find(e => e.tipo === 'pacienteCurado');
+    }
+    expect(curado?.cuidado).toBe('gelo');
+    expect(estado.feitos.pacientes).toBe(1);
+    expect(estado.feitos.consultas).toBe(1);
+  });
+
+  it('erro fala o item tocado, não sobe consultas, e 2º erro solta consultaDica', async () => {
+    const {
+      falaDicaConsultorio, falaErroConsultorio,
+    } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    let estado = criarEstadoInicial({
+      nivel: 'curto',
+      veiculo: 'ambulancia',
+      missoes: [
+        { tipo: 'socorro', bicho: 'gato', dodoi: 'febre', aBordo: true, preparada: true },
+        { tipo: 'garagem' },
+      ],
+    });
+    estado = {
+      ...estado,
+      socorro: { fase: 'consulta', t: 2.2, cuidado: null, erros: 0, parado: 0, entrouEmitido: true, dicaEmitida: false },
+    };
+
+    const r1 = avancarPasseio(estado, 1 / 30, { cuidado: 'curativo' }, MAPA);
+    estado = r1.estado;
+    expect(estado.socorro?.fase).toBe('consulta');
+    expect(estado.feitos.consultas).toBe(0);
+    expect(r1.eventos).toEqual([{ tipo: 'consultaErrada', bicho: 'gato', dodoi: 'febre', tocado: 'curativo' }]);
+    expect(falaErroConsultorio('curativo')).toBe('O curativo é para quando rala. Tenta de novo!');
+
+    const r2 = avancarPasseio(estado, 1 / 30, { cuidado: 'gelo' }, MAPA);
+    estado = r2.estado;
+    expect(estado.socorro?.fase).toBe('consulta');
+    expect(r2.eventos.map(e => e.tipo)).toEqual(['consultaErrada', 'consultaDica']);
+    expect(falaErroConsultorio('gelo')).toBe('O gelo é para o galo. Tenta de novo!');
+    expect(falaDicaConsultorio('febre')).toBe('É o termômetro! Toque no termômetro.');
+    expect(falaErroConsultorio('termometro')).toBe('O termômetro é para a febre. Tenta de novo!');
+  });
+
+  it('parado 10 s repete a pergunta e aos 20 s solta consultaDica uma vez só', () => {
+    let estado = criarEstadoInicial({
+      nivel: 'curto',
+      veiculo: 'ambulancia',
+      missoes: [
+        { tipo: 'socorro', bicho: 'pato', dodoi: 'arranhao', aBordo: true, preparada: true },
+        { tipo: 'garagem' },
+      ],
+    });
+    estado = {
+      ...estado,
+      socorro: { fase: 'consulta', t: 2.2, cuidado: null, erros: 0, parado: 0, entrouEmitido: true, perguntaRepetida: false, dicaEmitida: false },
+    };
+
+    let repeticoes = 0;
+    let dicas = 0;
+    for (let i = 0; i < 750; i += 1) {
+      const r = avancarPasseio(estado, 1 / 30, {}, MAPA);
+      estado = r.estado;
+      repeticoes += r.eventos.filter(e => e.tipo === 'consultaPedida' && e.repetida).length;
+      dicas += r.eventos.filter(e => e.tipo === 'consultaDica').length;
+    }
+    expect(repeticoes).toBe(1);
+    expect(dicas).toBe(1);
+    expect(estado.socorro?.fase).toBe('consulta');
+  });
+});

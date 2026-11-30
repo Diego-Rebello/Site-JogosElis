@@ -1292,11 +1292,16 @@ perto: no jogo o dodói é pequeno e só precisa aparecer (1.8).
 - o cartão em 400×760 (os 3 botões podem quebrar em 2 linhas; nada pode sair da tela).
 
 **Aceite:**
-- [ ] O cartão tem as medidas exatas da referência: círculo de 150 px, botões de 128 px e borda
-  de 5 px.
-- [ ] Teclado: 1–3, Tab preso no cartão e foco visível.
-- [ ] Erro sem som de erro e sem vermelho de “errado”; a dica aparece.
-- [ ] Portão de captura com o ok do Diego.
+- [x] O cartão tem as medidas exatas da referência: círculo de 150 px, botões de 128 px e borda
+  de 5 px. (medido no DOM: círculo `150×150 px`, 3 botões `128×128 px`, borda `5 px`, sem estouro em `400×760` — `376 px` dentro de `400 px`; conferido visualmente nos 4 bichos e 3 dodóis em `/tmp/p19-capturas/etapa-b2-consultorio-*.png`)
+- [x] Teclado: 1–3, Tab preso no cartão e foco visível. (`<dialog closedby="none">` modal nativo prende o Tab, foco inicial no 1º botão com `:focus-visible`, teclas 1–3 só ativas com o consultório aberto e `Esc` bloqueado por `closedby="none"` + `cancel.preventDefault()`)
+- [x] Erro sem som de erro e sem vermelho de “errado”; a dica aparece. (`REACOES.consultaErrada` apenas fala o item tocado; `.consultorio__opcao--dica` com borda amarela `#facc15` e pulso respeitando `prefers-reduced-motion`; testado em `tests/passeio-na-cidade-socorro.test.js` e nos 75 plantões de `passeio-na-cidade-plantao.test.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-b2-consultorio-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: ajustes por bicho (`[data-bicho]`) na referência (`p19-ambulancia-referencia/{index.html,cena.js}`), cópia de `curativo.svg`/`gelo.svg`/`termometro.svg` para `public/figuras/cidade/` e `LICENCA.txt`, `<dialog id="consultorio">` nativo em `index.html`, estilos com `@starting-style`/`allow-discrete`/`overscroll-behavior: contain`/`prefers-reduced-motion` em `passeio-na-cidade.css`, máquina de estados da consulta e falas do Apêndice A.3 em `missoes/socorro.js`, `houveAcao` com `entrada.cuidado` em `jogo.js`, integração/teclado/REACOES/`?socorro=consulta` em `tela.js`, testes em `passeio-na-cidade-{socorro,plantao}.test.js`. `passeio-na-cidade-ouro.test.js` passou sem regravar e `dist/sw.js` subiu para 373 entradas.
+- Fora do previsto: usado `<dialog closedby="none">` nativo em vez de `<div role="dialog">` com armadilha de foco manual (conforme guia `modern-web-guidance` para `dialog` e `motion`), e offsets por bicho para posicionar os dodóis corretamente na cabeça de `pato`, `gato` e `coelho`.
+- Falta: confirmação visual pelo Diego.
 
 > **Prompt:** “Execute a Etapa B2. Comece pela referência (passo 1) e espere o ok do Diego antes
 > de levar o cartão ao jogo. Falas exatas do Apêndice A.3.”

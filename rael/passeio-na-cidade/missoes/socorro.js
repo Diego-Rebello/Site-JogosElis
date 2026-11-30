@@ -60,6 +60,32 @@ export const DODOIS = Object.freeze({
 
 export const LISTA_DODOIS = Object.freeze(Object.keys(DODOIS));
 
+const FALA_ERRADO_POR_CUIDADO = Object.freeze({
+  gelo: DODOIS.galo.erradoDoItem,
+  curativo: DODOIS.arranhao.erradoDoItem,
+  termometro: DODOIS.febre.erradoDoItem,
+});
+
+const CUIDADOS_VALIDOS = new Set(Object.keys(FALA_ERRADO_POR_CUIDADO));
+
+export function falaPerguntaConsultorio(bicho, dodoi) {
+  const info = DODOIS[dodoi];
+  if (!info) return '';
+  return `O ${nomeDoBicho(bicho)} ${info.perguntaFala}`;
+}
+
+export function falaErroConsultorio(itemTocado) {
+  return FALA_ERRADO_POR_CUIDADO[itemTocado] || '';
+}
+
+export function falaAcertoConsultorio(dodoi) {
+  return DODOIS[dodoi]?.acerto || '';
+}
+
+export function falaDicaConsultorio(dodoi) {
+  return DODOIS[dodoi]?.dica || '';
+}
+
 const cacheAlvoHospital = new WeakMap();
 
 /** Alvo do hospital derivado do mapa atual (com parada no eixo da rua z = −22). */
@@ -217,16 +243,109 @@ export const missaoSocorro = registrarMissao({
   },
   avancar: (estado, missao, dt, entrada, mapa = MAPA) => {
     const fase = estado?.socorro?.fase;
+    const dtPos = Math.max(0, Number(dt) || 0);
+    if (fase === 'consulta') {
+      const dodoi = missao?.dodoi;
+      const infoDodoi = dodoi ? DODOIS[dodoi] : null;
+      const cuidadoCerto = infoDodoi?.cuidado || 'curativo';
+      const tocado = CUIDADOS_VALIDOS.has(entrada?.cuidado) ? entrada.cuidado : null;
+      const { portas, ateAPorta, entra } = LINHA_DO_TEMPO_DA_ENTREGA;
+      const tEntra = portas + ateAPorta + entra;
+
+      if (tocado) {
+        if (tocado === cuidadoCerto) {
+          return {
+            estado: {
+              ...estado,
+              socorro: {
+                ...estado.socorro,
+                fase: 'entregando',
+                t: tEntra,
+                cuidado: tocado,
+              },
+              feitos: {
+                ...(estado.feitos || {}),
+                consultas: (estado.feitos?.consultas || 0) + 1,
+              },
+            },
+            eventos: [{ tipo: 'consultaCerta', bicho: missao.bicho, dodoi, cuidado: tocado }],
+            cumprida: false,
+          };
+        }
+        const erros = (estado.socorro.erros || 0) + 1;
+        const eventos = [{ tipo: 'consultaErrada', bicho: missao.bicho, dodoi, tocado }];
+        let dicaEmitida = Boolean(estado.socorro.dicaEmitida);
+        if (erros >= 2 && !dicaEmitida) {
+          dicaEmitida = true;
+          eventos.push({ tipo: 'consultaDica', bicho: missao.bicho, dodoi, cuidado: cuidadoCerto });
+        }
+        return {
+          estado: {
+            ...estado,
+            socorro: { ...estado.socorro, erros, parado: 0, dicaEmitida },
+          },
+          eventos,
+          cumprida: false,
+        };
+      }
+
+      const parado = (estado.socorro.parado || 0) + dtPos;
+      const eventos = [];
+      let perguntaRepetida = Boolean(estado.socorro.perguntaRepetida);
+      let dicaEmitida = Boolean(estado.socorro.dicaEmitida);
+      if (!perguntaRepetida && parado >= 10 - 1e-6) {
+        perguntaRepetida = true;
+        eventos.push({ tipo: 'consultaPedida', bicho: missao.bicho, dodoi, repetida: true });
+      }
+      if (!dicaEmitida && parado >= 20 - 1e-6) {
+        dicaEmitida = true;
+        eventos.push({ tipo: 'consultaDica', bicho: missao.bicho, dodoi, cuidado: cuidadoCerto });
+      }
+      return {
+        estado: {
+          ...estado,
+          socorro: { ...estado.socorro, parado, perguntaRepetida, dicaEmitida },
+        },
+        eventos,
+        cumprida: false,
+      };
+    }
+
     if (fase === 'entregando') {
       const { portas, ateAPorta, entra, cuidado, sai } = LINHA_DO_TEMPO_DA_ENTREGA;
       const tEntra = portas + ateAPorta + entra;
       const tTotal = tEntra + cuidado + sai;
-      const t = (estado.socorro.t || 0) + Math.max(0, Number(dt) || 0);
+      const t = (estado.socorro.t || 0) + dtPos;
       const eventos = [];
       let entrouEmitido = Boolean(estado.socorro.entrouEmitido);
       if (!entrouEmitido && t >= tEntra - 1e-6) {
         entrouEmitido = true;
         eventos.push({ tipo: 'pacienteEntrou', bicho: missao.bicho, dodoi: missao.dodoi || null });
+        if (missao?.dodoi && DODOIS[missao.dodoi] && !estado.socorro.cuidado) {
+          eventos.push({
+            tipo: 'consultaPedida',
+            bicho: missao.bicho,
+            dodoi: missao.dodoi,
+            repetida: false,
+          });
+          return {
+            estado: {
+              ...estado,
+              socorro: {
+                ...estado.socorro,
+                fase: 'consulta',
+                t: tEntra,
+                entrouEmitido: true,
+                erros: 0,
+                parado: 0,
+                perguntaRepetida: false,
+                dicaEmitida: false,
+              },
+            },
+            eventos,
+            cumprida: false,
+          };
+        }
       }
       if (t >= tTotal - 1e-6) {
         const cuidadoResolvido = estado.socorro.cuidado || DODOIS[missao.dodoi]?.cuidado || 'curativo';

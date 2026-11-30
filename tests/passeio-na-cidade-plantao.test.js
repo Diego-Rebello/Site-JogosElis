@@ -5,6 +5,7 @@ import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
 import { falaDaMissao, falaDeAcerto } from '../rael/passeio-na-cidade/missoes.js';
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 import { FALAS_VEICULOS, montarPlantao } from '../rael/passeio-na-cidade/veiculos.js';
+import { DODOIS } from '../rael/passeio-na-cidade/missoes/socorro.js';
 
 const VEICULOS_TRABALHO = ['bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia'];
 const NIVEIS = ['curto', 'medio', 'longo'];
@@ -16,9 +17,15 @@ function rodarPlantaoCompleto(veiculo, nivel, semente) {
   let passos = 0;
 
   while (!estado.concluido && passos < 45000) {
-    const entrada = estado.acao
-      ? { acaoToque: estado.acao.animando <= 0 }
-      : { seta: rotaAteAlvo(estado, MAPA)?.proximaSeta || null };
+    let entrada;
+    if (estado.socorro?.fase === 'consulta') {
+      const m = estado.missoes[estado.indiceMissao];
+      entrada = { cuidado: DODOIS[m?.dodoi]?.cuidado || 'curativo' };
+    } else if (estado.acao) {
+      entrada = { acaoToque: estado.acao.animando <= 0 };
+    } else {
+      entrada = { seta: rotaAteAlvo(estado, MAPA)?.proximaSeta || null };
+    }
     estado = avancarPasseio(estado, 1 / 30, entrada, MAPA).estado;
     passos += 1;
   }
@@ -110,6 +117,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
             expect(fim.feitos.abastecidos).toBe([2, 3, 4][idx]);
           } else if (veiculo === 'ambulancia') {
             expect(fim.feitos.pacientes).toBe([2, 3, 4][idx]);
+            expect(fim.feitos.consultas).toBe([2, 3, 4][idx]);
           }
         }
       }
