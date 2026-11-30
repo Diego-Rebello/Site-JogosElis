@@ -56,14 +56,47 @@ export function criarSorteio(sortear = Math.random) {
   return { inteiro, escolher, embaralhar, escolherComPeso };
 }
 
+function ehNoSemSaida(noId, mapa) {
+  return Object.values(saidasDoNo(noId, mapa)).filter(Boolean).length === 1;
+}
+
 /**
  * Calcula o ponto de parada na rua para uma construção/lote (seção 1.2):
- * a frente olha para `+z` se `rotacaoY ≈ 0` ou `-z` se `rotacaoY ≈ π`; o ponto cai
- * no eixo da rua mais próxima naquela direção, dentro de uma aresta com 3 m de folga.
+ * a frente olha para `+z` se `rotacaoY ≈ 0`, `-z` se `rotacaoY ≈ π`, `+x` se `π/2` ou `-x` se `-π/2`;
+ * o ponto cai no eixo da rua mais próxima naquela direção, dentro de uma aresta com folga.
  */
-export function pontoDeParadaDoLote(lote, mapa = MAPA) {
-  if (!lote || !mapa?.ruasZ?.length || !mapa?.arestas?.length) return null;
-  const dirZ = Math.cos(lote.rotacaoY || 0) >= 0 ? 1 : -1;
+export function pontoDeParadaDoLote(lote, mapa = MAPA, { folga = 3, folgaBeco = null } = {}) {
+  if (!lote || !mapa?.arestas?.length) return null;
+  const rot = lote.rotacaoY || 0;
+  const sen = Math.sin(rot);
+  const cos = Math.cos(rot);
+
+  if (Math.abs(sen) > Math.abs(cos)) {
+    if (!mapa.ruasX?.length) return null;
+    const dirX = sen >= 0 ? 1 : -1;
+    const ruas = mapa.ruasX.filter(rx => (dirX > 0 ? rx >= lote.x - 1e-6 : rx <= lote.x + 1e-6));
+    if (!ruas.length) return null;
+    const x = dirX > 0 ? Math.min(...ruas) : Math.max(...ruas);
+    const parada = { x, z: lote.z };
+
+    for (const aresta of mapa.arestas) {
+      const a = obterNo(aresta.de, mapa);
+      const b = obterNo(aresta.para, mapa);
+      if (!a || !b) continue;
+      if (Math.abs(a.x - x) > 1e-6 || Math.abs(b.x - x) > 1e-6) continue;
+      const noMin = a.z <= b.z ? a : b;
+      const noMax = a.z <= b.z ? b : a;
+      const folgaMin = (folgaBeco !== null && ehNoSemSaida(noMin.id, mapa)) ? folgaBeco : folga;
+      const folgaMax = (folgaBeco !== null && ehNoSemSaida(noMax.id, mapa)) ? folgaBeco : folga;
+      if (lote.z >= noMin.z + folgaMin - 1e-6 && lote.z <= noMax.z - folgaMax + 1e-6) {
+        return { parada, aresta: [aresta.de, aresta.para] };
+      }
+    }
+    return null;
+  }
+
+  if (!mapa.ruasZ?.length) return null;
+  const dirZ = cos >= 0 ? 1 : -1;
   const ruas = mapa.ruasZ.filter(rz => (dirZ > 0 ? rz >= lote.z - 1e-6 : rz <= lote.z + 1e-6));
   if (!ruas.length) return null;
   const z = dirZ > 0 ? Math.min(...ruas) : Math.max(...ruas);
@@ -74,9 +107,11 @@ export function pontoDeParadaDoLote(lote, mapa = MAPA) {
     const b = obterNo(aresta.para, mapa);
     if (!a || !b) continue;
     if (Math.abs(a.z - z) > 1e-6 || Math.abs(b.z - z) > 1e-6) continue;
-    const minX = Math.min(a.x, b.x);
-    const maxX = Math.max(a.x, b.x);
-    if (lote.x >= minX + 3 - 1e-6 && lote.x <= maxX - 3 + 1e-6) {
+    const noMin = a.x <= b.x ? a : b;
+    const noMax = a.x <= b.x ? b : a;
+    const folgaMin = (folgaBeco !== null && ehNoSemSaida(noMin.id, mapa)) ? folgaBeco : folga;
+    const folgaMax = (folgaBeco !== null && ehNoSemSaida(noMax.id, mapa)) ? folgaBeco : folga;
+    if (lote.x >= noMin.x + folgaMin - 1e-6 && lote.x <= noMax.x - folgaMax + 1e-6) {
       return { parada, aresta: [aresta.de, aresta.para] };
     }
   }
@@ -171,19 +206,24 @@ export const CANDIDATOS = Object.freeze({
   combustivel: (mapa = MAPA) => pontosDeRua(mapa, { faixaVisivel: true }).map(p => ({ ...p, tipo: 'combustivel' })),
 
   loja: (mapa = MAPA) => (mapa.lojas || []).flatMap(l => {
-    const loc = pontoDeParadaDoLote(l, mapa);
+    const loc = (l.parada && l.aresta)
+      ? { parada: l.parada, aresta: l.aresta }
+      : pontoDeParadaDoLote(l, mapa, { folgaBeco: 2 });
     return loc ? [{ ...l, tipo: 'loja', ...loc }] : [];
   }),
 
   entrega: (mapa = MAPA) => (mapa.alvos || []).filter(a => a.tipo === 'casa'),
 
   passageiro: (mapa = MAPA) => (mapa.pontos || []).flatMap(p => {
-    const loc = pontoDeParadaDoLote(p, mapa);
+    const loc = (p.parada && p.aresta)
+      ? { parada: p.parada, aresta: p.aresta }
+      : pontoDeParadaDoLote(p, mapa);
     return loc ? [{ ...p, tipo: 'passageiro', ...loc }] : [];
   }),
 
   estrelas: (mapa = MAPA, { quantidade = 3 } = {}) => (mapa.estrelas || [])
-    .filter(g => (g.pontos?.length || 0) >= quantidade),
+    .filter(g => (g.pontos?.length || 0) >= quantidade)
+    .map(g => ({ ...g, tipo: 'estrelas' })),
 
   lama: (mapa = MAPA) => (mapa.pocas || []).map(p => ({ ...p, tipo: 'lama' })),
 
@@ -320,11 +360,12 @@ function passaFiltroForaDosCruzamentos(tipo, alvo, mapa) {
     }
     return true;
   }
-  if (['incendio', 'obra', 'loja', 'entrega'].includes(tipo) && Array.isArray(alvo.aresta)) {
+  if (['incendio', 'obra', 'loja', 'entrega', 'passageiro'].includes(tipo) && Array.isArray(alvo.aresta)) {
     for (const noId of alvo.aresta) {
       if (tipo === 'obra' && alvo.noSemSaida === noId) continue;
       const no = obterNo(noId, mapa);
-      if (no && Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < 3 - 1e-6) {
+      const folgaMin = (tipo === 'loja' && ehNoSemSaida(noId, mapa)) ? 2 : 3;
+      if (no && Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < folgaMin - 1e-6) {
         return false;
       }
     }

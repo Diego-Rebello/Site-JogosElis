@@ -1,9 +1,10 @@
 /**
- * cena/pecas-cidade.js — peças 3D compartilhadas da Cidade Viva (paleta nova e
- * bichinhos moradores/passageiros), copiadas de docs/planos/p18-referencia/pecas-novas.js.
+ * cena/pecas-cidade.js — peças 3D compartilhadas da Cidade Viva (paleta nova,
+ * placas OpenMoji, lojas, pontos de ônibus, lava-rápido, poças, estrelas e
+ * bichinhos), copiadas de docs/planos/p18-referencia/pecas-novas.js.
  */
 import * as THREE from 'three';
-import { material } from './materiais.js';
+import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
 import { caixa, caixaRedonda, juntarPorMaterial, malha } from './pecas.js';
 
 export const COR_NOVA = Object.freeze({
@@ -39,6 +40,392 @@ export const COR_NOVA = Object.freeze({
   pato: 0xffd23f,
   bico: 0xff8a1f,
 });
+
+const cacheFiguras = new Map();
+const cacheMatPlaca = new Map();
+/** Promessas das figuras ainda carregando (a captura espera todas antes de marcar pronto). */
+export const figurasCarregando = [];
+
+export function aguardarFiguras() {
+  return Promise.all([...figurasCarregando]);
+}
+
+export function texturaDeFigura(arquivo, {
+  fundo = '#ffffff', borda = '#0f5aa8', redonda = true, escalaIcone = 0.74,
+} = {}) {
+  const chave = `${arquivo}|${fundo}|${borda}|${redonda}|${escalaIcone}`;
+  if (cacheFiguras.has(chave)) return cacheFiguras.get(chave);
+  const tela = document.createElement('canvas');
+  tela.width = 256;
+  tela.height = 256;
+  const c = tela.getContext('2d');
+  if (redonda) {
+    c.fillStyle = borda;
+    c.beginPath();
+    c.arc(128, 128, 124, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = fundo;
+    c.beginPath();
+    c.arc(128, 128, 104, 0, Math.PI * 2);
+    c.fill();
+  }
+  const textura = new THREE.CanvasTexture(tela);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  textura.anisotropy = 4;
+  if (typeof Image !== 'undefined') {
+    const imagem = new Image();
+    figurasCarregando.push(new Promise(resolver => {
+      imagem.onload = () => {
+        const lado = 256 * escalaIcone;
+        c.drawImage(imagem, 128 - lado / 2, 128 - lado / 2, lado, lado);
+        textura.needsUpdate = true;
+        resolver();
+      };
+      imagem.onerror = () => resolver();
+    }));
+    imagem.src = `/figuras/${arquivo}`;
+  }
+  cacheFiguras.set(chave, textura);
+  return textura;
+}
+
+function materialPlacaBasico(arquivo, opcoes) {
+  const tex = texturaDeFigura(arquivo, opcoes);
+  if (!cacheMatPlaca.has(tex.uuid)) {
+    cacheMatPlaca.set(tex.uuid, new THREE.MeshBasicMaterial({ map: tex }));
+  }
+  return cacheMatPlaca.get(tex.uuid);
+}
+
+/** Placa flutuante com figura (sprite: sempre de frente para a câmera). */
+export function placaDeFigura(arquivo, tamanho = 1.5, opcoes) {
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: texturaDeFigura(arquivo, opcoes), depthWrite: false }),
+  );
+  sprite.scale.set(tamanho, tamanho, 1);
+  sprite.renderOrder = 5;
+  return sprite;
+}
+
+let texturaBolinha = null;
+function texturaDeBolinha() {
+  if (texturaBolinha) return texturaBolinha;
+  const tela = document.createElement('canvas');
+  tela.width = 64;
+  tela.height = 64;
+  const c = tela.getContext('2d');
+  c.fillStyle = '#8a96a8';
+  c.beginPath();
+  c.arc(32, 32, 31, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.arc(32, 32, 24, 0, Math.PI * 2);
+  c.fill();
+  texturaBolinha = new THREE.CanvasTexture(tela);
+  texturaBolinha.colorSpace = THREE.SRGBColorSpace;
+  return texturaBolinha;
+}
+
+/** Balão de pensamento (sprite) com a figura do destino sobre o bichinho no ponto. */
+export function balaoDePensamento(arquivo, tamanho = 1.35) {
+  const g = new THREE.Group();
+  const placa = placaDeFigura(arquivo, tamanho, { borda: '#8a96a8' });
+  g.add(placa);
+  for (const [x, y, r] of [[0.28, -0.85, 0.16], [0.45, -1.15, 0.1]]) {
+    const bolinha = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texturaDeBolinha(), depthWrite: false,
+    }));
+    bolinha.scale.set(r * 2, r * 2, 1);
+    bolinha.position.set(x, y, 0);
+    bolinha.renderOrder = 5;
+    g.add(bolinha);
+  }
+  g.userData = { placa };
+  return g;
+}
+
+/** Loja da Cidade Viva: frente em -z. */
+export function criarLoja({
+  largura = 6, profundidade = 4.5, corParede = 0xfff0c9, toldo = ['#e8333a', '#ffffff'],
+  corPorta = 0x8a5a3b, figura = 'pao.svg',
+} = {}) {
+  const g = new THREE.Group();
+  const altura = 3;
+  const parede = caixa(largura, altura, profundidade, corParede);
+  parede.position.set(0, altura / 2, profundidade / 2);
+  g.add(parede);
+
+  const laje = caixa(largura - 0.1, 0.06, profundidade - 0.1, 0xb9c0c9);
+  laje.position.set(0, altura + 0.03, profundidade / 2);
+  laje.castShadow = false;
+  g.add(laje);
+  for (const [l, p, x, z] of [
+    [largura + 0.2, 0.2, 0, 0],
+    [largura + 0.2, 0.2, 0, profundidade],
+    [0.2, profundidade, largura / 2, profundidade / 2],
+    [0.2, profundidade, -largura / 2, profundidade / 2],
+  ]) {
+    const mureta = caixa(l, 0.35, p, 0xffffff);
+    mureta.position.set(x, altura + 0.17, z);
+    g.add(mureta);
+  }
+
+  const moldura = caixa(largura * 0.56, 1.7, 0.08, 0xffffff);
+  moldura.position.set(largura * 0.16, 1.15, -0.02);
+  const vitrine = caixa(largura * 0.52, 1.5, 0.1, COR.vidro, { roughness: 0.15, metalness: 0.1 });
+  vitrine.position.set(largura * 0.16, 1.15, -0.05);
+  const porta = caixa(1.05, 2.0, 0.1, corPorta);
+  porta.position.set(-largura * 0.3, 1.0, -0.05);
+  for (const p of [moldura, vitrine, porta]) p.castShadow = false;
+  g.add(moldura, vitrine, porta);
+
+  const letreiro = caixaRedonda(largura * 0.8, 0.62, 0.12, 0.05, 0xffffff);
+  letreiro.position.set(0, altura - 0.35, -0.08);
+  g.add(letreiro);
+  const iconeMat = materialPlacaBasico(figura, { borda: '#ffffff' });
+  const iconeGeo = new THREE.CircleGeometry(0.27, 32);
+  for (const x of [-largura * 0.22, 0, largura * 0.22]) {
+    const copia = new THREE.Mesh(iconeGeo, iconeMat);
+    copia.position.set(x, altura - 0.35, -0.15);
+    copia.rotation.y = Math.PI;
+    g.add(copia);
+  }
+
+  const toldoGrupo = new THREE.Group();
+  const texListras = texturaDeListras(toldo[0], toldo[1], 10);
+  const pano = malha(
+    new THREE.BoxGeometry(largura * 0.98, 0.08, 1.35),
+    material(0xffffff, { map: texListras, roughness: 0.8 }),
+  );
+  pano.position.set(0, 0, -0.62);
+  pano.rotation.x = -0.3;
+  toldoGrupo.add(pano);
+  const babado = malha(
+    new THREE.CylinderGeometry(0.11, 0.11, largura * 0.98, 12),
+    material(new THREE.Color(toldo[0]).getHex(), { roughness: 0.7 }),
+  );
+  babado.rotation.z = Math.PI / 2;
+  babado.position.set(0, -0.2, -1.28);
+  toldoGrupo.add(babado);
+  toldoGrupo.position.set(0, 2.25, 0);
+  g.add(toldoGrupo);
+
+  const placa = placaDeFigura(figura, 1.7);
+  placa.position.set(0, altura + 1.5, profundidade / 2);
+  g.add(placa);
+
+  g.userData = { placa, toldo: toldoGrupo, porta, figura };
+  return g;
+}
+
+/** Ponto de ônibus: placa redonda azul + banco de madeira. Sem telhado. Frente -z. */
+export function criarPontoDeOnibus() {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const haste = malha(new THREE.CylinderGeometry(0.06, 0.07, 2.6, 10), material(0x8892a2));
+  haste.position.set(-1.05, 1.3, 0.25);
+  const assento = caixaRedonda(1.6, 0.1, 0.5, 0.04, COR_NOVA.banco);
+  assento.position.set(0.15, 0.48, 0.25);
+  const encosto = caixaRedonda(1.6, 0.45, 0.08, 0.04, COR_NOVA.banco);
+  encosto.position.set(0.15, 0.78, 0.5);
+  bruto.add(haste, assento, encosto);
+  for (const x of [-0.5, 0.8]) {
+    const pe = caixa(0.08, 0.46, 0.4, 0x4a5160);
+    pe.position.set(x, 0.23, 0.27);
+    bruto.add(pe);
+  }
+  g.add(juntarPorMaterial(bruto));
+  const matPlaca = materialPlacaBasico('onibus.svg', { borda: '#2f6fe8' });
+  const geoPlaca = new THREE.CircleGeometry(0.42, 32);
+  const placa = new THREE.Mesh(geoPlaca, matPlaca);
+  placa.position.set(-1.05, 2.75, 0.18);
+  placa.rotation.y = Math.PI;
+  const verso = new THREE.Mesh(geoPlaca, matPlaca);
+  verso.rotation.y = 0;
+  verso.position.set(-1.05, 2.75, 0.32);
+  g.add(placa, verso);
+  g.userData = { assento: new THREE.Vector3(0.3, 0.53, 0.25) };
+  return g;
+}
+
+/** Estrela dourada gordinha inclinada 0,86 rad para encarar a câmera do jogo. */
+export function criarEstrela() {
+  const g = new THREE.Group();
+  const forma = new THREE.Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? 0.46 : 0.21;
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) forma.moveTo(x, y);
+    else forma.lineTo(x, y);
+  }
+  forma.closePath();
+  const geometria = new THREE.ExtrudeGeometry(forma, {
+    depth: 0.12, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 3,
+  });
+  geometria.center();
+  const estrela = malha(
+    geometria,
+    material(COR_NOVA.estrela, { roughness: 0.3, metalness: 0.25, emissive: 0xffa800, emissiveIntensity: 0.35 }),
+  );
+  const inclinacao = new THREE.Group();
+  inclinacao.rotation.x = 0.86;
+  inclinacao.add(estrela);
+  g.add(inclinacao);
+  const matBrilho = new THREE.SpriteMaterial({
+    map: texturaDeHalo(),
+    color: 0xfff1a0,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  matBrilho.userData.proprio = true;
+  const brilho = new THREE.Sprite(matBrilho);
+  brilho.scale.set(1.9, 1.9, 1);
+  g.add(brilho);
+  const matSombra = new THREE.MeshBasicMaterial({
+    color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false,
+  });
+  matSombra.userData.proprio = true;
+  const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), matSombra);
+  sombra.rotation.x = -Math.PI / 2;
+  g.add(sombra);
+  g.userData = { estrela, brilho, sombra };
+  return g;
+}
+
+/** Poça de lama plana, escura e brilhante, com borda de respingos e reflexos. */
+export function criarPocaDeLama(raio = 1.8) {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const lama = material(COR_NOVA.lama, { roughness: 0.12, metalness: 0.1 });
+  const borda = material(COR_NOVA.lamaClara, { roughness: 0.6 });
+  const manchas = [[0, 0, 1, 1], [0.5, 0.3, 0.62, 0.9], [-0.55, -0.25, 0.6, 0.85], [0.15, -0.6, 0.5, 1.2], [-0.25, 0.6, 0.48, 1.3]];
+  for (const [x, z, r, s] of manchas) {
+    const fora = malha(new THREE.CylinderGeometry(raio * r * 0.7, raio * r * 0.7, 0.02, 28), borda, { sombra: false });
+    fora.scale.set(1, 1, s);
+    fora.position.set(x * raio * 0.6, 0.012, z * raio * 0.6);
+    const dentro = malha(new THREE.CylinderGeometry(raio * r * 0.6, raio * r * 0.6, 0.02, 28), lama, { sombra: false });
+    dentro.scale.set(1, 1, s);
+    dentro.position.set(x * raio * 0.6, 0.03, z * raio * 0.6);
+    bruto.add(fora, dentro);
+  }
+  for (const [x, z, a] of [[-0.9, 1.15, 0.5], [1.25, -0.4, 0.42], [-1.35, -0.8, 0.3]]) {
+    const respingo = malha(new THREE.CylinderGeometry(a * 0.35, a * 0.35, 0.02, 14), borda, { sombra: false });
+    respingo.scale.set(1, 1, 0.7);
+    respingo.position.set(x * raio * 0.8, 0.012, z * raio * 0.8);
+    bruto.add(respingo);
+  }
+  const matReflexo = material(0xffffff, {
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.35,
+  });
+  for (const [x, z, l] of [[-0.3, -0.25, 0.7], [0.35, 0.3, 0.45]]) {
+    const reflexo = malha(new THREE.CircleGeometry(0.12, 12), matReflexo, { sombra: false, recebe: false });
+    reflexo.rotation.x = -Math.PI / 2;
+    reflexo.scale.set(l * 4, 1, 1);
+    reflexo.position.set(x * raio * 0.6, 0.045, z * raio * 0.6);
+    g.add(reflexo);
+  }
+  g.add(juntarPorMaterial(bruto));
+  return g;
+}
+
+/**
+ * Lava-rápido: pórtico azul por cima da rua, duas escovas listradas, placa do carro e
+ * bolhas em InstancedMesh (metade das bolhas na qualidade econômica).
+ */
+export function criarLavaRapido({ larguraRua = 4.4, economica = false } = {}) {
+  const g = new THREE.Group();
+  const estatico = new THREE.Group();
+  const bruto = new THREE.Group();
+  const azul = material(COR_NOVA.metalPortico, { roughness: 0.35, metalness: 0.2 });
+  const meio = larguraRua / 2 + 0.75;
+  const alturaViga = 3.6;
+  for (const x of [-meio, meio]) {
+    for (const z of [-0.55, 0.55]) {
+      const coluna = caixaRedonda(0.3, alturaViga, 0.3, 0.06, azul);
+      coluna.position.set(x, alturaViga / 2, z);
+      bruto.add(coluna);
+    }
+    const base = caixaRedonda(0.6, 0.18, 1.5, 0.05, 0xd0d6dc);
+    base.position.set(x, 0.09, 0);
+    bruto.add(base);
+  }
+  for (const z of [-0.55, 0.55]) {
+    const viga = caixaRedonda(meio * 2 + 0.3, 0.3, 0.3, 0.06, azul);
+    viga.position.set(0, alturaViga, z);
+    bruto.add(viga);
+  }
+  const texAviso = texturaDeListras('#ffd23f', '#2b2f36', 16);
+  const matAviso = material(0xffffff, { map: texAviso, roughness: 0.7 });
+  for (const z of [-0.71, 0.71]) {
+    const faixa = malha(new THREE.PlaneGeometry(meio * 2, 0.22), matAviso, { sombra: false });
+    faixa.position.set(0, alturaViga, z);
+    if (z < 0) faixa.rotation.y = Math.PI;
+    bruto.add(faixa);
+  }
+
+  const escovas = [];
+  const texturaEscova = texturaDeListras('#2fa8ff', '#ffd23f', 8);
+  texturaEscova.wrapS = THREE.RepeatWrapping;
+  const matEscova = material(0xffffff, { map: texturaEscova, roughness: 0.95 });
+  const geoEscova = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 20);
+  for (const x of [-(larguraRua / 2 - 0.15), larguraRua / 2 - 0.15]) {
+    const px = x + Math.sign(x) * 0.55;
+    const escova = malha(geoEscova, matEscova, { sombra: !economica });
+    escova.position.set(px, 1.4, 0);
+    const eixo = malha(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), material(0xd0d6dc), { sombra: false });
+    eixo.position.set(px, 1.9, 0);
+    bruto.add(eixo);
+    g.add(escova);
+    escovas.push(escova);
+  }
+
+  estatico.add(juntarPorMaterial(bruto));
+  const placa = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 32),
+    materialPlacaBasico('carro.svg', { borda: '#2fa8ff' }),
+  );
+  placa.position.set(0, alturaViga + 0.55, -0.74);
+  placa.rotation.y = Math.PI;
+  estatico.add(placa);
+  g.add(estatico);
+
+  const quantidade = economica ? 13 : 26;
+  const bolhas = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.16, 14, 10),
+    material(COR_NOVA.bolha, {
+      roughness: 0.05,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.6,
+      emissive: 0x9fd4f5,
+      emissiveIntensity: 0.25,
+    }),
+    quantidade,
+  );
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < quantidade; i += 1) {
+    const a = i * 2.39996;
+    const r = 1.1 + (i % 5) * 0.5;
+    const s = 0.6 + ((i * 37) % 10) / 10;
+    m.makeScale(s, s, s);
+    m.setPosition(Math.cos(a) * r * 0.9, 0.6 + ((i * 53) % 30) / 10, Math.sin(a) * 0.9);
+    bolhas.setMatrixAt(i, m);
+  }
+  bolhas.instanceMatrix.needsUpdate = true;
+  g.add(bolhas);
+  g.userData = { estatico, escovas, bolhas, placa, quantidadeBolhas: quantidade };
+  return g;
+}
 
 function olhinhos(grupo, { x = 0.1, y, z, r = 0.05 }) {
   const escuro = material(COR_NOVA.olhoEscuro, { roughness: 0.2 });
@@ -225,9 +612,13 @@ export function criarItem(tipo) {
     const caixaPizza = caixaRedonda(0.66, 0.1, 0.66, 0.02, 0xf3e3c3);
     caixaPizza.position.y = 0.05;
     bruto.add(caixaPizza);
-    const cobertura = malha(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 20), material(0xe8333a));
-    cobertura.position.y = 0.105;
-    bruto.add(cobertura);
+    const selo = new THREE.Mesh(
+      new THREE.CircleGeometry(0.25, 28),
+      materialPlacaBasico('pizza.svg', { borda: '#e8333a' }),
+    );
+    selo.rotation.set(-Math.PI / 2, 0, Math.PI);
+    selo.position.y = 0.105;
+    g.add(selo);
   } else if (tipo === 'frutas') {
     const madeira = material(0xc8945a, { roughness: 0.85 });
     const fundo = caixa(0.6, 0.06, 0.44, madeira);

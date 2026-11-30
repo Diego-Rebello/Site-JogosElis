@@ -28,6 +28,12 @@ import {
   juntarPorMaterial,
   malha,
 } from './pecas.js';
+import {
+  criarLavaRapido,
+  criarLoja,
+  criarPocaDeLama,
+  criarPontoDeOnibus,
+} from './pecas-cidade.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
 function juntarSetor(nome, grupoBruto) {
@@ -87,7 +93,38 @@ function extrairDinamicosDaCasa(casaGrupo, raizDinamicos, casasMapa) {
   });
 }
 
-function montarSetorQuadra(quadra, raizDinamicos, casasMapa, lotesObra, prediosObra) {
+function extrairDinamicosDaLoja(lojaGrupo, item, raizDinamicos, lojasMapa) {
+  const { placa } = lojaGrupo.userData;
+  lojaGrupo.updateMatrixWorld(true);
+
+  if (placa) {
+    const pos = new THREE.Vector3();
+    placa.getWorldPosition(pos);
+    lojaGrupo.remove(placa);
+    placa.position.copy(pos);
+    raizDinamicos.add(placa);
+  }
+
+  lojasMapa.set(item.id, {
+    id: item.id,
+    loja: item.loja,
+    placa,
+    posicao: lojaGrupo.position.clone(),
+    dados: item,
+  });
+}
+
+function montarSetorQuadra(
+  quadra,
+  raizDinamicos,
+  casasMapa,
+  lotesObra,
+  prediosObra,
+  lojasDaCidade,
+  lojasMapa,
+  pontosDaCidade,
+  pontosMapa,
+) {
   const bruto = new THREE.Group();
   adicionarCalcadaEQuintal(bruto, quadra);
 
@@ -109,6 +146,34 @@ function montarSetorQuadra(quadra, raizDinamicos, casasMapa, lotesObra, prediosO
     if (item.numero) {
       extrairDinamicosDaCasa(peca, raizDinamicos, casasMapa);
     }
+  }
+
+  for (const item of lojasDaCidade) {
+    if (item.quadra !== quadra.chave) continue;
+    const loja = criarLoja(item);
+    loja.position.set(item.x, 0.18, item.z);
+    loja.rotation.y = item.rotacaoY - Math.PI;
+    extrairDinamicosDaLoja(loja, item, raizDinamicos, lojasMapa);
+    bruto.add(loja);
+  }
+
+  for (const item of pontosDaCidade) {
+    const naQuadra = item.quadra
+      ? item.quadra === quadra.chave
+      : (item.x >= quadra.calcada.x0 - 0.5 && item.x <= quadra.calcada.x1 + 0.5
+        && item.z >= quadra.calcada.z0 - 0.5 && item.z <= quadra.calcada.z1 + 0.5);
+    if (!naQuadra) continue;
+    const ponto = criarPontoDeOnibus();
+    ponto.position.set(item.x, 0.18, item.z);
+    ponto.rotation.y = item.rotacaoY - Math.PI;
+    ponto.updateMatrixWorld(true);
+    const assentoMundo = ponto.userData.assento.clone().applyMatrix4(ponto.matrixWorld);
+    bruto.add(ponto);
+    pontosMapa.set(item.id, {
+      id: item.id,
+      assentoMundo,
+      dados: item,
+    });
   }
 
   for (const item of quadra.arvores) {
@@ -324,7 +389,7 @@ function montarSetorParque(mapa, raizDinamicos) {
 }
 
 /** Monta toda a cidade 3D a partir do mapa e devolve `{ raiz, setores, dinamicos }`. */
-export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
+export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false } = {}) {
   const limites = limitesDoMapa(mapa);
   const raiz = new THREE.Group();
   raiz.name = `cidade-${mapa.nome}`;
@@ -334,13 +399,60 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
   raiz.add(grupoSetores, grupoDinamicos);
 
   const casas = new Map();
+  const lojas = new Map();
+  const pontos = new Map();
   const lotesObra = mapa.lotesDeObra || [];
   const prediosObra = new Map();
-  const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(q, grupoDinamicos, casas, lotesObra, prediosObra));
+  const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(
+    q,
+    grupoDinamicos,
+    casas,
+    lotesObra,
+    prediosObra,
+    mapa.lojas || [],
+    lojas,
+    mapa.pontos || [],
+    pontos,
+  ));
   const setorRuas = montarSetoresRuas(mapa, limites);
   const setorRio = montarSetorRio(mapa, limites);
   const setorInterdicoes = montarSetorInterdicoes(mapa);
   const { setorParque, garagem } = montarSetorParque(mapa, grupoDinamicos);
+
+  let setorPocas = null;
+  if (mapa.pocas?.length) {
+    const brutoPocas = new THREE.Group();
+    for (const poca of mapa.pocas) {
+      const peca = criarPocaDeLama(poca.raio);
+      peca.position.set(poca.x, 0.06, poca.z);
+      brutoPocas.add(peca);
+    }
+    setorPocas = juntarSetor('pocas', brutoPocas);
+  }
+
+  let setorLavaRapido = null;
+  let lavaRapido = null;
+  if (mapa.lavaRapido) {
+    const pecaLava = criarLavaRapido({ larguraRua: mapa.meiaRua * 2, economica });
+    const posLava = { x: mapa.lavaRapido.x, y: 0.06, z: mapa.lavaRapido.z };
+    const { estatico, escovas, bolhas, quantidadeBolhas } = pecaLava.userData;
+    estatico.position.set(posLava.x, posLava.y, posLava.z);
+    estatico.rotation.y = mapa.lavaRapido.rotacaoY || 0;
+    setorLavaRapido = juntarSetor('lava-rapido', estatico);
+
+    const dinamicoLava = new THREE.Group();
+    dinamicoLava.position.set(posLava.x, posLava.y, posLava.z);
+    dinamicoLava.rotation.y = mapa.lavaRapido.rotacaoY || 0;
+    for (const escova of escovas) dinamicoLava.add(escova);
+    dinamicoLava.add(bolhas);
+    grupoDinamicos.add(dinamicoLava);
+    lavaRapido = {
+      grupo: dinamicoLava,
+      escovas,
+      bolhas,
+      quantidadeBolhas,
+    };
+  }
 
   const ponte = criarPonte({ vao: mapa.ponte.vao, meiaRua: mapa.meiaRua });
   ponte.position.set(mapa.ponte.x, mapa.ponte.y, mapa.ponte.z);
@@ -351,7 +463,16 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
   torresPonte.position.copy(ponte.position);
   setorPonte.add(torresPonte);
 
-  grupoSetores.add(...setorQuadras, ...setorRuas, setorInterdicoes, setorRio, setorPonte, setorParque);
+  grupoSetores.add(
+    ...setorQuadras,
+    ...setorRuas,
+    setorInterdicoes,
+    setorRio,
+    setorPonte,
+    setorParque,
+    ...(setorPocas ? [setorPocas] : []),
+    ...(setorLavaRapido ? [setorLavaRapido] : []),
+  );
 
   const carro = criarVeiculo(veiculo);
   carro.scale.setScalar(1.2);
@@ -427,6 +548,8 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
       interdicoes: setorInterdicoes,
       ponte: setorPonte,
       parque: setorParque,
+      pocas: setorPocas,
+      lavaRapido: setorLavaRapido,
     },
     dinamicos: {
       carro,
@@ -442,6 +565,9 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro' } = {}) {
       dino,
       ondas,
       casas,
+      lojas,
+      pontos,
+      lavaRapido,
       prediosObra,
       garagem,
     },

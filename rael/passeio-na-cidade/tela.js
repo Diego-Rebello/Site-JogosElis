@@ -20,6 +20,7 @@ import { carregarFonte } from './cena/materiais.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
 import { aplicarEstadoVisual, definirQualidadeDaCidade, montarCidade } from './cena/cidade.js';
 import { criarAvaliadorDeQualidade, criarMedidorDeQuadros } from './cena/desempenho.js';
+import { aguardarFiguras } from './cena/pecas-cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
 import {
@@ -1148,7 +1149,11 @@ async function garantirRenderizador() {
     if (!renderizador) return null;
   }
   if (!cidade) {
-    cidade = montarCidade(mapaAtual, { veiculo: estadoJogo.veiculo || veiculoAtual });
+    cidade = montarCidade(mapaAtual, {
+      veiculo: estadoJogo.veiculo || veiculoAtual,
+      economica: qualidadeAtual === 'economica',
+    });
+    await aguardarFiguras();
     aplicarEstadoVisual(cidade, {
       sinal: sinalDev,
       ponte: ponteDev,
@@ -1247,6 +1252,7 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
   atualizarPainelDaMissao();
 
   if (parado) {
+    await aguardarFiguras();
     sincronizador?.atualizar(estadoJogo, 0, {
       larguraTela: larguraPalco,
       alturaTela: alturaPalco,

@@ -1212,10 +1212,12 @@ sua etapa fica pronta.
 **Captura:** vista geral (`?vista=geral`) comparada a `capturas/cidade.png`; largada.
 
 **Aceite:**
-- [ ] As 4 lojas, os 2 pontos, o pórtico e as poças no lugar da referência.
-- [ ] Placa de loja ≥ 52 px na vista do jogo.
-- [ ] `?medir` ≤ 150 chamadas na vista do jogo (a geral pode passar, como no P17).
-- [ ] Portão de captura com o ok do Diego.
+- [x] As 4 lojas, os 2 pontos, o pórtico e as poças no lugar da referência. (`mapa.js`, `cena/cidade.js`, `tests/passeio-na-cidade-lugares.test.js`, `/tmp/p18-capturas/etapa-c1-geral.png`)
+- [x] Placa de loja ≥ 52 px na vista do jogo. (Medido em 1366×768 em `/tmp/p18-capturas/etapa-c1-pizzaria.png`: 76×76 px)
+- [x] `?medir` ≤ 150 chamadas na vista do jogo (a geral pode passar, como no P17). (Largada: 149 chamadas / 109.406 tri; Pizzaria: 123 chamadas / 111.097 tri; Geral: 202 chamadas / 148.305 tri)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão C1 (2026-11-30, Antigravity).** Exportados `LOJAS`, `PONTOS`, `LAVA_RAPIDO`, `POCAS`, `ESTRELAS` e `REMOVER` em `mapa.js` com os números exatos de `lugares.js`; as construções de `substitui` e obstáculos de `REMOVER` são filtrados em `criarMapa` (mantendo `LOTES_DA_CIDADE` intacto como base, igual à `cena.js` da referência). Em `sorteio.js`, `pontoDeParadaDoLote` foi estendido para suportar frentes em X (`ponto-b` em `x = 22`) e `folgaBeco: 2` para `loja-frutas` (`x = -35.6` no beco `x-38z0`). Copiadas `texturaDeFigura`, `placaDeFigura`, `balaoDePensamento`, `criarLoja`, `criarPontoDeOnibus`, `criarEstrela`, `criarPocaDeLama` e `criarLavaRapido` para `cena/pecas-cidade.js`, com selo OpenMoji na pizza de `criarItem` e `aguardarFiguras()` antes do `dataset.pronto = '1'` em `tela.js`. Lojas (com toldo), pontos, poças e estrutura do pórtico entram na junção por setor em `cena/cidade.js`, deixando apenas placas flutuantes, escovas e bolhas fora. Tudo passa (`npm test` 51 arquivos / 722 testes com Teste de Ouro intacto, `typecheck`, `build`). Falta aprovação visual do Diego para `/tmp/p18-capturas/etapa-c1-*.png`.
 
 > **Prompt:** “Execute a Etapa C1. Os números vêm de `docs/planos/p18-referencia/lugares.js` e
 > não mudam. Ainda sem missões novas.”

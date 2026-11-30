@@ -342,6 +342,119 @@ export const ESCONDERIJOS_DO_BANDIDO = Object.freeze([
   'x38z-22', 'x-38z-22', 'x38z0', 'x-38z0', 'x-22z10', 'x22z10',
 ]);
 
+/** As quatro lojas da Cidade Viva (números exatos de `docs/planos/p18-referencia/lugares.js`). */
+export const LOJAS = Object.freeze([
+  Object.freeze({
+    id: 'loja-bolo',
+    loja: 'bolo',
+    quadra: '1,1',
+    x: -14.8,
+    z: -17.9,
+    rotacaoY: Math.PI,
+    largura: 6,
+    profundidade: 4.5,
+    corParede: 0xffe3ef,
+    toldo: Object.freeze(['#ff6fa8', '#ffffff']),
+    corPorta: 0xd94f8a,
+    figura: 'bolo.svg',
+    substitui: Object.freeze({ tipo: 'predio', x: -14.8, z: -17.9 }),
+  }),
+  Object.freeze({
+    id: 'loja-pizzaria',
+    loja: 'pizzaria',
+    quadra: '2,1',
+    x: 7.2,
+    z: -17.9,
+    rotacaoY: Math.PI,
+    largura: 6,
+    profundidade: 4.5,
+    corParede: 0xfff0c9,
+    toldo: Object.freeze(['#e8333a', '#ffffff']),
+    corPorta: 0xc8302f,
+    figura: 'pizza.svg',
+    substitui: Object.freeze({ tipo: 'predio', x: 7.2, z: -17.9 }),
+  }),
+  Object.freeze({
+    id: 'loja-padaria',
+    loja: 'padaria',
+    quadra: '3,2',
+    x: 28.6,
+    z: 4.1,
+    rotacaoY: Math.PI,
+    largura: 5.2,
+    profundidade: 4.5,
+    corParede: 0xf7e0b5,
+    toldo: Object.freeze(['#b8691f', '#fff3d6']),
+    corPorta: 0x8a5a3b,
+    figura: 'pao.svg',
+    substitui: Object.freeze({ tipo: 'casa', x: 28.6, z: 4.1 }),
+  }),
+  Object.freeze({
+    id: 'loja-frutas',
+    loja: 'frutas',
+    quadra: '0,2',
+    x: -35.6,
+    z: 4.1,
+    rotacaoY: Math.PI,
+    largura: 5,
+    profundidade: 4.5,
+    corParede: 0xe5f5d0,
+    toldo: Object.freeze(['#2fbf5a', '#ffffff']),
+    corPorta: 0x2f8f4a,
+    figura: 'maca.svg',
+    substitui: Object.freeze({ tipo: 'casa', x: -35.8, z: 4.1 }),
+  }),
+]);
+
+/** Pontos de ônibus: placa + banco, sem telhado (seção 2.7 / lugares.js). */
+export const PONTOS = Object.freeze([
+  Object.freeze({ id: 'ponto-a', quadra: '1,1', x: -5, z: -19.1, rotacaoY: Math.PI }),
+  Object.freeze({ id: 'ponto-b', quadra: '2,1', x: 19.1, z: -13.3, rotacaoY: Math.PI / 2 }),
+]);
+
+/** Lava-rápido: pórtico sobre a rua x = -22, em z = -11. */
+export const LAVA_RAPIDO = Object.freeze({ id: 'lava-rapido', x: -22, z: -11, rotacaoY: 0 });
+
+/** Poças de lama no eixo da rua (raio 1,8). */
+export const POCAS = Object.freeze([
+  Object.freeze({ id: 'poca-leste', x: 22, z: -5, raio: 1.8 }),
+  Object.freeze({ id: 'poca-oeste', x: -29, z: 0, raio: 1.8 }),
+]);
+
+const fileiraEstrelas = (fixo, eixo, inicio, passo, quantidade) => Object.freeze(Array.from(
+  { length: quantidade },
+  (_, i) => Object.freeze(
+    eixo === 'z'
+      ? { x: fixo, z: Math.round((inicio + i * passo) * 100) / 100 }
+      : { x: Math.round((inicio + i * passo) * 100) / 100, z: fixo },
+  ),
+));
+
+/** Grupos de estrelas nas ruas sem saída (lugares.js). */
+export const ESTRELAS = Object.freeze([
+  Object.freeze({ id: 'estrelas-leste', pontos: fileiraEstrelas(-22, 'x', 25.4, 2.9, 5) }),
+  Object.freeze({ id: 'estrelas-oeste', pontos: fileiraEstrelas(-22, 'x', -25.4, -2.9, 5) }),
+  Object.freeze({ id: 'estrelas-rio-leste', pontos: fileiraEstrelas(22, 'z', 3.2, 2.4, 3) }),
+  Object.freeze({ id: 'estrelas-rio-oeste', pontos: fileiraEstrelas(-22, 'z', 3.2, 2.4, 3) }),
+]);
+
+/** Árvores e postes que saem porque ficariam perto de um alvo novo (lugares.js). */
+export const REMOVER = Object.freeze({
+  arvores: Object.freeze([
+    Object.freeze({ x: -24.9, z: -9.8 }),
+    Object.freeze({ x: -19.1, z: -9.8 }),
+    Object.freeze({ x: 2.9, z: -16.8 }),
+    Object.freeze({ x: -33.4, z: 5.3 }),
+    Object.freeze({ x: -40, z: -19.1 }),
+    Object.freeze({ x: -33, z: -19.1 }),
+    Object.freeze({ x: 35.2, z: -19.1 }),
+  ]),
+  postes: Object.freeze([
+    Object.freeze({ x: 6.2, z: -19.1 }),
+    Object.freeze({ x: -15.8, z: -19.1 }),
+  ]),
+});
+
 export const DEFINICAO_DA_CIDADE = Object.freeze({
   ...BASE_COMUM,
   nome: 'cidade',
@@ -367,6 +480,12 @@ export const DEFINICAO_DA_CIDADE = Object.freeze({
     flores: FLORES_PARQUE,
   },
   lotes: LOTES_DA_CIDADE,
+  lojas: LOJAS,
+  pontos: PONTOS,
+  lavaRapido: LAVA_RAPIDO,
+  pocas: POCAS,
+  estrelas: ESTRELAS,
+  remover: REMOVER,
 });
 
 export const DEFINICAO_GRANDE = Object.freeze({
@@ -806,6 +925,10 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     definicao.portao,
   ];
 
+  const lojasDefinicao = definicao.lojas || [];
+  const removerDefinicao = definicao.remover || null;
+  const pertoDe = (a, b, d = 0.3) => Math.hypot(a.x - b.x, a.z - b.z) < d;
+
   // Inclui também as casas numeradas dos lotes explícitos para o filtro de proximidade.
   for (const conteudo of Object.values(definicao.lotes || {})) {
     for (const c of conteudo.construcoes || []) {
@@ -814,12 +937,23 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   }
 
   const quadras = quadrasBase.map(q => {
-    const conteudo = definicao.lotes?.[q.chave] || preencherLotePadrao(q, baseAlvos, 7);
+    const bruto = definicao.lotes?.[q.chave] || preencherLotePadrao(q, baseAlvos, 7);
+    const construcoesQuadra = lojasDefinicao.length
+      ? bruto.construcoes.filter(
+        c => !lojasDefinicao.some(l => l.substitui?.tipo === c.tipo && pertoDe(c, l.substitui)),
+      )
+      : bruto.construcoes;
+    const arvoresQuadra = removerDefinicao?.arvores?.length
+      ? bruto.arvores.filter(a => !removerDefinicao.arvores.some(r => pertoDe(a, r)))
+      : bruto.arvores;
+    const postesQuadra = removerDefinicao?.postes?.length
+      ? bruto.postes.filter(p => !removerDefinicao.postes.some(r => pertoDe(p, r)))
+      : bruto.postes;
     return Object.freeze({
       ...q,
-      construcoes: Object.freeze(conteudo.construcoes.map(c => Object.freeze({ ...c }))),
-      arvores: Object.freeze(conteudo.arvores.map(a => Object.freeze({ ...a }))),
-      postes: Object.freeze(conteudo.postes.map(p => Object.freeze({ ...p }))),
+      construcoes: Object.freeze(construcoesQuadra.map(c => Object.freeze({ ...c }))),
+      arvores: Object.freeze(arvoresQuadra.map(a => Object.freeze({ ...a }))),
+      postes: Object.freeze(postesQuadra.map(p => Object.freeze({ ...p }))),
     });
   });
 
@@ -830,6 +964,81 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   const alvos = construirAlvos(definicao, construcoes, { nos, arestas });
   const interdicoes = construirInterdicoes(definicao, nos, arestas);
   const limites = limitesDoMapa(definicao);
+
+  const paradaDoLoteNoMapa = item => {
+    const sen = Math.sin(item.rotacaoY || 0);
+    const cos = Math.cos(item.rotacaoY || 0);
+    if (Math.abs(sen) > Math.abs(cos)) {
+      const dirX = sen >= 0 ? 1 : -1;
+      const candidatas = definicao.ruasX.filter(rx => (dirX > 0 ? rx >= item.x - 1e-6 : rx <= item.x + 1e-6));
+      const x = candidatas.length
+        ? (dirX > 0 ? Math.min(...candidatas) : Math.max(...candidatas))
+        : definicao.ruasX.reduce((m, rx) => (Math.abs(rx - item.x) < Math.abs(m - item.x) ? rx : m));
+      const parada = { x, z: item.z };
+      return { parada, aresta: arestaQueContem(parada, { nos, arestas }) };
+    }
+    const dirZ = cos >= 0 ? 1 : -1;
+    const candidatas = definicao.ruasZ.filter(rz => (dirZ > 0 ? rz >= item.z - 1e-6 : rz <= item.z + 1e-6));
+    const z = candidatas.length
+      ? (dirZ > 0 ? Math.min(...candidatas) : Math.max(...candidatas))
+      : definicao.ruasZ.reduce((m, rz) => (Math.abs(rz - item.z) < Math.abs(m - item.z) ? rz : m));
+    const parada = { x: item.x, z };
+    return { parada, aresta: arestaQueContem(parada, { nos, arestas }) };
+  };
+
+  const lojas = lojasDefinicao.map(l => {
+    const loc = paradaDoLoteNoMapa(l);
+    return Object.freeze({
+      ...l,
+      tipo: 'loja',
+      parada: Object.freeze(loc.parada),
+      aresta: loc.aresta ? Object.freeze([...loc.aresta]) : null,
+    });
+  });
+
+  const pontos = (definicao.pontos || []).map(p => {
+    const loc = paradaDoLoteNoMapa(p);
+    return Object.freeze({
+      ...p,
+      tipo: 'ponto',
+      parada: Object.freeze(loc.parada),
+      aresta: loc.aresta ? Object.freeze([...loc.aresta]) : null,
+    });
+  });
+
+  const lavaDef = definicao.lavaRapido || null;
+  const lavaAresta = lavaDef ? arestaQueContem({ x: lavaDef.x, z: lavaDef.z }, { nos, arestas }) : null;
+  const lavaRapido = lavaDef
+    ? Object.freeze({
+      ...lavaDef,
+      tipo: 'lavaRapido',
+      parada: Object.freeze({ x: lavaDef.x, z: lavaDef.z }),
+      aresta: lavaAresta ? Object.freeze([...lavaAresta]) : null,
+    })
+    : null;
+
+  const pocas = (definicao.pocas || []).map(p => {
+    const parada = { x: p.x, z: p.z };
+    const aresta = arestaQueContem(parada, { nos, arestas });
+    return Object.freeze({
+      ...p,
+      tipo: 'poca',
+      parada: Object.freeze(parada),
+      aresta: aresta ? Object.freeze([...aresta]) : null,
+    });
+  });
+
+  const estrelas = (definicao.estrelas || []).map(g => {
+    const inicio = g.pontos[0];
+    const aresta = inicio ? arestaQueContem(inicio, { nos, arestas }) : null;
+    return Object.freeze({
+      ...g,
+      tipo: 'estrelas',
+      pontos: Object.freeze(g.pontos.map(pt => Object.freeze({ ...pt }))),
+      parada: inicio ? Object.freeze({ x: inicio.x, z: inicio.z }) : null,
+      aresta: aresta ? Object.freeze([...aresta]) : null,
+    });
+  });
 
   return Object.freeze({
     nome: definicao.nome || 'cidade',
@@ -866,6 +1075,11 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     arestas: Object.freeze(arestas.map(a => Object.freeze({ ...a }))),
     alvos: Object.freeze(alvos.map(a => Object.freeze({ ...a }))),
     interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
+    lojas: Object.freeze(lojas),
+    pontos: Object.freeze(pontos),
+    lavaRapido,
+    pocas: Object.freeze(pocas),
+    estrelas: Object.freeze(estrelas),
     lotesDeObra: LOTES_DE_OBRA,
     esconderijosDoBandido: ESCONDERIJOS_DO_BANDIDO,
     limites,
