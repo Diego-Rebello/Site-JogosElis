@@ -40,6 +40,7 @@ import {
 import { obterBrincadeira } from './parque/registro.js';
 import { falaEscondeCerto, falaEscondeErrado } from './parque/esconde.js';
 import { falaFrutaCerta, falaFrutaErrada } from './parque/lanche.js';
+import { falaMusicaCerta, falaMusicaErrada } from './parque/musica.js';
 import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho.js';
 import { geradorComSemente } from './sorteio.js';
 import {
@@ -291,7 +292,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   });
   if (brincadeiraDev && obterBrincadeira(brincadeiraDev)) {
     estado = pularParaMissao(estado, 'pulos', mapaAtual, { lugarForcado: brincadeiraDev });
-    if (parado && (brincadeiraDev === 'esconde' || brincadeiraDev === 'ninho')) {
+    if (parado && (brincadeiraDev === 'esconde' || brincadeiraDev === 'ninho' || brincadeiraDev === 'musica')) {
       estado = {
         ...estado,
         brincadeira: obterBrincadeira(brincadeiraDev).criar(estado.nivel, sortear, { ativo: true, parado: true }),
@@ -964,11 +965,13 @@ function atualizarBotoesDeBlocos(emChegada) {
   }
   // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
   $('palco').classList.toggle('palco--pulos', tocaveis && ativo);
+  const ocupada = Boolean(defBrincadeira?.ocupada?.(brincadeira));
   for (const botao of grupo.querySelectorAll('[data-bloco]')) {
     const numero = Number(botao.dataset.bloco);
     const visivel = usarBlocos && idsVisiveis.has(`bloco-${numero}`);
     if (botao.hidden === visivel) botao.hidden = !visivel;
-    const ajuda = usarBlocos && ativo && Boolean(estadoJogo.ajudaVisivel)
+    botao.disabled = usarBlocos && ocupada;
+    const ajuda = usarBlocos && ativo && !ocupada && Boolean(estadoJogo.ajudaVisivel)
       && !brincadeira.pulo && numero === brincadeira.proximo;
     botao.classList.toggle('botao--bloco-ajuda', ajuda);
   }
@@ -1389,6 +1392,21 @@ const REACOES = Object.freeze({
         tocar('erro');
         ctx.falas.push(falaNinhoErrado(evento.outraCor, evento.cor));
       }
+    } else if (evento.nome === 'musica') {
+      if (evento.certo) {
+        tocar('acerto');
+        ctx.falas.push(falaMusicaCerta());
+      } else {
+        tocar('erro');
+        ctx.falas.push(falaMusicaErrada());
+      }
+    }
+  },
+  musicaNota: evento => {
+    const n = Number(evento.bloco);
+    if (n >= 1 && n <= 5) {
+      tocar(`nota${n}`);
+      sincronizador?.dispararOndaDeSom(n);
     }
   },
   lancheMastigando: () => {
@@ -1398,7 +1416,9 @@ const REACOES = Object.freeze({
     tocar('mola');
   },
   brincadeiraConcluida: evento => {
-    if (evento.nome === 'lanche' || evento.nome === 'ninho') tocar('acerto');
+    if (evento.nome === 'lanche' || evento.nome === 'ninho' || evento.nome === 'musica') {
+      tocar('acerto');
+    }
   },
   passeioConcluido: (evento, ctx) => {
     ctx.atualizouPainel = true;

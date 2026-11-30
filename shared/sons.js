@@ -99,6 +99,27 @@ const MI5 = 659.25;
 const SOL5 = 783.99;
 const DO6 = 1046.5;
 
+/** Frequências em Hz (dó, ré, mi, sol, lá) das notas musicais do Parque do Dino (D6). */
+export const FREQUENCIAS_NOTAS = Object.freeze([523.25, 587.33, 659.25, 783.99, 880.00]);
+export const ENVELOPE_NOTA_S = 0.01;
+
+function tocarNotaMusical(ctx, frequencia, duracao = 0.45, volume = 0.18) {
+  const t0 = ctx.currentTime;
+  const oscilador = ctx.createOscillator();
+  const ganho = ctx.createGain();
+  oscilador.type = 'sine';
+  oscilador.frequency.setValueAtTime(frequencia, t0);
+  // Envelope de 10 ms na entrada e 10 ms na saída para não estalar.
+  ganho.gain.setValueAtTime(0.0001, t0);
+  ganho.gain.linearRampToValueAtTime(volume, t0 + ENVELOPE_NOTA_S);
+  ganho.gain.setValueAtTime(volume, t0 + Math.max(ENVELOPE_NOTA_S * 2, duracao - ENVELOPE_NOTA_S));
+  ganho.gain.linearRampToValueAtTime(0.0001, t0 + Math.max(ENVELOPE_NOTA_S * 2 + 0.01, duracao));
+  oscilador.connect(ganho);
+  ganho.connect(ctx.destination);
+  oscilador.start(t0);
+  oscilador.stop(t0 + duracao + 0.02);
+}
+
 const RECEITAS = {
   // Tique curtinho de confirmação.
   clique: ctx => nota(ctx, { frequencia: 880, duracao: 0.03, tipo: 'triangle', volume: 0.12 }),
@@ -254,6 +275,11 @@ const RECEITAS = {
     fonte.start(t0);
     fonte.stop(t0 + duracao + 0.02);
   },
+  nota1: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[0]),
+  nota2: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[1]),
+  nota3: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[2]),
+  nota4: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[3]),
+  nota5: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[4]),
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

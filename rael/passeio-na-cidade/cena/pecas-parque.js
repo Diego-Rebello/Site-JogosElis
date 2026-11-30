@@ -476,3 +476,20 @@ export function criarOvo(cor) {
   g.userData = { cima, baixo, ovo };
   return g;
 }
+
+/** Anel que sobe e se abre em cima do bloco tocado (onda de som). */
+export function criarOndaDeSom(cor) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: cor,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+  mat.userData.proprio = true;
+  const anel = new THREE.Mesh(
+    new THREE.TorusGeometry(0.7, 0.07, 8, 32),
+    mat,
+  );
+  anel.rotation.x = Math.PI / 2;
+  return anel;
+}

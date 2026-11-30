@@ -1547,8 +1547,10 @@ peças da estação que já existirem).
    aumentar.
 
 **Aceite:**
-- [ ] Notas afinadas entre si e sem estalo (envelope de 10 ms na entrada e na saída).
-- [ ] Portão de captura com o ok do Diego (comparar a `capturas/musica.png`).
+- [x] Notas afinadas entre si e sem estalo (envelope de 10 ms na entrada e na saída). _(`FREQUENCIAS_NOTAS` dó–ré–mi–sol–lá e `ENVELOPE_NOTA_S = 0.01` em `shared/sons.js`, `tests/passeio-na-cidade-musica.test.js`)_
+- [ ] Portão de captura com o ok do Diego (comparar a `capturas/musica.png`). _(falta o Diego; `/tmp/p18-capturas/etapa-d6-musica.png` 117 calls / 102 635 tri, dino 122,5 px)_
+
+> **Revisão D6 (2026-11-30, Antigravity).** `shared/sons.js` ganhou `FREQUENCIAS_NOTAS` (523,25; 587,33; 659,25; 783,99; 880,00 Hz) e `nota1`..`nota5` com subida/descida linear de 10 ms. `parque/musica.js` (puro) implementado com início no bloco 3, sequências `curto [2,2,3]` / `medio [2,3,3]` / `longo [3,3,4]`, leitura automática do dino (0,9 s/nota), repetição sem aumentar no erro e falas do Apêndice A.4. `pecas-parque.js` + `cena/sincronizar.js` adicionam `criarOndaDeSom` (`dispararOndaDeSom` em 0,6 s) e destaque `emissive` dos blocos. Medições nas 5 estações (1366×768): `pulos` 119 calls / 101 103 tri, `lanche` 127 calls / 114 819 tri, `esconde` 83 calls / 83 052 tri, `ninho` 111 calls / 90 491 tri, `musica` 117 calls / 102 635 tri (todas ≤ 150 calls e ≤ 150 000 tri; dino em 122,5 px). `npm test` (60 arquivos / 763 testes, inclusive sessão completa do modo Parque do Dino nos 3 níveis com todas as 5 brincadeiras no longo), `npm run typecheck` e `npm run build` verdes. Falta apenas o ok do Diego na captura `/tmp/p18-capturas/etapa-d6-musica.png` e a Validação com o Rael nº 5.
 
 > **Prompt:** “Execute a Etapa D6 e prepare o roteiro da validação nº 5.”
 
@@ -1557,6 +1559,14 @@ peças da estação que já existirem).
 Observar: qual brincadeira ele pede de novo; se acha o dino no esconde-esconde sem ajuda; se
 entende “ovo azul no ninho azul”; se consegue repetir 3 notas; se o modo Parque do Dino é
 procurado por ele no convite. **Ajustar o plano antes da Fase E.**
+
+| O que testar | Como observar | O que anotar |
+| --- | --- | --- |
+| **Convite — modo Parque do Dino** | Perguntar “vamos passear na cidade ou ir direto para o Parque do Dino?” sem apontar o cartão. | Ele escolhe o Parque do Dino sozinho pelo ícone do dino? |
+| **Lanche do dino (`?brincadeira=lanche`)** | Deixar ouvir o pedido com quantidade no feminino e ver se usa toque na fruta, teclado 1–6 ou os 3 botões grandes. | Qual entrada prefere (árvore 3D ou botões embaixo); se confunde quantidade (ex.: 2 vs 3). |
+| **Esconde-esconde (`?brincadeira=esconde`)** | Observar a reação à cortina (0,4 s) e se procura o rabo para fora antes dos 2 erros (ajuda forte). | Se acha o dino sem ajuda ou depois das surpresas (sapo/borboleta/passarinho) sem frustrar. |
+| **Ninho (`?brincadeira=ninho`)** | Ouvir “Guarde o ovo azul no ninho azul!” e notar se olha para o ovo nas mãos do dino e associa a cor ao ninho/botão. | Se associa a cor direto e espera os filhotes chocarem no fim. |
+| **Dino músico (`?brincadeira=musica`)** | Esperar o dino mostrar a melodia do bloco 3 e observar a tentativa nas sequências de 2, 3 e 4 notas. | Quantas notas repete de memória com conforto; qual brincadeira ele pede para repetir no final. |
 
 ### Fase E — Juntar tudo e publicar
 

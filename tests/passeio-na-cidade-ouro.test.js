@@ -155,6 +155,7 @@ function executarRodada(nivel, semente, { erra = false } = {}) {
   const acaso = geradorComSemente(semente + 1000);
   let setaAEsmo = null;
   let errouEsteBloco = 0;
+  const errosMusica = new Set();
   const missoesIniciais = (estado.missoes || []).map(m => ({
     texto: textoDaMissao(m),
     pedidoInicial: falaDaMissao(m),
@@ -201,6 +202,17 @@ function executarRodada(nivel, semente, { erra = false } = {}) {
             tocou = errado ? errado.id : `ninho-${br.ovoAtual}`;
           } else {
             tocou = `ninho-${br.ovoAtual}`;
+          }
+        }
+      } else if (br?.nome === 'musica' && br.ativo) {
+        if (br.fase === 'repetindo' && !br.pulo && !br.posPulo) {
+          const esp = br.sequencia[br.indiceResposta];
+          const chaveErro = `${br.rodada + 1}-${br.indiceResposta + 1}`;
+          if (erra && !errosMusica.has(chaveErro)) {
+            errosMusica.add(chaveErro);
+            tocou = `bloco-${esp >= 5 ? 1 : esp + 1}`;
+          } else {
+            tocou = `bloco-${esp}`;
           }
         }
       } else if (!br?.pulo) {

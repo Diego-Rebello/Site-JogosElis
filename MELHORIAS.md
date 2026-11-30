@@ -10,7 +10,7 @@
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
 > Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
-> missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A e B feitas** (falta validação nº 3 com o Rael). Plano em
+> missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A, B, C e D feitas** (faltam validações nº 3–5 com o Rael e ok das capturas). Plano em
 > [docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md](docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md),
 > com a referência de arte conferida em `docs/planos/p18-referencia/`, na branch
 > `p18-cidade-viva`. Decisões D1 a D10 confirmadas pelo Diego como recomendado.
@@ -1499,6 +1499,15 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
   e ~4 manchas por corrida. Sem tocar, todas as combinações terminam.
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
+
+### P18 — Fase D (Parque do Dino)
+
+- **D1 (`pecas-parque.js`, `animacoes.js`, `sincronizar.js`):** Dino 2.0 em tamanho de jogo (129×150 px em 1366×768), cabeça e barriga proporcionais, placas laranja até a ponta do rabo, piscada suave a cada 3 s (`olhos.scale.y` por 0,16 s), respiração (±2 %), rabo balançando, giro suave para o bloco durante o pulo e boca abrindo na festa.
+- **D2 (`mapa.js`, `cena/camera.js`, `missoes/parque.js`, `jogo.js`, `tela.js`):** 5 árvores afastadas das estações, chão oval das 3 novas áreas mesclado no `setorParque`, câmera de estação enquadrando todos os pontos tocáveis com margem 1,6 m (conferido em 1366×768, 1920×1080 e 400×760), transição suave em 0,8 s entre estações e modo **Parque do Dino** no convite inicial (carro na frente da garagem sorteando 2/3/5 brincadeiras em curto/médio/longo).
+- **D3 (`parque/lanche.js`, `pecas-parque.js`, `tela.js`):** árvore com 6 frutas sorteadas (maçã/banana/uva ≥ 63 px), cesta, queda com quique (0,5 s), voo à boca (0,5 s) e mastigação 3× com rabo alegre; toques na árvore, teclas 1–6 e 3 botões grandes (96×96 px) com contagem no feminino.
+- **D4 (`parque/esconde.js`, `pecas-parque.js`, `tela.js`):** 4 esconderijos (arbusto, escorregador, casinha e árvore grande), 3 rodadas sem repetição seguida, cortina a 60 % (0,4 s + 0,4 s), surpresas (sapo/borboleta/passarinho) por 1,2 s no erro, ajuda no rabo após 2 erros (`raboForte`; 79 px para fora em 1366×768) e teclas/botões 1–4.
+- **D5 (`parque/ninho.js`, `pecas-parque.js`, `tela.js`):** 3 ovos e 3 ninhos coloridos (vermelho/azul/amarelo), monte ao lado do dino, ovo assentado a `y = 0,5` sem afundar, erro balançando a cabeça e eclosão em 2,0 s com cascas se abrindo e 3 filhotes azuis (`escala: 0,45`) pulando.
+- **D6 (`shared/sons.js`, `parque/musica.js`, verificação):** notas sintetizadas `nota1`..`nota5` (dó, ré, mi, sol, lá) com envelope linear de 10 ms na entrada e na saída, sequências curto `[2,2,3]` / médio `[2,3,3]` / longo `[3,3,4]` a partir do bloco 3 com ondas de som (`criarOndaDeSom`) e destaque `emissive`. Capturas das 5 estações dentro do orçamento (máximo 127 draw calls e 114 819 tri em `lanche`), **60 arquivos / 763 testes**, `typecheck` e `build` verdes; roteiro da **Validação com o Rael nº 5** no plano P18. Pendências: ok do Diego nas capturas em `/tmp/p18-capturas/etapa-d*.png` e validação nº 5 com o Rael antes da Fase E.
 
 ### P18 — Fase C (Cidade Viva)
 

@@ -276,6 +276,10 @@ describe('Passeio na Cidade — estações, câmera de estação e modo Parque d
           if (br.fase === 'procurando') tocou = br.esconderijoId;
         } else if (br.nome === 'ninho') {
           if (br.fase === 'escolhendo') tocou = `ninho-${br.ovoAtual}`;
+        } else if (br.nome === 'musica') {
+          if (br.fase === 'repetindo' && !br.pulo && !br.posPulo) {
+            tocou = `bloco-${br.sequencia[br.indiceResposta]}`;
+          }
         } else if (!br.pulo && br.proximo) {
           tocou = `bloco-${br.proximo}`;
         }

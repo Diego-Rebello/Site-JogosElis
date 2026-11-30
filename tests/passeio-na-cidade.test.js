@@ -1029,6 +1029,10 @@ function roboCompleta(estadoInicial, maxPassos = 6000, dt = 1 / 30) {
         if (br.fase === 'procurando') tocar = br.esconderijoId;
       } else if (br?.nome === 'ninho' && br.ativo) {
         if (br.fase === 'escolhendo') tocar = `ninho-${br.ovoAtual}`;
+      } else if (br?.nome === 'musica' && br.ativo) {
+        if (br.fase === 'repetindo' && !br.pulo && !br.posPulo) {
+          tocar = `bloco-${br.sequencia[br.indiceResposta]}`;
+        }
       } else if (!estado.blocos.pulo) {
         tocar = `bloco-${estado.blocos.proximo}`;
       }

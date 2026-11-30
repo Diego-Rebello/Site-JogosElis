@@ -32,7 +32,7 @@ import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
-import { abrirBocaDoDino, criarDinoNovo, criarFruta, criarOvo, criarSurpresa } from './pecas-parque.js';
+import { abrirBocaDoDino, criarDinoNovo, criarFruta, criarOndaDeSom, criarOvo, criarSurpresa } from './pecas-parque.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -157,6 +157,7 @@ export function criarSincronizador({
   }
   const olhosDino = dino.userData.olhos;
   const raboDino = dino.userData.rabo;
+  const bracosDino = dino.userData.bracos || [];
   const pesDino = dino.userData.pes || [];
   const contatoDino = dino.userData.contato;
   const centroBloco = new THREE.Vector3();
@@ -175,6 +176,8 @@ export function criarSincronizador({
   let escondeAtivo = false;
   let ninhoVisual = null; // { monte: Map, mao: Map, guardados: Map, filhotes: Map }
   let ninhoAtivo = false;
+  const ondasDeSom = []; // { malha, baseY, tempo, duracao }
+  let ondaParadaMusica = null; // { bloco, malha }
 
   const cadeado = pecaPortao.userData.cadeado;
   const baseCadeadoY = cadeado.position.y;
@@ -566,6 +569,72 @@ export function criarSincronizador({
       mapaGrupo.clear();
     }
     ninhoVisual = null;
+  }
+
+  function limparOndasMusicaVisual() {
+    while (ondasDeSom.length) {
+      const o = ondasDeSom.pop();
+      grupoMissoes.remove(o.malha);
+      descartarObjeto3D(o.malha);
+    }
+    if (ondaParadaMusica) {
+      grupoMissoes.remove(ondaParadaMusica.malha);
+      descartarObjeto3D(ondaParadaMusica.malha);
+      ondaParadaMusica = null;
+    }
+  }
+
+  function dispararOndaDeSom(numeroBloco) {
+    const dados = dadosBlocos.get(numeroBloco);
+    const matBloco = materialDoBloco.get(numeroBloco);
+    if (!dados) return;
+    const cor = matBloco?.color ? matBloco.color.getHex() : 0xffffff;
+    const malha = criarOndaDeSom(cor);
+    const baseY = 0.2 + dados.altura + 0.35;
+    malha.position.set(dados.x, baseY, dados.z);
+    grupoMissoes.add(malha);
+    ondasDeSom.push({ malha, baseY, tempo: 0, duracao: 0.6 });
+  }
+
+  function atualizarMusica(estado, dt, imediato) {
+    const emMusica = !estado?.concluido && estado?.brincadeira?.nome === 'musica' && estado?.brincadeira?.ativo;
+    const blocoParado = imediato && emMusica ? estado.brincadeira?.blocoAceso?.bloco : null;
+    if (blocoParado) {
+      if (!ondaParadaMusica || ondaParadaMusica.bloco !== blocoParado) {
+        if (ondaParadaMusica) {
+          grupoMissoes.remove(ondaParadaMusica.malha);
+          descartarObjeto3D(ondaParadaMusica.malha);
+        }
+        const dados = dadosBlocos.get(blocoParado);
+        const cor = materialDoBloco.get(blocoParado)?.color?.getHex() ?? 0xffcc1f;
+        if (dados) {
+          const malha = criarOndaDeSom(cor);
+          malha.position.set(dados.x, 0.2 + dados.altura + 0.35, dados.z);
+          malha.scale.setScalar(1.25);
+          grupoMissoes.add(malha);
+          ondaParadaMusica = { bloco: blocoParado, malha };
+        }
+      }
+    } else if (ondaParadaMusica) {
+      grupoMissoes.remove(ondaParadaMusica.malha);
+      descartarObjeto3D(ondaParadaMusica.malha);
+      ondaParadaMusica = null;
+    }
+
+    for (let i = ondasDeSom.length - 1; i >= 0; i -= 1) {
+      const o = ondasDeSom[i];
+      o.tempo += dt;
+      const k = o.tempo / o.duracao;
+      if (k >= 1) {
+        grupoMissoes.remove(o.malha);
+        descartarObjeto3D(o.malha);
+        ondasDeSom.splice(i, 1);
+      } else {
+        o.malha.scale.setScalar(0.6 + k * 1.6);
+        o.malha.position.y = o.baseY + k * 0.45;
+        if (o.malha.material) o.malha.material.opacity = 0.85 * (1 - k);
+      }
+    }
   }
 
   function resetarOvoVisual(ovo) {
@@ -2283,10 +2352,18 @@ export function criarSincronizador({
       }
       peca.position.y = baseYBloco.get(numero) + afundou;
 
-      // Brilho: mouse em cima (quando tocável) ou o bloco certo piscando com a ajuda ligada.
+      // Brilho: mouse em cima (quando tocável), nota musical acesa ou bloco certo na ajuda.
       let brilho = 0;
       if (tocaveis && destaque === `bloco-${numero}`) brilho = 0.45;
-      else if (blocos.ativo && estado.ajudaVisivel && !blocos.pulo && numero === blocos.proximo) {
+      else if (estado.brincadeira?.nome === 'musica' && estado.brincadeira?.blocoAceso?.bloco === numero) {
+        brilho = 0.55;
+      } else if (
+        blocos.ativo
+        && estado.ajudaVisivel
+        && !blocos.pulo
+        && (estado.brincadeira?.nome !== 'musica' || estado.brincadeira?.fase === 'repetindo')
+        && numero === blocos.proximo
+      ) {
         brilho = reduzirMovimento ? 0.4 : 0.2 + 0.2 * (1 + Math.sin(t * 5));
       }
       const mat = materialDoBloco.get(numero);
@@ -2494,6 +2571,11 @@ export function criarSincronizador({
     if (dino.userData.cabeca) {
       dino.userData.cabeca.rotation.x = inclinacaoCabeca;
       dino.userData.cabeca.rotation.y = giroCabecaY;
+    }
+    const erguerBracos = estado.brincadeira?.nome === 'musica' && estado.brincadeira?.ativo
+      && (imediato || Boolean(estado.brincadeira?.blocoAceso));
+    for (let i = 0; i < bracosDino.length; i += 1) {
+      bracosDino[i].rotation.x = erguerBracos ? (-1.1 + i * 0.3) : 0;
     }
     if (raboDino) raboDino.rotation.y = raboRotY;
     if (pesDino[0]) pesDino[0].rotation.x = passoPerna;
@@ -2955,6 +3037,7 @@ export function criarSincronizador({
     atualizarEsconde(estado);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarNinho(estado, tBrinquedos);
+    atualizarMusica(estado, dt, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
     aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, {
@@ -3001,6 +3084,7 @@ export function criarSincronizador({
     limparLancheVisual();
     limparEscondeVisual();
     limparNinhoVisual();
+    limparOndasMusicaVisual();
     limparIncendioVisual();
     limparBandidoVisual();
     limparCaronaVisual();
@@ -3069,6 +3153,7 @@ export function criarSincronizador({
     dispararAlavancaSemEfeito,
     dispararPousoNoBloco,
     dispararDinoNao,
+    dispararOndaDeSom,
     alvoNoPonto,
     definirDestaque,
   };
