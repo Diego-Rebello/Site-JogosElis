@@ -47,6 +47,7 @@ import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho
 import { geradorComSemente } from './sorteio.js';
 import {
   FALAS_VEICULOS, ehVeiculoDeTrabalho, ehVeiculoValido, lerVeiculoSalvo, obterVeiculo, salvarVeiculo,
+  veiculoDaBusca,
 } from './veiculos.js';
 
 montarCabecalho('Passeio na Cidade');
@@ -142,10 +143,12 @@ const TECLA_PARA_DIRECAO = Object.freeze({
   d: 'direita',
 });
 
+const veiculoBusca = veiculoDaBusca(location.search);
 let faseDaTela = 'convite';
 let nivelAtual = DESTAQUE_POR_ETAPA[nivelDaEtapa()] || 'medio';
 let modoAtual = modoDev || 'passeio';
-let veiculoAtual = veiculoDev || lerVeiculoSalvo(window.localStorage);
+let veiculoAtual = veiculoDev || veiculoBusca || lerVeiculoSalvo(window.localStorage);
+if (!veiculoDev && veiculoBusca) salvarVeiculo(veiculoBusca, window.localStorage);
 let configuracoes = obterConfiguracoes();
 definirPreferencia(configuracoes.voz);
 

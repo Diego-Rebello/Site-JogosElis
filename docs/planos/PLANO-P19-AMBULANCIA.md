@@ -1132,11 +1132,16 @@ material precisar da textura na chave (0.3).
   (`aria-pressed="true"`) e a escolha fica salva.
 
 **Aceite:**
-- [ ] Captura da página do Rael com o cartão novo, em 1366×768 e 400×760.
-- [ ] O atalho, no **build** (`npm run build` e servidor do `dist/`, não o DEV), abre o convite
-  com a ambulância escolhida.
-- [ ] Os três comandos passam; o teste de ouro passa sem regravar.
-- [ ] Roteiro da validação P19-1 preparado para o Diego.
+- [x] Captura da página do Rael com o cartão novo, em 1366×768 e 400×760. (capturado e conferido em `/tmp/p19-capturas/etapa-a6-rael-1366.png` e `etapa-a6-rael-400.png`)
+- [x] O atalho, no **build** (`npm run build` e servidor do `dist/`, não o DEV), abre o convite
+  com a ambulância escolhida. (verificado em `dist/`: `conviteAberto: true`, `aria-pressed="true"` na ambulância, `localStorage` salvo como `"ambulancia"`, zero erros em `etapa-a6-convite-atalho.png`)
+- [x] Os três comandos passam; o teste de ouro passa sem regravar. (`npm test` 62 arquivos, `npm run typecheck` e `npm run build` 370 entradas no SW)
+- [x] Roteiro da validação P19-1 preparado para o Diego. (tabela abaixo da Etapa A6 na seção P19-1)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: função pura `veiculoDaBusca(busca)` em `veiculos.js`, pré-seleção silenciosa em produção e persistência no `tela.js` (`veiculoDev > veiculoDaBusca > lerVeiculoSalvo`), cartão-atalho “Ambulância” em `rael/index.html` (sem `atividade__conta`), registro em `MELHORIAS.md`, testes de `veiculoDaBusca` em `tests/passeio-na-cidade-veiculos.test.js` e verificação real no build `dist/`.
+- Fora do previsto: nenhum.
+- Falta: execução presencial da validação P19-1 pelo Diego com o Rael.
 
 > **Prompt:** “Execute a Etapa A6 e prepare o roteiro da validação P19-1 (seção 6) para o Diego.”
 

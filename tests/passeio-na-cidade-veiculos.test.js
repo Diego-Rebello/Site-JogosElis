@@ -12,6 +12,7 @@ import {
   lerVeiculoSalvo,
   salvarVeiculo,
   traseiraDoVeiculo,
+  veiculoDaBusca,
 } from '../rael/passeio-na-cidade/veiculos.js';
 
 describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etapa B1)', () => {
@@ -62,6 +63,13 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(lerVeiculoSalvo(storage)).toBe('ambulancia');
     salvarVeiculo('invalido', storage);
     expect(lerVeiculoSalvo(storage)).toBe('carro');
+  });
+
+  it('veiculoDaBusca lê ?veiculo= quando válido e devolve null nos demais casos (P19 A6)', () => {
+    expect(veiculoDaBusca('?veiculo=ambulancia')).toBe('ambulancia');
+    expect(veiculoDaBusca('?veiculo=xyz')).toBeNull();
+    expect(veiculoDaBusca('')).toBeNull();
+    expect(veiculoDaBusca('?outra=1')).toBeNull();
   });
 
   it('bombeiros para com a frente no ponto da casa e desconta frenteDoVeiculo no semáforo', () => {

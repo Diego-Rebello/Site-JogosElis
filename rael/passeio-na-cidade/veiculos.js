@@ -185,3 +185,10 @@ export function salvarVeiculo(id, storage) {
   }
   return valido;
 }
+
+/** Lê `?veiculo=` da barra de endereço (em produção também) e devolve o id se válido, ou `null`. */
+export function veiculoDaBusca(busca) {
+  if (!busca) return null;
+  const id = new URLSearchParams(busca).get('veiculo');
+  return ehVeiculoValido(id) ? id : null;
+}
