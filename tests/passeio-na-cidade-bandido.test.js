@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAPA, NO_LARGADA } from '../rael/passeio-na-cidade/mapa.js';
 import { alvoAtualDe, avancarPasseio, criarEstadoInicial, prepararMissaoAtual, rotaAteAlvo } from '../rael/passeio-na-cidade/jogo.js';
 import { falaDaMissao, falaDeAcerto, falaDeErro } from '../rael/passeio-na-cidade/missoes.js';
-import { gerarRotaDeFuga } from '../rael/passeio-na-cidade/missoes/bandido.js';
+import { gerarRotaDeFuga, nosComSaida } from '../rael/passeio-na-cidade/missoes/bandido.js';
 import { distanciaPelaRota, geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 
 describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', () => {
@@ -17,19 +17,22 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
       .toBe('Essa é a casa número um. O bolo é da casa número três!');
   });
 
-  it('rota de fuga não repete nós e termina num esconderijo válido', () => {
+  it('rota de fuga não repete nós e nunca entra em rua sem saída', () => {
     const casa = MAPA.alvos.find(a => a.tipo === 'casa' && a.numero === 1);
-    const esconderijo = { id: 'x38z-22', no: 'x38z-22', x: 38, z: -22 };
-    const rota = gerarRotaDeFuga(casa, esconderijo, 'medio', MAPA, geradorComSemente(7));
+    const rota = gerarRotaDeFuga(casa, 'medio', MAPA, geradorComSemente(7));
     expect(rota).not.toBeNull();
     expect(new Set(rota.nos).size).toBe(rota.nos.length);
-    expect(rota.nos.at(-1)).toBe('x38z-22');
+    const comSaida = nosComSaida(MAPA);
+    for (const no of rota.nos) expect(comSaida.has(no)).toBe(true);
+    for (const beco of MAPA.esconderijosDoBandido) expect(comSaida.has(beco)).toBe(false);
+    expect(comSaida.has('garagem')).toBe(false);
     const cruzamentos = rota.pontos.filter(p => p.ehDecisao).length;
     expect(cruzamentos).toBeGreaterThanOrEqual(2);
   });
 
   it('rota de fuga tem exatamente 2 (curto), 3 (médio) ou 4 (longo) cruzamentos de decisão (seção 1.3, passo 1)', () => {
     const esperado = { curto: 2, medio: 3, longo: 4 };
+    const comSaida = nosComSaida(MAPA);
     for (const nivel of Object.keys(esperado)) {
       for (let s = 1; s <= 100; s += 1) {
         let estado = criarEstadoInicial({
@@ -40,11 +43,11 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
           semente: s * 31,
         });
         estado = prepararMissaoAtual(estado, MAPA).estado;
-        const { rota, esconderijo } = estado.missoes[0];
+        const { rota, lugar } = estado.missoes[0];
         expect(rota.pontos.filter(p => p.ehDecisao)).toHaveLength(esperado[nivel]);
         expect(new Set(rota.nos).size).toBe(rota.nos.length);
-        expect(rota.nos.at(-1)).toBe(esconderijo.id);
-        expect(MAPA.esconderijosDoBandido).toContain(esconderijo.id);
+        expect(rota.nos.at(-1)).toBe(lugar.id);
+        expect(rota.nos.every(no => comSaida.has(no))).toBe(true);
       }
     }
   });
@@ -118,7 +121,9 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
       estado = { ...estado, bandido: { ...estado.missoes[0].bandidoInicial } };
       const casaRoubada = estado.missoes[0].casaNumero;
 
+      const comSaida = nosComSaida(MAPA);
       let pego = false;
+      let encurralou = false;
       let entregouBolo = false;
       let passos = 0;
       while (!estado.concluido && passos < 15000) {
@@ -131,6 +136,10 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
         const rota = rotaAteAlvo(estado, MAPA);
         const res = avancarPasseio(estado, 1 / 30, { seta: rota?.proximaSeta || null }, MAPA);
         estado = res.estado;
+        if (estado.bandido?.rota) {
+          for (const no of estado.bandido.rota.nos) expect(comSaida.has(no)).toBe(true);
+        }
+        if (res.eventos.some(e => e.tipo === 'bandidoEncurralado')) encurralou = true;
         if (res.eventos.some(e => e.tipo === 'bandidoPego')) {
           pego = true;
           expect(estado.bandidoNoBanco).toBe(true);
@@ -143,6 +152,7 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
         passos += 1;
       }
       expect(pego).toBe(true);
+      expect(encurralou).toBe(false);
       expect(entregouBolo).toBe(true);
       expect(estado.concluido).toBe(true);
       expect(estado.feitos.bandidos).toBe(1);

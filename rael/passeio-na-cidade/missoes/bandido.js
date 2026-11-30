@@ -5,8 +5,8 @@
  * Módulo puro: sem three, sem DOM.
  */
 import { VELOCIDADE_POR_NIVEL } from '../jogo.js';
-import { MAPA, caminhoMaisCurto, ehNoDePassagem, obterNo, saidasDoNo } from '../mapa.js';
-import { CANDIDATOS, criarSorteio, distanciaPelaRota, sortearLugar } from '../sorteio.js';
+import { MAPA, ehNoDePassagem, obterNo, saidasDoNo } from '../mapa.js';
+import { CANDIDATOS, criarSorteio, distanciaPelaRota } from '../sorteio.js';
 import { frenteDoVeiculo } from '../veiculos.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
@@ -49,105 +49,137 @@ function bloquearAresta(aresta, estado) {
   return false;
 }
 
+/** Velocidade do guaxinim (× a do carro): foge mais rápido, cansado fica fácil de alcançar. */
+export const FATOR_FUGA = 1.15;
+export const FATOR_CANSADO = 0.6;
+/** Pego quando o guaxinim fica a ≤ 1 m da frente do carro (pela rua), em qualquer ponto da fuga. */
+export const DISTANCIA_PEGA = 1.0;
+/** Na rota sorteada ele não passa a menos disto (pela rua) de onde a polícia está. */
+const DISTANCIA_LONGE_DO_CARRO = 12;
+/** Quantos metros antes do fim da rota o guaxinim já escolhe a próxima rua. */
+const ANTECEDENCIA_DA_ESCOLHA = 4;
+
+const NOS_COM_SAIDA_POR_MAPA = new WeakMap();
+
 /**
- * Gera uma rota de fuga do ponto de parada da casa roubada até um esconderijo (beco)
- * passando por 2/3/4 cruzamentos de decisão sem voltar nem repetir nó.
+ * Nós por onde o guaxinim pode correr sem cair numa rua sem saída: tira, uma a uma, as pontas
+ * com uma saída só (becos, garagem) e o que só leva até elas (ponte e parque). Sobra o anel das
+ * ruas da cidade, onde sempre dá para seguir sem voltar.
  */
-export function gerarRotaDeFuga(casa, esconderijo, nivel = 'curto', mapa = MAPA, sortear = Math.random, estado = {}) {
+export function nosComSaida(mapa = MAPA) {
+  let guardado = NOS_COM_SAIDA_POR_MAPA.get(mapa);
+  if (guardado) return guardado;
+  const vizinhos = new Map(Object.keys(mapa.nos).map(id => [id, new Set()]));
+  for (const a of mapa.arestas) {
+    vizinhos.get(a.de)?.add(a.para);
+    vizinhos.get(a.para)?.add(a.de);
+  }
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const [id, viz] of vizinhos) {
+      if (viz.size > 1) continue;
+      for (const v of viz) vizinhos.get(v)?.delete(id);
+      vizinhos.delete(id);
+      mudou = true;
+    }
+  }
+  guardado = new Set(vizinhos.keys());
+  NOS_COM_SAIDA_POR_MAPA.set(mapa, guardado);
+  return guardado;
+}
+
+/** Saídas de um nó que o guaxinim pode pegar: sem voltar, sem beco, sem ponte/portão fechados. */
+function saidasDaFuga(no, anterior, mapa, estado) {
+  const comSaida = nosComSaida(mapa);
+  return Object.values(saidasDoNo(no, mapa)).filter(s => (
+    s
+    && s.no !== anterior
+    && comSaida.has(s.no)
+    && !bloquearAresta(s.aresta, estado)
+  ));
+}
+
+/**
+ * Gera a rota de fuga do ponto de parada da casa roubada: passa por 2/3/4 cruzamentos de decisão
+ * (seção 1.3) sem voltar, sem repetir nó e sem entrar em rua sem saída, e termina no nó seguinte
+ * ao último cruzamento. Daí em diante o guaxinim já está cansado e a rota cresce sozinha
+ * (`estenderRota`), sempre por ruas com saída, até a polícia alcançá-lo.
+ */
+export function gerarRotaDeFuga(casa, nivel = 'curto', mapa = MAPA, sortear = Math.random, estado = {}) {
   const { escolher } = criarSorteio(sortear);
   const metaDecisoes = CRUZAMENTOS_POR_NIVEL[nivel] ?? 2;
-  const noDestino = esconderijo?.no || esconderijo?.id;
-  if (!casa?.aresta || !noDestino) return null;
+  if (!casa?.aresta || !casa?.parada) return null;
+  const comSaida = nosComSaida(mapa);
+  // Ele foge para longe da polícia: no começo não passa pelos nós a menos de 12 m do carro
+  // (senão corre de frente para ele e é pego na porta da casa). Sem rota assim, ignora a regra.
+  const pertoDoCarro = new Set();
+  if (estado?.carro) {
+    for (const id of comSaida) {
+      const no = obterNo(id, mapa);
+      const d = distanciaPelaRota(estado.carro, { parada: { x: no.x, z: no.z }, aresta: [id, id] }, {
+        mapa,
+        bloquearPonte: !estado?.ponte?.baixa,
+        bloquearPortao: !estado?.portao?.aberto,
+      });
+      if (d < DISTANCIA_LONGE_DO_CARRO) pertoDoCarro.add(id);
+    }
+  }
 
-  const noInicio = casa.aresta[1];
-  const noAnteriorInicio = casa.aresta[0];
-
-  function buscarCaminhoAleatorio(origem, anterior, alvoId) {
-    const visitados = new Set([anterior, origem]);
+  function buscarCaminhoAleatorio(origem, anterior, evitar) {
+    if (!comSaida.has(origem) || evitar.has(origem)) return null;
+    const visitados = new Set([anterior, origem, ...evitar]);
     const nos = [origem];
     let decisoes = 0;
     let atual = origem;
     let prev = anterior;
 
     for (let passo = 0; passo < 30; passo += 1) {
-      // O beco do fim não conta: são os cruzamentos em que ele vira no caminho (os mesmos que
-      // `pontos` marca com `ehDecisao`), e o plano pede 2, 3 ou 4 deles (seção 1.3).
-      if (atual === alvoId) {
-        return { nos, decisoes };
-      }
       if (!ehNoDePassagem(atual, mapa)) decisoes += 1;
-      const saidas = Object.values(saidasDoNo(atual, mapa)).filter(s => (
-        s
-        && s.no !== prev
-        && !visitados.has(s.no)
-        && !bloquearAresta(s.aresta, estado)
-      ));
+      const saidas = saidasDaFuga(atual, prev, mapa, estado).filter(s => !visitados.has(s.no));
       if (!saidas.length) return null;
-      const temAlvo = saidas.find(s => s.no === alvoId);
-      let escolhido;
-      if (temAlvo && decisoes >= metaDecisoes) {
-        escolhido = temAlvo;
-      } else {
-        const livres = saidas.filter(s => s.no !== alvoId || decisoes >= metaDecisoes);
-        escolhido = escolher(livres.length ? livres : saidas);
-      }
-      if (!escolhido) return null;
+      const escolhido = escolher(saidas);
       prev = atual;
       atual = escolhido.no;
       visitados.add(atual);
       nos.push(atual);
+      // Fecha a rota no nó logo depois do último cruzamento pedido: é ali que ele cansa.
+      if (decisoes >= metaDecisoes) return { nos, decisoes };
     }
     return null;
   }
 
   let nosEscolhidos = null;
   let melhorDesvio = Infinity;
-  for (let tentativa = 0; tentativa < 50; tentativa += 1) {
-    const inicioAlternado = tentativa % 2 === 0 ? noInicio : noAnteriorInicio;
-    const prevAlternado = tentativa % 2 === 0 ? noAnteriorInicio : noInicio;
-    const achado = buscarCaminhoAleatorio(inicioAlternado, prevAlternado, noDestino);
-    if (!achado) continue;
-    const desvio = Math.abs(achado.decisoes - metaDecisoes);
-    if (desvio === 0) {
-      nosEscolhidos = achado.nos;
-      break;
+  for (const evitar of [pertoDoCarro, new Set()]) {
+    for (let tentativa = 0; tentativa < 50; tentativa += 1) {
+      const inicio = tentativa % 2 === 0 ? casa.aresta[1] : casa.aresta[0];
+      const anterior = tentativa % 2 === 0 ? casa.aresta[0] : casa.aresta[1];
+      const achado = buscarCaminhoAleatorio(inicio, anterior, evitar);
+      if (!achado) continue;
+      const desvio = Math.abs(achado.decisoes - metaDecisoes);
+      if (desvio < melhorDesvio) {
+        melhorDesvio = desvio;
+        nosEscolhidos = achado.nos;
+      }
+      if (desvio === 0) break;
     }
-    if (desvio < melhorDesvio) {
-      melhorDesvio = desvio;
-      nosEscolhidos = achado.nos;
-    }
+    if (nosEscolhidos) break;
   }
+  if (!nosEscolhidos) return null;
 
-  if (!nosEscolhidos) {
-    const direto = caminhoMaisCurto(noInicio, noDestino, {
-      mapa,
-      bloquearPonte: !estado?.ponte?.baixa,
-      bloquearPortao: !estado?.portao?.aberto,
-    }) || caminhoMaisCurto(noAnteriorInicio, noDestino, {
-      mapa,
-      bloquearPonte: !estado?.ponte?.baixa,
-      bloquearPortao: !estado?.portao?.aberto,
-    });
-    if (!direto) return null;
-    nosEscolhidos = direto;
-  }
-
-  // Constrói pontos da rota a partir da parada da casa até 2 m antes da interdição do beco.
-  const pontos = [];
-  let sAcum = 0;
-  const primeiroNo = obterNo(nosEscolhidos[0], mapa);
-  const paradaCasa = casa.parada;
-  pontos.push({
-    x: paradaCasa.x,
-    z: paradaCasa.z,
+  const pontos = [{
+    x: casa.parada.x,
+    z: casa.parada.z,
     s: 0,
     no: null,
     ehDecisao: false,
     aresta: casa.aresta,
-  });
-
-  if (Math.hypot(primeiroNo.x - paradaCasa.x, primeiroNo.z - paradaCasa.z) > 0.2) {
-    sAcum += Math.hypot(primeiroNo.x - paradaCasa.x, primeiroNo.z - paradaCasa.z);
+  }];
+  let sAcum = 0;
+  const primeiroNo = obterNo(nosEscolhidos[0], mapa);
+  if (Math.hypot(primeiroNo.x - casa.parada.x, primeiroNo.z - casa.parada.z) > 0.2) {
+    sAcum += Math.hypot(primeiroNo.x - casa.parada.x, primeiroNo.z - casa.parada.z);
     pontos.push({
       x: primeiroNo.x,
       z: primeiroNo.z,
@@ -172,56 +204,60 @@ export function gerarRotaDeFuga(casa, esconderijo, nivel = 'curto', mapa = MAPA,
     });
   }
 
-  // Avança 1 m após o nó sem saída (fica a 2 m da interdição, que fica a 3 m do nó).
-  const interdicao = (mapa.interdicoes || []).find(item => item.no === noDestino);
-  if (interdicao) {
-    const noFim = obterNo(noDestino, mapa);
-    const dx = interdicao.x - noFim.x;
-    const dz = interdicao.z - noFim.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > 2.2) {
-      const recuo = dist - 2;
-      const fimX = noFim.x + (dx / dist) * recuo;
-      const fimZ = noFim.z + (dz / dist) * recuo;
-      sAcum += recuo;
-      pontos.push({
-        x: fimX,
-        z: fimZ,
-        s: sAcum,
-        no: noDestino,
-        ehDecisao: false,
-        aresta: pontos.at(-1)?.aresta || [nosEscolhidos.at(-2) || noDestino, noDestino],
-      });
-    }
-  }
-
-  const nosUnicos = nosEscolhidos.filter((n, i) => nosEscolhidos.indexOf(n) === i);
+  const ultimaDecisao = pontos.filter(p => p.ehDecisao).at(-1);
   return {
-    nos: nosUnicos,
+    nos: nosEscolhidos,
     pontos,
     comprimentoTotal: sAcum,
+    // Passou do último cruzamento sorteado: daí ele fica cansado e devagar.
+    sCansa: (ultimaDecisao?.s ?? 0) + 0.5,
   };
 }
 
-function posCarroNaRua(carro, mapa) {
-  if (carro.no) {
-    const no = obterNo(carro.no, mapa);
-    return no ? { x: no.x, z: no.z } : { x: 0, z: 0 };
-  }
-  if (carro.trecho) {
-    const a = obterNo(carro.trecho.de, mapa);
-    const b = obterNo(carro.trecho.para, mapa);
-    if (a && b) {
-      const f = carro.trecho.comprimento > 0 ? carro.trecho.distancia / carro.trecho.comprimento : 0;
-      return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
-    }
-  }
-  return { x: 0, z: 0 };
+/**
+ * Acrescenta à rota a próxima rua, escolhida no último nó: a que mais afasta o guaxinim da
+ * polícia, sem voltar e sem beco. Devolve a rota nova, ou null se não há para onde ir.
+ */
+function estenderRota(rota, carro, mapa, estado) {
+  const ultimo = rota.pontos.at(-1);
+  const noId = ultimo?.no;
+  if (!noId) return null;
+  const anterior = rota.nos.at(-2) ?? null;
+  const saidas = saidasDaFuga(noId, anterior, mapa, estado);
+  if (!saidas.length) return null;
+
+  const distCarro = s => {
+    const no = obterNo(s.no, mapa);
+    return distanciaPelaRota(carro, { parada: { x: no.x, z: no.z }, aresta: [s.no, s.no] }, {
+      mapa,
+      bloquearPonte: !estado?.ponte?.baixa,
+      bloquearPortao: !estado?.portao?.aberto,
+    });
+  };
+  const avaliadas = saidas.map(s => ({ s, d: distCarro(s) }));
+  const maior = Math.max(...avaliadas.map(a => (Number.isFinite(a.d) ? a.d : 0)));
+  const melhores = avaliadas.filter(a => (Number.isFinite(a.d) ? a.d : 0) >= maior - 0.5);
+  // Empate: alterna pelo tamanho da rota, para ele não fazer sempre a mesma volta.
+  const escolhido = melhores[rota.nos.length % melhores.length].s;
+
+  const no = obterNo(escolhido.no, mapa);
+  const comprimentoTotal = rota.comprimentoTotal + Math.hypot(no.x - ultimo.x, no.z - ultimo.z);
+  const pontos = rota.pontos.slice(0, -1);
+  pontos.push({ ...ultimo, ehDecisao: !ehNoDePassagem(noId, mapa) });
+  pontos.push({
+    x: no.x,
+    z: no.z,
+    s: comprimentoTotal,
+    no: escolhido.no,
+    ehDecisao: false,
+    aresta: [noId, escolhido.no],
+  });
+  return { ...rota, nos: [...rota.nos, escolhido.no], pontos, comprimentoTotal };
 }
 
 function criarAlvoDoBandido(bandido, missao, mapa = MAPA) {
   const pos = bandido?.rota ? pontoDaRota(bandido.rota, bandido.s) : null;
-  if (!pos) return missao?.esconderijo || null;
+  if (!pos) return missao?.lugar || null;
   return {
     id: 'guaxinim',
     tipo: 'bandido',
@@ -233,12 +269,31 @@ function criarAlvoDoBandido(bandido, missao, mapa = MAPA) {
   };
 }
 
+function mesmaRua(aresta, de, para) {
+  return Array.isArray(aresta)
+    && ((aresta[0] === de && aresta[1] === para) || (aresta[0] === para && aresta[1] === de));
+}
+
+/** O carro está andando para longe do guaxinim (virou para o lado errado). */
 function carroAfastandoDoGuaxinim(carro, alvoBandido, mapa) {
-  if (!carro?.trecho || !alvoBandido?.parada) return false;
-  const distDe = distanciaPelaRota(carro.trecho.de, alvoBandido, { mapa });
-  const distPara = distanciaPelaRota(carro.trecho.para, alvoBandido, { mapa });
+  const trecho = carro?.trecho;
+  if (!trecho || !alvoBandido?.parada) return false;
+  if (mesmaRua(alvoBandido.aresta, trecho.de, trecho.para)) {
+    // Na mesma rua as duas pontas ficam “perto” dele: o que vale é ele estar à frente ou atrás.
+    // (Comparar as pontas aqui fazia o guaxinim parar com o carro indo na direção dele.)
+    const de = obterNo(trecho.de, mapa);
+    if (!de) return false;
+    const posicaoDele = Math.hypot(alvoBandido.parada.x - de.x, alvoBandido.parada.z - de.z);
+    return posicaoDele < trecho.distancia - 0.1;
+  }
+  const distDe = distanciaPelaRota(trecho.de, alvoBandido, { mapa });
+  const distPara = distanciaPelaRota(trecho.para, alvoBandido, { mapa });
   if (!Number.isFinite(distDe) || !Number.isFinite(distPara)) return false;
   return distPara > distDe + 1e-3;
+}
+
+function idDaFuga(casa, rota) {
+  return `${casa.id}:${rota.nos.join('>')}`;
 }
 
 export const missaoBandido = registrarMissao({
@@ -252,8 +307,6 @@ export const missaoBandido = registrarMissao({
     mapa = MAPA,
     sortear = Math.random,
     historico = {},
-    lugarForcado = null,
-    ocupados = [],
   } = {}) => {
     const { escolher, embaralhar } = criarSorteio(sortear);
     const casas = CANDIDATOS.entrega(mapa);
@@ -264,53 +317,49 @@ export const missaoBandido = registrarMissao({
     const casasLivres = casas.filter(c => !historicoCasas.includes(c.id));
     const casaSorteada = escolher(casasLivres.length ? casasLivres : casas);
 
-    // A rota precisa de 2, 3 ou 4 cruzamentos (1.3, passo 1). O mapa é pequeno: de algumas
-    // casas, o beco sorteado fica a um cruzamento só. Então tenta os outros becos (fora do
-    // histórico) e, se nenhum der o número certo, as outras casas livres; fica com o primeiro
-    // par exato ou, sem nenhum, com o mais perto do número pedido.
+    // A rota precisa de 2, 3 ou 4 cruzamentos (1.3, passo 1). Se da casa sorteada não sair o
+    // número certo, tenta as outras casas livres; fica com a primeira exata ou com a mais perto.
     const nivel = estado?.nivel || 'curto';
     const meta = CRUZAMENTOS_POR_NIVEL[nivel] ?? 2;
-    const historicoBecos = historico?.bandido || [];
     const ordemDasCasas = [casaSorteada, ...embaralhar(casasLivres.filter(c => c.id !== casaSorteada.id))];
     let melhor = null;
     for (const casa of ordemDasCasas) {
-      const sorteado = sortearLugar('bandido', {
-        estado,
-        mapa,
-        sortear,
-        historico,
-        lugarForcado,
-        ocupados,
-        origem: casa.aresta?.[0],
-      }) || CANDIDATOS.bandido(mapa)[0];
-      if (!sorteado) continue;
-      const outros = lugarForcado ? [] : embaralhar(CANDIDATOS.bandido(mapa)
-        .filter(c => c.id !== sorteado.id && !historicoBecos.includes(c.id)));
-      for (const candidato of [sorteado, ...outros]) {
-        const rotaCandidata = gerarRotaDeFuga(casa, candidato, nivel, mapa, sortear, estado);
-        if (!rotaCandidata) continue;
-        const desvio = Math.abs(rotaCandidata.pontos.filter(p => p.ehDecisao).length - meta);
-        if (!melhor || desvio < melhor.desvio) melhor = { casa, esconderijo: candidato, rota: rotaCandidata, desvio };
-        if (desvio === 0) break;
-      }
-      if (melhor?.desvio === 0) break;
+      const rotaCandidata = gerarRotaDeFuga(casa, nivel, mapa, sortear, estado);
+      if (!rotaCandidata) continue;
+      const desvio = Math.abs(rotaCandidata.pontos.filter(p => p.ehDecisao).length - meta);
+      if (!melhor || desvio < melhor.desvio) melhor = { casa, rota: rotaCandidata, desvio };
+      if (desvio === 0) break;
     }
     if (!melhor) return null;
-    const { casa, esconderijo, rota } = melhor;
+    const { casa, rota } = melhor;
+    const fugaId = idDaFuga(casa, rota);
+
+    // `lugar` é o nó onde ele cansa (fim da rota sorteada); ele não fica lá: segue correndo.
+    const noFim = obterNo(rota.nos.at(-1), mapa);
+    const lugar = {
+      id: noFim.id,
+      tipo: 'fuga',
+      no: noFim.id,
+      x: noFim.x,
+      z: noFim.z,
+      parada: { x: noFim.x, z: noFim.z },
+      aresta: rota.pontos.at(-1).aresta,
+    };
 
     const sInicial = Math.min(rota.comprimentoTotal, 2.5);
     return {
       tipo: 'bandido',
       casa,
       casaNumero: casa.numero,
-      lugar: esconderijo,
-      esconderijo,
+      lugar,
+      fugaId,
       rota,
       bandidoInicial: {
-        esconderijoId: esconderijo.id,
+        fugaId,
         rota,
         s: sInicial,
         fase: 'esperando',
+        cansado: false,
         avisouCorreu: false,
         avisouEsperou: false,
         avisouEncurralado: false,
@@ -326,7 +375,7 @@ export const missaoBandido = registrarMissao({
   falaAcerto: () => 'Pegou o guaxinim!',
   falaErro: () => null,
   alvoAtual: (missao, estado, mapa = MAPA) => {
-    const b = (estado?.bandido && estado.bandido.fase !== 'pego' && estado.bandido.esconderijoId === missao?.esconderijo?.id)
+    const b = (estado?.bandido && estado.bandido.fase !== 'pego' && estado.bandido.fugaId === missao?.fugaId)
       ? estado.bandido
       : missao?.bandidoInicial;
     return criarAlvoDoBandido(b, missao, mapa);
@@ -337,27 +386,25 @@ export const missaoBandido = registrarMissao({
   avancar: (estado, missao, dt, _entrada, mapa = MAPA) => {
     const bAtivo = estado.bandido
       && estado.bandido.fase !== 'pego'
-      && estado.bandido.esconderijoId === missao?.esconderijo?.id;
+      && estado.bandido.fugaId === missao?.fugaId;
     const atual = bAtivo ? { ...estado.bandido } : { ...missao.bandidoInicial };
     if (!atual?.rota || atual.fase === 'pego') return null;
 
     const eventos = [];
     let tentativas = estado.tentativas || 0;
     let ajudaVisivel = Boolean(estado.ajudaVisivel);
-    const alvoAtual = criarAlvoDoBandido(atual, missao, mapa);
-    const distRota = distanciaPelaRota(estado.carro, alvoAtual, {
+    const opcoesRota = {
       mapa,
       bloquearPonte: !estado.ponte?.baixa,
       bloquearPortao: !estado.portao?.aberto,
-    });
-    const posCarro = posCarroNaRua(estado.carro, mapa);
+    };
+    const alvoAtual = criarAlvoDoBandido(atual, missao, mapa);
+    const distRota = distanciaPelaRota(estado.carro, alvoAtual, opcoesRota);
     const frente = frenteDoVeiculo(estado.veiculo || 'policia');
-    const distEuclidiana = Math.hypot(posCarro.x - alvoAtual.x, posCarro.z - alvoAtual.z);
-    const distFrente = Math.max(0, distEuclidiana - frente);
-    const noFim = atual.s >= atual.rota.comprimentoTotal - 0.05;
 
-    // Pego quando o carro da polícia chega a <= 3,2 m da frente no beco (ou encurralado).
-    if ((noFim || atual.fase === 'encurralado') && distFrente <= 3.2) {
+    // Pego assim que a frente do carro encosta nele, em qualquer rua: o carro nunca passa por
+    // dentro do guaxinim.
+    if (distRota - frente <= DISTANCIA_PEGA) {
       atual.fase = 'pego';
       const itens = [...(estado.itens || [])];
       if (!itens.includes('bolo')) itens.push('bolo');
@@ -390,6 +437,13 @@ export const missaoBandido = registrarMissao({
       };
     }
 
+    // Chegando ao fim da rota: escolhe a próxima rua (nunca um beco) e continua fugindo.
+    if (atual.rota.comprimentoTotal - atual.s < ANTECEDENCIA_DA_ESCOLHA) {
+      const estendida = estenderRota(atual.rota, estado.carro, mapa, estado);
+      if (estendida) atual.rota = estendida;
+    }
+    const noFim = atual.s >= atual.rota.comprimentoTotal - 0.05;
+
     // Erro de direção: o carro virou para o lado errado e está se afastando pela rota.
     const afastando = carroAfastandoDoGuaxinim(estado.carro, alvoAtual, mapa);
     if (afastando && !atual.errouUltimoTrecho) {
@@ -411,6 +465,7 @@ export const missaoBandido = registrarMissao({
     );
 
     if (noFim) {
+      // Só acontece se não houver rua livre para seguir (ponte ou portão fechados).
       if (atual.fase !== 'encurralado') {
         atual.fase = 'encurralado';
         if (!atual.avisouEncurralado) {
@@ -430,19 +485,19 @@ export const missaoBandido = registrarMissao({
       atual.fase = 'esperando';
     } else {
       atual.fase = 'fugindo';
-      const vel = 1.15 * (VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto);
+      const fator = atual.cansado ? FATOR_CANSADO : FATOR_FUGA;
+      const vel = fator * (VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto);
       atual.s = Math.min(atual.rota.comprimentoTotal, atual.s + vel * dt);
       if (!atual.avisouCorreu) {
         atual.avisouCorreu = true;
         eventos.push({ tipo: 'bandidoCorreu', missao });
       }
-      if (atual.s >= atual.rota.comprimentoTotal - 0.05) {
-        atual.fase = 'encurralado';
-        if (!atual.avisouEncurralado) {
-          atual.avisouEncurralado = true;
-          eventos.push({ tipo: 'bandidoEncurralado', missao });
-        }
-      }
+    }
+
+    // Depois do último cruzamento sorteado (2/3/4 pelo nível) ele cansa e a polícia alcança.
+    if (!atual.cansado && atual.s >= (atual.rota.sCansa ?? Infinity)) {
+      atual.cansado = true;
+      eventos.push({ tipo: 'bandidoCansou', missao });
     }
 
     return {

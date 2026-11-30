@@ -305,10 +305,12 @@ pulsa mais forte. As setas ficam desligadas até a ação acabar.
    desce. Som `acerto`, depois a fala de acerto.
 
 **Polícia: pegar o guaxinim.**
-1. Sorteia a casa roubada (1 a 5) e o esconderijo (um dos 6 becos). Monta a **rota de fuga**:
-   do ponto de parada da casa até o beco, com 2 (curto), 3 (médio) ou 4 (longo) cruzamentos de
-   decisão, sem voltar e sem repetir nó (busca aleatória com o `sortear`; se não achar em 50
-   tentativas, usa `caminhoMaisCurto`).
+1. Sorteia a casa roubada (1 a 5) e monta a **rota de fuga**: do ponto de parada da casa, com
+   2 (curto), 3 (médio) ou 4 (longo) cruzamentos de decisão, sem voltar, sem repetir nó e
+   **sem entrar em rua sem saída** (becos, ponte/parque/garagem: só o anel de ruas da cidade,
+   `nosComSaida`). A rota sorteada evita os nós a menos de 12 m da polícia, para ele não correr de
+   frente para o carro (busca aleatória com o `sortear`, 50 tentativas). *(Revisto em 2026-11-30:
+   antes a rota terminava num beco e ele só podia ser pego lá.)*
 2. O guaxinim (`criarGuaxinim`, escala 1,4) sai correndo da porta com o bolo na mão. Fala o
    pedido.
 3. **Perseguição sem frustração:** o guaxinim corre pela rota a 1,15× a velocidade do carro
@@ -316,10 +318,15 @@ pulsa mais forte. As setas ficam desligadas até a ação acabar.
    quando está ≥ 13 m à frente. **Em cada cruzamento ele espera** o carro chegar a ≤ 9 m e só
    então vira, para a criança ver para que lado ele foi.
 4. Se o carro vira para o lado errado, o guaxinim para e chama (“Ei, polícia! Estou aqui!”). A
-   ajuda (trilha verde) leva até ele, contando tentativa como hoje.
-5. No beco ele para a 2 m da interdição (“Ih, rua sem saída!”). Quando a frente do carro chega a
-   ≤ 3,2 m, ele é **pego**: levanta as mãos, a fala, um `pop`, e ele aparece no banco de trás
-   (`bancoDeTras`). O bolo vai para o teto do carro.
+   ajuda (trilha verde) leva até ele, contando tentativa como hoje. Na mesma rua, “lado errado” é
+   ele ficar para trás do carro (não comparar as duas pontas da rua: isso fazia ele parar com o
+   carro indo na direção dele, e o carro passava por dentro).
+5. Passado o último cruzamento sorteado ele **cansa** (“Ufa! Cansei de correr!”) e passa a 0,6×
+   a velocidade do carro, seguindo pela cidade: perto do fim da rota escolhe a próxima rua, a que
+   mais o afasta da polícia, nunca um beco. Ele é **pego em qualquer ponto** quando fica a ≤ 1 m da
+   frente do carro (pela rua): levanta as mãos, a fala, um `pop`, e aparece no banco de trás
+   (`bancoDeTras`). O bolo vai para o teto do carro. (“Ih, rua sem saída!” só se a ponte/portão
+   fecharem todas as saídas.)
 6. Encadeia na hora a **devolução**: “Agora leve o bolo de volta para a casa número N!”. É uma
    missão `levar` (a mesma das entregas da Fase C) que termina na casa roubada.
 

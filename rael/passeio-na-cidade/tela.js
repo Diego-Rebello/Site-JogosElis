@@ -1303,6 +1303,9 @@ const REACOES = Object.freeze({
   bandidoEsperou: (_evento, ctx) => {
     ctx.falas.push('Ei, polícia! Estou aqui!');
   },
+  bandidoCansou: (_evento, ctx) => {
+    ctx.falas.push('Ufa! Cansei de correr!');
+  },
   bandidoEncurralado: (_evento, ctx) => {
     ctx.falas.push('Ih, rua sem saída!');
   },

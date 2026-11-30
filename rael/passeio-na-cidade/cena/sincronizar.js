@@ -1199,7 +1199,7 @@ export function criarSincronizador({
     const estadoBandido = estado.bandido || missao?.bandidoInicial;
 
     if (ehBandido && estadoBandido?.rota && estadoBandido.fase !== 'pego') {
-      const chave = `${estado.indiceMissao}:${missao.esconderijo?.id || ''}`;
+      const chave = `${estado.indiceMissao}:${missao.fugaId || ''}`;
       if (!bandidoVisual || bandidoVisual.chave !== chave) {
         limparBandidoVisual();
         const guaxinim = criarGuaxinim();
