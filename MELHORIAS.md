@@ -10,7 +10,7 @@
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
 > Planejado em 2026-11-29: **P18** (expansão do Passeio na Cidade: veículos de trabalho com
-> missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A, B, C e D feitas** (faltam validações nº 3–5 com o Rael e ok das capturas). Plano em
+> missões em lugares sorteados, Cidade Viva e Parque do Dino), **Fases A, B, C, D e E feitas** (faltam validações com o Rael, medidas no computador dele e ok das capturas finais). Plano em
 > [docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md](docs/planos/PLANO-P18-CIDADE-VIVA-VEICULOS-E-PARQUE-DO-DINO.md),
 > com a referência de arte conferida em `docs/planos/p18-referencia/`, na branch
 > `p18-cidade-viva`. Decisões D1 a D10 confirmadas pelo Diego como recomendado.
@@ -1499,6 +1499,14 @@ mais difícil, com escolha de dificuldade, carros mudando de faixa e óleo na pi
   e ~4 manchas por corrida. Sem tocar, todas as combinações terminam.
 - **Observar com o Rael:** se o rival pequeno no fundo é percebido; se o pisca-pisca é
   entendido; se o óleo diverte ou frustra; qual dificuldade ele escolhe sozinho.
+
+### P18 — Fase E (juntar tudo e verificação final)
+
+**2026-11-30, branch `p18-cidade-viva` (Etapas E1 a E3).** Junção completa dos passeios v2, conquistas e verificação final:
+- **E1 (`mapa.js`, `sorteio.js`, `missoes.js`, `missoes/*.js`, `jogo.js`, `cena/sincronizar.js`):** 46 pontos válidos de calçada para balões (`pontosDeCalcada`, cacheados por mapa), `duracaoEstimada` calibrada por missão em 20 sementes, `montarPasseio` v2 com orçamentos 150/240/330 s ± 20 %, 6 famílias, sem tipo adjacente repetido, ≤ 1 passageiro, ≤ 2 itens, balões dinâmicos separados por ≥ 8 m e assinatura sem repetir o passeio anterior. Teste de ouro substituído por teste de propriedades (`300` passeios — 100 por nível — concluídos pelo robô em `tests/passeio-na-cidade-ouro.test.js`).
+- **E2 (`shared/conquistas-descobertas.js`, `jogo.js`, `tests/conquistas-descobertas.test.js`):** 14 conquistas novas da P18 na página `"cidade"` (19 no total), `cidade-dino` considerando qualquer brincadeira com subida monotônica (`max(anterior, novo)`) e `acumularPasseio` somando contadores numéricos, unindo listas (`casas`, `veiculos`, `lojas`) e preservando marcas antigas do P17.
+- **E3 (`cena/pecas.js`, `cena/pecas-parque.js`, `cena/veiculos.js`, `cena/pecas-cidade.js`, `cena/pecas-missoes.js`, `cena/sincronizar.js`, `tela.js`, `passeio-na-cidade.css`):** corrigido bucket `vertexColors` e junção estática/instancing de fogos, bolos, guaxinim, veículos e Dino 2.0 mantendo os 23 cenários `?medir` em 1366×768 abaixo de 150 chamadas e 150 000 triângulos (**pior caso: `bandido (policia)` com 144 chamadas e 149 988 tri**); rótulo contextual no `<canvas>` (`missão`, `pedido` ou `brincadeira`), `aria-keyshortcuts="Space Enter"` em `#botao-acao` e `prefers-reduced-motion: reduce` silenciando pisca-sirene, pisca-alerta, pernas do guaxinim e pulso decorativo; precache SW de 367 itens (`32 páginas, 0 com erro` em `conferir-paginas.mjs`, abertura offline de convite, plantão e parque com servidor HTTP desligado sem erros).
+- **Falta o Diego / computador do Rael:** aprovar as 10 capturas finais em `/tmp/p18-capturas/etapa-e3-*.png`, medir QPS real e 1º quadro no computador do Rael e rodar as validações nº 3–5 com ele antes do merge para `main`.
 
 ### P18 — Fase D (Parque do Dino)
 

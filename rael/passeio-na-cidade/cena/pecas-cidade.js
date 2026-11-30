@@ -197,6 +197,7 @@ export function criarLoja({
   const pano = malha(
     new THREE.BoxGeometry(largura * 0.98, 0.08, 1.35),
     material(0xffffff, { map: texListras, roughness: 0.8 }),
+    { sombra: false },
   );
   pano.position.set(0, 0, -0.62);
   pano.rotation.x = -0.3;
@@ -751,26 +752,28 @@ export function criarItem(tipo) {
       bruto.add(maca);
     }
   } else if (tipo === 'bolo') {
-    const prato = malha(new THREE.CylinderGeometry(0.36, 0.33, 0.04, 24), material(0xffffff, { roughness: 0.3 }));
+    const brancoBolo = material(0xffffff, { roughness: 0.55 });
+    const prato = malha(new THREE.CylinderGeometry(0.36, 0.33, 0.04, 24), brancoBolo, { sombra: false });
     prato.position.y = 0.02;
-    const massa = malha(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 24), material(0xffd45c, { roughness: 0.7 }));
+    const massa = malha(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 24), material(0xffd45c, { roughness: 0.7 }), { sombra: false });
     massa.position.y = 0.19;
-    const recheio = malha(new THREE.CylinderGeometry(0.285, 0.285, 0.05, 24), material(0xff7aa8, { roughness: 0.6 }));
+    const recheio = malha(new THREE.CylinderGeometry(0.285, 0.285, 0.05, 24), material(0xff7aa8, { roughness: 0.6 }), { sombra: false });
     recheio.position.y = 0.19;
-    const cobertura = malha(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 24), material(0xfff8f0, { roughness: 0.4 }));
+    const coberturaMat = material(0xfff8f0, { roughness: 0.55 });
+    const cobertura = malha(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 24), coberturaMat, { sombra: false });
     cobertura.position.y = 0.37;
     bruto.add(prato, massa, recheio, cobertura);
     for (let k = 0; k < 8; k += 1) {
       const a = (k / 8) * Math.PI * 2;
-      const pingo = malha(new THREE.SphereGeometry(0.06, 8, 6), material(0xfff8f0, { roughness: 0.4 }), { sombra: false });
+      const pingo = malha(new THREE.SphereGeometry(0.06, 8, 6), coberturaMat, { sombra: false });
       pingo.scale.set(1, 1.6, 0.6);
       pingo.position.set(Math.cos(a) * 0.29, 0.31, Math.sin(a) * 0.29);
       pingo.rotation.y = -a;
       bruto.add(pingo);
     }
-    const cereja = malha(new THREE.SphereGeometry(0.08, 14, 10), material(0xe8333a, { roughness: 0.25 }));
+    const cereja = malha(new THREE.SphereGeometry(0.08, 14, 10), material(0xe8333a, { roughness: 0.55 }), { sombra: false });
     cereja.position.y = 0.48;
-    const cabinho = malha(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5), material(0x3f9e4f));
+    const cabinho = malha(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5), material(0x3f9e4f), { sombra: false });
     cabinho.position.set(0.03, 0.57, 0);
     cabinho.rotation.z = -0.4;
     bruto.add(cereja, cabinho);

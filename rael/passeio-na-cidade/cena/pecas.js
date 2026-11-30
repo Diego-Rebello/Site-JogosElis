@@ -114,8 +114,13 @@ export function juntarPorMaterial(
 
     let matDestino = mat;
     let chaveMat = `mat:${mat.uuid}`;
-    if (mat.isMeshStandardMaterial && !mat.map && !mat.vertexColors) {
-      pintarVertices(geom, mat.color);
+    if (mat.isMeshStandardMaterial && !mat.map && (!mat.vertexColors || mat.color?.getHex?.() === 0xffffff)) {
+      if (!geom.attributes.color) {
+        pintarVertices(geom, mat.color);
+      }
+      if (geom.attributes.uv) {
+        geom.deleteAttribute('uv');
+      }
       matDestino = materialPorCorDeVertice(mat, { agruparFoscas });
       chaveMat = `vcol:${matDestino.uuid}`;
     }
@@ -338,6 +343,7 @@ export function criarPredio({
     const pano = malha(
       new THREE.BoxGeometry(largura * 0.95, 0.08, 1.2),
       new THREE.MeshStandardMaterial({ map: textura, roughness: 0.8 }),
+      { sombra: false },
     );
     pano.position.set(0, 2.05, 0.55);
     pano.rotation.x = 0.28;
@@ -387,7 +393,7 @@ export function criarPoste() {
 }
 
 /** Carrinho azul do Rael: frente em -z no modelo. */
-export function criarCarrinho(cor = COR.carro) {
+export function criarCarrinho(cor = COR.carro, { adicionarAoCorpo } = {}) {
   const g = new THREE.Group();
   const corpoBruto = new THREE.Group();
   const pintura = material(cor, { roughness: 0.35, metalness: 0.15 });
@@ -427,6 +433,7 @@ export function criarCarrinho(cor = COR.carro) {
   bolinha.position.set(0.45, 1.89, 0.6);
   corpoBruto.add(antena, bolinha);
 
+  adicionarAoCorpo?.(corpoBruto);
   const corpo = juntarPorMaterial(corpoBruto);
   g.add(corpo);
 
@@ -438,11 +445,12 @@ export function criarCarrinho(cor = COR.carro) {
     [0.62, 0.76],
   ]) {
     const rodaBruta = new THREE.Group();
-    const pneu = malha(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 20), material(COR.pneu, { roughness: 0.9 }));
+    const pneu = malha(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 20), material(COR.pneu, { roughness: 0.9 }), { sombra: false });
     pneu.rotation.z = Math.PI / 2;
     const calota = malha(
       new THREE.CylinderGeometry(0.15, 0.15, 0.28, 16),
       material(COR.calota),
+      { sombra: false },
     );
     calota.rotation.z = Math.PI / 2;
     rodaBruta.add(pneu, calota);
@@ -494,7 +502,6 @@ export function criarSemaforo() {
     lampada.position.set(0, y, 0.24);
     const viseira = caixa(0.46, 0.05, 0.22, 0x2b2f36);
     viseira.position.set(0, y + 0.21, 0.33);
-    viseira.castShadow = false;
     estruturaBruta.add(viseira);
 
     const brilho = new THREE.Sprite(
@@ -598,9 +605,9 @@ export function criarAlavanca() {
   const base = caixaRedonda(0.9, 0.5, 0.9, 0.1, 0x3a404b);
   base.position.y = 0.25;
   const bracoBruto = new THREE.Group();
-  const haste = malha(new THREE.CylinderGeometry(0.07, 0.07, 1.2, 8), material(0xd9dde3, { metalness: 0.5 }));
+  const haste = malha(new THREE.CylinderGeometry(0.07, 0.07, 1.2, 8), material(0xd9dde3, { metalness: 0.5 }), { sombra: false });
   haste.position.y = 0.6;
-  const bola = malha(new THREE.SphereGeometry(0.24, 18, 12), material(0xe8333a, { roughness: 0.35 }));
+  const bola = malha(new THREE.SphereGeometry(0.24, 18, 12), material(0xe8333a, { roughness: 0.35 }), { sombra: false });
   bola.position.y = 1.25;
   bracoBruto.add(haste, bola);
   const braco = juntarPorMaterial(bracoBruto);
@@ -743,13 +750,16 @@ export function criarInterdicao({ meiaRua, giroPlaca = 0 }) {
 export function criarChave() {
   const bruto = new THREE.Group();
   const ouro = material(0xffd23f, { metalness: 0.7, roughness: 0.25, emissive: 0x6a4a00, emissiveIntensity: 0.25 });
-  const argola = malha(new THREE.TorusGeometry(0.28, 0.09, 12, 24), ouro);
+  const argola = malha(new THREE.TorusGeometry(0.28, 0.09, 12, 24), ouro, { sombra: false });
   argola.position.y = 0.45;
   const haste = caixa(0.12, 0.8, 0.1, ouro);
+  haste.castShadow = false;
   haste.position.y = -0.2;
   const dente1 = caixa(0.25, 0.1, 0.1, ouro);
+  dente1.castShadow = false;
   dente1.position.set(0.15, -0.5, 0);
   const dente2 = caixa(0.18, 0.1, 0.1, ouro);
+  dente2.castShadow = false;
   dente2.position.set(0.12, -0.3, 0);
   bruto.add(argola, haste, dente1, dente2);
   return juntarPorMaterial(bruto);
@@ -830,7 +840,7 @@ export function criarMarcador(cor = 0x22d36b) {
   const seta = malha(
     new THREE.ConeGeometry(0.6, 1.1, 4),
     new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.35, roughness: 0.4 }),
-    { recebe: false },
+    { sombra: false, recebe: false },
   );
   seta.rotation.x = Math.PI;
   const anel = new THREE.Mesh(

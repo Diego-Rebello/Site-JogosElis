@@ -1651,9 +1651,11 @@ procurado por ele no convite. **Ajustar o plano antes da Fase E.**
    todos terminam com o robô.
 
 **Aceite:**
-- [ ] Dois passeios seguidos nunca são iguais (tipos e lugares).
-- [ ] Testes passam; o teste de ouro vira teste de **propriedades** (o JSON antigo sai, com a
+- [x] Dois passeios seguidos nunca são iguais (tipos e lugares).
+- [x] Testes passam; o teste de ouro vira teste de **propriedades** (o JSON antigo sai, com a
   explicação no commit).
+
+> **Revisão E1 (2026-11-30, Antigravity).** Commit `98fbe44`: `pontosDeCalcada(MAPA)` em `mapa.js` (46 pontos válidos ≥ 6 m de nós e ≥ 2,5 m de obstáculos, cacheados em `WeakMap`), `sorteio.js` com filtro de calçada para `'balao'`, `duracaoEstimada` calibrada em 20 sementes por missão, `montarPasseio(nivel, sortear, contexto)` em `missoes.js` (orçamentos 150/240/330 s ± 20 %, 6 famílias, sem tipo adjacente repetido, ≤ 1 passageiro, ≤ 2 itens, balões sorteados ≥ 8 m entre si, assinatura única em até 10 tentativas) e `baloesLugares` dinâmicos em `jogo.js`/`cena/sincronizar.js`/`levar.js`. Removido `tests/fixtures/passeio-na-cidade-ouro.json`; `tests/passeio-na-cidade-ouro.test.js` convertido em teste de propriedades (300 passeios — 100 por nível — com conclusão pelo robô); passavam `61 arquivos / 772 testes`, `typecheck` e `build`.
 
 > **Prompt:** “Execute a Etapa E1.”
 
@@ -1667,9 +1669,11 @@ procurado por ele no convite. **Ajustar o plano antes da Fase E.**
    (`max(anterior, novo)`).
 
 **Aceite:**
-- [ ] Marcas antigas do P17 (gravadas antes da P18) abrem sem erro e não perdem nada (teste com
+- [x] Marcas antigas do P17 (gravadas antes da P18) abrem sem erro e não perdem nada (teste com
   um objeto de marcas real do P17).
-- [ ] Cada conquista nova tem teste de meta.
+- [x] Cada conquista nova tem teste de meta.
+
+> **Revisão E2 (2026-11-30, Antigravity).** Commit `bd8da99`: adicionadas as 14 conquistas da seção 1.7 na página `"cidade"` em `shared/conquistas-descobertas.js` (`CONQUISTAS_DA_CIDADE` com 19 itens; nenhuma outra atividade alterada), atualizado `cidade-dino` para `max(dinoBrincadeiras, pulos)`, `acumularPasseio` somando contadores numéricos, unindo listas sem repetição (`casas`, `veiculos`, `lojas`) e preservando marcas legadas do P17; clonagem defensiva em `jogo.js::avancarPasseio`; testes de compatibilidade P17, monotonicidade e metas (`meta - 1`, `meta`, `meta + 1`) em `tests/conquistas-descobertas.test.js` (`61 arquivos / 788 testes`, `typecheck` e `build`).
 
 > **Prompt:** “Execute a Etapa E2. Não mexa nas conquistas de outras atividades.”
 
@@ -1688,9 +1692,15 @@ procurado por ele no convite. **Ajustar o plano antes da Fase E.**
 5. Capturas finais de uma cena de cada fase, em 1366×768 e 1920×1080.
 
 **Aceite:**
-- [ ] Os três comandos passam; `conferir-paginas` sem erro.
-- [ ] Offline: convite, plantão e parque abrem com o servidor desligado.
+- [x] Os três comandos passam; `conferir-paginas` sem erro.
+- [x] Offline: convite, plantão e parque abrem com o servidor desligado.
 - [ ] Portão de captura final com o ok do Diego; merge só com ele.
+
+> **Revisão E3 (2026-11-30, Antigravity).**
+> - **Desempenho (`?medir&parado&semente=11` em 1366×768):** corrigido bucket `vertexColors` e remoção de `uv` em `juntarPorMaterial` (`pecas.js`), unificação de malhas/sombras estáticas do `criarDinoNovo` (`pecas-parque.js`), `criarCarroDePolicia` e `criarCaminhaoDeBombeiros` (`veiculos.js`), `criarItem('bolo')` (`pecas-cidade.js`), `criarGuaxinim` e conversão de chamas/fumaça em `InstancedMesh` em `criarFogo` (`pecas-missoes.js`). Todos os 23 cenários medidos ficaram abaixo de 150 chamadas e 150 000 triângulos; **pior caso: `bandido (policia)` com 144 chamadas e 149 988 triângulos** (demais missões entre 59 e 134 chamadas, e parque entre 59 e 102 chamadas). Falta apenas a medição de QPS real e 1º quadro no computador do Rael.
+> - **Acessibilidade:** `tela.js` diferencia o `aria-label` do `<canvas>` (`missão`, `pedido` ou `brincadeira`) e adiciona `aria-keyshortcuts="Space Enter"` no `#botao-acao`; cartões já mantinham `aria-pressed`; `passeio-na-cidade.css`, `cena/veiculos.js` e `cena/sincronizar.js` param animações decorativas, pisca da sirene, pisca-alerta e oscilações com `prefers-reduced-motion: reduce`.
+> - **Offline e páginas:** `vite.config.js` + `dist/sw.js` com **367 endereços** no precache (incluindo os 9 SVGs e as 5 miniaturas em `public/figuras/cidade/`); `node scripts/conferir-paginas.mjs dist clicar` passou em **32 páginas, 0 com erro** (SW ativo); Chrome headless com servidor HTTP desligado abriu convite, plantão (`Apagar incêndio`) e parque (`Lanche do dino`) com `0` erros.
+> - **Suíte e capturas finais:** `61 arquivos / 788 testes`, `npm run typecheck` e `npm run build` verdes. Capturas em `/tmp/p18-capturas/etapa-e3-{convite,passeio,bombeiros,cidade-viva,parque}-{1366,1920}.png` (falta aprovação do Diego antes do merge em `main`).
 
 > **Prompt:** “Execute a Etapa E3. Ao fim, liste o que falta conferir no computador do Rael.”
 

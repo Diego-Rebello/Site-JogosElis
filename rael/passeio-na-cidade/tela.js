@@ -773,8 +773,11 @@ function atualizarPainelDaMissao() {
 
   progressoEl.innerHTML = '';
   const missoes = estadoJogo.missoes || [];
+  const unidade = estadoJogo.modo === 'parque'
+    ? 'brincadeira'
+    : (ehVeiculoDeTrabalho(estadoJogo.veiculo) ? 'pedido' : 'missão');
   const contagem = (estadoJogo.nivel !== 'livre' && missoes.length && !estadoJogo.concluido)
-    ? `, missão ${Math.min(estadoJogo.indiceMissao + 1, missoes.length)} de ${missoes.length}`
+    ? `, ${unidade} ${Math.min(estadoJogo.indiceMissao + 1, missoes.length)} de ${missoes.length}`
     : '';
   canvasEl.setAttribute('aria-label', `Cidade em 3D: ${titulo}${contagem}`);
   if (estadoJogo.nivel === 'livre' || !missoes.length) {
@@ -880,6 +883,7 @@ function atualizarBotoesSeta() {
       $('acao-icone').textContent = cfg.icone;
       $('acao-rotulo').textContent = cfg.label;
       botaoAcao.setAttribute('aria-label', cfg.ariaLabel);
+      botaoAcao.setAttribute('aria-keyshortcuts', 'Space Enter');
       botaoAcao.classList.toggle('botao--acao-lembrete', Boolean(acao.lembrado));
     }
   }

@@ -26,7 +26,7 @@ export function criarDinoNovo({
   const barriga = material(COR_NOVA.dinoBarriga, { roughness: 0.6 });
   const placaA = material(COR_NOVA.dinoPlaca, { roughness: 0.5 });
   const placaB = material(COR_NOVA.dinoPlacaClara, { roughness: 0.5 });
-  const branco = material(0xffffff, { roughness: 0.25 });
+  const branco = material(0xffffff, { roughness: 0.2 });
   const escuro = material(COR_NOVA.olhoEscuro, { roughness: 0.2 });
 
   // Tronco (ovo deitado) e barriga.
@@ -45,9 +45,9 @@ export function criarDinoNovo({
     const peGrupo = new THREE.Group();
     peGrupo.position.set(x, 0.5, 0.12);
     const peBruto = new THREE.Group();
-    const perna = malha(new THREE.CylinderGeometry(0.19, 0.21, 0.5, 14), verde);
+    const perna = malha(new THREE.CylinderGeometry(0.19, 0.21, 0.5, 14), verde, { sombra: false });
     perna.position.set(0, -0.23, 0);
-    const pe = malha(new THREE.SphereGeometry(0.22, 16, 10), claro);
+    const pe = malha(new THREE.SphereGeometry(0.22, 16, 10), claro, { sombra: false });
     pe.scale.set(1, 0.5, 1.35);
     pe.position.set(0, -0.43, -0.16);
     peBruto.add(perna, pe);
@@ -60,7 +60,7 @@ export function criarDinoNovo({
   const bracos = [];
   for (const lado of [-1, 1]) {
     const braco = new THREE.Group();
-    const peca = malha(new THREE.CapsuleGeometry(0.085, 0.24, 6, 10), verde);
+    const peca = malha(new THREE.CapsuleGeometry(0.085, 0.24, 6, 10), verde, { sombra: false });
     peca.rotation.x = Math.PI / 2 - 0.5;
     peca.position.set(0, 0, -0.12);
     braco.add(peca);
@@ -87,7 +87,6 @@ export function criarDinoNovo({
   rabo.add(juntarPorMaterial(raboBruto));
 
   // Placas das costas (fileira do alto da cabeça até o rabo: a silhueta vista de cima).
-  const costasBruto = new THREE.Group();
   for (const [z, y, h, k] of [
     [-0.22, 1.52, 0.52, 0],
     [0.14, 1.5, 0.58, 1],
@@ -97,7 +96,7 @@ export function criarDinoNovo({
     placa.scale.set(0.42, 1, 1);
     placa.position.set(0, y, z);
     placa.rotation.x = 0.18 * (z - 0.1);
-    costasBruto.add(placa);
+    troncoBruto.add(placa);
   }
 
   // Cabeça (pivô no pescoço), com focinho, mandíbula, olhos e bochechas.
@@ -111,8 +110,9 @@ export function criarDinoNovo({
   focinho.scale.set(1.08, 0.72, 1.05);
   focinho.position.set(0, 0.2, -0.58);
   cabecaBruta.add(cranio, focinho);
+  const escuroFosco = material(COR_NOVA.olhoEscuro, { roughness: 0.5 });
   for (const x of [-0.11, 0.11]) {
-    const narina = malha(new THREE.SphereGeometry(0.04, 10, 8), escuro, { sombra: false });
+    const narina = malha(new THREE.SphereGeometry(0.04, 10, 8), escuroFosco);
     narina.position.set(x, 0.36, -0.92);
     cabecaBruta.add(narina);
   }
@@ -120,7 +120,6 @@ export function criarDinoNovo({
     const bochecha = malha(
       new THREE.SphereGeometry(0.1, 14, 10),
       material(COR_NOVA.bochecha, { roughness: 0.7 }),
-      { sombra: false },
     );
     bochecha.scale.set(1, 0.7, 0.4);
     bochecha.position.set(x, 0.16, -0.52);
@@ -135,7 +134,6 @@ export function criarDinoNovo({
   const bocaDentro = malha(
     new THREE.SphereGeometry(0.27, 18, 12),
     material(COR_NOVA.bocaDentro, { roughness: 0.6 }),
-    { sombra: false },
   );
   bocaDentro.scale.set(1, 0.5, 1);
   bocaDentro.position.set(0, 0.03, -0.62);
@@ -144,17 +142,19 @@ export function criarDinoNovo({
 
   const mandibula = new THREE.Group();
   mandibula.position.set(0, 0.02, -0.28);
-  const queixo = malha(new THREE.SphereGeometry(0.33, 20, 12), claro);
+  const mandibulaBruta = new THREE.Group();
+  const queixo = malha(new THREE.SphereGeometry(0.33, 20, 12), claro, { sombra: false });
   queixo.scale.set(1.05, 0.42, 1);
   queixo.position.set(0, -0.02, -0.36);
   const sorriso = malha(
     new THREE.TorusGeometry(0.16, 0.026, 8, 24, Math.PI),
-    escuro,
+    escuroFosco,
     { sombra: false },
   );
   sorriso.rotation.set(Math.PI, 0, 0);
   sorriso.position.set(0, 0.07, -0.68);
-  mandibula.add(queixo, sorriso);
+  mandibulaBruta.add(queixo, sorriso);
+  mandibula.add(juntarPorMaterial(mandibulaBruta));
   cabeca.add(mandibula);
 
   // Olhos grandes com brilho, no alto da frente da cabeça (pivô já no centro dos olhos).
@@ -174,7 +174,7 @@ export function criarDinoNovo({
   olhos.add(juntarPorMaterial(olhosBrutos));
   cabeca.add(olhos);
 
-  corpo.add(juntarPorMaterial(troncoBruto), juntarPorMaterial(costasBruto), rabo, cabeca);
+  corpo.add(juntarPorMaterial(troncoBruto), rabo, cabeca);
   g.add(corpo);
 
   const matContato = new THREE.MeshBasicMaterial({

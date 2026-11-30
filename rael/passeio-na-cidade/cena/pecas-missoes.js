@@ -8,13 +8,14 @@ import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
 import { caixa, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
 import { COR_VEICULO } from './veiculos.js';
 
+const _mFogo = new THREE.Matrix4();
+
 /**
- * Fogo no telhado: 5 chamas (cone laranja + miolo amarelo, juntados por chama para 2 materiais)
- * e coluna de fumaça cinza até ~7 m (1 material próprio).
+ * Fogo no telhado: 5 chamas em 2 InstancedMesh (cone laranja + miolo amarelo)
+ * e coluna de fumaça cinza em InstancedMesh até ~7 m (1 material próprio).
  */
 export function criarFogo() {
   const g = new THREE.Group();
-  const chamas = [];
   const posicoes = [
     [0, 0, 0, 1.9],
     [-0.95, -0.1, 0.35, 1.45],
@@ -25,24 +26,23 @@ export function criarFogo() {
   const laranja = material(0xff9a1a, { emissive: 0xff6a00, emissiveIntensity: 1.2, roughness: 0.6 });
   const amarelo = material(0xfff27a, { emissive: 0xffe000, emissiveIntensity: 1.4, roughness: 0.6 });
 
-  for (const [x, y, z, s] of posicoes) {
-    const chamaBruta = new THREE.Group();
-    const fora = malha(new THREE.ConeGeometry(0.42, 1.3, 14), laranja, { sombra: false });
-    fora.position.y = 0.65;
-    const bolaFora = malha(new THREE.SphereGeometry(0.42, 14, 10), laranja, { sombra: false });
-    const dentro = malha(new THREE.ConeGeometry(0.3, 1.0, 12), amarelo, { sombra: false });
-    dentro.position.set(0, 0.5, -0.2);
-    const bolaDentro = malha(new THREE.SphereGeometry(0.3, 12, 8), amarelo, { sombra: false });
-    bolaDentro.position.set(0, 0.05, -0.2);
-    chamaBruta.add(fora, bolaFora, dentro, bolaDentro);
+  const chamaBruta = new THREE.Group();
+  const fora = malha(new THREE.ConeGeometry(0.42, 1.3, 14), laranja, { sombra: false });
+  fora.position.y = 0.65;
+  const bolaFora = malha(new THREE.SphereGeometry(0.42, 14, 10), laranja, { sombra: false });
+  const dentro = malha(new THREE.ConeGeometry(0.3, 1.0, 12), amarelo, { sombra: false });
+  dentro.position.set(0, 0.5, -0.2);
+  const bolaDentro = malha(new THREE.SphereGeometry(0.3, 12, 8), amarelo, { sombra: false });
+  bolaDentro.position.set(0, 0.05, -0.2);
+  chamaBruta.add(fora, bolaFora, dentro, bolaDentro);
 
-    const chama = juntarPorMaterial(chamaBruta);
-    chama.position.set(x, y, z);
-    chama.scale.setScalar(s);
-    chama.userData.escala = s;
-    g.add(chama);
-    chamas.push(chama);
-  }
+  const prototipo = juntarPorMaterial(chamaBruta);
+  const [malhaFora, malhaDentro] = prototipo.children;
+  const chamaFora = new THREE.InstancedMesh(malhaFora.geometry, malhaFora.material, posicoes.length);
+  const chamaDentro = new THREE.InstancedMesh(malhaDentro.geometry, malhaDentro.material, posicoes.length);
+  chamaFora.castShadow = false;
+  chamaDentro.castShadow = false;
+  g.add(chamaFora, chamaDentro);
 
   const matBrilho = new THREE.SpriteMaterial({
     map: texturaDeHalo(),
@@ -58,7 +58,6 @@ export function criarFogo() {
   brilho.position.y = 1;
   g.add(brilho);
 
-  const fumaca = [];
   const materialFumaca = new THREE.MeshStandardMaterial({
     color: COR_VEICULO.fumaca,
     roughness: 1,
@@ -66,33 +65,66 @@ export function criarFogo() {
     opacity: 0.8,
   });
   materialFumaca.userData.proprio = true;
+  const fumacaDados = [];
   for (let i = 0; i < 7; i += 1) {
-    const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 + i * 0.12, 1), materialFumaca);
-    bola.position.set(Math.sin(i * 1.7) * 0.35, 1.65 + i * 0.88, Math.cos(i * 1.3) * 0.25);
-    bola.userData.base = bola.position.clone();
-    g.add(bola);
-    fumaca.push(bola);
+    fumacaDados.push({
+      base: new THREE.Vector3(Math.sin(i * 1.7) * 0.35, 1.65 + i * 0.88, Math.cos(i * 1.3) * 0.25),
+      raio: 0.55 + i * 0.12,
+    });
   }
+  const fumaca = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), materialFumaca, fumacaDados.length);
+  fumaca.castShadow = false;
+  g.add(fumaca);
 
-  g.userData = { chamas, fumaca, brilho, intensidade: 1 };
+  g.userData = {
+    chamaFora,
+    chamaDentro,
+    chamasPosicoes: posicoes,
+    fumaca,
+    fumacaDados,
+    brilho,
+    intensidade: 1,
+  };
+  definirFogo(g, 1);
+  animarFumacaDoFogo(g, 0, { parado: true });
   return g;
+}
+
+export function animarFumacaDoFogo(fogo, t = 0, { parado = false } = {}) {
+  const { fumaca, fumacaDados } = fogo?.userData || {};
+  if (!fumaca || !fumacaDados) return;
+  for (let i = 0; i < fumaca.count; i += 1) {
+    const { base, raio } = fumacaDados[i];
+    const x = parado ? base.x : base.x + Math.sin(t * 1.4 + i * 0.9) * 0.28;
+    const z = parado ? base.z : base.z + Math.cos(t * 1.1 + i * 0.7) * 0.2;
+    _mFogo.makeScale(raio, raio, raio).setPosition(x, base.y, z);
+    fumaca.setMatrixAt(i, _mFogo);
+  }
+  fumaca.instanceMatrix.needsUpdate = true;
 }
 
 export function definirFogo(fogo, quanto) {
   if (!fogo?.userData) return;
-  const { chamas, fumaca, brilho } = fogo.userData;
+  const { chamaFora, chamaDentro, chamasPosicoes, fumaca, brilho } = fogo.userData;
   const q = Math.max(0, Math.min(1, Number(quanto) || 0));
   fogo.userData.intensidade = q;
-  chamas.forEach(c => {
-    c.scale.setScalar(c.userData.escala * Math.max(0.001, q));
-    c.visible = q > 0.02;
-  });
+  const visivel = q > 0.02;
+  chamaFora.visible = visivel;
+  chamaDentro.visible = visivel;
+  if (visivel) {
+    chamasPosicoes.forEach(([x, y, z, s], i) => {
+      const esc = s * Math.max(0.001, q);
+      _mFogo.makeScale(esc, esc, esc).setPosition(x, y, z);
+      chamaFora.setMatrixAt(i, _mFogo);
+      chamaDentro.setMatrixAt(i, _mFogo);
+    });
+    chamaFora.instanceMatrix.needsUpdate = true;
+    chamaDentro.instanceMatrix.needsUpdate = true;
+  }
   brilho.material.opacity = 0.6 * q;
-  brilho.visible = q > 0.02;
-  fumaca.forEach((b, i) => {
-    b.visible = i < Math.ceil(2 + 5 * q);
-    b.material.color.setHex(q > 0.05 ? COR_VEICULO.fumaca : 0xeef2f6);
-  });
+  brilho.visible = visivel;
+  fumaca.count = Math.ceil(2 + 5 * q);
+  fumaca.material.color.setHex(q > 0.05 ? COR_VEICULO.fumaca : 0xeef2f6);
 }
 
 /** Jato d'água: gotas azul-claras numa parábola de `de` até `para` (InstancedMesh). */
@@ -179,33 +211,32 @@ export function criarGuaxinim({ bracosParaCima = false } = {}) {
   const mascara = malha(
     new THREE.SphereGeometry(0.305, 22, 10, Math.PI * 0.95, Math.PI * 1.1, Math.PI * 0.36, Math.PI * 0.2),
     escuro,
-    { sombra: false },
   );
   mascara.scale.set(1.13, 0.96, 1.02);
   cabeca.add(mascara);
   const focinho = malha(new THREE.SphereGeometry(0.14, 16, 12), claro);
   focinho.scale.set(1.1, 0.8, 1);
   focinho.position.set(0, -0.08, -0.26);
-  const nariz = malha(new THREE.SphereGeometry(0.055, 12, 8), escuro, { sombra: false });
+  const nariz = malha(new THREE.SphereGeometry(0.055, 12, 8), escuro);
   nariz.position.set(0, -0.03, -0.39);
   cabeca.add(focinho, nariz);
   for (const lado of [-1, 1]) {
-    const olho = malha(new THREE.SphereGeometry(0.075, 14, 10), material(0xffffff, { roughness: 0.3 }), { sombra: false });
+    const olho = malha(new THREE.SphereGeometry(0.075, 14, 10), material(0xffffff, { roughness: 0.5 }));
     olho.position.set(lado * 0.12, 0.05, -0.25);
-    const pupila = malha(new THREE.SphereGeometry(0.04, 10, 8), material(0x111111), { sombra: false });
+    const pupila = malha(new THREE.SphereGeometry(0.04, 10, 8), material(0x111111, { roughness: 0.6 }));
     pupila.position.set(lado * 0.12, 0.05, -0.32);
-    const sobrancelha = malha(new THREE.SphereGeometry(0.06, 10, 6), claro, { sombra: false });
+    const sobrancelha = malha(new THREE.SphereGeometry(0.06, 10, 6), claro);
     sobrancelha.scale.set(1.6, 0.5, 0.6);
     sobrancelha.position.set(lado * 0.13, 0.17, -0.24);
     const orelha = malha(new THREE.SphereGeometry(0.1, 12, 8), pelo);
     orelha.scale.set(1, 1.1, 0.5);
     orelha.position.set(lado * 0.22, 0.25, 0);
-    const orelhaDentro = malha(new THREE.SphereGeometry(0.06, 10, 6), escuro, { sombra: false });
+    const orelhaDentro = malha(new THREE.SphereGeometry(0.06, 10, 6), escuro);
     orelhaDentro.scale.set(1, 1.1, 0.4);
     orelhaDentro.position.set(lado * 0.22, 0.25, -0.04);
     cabeca.add(olho, pupila, sobrancelha, orelha, orelhaDentro);
   }
-  const sorriso = malha(new THREE.TorusGeometry(0.06, 0.014, 6, 16, Math.PI), escuro, { sombra: false });
+  const sorriso = malha(new THREE.TorusGeometry(0.06, 0.014, 6, 16, Math.PI), escuro);
   sorriso.rotation.z = Math.PI;
   sorriso.position.set(0, -0.12, -0.36);
   cabeca.add(sorriso);

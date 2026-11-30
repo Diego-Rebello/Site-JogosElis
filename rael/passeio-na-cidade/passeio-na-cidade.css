@@ -908,7 +908,8 @@ body a {
   }
 
   .botao--seta-ajuda,
-  .botao--bloco-ajuda {
+  .botao--bloco-ajuda,
+  .botao--brincadeira-ajuda {
     animation: none;
   }
 }

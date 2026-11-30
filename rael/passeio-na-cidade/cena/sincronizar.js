@@ -37,7 +37,7 @@ import {
 } from './pecas-cidade.js';
 import { abrirBocaDoDino, criarDinoNovo, criarFruta, criarOndaDeSom, criarOvo, criarSurpresa } from './pecas-parque.js';
 import {
-  atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
+  animarFumacaDoFogo, atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
   criarMangueira, criarMedidorDeCombustivel, criarObra, definirEtapaDaObra,
   definirFogo, desenharBombaDeCombustivel, posicionarJato, posicionarMangueira,
@@ -1224,7 +1224,7 @@ export function criarSincronizador({
       g.position.set(p.x + ladoX, 0.2 + puloEspera, p.z + ladoZ);
       g.rotation.y = Math.atan2(-vet[0], -vet[1]);
 
-      if (estadoBandido.fase === 'fugindo' && (!imediato || tempoFixo !== null)) {
+      if (estadoBandido.fase === 'fugindo' && !reduzirMovimento && (!imediato || tempoFixo !== null)) {
         g.userData.pernas.forEach((perna, i) => {
           perna.rotation.x = Math.sin(t * 14 + i * Math.PI) * 0.6;
         });
@@ -1303,12 +1303,8 @@ export function criarSincronizador({
       definirFogo(incendioVisual.fogo, progressoFogo);
 
       // Balanço suave das bolas de fumaça até ~7 m acima do telhado.
-      incendioVisual.fogo.userData.fumaca.forEach((bola, i) => {
-        const base = bola.userData.base;
-        if (!reduzirMovimento && (!imediato || dt > 0)) {
-          bola.position.x = base.x + Math.sin(t * 1.4 + i * 0.9) * 0.28;
-          bola.position.z = base.z + Math.cos(t * 1.1 + i * 0.7) * 0.2;
-        }
+      animarFumacaDoFogo(incendioVisual.fogo, t, {
+        parado: reduzirMovimento || (imediato && dt <= 0),
       });
 
       // Escada gira para a casa e sobe 0,42 rad em 0,6 s.
@@ -1651,7 +1647,7 @@ export function criarSincronizador({
         };
       }
 
-      const aceso = imediato || (Math.floor(t * 3) % 2 === 0);
+      const aceso = imediato || reduzirMovimento || (Math.floor(t * 3) % 2 === 0);
       for (const pisca of combustivelVisual.grupo.userData.piscas || []) {
         pisca.visible = aceso;
       }
@@ -3029,7 +3025,9 @@ export function criarSincronizador({
 
     if (tempoFixo === null) relogioBrinquedos += dt;
     const tBrinquedos = tempoFixo !== null ? tempoFixo : relogioBrinquedos;
-    piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0);
+    piscarLuzes(carro, tempoFixo !== null ? tempoFixo : (relogioBrinquedos || 0.05), (estado.sirene || 0) > 0, {
+      estatico: reduzirMovimento,
+    });
     if (carro.userData.tambor && !reduzirMovimento && (!imediato || tempoFixo !== null)) {
       const rotPorSeg = (estado.acao?.animando || 0) > 0 ? 3 : 0.8;
       // Soma o ângulo quadro a quadro: com `t × velocidade` o tambor saltava ao trocar de 0,8

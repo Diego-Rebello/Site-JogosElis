@@ -52,9 +52,9 @@ function rodas(grupo, posicoes, raio = 0.32) {
   const lista = [];
   for (const [x, z] of posicoes) {
     const rodaBruta = new THREE.Group();
-    const pneu = malha(new THREE.CylinderGeometry(raio, raio, 0.28, 20), material(COR.pneu, { roughness: 0.9 }));
+    const pneu = malha(new THREE.CylinderGeometry(raio, raio, 0.28, 20), material(COR.pneu, { roughness: 0.9 }), { sombra: false });
     pneu.rotation.z = Math.PI / 2;
-    const calota = malha(new THREE.CylinderGeometry(raio * 0.5, raio * 0.5, 0.3, 16), material(COR.calota));
+    const calota = malha(new THREE.CylinderGeometry(raio * 0.5, raio * 0.5, 0.3, 16), material(COR.calota), { sombra: false });
     calota.rotation.z = Math.PI / 2;
     rodaBruta.add(pneu, calota);
     const roda = juntarPorMaterial(rodaBruta);
@@ -103,16 +103,20 @@ function cabine(grupoBruto, { cor, z = -1.25, comprimento = 1.15, altura = 1.2 }
     grupoBruto.add(farol);
   }
   const parachoque = caixaRedonda(1.62, 0.22, 0.2, 0.08, COR_VEICULO.cromado, { roughness: 0.4, metalness: 0.4 });
+  parachoque.castShadow = false;
   parachoque.position.set(0, 0.36, z - comprimento / 2 - 0.06);
   grupoBruto.add(bloco, vidro, parachoque);
   return bloco;
 }
 
 /** Barra de luzes da sirene. `cores` = [esquerda, direita]. Devolve as duas luzes (piscam). */
-function barraDeLuzes(grupoBruto, corpo, { y, z, cores, largura = 0.9 }) {
-  const base = caixaRedonda(largura + 0.1, 0.1, 0.3, 0.04, COR_VEICULO.escuro);
-  base.position.set(0, y, z);
-  grupoBruto.add(base);
+function barraDeLuzes(grupoBruto, corpo, { y, z, cores, largura = 0.9, incluirBase = true }) {
+  if (incluirBase && grupoBruto) {
+    const base = caixaRedonda(largura + 0.1, 0.1, 0.3, 0.04, COR_VEICULO.escuro);
+    base.castShadow = false;
+    base.position.set(0, y, z);
+    grupoBruto.add(base);
+  }
   const luzes = cores.map((cor, i) => {
     const matLuz = new THREE.MeshStandardMaterial({
       color: cor,
@@ -147,11 +151,11 @@ function barraDeLuzes(grupoBruto, corpo, { y, z, cores, largura = 0.9 }) {
 }
 
 /** Pisca da sirene: `t` em segundos. Alterna as duas luzes ~3 vezes por segundo. */
-export function piscarLuzes(veiculo, t, ligada = true) {
+export function piscarLuzes(veiculo, t, ligada = true, { estatico = false } = {}) {
   const luzes = veiculo?.userData?.luzes || [];
   luzes.forEach((luz, i) => {
-    const acesa = Boolean(ligada) && Math.floor(t * 6) % 2 === i;
-    luz.material.emissiveIntensity = acesa ? 1.4 : 0.15;
+    const acesa = Boolean(ligada) && (estatico || Math.floor(t * 6) % 2 === i);
+    luz.material.emissiveIntensity = acesa ? (estatico ? 1.0 : 1.4) : 0.15;
     if (luz.userData.brilho) luz.userData.brilho.visible = acesa;
   });
 }
@@ -179,9 +183,10 @@ export function criarCaminhaoDeBombeiros() {
     }
   }
   const traseira = caixaRedonda(1.62, 0.22, 0.2, 0.08, COR_VEICULO.cromado, { roughness: 0.4, metalness: 0.4 });
+  traseira.castShadow = false;
   traseira.position.set(0, 0.36, 1.8);
   corpoBruto.add(traseira);
-  const carretel = malha(new THREE.CylinderGeometry(0.26, 0.26, 0.9, 20), material(0xffd23f, { roughness: 0.6 }));
+  const carretel = malha(new THREE.CylinderGeometry(0.26, 0.26, 0.9, 20), material(0xffd23f, { roughness: 0.6 }), { sombra: false });
   carretel.rotation.z = Math.PI / 2;
   carretel.position.set(0, 1.62, 1.45);
   corpoBruto.add(carretel);
@@ -193,7 +198,7 @@ export function criarCaminhaoDeBombeiros() {
   const base = malha(new THREE.CylinderGeometry(0.34, 0.38, 0.18, 20), material(COR_VEICULO.escuro));
   base.position.y = -0.1;
   escadaBruta.add(base);
-  const branco = material(COR_VEICULO.branco, { roughness: 0.4 });
+  const branco = material(COR_VEICULO.branco, { roughness: 0.5 });
   const comprimento = 3.1;
   for (const lado of [-1, 1]) {
     const trilho = malha(new THREE.BoxGeometry(0.09, 0.12, comprimento), branco);
@@ -201,7 +206,7 @@ export function criarCaminhaoDeBombeiros() {
     escadaBruta.add(trilho);
   }
   for (let i = 0; i < 9; i += 1) {
-    const degrau = malha(new THREE.BoxGeometry(0.68, 0.05, 0.06), branco, { sombra: false });
+    const degrau = malha(new THREE.BoxGeometry(0.68, 0.05, 0.06), branco);
     degrau.position.set(0, 0.08, 0.05 - i * 0.34);
     escadaBruta.add(degrau);
   }
@@ -236,35 +241,39 @@ export function criarCaminhaoDeBombeiros() {
 }
 
 export function criarCarroDePolicia() {
-  const g = criarCarrinho(COR_VEICULO.policia);
-  const detalhesBrutos = new THREE.Group();
   const azul = material(COR_VEICULO.policiaAzul, { roughness: 0.35, metalness: 0.15 });
-  for (const lado of [-1, 1]) {
-    const porta = caixa(0.04, 0.34, 1.3, azul);
-    porta.position.set(lado * 0.765, 0.52, 0.1);
-    porta.castShadow = false;
-    detalhesBrutos.add(porta);
-    const estrela = malha(
-      new THREE.CircleGeometry(0.15, 5),
-      material(0xffc928, { emissive: 0xffa800, emissiveIntensity: 0.25 }),
-      { sombra: false },
-    );
-    estrela.rotation.y = lado * (Math.PI / 2);
-    estrela.position.set(lado * 0.79, 0.56, 0.1);
-    detalhesBrutos.add(estrela);
-  }
-  const capo = caixaRedonda(1.44, 0.06, 0.62, 0.03, azul);
-  capo.position.set(0, 0.77, -0.86);
-  capo.castShadow = false;
-  detalhesBrutos.add(capo);
+  const g = criarCarrinho(COR_VEICULO.policia, {
+    adicionarAoCorpo(corpoBruto) {
+      for (const lado of [-1, 1]) {
+        const porta = caixa(0.04, 0.34, 1.3, azul);
+        porta.position.set(lado * 0.765, 0.52, 0.1);
+        corpoBruto.add(porta);
+        const estrela = malha(
+          new THREE.CircleGeometry(0.15, 5),
+          material(0xffc928, { roughness: 0.35, metalness: 0.15 }),
+        );
+        estrela.rotation.y = lado * (Math.PI / 2);
+        estrela.position.set(lado * 0.79, 0.56, 0.1);
+        corpoBruto.add(estrela);
+      }
+      const capo = caixaRedonda(1.44, 0.06, 0.62, 0.03, azul);
+      capo.position.set(0, 0.77, -0.86);
+      corpoBruto.add(capo);
 
-  const luzes = barraDeLuzes(detalhesBrutos, g.userData.corpo, {
+      const baseLuzes = caixaRedonda(1.1 + 0.1, 0.1, 0.3, 0.04, COR_VEICULO.escuro);
+      baseLuzes.castShadow = false;
+      baseLuzes.position.set(0, 1.4, 0.12);
+      corpoBruto.add(baseLuzes);
+    },
+  });
+
+  const luzes = barraDeLuzes(null, g.userData.corpo, {
     y: 1.4,
     z: 0.12,
     cores: [COR_VEICULO.luzVermelha, COR_VEICULO.luzAzul],
     largura: 1.1,
+    incluirBase: false,
   });
-  g.userData.corpo.add(juntarPorMaterial(detalhesBrutos));
   g.userData.luzes = luzes;
   g.userData.raioRoda = 0.3;
   g.userData.tipo = 'policia';
