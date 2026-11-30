@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ENVELOPE_NOTA_S, FREQUENCIAS_NOTAS } from '../shared/sons.js';
 import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
 import {
+  DURACAO_ANTES_DE_MOSTRAR,
+  DURACAO_ENTRE_RODADAS,
   DURACAO_ERRO_MUSICA,
   DURACAO_NOTA_DINO,
   DURACAO_PULO_MUSICA,
@@ -47,7 +49,7 @@ describe('Passeio na Cidade — Dino músico (Etapa D6)', () => {
     expect(falaMusicaErrada()).toBe('Quase! Escuta de novo.');
   });
 
-  it('gera sequências por nível e começa em cima do bloco 3 mostrando 0,9 s por nota', () => {
+  it('gera sequências por nível e começa em cima do bloco 3, espera a voz e mostra 0,9 s por nota', () => {
     expect(TAMANHOS_MUSICA).toEqual({
       curto: [2, 2, 3],
       medio: [2, 3, 3],
@@ -57,11 +59,18 @@ describe('Passeio na Cidade — Dino músico (Etapa D6)', () => {
     for (const nivel of ['curto', 'medio', 'longo']) {
       const b = def.criar(nivel, geradorComSemente(7));
       expect(b.emCima).toBe(3);
-      expect(b.fase).toBe('mostrando');
+      // Revisão da Fase D: silêncio antes da 1ª nota (o pedido ainda está sendo falado).
+      expect(b.fase).toBe('pausa');
       expect(b.rodadas.map(r => r.length)).toEqual(TAMANHOS_MUSICA[nivel]);
     }
 
     let b = def.criar('curto', geradorComSemente(3));
+    const antes = def.avancar(b, DURACAO_ANTES_DE_MOSTRAR - 0.1, {});
+    expect(antes.b.fase).toBe('pausa');
+    expect(antes.eventos.filter(ev => ev.tipo === 'musicaNota')).toEqual([]);
+    b = def.avancar(antes.b, 0.1, {}).b;
+    expect(b.fase).toBe('mostrando');
+    expect(def.criar('curto', geradorComSemente(3), { espera: 1 }).pausa).toBe(1);
     const notasMostradas = [];
     for (let i = 0; i < b.sequencia.length; i += 1) {
       const r0 = def.avancar(b, 0.01, {});
@@ -79,7 +88,7 @@ describe('Passeio na Cidade — Dino músico (Etapa D6)', () => {
     const def = obterBrincadeira('musica');
     let b = def.criar('medio', geradorComSemente(12));
     const esperadoSeq = [...b.sequencia];
-    while (b.fase === 'mostrando') b = def.avancar(b, 0.1, {}).b;
+    while (b.fase === 'pausa' || b.fase === 'mostrando') b = def.avancar(b, 0.1, {}).b;
 
     const blocoErrado = esperadoSeq[0] === 5 ? 1 : esperadoSeq[0] + 1;
     const resErro = def.avancar(b, 1 / 30, { tocou: `bloco-${blocoErrado}` });
@@ -90,13 +99,32 @@ describe('Passeio na Cidade — Dino músico (Etapa D6)', () => {
 
     // Termina pulo de erro + espera e volta a mostrar exatamente a mesma sequência.
     let passos = 0;
-    while (b.fase !== 'mostrando' && passos < 60) {
-      b = def.avancar(b, Math.max(DURACAO_PULO_MUSICA, DURACAO_ERRO_MUSICA) * 0.25, {}).b;
+    let silencio = 0;
+    while (b.fase !== 'mostrando' && passos < 200) {
+      b = def.avancar(b, 0.05, {}).b;
+      silencio += 0.05;
       passos += 1;
     }
     expect(b.fase).toBe('mostrando');
+    // “Quase! Escuta de novo.” sem nota por cima: pulo de erro + 1,8 s de silêncio.
+    expect(silencio).toBeGreaterThanOrEqual(DURACAO_PULO_MUSICA + DURACAO_ERRO_MUSICA - 0.06);
     expect(b.rodada).toBe(0);
     expect(b.sequencia).toEqual(esperadoSeq);
+  });
+
+  it('depois do “Igualzinho!” espera 1,5 s antes de mostrar a sequência seguinte (revisão da Fase D)', () => {
+    const def = obterBrincadeira('musica');
+    let b = def.criar('curto', geradorComSemente(4), { espera: 0 });
+    while (b.fase !== 'repetindo') b = def.avancar(b, 0.05, {}).b;
+    for (const nota of b.sequencia) {
+      b = def.avancar(b, 1 / 30, { tocou: `bloco-${nota}` }).b;
+      while (b.pulo) b = def.avancar(b, 0.05, {}).b;
+    }
+    expect(b.rodada).toBe(1);
+    expect(b.fase).toBe('pausa');
+    const r = def.avancar(b, DURACAO_ENTRE_RODADAS - 0.1, {});
+    expect(r.eventos.filter(ev => ev.tipo === 'musicaNota')).toEqual([]);
+    expect(def.avancar(r.b, 0.2, {}).b.fase).toBe('mostrando');
   });
 
   it('modo Parque do Dino completo joga todas as 5 brincadeiras em curto, médio e longo com o robô', () => {

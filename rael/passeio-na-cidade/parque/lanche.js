@@ -264,9 +264,13 @@ export const brincadeiraLanche = registrarBrincadeira({
   ocupada: b => Boolean(b?.animacao),
   falaPedido: b => `O dino está com fome! Ele quer ${descreverPedidoLanche(b?.pedido || [])}.`,
   falaFim: () => 'Nham, nham! Barriga cheia!',
+  // Teclas 1 a 3 = os botões de fruta, que mostram esses números (🍎 1, 🍌 2, 🍇 3). As frutas
+  // da árvore não têm número na tela, então as teclas 1 a 6 nelas não davam para adivinhar
+  // (revisão da Fase D, 2026-11-30).
   teclaParaAlvo: (b, tecla) => {
-    const f = (b?.frutas || []).find(item => !item.pega && item.tecla === String(tecla));
-    return f ? f.id : null;
+    const tipo = TIPOS_FRUTA[Number(tecla) - 1];
+    if (!tipo) return null;
+    return (b?.frutas || []).some(f => !f.pega && f.tipo === tipo) ? `fruta-tipo-${tipo}` : null;
   },
   botoes: b => {
     const tipoAjuda = proximaFrutaPedida(b);

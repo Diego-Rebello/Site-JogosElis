@@ -115,7 +115,8 @@ export const brincadeiraEsconde = registrarBrincadeira({
       rodada: 0,
       totalRodadas: TOTAL_RODADAS_ESCONDE,
       esconderijoId: primeiro,
-      visualEsconderijoId: primeiro,
+      // Onde o desenho mostra o dino escondido: só troca no escuro (null = ainda de pé na estação).
+      visualEsconderijoId: parado ? primeiro : null,
       fase: parado ? 'procurando' : 'escondendo',
       tempoFase: 0,
       trocouPosicao: parado,
@@ -195,6 +196,8 @@ export const brincadeiraEsconde = registrarBrincadeira({
             rodada: b.rodada + 1,
             esconderijoId: alvo.id,
             lugar: alvo.lugar,
+            // Ainda tem rodada: a tela emenda o pedido de novo depois do “Achou!”.
+            ultima: b.rodada + 1 >= b.totalRodadas,
           });
         } else {
           const item = b.surpresasPool[b.indiceSurpresa % b.surpresasPool.length] || SURPRESAS_ESCONDE[0];

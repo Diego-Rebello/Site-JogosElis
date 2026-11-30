@@ -1554,6 +1554,67 @@ peças da estação que já existirem).
 
 > **Prompt:** “Execute a Etapa D6 e prepare o roteiro da validação nº 5.”
 
+> **Revisão da Fase D (2026-11-30, Claude, a pedido do Diego).** Os três comandos passavam
+> (763 testes). Conferido sem mudança: as falas do Apêndice A.4 estão exatas; os números do
+> parque em `mapa.js` são os de `lugares.js`; as capturas do Gemini batem com as da referência; e
+> as 5 regravações do teste de ouro só mudaram o que está dentro do parque: fora dele, os 36
+> passeios do teste são idênticos aos de antes da Fase D, evento a evento. Joguei no navegador
+> sem janela, pelo teclado, uma sessão longa do modo Parque do Dino e cada brincadeira dentro
+> de um passeio. Corrigido:
+> 1. **Os três ninhos eram iguais.** Vistos de cima, a tigela colorida fica toda escondida sob a
+>    borda de palha. Na referência a cor vinha dos ovos já guardados, mas no jogo os ninhos
+>    começam vazios, e “Guarde o ovo azul no ninho azul!” não tinha ninho azul na tela. Agora a
+>    borda tem a cor do ninho, no jogo e na referência (`criarNinho`; capturas `ninho.png` e
+>    `musica.png` refeitas). Da esquerda para a direita: amarelo, azul e vermelho, na ordem dos
+>    botões 1–2–3.
+> 2. **No modo Parque, a brincadeira seguinte começava no mesmo quadro**: a câmera ia embora
+>    enquanto a voz ainda dizia o fim da anterior, os filhotes sumiam dos ninhos antes de
+>    “Nasceram os filhotes!”, e os botões da brincadeira nova já valiam com o dino do outro lado
+>    do parque. Agora (`intervaloParque` no `jogo.js`): **festa** de 3 s com a brincadeira que
+>    acabou ainda na tela → a brincadeira nova é sorteada e o pedido dela é falado
+>    (`brincadeiraAnunciada`) → o dino **anda** até a estação → só então ela começa a valer.
+>    Nesse intervalo nada responde ao toque e as setas não aparecem (no modo Parque o carro não
+>    anda nunca).
+> 3. **A caminhada podia levar 25 s.** As rotas do parque vão de 7 a 38 m; a 1,5 m/s o dino
+>    levava até 25 s, e nesse tempo a brincadeira já valia: a música tocava as notas com o dino
+>    ainda andando, longe dos blocos. Agora a caminhada é a 1,5 m/s **com teto de 4,5 s**: nas
+>    rotas longas o dino corre, com pulos mais compridos (`duracaoCaminhadaDino`, usada pelo
+>    jogo e pelo desenho).
+> 4. **O dino músico tocava por cima da voz.** As notas começavam junto com o pedido (no modo
+>    Parque, antes até do “Escuta o dino e toca igual!”), 0,5 s depois do “Igualzinho!” e 1,2 s
+>    depois do “Quase! Escuta de novo.”. Agora há silêncio de 2,5 s antes da 1ª sequência
+>    (4,5 s na largada do modo Parque, 1 s depois da caminhada), de 1,5 s entre as sequências e
+>    de 1,8 s depois do erro.
+> 5. **Esconde: só a 1ª rodada tinha pedido.** Agora “O dino se escondeu! Onde ele está?” vem
+>    emendado no “Achou!” das rodadas 1 e 2 (uma fala nova cortaria a anterior).
+> 6. **Esconde na árvore: o rabo era um fiapo de ~8 px**, tampado pela copa. O Gemini mediu só o
+>    arbusto. Agora o dino se esconde 1,5 m mais à direita (na tela) e o rabo sai com ~160 px; no
+>    “Achou!” ele para na frente da copa. Medido nos 4 esconderijos (`revd-esconde-arvore.png`).
+>    O dino também não se teletransporta mais para o esconderijo antes de a tela escurecer.
+> 7. **Ninho: “Os ovos vão chocar… Nasceram os filhotes!” saía depois de os filhotes nascerem**,
+>    na hora em que a câmera já ia embora. Agora a fala vem emendada no acerto do último ovo; os
+>    ovos tremem até 2,4 s, a casca abre (mais ou menos no “Nasceram”) e os filhotes ficam à
+>    mostra até 4,5 s.
+> 8. **Com os 3 filhotes na tela, o parque passava do orçamento: 183 chamadas.** O Gemini mediu o
+>    ninho só antes de chocar. Cada filhote agora é juntado por material (eles só pulam): 138.
+> 9. **Lanche: as teclas não batiam com os números dos botões.** Os botões mostram 🍎 1, 🍌 2,
+>    🍇 3, mas a tecla 1 pegava a fruta mais à esquerda da árvore, que não tem número na tela.
+>    Agora as teclas 1 a 3 valem o botão de mesmo número (**diferente do passo 2 da D3**, que
+>    pedia teclas 1 a 6 nas frutas da árvore).
+>
+> **Para o Diego decidir:**
+> - **Teto da caminhada (4,5 s) e festa (3 s)** são números meus; o Apêndice B só dizia 1,5 m/s.
+> - **Lanche com teclas 1 a 3** (item 9) em vez de 1 a 6.
+> - **Conquista “Amigo do dino”** (“Ajude o dino a pular nos blocos em cinco passeios”) agora
+>   conta qualquer brincadeira do dino, não só os pulos. Rever o texto na E2.
+> - **Botões do esconde usam emoji do sistema** (🌿 🛝 🏠 🌳). O 🛝 é de 2021: em Windows 10 ou
+>   anterior aparece um quadradinho. Se o computador do Rael for assim, trocar por figura.
+>
+> **Para o Diego ver:** `/tmp/p18-capturas/revd-ninho-cores.png`, `revd-ninho-festa.png`
+> (festa com os filhotes; o pedido do lanche já está no painel), `revd-esconde-arvore.png`,
+> `revd-caminhada.png` e `revd-lanche.png`. Os portões de captura D1–D6 continuam esperando o
+> ok dele.
+
 #### ✋ Validação com o Rael nº 5 (fim da Fase D)
 
 Observar: qual brincadeira ele pede de novo; se acha o dino no esconde-esconde sem ajuda; se
@@ -1823,9 +1884,11 @@ As falas do P17 (Apêndice A do plano dele) continuam iguais.
 | Carro parado | pisca 1,5 vez/s; depois de cheio, anda 20 m e encolhe em 0,3 s |
 | Estrela | pega a ≤ 1,2 m da frente; sobe 1,5 m; inclinada 0,86 rad; balança ±0,5 rad |
 | Lava-rápido | 0,4 × velocidade por 4 m; brilho 2 s |
-| Dino | anda 1,5 m/s; pisca a cada 3 s por 0,16 s; rabo ±0,15 rad |
+| Dino | anda 1,5 m/s, no máximo 4,5 s por caminhada (rota longa = corre); pisca a cada 3 s por 0,16 s; rabo ±0,15 rad |
+| Modo Parque | festa de 3 s depois de cada brincadeira, depois a caminhada; só então a próxima vale |
 | Esconde | escurece até 60 % em 0,4 s; surpresa some em 1,2 s |
-| Música | 0,9 s por bloco; onda de 0,6 s |
+| Música | 0,9 s por bloco; onda de 0,6 s; silêncio de 2,5 s antes da 1ª sequência, 1,5 s entre sequências, 1,8 s depois do erro |
+| Ninho | casca abre aos 2,4 s; filhotes à mostra até 4,5 s |
 
 **Cores novas:** em `COR_NOVA` (`pecas-novas.js`) e `COR_VEICULO` (`veiculos.js`) da
 referência. Usar os mesmos hexadecimais.

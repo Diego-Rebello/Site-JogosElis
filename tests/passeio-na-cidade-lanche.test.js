@@ -38,16 +38,24 @@ describe('Passeio na Cidade — Lanche do dino (Etapa D3, seção 1.5 e Apêndic
     expect(longo.frutas.some(f => !pedidas.has(f.tipo))).toBe(true);
   });
 
-  it('mapeia teclas 1 a 6 da esquerda para a direita (+x → −x) e gera 3 botões de fruta', () => {
+  it('ordena as frutas da esquerda para a direita (+x → −x); teclas 1 a 3 = os 3 botões numerados', () => {
     const def = obterBrincadeira('lanche');
     const b = def.criar('curto', geradorComSemente(5));
     for (let i = 0; i < 5; i += 1) {
       expect(b.frutas[i].x).toBeGreaterThan(b.frutas[i + 1].x);
       expect(b.frutas[i].tecla).toBe(String(i + 1));
-      expect(def.teclaParaAlvo(b, String(i + 1))).toBe(b.frutas[i].id);
     }
     const botoes = def.botoes(b);
     expect(botoes.map(bt => bt.id)).toEqual(['fruta-tipo-maca', 'fruta-tipo-banana', 'fruta-tipo-uva']);
+    // Revisão da Fase D: a tecla é o número que o botão mostra, não uma fruta sem número na árvore.
+    for (const botao of botoes) {
+      const temNaArvore = b.frutas.some(f => !f.pega && f.tipo === botao.tipo);
+      expect(def.teclaParaAlvo(b, botao.tecla)).toBe(temNaArvore ? botao.id : null);
+    }
+    expect(def.teclaParaAlvo(b, '4')).toBeNull();
+    const tipoNaArvore = b.frutas[0].tipo;
+    const res = def.avancar(b, 1 / 30, { tocou: def.teclaParaAlvo(b, String(botoes.findIndex(bt => bt.tipo === tipoNaArvore) + 1)) });
+    expect(res.eventos).toContainEqual(expect.objectContaining({ tipo: 'brincadeiraPasso', fruta: tipoNaArvore }));
   });
 
   it('errar nunca tira fruta já dada e falas conferem com o Apêndice A.4', () => {

@@ -639,7 +639,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -931,7 +931,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -1427,7 +1427,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -2344,7 +2344,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -3056,7 +3056,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-escorregador",
-          "lugar": "no escorregador"
+          "lugar": "no escorregador",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -3064,7 +3065,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-arvore",
-          "lugar": "atrás da árvore"
+          "lugar": "atrás da árvore",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -3072,7 +3074,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-arbusto",
-          "lugar": "atrás do arbusto"
+          "lugar": "atrás do arbusto",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -4665,7 +4668,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-escorregador",
-          "lugar": "no escorregador"
+          "lugar": "no escorregador",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -4673,7 +4677,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -4681,7 +4686,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-arvore",
-          "lugar": "atrás da árvore"
+          "lugar": "atrás da árvore",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -5357,7 +5363,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -5365,7 +5372,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-arbusto",
-          "lugar": "atrás do arbusto"
+          "lugar": "atrás do arbusto",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -5373,7 +5381,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-arvore",
-          "lugar": "atrás da árvore"
+          "lugar": "atrás da árvore",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -6850,7 +6859,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -7335,7 +7344,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -8532,7 +8541,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-escorregador",
-          "lugar": "no escorregador"
+          "lugar": "no escorregador",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -8550,7 +8560,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -8568,7 +8579,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-escorregador",
-          "lugar": "no escorregador"
+          "lugar": "no escorregador",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -9473,7 +9485,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -12040,7 +12052,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -12058,7 +12071,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-escorregador",
-          "lugar": "no escorregador"
+          "lugar": "no escorregador",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -12076,7 +12090,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -13756,7 +13771,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -16046,7 +16061,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",
@@ -18439,7 +18454,8 @@
           "certo": true,
           "rodada": 1,
           "esconderijoId": "esconderijo-casinha",
-          "lugar": "na casinha"
+          "lugar": "na casinha",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -18447,7 +18463,8 @@
           "certo": true,
           "rodada": 2,
           "esconderijoId": "esconderijo-arvore",
-          "lugar": "atrás da árvore"
+          "lugar": "atrás da árvore",
+          "ultima": false
         },
         {
           "tipo": "brincadeiraPasso",
@@ -18455,7 +18472,8 @@
           "certo": true,
           "rodada": 3,
           "esconderijoId": "esconderijo-arbusto",
-          "lugar": "atrás do arbusto"
+          "lugar": "atrás do arbusto",
+          "ultima": true
         },
         {
           "tipo": "brincadeiraConcluida",
@@ -21636,7 +21654,7 @@
           "tipo": "alvoCerto",
           "alvo": "bloco-1",
           "texto": "Ninho do dino",
-          "fala": "Os ovos vão chocar… Nasceram os filhotes!"
+          "fala": null
         },
         {
           "tipo": "missaoCumprida",

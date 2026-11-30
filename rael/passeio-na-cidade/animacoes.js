@@ -334,3 +334,31 @@ export function rotaDoDinoNoParque(estacaoDe, estacaoPara, mapa) {
   adicionar(destino);
   return pontos;
 }
+
+/** Velocidade do dino andando entre estações (Apêndice B: 1,5 m/s). */
+export const VELOCIDADE_DINO_PARQUE = 1.5;
+/**
+ * Teto da caminhada entre estações (revisão da Fase D, 2026-11-30): a 1,5 m/s, ir do ninho ao
+ * esconde (38 m) levava 25 s parado olhando o dino. Rota longa = o dino corre e chega em 4,5 s.
+ */
+export const DURACAO_MAX_CAMINHADA_DINO = 4.5;
+
+/** Comprimento (m) de uma lista de pontos `{ x, z }`. */
+export function comprimentoDaRota(rota = []) {
+  let total = 0;
+  for (let i = 1; i < rota.length; i += 1) {
+    total += Math.hypot(rota[i].x - rota[i - 1].x, rota[i].z - rota[i - 1].z);
+  }
+  return total;
+}
+
+/**
+ * Quanto tempo (s) o dino leva de uma estação a outra: 1,5 m/s, no máximo 4,5 s.
+ * O jogo espera esse tempo antes de começar a brincadeira seguinte (modo Parque do Dino),
+ * e o desenho usa o mesmo número, para o dino chegar junto com a brincadeira.
+ */
+export function duracaoCaminhadaDino(estacaoDe, estacaoPara, mapa) {
+  if (!estacaoDe || !estacaoPara || estacaoDe === estacaoPara) return 0;
+  const distancia = comprimentoDaRota(rotaDoDinoNoParque(estacaoDe, estacaoPara, mapa));
+  return Math.min(distancia / VELOCIDADE_DINO_PARQUE, DURACAO_MAX_CAMINHADA_DINO);
+}

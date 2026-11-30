@@ -690,7 +690,9 @@ function repetirMissaoAtual() {
     return;
   }
   const missao = missaoAtualDe(estadoJogo);
-  const texto = missao ? falaDaMissaoAgora(missao) : ultimoTextoNarrado;
+  // Na festa do modo Parque do Dino a próxima brincadeira ainda não foi sorteada: repete a última fala.
+  const naFesta = estadoJogo.intervaloParque?.fase === 'festa';
+  const texto = missao && !naFesta ? falaDaMissaoAgora(missao) : ultimoTextoNarrado;
   if (!texto) return;
   narrarSequencia([texto]);
 }
@@ -964,7 +966,8 @@ function atualizarBotoesDeBlocos(emChegada) {
     }
   }
   // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
-  $('palco').classList.toggle('palco--pulos', tocaveis && ativo);
+  // No modo Parque do Dino as setas nunca aparecem (nem na festa e na caminhada entre brincadeiras).
+  $('palco').classList.toggle('palco--pulos', (tocaveis && ativo) || estadoJogo.modo === 'parque');
   const ocupada = Boolean(defBrincadeira?.ocupada?.(brincadeira));
   for (const botao of grupo.querySelectorAll('[data-bloco]')) {
     const numero = Number(botao.dataset.bloco);
@@ -1187,7 +1190,8 @@ const REACOES = Object.freeze({
       }
       const proxima = missaoAtualDe(estadoJogo);
       // Na primeira parte do “levar” a própria fala já diz para onde ir; no bandido, bandidoPego já falou.
-      if (proxima && !evento.parcial && evento.missao?.tipo !== 'bandido') {
+      // No modo Parque do Dino a próxima brincadeira ainda não existe: o pedido sai em brincadeiraAnunciada.
+      if (proxima && !evento.parcial && evento.missao?.tipo !== 'bandido' && !estadoJogo.intervaloParque) {
         ctx.falas.push(falaDaMissaoAgora(proxima));
       }
     }
@@ -1363,6 +1367,10 @@ const REACOES = Object.freeze({
       ctx.falas.push(falaDaMissaoAgora(evento.missao));
     }
   },
+  brincadeiraAnunciada: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    ctx.falas.push(falaDaMissaoAgora(evento.missao));
+  },
   brincadeiraComecou: (_evento, ctx) => {
     ctx.atualizouPainel = true;
   },
@@ -1379,6 +1387,8 @@ const REACOES = Object.freeze({
       if (evento.certo) {
         tocar('acerto');
         ctx.falas.push(falaEscondeCerto(evento.lugar));
+        // Emendado no “Achou!” (uma fala nova cortaria a anterior): a próxima rodada começa já.
+        if (evento.ultima === false) ctx.falas.push(obterBrincadeira('esconde').falaPedido());
       } else {
         tocar('pop');
         ctx.falas.push(falaEscondeErrado(evento.surpresa));
@@ -1388,6 +1398,8 @@ const REACOES = Object.freeze({
         tocar('pop');
         ctx.falas.push(falaNinhoCerto(evento.cor));
         if (evento.proximoOvo) ctx.falas.push(falaNinhoPedido(evento.proximoOvo));
+        // Último ovo: “Os ovos vão chocar… Nasceram os filhotes!” enquanto eles tremem e abrem.
+        else ctx.falas.push(obterBrincadeira('ninho').falaFim());
       } else {
         tocar('erro');
         ctx.falas.push(falaNinhoErrado(evento.outraCor, evento.cor));

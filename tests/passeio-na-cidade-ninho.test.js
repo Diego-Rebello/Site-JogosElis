@@ -11,7 +11,7 @@ import {
 import { obterBrincadeira } from '../rael/passeio-na-cidade/parque/registro.js';
 import { avancarPasseio, criarPasseio } from '../rael/passeio-na-cidade/jogo.js';
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
-import '../rael/passeio-na-cidade/missoes.js';
+import { falaDeAcerto } from '../rael/passeio-na-cidade/missoes.js';
 
 describe('Passeio na Cidade — Ninho do dino (Etapa D5)', () => {
   it('ordena botões 1..3 da esquerda para a direita (amarelo, azul, vermelho) e fala Apêndice A.4', () => {
@@ -50,7 +50,7 @@ describe('Passeio na Cidade — Ninho do dino (Etapa D5)', () => {
     expect(ALTURA_OVO_NO_NINHO).toBeGreaterThanOrEqual(0.5);
   });
 
-  it('após guardar 3 ovos emite ovosChocando e conclui depois de 2 s', () => {
+  it('após guardar 3 ovos emite ovosChocando e conclui depois de 4,5 s (revisão da Fase D)', () => {
     let estado = criarPasseio({
       nivel: 'curto',
       modo: 'parque',
@@ -83,6 +83,15 @@ describe('Passeio na Cidade — Ninho do dino (Etapa D5)', () => {
     expect(estado.feitos.ninhos).toBe(1);
     expect(eventos).toContainEqual({ tipo: 'ovosChocando' });
     expect(eventos).toContainEqual({ tipo: 'brincadeiraConcluida', nome: 'ninho' });
-    expect(DURACAO_CHOCAR_OVOS).toBe(2.0);
+    expect(DURACAO_CHOCAR_OVOS).toBe(4.5);
+    // Do ovosChocando até a conclusão passam 4,5 s: dá tempo de a voz dizer a fala do fim
+    // (emendada no acerto do último ovo) com os filhotes à mostra.
+    const iChocar = eventos.findIndex(e => e.tipo === 'ovosChocando');
+    const iFim = eventos.findIndex(e => e.tipo === 'brincadeiraConcluida' && e.nome === 'ninho');
+    expect(iFim).toBeGreaterThan(iChocar);
+    // A fala do fim não se repete na conclusão (sai no acerto do último ovo).
+    expect(obterBrincadeira('ninho').falaFimNoUltimoOvo).toBe(true);
+    expect(falaDeAcerto({ tipo: 'pulos', brincadeira: 'ninho' })).toBeNull();
+    expect(falaDeAcerto({ tipo: 'pulos', brincadeira: 'lanche' })).toBe('Nham, nham! Barriga cheia!');
   });
 });

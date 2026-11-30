@@ -14,7 +14,12 @@ export const TAMANHOS_MUSICA = Object.freeze({
 export const DURACAO_NOTA_DINO = 0.9;
 export const DURACAO_PULO_MUSICA = 0.45;
 export const DURACAO_ONDA_SOM = 0.6;
-export const DURACAO_ERRO_MUSICA = 0.8;
+// Pausas para as notas não tocarem por cima da voz (revisão da Fase D, 2026-11-30): antes da
+// 1ª sequência (o pedido “Escuta o dino e toca igual!” ainda está sendo falado), depois do
+// “Igualzinho!” e depois do “Quase! Escuta de novo.”.
+export const DURACAO_ANTES_DE_MOSTRAR = 2.5;
+export const DURACAO_ENTRE_RODADAS = 1.5;
+export const DURACAO_ERRO_MUSICA = 1.8;
 
 const BLOCOS_MUSICA = Object.freeze([1, 2, 3, 4, 5]);
 
@@ -69,7 +74,9 @@ export const brincadeiraMusica = registrarBrincadeira({
       sequencia,
       emCima: blocoInicial,
       proximo: sequencia[0],
-      fase: parado ? 'repetindo' : 'mostrando',
+      fase: parado ? 'repetindo' : 'pausa',
+      // Segundos de silêncio antes de mostrar (opcoes.espera: o modo Parque do Dino usa outro valor).
+      pausa: Number.isFinite(opcoes.espera) ? Math.max(0, opcoes.espera) : DURACAO_ANTES_DE_MOSTRAR,
       passoMostra: 0,
       tempoPasso: 0,
       disparadaMostra: false,
@@ -109,7 +116,8 @@ export const brincadeiraMusica = registrarBrincadeira({
           b.posPulo = null;
           b.rodada += 1;
           b.sequencia = b.rodadas[b.rodada];
-          b.fase = 'mostrando';
+          b.fase = 'pausa';
+          b.pausa = DURACAO_ENTRE_RODADAS;
           b.passoMostra = 0;
           b.tempoPasso = 0;
           b.disparadaMostra = false;
@@ -125,7 +133,17 @@ export const brincadeiraMusica = registrarBrincadeira({
       }
     }
 
-    if (b.fase === 'mostrando' && b.ativo) {
+    if (b.fase === 'pausa' && b.ativo && dt > 0) {
+      b.tempoPasso += dt;
+      if (b.tempoPasso + 1e-9 >= (b.pausa ?? DURACAO_ANTES_DE_MOSTRAR)) {
+        b.fase = 'mostrando';
+        b.passoMostra = 0;
+        b.tempoPasso = 0;
+        b.disparadaMostra = false;
+        b.indiceResposta = 0;
+        b.proximo = b.sequencia[0];
+      }
+    } else if (b.fase === 'mostrando' && b.ativo) {
       if (!b.disparadaMostra) {
         b.disparadaMostra = true;
         const bloco = b.sequencia[b.passoMostra];

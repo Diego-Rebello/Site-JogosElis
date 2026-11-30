@@ -9,7 +9,7 @@ import {
   DIRECOES_DA_TELA, MAPA, NO_GARAGEM, NO_LARGADA, NO_PARQUE, caminhoMaisCurto, ehNoDePassagem,
   obterAresta, obterNo, saidasDoNo,
 } from './mapa.js';
-import { estaNaCurva } from './animacoes.js';
+import { duracaoCaminhadaDino, estaNaCurva } from './animacoes.js';
 import {
   CORES_BALAO, alvoDaMissao, ehMesmoTipoDeMissao, montarModoParque, montarPasseio, tipoDaMissao,
 } from './missoes.js';
@@ -21,6 +21,16 @@ import {
 } from './veiculos.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
+
+/**
+ * Modo Parque do Dino (revisão da Fase D, 2026-11-30): depois de cada brincadeira, a câmera fica
+ * na estação por este tempo (a voz diz a fala do fim e o pedido da próxima); depois o dino anda
+ * até a estação seguinte (`duracaoCaminhadaDino`) e só então a brincadeira começa a valer.
+ */
+export const DURACAO_FESTA_PARQUE = 3.0;
+/** Silêncio antes de o dino músico mostrar as notas: na 1ª brincadeira e depois da caminhada. */
+export const ESPERA_MUSICA_LARGADA_PARQUE = 4.5;
+export const ESPERA_MUSICA_DEPOIS_DA_CAMINHADA = 1.0;
 
 export const VELOCIDADE_POR_NIVEL = Object.freeze({
   curto: 4.0,
@@ -266,6 +276,8 @@ export function vezDoDino(estado) {
 
 /** Os blocos do parque respondem ao toque agora? Só na vez do dino. */
 export function blocosTocaveis(estado, _mapa = MAPA) {
+  // Entre duas brincadeiras do modo Parque do Dino (festa e caminhada) nada responde ao toque.
+  if (estado?.intervaloParque) return false;
   return vezDoDino(estado);
 }
 
@@ -328,6 +340,8 @@ export function criarEstadoInicial({
     // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
     blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
     brincadeira: null,
+    // Modo Parque do Dino, entre duas brincadeiras: { fase: 'festa' | 'caminhada', tempo }.
+    intervaloParque: null,
     acao: null,
     bandido: null,
     bandidoNoBanco: false,
@@ -456,6 +470,8 @@ export function criarPasseio({
     const brincadeira = defBrincadeira.criar(pronto.nivel, sortearDaBrincadeira(pronto, 0), {
       ativo: true,
       quantidade: primeira?.quantidade,
+      // A voz ainda diz “Vamos brincar no parque do dino!” e o pedido.
+      espera: ESPERA_MUSICA_LARGADA_PARQUE,
     });
     pronto = {
       ...pronto,
@@ -476,6 +492,8 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   if (estado.acao) return nenhuma;
   // Estacionado no parque, a vez é do dino: as setas voltam quando os pulos acabam.
   if (estado.brincadeira?.ativo || estado.blocos?.ativo) return nenhuma;
+  // Modo Parque do Dino: o carro fica estacionado o tempo todo (também na festa e na caminhada).
+  if (estado.modo === 'parque') return nenhuma;
   if (carro.no) {
     const saidas = saidasLivres(carro.no, estado, mapa).livres;
     return {
@@ -829,6 +847,36 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   }
 
+  // --- Modo Parque do Dino: festa da brincadeira que acabou e caminhada até a próxima -----
+  let intervaloParque = estado.intervaloParque ? { ...estado.intervaloParque } : null;
+  if (intervaloParque && !concluido && dtSeguro > 0) {
+    intervaloParque.tempo = Math.max(0, intervaloParque.tempo - dtSeguro);
+    if (intervaloParque.tempo <= 1e-9) {
+      const proxMissao = missaoAgora();
+      if (intervaloParque.fase === 'festa') {
+        // A brincadeira nova entra parada: a câmera e o dino vão para a estação dela.
+        const estacaoAntes = obterBrincadeira(brincadeira?.nome || 'pulos')?.estacao || 'pulos';
+        const proxDef = obterBrincadeira(proxMissao?.brincadeira || 'pulos');
+        brincadeira = proxDef.criar(estado.nivel, sortearDaBrincadeira(estado, indiceMissao), {
+          ativo: false,
+          quantidade: proxMissao?.quantidade,
+          emCima: 0,
+          espera: ESPERA_MUSICA_DEPOIS_DA_CAMINHADA,
+        });
+        intervaloParque = {
+          fase: 'caminhada',
+          tempo: duracaoCaminhadaDino(estacaoAntes, proxDef.estacao, mapa),
+        };
+        // Agora a brincadeira existe (com o pedido sorteado): a tela fala o pedido enquanto o dino anda.
+        eventos.push({ tipo: 'brincadeiraAnunciada', nome: brincadeira.nome, missao: proxMissao });
+      } else {
+        brincadeira = { ...brincadeira, ativo: true };
+        intervaloParque = null;
+        eventos.push({ tipo: 'brincadeiraComecou', nome: brincadeira.nome, missao: proxMissao });
+      }
+    }
+  }
+
   // --- Brincadeira do parque (pulos migrados para parque/pulos.js) --------------------
   const blocoTocado = numeroDoBloco(entrada?.tocou, mapa);
   const tocaveisAgora = blocosTocaveis({
@@ -837,6 +885,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     concluido,
     carro,
     brincadeira,
+    intervaloParque,
     blocos: espelharBlocos(brincadeira, blocosBase),
   }, mapa);
   if (blocoTocado !== null && !tocaveisAgora) {
@@ -887,13 +936,9 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         }
         const proxMissao = missaoAgora();
         if (proxMissao && tipoDaMissao(proxMissao.tipo)?.estacionaNoParque) {
-          const proxDef = obterBrincadeira(proxMissao.brincadeira || 'pulos');
-          brincadeira = proxDef.criar(estado.nivel, sortearDaBrincadeira(estado, indiceMissao), {
-            ativo: true,
-            quantidade: proxMissao.quantidade,
-            emCima: brincadeira?.emCima ?? 0,
-          });
-          eventos.push({ tipo: 'brincadeiraComecou', nome: brincadeira.nome, missao: proxMissao });
+          // A brincadeira que acabou continua na tela durante a festa; a próxima vem depois.
+          brincadeira = { ...brincadeira, ativo: false };
+          intervaloParque = { fase: 'festa', tempo: DURACAO_FESTA_PARQUE };
         } else {
           brincadeira = { ...brincadeira, ativo: false };
           concluido = true;
@@ -1043,8 +1088,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   };
 
-  if (brincadeira?.ativo || acao) {
-    // Estacionado no parque ou executando a ação de 3 passos: as setas esperam terminar.
+  if (brincadeira?.ativo || acao || estado.modo === 'parque') {
+    // Estacionado no parque (ou no modo Parque do Dino) ou executando a ação de 3 passos: as setas esperam terminar.
   } else if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
       const { livres, bloqueios } = saidasLivres(carro.no, brinquedos, mapa);
@@ -1492,7 +1537,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   // Esperando o sinal, a ponte descer, o portão abrir ou a ação de 3 passos (ela tem lembrete próprio).
   const esperandoBrinquedo = Boolean(
     carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo
-    || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao,
+    || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao || intervaloParque,
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
     || (Boolean(seta) && !entradaBloqueadaAoParar);
@@ -1531,6 +1576,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       lavando,
       blocos: espelharBlocos(brincadeira, blocosBase),
       brincadeira,
+      intervaloParque,
       acao,
       bandido,
       bandidoNoBanco,

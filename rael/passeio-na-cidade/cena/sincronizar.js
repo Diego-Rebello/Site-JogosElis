@@ -10,6 +10,8 @@ import {
   INCLINACAO_MAXIMA,
   ROTACAO_DINO_ESTACAO,
   calcularPoseDino,
+  comprimentoDaRota,
+  duracaoCaminhadaDino,
   moleDeChegada,
   poseDoCarro,
   puloFofinho,
@@ -20,6 +22,7 @@ import {
   alavancaAtiva, alvoAtualDe, blocosTocaveis, rotaAteAlvo, vezDoDino,
 } from '../jogo.js';
 import { limitesDoMapa } from '../mapa.js';
+import { DURACAO_CHOCAR_OVOS, INSTANTE_CASCA_ABRE } from '../parque/ninho.js';
 import { obterBrincadeira } from '../parque/registro.js';
 import {
   calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
@@ -27,7 +30,7 @@ import {
 import {
   definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
 } from './cidade.js';
-import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
+import { acenderSemaforo, criarTrilhaDeSetas, juntarPorMaterial } from './pecas.js';
 import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
@@ -71,7 +74,6 @@ const DURACAO_NAO_DINO = 0.6;
 const DURACAO_TORCIDA = 0.7;
 // A câmera vai para a estação do parque (e entre estações) em 0,8 s (Etapa D2).
 const DURACAO_CAMERA_PARQUE = 0.8;
-const VELOCIDADE_DINO_PARQUE = 1.5;
 
 function aplicarEscalaCorpo(corpo, escalaY) {
   const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaY));
@@ -650,7 +652,9 @@ export function criarSincronizador({
 
   function atualizarNinho(estado, t) {
     const b = estado?.brincadeira;
-    if (estado?.concluido || b?.nome !== 'ninho' || !b?.ativo) {
+    // Na festa do modo Parque do Dino (brincadeira já concluída) os filhotes continuam nos ninhos.
+    const naFesta = estado?.intervaloParque?.fase === 'festa' && b?.concluida;
+    if (estado?.concluido || b?.nome !== 'ninho' || !(b?.ativo || naFesta)) {
       limparNinhoVisual();
       return;
     }
@@ -686,7 +690,11 @@ export function criarSincronizador({
         grupoMissoes.add(gOvo);
         guardados.set(cor, gOvo);
 
-        const filhote = criarDinoNovo({ cor: 0x5aa8ff, corClara: 0xa8d4ff, escala: 0.45 });
+        // O filhote só pula: boca aberta fixa e juntado por material (cada dino inteiro custava
+        // ~20 chamadas; com os 3 filhotes na tela o parque passava das 150 — revisão da Fase D).
+        const brutoFilhote = criarDinoNovo({ cor: 0x5aa8ff, corClara: 0xa8d4ff, escala: 0.45 });
+        abrirBocaDoDino(brutoFilhote, 0.7);
+        const filhote = juntarPorMaterial(brutoFilhote);
         filhote.visible = false;
         grupoMissoes.add(filhote);
         filhotes.set(cor, filhote);
@@ -714,9 +722,9 @@ export function criarSincronizador({
       if (maoOvo.visible) maoOvo.position.set(maoX, maoY, maoZ);
     }
 
-    const chocar = b.fase === 'chocando';
-    const tpChocar = chocar ? b.tempoFase : 0;
-    const cascaAberta = chocar && tpChocar >= 0.7;
+    const chocar = b.fase === 'chocando' || b.fase === 'fim';
+    const tpChocar = b.fase === 'fim' ? DURACAO_CHOCAR_OVOS : (chocar ? b.tempoFase : 0);
+    const cascaAberta = chocar && tpChocar >= INSTANTE_CASCA_ABRE;
     const ninhos = estNinho?.ninhos || [];
     for (const n of ninhos) {
       const gOvo = ninhoVisual.guardados.get(n.cor);
@@ -739,11 +747,10 @@ export function criarSincronizador({
       if (filhote) {
         filhote.visible = cascaAberta;
         if (cascaAberta) {
-          const kf = Math.min(1, Math.max(0, (tpChocar - 0.7) / 0.8));
+          const kf = Math.min(1, Math.max(0, (tpChocar - INSTANTE_CASCA_ABRE) / 0.8));
           const pulo = reduzirMovimento ? 0 : Math.sin(Math.PI * kf) * 0.75;
           filhote.position.set(n.x, (guardado?.y ?? 0.5) + pulo, n.z);
           filhote.rotation.y = 0;
-          abrirBocaDoDino(filhote, 0.7);
         }
       }
     }
@@ -2382,9 +2389,12 @@ export function criarSincronizador({
         : null;
       const rota = rotaDoDinoNoParque(dinoEstacaoAtual, estacao, mapa);
       if (origemAtual) rota[0] = origemAtual;
+      // Mesmo tempo que o jogo espera (duracaoCaminhadaDino): rota longa = o dino corre.
+      const duracao = Math.max(0.3, duracaoCaminhadaDino(dinoEstacaoAtual, estacao, mapa));
+      const velocidade = Math.max(1.5, comprimentoDaRota(rota) / duracao);
       dinoEstacaoAtual = estacao;
       caminhadaDino = rota.length >= 2
-        ? { pontos: rota, segIndice: 0, sNoSeg: 0, distTotal: 0 }
+        ? { pontos: rota, segIndice: 0, sNoSeg: 0, distTotal: 0, velocidade }
         : null;
     }
 
@@ -2393,7 +2403,7 @@ export function criarSincronizador({
     if (caminhadaDino) {
       const c = caminhadaDino;
       if (dt > 0) {
-        let avanco = dt * VELOCIDADE_DINO_PARQUE;
+        let avanco = dt * c.velocidade;
         while (avanco > 0 && c.segIndice < c.pontos.length - 1) {
           const p0 = c.pontos[c.segIndice];
           const p1 = c.pontos[c.segIndice + 1];
@@ -2433,8 +2443,11 @@ export function criarSincronizador({
         const f = Math.min(1, c.sNoSeg / comp);
         const x = THREE.MathUtils.lerp(p0.x, p1.x, f);
         const z = THREE.MathUtils.lerp(p0.z, p1.z, f);
-        const pulinho = reduzirMovimento ? 0 : Math.abs(Math.sin(c.distTotal * 4)) * 0.25;
-        passoPerna = reduzirMovimento ? 0 : Math.sin(c.distTotal * 6) * 0.48;
+        // Andando (1,5 m/s): pulinhos de 0,25 m. Correndo: o mesmo ritmo, pulos mais compridos e altos.
+        const fatorCorrida = c.velocidade / 1.5;
+        const passada = c.distTotal / fatorCorrida;
+        const pulinho = reduzirMovimento ? 0 : Math.abs(Math.sin(passada * 4)) * 0.25 * Math.min(2, Math.sqrt(fatorCorrida));
+        passoPerna = reduzirMovimento ? 0 : Math.sin(passada * 6) * 0.48;
         const basePose = calcularPoseDino({ parado: true, para: { x, y: 0.2, z }, estacao, tempo: t, reduzirMovimento, imediato });
         poseDino = {
           ...basePose,
@@ -2529,28 +2542,38 @@ export function criarSincronizador({
         const ke = limitar01(bNinho.erroNinho.tempo / bNinho.erroNinho.duracao);
         giroCabecaY = Math.sin(ke * Math.PI * 6) * (1 - ke) * 0.45;
       } else if (bNinho.fase === 'chocando' && !reduzirMovimento) {
-        bocaDino = bNinho.tempoFase >= 0.7 ? 1 : 0.2;
+        bocaDino = bNinho.tempoFase >= INSTANTE_CASCA_ABRE ? 1 : 0.2;
         raboRotY = Math.sin(t * 10) * 0.3;
       }
-    } else if (estado.brincadeira?.nome === 'esconde' && estado.brincadeira?.ativo && !caminhadaDino) {
+    } else if (
+      estado.brincadeira?.nome === 'esconde' && !caminhadaDino
+      && (estado.brincadeira?.ativo || (estado.intervaloParque?.fase === 'festa' && estado.brincadeira?.concluida))
+    ) {
       const bEsc = estado.brincadeira;
-      const escId = bEsc.visualEsconderijoId || bEsc.esconderijoId;
+      // Só o que o desenho já trocou no escuro (null = o dino ainda está de pé na estação).
+      const escId = bEsc.visualEsconderijoId;
       const esc = mapa.parqueDoDino?.estacoes?.esconde?.esconderijos?.find(item => item.id === escId);
       if (esc) {
-        const escondidoX = esc.x - 0.6;
-        const escondidoZ = esc.z + 1.15;
-        if (bEsc.fase === 'achou') {
-          const ka = limitar01(bEsc.tempoFase / 1.2);
+        // Na árvore a copa tampa muito: o dino fica mais à direita da tela (−x), com o rabo para fora.
+        const naArvore = esc.tipo === 'arvore';
+        const escondidoX = esc.x - (naArvore ? 1.5 : 0.6);
+        const escondidoZ = esc.z + (naArvore ? 0.6 : 1.15);
+        // Achou, fim (festa do modo Parque) ou o começo do escuro da rodada seguinte: de pé na frente.
+        const aMostra = bEsc.fase === 'achou' || bEsc.fase === 'fim'
+          || (bEsc.fase === 'escondendo' && !bEsc.trocouPosicao);
+        if (aMostra) {
+          const ka = bEsc.fase === 'achou' ? limitar01(bEsc.tempoFase / 1.2) : 1;
           const salto = Math.sin(Math.PI * ka) * 1.4;
+          const frenteZ = esc.z - (naArvore ? 2.4 : 1.5);
           dino.position.set(
             THREE.MathUtils.lerp(escondidoX, esc.x, Math.min(1, ka * 1.3)),
             0.2 + salto,
-            THREE.MathUtils.lerp(escondidoZ, esc.z - 1.5, Math.min(1, ka * 1.3)),
+            THREE.MathUtils.lerp(escondidoZ, frenteZ, Math.min(1, ka * 1.3)),
           );
           rotacaoDino = ROTACAO_DINO_ESTACAO.esconde ?? 0.2;
           dino.rotation.y = rotacaoDino;
           dino.userData.corpo?.scale.set(1, 1, 1);
-          bocaDino = 1;
+          bocaDino = bEsc.fase === 'escondendo' ? poseDino.boca : 1;
           if (!reduzirMovimento) raboRotY = Math.sin(t * 12) * 0.32;
         } else {
           // Agachado atrás do esconderijo, virado para o leste: o rabo sai pela direita da tela (−x).

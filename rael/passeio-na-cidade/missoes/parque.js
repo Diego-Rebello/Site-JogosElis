@@ -122,6 +122,8 @@ export const missaoParque = registrarMissao({
     const nome = missao?.brincadeira || 'pulos';
     if (nome !== 'pulos') {
       const def = obterBrincadeira(nome);
+      // O ninho já disse a fala do fim no acerto do último ovo, antes de os filhotes nascerem.
+      if (def?.falaFimNoUltimoOvo) return null;
       if (def?.falaFim) return def.falaFim(contexto.brincadeira);
     }
     const quantidade = Math.max(3, missao?.quantidade || 3);

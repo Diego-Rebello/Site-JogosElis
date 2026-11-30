@@ -1179,7 +1179,12 @@ export function criarNinho(cor) {
   );
   tigela.scale.set(1, 0.55, 1);
   tigela.position.y = 0.44;
-  const borda = malha(new THREE.TorusGeometry(0.8, 0.13, 8, 28), material(COR_NOVA.ninhoPalha, { roughness: 0.95, flatShading: true }));
+  // Revisão da Fase D (2026-11-30): a borda tem a cor do ninho. Vista de cima, a tigela colorida
+  // fica toda escondida sob a borda, e os três ninhos vazios saíam iguais (cor só nos ovos).
+  const borda = malha(
+    new THREE.TorusGeometry(0.8, 0.16, 8, 28),
+    material(cor, { roughness: 0.6, flatShading: true }),
+  );
   borda.rotation.x = Math.PI / 2;
   borda.position.y = 0.44;
   const fundo = malha(new THREE.CircleGeometry(0.72, 24), material(0xb98a4a, { roughness: 0.95 }));

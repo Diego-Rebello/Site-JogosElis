@@ -8,7 +8,11 @@ import { registrarBrincadeira } from './registro.js';
 
 export const CORES_NINHO = Object.freeze(['vermelho', 'azul', 'amarelo']);
 export const DURACAO_LEVAR_OVO = 0.9;
-export const DURACAO_CHOCAR_OVOS = 2.0;
+// Revisão da Fase D (2026-11-30): a voz emenda “Os ovos vão chocar… Nasceram os filhotes!” no
+// “No ninho …! Muito bem!” do último ovo. Os ovos tremem até a casca abrir (2,4 s, mais ou menos
+// no “Nasceram”), os filhotes pulam e ficam à mostra até o fim (4,5 s).
+export const DURACAO_CHOCAR_OVOS = 4.5;
+export const INSTANTE_CASCA_ABRE = 2.4;
 export const DURACAO_ERRO_NINHO = 0.6;
 // 0,2 (chão do parque) + 0,3 (alturaDentro de criarNinho).
 export const ALTURA_OVO_NO_NINHO = 0.5;
@@ -180,6 +184,8 @@ export const brincadeiraNinho = registrarBrincadeira({
   ocupada: b => b?.fase !== 'escolhendo',
   falaPedido: b => falaNinhoPedido(b?.ovoAtual || 'azul'),
   falaFim: () => 'Os ovos vão chocar… Nasceram os filhotes!',
+  // A fala do fim sai emendada no acerto do último ovo (antes de os filhotes nascerem), não na conclusão.
+  falaFimNoUltimoOvo: true,
   teclaParaAlvo: (b, tecla) => {
     const ninho = (b?.ninhos || []).find(n => n.tecla === String(tecla));
     return ninho ? ninho.id : null;
