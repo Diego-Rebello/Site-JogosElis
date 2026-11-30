@@ -782,3 +782,249 @@ export function criarItem(tipo) {
   g.userData = { tipo };
   return g;
 }
+
+const COR_HOSPITAL = Object.freeze({
+  vermelho: 0xe8333a,
+  escuro: 0x2b2f36,
+  hospital: 0xf7f9fc,
+  hospitalRodape: 0xd5dce6,
+  moldura: 0xc3cfdd,
+});
+
+/** Cruz vermelha de pontas arredondadas, centrada num quadrado de lado `tamanho`. */
+export function desenharCruz(ctx, tamanho, cor = '#e8333a') {
+  const braco = tamanho * 0.32;
+  const comprimento = tamanho * 0.9;
+  const margem = (tamanho - comprimento) / 2;
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.roundRect((tamanho - braco) / 2, margem, braco, comprimento, braco * 0.2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(margem, (tamanho - braco) / 2, comprimento, braco, braco * 0.2);
+  ctx.fill();
+}
+
+const cacheTexturasHospital = new Map();
+const cacheMateriaisHospital = new Map();
+
+function texturaDeCanvasHospital(chave, largura, altura, pintar) {
+  if (cacheTexturasHospital.has(chave)) return cacheTexturasHospital.get(chave);
+  const tela = document.createElement('canvas');
+  tela.width = largura;
+  tela.height = altura;
+  pintar(tela.getContext('2d'));
+  const textura = new THREE.CanvasTexture(tela);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  textura.anisotropy = 8;
+  cacheTexturasHospital.set(chave, textura);
+  return textura;
+}
+
+function materialBasicoHospital(chave, textura) {
+  if (cacheMateriaisHospital.has(chave)) return cacheMateriaisHospital.get(chave);
+  const mat = new THREE.MeshBasicMaterial({ map: textura });
+  cacheMateriaisHospital.set(chave, mat);
+  return mat;
+}
+
+/** Placa redonda: fundo branco, borda vermelha e a cruz (igual às placas das lojas). */
+export function texturaDaPlacaDoHospital() {
+  return texturaDeCanvasHospital('placa-hospital', 256, 256, c => {
+    c.fillStyle = '#e8333a';
+    c.beginPath();
+    c.arc(128, 128, 124, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(128, 128, 104, 0, Math.PI * 2);
+    c.fill();
+    c.translate(128 - 70, 128 - 70);
+    desenharCruz(c, 140);
+  });
+}
+
+/** Faixa vermelha da marquise com o nome em caixa alta (para o adulto; a criança vê a cor). */
+export function texturaDaFaixa(texto) {
+  return texturaDeCanvasHospital(`faixa-${texto}`, 1024, 128, c => {
+    c.fillStyle = '#e8333a';
+    c.fillRect(0, 0, 1024, 128);
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = 'bold 78px "Fredoka One", system-ui, sans-serif';
+    c.fillText(texto, 512, 70);
+  });
+}
+
+/** Heliponto: círculo escuro, anel branco e o H. */
+export function texturaDoHeliponto() {
+  return texturaDeCanvasHospital('heliponto', 256, 256, c => {
+    c.fillStyle = '#5b6370';
+    c.beginPath();
+    c.arc(128, 128, 126, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 12;
+    c.beginPath();
+    c.arc(128, 128, 104, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.fillRect(78, 66, 26, 124);
+    c.fillRect(152, 66, 26, 124);
+    c.fillRect(78, 115, 100, 26);
+  });
+}
+
+export function janelaDoHospital(grupo, x, y, z, giro = 0) {
+  const janela = new THREE.Group();
+  const moldura = caixa(1.0, 0.95, 0.08, COR_HOSPITAL.moldura);
+  const vidroJanela = caixa(0.82, 0.77, 0.1, COR.vidro, { roughness: 0.15, metalness: 0.1 });
+  const cruzV = caixa(0.06, 0.77, 0.12, COR_HOSPITAL.moldura);
+  for (const p of [moldura, vidroJanela, cruzV]) {
+    p.castShadow = false;
+    janela.add(p);
+  }
+  janela.position.set(x, y, z);
+  janela.rotation.y = giro;
+  grupo.add(janela);
+}
+
+/**
+ * Hospital: prédio branco de térreo + 2 andares com faixa vermelha, placa redonda na fachada,
+ * entrada do pronto-socorro com portas de vidro corrediças, marquise e heliponto no teto.
+ */
+export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } = {}) {
+  const g = new THREE.Group();
+  const alturaAndar = 2.2;
+  const altura = alturaAndar * (andares + 1);
+  const branco = material(COR_HOSPITAL.hospital, { roughness: 0.7 });
+  const vermelho = material(COR_HOSPITAL.vermelho, { roughness: 0.55 });
+
+  const corpo = caixa(largura, altura, profundidade, branco);
+  corpo.position.set(0, altura / 2, -profundidade / 2);
+  const rodape = caixa(largura + 0.08, 0.32, profundidade + 0.08, COR_HOSPITAL.hospitalRodape);
+  rodape.position.set(0, 0.16, -profundidade / 2);
+  g.add(corpo, rodape);
+
+  // Faixa vermelha em volta, no alto do térreo.
+  for (const [l, p, x, z] of [
+    [largura + 0.12, 0.08, 0, 0.03],
+    [largura + 0.12, 0.08, 0, -profundidade - 0.03],
+    [0.08, profundidade + 0.12, largura / 2 + 0.03, -profundidade / 2],
+    [0.08, profundidade + 0.12, -largura / 2 - 0.03, -profundidade / 2],
+  ]) {
+    const faixa = caixa(l, 0.36, p, vermelho);
+    faixa.position.set(x, alturaAndar + 0.12, z);
+    faixa.castShadow = false;
+    g.add(faixa);
+  }
+
+  // Laje, mureta e heliponto.
+  const laje = caixa(largura - 0.1, 0.06, profundidade - 0.1, 0xb9c0c9);
+  laje.position.set(0, altura + 0.03, -profundidade / 2);
+  laje.castShadow = false;
+  g.add(laje);
+  for (const [l, p, x, z] of [
+    [largura + 0.2, 0.2, 0, 0.0],
+    [largura + 0.2, 0.2, 0, -profundidade],
+    [0.2, profundidade, largura / 2, -profundidade / 2],
+    [0.2, profundidade, -largura / 2, -profundidade / 2],
+  ]) {
+    const mureta = caixa(l, 0.4, p, 0xffffff);
+    mureta.position.set(x, altura + 0.2, z);
+    g.add(mureta);
+  }
+  const heliponto = new THREE.Mesh(
+    new THREE.CircleGeometry(1.8, 32),
+    material(0xffffff, { map: texturaDoHeliponto(), roughness: 0.8 }),
+  );
+  heliponto.rotation.x = -Math.PI / 2;
+  heliponto.rotation.z = Math.PI; // o H fica de pé para quem olha da câmera do jogo
+  heliponto.position.set(0, altura + 0.07, -profundidade + 2.15);
+  heliponto.receiveShadow = true;
+  g.add(heliponto);
+
+  // Janelas dos andares (fachada e fundos) e das laterais; a coluna do meio da fachada fica
+  // livre para a placa da cruz.
+  const colunas = [-2.75, -1.6, 1.6, 2.75].map(x => x * (largura / 7.2));
+  for (let a = 1; a <= andares; a += 1) {
+    const y = alturaAndar * a + 1.1;
+    for (const x of colunas) {
+      janelaDoHospital(g, x, y, 0.04);
+      janelaDoHospital(g, x, y, -profundidade - 0.04, Math.PI);
+    }
+    janelaDoHospital(g, 0, y, -profundidade - 0.04, Math.PI);
+    for (const z of [-profundidade * 0.25, -profundidade * 0.5, -profundidade * 0.75]) {
+      janelaDoHospital(g, largura / 2 + 0.04, y, z, Math.PI / 2);
+      janelaDoHospital(g, -largura / 2 - 0.04, y, z, -Math.PI / 2);
+    }
+  }
+  const texPlaca = texturaDaPlacaDoHospital();
+  const placaFachada = new THREE.Mesh(
+    new THREE.CircleGeometry(0.95, 32),
+    materialBasicoHospital('placa-fachada', texPlaca),
+  );
+  placaFachada.position.set(0, alturaAndar * 1.5 + 1.1, 0.06);
+  g.add(placaFachada);
+
+  // Térreo: vitrines dos lados e a entrada do pronto-socorro no meio.
+  for (const lado of [-1, 1]) {
+    const vitrine = caixa(1.9, 1.25, 0.1, COR.vidro, { roughness: 0.15, metalness: 0.1 });
+    vitrine.position.set(lado * 2.45 * (largura / 7.2), 1.2, 0.05);
+    vitrine.castShadow = false;
+    g.add(vitrine);
+  }
+  const batente = caixa(2.3, 2.3, 0.08, COR_HOSPITAL.escuro);
+  batente.position.set(0, 1.15, 0.03);
+  batente.castShadow = false;
+  g.add(batente);
+  const portas = [-1, 1].map(lado => {
+    const folha = caixa(1.0, 2.05, 0.08, COR.vidro, { roughness: 0.1, metalness: 0.2 });
+    folha.position.set(lado * 0.52, 1.08, 0.09);
+    folha.castShadow = false;
+    folha.userData.xFechada = lado * 0.52;
+    folha.userData.lado = lado;
+    folha.userData.dinamico = true;
+    g.add(folha);
+    return folha;
+  });
+  const tapete = caixa(2.2, 0.03, 1.3, vermelho);
+  tapete.position.set(0, 0.015, 0.7);
+  tapete.castShadow = false;
+  g.add(tapete);
+
+  // Marquise sobre a calçada, com colunas e a faixa vermelha “PRONTO-SOCORRO”.
+  const marquise = caixaRedonda(3.6, 0.22, 1.7, 0.06, branco);
+  marquise.position.set(0, 2.62, 0.85);
+  g.add(marquise);
+  const faixaMarquise = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 0.45),
+    materialBasicoHospital('faixa-pronto-socorro', texturaDaFaixa('PRONTO-SOCORRO')),
+  );
+  faixaMarquise.position.set(0, 2.62, 1.711);
+  g.add(faixaMarquise);
+  for (const lado of [-1, 1]) {
+    const coluna = malha(new THREE.CylinderGeometry(0.08, 0.08, 2.52, 12), branco);
+    coluna.position.set(lado * 1.62, 1.26, 1.52);
+    g.add(coluna);
+  }
+
+  // Placa flutuante (sprite) sobre a frente do telhado: a mesma das lojas, com a cruz.
+  const placa = new THREE.Sprite(new THREE.SpriteMaterial({ map: texPlaca, depthWrite: false }));
+  placa.scale.set(1.8, 1.8, 1);
+  placa.position.set(0, altura + 1.5, -0.35);
+  placa.renderOrder = 5;
+  g.add(placa);
+
+  g.userData = { placa, portas, entrada: new THREE.Vector3(0, 0, 0.35), altura };
+  return g;
+}
+
+/** Abre as portas de vidro do pronto-socorro: `quanto` de 0 a 1 (correm 0,9 m para os lados). */
+export function abrirPortasDoHospital(hospital, quanto) {
+  const portas = hospital?.userData?.portas || hospital?.portas || [];
+  for (const folha of portas) {
+    folha.position.x = folha.userData.xFechada + folha.userData.lado * 0.9 * quanto;
+  }
+}

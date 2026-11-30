@@ -32,8 +32,8 @@ import {
 } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas, juntarPorMaterial } from './pecas.js';
 import {
-  COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
-  criarEstrelasInstanciadas, criarItem,
+  COR_NOVA, ESCALA_ITEM_NO_CARRO, abrirPortasDoHospital, balaoDePensamento, criarBichinho,
+  criarEstrela, criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
 import { abrirBocaDoDino, criarDinoNovo, criarFruta, criarOndaDeSom, criarOvo, criarSurpresa } from './pecas-parque.js';
 import {
@@ -125,6 +125,13 @@ export function criarSincronizador({
       placaY: info.placa ? info.placa.position.y : 0,
     });
   }
+  const hospitalDinamico = cidade.dinamicos.hospital || null;
+  const baseHospital = hospitalDinamico
+    ? {
+        placaX: hospitalDinamico.placa ? hospitalDinamico.placa.position.x : 0,
+        placaY: hospitalDinamico.placa ? hospitalDinamico.placa.position.y : 0,
+      }
+    : null;
   const portaGaragem = cidade.dinamicos.garagem?.portaGaragem || null;
   const baseGaragemY = portaGaragem ? portaGaragem.position.y : 1.15;
   const baseGaragemScaleX = portaGaragem ? portaGaragem.scale.x : 1;
@@ -1075,6 +1082,16 @@ export function criarSincronizador({
       info.placa.position.y = placaY;
       info.placa.scale.set(1.7 * sXZ, 1.7 * escalaPlaca, 1);
     }
+  }
+
+  function atualizarHospital(t, imediato) {
+    if (!hospitalDinamico?.placa || !baseHospital) return;
+    const estatico = reduzirMovimento || imediato;
+    const balanco = estatico ? 0 : Math.sin(t * 2) * 0.08;
+    hospitalDinamico.placa.position.x = baseHospital.placaX;
+    hospitalDinamico.placa.position.y = baseHospital.placaY + balanco;
+    hospitalDinamico.placa.scale.set(1.8, 1.8, 1);
+    abrirPortasDoHospital(hospitalDinamico, 0);
   }
 
   function atualizarBagageiro(estado, dt, imediato) {
@@ -3050,6 +3067,7 @@ export function criarSincronizador({
     atualizarLamaELava(estado, dt, tBrinquedos, imediato);
     atualizarCasas(dt);
     atualizarLojas(dt);
+    atualizarHospital(tBrinquedos, imediato && tempoFixo === null);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
     atualizarBandido(estado, tBrinquedos, imediato, tempoFixo);
     const fioEmUso = atualizarObra(estado, dt, imediato);
@@ -3137,6 +3155,14 @@ export function criarSincronizador({
       info.placa.position.x = base.placaX;
       info.placa.position.y = base.placaY;
       info.placa.scale.set(1.7, 1.7, 1);
+    }
+    if (hospitalDinamico) {
+      if (hospitalDinamico.placa && baseHospital) {
+        hospitalDinamico.placa.position.x = baseHospital.placaX;
+        hospitalDinamico.placa.position.y = baseHospital.placaY;
+        hospitalDinamico.placa.scale.set(1.8, 1.8, 1);
+      }
+      abrirPortasDoHospital(hospitalDinamico, 0);
     }
     atualizar(estado, 0, { larguraTela: l, alturaTela: a, imediato: true });
   }

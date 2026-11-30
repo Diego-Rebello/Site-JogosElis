@@ -492,6 +492,25 @@ export const ESTRELAS = Object.freeze([
   Object.freeze({ id: 'estrelas-rio-oeste', pontos: fileiraEstrelas(-22, 'z', 3.2, 2.4, 3) }),
 ]);
 
+/**
+ * Hospital: quadra 2,1, lado sul da rua z = −22, no lugar da casa (13,5; −17,9).
+ * A frente fica em z = −17,9 (como as lojas) e o prédio cresce para o sul até z = −10,9.
+ * A entrada do pronto-socorro fica no meio da fachada (x = 14,6), com a marquise sobre a calçada.
+ */
+export const HOSPITAL = Object.freeze({
+  id: 'hospital',
+  quadra: '2,1',
+  x: 14.6,
+  z: -17.9,
+  rotacaoY: Math.PI,
+  largura: 7.2,
+  profundidade: 7,
+  andares: 2, // térreo + 2 andares = 6,6 m, a mesma altura dos prédios de 2 andares da cidade
+  entrada: Object.freeze({ x: 14.6, z: -17.9 }), // porta do pronto-socorro (meio da fachada)
+  parada: Object.freeze({ x: 14.6, z: -22 }), // eixo da rua; a traseira para 1,5 m depois deste x
+  substitui: Object.freeze({ tipo: 'casa', x: 13.5, z: -17.9 }),
+});
+
 /** Árvores e postes que saem porque ficariam perto de um alvo novo (lugares.js). */
 export const REMOVER = Object.freeze({
   arvores: Object.freeze([
@@ -502,10 +521,14 @@ export const REMOVER = Object.freeze({
     Object.freeze({ x: -40, z: -19.1 }),
     Object.freeze({ x: -33, z: -19.1 }),
     Object.freeze({ x: 35.2, z: -19.1 }),
+    Object.freeze({ x: 13.2, z: -19.1 }), // na calçada, bem na frente da entrada do hospital
+    Object.freeze({ x: 16.4, z: -16.7 }), // pequena, dentro do lote novo do hospital
+    Object.freeze({ x: -8.8, z: -19.1 }), // na frente da casa (−9; −17,9): tampava o paciente
   ]),
   postes: Object.freeze([
     Object.freeze({ x: 6.2, z: -19.1 }),
     Object.freeze({ x: -15.8, z: -19.1 }),
+    Object.freeze({ x: 28.2, z: -19.1 }), // na frente da casa (28,1; −17,9): tampava o paciente
   ]),
 });
 
@@ -535,6 +558,7 @@ export const DEFINICAO_DA_CIDADE = Object.freeze({
   },
   lotes: LOTES_DA_CIDADE,
   lojas: LOJAS,
+  hospital: HOSPITAL,
   pontos: PONTOS,
   lavaRapido: LAVA_RAPIDO,
   pocas: POCAS,
@@ -980,6 +1004,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   ];
 
   const lojasDefinicao = definicao.lojas || [];
+  const substituidos = [...lojasDefinicao, ...(definicao.hospital ? [definicao.hospital] : [])];
   const removerDefinicao = definicao.remover || null;
   const pertoDe = (a, b, d = 0.3) => Math.hypot(a.x - b.x, a.z - b.z) < d;
 
@@ -992,9 +1017,9 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
 
   const quadras = quadrasBase.map(q => {
     const bruto = definicao.lotes?.[q.chave] || preencherLotePadrao(q, baseAlvos, 7);
-    const construcoesQuadra = lojasDefinicao.length
+    const construcoesQuadra = substituidos.length
       ? bruto.construcoes.filter(
-        c => !lojasDefinicao.some(l => l.substitui?.tipo === c.tipo && pertoDe(c, l.substitui)),
+        c => !substituidos.some(l => l.substitui?.tipo === c.tipo && pertoDe(c, l.substitui)),
       )
       : bruto.construcoes;
     const arvoresQuadra = removerDefinicao?.arvores?.length
@@ -1137,6 +1162,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     alvos: Object.freeze(alvos.map(a => Object.freeze({ ...a }))),
     interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
     lojas: Object.freeze(lojas),
+    hospital: definicao.hospital || null,
     pontos: Object.freeze(pontos),
     lavaRapido,
     pocas: Object.freeze(pocas),
@@ -1366,7 +1392,7 @@ export function pontosDeCalcada(mapa = MAPA, { passo = 2 } = {}) {
   const lava = mapa.lavaRapido || null;
   const vistos = new Set();
 
-  const fachadas = [...(mapa.lojas || []), ...(mapa.lotesDeObra || [])];
+  const fachadas = [...(mapa.lojas || []), ...(mapa.lotesDeObra || []), ...(mapa.hospital ? [mapa.hospital] : [])];
   const pontosAtivos = [
     ...(mapa.pocas || []).map(p => p.parada || p),
     ...(mapa.estrelas || []).flatMap(e => e.pontos || []),

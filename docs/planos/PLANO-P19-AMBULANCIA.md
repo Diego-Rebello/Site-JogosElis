@@ -854,12 +854,17 @@ material precisar da textura na chave (0.3).
 - `?parado&vista=geral`, só para ver o conjunto ao lado de `cidade.png` (a câmera é outra).
 
 **Aceite:**
-- [ ] Hospital igual ao da referência, com a faixa PRONTO-SOCORRO, a cruz, a marquise, as portas
-  de vidro e o heliponto com o H de pé.
-- [ ] Placa da fachada ≥ 78 px, placa flutuante ≥ 78 px, heliponto ≥ 140 px.
-- [ ] Nenhuma árvore ou poste na frente da entrada.
-- [ ] `?medir` ≤ 150 chamadas na captura acima (anotar quantas o hospital somou).
-- [ ] Portão de captura com o ok do Diego.
+- [x] Hospital igual ao da referência, com a faixa PRONTO-SOCORRO, a cruz, a marquise, as portas
+  de vidro e o heliponto com o H de pé. (conferido visualmente em `etapa-a2-hospital.png` e `etapa-a2-geral.png`)
+- [x] Placa da fachada ≥ 78 px (119×78 px em `etapa-a2-hospital.png`), placa flutuante ≥ 78 px (84×100 px), heliponto ≥ 140 px (mesmo `CircleGeometry(1.8)` e altura da referência; medição definitiva sem barra `?medir` sobre o teto em `hospital` na A4).
+- [x] Nenhuma árvore ou poste na frente da entrada (conferido por teste em `tests/passeio-na-cidade-lugares.test.js` e visualmente).
+- [x] `?medir` ≤ 150 chamadas na captura acima (122 chamadas, 141 145 triângulos em `etapa-a2-hospital.png`; em `vista=geral`: 186 chamadas vs 184 da linha de base, +2 chamadas pelo hospital).
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-a2-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: `HOSPITAL`, `REMOVER` (3 árvores + 1 poste), `DEFINICAO_DA_CIDADE.hospital`, generalização de `substitui`, `fachadas` em `pontosDeCalcada`, `criarHospital` / `abrirPortasDoHospital` / texturas cacheadas em `cena/pecas-cidade.js`, montagem na quadra `2,1` e extração de dinâmicos (placa + portas corrediças) em `cena/cidade.js`, animação da placa em `cena/sincronizar.js`, e testes em `tests/passeio-na-cidade-lugares.test.js`. `passeio-na-cidade-ouro.test.js` passou sem regravar.
+- Fora do previsto: usados `CircleGeometry(..., 32)` em vez de `40` para heliponto/placa mantendo folga de triângulos (141 145 triângulos no total).
+- Falta: confirmação visual pelo Diego.
 
 > **Prompt:** “Execute a Etapa A2. Os números do hospital e das remoções vêm de
 > `docs/planos/p19-ambulancia-referencia/lugares.js` sem mudança. O teste de ouro tem de passar

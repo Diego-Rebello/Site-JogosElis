@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ESTRELAS,
+  HOSPITAL,
   LAVA_RAPIDO,
   LOJAS,
   MAPA,
@@ -10,6 +11,7 @@ import {
   caminhoMaisCurto,
   obterAresta,
   obterNo,
+  pontosDeCalcada,
   retanguloDaConstrucao,
   saidasDoNo,
 } from '../rael/passeio-na-cidade/mapa.js';
@@ -121,6 +123,30 @@ describe('Passeio na Cidade — lugares da Cidade Viva (Etapa C1, seções 1.2 e
       const a = obterNo(poca.aresta[0], MAPA);
       const b = obterNo(poca.aresta[1], MAPA);
       expect(noSegmento(poca.parada, a, b)).toBe(true);
+    }
+  });
+
+  it('substitui a casa (13,5; -17,9) pelo hospital, remove obstáculos e afasta balões da fachada (P19 A2, 1.2)', () => {
+    expect(MAPA.hospital).toEqual(HOSPITAL);
+    const casaAntiga = MAPA.construcoes.some(
+      c => c.tipo === 'casa' && Math.hypot(c.x - 13.5, c.z - (-17.9)) < 0.3,
+    );
+    expect(casaAntiga).toBe(false);
+
+    const arvoresRemovidas = [
+      { x: 13.2, z: -19.1 },
+      { x: 16.4, z: -16.7 },
+      { x: -8.8, z: -19.1 },
+    ];
+    for (const r of arvoresRemovidas) {
+      expect(MAPA.arvores.some(a => Math.hypot(a.x - r.x, a.z - r.z) < 0.3)).toBe(false);
+    }
+    expect(MAPA.postes.some(p => Math.hypot(p.x - 28.2, p.z - (-19.1)) < 0.3)).toBe(false);
+
+    for (const c of pontosDeCalcada(MAPA)) {
+      const aoLado = Math.max(Math.abs(c.x - HOSPITAL.x) - HOSPITAL.largura / 2, 0);
+      const naFrente = aoLado < 1.5 && Math.abs(c.z - HOSPITAL.z) < 3;
+      expect(naFrente, `${c.id} na frente do hospital`).toBe(false);
     }
   });
 });

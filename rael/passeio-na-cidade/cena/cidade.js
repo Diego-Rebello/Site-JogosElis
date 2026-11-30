@@ -29,6 +29,7 @@ import {
 } from './pecas.js';
 import {
   COR_NOVA,
+  criarHospital,
   criarLavaRapido,
   criarLoja,
   criarPocaDeLama,
@@ -122,6 +123,37 @@ function extrairDinamicosDaLoja(lojaGrupo, item, raizDinamicos, lojasMapa) {
   });
 }
 
+function extrairDinamicosDoHospital(hospitalGrupo, item, raizDinamicos) {
+  const { placa, portas, entrada } = hospitalGrupo.userData;
+  hospitalGrupo.updateMatrixWorld(true);
+
+  if (placa) {
+    const pos = new THREE.Vector3();
+    placa.getWorldPosition(pos);
+    hospitalGrupo.remove(placa);
+    placa.position.copy(pos);
+    raizDinamicos.add(placa);
+  }
+
+  const portasGrupo = new THREE.Group();
+  portasGrupo.position.copy(hospitalGrupo.position);
+  portasGrupo.rotation.copy(hospitalGrupo.rotation);
+  for (const folha of portas || []) {
+    hospitalGrupo.remove(folha);
+    portasGrupo.add(folha);
+  }
+  raizDinamicos.add(portasGrupo);
+
+  const entradaMundo = entrada.clone().applyMatrix4(hospitalGrupo.matrixWorld);
+  return {
+    placa,
+    portas,
+    portasGrupo,
+    entradaMundo,
+    dados: item,
+  };
+}
+
 function montarSetorQuadra(
   quadra,
   raizDinamicos,
@@ -132,6 +164,8 @@ function montarSetorQuadra(
   lojasMapa,
   pontosDaCidade,
   pontosMapa,
+  hospitalDaCidade,
+  hospitalRef,
 ) {
   const bruto = new THREE.Group();
   adicionarCalcadaEQuintal(bruto, quadra);
@@ -163,6 +197,14 @@ function montarSetorQuadra(
     loja.rotation.y = item.rotacaoY - Math.PI;
     extrairDinamicosDaLoja(loja, item, raizDinamicos, lojasMapa);
     bruto.add(loja);
+  }
+
+  if (hospitalDaCidade && hospitalDaCidade.quadra === quadra.chave) {
+    const hospitalGrupo = criarHospital(hospitalDaCidade);
+    hospitalGrupo.position.set(hospitalDaCidade.x, 0.2, hospitalDaCidade.z);
+    hospitalGrupo.rotation.y = hospitalDaCidade.rotacaoY;
+    hospitalRef.valor = extrairDinamicosDoHospital(hospitalGrupo, hospitalDaCidade, raizDinamicos);
+    bruto.add(hospitalGrupo);
   }
 
   for (const item of pontosDaCidade) {
@@ -443,6 +485,7 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
   const pontos = new Map();
   const lotesObra = mapa.lotesDeObra || [];
   const prediosObra = new Map();
+  const hospitalRef = { valor: null };
   const setorQuadras = mapa.quadras.map(q => montarSetorQuadra(
     q,
     grupoDinamicos,
@@ -453,6 +496,8 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
     lojas,
     mapa.pontos || [],
     pontos,
+    mapa.hospital || null,
+    hospitalRef,
   ));
   const setorRuas = montarSetoresRuas(mapa, limites);
   const setorRio = montarSetorRio(mapa, limites);
@@ -606,6 +651,7 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
       ondas,
       casas,
       lojas,
+      hospital: hospitalRef.valor,
       pontos,
       lavaRapido,
       prediosObra,
