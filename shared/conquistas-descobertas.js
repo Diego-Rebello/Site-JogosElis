@@ -133,7 +133,7 @@ const CONQUISTAS_DO_LABIRINTO = [
 
 const passeio = contexto => contexto.marcas?.[PASSEIO] || {};
 const CASAS_DA_CIDADE = [1, 2, 3, 4, 5];
-const VEICULOS_DA_CIDADE = ['bombeiros', 'policia', 'betoneira', 'tanque'];
+const VEICULOS_DA_CIDADE = ['bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia'];
 const LOJAS_DA_CIDADE = ['bolo', 'pizzaria', 'padaria', 'frutas'];
 const listaUnica = (lista, permitidos) => (
   Array.isArray(lista)
@@ -198,8 +198,8 @@ const CONQUISTAS_DA_CIDADE = [
     medir: contexto => numero(passeio(contexto).abastecidos),
   },
   {
-    id: 'cidade-frota', figura: 'caminhao.svg', nome: 'Motorista de tudo', meta: 4,
-    comoGanhar: 'Faça um plantão com bombeiros, polícia, betoneira e caminhão-tanque.',
+    id: 'cidade-frota', figura: 'caminhao.svg', nome: 'Motorista de tudo', meta: 5,
+    comoGanhar: 'Faça um plantão com bombeiros, polícia, betoneira, caminhão-tanque e ambulância.',
     parabens: 'Você já dirigiu todos os veículos de trabalho!',
     medir: contexto => listaUnica(passeio(contexto).veiculos, VEICULOS_DA_CIDADE).length,
   },

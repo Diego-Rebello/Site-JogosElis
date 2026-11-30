@@ -114,6 +114,39 @@ describe('Passeio na Cidade — P19 Etapa A3: chamado e maca (seções 1.2, 1.4,
     }
   });
 
+  it('trilha de ajuda termina onde a ambulância para, antes e depois de entrar na rua do paciente', () => {
+    const casos = [
+      { id: 'casa-x-9z-17.9', no: 'x-22z-22' },
+      { id: 'casa-x-9z-17.9', no: 'x0z-22' },
+      { id: 'casa-x6.1z4.1', no: 'x0z0' },
+      { id: 'casa-x10.8z4.1', no: 'x22z0' },
+    ];
+    for (const caso of casos) {
+      const lugar = CANDIDATOS.socorro(MAPA).find(c => c.id === caso.id);
+      let estado = criarEstadoInicial({
+        nivel: 'curto',
+        veiculo: 'ambulancia',
+        noInicial: caso.no,
+        missoes: [{ tipo: 'socorro', lugar, bicho: 'coelho', aBordo: false, preparada: true }],
+      });
+      const fimNoNo = rotaAteAlvo(estado, MAPA).pontos.at(-1);
+      let fimNaRua = null;
+      for (let i = 0; i < 1200 && estado.socorro?.fase !== 'maca'; i += 1) {
+        const rota = rotaAteAlvo(estado, MAPA);
+        if (estado.carro.trecho && !fimNaRua) fimNaRua = rota.pontos.at(-1);
+        estado = avancarPasseio(estado, 1 / 30, { seta: rota?.proximaSeta || null }, MAPA).estado;
+      }
+      expect(estado.socorro?.fase, caso.id).toBe('maca');
+      expect(fimNaRua, caso.id).not.toBeNull();
+      expect(Math.hypot(fimNoNo.x - fimNaRua.x, fimNoNo.z - fimNaRua.z), caso.id).toBeLessThanOrEqual(0.05);
+      const a = MAPA.nos[estado.carro.trecho.de];
+      const b = MAPA.nos[estado.carro.trecho.para];
+      const f = estado.carro.trecho.distancia / estado.carro.trecho.comprimento;
+      const parada = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+      expect(Math.hypot(fimNoNo.x - parada.x, fimNoNo.z - parada.z), caso.id).toBeLessThanOrEqual(0.1);
+    }
+  });
+
   it('ação da maca: 3 toques levam a fase a-caminho e aBordo: true, setas desligadas e lembrete aos 8 s (seção 1.5)', () => {
     const lugar = CANDIDATOS.socorro(MAPA).find(c => c.id === 'casa-x6.1z4.1');
     let estado = criarEstadoInicial({
@@ -234,7 +267,10 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
       // Com ajuda/rota ligada em a-caminho, a trilha verde leva ao hospital.
       const rotaHospital = rotaAteAlvo(estado, MAPA);
       expect(rotaHospital?.alvo?.tipo).toBe('hospital');
-      expect(rotaHospital?.pontos?.at(-1)).toEqual({ x: 14.6, z: -22 });
+      // …e termina onde a ambulância vai parar (traseira + recuo da maca depois de x = 14,6).
+      const fimTrilha = rotaHospital?.pontos?.at(-1);
+      expect(fimTrilha?.z).toBe(-22);
+      expect(Math.abs(fimTrilha.x - (14.6 + caso.sinalHosp * (traseira + 1.5)))).toBeLessThanOrEqual(0.05);
       trilhaHospitalOk = true;
       expect(trilhaHospitalOk).toBe(true);
 

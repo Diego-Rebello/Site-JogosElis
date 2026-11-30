@@ -157,7 +157,18 @@ let faseDaTela = 'convite';
 let nivelAtual = DESTAQUE_POR_ETAPA[nivelDaEtapa()] || 'medio';
 let modoAtual = modoDev || 'passeio';
 let veiculoAtual = veiculoDev || veiculoBusca || lerVeiculoSalvo(window.localStorage);
-if (!veiculoDev && veiculoBusca) salvarVeiculo(veiculoBusca, window.localStorage);
+if (!veiculoDev && veiculoBusca) {
+  // O atalho do cartão (`?veiculo=ambulancia`) escolhe o veículo uma vez só: some da barra de
+  // endereço para que recarregar a aba não desfaça a escolha feita depois no convite.
+  salvarVeiculo(veiculoBusca, window.localStorage);
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete('veiculo');
+    history.replaceState(history.state, '', url);
+  } catch {
+    // Sem History API: o veículo da busca vale, como antes.
+  }
+}
 let configuracoes = obterConfiguracoes();
 definirPreferencia(configuracoes.voz);
 
@@ -170,6 +181,7 @@ let alturaPalco = 768;
 let geracaoDoPasseio = 0;
 let geracaoDaPagina = 0;
 let ultimoTextoNarrado = '';
+let fechamentoDoConsultorioPedido = false;
 let temporizadorRetorno = null;
 let temporizadorPerdaContexto = null;
 let contextoPerdido = false;
@@ -790,7 +802,19 @@ function abrirConsultorio(bicho = 'coelho', dodoi = 'galo') {
     if (typeof dialogo.showModal === 'function') dialogo.showModal();
     else dialogo.setAttribute('open', '');
   }
-  dialogo?.querySelector('.consultorio__opcao')?.focus({ preventScroll: true });
+  // O foco vai para a pergunta, não para uma resposta: o Espaço da buzina (ou o Enter)
+  // ainda apertado na chegada ao hospital não pode escolher “Curativo” sozinho.
+  pergunta?.focus({ preventScroll: true });
+}
+
+/** Reabre o consultório da missão atual (depois da pausa ou de um fechamento inesperado). */
+function reabrirConsultorioDaMissao() {
+  const mCons = missaoAtualDe(estadoJogo);
+  abrirConsultorio(mCons?.bicho || 'coelho', mCons?.dodoi || 'galo');
+  // `abrirConsultorio` limpa a dica: se ela já tinha saído, volta a aparecer.
+  if (estadoJogo.socorro?.dicaEmitida) {
+    destacarDicaConsultorio(DODOIS[mCons?.dodoi]?.cuidado);
+  }
 }
 
 function fecharConsultorio() {
@@ -801,6 +825,7 @@ function fecharConsultorio() {
     botao.classList.remove('consultorio__opcao--dica');
   }
   if (dialogo.open) {
+    fechamentoDoConsultorioPedido = true;
     if (typeof dialogo.close === 'function') dialogo.close();
     else dialogo.removeAttribute('open');
   }
@@ -1962,14 +1987,7 @@ function continuar() {
   definirInerteDaCena(false);
   atualizarBotaoRepetir();
   focarPalco();
-  if (estadoJogo.socorro?.fase === 'consulta') {
-    const mCons = missaoAtualDe(estadoJogo);
-    abrirConsultorio(mCons?.bicho || 'coelho', mCons?.dodoi || 'galo');
-    // `abrirConsultorio` limpa a dica: se ela já tinha saído antes da pausa, volta a aparecer.
-    if (estadoJogo.socorro.dicaEmitida) {
-      destacarDicaConsultorio(DODOIS[mCons?.dodoi]?.cuidado);
-    }
-  }
+  if (estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
   if (!parado) renderizador?.iniciar(aoQuadro);
   narrarLargadaSePuder();
 }
@@ -2120,6 +2138,16 @@ $('tela-cheia').addEventListener('click', alternarTelaCheia);
 $('repetir').addEventListener('click', repetirMissaoAtual);
 
 $('consultorio')?.addEventListener('cancel', evento => evento.preventDefault());
+// `closedby="none"` não vale em todo navegador (Safari, Chrome antigo, gesto de voltar do
+// Android): se o diálogo fechar por fora no meio da consulta, o carro ficaria travado sem
+// botões para responder. Então ele volta a abrir.
+$('consultorio')?.addEventListener('close', () => {
+  if (fechamentoDoConsultorioPedido) {
+    fechamentoDoConsultorioPedido = false;
+    return;
+  }
+  if (faseDaTela === 'passeio' && estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
+});
 for (const botao of $('consultorio')?.querySelectorAll('.consultorio__opcao') || []) {
   botao.addEventListener('click', () => {
     if (faseDaTela !== 'passeio') return;
@@ -2224,6 +2252,9 @@ window.addEventListener('keydown', evento => {
   if (faseDaTela === 'passeio') {
     if ($('consultorio')?.open) {
       if (evento.key === 'Escape') {
+        evento.preventDefault();
+      } else if ((evento.code === 'Space' || evento.key === 'Enter') && evento.repeat) {
+        // Espaço da buzina (ou Enter) seguro desde antes da consulta: não aperta uma resposta.
         evento.preventDefault();
       } else if (!evento.repeat && /^[123]$/.test(evento.key)) {
         evento.preventDefault();

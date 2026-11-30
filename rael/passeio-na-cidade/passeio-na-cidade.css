@@ -1065,6 +1065,11 @@ dialog.consultorio::backdrop {
   letter-spacing: 0.02em;
 }
 
+/* Recebe o foco ao abrir (para o Espaço da buzina não apertar uma resposta): sem contorno. */
+.consultorio__pergunta:focus {
+  outline: none;
+}
+
 .consultorio__opcoes {
   display: flex;
   flex-wrap: wrap;

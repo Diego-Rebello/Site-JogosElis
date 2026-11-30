@@ -4,7 +4,7 @@ import { registrarMissao } from './registro.js';
 
 export const missaoGaragem = registrarMissao({
   tipo: 'garagem',
-  veiculos: ['carro', 'bombeiros', 'policia', 'betoneira', 'tanque'],
+  veiculos: ['carro', 'bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia'],
   familia: 'garagem',
   // Medição com robô (20 sementes): média 1,6 s; com folga da criança: 15 s (Etapa E1).
   duracaoEstimada: 15,

@@ -588,6 +588,24 @@ function setaParaSegmento(de, para) {
 }
 
 /**
+ * Ponto onde o veículo para no trecho `de → para` (andando em `direcao`), para missões que
+ * ajustam a parada (`distanciaDeParada`). Sem ajuste, é a própria parada do alvo.
+ */
+function pontoDeParadaNaRua(estado, alvo, de, para, direcao, mapa, comprimento = null) {
+  const missao = missaoAtualDe(estado);
+  const def = tipoDaMissao(missao?.tipo);
+  if (typeof def?.distanciaDeParada !== 'function') return alvo.parada;
+  const a = obterNo(de, mapa);
+  const b = obterNo(para, mapa);
+  if (!a || !b) return alvo.parada;
+  const comp = comprimento || comprimentoEntreNos(de, para, mapa) || 1;
+  const distEixo = distanciaNoTrecho(alvo.parada, de, para, mapa);
+  const distAlvo = def.distanciaDeParada(missao, alvo, estado, { distEixo, comprimento: comp, direcao });
+  const f = Math.max(0, Math.min(1, distAlvo / comp));
+  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+}
+
+/**
  * Calcula a rota mais curta no grafo desde a posição atual do carrinho até a parada
  * do alvo da missão atual. Devolve `{ pontos, proximaSeta, alvo }` ou `null`.
  */
@@ -601,22 +619,9 @@ export function rotaAteAlvo(estado, mapa = MAPA) {
 
   let pontos = null;
   if (carro.trecho && arestaIgual(alvo.aresta, carro.trecho.de, carro.trecho.para)) {
-    const missao = missaoAtualDe(estado);
-    const def = tipoDaMissao(missao?.tipo);
-    let destinoNoTrecho = alvo.parada;
-    if (typeof def?.distanciaDeParada === 'function') {
-      const a = obterNo(carro.trecho.de, mapa);
-      const b = obterNo(carro.trecho.para, mapa);
-      const comp = carro.trecho.comprimento || 1;
-      const distEixo = distanciaNoTrecho(alvo.parada, carro.trecho.de, carro.trecho.para, mapa);
-      const distAlvo = def.distanciaDeParada(missao, alvo, estado, {
-        distEixo,
-        comprimento: comp,
-        direcao: carro.direcao,
-      });
-      const f = Math.max(0, Math.min(1, distAlvo / comp));
-      if (a && b) destinoNoTrecho = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
-    }
+    const destinoNoTrecho = pontoDeParadaNaRua(
+      estado, alvo, carro.trecho.de, carro.trecho.para, carro.direcao, mapa, carro.trecho.comprimento,
+    );
     pontos = [];
     adicionarPontoSemDuplicata(pontos, posCarro);
     adicionarPontoSemDuplicata(pontos, destinoNoTrecho);
@@ -659,7 +664,17 @@ export function rotaAteAlvo(estado, mapa = MAPA) {
       const no = obterNo(idNo, mapa);
       if (no) adicionarPontoSemDuplicata(pontos, no);
     }
-    adicionarPontoSemDuplicata(pontos, alvo.parada);
+    // Ao entrar na rua do alvo, o veículo vai do último nó da rota para a outra ponta da aresta:
+    // a trilha termina onde ele de fato vai parar (socorro, combustível), sem pular ao entrar.
+    const noFinal = melhorCaminho.at(-1);
+    const outraPonta = alvo.aresta[0] === noFinal ? alvo.aresta[1] : alvo.aresta[0];
+    let destino = alvo.parada;
+    if (outraPonta !== noFinal) {
+      const seta = setaParaSegmento(obterNo(noFinal, mapa), obterNo(outraPonta, mapa));
+      const direcao = seta ? DIRECOES_DA_TELA[seta].direcao : null;
+      if (direcao) destino = pontoDeParadaNaRua(estado, alvo, noFinal, outraPonta, direcao, mapa);
+    }
+    adicionarPontoSemDuplicata(pontos, destino);
   }
 
   const proximaSeta = pontos.length >= 2 ? setaParaSegmento(pontos[0], pontos[1]) : null;
