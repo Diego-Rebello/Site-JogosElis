@@ -28,7 +28,8 @@ export const missaoLavaRapido = registrarMissao({
   tipo: 'lavaRapido',
   veiculos: ['carro'],
   familia: 'lavaRapido',
-  duracaoEstimada: 30,
+  // Medição com robô (20 sementes): média 11,6 s; com folga da criança: 40 s (Etapa E1).
+  duracaoEstimada: 40,
   noPertoDoAlvo: 'x-22z-22',
   prepararMissao: ({ mapa = MAPA } = {}) => (
     mapa.lavaRapido

@@ -84,6 +84,7 @@ export const missaoParque = registrarMissao({
   tipo: 'pulos',
   veiculos: ['carro'],
   familia: 'parque',
+  // Medição com robô (20 sementes): média 9,5 s; com folga da criança: 40 s (Etapa E1).
   duracaoEstimada: 40,
   estacionaNoParque: true,
   sorteiaLugar: true,

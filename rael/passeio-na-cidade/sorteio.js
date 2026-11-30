@@ -4,7 +4,7 @@
  * Módulo puro: não importa three, não toca no DOM e não acessa localStorage.
  */
 import {
-  MAPA, NO_LARGADA, caminhoMaisCurto, obterNo, pontosDeRua, saidasDoNo,
+  MAPA, NO_LARGADA, caminhoMaisCurto, obterNo, pontosDeCalcada, pontosDeRua, saidasDoNo,
 } from './mapa.js';
 
 /** Gerador pseudoaleatório determinístico mulberry32 (seção 1.2). */
@@ -227,7 +227,7 @@ export const CANDIDATOS = Object.freeze({
 
   lama: (mapa = MAPA) => (mapa.pocas || []).map(p => ({ ...p, tipo: 'lama' })),
 
-  balao: (mapa = MAPA) => (mapa.alvos || []).filter(a => a.tipo === 'balao'),
+  balao: (mapa = MAPA) => pontosDeCalcada(mapa),
 });
 
 function comprimentoDoCaminho(caminho, mapa) {
@@ -352,7 +352,7 @@ function pontasDoNorte(mapa) {
 }
 
 function passaFiltroForaDosCruzamentos(tipo, alvo, mapa) {
-  if (tipo === 'buraco' || tipo === 'combustivel') {
+  if (tipo === 'buraco' || tipo === 'combustivel' || tipo === 'balao') {
     for (const no of Object.values(mapa.nos || {})) {
       if (Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < 6 - 1e-6) {
         return false;

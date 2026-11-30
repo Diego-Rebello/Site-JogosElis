@@ -95,11 +95,19 @@ describe('Passeio na Cidade — estrelas (Etapa C5, seção 1.4)', () => {
 
   it('completa passeios médio e longo com estrelas em 20 sementes sem travar', () => {
     for (let s = 1; s <= 10; s += 1) {
-      const medio = criarPasseio({ nivel: 'medio', sortear: geradorComSemente(s * 173) });
+      const medio = criarPasseio({
+        nivel: 'medio',
+        missoes: [{ tipo: 'estrelas' }, { tipo: 'garagem' }],
+        sortear: geradorComSemente(s * 173),
+      });
       const resMedio = rodarAte(medio, e => e.indiceMissao >= e.missoes.length - 1, 8000);
       expect(resMedio.estado.feitos.estrelas).toBe(4);
 
-      const longo = criarPasseio({ nivel: 'longo', sortear: geradorComSemente(s * 317) });
+      const longo = criarPasseio({
+        nivel: 'longo',
+        missoes: [{ tipo: 'estrelas' }, { tipo: 'garagem' }],
+        sortear: geradorComSemente(s * 317),
+      });
       const resLongo = rodarAte(longo, e => e.indiceMissao >= e.missoes.length - 1, 10000);
       expect(resLongo.estado.feitos.estrelas).toBe(5);
     }

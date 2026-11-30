@@ -13,7 +13,8 @@ export const missaoObra = registrarMissao({
   tipo: 'obra',
   veiculos: ['betoneira'],
   familia: 'trabalho',
-  duracaoEstimada: 45,
+  // Medição com robô (20 sementes): média 16,2 s; com folga da criança: 55 s (Etapa E1).
+  duracaoEstimada: 55,
   sorteiaLugar: true,
   alinhamentoParada: 'traseira',
   prepararMissao: ({

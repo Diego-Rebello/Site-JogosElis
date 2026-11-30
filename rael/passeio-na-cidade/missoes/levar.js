@@ -48,7 +48,8 @@ export const missaoLevar = registrarMissao({
   tipo: 'levar',
   veiculos: ['carro', 'policia'],
   familia: 'entrega',
-  duracaoEstimada: 40,
+  // Medição com robô (20 sementes): média 5,0 s (loja) a 9,2 s (balão); com folga: 35 s (Etapa E1).
+  duracaoEstimada: 35,
   sorteiaLugar: true,
   prepararMissao: (ctx = {}) => {
     const {
@@ -70,11 +71,15 @@ export const missaoLevar = registrarMissao({
     if (origem !== 'loja' && !ehEntregaDeLoja(missaoAtual)) return null;
 
     const item = missaoAtual?.item || itemCtx || estado?.itens?.at(-1) || 'pizza';
+    const idsReservados = (estado?.missoes || [])
+      .filter((m, idx) => idx !== (estado?.indiceMissao || 0) && Number.isFinite(m?.numero))
+      .map(m => `casa-${m.numero}`);
+    const histEntrega = [...(historico?.entrega || []), ...idsReservados];
     let casa = sortearLugar('entrega', {
       estado,
       mapa,
       sortear,
-      historico,
+      historico: { ...historico, entrega: histEntrega },
       lugarForcado,
       ocupados,
     });
@@ -83,7 +88,16 @@ export const missaoLevar = registrarMissao({
         estado,
         mapa,
         sortear,
-        historico: { entrega: (historico?.entrega || []).slice(-1) },
+        historico: { entrega: [...(historico?.entrega || []).slice(-1), ...idsReservados].slice(-3) },
+        ocupados,
+      });
+    }
+    if (!casa && !lugarForcado) {
+      casa = sortearLugar('entrega', {
+        estado,
+        mapa,
+        sortear,
+        historico: { entrega: idsReservados.slice(-3) },
         ocupados,
       });
     }
@@ -166,7 +180,7 @@ export const missaoLevar = registrarMissao({
     const itens = estado?.itens || [];
     return balaoJaNoCarro(missao, baloesNoCarro, itens)
       ? (mapa?.alvos?.find(a => a.tipo === 'casa' && a.numero === missao.numero) || null)
-      : (mapa?.alvos?.find(a => a.tipo === 'balao' && a.cor === missao.cor) || null);
+      : (estado?.baloesLugares?.[missao.cor] || mapa?.alvos?.find(a => a.tipo === 'balao' && a.cor === missao.cor) || null);
   },
   paraEm: (missao, alvo, estado) => {
     if (ehEntregaDeLoja(missao)) {

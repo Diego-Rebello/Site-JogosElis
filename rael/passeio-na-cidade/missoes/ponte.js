@@ -5,6 +5,7 @@ export const missaoPonte = registrarMissao({
   tipo: 'ponte',
   veiculos: ['carro'],
   familia: 'travessia',
+  // Medição com robô (20 sementes): média 1,2 s; com folga da criança: 20 s (Etapa E1).
   duracaoEstimada: 20,
   prepararMissao: () => ({ tipo: 'ponte' }),
   texto: () => 'Baixar a ponte',

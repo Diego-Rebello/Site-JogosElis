@@ -181,7 +181,11 @@ describe('Passeio na Cidade — passageiros (Etapa C4, seção 1.4)', () => {
 
   it('completa o passeio longo com passageiro sem travar em 20 sementes', () => {
     for (let s = 1; s <= 20; s += 1) {
-      const estado = criarPasseio({ nivel: 'longo', sortear: geradorComSemente(s * 509) });
+      const estado = criarPasseio({
+        nivel: 'longo',
+        missoes: [{ tipo: 'passageiro' }, { tipo: 'garagem' }],
+        sortear: geradorComSemente(s * 509),
+      });
       const { estado: fim } = rodarAte(estado, e => e.indiceMissao >= e.missoes.length - 1, 9000);
       expect(fim.feitos.passageiros).toBe(1);
       expect(fim.passageiro).toBeNull();

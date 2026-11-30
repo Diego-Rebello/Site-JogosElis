@@ -23,7 +23,8 @@ export const missaoEstrelas = registrarMissao({
   tipo: 'estrelas',
   veiculos: ['carro'],
   familia: 'estrelas',
-  duracaoEstimada: 35,
+  // Medição com robô (20 sementes): média 12,3 s; com folga da criança: 45 s (Etapa E1).
+  duracaoEstimada: 45,
   sorteiaLugar: true,
   prepararMissao: ({
     estado,

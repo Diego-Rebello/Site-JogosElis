@@ -1877,7 +1877,8 @@ export function criarSincronizador({
     const duracaoVoo = reduzirMovimento ? 0.25 : 0.75;
 
     for (const [cor, malhaBalao] of baloes.entries()) {
-      const base = dadosBaloes.get(cor);
+      const base = estado.baloesLugares?.[cor] || dadosBaloes.get(cor);
+      const faseBase = base?.fase ?? dadosBaloes.get(cor)?.fase ?? 0;
       const entregue = entregues.get(cor);
       if (entregue) {
         // Presente entregue: o balão sai da antena e fica amarrado na frente da porta da casa.
@@ -1894,7 +1895,7 @@ export function criarSincronizador({
         const paraX = casa.x + casa.largura / 2 - 0.5;
         const paraZ = casa.z + (Math.abs(casa.rotacaoY) > 1 ? -0.45 : 0.45);
         const arcoY = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.3 : 1.2);
-        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + (base?.fase || 0)) * 0.12;
+        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + faseBase) * 0.12;
         malhaBalao.position.set(
           THREE.MathUtils.lerp(anim.deX, paraX, k),
           THREE.MathUtils.lerp(anim.deY, mapa.carroInicial.y + 0.12, k) + arcoY + balanco,
@@ -1941,7 +1942,7 @@ export function criarSincronizador({
         amarrado.tempo += dt;
         const k = suavizarCubico(amarrado.tempo / duracaoVoo);
         const arcoY = Math.sin(Math.PI * k) * (reduzirMovimento ? 0.3 : 1.2);
-        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + (base?.fase || 0)) * 0.12;
+        const balanco = (reduzirMovimento || k < 1) ? 0 : Math.sin(tempoAnimacao * 1.6 + faseBase) * 0.12;
         malhaBalao.position.set(
           THREE.MathUtils.lerp(amarrado.deX, amarrado.paraX, k),
           THREE.MathUtils.lerp(amarrado.deY, amarrado.paraY, k) + arcoY + balanco,
@@ -1969,9 +1970,9 @@ export function criarSincronizador({
         if (malhaBalao.userData.peso) malhaBalao.userData.peso.visible = false;
         const balanco = (reduzirMovimento || imediato)
           ? 0
-          : Math.sin(tempoAnimacao * 2.6 + (base?.fase || 0)) * 0.1;
+          : Math.sin(tempoAnimacao * 2.6 + faseBase) * 0.1;
         malhaBalao.rotation.set(
-          (reduzirMovimento || imediato) ? 0 : Math.cos(tempoAnimacao * 2.1 + (base?.fase || 0)) * 0.06,
+          (reduzirMovimento || imediato) ? 0 : Math.cos(tempoAnimacao * 2.1 + faseBase) * 0.06,
           0,
           leque + balanco + rotacaoErro,
         );
@@ -1981,13 +1982,13 @@ export function criarSincronizador({
         const estatico = reduzirMovimento || (imediato && tempoFixo === null);
         malhaBalao.position.set(
           base.x,
-          base.y + (estatico ? 0 : Math.sin(t * 1.6 + base.fase) * 0.12),
+          (base.y ?? 0.18) + (estatico ? 0 : Math.sin(t * 1.6 + faseBase) * 0.12),
           base.z,
         );
         malhaBalao.rotation.set(
           0,
           0,
-          (estatico ? 0 : Math.sin(t * 1.1 + base.fase) * 0.06) + rotacaoErro,
+          (estatico ? 0 : Math.sin(t * 1.1 + faseBase) * 0.06) + rotacaoErro,
         );
       }
     }

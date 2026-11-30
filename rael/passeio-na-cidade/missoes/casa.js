@@ -5,6 +5,7 @@ export const missaoCasa = registrarMissao({
   tipo: 'casa',
   veiculos: ['carro'],
   familia: 'casa',
+  // Medição com robô (20 sementes): média 4,4 s; com folga da criança: 25 s (Etapa E1).
   duracaoEstimada: 25,
   prepararMissao: ({ numero }) => ({ tipo: 'casa', numero }),
   texto: missao => `Casa ${missao.numero}`,

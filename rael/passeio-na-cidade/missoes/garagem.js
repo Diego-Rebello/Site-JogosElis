@@ -6,7 +6,8 @@ export const missaoGaragem = registrarMissao({
   tipo: 'garagem',
   veiculos: ['carro', 'bombeiros', 'policia', 'betoneira', 'tanque'],
   familia: 'garagem',
-  duracaoEstimada: 20,
+  // Medição com robô (20 sementes): média 1,6 s; com folga da criança: 15 s (Etapa E1).
+  duracaoEstimada: 15,
   noDeChegada: NO_GARAGEM,
   noPertoDoAlvo: 'ponteNorte',
   prepararMissao: () => ({ tipo: 'garagem' }),

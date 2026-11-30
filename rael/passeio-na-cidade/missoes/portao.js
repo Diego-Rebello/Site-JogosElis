@@ -5,7 +5,8 @@ export const missaoPortao = registrarMissao({
   tipo: 'portao',
   veiculos: ['carro'],
   familia: 'travessia',
-  duracaoEstimada: 20,
+  // Medição com robô (20 sementes): média 3,2 s; com folga da criança: 15 s (Etapa E1).
+  duracaoEstimada: 15,
   prepararMissao: () => ({ tipo: 'portao' }),
   texto: () => 'Portão do parque',
   icone: () => 'labirinto/portao.svg',

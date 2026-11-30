@@ -45,7 +45,8 @@ describe('Passeio na Cidade — missão loja e bagageiro (Etapa C2, seção 1.4)
       const estado = criarPasseio({
         nivel: 'curto',
         missoes: [{ tipo: 'loja' }, { tipo: 'garagem' }],
-        sortear: geradorComSemente(semente * 97),
+        // Sementes espaçadas evitam o viés do primeiro valor do mulberry32 em múltiplos pequenos.
+        sortear: geradorComSemente(semente * 7919 + 97),
         historico: ultima ? { loja: [ultima] } : {},
       });
       const missao = missaoAtualDe(estado);

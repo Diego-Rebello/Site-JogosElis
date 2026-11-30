@@ -145,7 +145,11 @@ describe('Passeio na Cidade — lama e lava-rápido (Etapa C6, seção 1.4)', ()
 
   it('completa o passeio longo com lama e lava-rápido em 20 sementes sem travar', () => {
     for (let s = 1; s <= 20; s += 1) {
-      const estado = criarPasseio({ nivel: 'longo', sortear: geradorComSemente(s * 613) });
+      const estado = criarPasseio({
+        nivel: 'longo',
+        missoes: [{ tipo: 'lama' }, { tipo: 'lavaRapido' }, { tipo: 'garagem' }],
+        sortear: geradorComSemente(s * 613),
+      });
       const { estado: fim } = rodarAte(estado, e => e.indiceMissao >= e.missoes.length - 1, 11000);
       expect(fim.sujo).toBe(false);
       expect(fim.lavando).toBe(false);

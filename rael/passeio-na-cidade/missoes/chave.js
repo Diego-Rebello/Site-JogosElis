@@ -5,6 +5,7 @@ export const missaoChave = registrarMissao({
   tipo: 'chave',
   veiculos: ['carro'],
   familia: 'travessia',
+  // Medição com robô (20 sementes): média 4,4 s; com folga da criança: 25 s (Etapa E1).
   duracaoEstimada: 25,
   prepararMissao: () => ({ tipo: 'chave' }),
   texto: () => 'Achar a chave',

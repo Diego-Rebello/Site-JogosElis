@@ -7,7 +7,8 @@ export const missaoBalao = registrarMissao({
   tipo: 'balao',
   veiculos: ['carro'],
   familia: 'balao',
-  duracaoEstimada: 25,
+  // Medição com robô (20 sementes): média 4,9 s; com folga da criança: 30 s (Etapa E1).
+  duracaoEstimada: 30,
   prepararMissao: ({ cor }) => ({ tipo: 'balao', cor }),
   texto: missao => `Balão ${missao.cor}`,
   icone: () => 'cidade/balao.svg',
@@ -19,8 +20,10 @@ export const missaoBalao = registrarMissao({
     if (tipoDoAlvo !== 'balao') return null;
     return `Esse balão é ${alvoErrado.cor}. Procura o balão ${missao.cor}!`;
   },
-  alvoAtual: (missao, _estado, mapa = MAPA) => (
-    mapa?.alvos?.find(a => a.tipo === 'balao' && a.cor === missao.cor) || null
+  alvoAtual: (missao, estado, mapa = MAPA) => (
+    estado?.baloesLugares?.[missao.cor]
+    || mapa?.alvos?.find(a => a.tipo === 'balao' && a.cor === missao.cor)
+    || null
   ),
   paraEm: (_missao, alvo, estado) => {
     const visiveis = estado?.baloesVisiveis || CORES_BALAO;

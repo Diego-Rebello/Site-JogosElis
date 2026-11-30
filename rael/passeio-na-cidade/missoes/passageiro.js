@@ -26,7 +26,8 @@ export const missaoPassageiro = registrarMissao({
   tipo: 'passageiro',
   veiculos: ['carro'],
   familia: 'passageiro',
-  duracaoEstimada: 45,
+  // Medição com robô (20 sementes): média 21,3 s; com folga da criança: 65 s (Etapa E1).
+  duracaoEstimada: 65,
   sorteiaLugar: true,
   alinhamentoParada: 'frente',
   prepararMissao: ({

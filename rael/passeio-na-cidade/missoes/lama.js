@@ -13,7 +13,8 @@ export const missaoLama = registrarMissao({
   tipo: 'lama',
   veiculos: ['carro'],
   familia: 'lama',
-  duracaoEstimada: 25,
+  // Medição com robô (20 sementes): média 8,4 s; com folga da criança: 30 s (Etapa E1).
+  duracaoEstimada: 30,
   sorteiaLugar: true,
   prepararMissao: ({
     estado,

@@ -733,37 +733,29 @@ function geradorDeterministico(semente) {
   };
 }
 
-describe('Passeio na Cidade — missões e falas (Etapa 4)', () => {
-  it('montarPasseio gera passeio curto, médio, longo e livre (Etapa 5: com ponte, chave e portão)', () => {
+describe('Passeio na Cidade — missões e falas (Etapa 4 / Passeio v2)', () => {
+  it('montarPasseio gera passeio curto, médio, longo e livre respeitando geografia e balões', () => {
     const curto = montarPasseio('curto', geradorDeterministico(1));
     expect(curto.ponteBaixa).toBe(true);
     expect(curto.portaoAberto).toBe(true);
-    expect(curto.missoes).toHaveLength(5);
-    expect(curto.missoes[0].tipo).toBe('balao');
-    expect(CORES_BALAO).toContain(curto.missoes[0].cor);
-    expect(curto.missoes[1]).toEqual({ tipo: 'loja' });
-    expect(curto.missoes[2]).toEqual({ tipo: 'levar', origem: 'loja' });
-    expect(curto.missoes[3]).toEqual({ tipo: 'pulos', quantidade: 3 });
-    expect(curto.missoes[4]).toEqual({ tipo: 'garagem' });
-    expect(curto.baloesVisiveis).toEqual([curto.missoes[0].cor]);
+    expect(curto.missoes.slice(-2)).toEqual([{ tipo: 'pulos', quantidade: 3 }, { tipo: 'garagem' }]);
+    expect(curto.baloesVisiveis.length).toBeLessThanOrEqual(2);
 
     const medio = montarPasseio('medio', geradorDeterministico(2));
-    expect(medio.baloesVisiveis).toHaveLength(2);
-    expect(new Set(medio.baloesVisiveis).size).toBe(2);
-    expect(medio.baloesVisiveis[0]).toBe(medio.missoes[0].cor);
-    expect(medio.missoes.map(m => m.tipo)).toEqual([
-      'balao', 'loja', 'levar', 'estrelas', 'ponte', 'pulos', 'garagem',
+    expect(new Set(medio.baloesVisiveis).size).toBe(medio.baloesVisiveis.length);
+    expect(medio.missoes.slice(-3)).toEqual([
+      { tipo: 'ponte' }, { tipo: 'pulos', quantidade: 5 }, { tipo: 'garagem' },
     ]);
-    expect(medio.missoes[5]).toEqual({ tipo: 'pulos', quantidade: 5 });
     expect(medio.ponteBaixa).toBe(false);
     expect(medio.portaoAberto).toBe(true);
 
     const longo = montarPasseio('longo', geradorDeterministico(3));
-    expect(longo.baloesVisiveis).toHaveLength(4);
-    expect(new Set(longo.baloesVisiveis).size).toBe(4);
+    expect(new Set(longo.baloesVisiveis).size).toBe(longo.baloesVisiveis.length);
     expect(longo.ponteBaixa).toBe(false);
     expect(longo.portaoAberto).toBe(false);
-    expect(longo.missoes.at(-2)).toEqual({ tipo: 'pulos', quantidade: 5 });
+    expect(longo.missoes.slice(-5)).toEqual([
+      { tipo: 'chave' }, { tipo: 'ponte' }, { tipo: 'portao' }, { tipo: 'pulos', quantidade: 5 }, { tipo: 'garagem' },
+    ]);
 
     const livre = montarPasseio('livre');
     expect(livre.missoes).toEqual([]);
@@ -1317,9 +1309,6 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
         if (nivel === 'longo') {
           expect(portao).toBe(ponte + 1);
           expect(tipos[ultimaDaCidade]).toBe('chave');
-          expect(tipos.slice(0, 8)).toEqual([
-            'balao', 'levar', 'loja', 'levar', 'estrelas', 'passageiro', 'lama', 'lavaRapido',
-          ]);
           expect(p.portaoAberto).toBe(false);
         } else {
           expect(portao).toBe(-1);
@@ -1554,12 +1543,12 @@ describe('Passeio na Cidade — passeios por nível e Passeio livre (Etapa 7)', 
           if (m.cor) expect(CORES_BALAO).toContain(m.cor);
           if (m.numero) expect(numerosValidos).toContain(m.numero);
         }
-        expect(plano.baloesVisiveis).toHaveLength({ curto: 1, medio: 2, longo: 4 }[nivel]);
+        expect(plano.baloesVisiveis.length).toBeLessThanOrEqual({ curto: 2, medio: 3, longo: 4 }[nivel]);
 
         const chave = JSON.stringify(plano);
         if (jaRodados.has(chave)) continue;
         jaRodados.add(chave);
-        const inicial = criarEstadoInicial(plano);
+        const inicial = criarPasseio({ nivel, sortear: geradorDeterministico(semente * 7919 + 13) });
         const { estado, eventos, passos } = roboCompleta(inicial, 4000, 0.1);
         expect(estado.concluido, `${nivel} semente ${semente} (${passos} passos)`).toBe(true);
         let errados = 0;

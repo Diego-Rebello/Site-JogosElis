@@ -47,6 +47,7 @@ export const missaoLoja = registrarMissao({
   tipo: 'loja',
   veiculos: ['carro'],
   familia: 'loja',
+  // Medição com robô (20 sementes): média 8,8 s; com folga da criança: 35 s (Etapa E1).
   duracaoEstimada: 35,
   sorteiaLugar: true,
   alinhamentoParada: 'frente',

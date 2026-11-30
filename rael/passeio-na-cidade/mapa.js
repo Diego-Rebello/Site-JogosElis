@@ -1329,5 +1329,102 @@ export function pontosDeRua(mapa = MAPA, { eixo = false, faixaVisivel = false, p
     }
   }
 
+  if (passo === 2 && mapa && typeof mapa === 'object') {
+    const congelado = Object.freeze(pontos);
+    CALCADAS_POR_MAPA.set(mapa, congelado);
+    return congelado;
+  }
+  return pontos;
+}
+
+const CALCADAS_POR_MAPA = new WeakMap();
+
+/**
+ * Pontos candidatos nas calçadas da cidade (de `passo` em `passo` metros ao longo das arestas),
+ * para sortear lugares dos balões (Etapa E1): ≥ 6 m dos nós e ≥ 2,5 m de árvores, postes e peças.
+ */
+export function pontosDeCalcada(mapa = MAPA, { passo = 2 } = {}) {
+  if (passo === 2 && mapa && typeof mapa === 'object') {
+    const emCache = CALCADAS_POR_MAPA.get(mapa);
+    if (emCache) return emCache;
+  }
+  const pontos = [];
+  const zRioNorte = mapa.rio?.norte ?? 12;
+  const offset = (mapa.meiaRua ?? 2.2) + 0.5;
+  const lim = limitesDoMapa(mapa);
+  const nos = Object.values(mapa.nos || {});
+
+  const obstaculos = [
+    ...(mapa.arvores || []),
+    ...(mapa.postes || []),
+    ...(mapa.pontos || []),
+    ...(mapa.interdicoes || []),
+    mapa.chave,
+    mapa.semaforo,
+    mapa.alavanca,
+  ].filter(Boolean);
+  const lava = mapa.lavaRapido || null;
+  const vistos = new Set();
+
+  const longeDosNos = (px, pz) => nos.every(no => Math.hypot(px - no.x, pz - no.z) >= 6 - 1e-6);
+  const livreDeObstaculos = (px, pz) => {
+    if (lava && Math.hypot(px - lava.x, pz - lava.z) < 4 - 1e-6) return false;
+    return obstaculos.every(obs => Math.hypot(px - obs.x, pz - obs.z) >= 2.5 - 1e-6);
+  };
+
+  for (const aresta of mapa.arestas || []) {
+    if (aresta.ponte || aresta.portao) continue;
+    const a = obterNo(aresta.de, mapa);
+    const b = obterNo(aresta.para, mapa);
+    if (!a || !b) continue;
+    if (Math.max(a.z, b.z) > zRioNorte) continue;
+
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const comp = Math.hypot(dx, dz);
+    if (comp < passo) continue;
+
+    const horizontal = Math.abs(dz) < 1e-6;
+    const vertical = Math.abs(dx) < 1e-6;
+    if (!horizontal && !vertical) continue;
+
+    const ux = dx / comp;
+    const uz = dz / comp;
+
+    for (let d = passo; d < comp - 1e-6; d += passo) {
+      const ex = r2(a.x + ux * d);
+      const ez = r2(a.z + uz * d);
+      if (!longeDosNos(ex, ez)) continue;
+
+      const lados = horizontal
+        ? (ez + offset <= zRioNorte - 0.6 ? [[ex, r2(ez + offset)]] : [])
+        : [
+            ...(ex - offset >= lim.xMin + 1 ? [[r2(ex - offset), ez]] : []),
+            ...(ex + offset <= lim.xMax - 1 ? [[r2(ex + offset), ez]] : []),
+          ];
+
+      for (const [bx, bz] of lados) {
+        if (!longeDosNos(bx, bz) || !livreDeObstaculos(bx, bz)) continue;
+        const id = `calcada-x${bx}z${bz}`;
+        if (vistos.has(id)) continue;
+        vistos.add(id);
+        pontos.push({
+          id,
+          tipo: 'balao',
+          x: bx,
+          y: 0.18,
+          z: bz,
+          parada: { x: ex, z: ez },
+          aresta: [aresta.de, aresta.para],
+        });
+      }
+    }
+  }
+
+  if (passo === 2 && mapa && typeof mapa === 'object') {
+    const congelado = Object.freeze(pontos);
+    CALCADAS_POR_MAPA.set(mapa, congelado);
+    return congelado;
+  }
   return pontos;
 }

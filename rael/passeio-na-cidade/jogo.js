@@ -298,6 +298,7 @@ export function criarEstadoInicial({
   veiculo = 'carro',
   missoes = [],
   baloesVisiveis = null,
+  baloesLugares = null,
   ponteBaixa = true,
   portaoAberto = true,
   noInicial = NO_LARGADA,
@@ -315,6 +316,7 @@ export function criarEstadoInicial({
     tentativas: 0,
     ajudaVisivel: false,
     baloesVisiveis: Array.isArray(baloesVisiveis) ? [...baloesVisiveis] : [...CORES_BALAO],
+    baloesLugares: baloesLugares && typeof baloesLugares === 'object' ? { ...baloesLugares } : null,
     carro: {
       no: noInicial,
       trecho: null,
@@ -438,19 +440,41 @@ export function criarPasseio({
   sortear = Math.random,
   missoes,
   baloesVisiveis,
+  baloesLugares,
   historico = {},
   lugarForcado = null,
   mapa = MAPA,
 } = {}) {
   const modoParque = modo === 'parque';
   const veiculoEfetivo = modoParque ? 'carro' : veiculo;
-  const plano = modoParque
-    ? montarModoParque(nivel, sortear)
-    : (ehVeiculoDeTrabalho(veiculoEfetivo)
-      ? montarPlantao(veiculoEfetivo, nivel, sortear)
-      : montarPasseio(nivel, sortear));
+  const plano = missoes
+    ? {
+        nivel,
+        missoes,
+        baloesVisiveis: baloesVisiveis ?? null,
+        baloesLugares: baloesLugares ?? null,
+        ponteBaixa: nivel === 'curto' || nivel === 'livre' || modoParque,
+        portaoAberto: nivel !== 'longo' || modoParque,
+      }
+    : (modoParque
+      ? montarModoParque(nivel, sortear)
+      : (ehVeiculoDeTrabalho(veiculoEfetivo)
+        ? montarPlantao(veiculoEfetivo, nivel, sortear)
+        : montarPasseio(nivel, sortear, { mapa, historico })));
   // Depois de montar o passeio, para não mudar as missões sorteadas com a mesma semente.
   const semente = Math.floor(sortear() * 4294967296) >>> 0;
+  let historicoInicial = historico && typeof historico === 'object' ? { ...historico } : {};
+  const lugaresBaloes = baloesLugares ?? plano.baloesLugares ?? null;
+  if (lugaresBaloes && !missoes) {
+    for (const infoBalao of Object.values(lugaresBaloes)) {
+      if (infoBalao?.lugarId) {
+        historicoInicial = registrarNoHistorico(historicoInicial, 'balao', infoBalao.lugarId);
+      }
+    }
+  }
+  if (plano.assinatura && !missoes) {
+    historicoInicial = { ...historicoInicial, ultimoPasseio: plano.assinatura };
+  }
   const inicial = criarEstadoInicial({
     semente,
     nivel: plano.nivel,
@@ -458,10 +482,11 @@ export function criarPasseio({
     veiculo: veiculoEfetivo,
     missoes: missoes ?? plano.missoes,
     baloesVisiveis: baloesVisiveis ?? plano.baloesVisiveis,
+    baloesLugares: missoes ? (baloesLugares ?? null) : lugaresBaloes,
     ponteBaixa: plano.ponteBaixa,
     portaoAberto: plano.portaoAberto,
     noInicial: plano.noInicial || NO_LARGADA,
-    historico,
+    historico: historicoInicial,
   });
   let pronto = prepararMissaoAtual(inicial, mapa, { lugarForcado }).estado;
   if (modoParque && pronto.missoes?.length) {
@@ -674,13 +699,23 @@ function distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, estado, ca
   return distEixo;
 }
 
+function candidatosDoMapaComBaloes(estado, mapa) {
+  const baloesMap = estado?.baloesLugares && Object.keys(estado.baloesLugares).length
+    ? Object.values(estado.baloesLugares)
+    : null;
+  const alvosBase = baloesMap
+    ? [...mapa.alvos.filter(a => a.tipo !== 'balao'), ...baloesMap]
+    : mapa.alvos;
+  return [...alvosBase, ...(mapa.lojas || []), ...(mapa.pontos || [])];
+}
+
 function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa) {
   if (!carro.trecho || !missao) return null;
   const { de, para, comprimento, distancia } = carro.trecho;
   const estadoAlvo = { ...estado, baloesNoCarro };
   const aFrente = [];
 
-  const candidatos = [...mapa.alvos, ...(mapa.lojas || []), ...(mapa.pontos || [])];
+  const candidatos = candidatosDoMapaComBaloes(estadoAlvo, mapa);
   const alvoMissao = alvoAtualDe(estadoAlvo, mapa);
   if (alvoMissao?.aresta && alvoMissao?.parada && !candidatos.some(a => a.id === alvoMissao.id)) {
     candidatos.push(alvoMissao);
@@ -1419,7 +1454,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
 
     if (carro.trecho && carro.alvoIgnorado) {
-      const alvoIgn = [...mapa.alvos, ...(mapa.lojas || []), ...(mapa.pontos || [])]
+      const alvoIgn = candidatosDoMapaComBaloes(estado, mapa)
         .find(a => a.id === carro.alvoIgnorado)
         || (() => {
           const atual = alvoAtualDe({ ...estado, missoes, indiceMissao, baloesNoCarro, itens, concluido }, mapa);
@@ -1602,8 +1637,32 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
   let indice = (estado.missoes || []).findIndex(m => ehMesmoTipoDeMissao(m.tipo, tipo));
   const defPedido = tipoDaMissao(tipo);
   if (indice < 0 && defPedido && (defPedido.familia === 'trabalho' || defPedido.veiculos?.includes(estado.veiculo || 'carro'))) {
-    const extras = [defPedido.prepararMissao({ estado, mapa, lugarForcado }) || { tipo }, { tipo: 'garagem' }];
-    const estadoComMissao = { ...estado, missoes: extras, indiceMissao: 0 };
+    let missaoInjetada = null;
+    let extraEstado = {};
+    if (tipo === 'balao') {
+      const cor = estado.baloesVisiveis?.[0] || 'vermelho';
+      missaoInjetada = { tipo: 'balao', cor };
+      if (!(estado.baloesVisiveis || []).includes(cor)) {
+        extraEstado.baloesVisiveis = [...(estado.baloesVisiveis || []), cor];
+      }
+    } else if (tipo === 'casa') {
+      missaoInjetada = { tipo: 'casa', numero: 1 };
+    } else if (tipo === 'balaoParaCasa') {
+      const cor = estado.baloesVisiveis?.[0] || 'azul';
+      missaoInjetada = { tipo: 'levar', item: 'balao', cor, numero: 1 };
+      if (!(estado.baloesVisiveis || []).includes(cor)) {
+        extraEstado.baloesVisiveis = [...(estado.baloesVisiveis || []), cor];
+      }
+    } else if (tipo === 'levar') {
+      missaoInjetada = { tipo: 'levar', origem: 'loja', item: 'pizza' };
+    } else {
+      missaoInjetada = defPedido.prepararMissao({ estado, mapa, lugarForcado }) || { tipo };
+      if (tipo === 'ponte') extraEstado.ponte = { baixa: false, progresso: 0, descendo: false, subindo: false };
+      if (tipo === 'chave') extraEstado.portao = { aberto: false, comChave: false, progresso: 0, abrindo: false };
+      if (tipo === 'portao') extraEstado.portao = { aberto: false, comChave: true, progresso: 0, abrindo: false };
+    }
+    const extras = [missaoInjetada, { tipo: 'garagem' }];
+    const estadoComMissao = { ...estado, ...extraEstado, missoes: extras, indiceMissao: 0 };
     const prep = prepararMissaoAtual(estadoComMissao, mapa, { lugarForcado });
     return pularParaMissao(prep.estado, tipo, mapa, { lugarForcado });
   }

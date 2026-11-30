@@ -4,7 +4,8 @@
  *
  * Módulo puro: não importa three nem toca no DOM.
  */
-import { MAPA } from './mapa.js';
+import { MAPA, NO_LARGADA, pontosDeCalcada } from './mapa.js';
+import { criarSorteio, sortearLugar } from './sorteio.js';
 import { CORES_BALAO } from './missoes/balao.js';
 import './missoes/bandido.js';
 import './missoes/buraco.js';
@@ -12,6 +13,7 @@ import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/combustivel.js';
 import './missoes/estrelas.js';
+import { ESTRELAS_POR_NIVEL } from './missoes/estrelas.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
 import './missoes/lama.js';
@@ -44,6 +46,8 @@ export const CASAS_CURTO = Object.freeze([1, 2, 3]);
 export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
 /** Quantos blocos o dino pula em cada passeio (seção 2.5): 1-2-3 no curto, 1 a 5 nos outros. */
 export const BLOCOS_POR_NIVEL = Object.freeze({ curto: 3, medio: 5, longo: 5 });
+/** Orçamento alvo de duração por nível em segundos (seção 1.6, Etapa E1). */
+export const ORCAMENTO_POR_NIVEL = Object.freeze({ curto: 150, medio: 240, longo: 330 });
 
 export const FALAS_FIXAS = Object.freeze({
   convite: 'Vamos passear na cidade! Escolha o veículo e o passeio.',
@@ -72,83 +76,329 @@ function tirar(lista, sortear) {
   return escolhido;
 }
 
-/**
- * Monta um passeio para o nível pedido (seção 2.5).
- * - curto: balão → casa → pulos (1-2-3) → garagem, ponte abaixada, portão aberto.
- * - médio: balão → casa → ponte → pulos (1 a 5) → garagem, ponte levantada.
- * - longo: [balão, casa, levar balão para a casa] sorteados → chave → ponte → portão → pulos
- *   (1 a 5) → garagem, ponte levantada e portão trancado. A chave fica por último na cidade
- *   porque a fala dela é “Achou a chave! Agora vamos até o portão.” e o caminho até o portão
- *   passa pela ponte.
- * Nunca repete cor de balão nem número de casa no mesmo passeio. Distrações (balões de
- * outra cor): curto 0, médio 1, longo 2. O Passeio livre não tem missões.
- */
-export function montarPasseio(nivel = 'curto', sortear = Math.random) {
-  if (nivel === 'livre') {
-    return {
-      nivel: 'livre',
-      missoes: [],
-      baloesVisiveis: [...CORES_BALAO],
-      ponteBaixa: true,
-      portaoAberto: true,
-    };
+/** Soma `duracaoEstimada` de todas as missões do passeio (em segundos). */
+export function duracaoEstimadaDoPasseio(missoes = []) {
+  return (missoes || []).reduce((soma, m) => soma + (tipoDaMissao(m?.tipo)?.duracaoEstimada || 0), 0);
+}
+
+function sortearPontoDeBalao({
+  mapa,
+  sortear,
+  origem,
+  historico,
+  ocupados,
+  bloquearPonte,
+  bloquearPortao,
+  sortearLugarFn,
+}) {
+  const ctxBase = {
+    mapa,
+    sortear,
+    origem,
+    ocupados,
+    bloquearPonte,
+    bloquearPortao,
+  };
+  let ponto = sortearLugarFn('balao', { ...ctxBase, historico });
+  if (!ponto && sortearLugarFn === sortearLugar) {
+    ponto = sortearLugarFn('balao', { ...ctxBase, historico: {} });
   }
+  if (!ponto && sortearLugarFn === sortearLugar) {
+    // Fallback para mapas mínimos de teste sem calçadas de 2 m.
+    const brutos = pontosDeCalcada(mapa);
+    const alvosBalao = (mapa?.alvos || []).filter(a => a.tipo === 'balao');
+    const lista = brutos.length ? brutos : alvosBalao;
+    const livres = lista.filter(c => !ocupados.some(oc => Math.hypot(c.parada.x - oc.parada.x, c.parada.z - oc.parada.z) < 8 - 1e-6));
+    const pool = livres.length ? livres : lista;
+    ponto = pool.length ? escolher(pool, sortear) : null;
+  }
+  return ponto;
+}
+
+function ordenarSemRepetirTipo(cartas, sortear) {
+  const candidatas = embaralhar(cartas, sortear);
+  const tipos = lista => lista.flatMap(c => c.missoes).map(m => m.tipo);
+  const temAdjacenteIgual = lista => {
+    const t = tipos(lista);
+    for (let i = 1; i < t.length; i += 1) {
+      if (t[i] === t[i - 1]) return true;
+    }
+    return false;
+  };
+  if (!temAdjacenteIgual(candidatas)) return candidatas;
+  for (let i = 0; i < candidatas.length; i += 1) {
+    for (let j = i + 1; j < candidatas.length; j += 1) {
+      const tentativa = [...candidatas];
+      [tentativa[i], tentativa[j]] = [tentativa[j], tentativa[i]];
+      if (!temAdjacenteIgual(tentativa)) return tentativa;
+    }
+  }
+  return candidatas;
+}
+
+function assinaturaDoPasseio(missoes, baloesLugares) {
+  const parteMissoes = missoes
+    .map(m => `${m.tipo}:${m.cor || ''}:${m.numero || ''}:${m.item || ''}`)
+    .join('|');
+  const parteBaloes = Object.keys(baloesLugares || {})
+    .sort()
+    .map(cor => `${cor}@${baloesLugares[cor]?.lugarId || baloesLugares[cor]?.id || ''}`)
+    .join(',');
+  return `${parteMissoes}#${parteBaloes}`;
+}
+
+function tentarMontarPasseio(nivel, sortear, contexto = {}) {
+  const mapa = contexto.mapa || MAPA;
+  const historico = contexto.historico || {};
+  const origem = contexto.origem || NO_LARGADA;
+  const sortearLugarFn = contexto.sortearLugar || sortearLugar;
 
   const longo = nivel === 'longo';
-  const coresLivres = [...CORES_BALAO];
-  const numerosLivres = [...(nivel === 'curto' ? CASAS_CURTO : CASAS_COMPLETO)];
-
-  const balao = { tipo: 'balao', cor: tirar(coresLivres, sortear) };
-  const loja = { tipo: 'loja' };
-  const entrega = { tipo: 'levar', origem: 'loja' };
-  let daCidade = nivel === 'medio'
-    ? [balao, loja, entrega, { tipo: 'estrelas' }]
-    : [balao, loja, entrega];
-  const coresDasMissoes = [balao.cor];
-  if (longo) {
-    const presente = {
-      tipo: 'levar',
-      item: 'balao',
-      cor: tirar(coresLivres, sortear),
-      numero: tirar(numerosLivres, sortear),
-    };
-    coresDasMissoes.push(presente.cor);
-    daCidade = [
-      balao,
-      presente,
-      loja,
-      entrega,
-      { tipo: 'estrelas' },
-      { tipo: 'passageiro' },
-      { tipo: 'lama' },
-      { tipo: 'lavaRapido' },
-      { tipo: 'chave' },
-    ];
-  }
-
-  const quantidadeDistracoes = longo ? 2 : nivel === 'medio' ? 1 : 0;
-  const distracoes = [];
-  for (let i = 0; i < quantidadeDistracoes && coresLivres.length > 0; i += 1) {
-    distracoes.push(tirar(coresLivres, sortear));
-  }
-
   const ponteBaixa = nivel === 'curto';
   const portaoAberto = !longo;
-  const missoes = [
-    ...daCidade,
+  const cauda = [
+    ...(longo ? [{ tipo: 'chave' }] : []),
     ...(ponteBaixa ? [] : [{ tipo: 'ponte' }]),
     ...(portaoAberto ? [] : [{ tipo: 'portao' }]),
     { tipo: 'pulos', quantidade: BLOCOS_POR_NIVEL[nivel] ?? BLOCOS_POR_NIVEL.medio },
     { tipo: 'garagem' },
   ];
 
+  const orcamentoAlvo = ORCAMENTO_POR_NIVEL[nivel] ?? ORCAMENTO_POR_NIVEL.medio;
+  const orcamentoMin = Math.round(orcamentoAlvo * 0.8);
+  const orcamentoMax = Math.round(orcamentoAlvo * 1.2);
+  const duracaoCauda = duracaoEstimadaDoPasseio(cauda);
+
+  const coresLivres = [...CORES_BALAO];
+  const numerosLivres = [...(nivel === 'curto' ? CASAS_CURTO : CASAS_COMPLETO)];
+  const ocupados = [...(contexto.ocupados || [])];
+  const ocupadosBalao = [...(contexto.ocupados || [])];
+  const baloesLugares = {};
+  const coresDasMissoes = [];
+  const fasePadrao = new Map((mapa?.baloes || []).map(b => [b.cor, b.fase ?? 0]));
+
+  const registrarBalao = cor => {
+    const ponto = sortearPontoDeBalao({
+      mapa,
+      sortear,
+      origem,
+      historico,
+      ocupados: ocupadosBalao,
+      bloquearPonte: !ponteBaixa,
+      bloquearPortao: !portaoAberto,
+      sortearLugarFn,
+    });
+    if (!ponto) return false;
+    ocupadosBalao.push(ponto);
+    baloesLugares[cor] = {
+      id: `balao-${cor}`,
+      tipo: 'balao',
+      cor,
+      x: ponto.x,
+      y: ponto.y ?? 0.18,
+      z: ponto.z,
+      fase: fasePadrao.get(cor) ?? (coresDasMissoes.length * 1.7),
+      parada: ponto.parada,
+      aresta: ponto.aresta,
+      lugarId: ponto.id,
+    };
+    return true;
+  };
+
+  // Constrói o baralho com 1 carta por família (seção 1.6):
+  // balão, casa/entrega, loja, passageiro, estrelas, lama+lava-rápido.
+  const familias = ['balao', 'casa', 'loja', 'passageiro', 'estrelas', 'lama'];
+  const cartasValidas = [];
+
+  for (const familia of embaralhar(familias, sortear)) {
+    let missoesCarta = null;
+    if (familia === 'balao') {
+      const cor = tirar(coresLivres, sortear);
+      if (registrarBalao(cor)) {
+        coresDasMissoes.push(cor);
+        missoesCarta = [{ tipo: 'balao', cor }];
+      }
+    } else if (familia === 'casa') {
+      const numero = tirar(numerosLivres, sortear);
+      const usarPresente = nivel !== 'curto' && coresLivres.length > 0 && sortear() < 0.55;
+      if (usarPresente) {
+        const cor = tirar(coresLivres, sortear);
+        if (registrarBalao(cor)) {
+          coresDasMissoes.push(cor);
+          missoesCarta = [{ tipo: 'levar', item: 'balao', cor, numero }];
+        } else {
+          missoesCarta = [{ tipo: 'casa', numero }];
+        }
+      } else {
+        missoesCarta = [{ tipo: 'casa', numero }];
+      }
+    } else if (familia === 'loja') {
+      const lugar = sortearLugarFn('loja', {
+        mapa,
+        sortear,
+        origem,
+        historico,
+        ocupados,
+        bloquearPonte: !ponteBaixa,
+        bloquearPortao: !portaoAberto,
+      });
+      if (lugar) {
+        ocupados.push(lugar);
+        missoesCarta = [{ tipo: 'loja' }, { tipo: 'levar', origem: 'loja' }];
+      }
+    } else if (familia === 'passageiro') {
+      const lugar = sortearLugarFn('passageiro', {
+        mapa,
+        sortear,
+        origem,
+        historico,
+        ocupados,
+        bloquearPonte: !ponteBaixa,
+        bloquearPortao: !portaoAberto,
+      });
+      if (lugar) {
+        ocupados.push(lugar);
+        missoesCarta = [{ tipo: 'passageiro' }];
+      }
+    } else if (familia === 'estrelas') {
+      const lugar = sortearLugarFn('estrelas', {
+        mapa,
+        sortear,
+        origem,
+        historico,
+        ocupados,
+        quantidade: ESTRELAS_POR_NIVEL[nivel] || 3,
+        bloquearPonte: !ponteBaixa,
+        bloquearPortao: !portaoAberto,
+      });
+      if (lugar) {
+        ocupados.push(lugar);
+        missoesCarta = [{ tipo: 'estrelas' }];
+      }
+    } else if (familia === 'lama') {
+      const lugar = sortearLugarFn('lama', {
+        mapa,
+        sortear,
+        origem,
+        historico,
+        ocupados,
+        bloquearPonte: !ponteBaixa,
+        bloquearPortao: !portaoAberto,
+      });
+      if (lugar) {
+        ocupados.push(lugar);
+        missoesCarta = [{ tipo: 'lama' }, { tipo: 'lavaRapido' }];
+      }
+    }
+
+    if (missoesCarta) {
+      cartasValidas.push({
+        familia,
+        missoes: missoesCarta,
+        duracao: duracaoEstimadaDoPasseio(missoesCarta),
+      });
+    }
+  }
+
+  // Escolhe subconjunto de cartas dentro do orçamento ±20 %, dando mais peso a quem fica perto do alvo.
+  const n = cartasValidas.length;
+  const dentroOrcamento = [];
+  let escolhaReserva = [];
+  let reservaTotal = -Infinity;
+
+  for (let mask = 1; mask < (1 << n); mask += 1) {
+    const escolhidas = [];
+    let somaCidade = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (mask & (1 << i)) {
+        escolhidas.push(cartasValidas[i]);
+        somaCidade += cartasValidas[i].duracao;
+      }
+    }
+    const total = somaCidade + duracaoCauda;
+    if (total <= orcamentoMax && total > reservaTotal) {
+      reservaTotal = total;
+      escolhaReserva = escolhidas;
+    }
+    if (total >= orcamentoMin && total <= orcamentoMax) {
+      dentroOrcamento.push({ escolhidas, total, dif: Math.abs(total - orcamentoAlvo) });
+    }
+  }
+
+  let escolhidasFinais = escolhaReserva;
+  if (dentroOrcamento.length) {
+    const { escolherComPeso } = criarSorteio(sortear);
+    const faixa = Math.max(10, Math.round(orcamentoAlvo * 0.25));
+    const sorteado = escolherComPeso(dentroOrcamento, item => Math.max(1, faixa - item.dif));
+    escolhidasFinais = sorteado ? sorteado.escolhidas : dentroOrcamento[0].escolhidas;
+  }
+  const ordenadas = ordenarSemRepetirTipo(escolhidasFinais, sortear);
+  const daCidade = ordenadas.flatMap(c => c.missoes);
+
+  // Só mantém e sorteia balões se houver alguma missão com balão no passeio.
+  const coresNecessarias = new Set();
+  for (const m of daCidade) {
+    if (m.tipo === 'balao' && m.cor) coresNecessarias.add(m.cor);
+    if (m.tipo === 'levar' && m.item === 'balao' && m.cor) coresNecessarias.add(m.cor);
+  }
+  const coresFinais = [...coresNecessarias];
+  for (const cor of Object.keys(baloesLugares)) {
+    if (!coresNecessarias.has(cor)) delete baloesLugares[cor];
+  }
+
+  const qtdDistracoes = coresFinais.length
+    ? (longo ? 2 : nivel === 'medio' ? 1 : 0)
+    : 0;
+  const distracoes = [];
+  for (let i = 0; i < qtdDistracoes && coresLivres.length > 0; i += 1) {
+    const cor = tirar(coresLivres, sortear);
+    if (registrarBalao(cor)) distracoes.push(cor);
+  }
+
+  const missoes = [...daCidade, ...cauda];
+  const baloesVisiveis = [...coresFinais, ...distracoes];
+  const assinatura = assinaturaDoPasseio(missoes, baloesLugares);
+
   return {
     nivel,
     missoes,
-    baloesVisiveis: [...coresDasMissoes, ...distracoes],
+    baloesVisiveis,
+    baloesLugares,
     ponteBaixa,
     portaoAberto,
+    assinatura,
   };
+}
+
+/**
+ * Monta um passeio v2 para o nível pedido (seção 1.6, Etapa E1):
+ * baralho de famílias da cidade com orçamento de tempo (±20 %), sem repetir a missão
+ * anterior, nunca mais que 1 passageiro / 2 itens por vez, balões sorteados em calçada
+ * e cauda geográfica do P17 (chave → ponte → portão → pulos → garagem).
+ * O Passeio livre continua sem missões.
+ */
+export function montarPasseio(nivel = 'curto', sortear = Math.random, contexto = {}) {
+  if (nivel === 'livre') {
+    return {
+      nivel: 'livre',
+      missoes: [],
+      baloesVisiveis: [...CORES_BALAO],
+      baloesLugares: null,
+      ponteBaixa: true,
+      portaoAberto: true,
+    };
+  }
+
+  const ultimoPasseio = contexto?.ultimoPasseio || contexto?.historico?.ultimoPasseio || null;
+  let melhor = null;
+  for (let tentativa = 0; tentativa < 10; tentativa += 1) {
+    const candidato = tentarMontarPasseio(nivel, sortear, contexto);
+    melhor = candidato;
+    if (!ultimoPasseio || candidato.assinatura !== ultimoPasseio) {
+      return candidato;
+    }
+  }
+  return melhor;
 }
 
 /** Falas do semáforo (Apêndice A): espera, contagem um a um e a volta do verde. */

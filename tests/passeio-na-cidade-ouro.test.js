@@ -1,7 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
+import { MAPA, obterNo, pontosDeCalcada } from '../rael/passeio-na-cidade/mapa.js';
 import {
   alavancaAtiva,
   avancarPasseio,
@@ -10,349 +8,181 @@ import {
   rotaAteAlvo,
 } from '../rael/passeio-na-cidade/jogo.js';
 import {
-  FALAS_SEMAFORO,
-  falaDaMissao,
-  falaDeAcerto,
+  ORCAMENTO_POR_NIVEL,
+  duracaoEstimadaDoPasseio,
   falaDeErro,
   falaDePuloErrado,
-  falaDoPulo,
-  textoDaMissao,
+  montarPasseio,
+  tipoDaMissao,
 } from '../rael/passeio-na-cidade/missoes.js';
+import { distanciaPelaRota, geradorComSemente, sortearLugar } from '../rael/passeio-na-cidade/sorteio.js';
 
-const CAMINHO_FIXTURE = path.resolve('tests/fixtures/passeio-na-cidade-ouro.json');
 const NIVEIS = ['curto', 'medio', 'longo'];
-const SEMENTES = [1, 2, 3];
-// Revisão da Fase A: as sementes 1, 2 e 3 dão primeiros números quase iguais no mulberry32
-// (0,63 / 0,73 / 0,80), e 8 das 9 rodadas sorteavam “Balão amarelo”. Estas são espalhadas.
-const SEMENTES_ESPALHADAS = [11, 7930, 15849, 23768, 31687, 39606];
-// Rodadas em que o robô erra de propósito (seção 3, item 8: o teste segue o plano, e o plano
-// do P17 diz o que acontece no erro): passeia a esmo antes de seguir a rota (alvo errado,
-// “por aí não tem rua”, ponte, portão e semáforo) e toca um bloco errado antes de cada pulo.
-const SEMENTES_COM_ERRO = [5, 6, 7];
-const SETAS = ['cima', 'baixo', 'esquerda', 'direita'];
-const SEGUNDOS_A_ESMO = 45;
 
-/** Gerador determinístico mulberry32 (seção 1.2). */
-function geradorComSemente(semente) {
-  let a = semente >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const arredondar2 = valor => Math.round(valor * 100) / 100;
-
-function limparValor(valor) {
-  if (typeof valor === 'number') {
-    return Number.isInteger(valor) ? valor : arredondar2(valor);
-  }
-  if (Array.isArray(valor)) return valor.map(limparValor);
-  if (valor && typeof valor === 'object') {
-    const copia = {};
-    for (const [chave, v] of Object.entries(valor)) {
-      if (v !== undefined) copia[chave] = limparValor(v);
-    }
-    return copia;
-  }
-  return valor;
-}
-
-function normalizarEvento(evento) {
-  switch (evento.tipo) {
-    case 'partiu':
-      return {
-        tipo: evento.tipo,
-        de: evento.de,
-        para: evento.para,
-        direcao: evento.direcao,
-        ...(evento.meiaVolta ? { meiaVolta: true } : {}),
-      };
-    case 'chegouNoCruzamento':
-      return { tipo: evento.tipo, no: evento.no };
-    case 'paradaNoAlvo':
-      return {
-        tipo: evento.tipo,
-        alvo: evento.alvo?.id ?? null,
-        alvoTipo: evento.alvo?.tipo ?? null,
-      };
-    case 'alvoErrado':
-      return {
-        tipo: evento.tipo,
-        alvo: evento.alvo?.id ?? null,
-        tentativas: evento.tentativas,
-        texto: textoDaMissao(evento.missao),
-        fala: falaDeErro(evento.missao, evento.alvo),
-      };
-    case 'puloErrado':
-      return {
-        tipo: evento.tipo,
-        numero: evento.numero,
-        esperado: evento.esperado,
-        tentativas: evento.tentativas,
-        fala: falaDePuloErrado(evento.numero, evento.esperado),
-      };
-    case 'alvoCerto':
-      return {
-        tipo: evento.tipo,
-        alvo: evento.alvo?.id ?? null,
-        ...(evento.parcial ? { parcial: true } : {}),
-        texto: textoDaMissao(evento.missao),
-        fala: falaDeAcerto(evento.missao, evento.alvo),
-      };
-    case 'missaoCumprida':
-      return {
-        tipo: evento.tipo,
-        indice: evento.indice,
-        texto: textoDaMissao(evento.missao),
-      };
-    case 'chegouNoParque':
-      return {
-        tipo: evento.tipo,
-        texto: textoDaMissao(evento.missao),
-        fala: falaDaMissao(evento.missao, { proximoBloco: 1, brincadeira: evento.brincadeira }),
-      };
-    case 'puloComecou':
-      return { tipo: evento.tipo, numero: evento.numero };
-    case 'puloCerto':
-      return {
-        tipo: evento.tipo,
-        numero: evento.numero,
-        fala: falaDoPulo(evento.numero),
-      };
-    case 'pulosCompletos':
-      return { tipo: evento.tipo, quantidade: evento.quantidade };
-    case 'contagemSinal':
-      return {
-        tipo: evento.tipo,
-        numero: evento.numero,
-        fala: FALAS_SEMAFORO.contagem[evento.numero - 1],
-      };
-    case 'esperandoSinal':
-      return { tipo: evento.tipo, fala: FALAS_SEMAFORO.espera };
-    case 'sinalVerde':
-      return { tipo: evento.tipo, fala: FALAS_SEMAFORO.verde };
-    case 'passeioConcluido':
-      return {
-        tipo: evento.tipo,
-        nivel: evento.nivel,
-        fala: falaDeAcerto({ tipo: 'garagem' }),
-      };
-    default: {
-      const { missao, alvo, ...resto } = evento;
-      const saida = { ...limparValor(resto) };
-      if (missao) saida.texto = textoDaMissao(missao);
-      if (alvo) saida.alvo = alvo.id ?? null;
-      return saida;
-    }
-  }
-}
-
-function executarRodada(nivel, semente, { erra = false } = {}) {
-  let estado = criarPasseio({ nivel, sortear: geradorComSemente(semente) });
-  const acaso = geradorComSemente(semente + 1000);
-  let setaAEsmo = null;
-  let errouEsteBloco = 0;
-  const errosMusica = new Set();
-  const missoesIniciais = (estado.missoes || []).map(m => ({
-    texto: textoDaMissao(m),
-    pedidoInicial: falaDaMissao(m),
-  }));
-
-  const eventos = [];
+function roboCompletaPasseio(inicial, maxPassos = 15000) {
+  let estado = inicial;
+  let maxItens = estado.itens?.length || 0;
   let passos = 0;
-  const maxPassos = 20000;
+
   while (!estado.concluido && passos < maxPassos) {
+    maxItens = Math.max(maxItens, estado.itens?.length || 0);
     let tocou = alavancaAtiva(estado, MAPA) ? 'alavanca' : null;
     if (blocosTocaveis(estado, MAPA)) {
       const br = estado.brincadeira || estado.blocos;
       if (br?.nome === 'lanche' && br.ativo && !br.animacao) {
         const precisa = br.pedido.find(p => (br.restante?.[p.tipo] || 0) > 0);
         const fruta = precisa ? br.frutas.find(f => !f.pega && f.tipo === precisa.tipo) : null;
-        if (fruta) {
-          if (erra && errouEsteBloco !== br.comidas + 1) {
-            const errada = br.frutas.find(f => !f.pega && (br.restante?.[f.tipo] || 0) === 0);
-            if (errada) {
-              errouEsteBloco = br.comidas + 1;
-              tocou = errada.id;
-            } else {
-              tocou = fruta.id;
-            }
-          } else {
-            tocou = fruta.id;
-          }
-        }
-      } else if (br?.nome === 'esconde' && br.ativo) {
-        if (br.fase === 'procurando') {
-          if (erra && errouEsteBloco !== br.rodada + 1) {
-            errouEsteBloco = br.rodada + 1;
-            const errado = br.esconderijos.find(e => e.id !== br.esconderijoId);
-            tocou = errado ? errado.id : br.esconderijoId;
-          } else {
-            tocou = br.esconderijoId;
-          }
-        }
-      } else if (br?.nome === 'ninho' && br.ativo) {
-        if (br.fase === 'escolhendo') {
-          if (erra && errouEsteBloco !== br.indice + 1) {
-            errouEsteBloco = br.indice + 1;
-            const errado = br.ninhos.find(n => n.cor !== br.ovoAtual);
-            tocou = errado ? errado.id : `ninho-${br.ovoAtual}`;
-          } else {
-            tocou = `ninho-${br.ovoAtual}`;
-          }
-        }
-      } else if (br?.nome === 'musica' && br.ativo) {
-        if (br.fase === 'repetindo' && !br.pulo && !br.posPulo) {
-          const esp = br.sequencia[br.indiceResposta];
-          const chaveErro = `${br.rodada + 1}-${br.indiceResposta + 1}`;
-          if (erra && !errosMusica.has(chaveErro)) {
-            errosMusica.add(chaveErro);
-            tocou = `bloco-${esp >= 5 ? 1 : esp + 1}`;
-          } else {
-            tocou = `bloco-${esp}`;
-          }
-        }
+        if (fruta) tocou = fruta.id;
+      } else if (br?.nome === 'esconde' && br.ativo && br.fase === 'procurando') {
+        tocou = br.esconderijoId;
+      } else if (br?.nome === 'ninho' && br.ativo && br.fase === 'escolhendo') {
+        tocou = `ninho-${br.ovoAtual}`;
+      } else if (br?.nome === 'musica' && br.ativo && br.fase === 'repetindo' && !br.pulo && !br.posPulo) {
+        tocou = `bloco-${br.sequencia[br.indiceResposta]}`;
       } else if (!br?.pulo) {
-        const proximo = br?.proximo || 1;
-        if (erra && errouEsteBloco !== proximo) {
-          // Um toque errado antes de cada pulo (o bloco seguinte ao certo, ou o 1 no último).
-          errouEsteBloco = proximo;
-          tocou = `bloco-${proximo >= 5 ? 1 : proximo + 1}`;
-        } else {
-          tocou = `bloco-${proximo}`;
-        }
+        tocou = `bloco-${br?.proximo || 1}`;
       }
     }
-    const aEsmo = erra && passos < SEGUNDOS_A_ESMO * 30;
-    if (aEsmo && passos % 30 === 0) setaAEsmo = SETAS[Math.floor(acaso() * SETAS.length)];
-    const rota = aEsmo ? null : rotaAteAlvo(estado, MAPA);
+    const rota = rotaAteAlvo(estado, MAPA);
     const passo = avancarPasseio(
       estado,
       1 / 30,
-      { seta: aEsmo ? setaAEsmo : (rota?.proximaSeta || null), segurando: false, tocou },
+      { seta: rota?.proximaSeta || null, segurando: false, tocou },
       MAPA,
     );
     estado = passo.estado;
-    for (const ev of passo.eventos) {
-      const normalizado = normalizarEvento(ev);
-      const anterior = eventos.at(-1);
-      // Repetições seguidas iguais (ex.: “semRua” a cada quadro com a seta errada) viram uma
-      // entrada com `vezes`, para o JSON não crescer sem dizer nada a mais.
-      if (erra && anterior && JSON.stringify({ ...anterior, vezes: undefined }) === JSON.stringify(normalizado)) {
-        anterior.vezes = (anterior.vezes || 1) + 1;
-      } else {
-        eventos.push(normalizado);
-      }
-    }
     passos += 1;
   }
 
-  expect(estado.concluido, `Rodada ${nivel} semente ${semente} não concluiu em ${maxPassos} passos`).toBe(true);
-
-  return {
-    nivel,
-    semente,
-    ...(erra ? { erra: true } : {}),
-    missoes: missoesIniciais,
-    eventos,
-    resumoFinal: {
-      concluido: estado.concluido,
-      missoesFeitas: estado.indiceMissao,
-      noFinal: estado.carro.no,
-      baloesNoCarro: estado.baloesNoCarro,
-      baloesEntregues: estado.baloesEntregues,
-      feitos: {
-        baloes: estado.feitos.baloes,
-        casas: estado.feitos.casas,
-        ponte: estado.feitos.ponte,
-        portao: estado.feitos.portao,
-        pulos: estado.feitos.pulos,
-      },
-    },
-  };
+  return { estado, passos, maxItens };
 }
 
-function gerarDadosOuro() {
-  const rodadas = [];
-  for (const nivel of NIVEIS) {
-    for (const semente of SEMENTES) {
-      rodadas.push(executarRodada(nivel, semente));
+describe('Passeio na Cidade — Passeios v2 e propriedades (Etapa E1, seção 1.6)', () => {
+  it('candidatos de balão em calçada ficam ≥ 6 m dos nós e ≥ 2,5 m de árvores e postes (Etapa E1)', () => {
+    const candidatos = pontosDeCalcada(MAPA);
+    expect(candidatos.length).toBeGreaterThan(20);
+    const obstaculos = [...MAPA.arvores, ...MAPA.postes];
+    for (const c of candidatos) {
+      for (const no of Object.values(MAPA.nos)) {
+        expect(Math.hypot(c.parada.x - no.x, c.parada.z - no.z)).toBeGreaterThanOrEqual(6 - 1e-6);
+        expect(Math.hypot(c.x - no.x, c.z - no.z)).toBeGreaterThanOrEqual(6 - 1e-6);
+      }
+      for (const obs of obstaculos) {
+        expect(Math.hypot(c.x - obs.x, c.z - obs.z)).toBeGreaterThanOrEqual(2.5 - 1e-6);
+      }
     }
-  }
-  for (const nivel of NIVEIS) {
-    for (const semente of SEMENTES_ESPALHADAS) {
-      rodadas.push(executarRodada(nivel, semente));
-    }
-    for (const semente of SEMENTES_COM_ERRO) {
-      rodadas.push(executarRodada(nivel, semente, { erra: true }));
-    }
-  }
-  const falasDeErro = {
-    balao: falaDeErro({ tipo: 'balao', cor: 'vermelho' }, { tipo: 'balao', cor: 'azul' }),
-    casa: falaDeErro({ tipo: 'casa', numero: 2 }, { tipo: 'casa', numero: 4 }),
-    balaoParaCasaBalao: falaDeErro(
-      { tipo: 'balaoParaCasa', cor: 'azul', numero: 3 },
-      { tipo: 'balao', cor: 'verde' },
-    ),
-    balaoParaCasaCasa: falaDeErro(
-      { tipo: 'balaoParaCasa', cor: 'azul', numero: 3 },
-      { tipo: 'casa', numero: 1 },
-    ),
-    puloErrado: falaDePuloErrado(4, 3),
-  };
-  return { rodadas, falasDeErro };
-}
+  });
 
-function primeiraDiferenca(esperado, atual, caminho = 'raiz') {
-  if (Object.is(esperado, atual)) return null;
-  if (
-    typeof esperado !== typeof atual
-    || esperado === null
-    || atual === null
-    || typeof esperado !== 'object'
-  ) {
-    return `${caminho}: esperado ${JSON.stringify(esperado)}, recebido ${JSON.stringify(atual)}`;
-  }
-  if (Array.isArray(esperado) !== Array.isArray(atual)) {
-    return `${caminho}: tipos diferentes (array vs objeto)`;
-  }
-  if (Array.isArray(esperado)) {
-    const limite = Math.min(esperado.length, atual.length);
-    for (let i = 0; i < limite; i += 1) {
-      const dif = primeiraDiferenca(esperado[i], atual[i], `${caminho}[${i}]`);
-      if (dif) return dif;
-    }
-    if (esperado.length !== atual.length) {
-      return `${caminho}.length: esperado ${esperado.length}, recebido ${atual.length}`;
-    }
-    return null;
-  }
-  const chaves = new Set([...Object.keys(esperado), ...Object.keys(atual)]);
-  for (const chave of chaves) {
-    const dif = primeiraDiferenca(esperado[chave], atual[chave], `${caminho}.${chave}`);
-    if (dif) return dif;
-  }
-  return null;
-}
+  it('300 passeios (100 por nível) ficam dentro do orçamento ±20 %, cumprem regras da seção 1.6 e terminam com o robô', () => {
+    const familiasCidade = new Set(['balao', 'casa', 'entrega', 'loja', 'passageiro', 'estrelas', 'lama', 'lavaRapido']);
 
-describe('Passeio na Cidade — teste de ouro (Etapa A1)', () => {
-  it('mantém idênticas as 36 rodadas (9 do A1, 18 com sementes espalhadas, 9 com erros) e as falas', () => {
-    const atual = gerarDadosOuro();
-    expect(atual.rodadas).toHaveLength(36);
+    for (const nivel of NIVEIS) {
+      const alvo = ORCAMENTO_POR_NIVEL[nivel];
+      const min = Math.round(alvo * 0.8);
+      const max = Math.round(alvo * 1.2);
+      const assinaturas = new Set();
 
-    if (process.env.GRAVAR_OURO === '1') {
-      mkdirSync(path.dirname(CAMINHO_FIXTURE), { recursive: true });
-      writeFileSync(CAMINHO_FIXTURE, `${JSON.stringify(atual, null, 2)}\n`, 'utf8');
-      expect(existsSync(CAMINHO_FIXTURE)).toBe(true);
-      return;
+      for (let semente = 1; semente <= 100; semente += 1) {
+        const s = semente * 7919 + 13;
+        const plano = montarPasseio(nivel, geradorComSemente(s));
+        const duracao = duracaoEstimadaDoPasseio(plano.missoes);
+        expect(duracao, `${nivel} s=${semente} durou ${duracao}`).toBeGreaterThanOrEqual(min);
+        expect(duracao, `${nivel} s=${semente} durou ${duracao}`).toBeLessThanOrEqual(max);
+
+        const tipos = plano.missoes.map(m => m.tipo);
+        expect(tipos.at(-1)).toBe('garagem');
+        expect(tipos.at(-2)).toBe('pulos');
+
+        // Nunca repete o tipo da missão anterior (seção 1.6).
+        for (let i = 1; i < tipos.length; i += 1) {
+          expect(tipos[i]).not.toBe(tipos[i - 1]);
+        }
+
+        // No máximo uma carta por família da cidade.
+        const vistas = new Set();
+        for (const m of plano.missoes) {
+          const fam = tipoDaMissao(m.tipo)?.familia;
+          if (!familiasCidade.has(fam)) continue;
+          const chave = fam === 'entrega' && m.origem === 'loja' ? 'entrega-loja' : fam;
+          expect(vistas.has(chave), `${nivel} s=${semente} repetiu família ${chave}`).toBe(false);
+          vistas.add(chave);
+        }
+
+        // Ponte e portão onde o P17 os pede (seção 1.6).
+        if (nivel === 'curto') {
+          expect(plano.ponteBaixa).toBe(true);
+          expect(plano.portaoAberto).toBe(true);
+          expect(tipos).not.toContain('ponte');
+          expect(tipos).not.toContain('portao');
+        } else if (nivel === 'medio') {
+          expect(plano.ponteBaixa).toBe(false);
+          expect(plano.portaoAberto).toBe(true);
+          expect(tipos.slice(-3)).toEqual(['ponte', 'pulos', 'garagem']);
+        } else {
+          expect(plano.ponteBaixa).toBe(false);
+          expect(plano.portaoAberto).toBe(false);
+          expect(tipos.slice(-5)).toEqual(['chave', 'ponte', 'portao', 'pulos', 'garagem']);
+        }
+
+        // Balões sorteados distantes entre si (≥ 8 m pela rua) e dos nós (≥ 6 m).
+        const baloes = Object.values(plano.baloesLugares || {});
+        expect(new Set(plano.baloesVisiveis).size).toBe(plano.baloesVisiveis.length);
+        for (let i = 0; i < baloes.length; i += 1) {
+          for (const no of Object.values(MAPA.nos)) {
+            expect(Math.hypot(baloes[i].parada.x - no.x, baloes[i].parada.z - no.z)).toBeGreaterThanOrEqual(6 - 1e-6);
+          }
+          for (let j = i + 1; j < baloes.length; j += 1) {
+            expect(distanciaPelaRota({ no: obterNo(baloes[i].aresta[0], MAPA).id }, baloes[j], { mapa: MAPA }))
+              .toBeGreaterThanOrEqual(0);
+            expect(Math.hypot(baloes[i].parada.x - baloes[j].parada.x, baloes[i].parada.z - baloes[j].parada.z))
+              .toBeGreaterThanOrEqual(8 - 1e-6);
+          }
+        }
+
+        assinaturas.add(plano.assinatura);
+
+        const inicial = criarPasseio({ nivel, sortear: geradorComSemente(s) });
+        const { estado, passos, maxItens } = roboCompletaPasseio(inicial);
+        expect(estado.concluido, `${nivel} s=${semente} (${passos} passos)`).toBe(true);
+        expect(maxItens).toBeLessThanOrEqual(2);
+        expect(estado.passageiro).toBeNull();
+      }
+
+      // Variedade ampla nos 100 passeios de cada nível.
+      expect(assinaturas.size).toBeGreaterThanOrEqual(30);
     }
+  }, 30000);
 
-    expect(existsSync(CAMINHO_FIXTURE), 'Fixture do teste de ouro não encontrada').toBe(true);
-    const esperado = JSON.parse(readFileSync(CAMINHO_FIXTURE, 'utf8'));
-    const diferenca = primeiraDiferenca(esperado, atual);
-    expect(diferenca, diferenca || '').toBeNull();
+  it('dois passeios seguidos nunca são iguais quando recebe o último passeio no contexto', () => {
+    for (const nivel of NIVEIS) {
+      const primeiro = montarPasseio(nivel, geradorComSemente(101));
+      const segundo = montarPasseio(nivel, geradorComSemente(101), { ultimoPasseio: primeiro.assinatura });
+      expect(segundo.assinatura).not.toBe(primeiro.assinatura);
+    }
+  });
+
+  it('troca a missão se sortearLugar devolver null para um tipo (seção 1.6)', () => {
+    const sortearSemLojaELama = (tipo, ctx) => {
+      if (tipo === 'loja' || tipo === 'lama') return null;
+      return sortearLugar(tipo, ctx);
+    };
+    const plano = montarPasseio('longo', geradorComSemente(7), { sortearLugar: sortearSemLojaELama });
+    const tipos = plano.missoes.map(m => m.tipo);
+    expect(tipos).not.toContain('loja');
+    expect(tipos).not.toContain('lama');
+    expect(tipos).not.toContain('lavaRapido');
+    expect(tipos.at(-1)).toBe('garagem');
+  });
+
+  it('mantém as falas de erro do P17 intactas', () => {
+    expect(falaDeErro({ tipo: 'balao', cor: 'vermelho' }, { tipo: 'balao', cor: 'azul' }))
+      .toBe('Esse balão é azul. Procura o balão vermelho!');
+    expect(falaDeErro({ tipo: 'casa', numero: 2 }, { tipo: 'casa', numero: 4 }))
+      .toBe('Essa é a casa número quatro. Procura a casa número dois!');
+    expect(falaDeErro({ tipo: 'balaoParaCasa', cor: 'azul', numero: 3 }, { tipo: 'balao', cor: 'verde' }))
+      .toBe('Esse balão é verde. Procura o balão azul!');
+    expect(falaDeErro({ tipo: 'balaoParaCasa', cor: 'azul', numero: 3 }, { tipo: 'casa', numero: 1 }))
+      .toBe('Essa é a casa número um. Procura a casa número três!');
+    expect(falaDePuloErrado(4, 3)).toBe('Esse é o quatro. Agora é o três!');
   });
 });
