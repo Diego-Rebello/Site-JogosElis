@@ -1407,6 +1407,16 @@ paciente não balança e o botão da dica não pulsa (a animação só existe co
   - `cena/sincronizar.js`: a seta verde do alvo continuava visível depois de chegar e, em perspectiva, caía em cima do paciente durante a maca e em cima da maca e da placa “PRONTO-SOCORRO” durante a entrega (risco “Paciente escondido”, seção 7). Agora ela some só no socorro, durante a ação `maca` na casa e com `socorroTravaOCarro` no hospital (entrega e consulta). Na aproximação ela continua a 4,4 m e a 5,2 m, como em A3 e A4. Na pose de inspeção `?socorro=curado` a seta ainda aparece no hospital, porque essa opção mantém a missão “levar ao hospital”; no jogo o `pacienteCurado` sai junto com o `alvoCerto`, e a seta já vai para o chamado seguinte.
 - Falta: o ok do Diego nas capturas (B1, B2 e C2), o plantão offline no computador do Rael, a validação P19-1 com o Rael (pulada antes da Fase B, ao contrário do D8) e a P19-2. Mesclar na `p18-cidade-viva` só com o Diego (D3).
 
+**Revisão geral da P19 (2026-11-30, Claude, a pedido do Diego):**
+- Conferido: o diff inteiro de A1 a C2 contra as seções 1, 2 e os Apêndices; `npm test` (62 arquivos, 814 testes, ouro sem regravar), `typecheck` e `build` (373 no precache); 5 SVGs e a miniatura idênticos aos da referência (bytes da tabela 2.1); plantões médios do robô em Node com 4 sementes (todos terminam na garagem com 3 pacientes e 3 consultas); falas, teclas e pausa do consultório jogando no Chrome sem janela com uma voz falsa que registra cada fala e cada corte.
+- Corrigido:
+  - **Fala de acerto do consultório cortada** (`tela.js`). A entrega termina 2,3 s depois do acerto, e a fala “O {bicho} ficou bom!” + o chamado seguinte cortava “Isso! O termômetro mede a febre. Agora ele descansa.” no meio (o `falarSequencia` sempre cala a anterior). O `consultaCerta` agora fala pela fila da contagem (`ctx.contagem`), e as falas que chegam enquanto ela fala entram depois. Conferido com a voz falsa a 160 ms por letra: acerto inteiro, depois “ficou bom”, depois o chamado.
+  - **R e P não funcionavam com o consultório aberto** (`tela.js`). O `<dialog>` modal deixa o 🔊 e o ⏸ inertes, e o `keydown` saía antes de olhar R e P. Agora R repete a pergunta e P pausa (a pausa fecha o cartão e o Continuar o reabre).
+  - **A dica sumia depois de uma pausa** (`tela.js`). O `continuar` reabria o cartão sem a borda amarela, mesmo com a dica já dada; agora ela volta.
+  - **A maca entrava no hospital junto com as portas de vidro** (`cena/sincronizar.js`). Em t = 1,75 ela já estava embaixo da marquise e o paciente quase sumia, diferente da captura `hospital.png`. Agora ela espera na calçada os 0,3 s em que as folhas correm e só então entra (1.6: “as portas de vidro abrem e a maca entra”). Conferido nas capturas em 1,75 s, 2,0 s e 2,15 s.
+- Fora do protocolo, sem efeito no código: a Fase B foi feita antes da validação P19-1 (D8), e não há registro de que a B2 tenha parado para mostrar a referência do consultório ao Diego (passo 1). As caixas de portão continuam `[ ]`.
+- Fica para o Diego: os portões de captura (A1–A4, B1, B2, C2), a validação com o Rael e a mesclagem na `p18-cidade-viva`.
+
 > **Prompt:** “Execute a Etapa C2. Ao fim, liste o que falta conferir no computador do Rael.”
 
 ### Fase D — Ideias para depois (fora deste plano)

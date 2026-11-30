@@ -1356,9 +1356,13 @@ export function criarSincronizador({
         }
         posicionarPacienteNaMaca(paciente, maca);
       } else if (t < t3) {
-        const u = (t - t2) / entra;
+        // Primeiro as folhas de vidro correm (0,3 s) com a maca parada na frente da porta, como
+        // na captura `hospital` (t = 1,75); só depois a maca entra. Andando junto com as portas,
+        // ela já estava embaixo da marquise em 1,75 s e o paciente quase sumia.
+        const abrirVidro = 0.3;
+        const u = Math.max(0, (t - t2 - abrirVidro) / (entra - abrirVidro));
         abrirPortas(carro, 1);
-        abrirPortasDoHospital(hospitalDinamico, Math.min(1, (t - t2) / 0.3));
+        abrirPortasDoHospital(hospitalDinamico, Math.min(1, (t - t2) / abrirVidro));
         if (hospitalDinamico?.placa) hospitalDinamico.placa.scale.set(1.8, 1.8, 1);
         const visivel = u < 0.9;
         maca.visible = visivel;

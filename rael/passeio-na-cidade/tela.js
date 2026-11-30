@@ -1485,6 +1485,10 @@ const REACOES = Object.freeze({
     fecharConsultorio();
     focarPalco();
     ctx.falas.push(falaAcertoConsultorio(evento.dodoi));
+    // A entrega termina 2,3 s depois do acerto, e a fala “ficou bom” + o próximo chamado
+    // cortava esta no meio (“Isso! O termômetro mede a febre. Agora ele…”). Pela fila da
+    // contagem, as falas que chegam enquanto esta fala entram depois dela.
+    ctx.contagem = true;
   },
   pacienteCurado: evento => {
     sincronizador?.dispararPacienteCurado(evento.bicho, evento.cuidado || 'curativo');
@@ -1961,6 +1965,10 @@ function continuar() {
   if (estadoJogo.socorro?.fase === 'consulta') {
     const mCons = missaoAtualDe(estadoJogo);
     abrirConsultorio(mCons?.bicho || 'coelho', mCons?.dodoi || 'galo');
+    // `abrirConsultorio` limpa a dica: se ela já tinha saído antes da pausa, volta a aparecer.
+    if (estadoJogo.socorro.dicaEmitida) {
+      destacarDicaConsultorio(DODOIS[mCons?.dodoi]?.cuidado);
+    }
   }
   if (!parado) renderizador?.iniciar(aoQuadro);
   narrarLargadaSePuder();
@@ -2220,6 +2228,11 @@ window.addEventListener('keydown', evento => {
       } else if (!evento.repeat && /^[123]$/.test(evento.key)) {
         evento.preventDefault();
         cuidadoPendente = CUIDADOS_TECLA[Number(evento.key) - 1] || null;
+      } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
+        // O diálogo modal deixa o 🔊 e o ⏸ inertes: R e P continuam valendo pelo teclado.
+        repetirMissaoAtual();
+      } else if (tecla === 'p' && !evento.repeat) {
+        pausar();
       }
       return;
     }
