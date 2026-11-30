@@ -167,3 +167,131 @@ describe('Passeio na Cidade — P19 Etapa A3: chamado e maca (seções 1.2, 1.4,
       .toBe('Leve o gatinho para o hospital. Siga a cruz vermelha!');
   });
 });
+
+describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente curado (seções 1.6 e 2.2)', () => {
+  it('alvoDoHospital aponta para (14,6; −17,9) com parada na aresta x22z-22 ↔ x0z-22', async () => {
+    const { alvoDoHospital } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    const alvo = alvoDoHospital(MAPA);
+    expect(alvo.id).toBe('hospital');
+    expect(alvo.tipo).toBe('hospital');
+    expect(alvo.x).toBe(14.6);
+    expect(alvo.z).toBe(-17.9);
+    expect(alvo.parada).toEqual({ x: 14.6, z: -22 });
+    expect(alvo.aresta).toEqual(['x22z-22', 'x0z-22']);
+  });
+
+  it('robô faz o chamado inteiro nos dois sentidos de chegada ao hospital, respeitando recuo, trava de 4,5 s, trilha e eventos', () => {
+    const traseira = traseiraDoVeiculo('ambulancia');
+
+    for (const caso of [
+      // Chegada ao hospital pelo oeste (indo para o leste, sinal +1).
+      { id: 'casa-x-9z-17.9', no: 'x-22z-22', dirHosp: 'leste', sinalHosp: 1 },
+      // Chegada ao hospital pelo leste (indo para o oeste, sinal −1).
+      { id: 'casa-x28.1z-17.9', no: 'x38z-22', dirHosp: 'oeste', sinalHosp: -1 },
+    ]) {
+      const lugar = CANDIDATOS.socorro(MAPA).find(c => c.id === caso.id);
+      let estado = criarEstadoInicial({
+        nivel: 'curto',
+        veiculo: 'ambulancia',
+        noInicial: caso.no,
+        missoes: [
+          { tipo: 'socorro', lugar, bicho: 'coelho', dodoi: null, aBordo: false, preparada: true },
+          { tipo: 'garagem' },
+        ],
+      });
+
+      const eventosTodos = [];
+      let parouEmHospitalNaIda = false;
+      let parouEmCasaNaVolta = false;
+      let trilhaHospitalOk = false;
+      let duracaoTravaHospital = 0;
+
+      // 1) Vai até a casa sem parar no hospital.
+      for (let i = 0; i < 1500 && estado.socorro?.fase !== 'maca'; i += 1) {
+        if (estado.carro.paradoNoAlvo === 'hospital') parouEmHospitalNaIda = true;
+        const rota = rotaAteAlvo(estado, MAPA);
+        const res = avancarPasseio(estado, 1 / 30, { seta: rota?.proximaSeta || null }, MAPA);
+        estado = res.estado;
+        eventosTodos.push(...res.eventos);
+      }
+      expect(parouEmHospitalNaIda).toBe(false);
+      expect(estado.socorro?.fase).toBe('maca');
+
+      // 2) Faz os 3 toques da maca.
+      for (let passo = 0; passo < 3; passo += 1) {
+        const r1 = avancarPasseio(estado, 1 / 30, { acaoToque: true }, MAPA);
+        estado = r1.estado;
+        eventosTodos.push(...r1.eventos);
+        for (let q = 0; q < 26 && estado.socorro?.fase === 'maca'; q += 1) {
+          const r2 = avancarPasseio(estado, 1 / 30, {}, MAPA);
+          estado = r2.estado;
+          eventosTodos.push(...r2.eventos);
+        }
+      }
+      expect(estado.socorro?.fase).toBe('a-caminho');
+      expect(estado.missoes[0].aBordo).toBe(true);
+
+      // Com ajuda/rota ligada em a-caminho, a trilha verde leva ao hospital.
+      const rotaHospital = rotaAteAlvo(estado, MAPA);
+      expect(rotaHospital?.alvo?.tipo).toBe('hospital');
+      expect(rotaHospital?.pontos?.at(-1)).toEqual({ x: 14.6, z: -22 });
+      trilhaHospitalOk = true;
+      expect(trilhaHospitalOk).toBe(true);
+
+      // 3) Dirige até o hospital passando pelas ruas sem parar em nenhuma casa.
+      let saiuDaCasa = false;
+      for (let i = 0; i < 2000 && estado.socorro?.fase !== 'entregando'; i += 1) {
+        if (!estado.carro.paradoNoAlvo) saiuDaCasa = true;
+        if (saiuDaCasa && estado.carro.paradoNoAlvo && estado.carro.paradoNoAlvo !== 'hospital') {
+          parouEmCasaNaVolta = true;
+        }
+        const rota = rotaAteAlvo(estado, MAPA);
+        const res = avancarPasseio(estado, 1 / 30, { seta: rota?.proximaSeta || null }, MAPA);
+        estado = res.estado;
+        if (res.eventos.some(e => e.tipo === 'alvoErrado')) parouEmCasaNaVolta = true;
+        eventosTodos.push(...res.eventos);
+      }
+      expect(saiuDaCasa).toBe(true);
+      expect(parouEmCasaNaVolta).toBe(false);
+      expect(estado.socorro?.fase).toBe('entregando');
+      expect(estado.carro.direcao).toBe(caso.dirHosp);
+
+      // Confere recuo de 1,5 m após x = 14,6 nos dois sentidos.
+      const a = MAPA.nos[estado.carro.trecho.de];
+      const b = MAPA.nos[estado.carro.trecho.para];
+      const f = estado.carro.trecho.distancia / estado.carro.trecho.comprimento;
+      const centroX = a.x + (b.x - a.x) * f;
+      const traseiraX = centroX - caso.sinalHosp * traseira;
+      expect(Math.abs(traseiraX - (14.6 + caso.sinalHosp * 1.5))).toBeLessThanOrEqual(0.05);
+
+      // 4) Avança entrega (4,5 s) conferindo setas travadas e liberação no fim.
+      for (let q = 0; q < 200 && estado.indiceMissao === 0; q += 1) {
+        expect(saidasDisponiveis(estado, MAPA)).toEqual({
+          cima: false, baixo: false, esquerda: false, direita: false,
+        });
+        const res = avancarPasseio(estado, 1 / 30, { seta: 'direita' }, MAPA);
+        estado = res.estado;
+        eventosTodos.push(...res.eventos);
+        duracaoTravaHospital += 1 / 30;
+      }
+
+      expect(Math.abs(duracaoTravaHospital - 4.5)).toBeLessThanOrEqual(1 / 30 + 1e-6);
+      expect(estado.socorro).toBeNull();
+      expect(estado.indiceMissao).toBe(1);
+      expect(estado.feitos.pacientes).toBe(1);
+
+      const saidasDepois = saidasDisponiveis(estado, MAPA);
+      expect(Object.values(saidasDepois).some(Boolean)).toBe(true);
+
+      const curados = eventosTodos.filter(e => e.tipo === 'pacienteCurado');
+      const acertos = eventosTodos.filter(e => e.tipo === 'alvoCerto');
+      const acertosCasa = acertos.filter(e => e.alvo?.tipo === 'casa');
+      expect(curados).toHaveLength(1);
+      expect(acertos).toHaveLength(1);
+      expect(acertos[0].alvo?.tipo).toBe('hospital');
+      expect(acertosCasa).toHaveLength(0);
+      expect(eventosTodos.filter(e => e.tipo === 'chegouNoHospital')).toHaveLength(1);
+      expect(eventosTodos.filter(e => e.tipo === 'pacienteEntrou')).toHaveLength(1);
+    }
+  });
+});

@@ -19,6 +19,7 @@ import { geradorComSemente } from './sorteio.js';
 import {
   ehVeiculoDeTrabalho, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
 } from './veiculos.js';
+import { socorroTravaOCarro } from './missoes/socorro.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
@@ -516,8 +517,8 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   const nenhuma = { cima: false, baixo: false, esquerda: false, direita: false };
   // Esperando o sinal abrir, nenhuma seta faz nada: a criança só espera a contagem.
   if (carro.paradoNoSinal) return nenhuma;
-  // Durante uma ação (água, cimento, combustível), as setas ficam desligadas.
-  if (estado.acao) return nenhuma;
+  // Durante uma ação (água, cimento, combustível) ou entrega no hospital, as setas ficam desligadas.
+  if (estado.acao || socorroTravaOCarro(estado)) return nenhuma;
   // Estacionado no parque, a vez é do dino: as setas voltam quando os pulos acabam.
   if (estado.brincadeira?.ativo || estado.blocos?.ativo) return nenhuma;
   // Modo Parque do Dino: o carro fica estacionado o tempo todo (também na festa e na caminhada).
@@ -1145,7 +1146,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   };
 
-  if (brincadeira?.ativo || acao || estado.modo === 'parque') {
+  if (brincadeira?.ativo || acao || socorroTravaOCarro({ socorro }) || estado.modo === 'parque') {
     // Estacionado no parque (ou no modo Parque do Dino) ou executando a ação de 3 passos: as setas esperam terminar.
   } else if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
@@ -1218,7 +1219,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const missaoAntesDoPasso = missaoAgora();
 
   // --- Movimento -----------------------------------------------------------------------
-  if (dtSeguro > 0 && carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal && !acao) {
+  if (dtSeguro > 0 && carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal && !acao && !socorroTravaOCarro({ socorro })) {
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
     const { livres: saidasProx, bloqueios: bloqueiosProx } = saidasLivres(carro.trecho.para, brinquedos, mapa);
     // Ponte levantada ou portão trancado à frente: o nó de passagem vira ponto de parada.
@@ -1598,7 +1599,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   // Esperando o sinal, a ponte descer, o portão abrir ou a ação de 3 passos (ela tem lembrete próprio).
   const esperandoBrinquedo = Boolean(
     carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo
-    || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao || intervaloParque,
+    || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao
+    || socorroTravaOCarro({ socorro }) || intervaloParque,
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
     || (Boolean(seta) && !entradaBloqueadaAoParar);

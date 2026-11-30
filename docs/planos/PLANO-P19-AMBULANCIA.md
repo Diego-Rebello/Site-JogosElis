@@ -1042,12 +1042,17 @@ material precisar da textura na chave (0.3).
 
 **Aceite:**
 - [ ] O chamado inteiro, só ouvindo a voz, termina com “O {bicho} ficou bom! Obrigado,
-  ambulância!”.
-- [ ] Coração ≥ 47 px. O paciente curado aparece fora da marquise. A maca não some atrás da
-  ambulância no caminho até a porta.
-- [ ] A fala de acerto e o próximo chamado não se atropelam.
-- [ ] `?medir` ≤ 150 chamadas nas 3 capturas.
-- [ ] Portão de captura com o ok do Diego.
+  ambulância!”. (falta o Diego; fluxo completo de falas e eventos implementado e coberto em `tests/passeio-na-cidade-socorro.test.js`)
+- [x] Coração ≥ 47 px. O paciente curado aparece fora da marquise. A maca não some atrás da
+  ambulância no caminho até a porta. (`coracaoPx = 68 px`, paciente em `[12.2, 0.55, -19.5]` fora da marquise e maca visível na entrada conferidos em `/tmp/p19-capturas/etapa-a4-*.png`)
+- [x] A fala de acerto e o próximo chamado não se atropelam. (enfileirados na mesma chamada `narrarSequencia` em `REACOES.alvoCerto`)
+- [x] `?medir` ≤ 150 chamadas nas 3 capturas. (`etapa-a4-a-caminho.png`: 112 chamadas / 123 153 tri; `etapa-a4-hospital.png`: 107 chamadas / 111 478 tri; `etapa-a4-curado.png`: 108 chamadas / 112 172 tri)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-a4-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: `alvoDoHospital(mapa)` com cache em `WeakMap`, `alvoAtual`/`paraEm`/`ehCerto`/`aoParar`/`avancar` (linha do tempo de 4,5 s com `LINHA_DO_TEMPO_DA_ENTREGA`) em `missoes/socorro.js`, trava das setas/movimento/inatividade por `socorroTravaOCarro` em `jogo.js`, animação de entrega + `dispararPacienteCurado` com `DESPEDIDA` + caso `hospital` no marcador e preservação das portas/placa durante entrega/despedida em `cena/sincronizar.js`, `?socorro=` dev hooks + `REACOES` em `tela.js`, testes completos nos dois sentidos de chegada em `tests/passeio-na-cidade-socorro.test.js`. `passeio-na-cidade-ouro.test.js` passou sem regravar.
+- Fora do previsto: nenhum.
+- Falta: confirmação visual e por áudio pelo Diego.
 
 > **Prompt:** “Execute a Etapa A4. A entrega é automática (D6): a criança só estaciona. Siga a
 > linha do tempo de 1.6 com as constantes exportadas. Mostre as 3 capturas lado a lado com as da

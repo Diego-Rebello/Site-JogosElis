@@ -35,6 +35,7 @@ import {
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
+import { alvoDoHospital } from './missoes/socorro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
@@ -69,6 +70,19 @@ const modoDev = opcoesDev?.get('modo') === 'parque' ? 'parque' : null;
 const passageiroDev = opcoesDev?.get('passageiro') || null;
 const bichoParam = opcoesDev?.get('bicho');
 const bichoDev = bichoParam && BICHOS[bichoParam] ? bichoParam : null;
+const socorroParam = opcoesDev?.get('socorro') || '';
+const socorroDev = (() => {
+  if (!socorroParam) return null;
+  if (socorroParam === 'a-caminho' || socorroParam === 'curado') {
+    return { modo: socorroParam, t: 0 };
+  }
+  if (socorroParam.startsWith('entregando')) {
+    const [, tempoStr] = socorroParam.split(':');
+    const t = Number(tempoStr);
+    return { modo: 'entregando', t: Number.isFinite(t) ? t : 0 };
+  }
+  return null;
+})();
 const acaoBruta = opcoesDev?.get('acao');
 const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '' && Number.isFinite(Number(acaoBruta))
   ? Math.max(0, Math.min(3, Math.floor(Number(acaoBruta))))
@@ -304,13 +318,20 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   } else if (missaoDev) {
     estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
   }
-  if (bichoDev) {
+  if (bichoDev || socorroDev) {
     const idx = estado.indiceMissao || 0;
     const mAtual = estado.missoes?.[idx];
     if (mAtual?.tipo === 'socorro') {
       estado = {
         ...estado,
-        missoes: estado.missoes.map((m, i) => (i === idx ? { ...m, bicho: bichoDev } : m)),
+        missoes: estado.missoes.map((m, i) => (i === idx ? {
+          ...m,
+          ...(bichoDev ? { bicho: bichoDev } : {}),
+          ...(socorroDev ? { aBordo: true } : {}),
+        } : m)),
+        ...(socorroDev?.modo === 'a-caminho'
+          ? { socorro: { fase: 'a-caminho', t: 0, cuidado: null, erros: 0, parado: 0 } }
+          : {}),
       };
     }
   }
@@ -319,9 +340,10 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
   const posicionarNoAlvo = acaoDev !== null
+    || Boolean(missao?.tipo === 'socorro' && (socorroDev?.modo === 'entregando' || socorroDev?.modo === 'curado'))
     || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja'));
   if (posicionarNoAlvo) {
-    const alvo = missao?.lugar;
+    const alvo = (missao?.tipo === 'socorro' && missao.aBordo) ? alvoDoHospital(mapaAtual) : missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
       // Lote (incêndio, obra, loja): chega como na referência, na faixa do lado do lote (indo para
       // o leste a faixa fica em +z), ou entrando no beco quando a aresta termina num. Sem isso, a
@@ -378,11 +400,22 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
                 animando: acaoNome === 'maca' ? 0 : (acaoDev > 0 ? 0.5 : 0),
               })
             : estado.acao,
-          socorro: (acaoDev !== null && missao?.tipo === 'socorro')
-            ? { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 }
-            : estado.socorro,
+          socorro: (missao?.tipo === 'socorro' && socorroDev?.modo === 'entregando')
+            ? {
+                fase: 'entregando',
+                t: socorroDev.t,
+                cuidado: null,
+                erros: 0,
+                parado: 0,
+                entrouEmitido: socorroDev.t >= 2.2,
+              }
+            : ((missao?.tipo === 'socorro' && socorroDev?.modo === 'curado')
+              ? null
+              : ((acaoDev !== null && missao?.tipo === 'socorro')
+                ? { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 }
+                : estado.socorro)),
           obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,
-          sirene: (acaoDev !== null && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
+          sirene: ((acaoDev !== null || socorroDev?.modo === 'entregando') && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
         };
       }
     }
@@ -706,6 +739,7 @@ function falaDaMissaoAgora(missao) {
     passageiro: estadoJogo.passageiro,
     brincadeira: estadoJogo.brincadeira,
     proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
+    socorro: estadoJogo.socorro,
     veiculo: estadoJogo.veiculo,
   });
 }
@@ -1208,6 +1242,8 @@ const REACOES = Object.freeze({
       sincronizador?.dispararChegouCasa(evento.alvo.numero);
     } else if (evento.alvo?.tipo === 'chave') {
       tocar('acerto');
+    } else if (evento.missao?.tipo === 'socorro') {
+      tocar('acerto');
     } else if (evento.missao?.tipo === 'incendio') {
       tocar('acerto');
     } else if (evento.missao?.tipo === 'levar' && evento.missao?.item === 'bolo') {
@@ -1342,6 +1378,13 @@ const REACOES = Object.freeze({
     ctx.atualizouPainel = true;
     const nomeBicho = BICHOS[evento.bicho]?.nome || 'bichinho';
     ctx.falas.push(`O ${nomeBicho} está na ambulância. Agora, para o hospital!`);
+  },
+  chegouNoHospital: (_evento, ctx) => {
+    ctx.falas.push('Chegamos no hospital!');
+  },
+  pacienteEntrou: () => {},
+  pacienteCurado: evento => {
+    sincronizador?.dispararPacienteCurado(evento.bicho, evento.cuidado || 'curativo');
   },
   carroAbastecido: () => {
     tocar('buzina');
@@ -1717,6 +1760,10 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   atualizarPainelDaMissao();
 
   if (parado) {
+    if (socorroDev?.modo === 'curado') {
+      const mCurado = missaoAtualDe(estadoJogo);
+      sincronizador?.dispararPacienteCurado(mCurado?.bicho || bichoDev || 'coelho', 'curativo', { imediato: true });
+    }
     sincronizador?.atualizar(estadoJogo, 0, {
       larguraTela: larguraPalco,
       alturaTela: alturaPalco,

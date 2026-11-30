@@ -7,7 +7,7 @@
  */
 import { avancarAcao, criarAcao } from '../acao.js';
 import { MAPA, RECUO_DA_MACA } from '../mapa.js';
-import { criarSorteio, sortearLugar } from '../sorteio.js';
+import { criarSorteio, pontoDeParadaDoLote, sortearLugar } from '../sorteio.js';
 import { traseiraDoVeiculo } from '../veiculos.js';
 import { BICHOS, LISTA_BICHOS } from './passageiro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
@@ -24,6 +24,31 @@ export const DESPEDIDA = Object.freeze({
   aceno: 1.2,
   vaiEmbora: 2.0,
 });
+
+const cacheAlvoHospital = new WeakMap();
+
+/** Alvo do hospital derivado do mapa atual (com parada no eixo da rua z = −22). */
+export function alvoDoHospital(mapa = MAPA) {
+  if (!mapa?.hospital) return null;
+  if (cacheAlvoHospital.has(mapa)) return cacheAlvoHospital.get(mapa);
+  const hosp = mapa.hospital;
+  const loc = pontoDeParadaDoLote(hosp, mapa);
+  const parada = loc?.parada || hosp.parada || null;
+  const aresta = loc?.aresta || hosp.aresta || null;
+  const alvo = parada && aresta
+    ? Object.freeze({
+        id: 'hospital',
+        tipo: 'hospital',
+        x: hosp.x,
+        z: hosp.z,
+        rotacaoY: hosp.rotacaoY ?? Math.PI,
+        parada: Object.freeze({ x: parada.x, z: parada.z }),
+        aresta: Object.freeze([...aresta]),
+      })
+    : null;
+  cacheAlvoHospital.set(mapa, alvo);
+  return alvo;
+}
 
 /** True enquanto a missão atual é `socorro` (luzes de emergência piscam durante o chamado). */
 export function luzesDeEmergencia(estado) {
@@ -111,27 +136,82 @@ export const missaoSocorro = registrarMissao({
   },
   falaAcerto: missao => `O ${nomeDoBicho(missao?.bicho)} ficou bom! Obrigado, ambulância!`,
   falaErro: () => null,
-  alvoAtual: missao => (missao?.aBordo ? null : (missao?.lugar || null)),
+  alvoAtual: (missao, _estado, mapa = MAPA) => (missao?.aBordo ? alvoDoHospital(mapa) : (missao?.lugar || null)),
   paraEm: (missao, alvo) => {
-    if (missao?.aBordo) return false;
+    if (missao?.aBordo) return Boolean(alvo?.tipo === 'hospital' && alvo.id === 'hospital');
     return Boolean(missao?.lugar && alvo?.tipo === 'casaDoSocorro' && alvo.id === missao.lugar.id);
   },
   ehCerto: (missao, alvo) => {
-    if (missao?.aBordo) return false;
+    if (missao?.aBordo) return Boolean(alvo?.tipo === 'hospital' && alvo.id === 'hospital');
     return Boolean(missao?.lugar && alvo?.tipo === 'casaDoSocorro' && alvo.id === missao.lugar.id);
   },
-  aoParar: (estado, missao, alvo) => ({
-    estado: {
-      ...estado,
-      socorro: { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 },
-      acao: criarAcao('maca'),
-    },
-    eventos: [{ tipo: 'acaoPedida', acao: 'maca', missao, alvo }],
-    cumprida: false,
-    zerarAjuda: true,
-  }),
-  avancar: (estado, missao, dt, entrada) => {
-    if (estado?.socorro?.fase !== 'maca' || !estado.acao || estado.acao.acao !== 'maca') return null;
+  aoParar: (estado, missao, alvo) => {
+    if (missao?.aBordo && alvo?.tipo === 'hospital') {
+      return {
+        estado: {
+          ...estado,
+          socorro: { ...(estado.socorro || {}), fase: 'entregando', t: 0, entrouEmitido: false },
+        },
+        eventos: [{ tipo: 'chegouNoHospital', missao, alvo }],
+        cumprida: false,
+        zerarAjuda: true,
+      };
+    }
+    return {
+      estado: {
+        ...estado,
+        socorro: { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 },
+        acao: criarAcao('maca'),
+      },
+      eventos: [{ tipo: 'acaoPedida', acao: 'maca', missao, alvo }],
+      cumprida: false,
+      zerarAjuda: true,
+    };
+  },
+  avancar: (estado, missao, dt, entrada, mapa = MAPA) => {
+    const fase = estado?.socorro?.fase;
+    if (fase === 'entregando') {
+      const { portas, ateAPorta, entra, cuidado, sai } = LINHA_DO_TEMPO_DA_ENTREGA;
+      const tEntra = portas + ateAPorta + entra;
+      const tTotal = tEntra + cuidado + sai;
+      const t = (estado.socorro.t || 0) + Math.max(0, Number(dt) || 0);
+      const eventos = [];
+      let entrouEmitido = Boolean(estado.socorro.entrouEmitido);
+      if (!entrouEmitido && t >= tEntra - 1e-6) {
+        entrouEmitido = true;
+        eventos.push({ tipo: 'pacienteEntrou', bicho: missao.bicho, dodoi: missao.dodoi || null });
+      }
+      if (t >= tTotal - 1e-6) {
+        eventos.push({
+          tipo: 'pacienteCurado',
+          bicho: missao.bicho,
+          dodoi: missao.dodoi || null,
+          cuidado: 'curativo',
+        });
+        return {
+          estado: {
+            ...estado,
+            socorro: null,
+            feitos: {
+              ...(estado.feitos || {}),
+              pacientes: (estado.feitos?.pacientes || 0) + 1,
+            },
+          },
+          eventos,
+          cumprida: true,
+          alvo: alvoDoHospital(mapa),
+        };
+      }
+      return {
+        estado: {
+          ...estado,
+          socorro: { ...estado.socorro, t, entrouEmitido },
+        },
+        eventos,
+        cumprida: false,
+      };
+    }
+    if (fase !== 'maca' || !estado.acao || estado.acao.acao !== 'maca') return null;
     const res = avancarAcao(estado.acao, dt, entrada);
     const eventos = [...res.eventos];
     const passo2 = res.eventos.find(e => e.tipo === 'acaoPasso' && e.passo === 2);
