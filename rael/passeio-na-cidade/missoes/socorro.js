@@ -6,18 +6,20 @@
  * Módulo puro: sem three, sem DOM.
  */
 import { avancarAcao, criarAcao } from '../acao.js';
-import { MAPA, RECUO_DA_MACA } from '../mapa.js';
+import { BICO_ANTES_DO_PACIENTE, MAPA } from '../mapa.js';
 import { criarSorteio, pontoDeParadaDoLote, sortearLugar } from '../sorteio.js';
-import { traseiraDoVeiculo } from '../veiculos.js';
+import { frenteDoVeiculo } from '../veiculos.js';
 import { BICHOS, LISTA_BICHOS } from './passageiro.js';
 import { numeroPorExtenso, registrarMissao } from './registro.js';
 
+// A maca sai pela porta lateral, vira e anda até a frente do hospital (correção da parada):
+// o caminho ficou mais longo, então ida e volta ganharam tempo (eram 1,2 s e 0,8 s).
 export const LINHA_DO_TEMPO_DA_ENTREGA = Object.freeze({
   portas: 0.4,
-  ateAPorta: 1.2,
+  ateAPorta: 1.7,
   entra: 0.6,
   cuidado: 1.5,
-  sai: 0.8,
+  sai: 1.3,
 });
 
 export const DESPEDIDA = Object.freeze({
@@ -135,8 +137,10 @@ export const missaoSocorro = registrarMissao({
   familia: 'trabalho',
   duracaoEstimada: 55,
   sorteiaLugar: true,
+  // Nos dois sentidos, a ambulância para com o bico 1 m antes do paciente (ou da porta do
+  // hospital), sem passar do anel; a maca sai pela porta lateral e vai até ele.
   distanciaDeParada: (missao, alvo, estado, { distEixo, comprimento }) => {
-    const d = distEixo + traseiraDoVeiculo(estado?.veiculo || 'ambulancia') + RECUO_DA_MACA;
+    const d = distEixo - frenteDoVeiculo(estado?.veiculo || 'ambulancia') - BICO_ANTES_DO_PACIENTE;
     return Math.max(0.1, Math.min(comprimento - 0.1, d));
   },
   prepararMissao: ({

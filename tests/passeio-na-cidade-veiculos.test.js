@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAPA, NO_LARGADA } from '../rael/passeio-na-cidade/mapa.js';
 import { avancarPasseio, criarEstadoInicial, linhaDoSemaforo, rotaAteAlvo } from '../rael/passeio-na-cidade/jogo.js';
-import { abrirPortas, criarVeiculo, piscarLuzes } from '../rael/passeio-na-cidade/cena/veiculos.js';
+import {
+  abrirPortaLateral, abrirPortas, criarVeiculo, piscarLuzes,
+} from '../rael/passeio-na-cidade/cena/veiculos.js';
 import {
   FALAS_VEICULOS,
   VEICULOS,
@@ -113,7 +115,7 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(p2.estado.sirene).toBeLessThan(p1.estado.sirene);
   });
 
-  it('criarVeiculo("ambulancia") tem 4 rodas, 4 luzes, 2 portas, saidaMaca e caixa envolvente compatível (P19 A1, seção 2.5)', () => {
+  it('criarVeiculo("ambulancia") tem 4 rodas, 4 luzes, 2 portas, porta lateral e caixa envolvente compatível (P19 A1, seção 2.5)', () => {
     const prevDoc = globalThis.document;
     globalThis.document = {
       createElement: () => ({
@@ -137,7 +139,8 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(amb.userData.rodas).toHaveLength(4);
     expect(amb.userData.luzes).toHaveLength(4);
     expect(amb.userData.portas).toHaveLength(2);
-    expect(amb.userData.saidaMaca).toBeInstanceOf(THREE.Vector3);
+    expect(amb.userData.portaLateral?.pivo).toBeInstanceOf(THREE.Group);
+    expect(amb.userData.portaLateral.pivo.visible).toBe(false);
 
     const caixa = new THREE.Box3().setFromObject(amb.userData.corpo);
     expect(Math.abs(caixa.min.z) * 1.2 + 0.15).toBeCloseTo(frenteDoVeiculo('ambulancia'), 1);
@@ -148,6 +151,19 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     abrirPortas(amb, 1);
     expect(amb.userData.portas[0].rotation.y).toBeCloseTo(-1.92, 6);
     expect(amb.userData.portas[1].rotation.y).toBeCloseTo(1.92, 6);
+
+    // Porta lateral: uma peça só, vai para o lado pedido e some quando fechada.
+    const { pivo, vao } = amb.userData.portaLateral;
+    abrirPortaLateral(amb, -1, 1);
+    expect(pivo.visible).toBe(true);
+    expect(vao.visible).toBe(true);
+    expect(pivo.position.x).toBeLessThan(0);
+    expect(vao.position.x).toBeLessThan(0);
+    abrirPortaLateral(amb, 1, 0.5);
+    expect(pivo.position.x).toBeGreaterThan(0);
+    abrirPortaLateral(amb, 1, 0);
+    expect(pivo.visible).toBe(false);
+    expect(vao.visible).toBe(false);
   });
 
   it('piscarLuzes alterna 4 luzes em pares/ímpares e preserva 2 luzes (P19 A1)', () => {

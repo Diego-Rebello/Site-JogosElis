@@ -1695,6 +1695,7 @@ function aoQuadro(dt = 0) {
       tempoFixo: tempoDev,
       imediato: true,
     });
+    atualizarPistaDoFogo();
     atualizarMedidor();
     return;
   }
@@ -1730,9 +1731,57 @@ function aoQuadro(dt = 0) {
     larguraTela: larguraPalco,
     alturaTela: alturaPalco,
   });
+  atualizarPistaDoFogo();
   const cortina = $('cortina-esconde');
   if (cortina) cortina.style.opacity = String(estadoJogo.brincadeira?.escuro || 0);
   atualizarMedidor();
+}
+
+// Folgas da pista do fogo nas bordas da tela (px): em cima fica o cartão da missão e as falas;
+// embaixo, a buzina e as setas.
+const PISTA_FOGO_MARGEM = Object.freeze({ lados: 68, cima: 150, baixo: 120 });
+
+/**
+ * Incêndio: quando a casa em chamas está fora da tela, mostra o fogo na borda, do lado dela,
+ * com uma seta apontando. Some quando a casa aparece (aí a fumaça já mostra onde é).
+ */
+function atualizarPistaDoFogo() {
+  const pista = $('pista-fogo');
+  if (!pista) return;
+  const missao = faseDaTela === 'passeio' ? missaoAtualDe(estadoJogo) : null;
+  const casa = missao?.tipo === 'incendio' ? missao.lugar : null;
+  const ponto = casa && !estadoJogo.acao && sincronizador && !sincronizador.estaEmSobrevoo()
+    ? sincronizador.projetarNaTela(casa.x, 2.5, casa.z)
+    : null;
+  const largura = larguraPalco || 0;
+  const altura = alturaPalco || 0;
+  if (!ponto || !largura || !altura) {
+    pista.hidden = true;
+    return;
+  }
+  // Na tela, em pixels, com o meio da tela na origem e y para baixo.
+  const meioX = largura / 2;
+  const meioY = altura / 2;
+  const px = ponto.x * meioX;
+  const py = -ponto.y * meioY;
+  const { lados, cima, baixo } = PISTA_FOGO_MARGEM;
+  const limX = Math.max(1, meioX - lados);
+  const limCima = Math.max(1, meioY - cima);
+  const limBaixo = Math.max(1, meioY - baixo);
+  const naTela = !ponto.atras && Math.abs(px) <= meioX - 20 && py >= -meioY + 20 && py <= meioY - 20;
+  if (naTela) {
+    pista.hidden = true;
+    return;
+  }
+  // Leva o ponto, pela reta que sai do meio da tela, até a borda da área livre.
+  const escalaX = px === 0 ? Infinity : limX / Math.abs(px);
+  const escalaY = py === 0 ? Infinity : (py < 0 ? limCima : limBaixo) / Math.abs(py);
+  const k = Math.min(escalaX, escalaY, 1e6);
+  const x = meioX + px * k;
+  const y = meioY + py * k;
+  pista.hidden = false;
+  pista.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  $('pista-fogo-seta').style.transform = `rotate(${Math.atan2(py, px).toFixed(3)}rad)`;
 }
 
 function mostrarErroWebGL() {

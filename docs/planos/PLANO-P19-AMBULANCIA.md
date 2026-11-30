@@ -289,6 +289,16 @@ Como na P18, nunca se usa a cor do telhado.
 
 ### 1.4 A parada pela traseira, com recuo
 
+> **Substituída em 2026-11-30 (pedido do Diego, depois de jogar):** a ambulância passava por
+> cima do anel e só parava uns 4 m depois. Quem jogava achava que tinha passado do paciente,
+> dava meia-volta e parava na outra faixa. Agora, nos dois sentidos, ela para com o **bico
+> 1 m antes** do paciente e da porta do pronto-socorro (`BICO_ANTES_DO_PACIENTE`). A maca sai
+> pela **porta lateral** (uma peça só, que aparece no lado do paciente; `abrirPortaLateral`),
+> vira de frente e vai pela beirada da rua até atrás do bichinho, que pula nela. No hospital,
+> ela vira para a porta e entra. O paciente ao lado da carroceria foi testado e descartado: na
+> faixa de cima o baú alto o esconde da câmera. A entrega ficou com 5,5 s (`ateAPorta` 1,7 s e
+> `sai` 1,3 s) porque o caminho da maca é mais longo. O texto abaixo é o desenho antigo.
+
 A maca sai por trás. Por isso a ambulância para com as **portas de trás 1,5 m depois** do
 paciente, no sentido em que ela anda. Assim a maca desce, recua 1,5 m pela rua, vira e vai reto
 até o paciente. Se a ambulância parasse com a traseira no paciente, ela mesma o tamparia na

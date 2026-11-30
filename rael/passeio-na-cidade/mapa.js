@@ -507,7 +507,7 @@ export const HOSPITAL = Object.freeze({
   profundidade: 7,
   andares: 2, // térreo + 2 andares = 6,6 m, a mesma altura dos prédios de 2 andares da cidade
   entrada: Object.freeze({ x: 14.6, z: -17.9 }), // porta do pronto-socorro (meio da fachada)
-  parada: Object.freeze({ x: 14.6, z: -22 }), // eixo da rua; a traseira para 1,5 m depois deste x
+  parada: Object.freeze({ x: 14.6, z: -22 }), // eixo da rua; o bico da ambulância para 1 m antes deste x
   substitui: Object.freeze({ tipo: 'casa', x: 13.5, z: -17.9 }),
 });
 
@@ -525,8 +525,14 @@ export const CASAS_DO_SOCORRO = Object.freeze([
   Object.freeze({ id: 'casa-x15.5z4.1', numero: 1, paciente: Object.freeze({ x: 16.18, z: 2.55 }) }),
 ]);
 
-/** Quanto a maca anda para trás da ambulância antes de virar para o paciente (m). */
-export const RECUO_DA_MACA = 1.5;
+/**
+ * A ambulância para com o bico 1 m antes do paciente (e da porta do pronto-socorro), sem passar
+ * do anel: ele fica à vista, na frente dela. A carroceria alta esconderia o bichinho se ele
+ * ficasse ao lado. A maca sai pela porta lateral, que fica 5 cm à frente do meio da
+ * ambulância (coordenadas do modelo), vira e vai pela calçada até ele.
+ */
+export const BICO_ANTES_DO_PACIENTE = 1.0;
+export const PORTA_LATERAL_DA_AMBULANCIA = 0.05;
 
 /** Árvores e postes que saem porque ficariam perto de um alvo novo (lugares.js). */
 export const REMOVER = Object.freeze({

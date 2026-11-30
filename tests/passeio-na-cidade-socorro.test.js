@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   avancarPasseio, criarEstadoInicial, criarPasseio, rotaAteAlvo, saidasDisponiveis,
 } from '../rael/passeio-na-cidade/jogo.js';
-import { CASAS_DO_SOCORRO, MAPA } from '../rael/passeio-na-cidade/mapa.js';
+import { BICO_ANTES_DO_PACIENTE, CASAS_DO_SOCORRO, MAPA } from '../rael/passeio-na-cidade/mapa.js';
+import { frenteDoVeiculo } from '../rael/passeio-na-cidade/veiculos.js';
 import { falaDaMissao } from '../rael/passeio-na-cidade/missoes.js';
 import { CANDIDATOS, geradorComSemente, sortearLugar } from '../rael/passeio-na-cidade/sorteio.js';
-import { traseiraDoVeiculo } from '../rael/passeio-na-cidade/veiculos.js';
 
 describe('Passeio na Cidade — P19 Etapa A3: chamado e maca (seções 1.2, 1.4, 1.5 e Apêndice A.2)', () => {
   it('missoes/socorro.js é puro (sem three, sem DOM, sem localStorage)', () => {
@@ -76,14 +76,13 @@ describe('Passeio na Cidade — P19 Etapa A3: chamado e maca (seções 1.2, 1.4,
     }
   });
 
-  it('parada pela traseira com recuo de 1,5 m nos dois sentidos em pelo menos 3 casas (seção 1.4)', () => {
+  it('para com o bico 1 m antes do paciente, sem passar do anel, nos dois sentidos (correção da parada)', () => {
     const casos = [
       { id: 'casa-x-9z-17.9', no: 'x-22z-22', direcao: 'leste', sinal: 1 },
       { id: 'casa-x-9z-17.9', no: 'x0z-22', direcao: 'oeste', sinal: -1 },
       { id: 'casa-x6.1z4.1', no: 'x0z0', direcao: 'leste', sinal: 1 },
       { id: 'casa-x10.8z4.1', no: 'x22z0', direcao: 'oeste', sinal: -1 },
     ];
-    const traseira = traseiraDoVeiculo('ambulancia');
 
     for (const caso of casos) {
       const lugar = CANDIDATOS.socorro(MAPA).find(c => c.id === caso.id);
@@ -109,8 +108,9 @@ describe('Passeio na Cidade — P19 Etapa A3: chamado e maca (seções 1.2, 1.4,
       const b = MAPA.nos[estado.carro.trecho.para];
       const f = estado.carro.trecho.distancia / estado.carro.trecho.comprimento;
       const centroX = a.x + (b.x - a.x) * f;
-      const traseiraX = centroX - caso.sinal * traseira;
-      expect(Math.abs(traseiraX - (lugar.paciente.x + caso.sinal * 1.5))).toBeLessThanOrEqual(0.05);
+      // O bico para 1 m antes do paciente: ele fica à vista, na frente da ambulância.
+      const bicoX = centroX + caso.sinal * frenteDoVeiculo('ambulancia');
+      expect(Math.abs(lugar.paciente.x - (bicoX + caso.sinal * BICO_ANTES_DO_PACIENTE))).toBeLessThanOrEqual(0.05);
     }
   });
 
@@ -213,8 +213,7 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
     expect(alvo.aresta).toEqual(['x22z-22', 'x0z-22']);
   });
 
-  it('robô faz o chamado inteiro nos dois sentidos de chegada ao hospital, respeitando recuo, trava de 4,5 s, trilha e eventos', () => {
-    const traseira = traseiraDoVeiculo('ambulancia');
+  it('robô faz o chamado inteiro nos dois sentidos de chegada ao hospital, respeitando a parada antes da porta, trava de 5,5 s, trilha e eventos', () => {
 
     for (const caso of [
       // Chegada ao hospital pelo oeste (indo para o leste, sinal +1).
@@ -267,10 +266,11 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
       // Com ajuda/rota ligada em a-caminho, a trilha verde leva ao hospital.
       const rotaHospital = rotaAteAlvo(estado, MAPA);
       expect(rotaHospital?.alvo?.tipo).toBe('hospital');
-      // …e termina onde a ambulância vai parar (traseira + recuo da maca depois de x = 14,6).
+      // …e termina onde a ambulância vai parar (bico 1 m antes de x = 14,6).
+      const recuoDoBico = frenteDoVeiculo('ambulancia') + BICO_ANTES_DO_PACIENTE;
       const fimTrilha = rotaHospital?.pontos?.at(-1);
       expect(fimTrilha?.z).toBe(-22);
-      expect(Math.abs(fimTrilha.x - (14.6 + caso.sinalHosp * (traseira + 1.5)))).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(fimTrilha.x - (14.6 - caso.sinalHosp * recuoDoBico))).toBeLessThanOrEqual(0.05);
       trilhaHospitalOk = true;
       expect(trilhaHospitalOk).toBe(true);
 
@@ -292,15 +292,14 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
       expect(estado.socorro?.fase).toBe('entregando');
       expect(estado.carro.direcao).toBe(caso.dirHosp);
 
-      // Confere recuo de 1,5 m após x = 14,6 nos dois sentidos.
+      // Confere o bico parado 1 m antes de x = 14,6 (porta do pronto-socorro) nos dois sentidos.
       const a = MAPA.nos[estado.carro.trecho.de];
       const b = MAPA.nos[estado.carro.trecho.para];
       const f = estado.carro.trecho.distancia / estado.carro.trecho.comprimento;
       const centroX = a.x + (b.x - a.x) * f;
-      const traseiraX = centroX - caso.sinalHosp * traseira;
-      expect(Math.abs(traseiraX - (14.6 + caso.sinalHosp * 1.5))).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(centroX - (14.6 - caso.sinalHosp * recuoDoBico))).toBeLessThanOrEqual(0.05);
 
-      // 4) Avança entrega (4,5 s) conferindo setas travadas e liberação no fim.
+      // 4) Avança entrega (5,5 s) conferindo setas travadas e liberação no fim.
       for (let q = 0; q < 200 && estado.indiceMissao === 0; q += 1) {
         expect(saidasDisponiveis(estado, MAPA)).toEqual({
           cima: false, baixo: false, esquerda: false, direita: false,
@@ -311,7 +310,7 @@ describe('Passeio na Cidade — P19 Etapa A4: entrega no hospital e paciente cur
         duracaoTravaHospital += 1 / 30;
       }
 
-      expect(Math.abs(duracaoTravaHospital - 4.5)).toBeLessThanOrEqual(1 / 30 + 1e-6);
+      expect(Math.abs(duracaoTravaHospital - 5.5)).toBeLessThanOrEqual(1 / 30 + 1e-6);
       expect(estado.socorro).toBeNull();
       expect(estado.indiceMissao).toBe(1);
       expect(estado.feitos.pacientes).toBe(1);
@@ -392,11 +391,12 @@ describe('Passeio na Cidade — P19 Etapa B1: dodóis no paciente (seção 1.8 e
   });
 
   it('pacienteCurado traz o cuidado de DODOIS[dodoi] durante a B1 (sem consultório)', async () => {
-    const { DODOIS, missaoSocorro } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    const { DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, missaoSocorro } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    const tTotal = Object.values(LINHA_DO_TEMPO_DA_ENTREGA).reduce((a, b) => a + b, 0);
     for (const dodoi of ['galo', 'arranhao', 'febre']) {
       const m = { tipo: 'socorro', bicho: 'coelho', dodoi, aBordo: true };
       let estado = criarEstadoInicial({ nivel: 'curto', veiculo: 'ambulancia', missoes: [m, { tipo: 'garagem' }] });
-      estado = { ...estado, socorro: { fase: 'entregando', t: 4.4, cuidado: null, entrouEmitido: true } };
+      estado = { ...estado, socorro: { fase: 'entregando', t: tTotal - 0.1, cuidado: null, entrouEmitido: true } };
       const res = missaoSocorro.avancar(estado, m, 0.2, {}, MAPA);
       const curado = res.eventos.find(e => e.tipo === 'pacienteCurado');
       expect(curado?.cuidado).toBe(DODOIS[dodoi].cuidado);
@@ -407,8 +407,10 @@ describe('Passeio na Cidade — P19 Etapa B1: dodóis no paciente (seção 1.8 e
 describe('Passeio na Cidade — P19 Etapa B2: consultório do hospital (seção 1.8 e Apêndice A.3)', () => {
   it('certo de primeira fecha o consultório, sobe feitos.consultas e termina com cuidado certo', async () => {
     const {
-      DODOIS, falaAcertoConsultorio, falaPerguntaConsultorio,
+      DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, falaAcertoConsultorio, falaPerguntaConsultorio,
     } = await import('../rael/passeio-na-cidade/missoes/socorro.js');
+    const { portas, ateAPorta, entra } = LINHA_DO_TEMPO_DA_ENTREGA;
+    const tEntra = portas + ateAPorta + entra;
     const lugar = CANDIDATOS.socorro(MAPA)[0];
     let estado = criarEstadoInicial({
       nivel: 'curto',
@@ -426,12 +428,12 @@ describe('Passeio na Cidade — P19 Etapa B2: consultório do hospital (seção 
         no: null,
         direcao: 'leste',
         paradoNoAlvo: 'hospital',
-        trecho: { de: 'x0z-22', para: 'x22z-22', comprimento: 22, distancia: 18.67, direcaoAnterior: 'leste' },
+        trecho: { de: 'x0z-22', para: 'x22z-22', comprimento: 22, distancia: 11.07, direcaoAnterior: 'leste' },
       },
-      socorro: { fase: 'entregando', t: 2.15, cuidado: null, entrouEmitido: false },
+      socorro: { fase: 'entregando', t: tEntra - 0.05, cuidado: null, entrouEmitido: false },
     };
 
-    // Em t >= 2,2 abre o consultório e trava as setas.
+    // Quando a maca entra no hospital, abre o consultório e trava as setas.
     const rAbre = avancarPasseio(estado, 0.1, {}, MAPA);
     estado = rAbre.estado;
     expect(estado.socorro?.fase).toBe('consulta');

@@ -465,6 +465,108 @@ body a {
   font-weight: 700;
 }
 
+/* Pista do incêndio: círculo com o fogo e fumacinhas subindo, na borda da tela, e uma seta
+   apontando para a casa em chamas (tela.js, atualizarPistaDoFogo). */
+.pista-fogo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  pointer-events: none;
+}
+
+.pista-fogo[hidden] {
+  display: none;
+}
+
+.pista-fogo__icone {
+  position: absolute;
+  inset: 8px;
+  width: 56px;
+  height: 56px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #f97316, 0 4px 10px rgba(15, 23, 42, 0.35);
+}
+
+.pista-fogo__seta {
+  position: absolute;
+  inset: 0;
+}
+
+.pista-fogo__seta::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -26px;
+  margin-top: -15px;
+  border-top: 15px solid transparent;
+  border-bottom: 15px solid transparent;
+  border-left: 24px solid #f97316;
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.3));
+}
+
+.pista-fogo__fumaca {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: #8b8f96;
+  opacity: 0.85;
+}
+
+.pista-fogo__fumaca--2 {
+  top: -14px;
+  width: 26px;
+  height: 26px;
+  margin-left: -4px;
+  opacity: 0.7;
+}
+
+.pista-fogo__fumaca--3 {
+  top: -32px;
+  width: 30px;
+  height: 30px;
+  margin-left: -16px;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pista-fogo__icone {
+    animation: pista-fogo-pulsar 1s ease-in-out infinite;
+  }
+
+  .pista-fogo__fumaca {
+    animation: pista-fogo-fumaca 1.8s ease-out infinite;
+  }
+
+  .pista-fogo__fumaca--2 {
+    animation-delay: -0.6s;
+  }
+
+  .pista-fogo__fumaca--3 {
+    animation-delay: -1.2s;
+  }
+}
+
+@keyframes pista-fogo-pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes pista-fogo-fumaca {
+  0% { transform: translateY(14px) scale(0.6); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translateY(-22px) scale(1.25); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .botao--acao {
     animation: acao-pulsar 1.15s ease-in-out infinite;

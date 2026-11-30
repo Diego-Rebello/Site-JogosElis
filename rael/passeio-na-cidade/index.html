@@ -90,6 +90,14 @@
 
           <div class="retorno" id="retorno" aria-live="polite"></div>
           <div class="medidor-dev" id="medidor-dev" aria-hidden="true" hidden></div>
+          <!-- Pista do incêndio: fogo com fumaça na borda da tela, apontando para a casa quando ela está fora. -->
+          <div class="pista-fogo" id="pista-fogo" aria-hidden="true" hidden>
+            <span class="pista-fogo__seta" id="pista-fogo-seta"></span>
+            <span class="pista-fogo__fumaca pista-fogo__fumaca--1"></span>
+            <span class="pista-fogo__fumaca pista-fogo__fumaca--2"></span>
+            <span class="pista-fogo__fumaca pista-fogo__fumaca--3"></span>
+            <img class="pista-fogo__icone" src="/figuras/cidade/fogo.svg" alt="" width="40" height="40">
+          </div>
 
           <button class="botao botao--acao" id="botao-acao" type="button" aria-label="Jogar água" hidden>
             <span class="botao-acao__icone" id="acao-icone" aria-hidden="true">🔥💧</span>

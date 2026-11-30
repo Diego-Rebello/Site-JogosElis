@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
 import { caixa, caixaRedonda, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
 import { criarAcessoriosDoCarro } from './pecas-cidade.js';
+import { PORTA_LATERAL_DA_AMBULANCIA } from '../mapa.js';
 
 export const COR_VEICULO = Object.freeze({
   bombeiro: 0xe02a2a,
@@ -580,6 +581,32 @@ export function criarAmbulancia() {
     return pivo;
   });
 
+  // Porta lateral (uma só peça, posta no lado do paciente ou do hospital na hora de abrir; fechada
+  // fica escondida e não custa chamada de desenho). Pivô na borda de trás: abre para fora e para
+  // trás, longe do paciente, que fica à frente dela (ver abrirPortaLateral).
+  // PORTA_LATERAL_DA_AMBULANCIA está em metros da cidade; o modelo entra com escala 1,2 (cidade.js).
+  const zPortaLateral = -PORTA_LATERAL_DA_AMBULANCIA / 1.2;
+  const largPortaLateral = 0.9;
+  const portaLateral = new THREE.Group();
+  portaLateral.position.set(largBau / 2 + 0.035, 0, zPortaLateral + largPortaLateral / 2);
+  const portaLateralBruta = new THREE.Group();
+  const folhaLateral = caixa(0.05, altBau - 0.16, largPortaLateral, branco);
+  folhaLateral.position.set(0, 0.42 + altBau / 2, -largPortaLateral / 2);
+  const faixaLateral = caixa(0.06, 0.28, largPortaLateral, vermelho);
+  faixaLateral.position.set(0, 1.0, -largPortaLateral / 2);
+  const janelaLateral = caixa(0.06, 0.34, 0.5, COR.vidro, { roughness: 0.08, metalness: 0.3 });
+  janelaLateral.position.set(0, 1.62, -largPortaLateral / 2);
+  for (const parte of [folhaLateral, faixaLateral, janelaLateral]) parte.castShadow = false;
+  portaLateralBruta.add(folhaLateral, faixaLateral, janelaLateral);
+  portaLateral.add(juntarPorMaterial(portaLateralBruta));
+  portaLateral.visible = false;
+  corpo.add(portaLateral);
+  const vaoLateral = caixa(0.02, altBau - 0.3, largPortaLateral - 0.06, COR_AMBULANCIA.interior);
+  vaoLateral.position.set(largBau / 2 + 0.02, 0.42 + altBau / 2, zPortaLateral);
+  vaoLateral.castShadow = false;
+  vaoLateral.visible = false;
+  corpo.add(vaoLateral);
+
   // Luzes: barra vermelha e branca na cabine, duas vermelhas nos cantos de trás do baú.
   const yBarra = 0.42 + altCabine + 0.18;
   const luzes = [
@@ -596,8 +623,8 @@ export function criarAmbulancia() {
     rodas: listaRodas,
     luzes,
     portas,
-    // Ponto no chão, atrás das portas, onde a maca desce (coordenadas do modelo).
-    saidaMaca: new THREE.Vector3(0, 0, zBau + compBau / 2 + 0.95),
+    // A maca sai pela porta lateral (coordenadas do modelo; ver abrirPortaLateral).
+    portaLateral: { pivo: portaLateral, vao: vaoLateral, x: largBau / 2, z: zPortaLateral },
     raioRoda: 0.33,
     tipo: 'ambulancia',
   };
@@ -609,6 +636,24 @@ export function abrirPortas(ambulancia, quanto) {
   for (const porta of ambulancia?.userData?.portas || []) {
     porta.rotation.y = porta.userData.lado * quanto * 1.92;
   }
+}
+
+/**
+ * Abre a porta lateral da ambulância no `lado` (+1 = x positivo do modelo, −1 = negativo) até
+ * `quanto` (0 = fechada e escondida, 1 = aberta). A outra lateral fica sempre fechada.
+ */
+export function abrirPortaLateral(ambulancia, lado, quanto) {
+  const porta = ambulancia?.userData?.portaLateral;
+  if (!porta) return;
+  const q = Math.max(0, Math.min(1, quanto || 0));
+  const s = lado < 0 ? -1 : 1;
+  const aberta = q > 0.001;
+  porta.pivo.visible = aberta;
+  porta.vao.visible = aberta;
+  porta.pivo.position.x = s * (porta.x + 0.035);
+  porta.vao.position.x = s * (porta.x + 0.02);
+  // Folha para a frente (−z) a partir do pivô: −s·100° a leva para fora e um pouco para trás.
+  porta.pivo.rotation.y = -s * q * 1.75;
 }
 
 /** Cria o modelo 3D de um dos 6 veículos (mantendo `criarCarrinho` para o azul). */
