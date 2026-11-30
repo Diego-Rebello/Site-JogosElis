@@ -3,6 +3,8 @@
  * para todas as vistas e proporções de tela (sem importar three).
  */
 
+import { MAPA } from '../mapa.js';
+
 export const FOV_PADRAO = 30;
 export const VISTAS_VALIDAS = Object.freeze(['jogo', 'geral', 'perto', 'ponte', 'parque']);
 
@@ -84,6 +86,100 @@ export function calcularPoseGeral(limites, larguraTela = 1180, alturaTela = 820,
 }
 
 /**
+ * Pontos que precisam ficar dentro do quadro em cada estação do parque (lugares.js / cena.js).
+ */
+export function pontosDaEstacao(estacaoNome, mapa = MAPA, { carro = null, aspecto = 16 / 9 } = {}) {
+  const est = mapa?.parqueDoDino?.estacoes;
+  if (estacaoNome === 'lanche' && est?.lanche) {
+    const l = est.lanche;
+    return {
+      alturaMinima: 11,
+      pontos: [l.arvore, l.dino, l.cesta, ...(l.frutas || [])],
+    };
+  }
+  if (estacaoNome === 'esconde' && est?.esconde) {
+    const e = est.esconde;
+    return {
+      alturaMinima: 11,
+      pontos: [...(e.esconderijos || []), e.dino],
+    };
+  }
+  if (estacaoNome === 'ninho' && est?.ninho) {
+    const n = est.ninho;
+    return {
+      alturaMinima: 10,
+      pontos: [...(n.ninhos || []), n.monteDeOvos, n.dino],
+    };
+  }
+  if (estacaoNome === 'musica') {
+    return {
+      alturaMinima: 10,
+      pontos: [...(mapa?.blocos || [])],
+    };
+  }
+  const pontosPulos = [
+    ...(mapa?.blocos || []).map(b => ({ x: b.x, z: b.z })),
+    ...(est?.pulos?.dino ? [est.pulos.dino] : (mapa?.dinoInicial ? [mapa.dinoInicial] : [])),
+  ];
+  if (carro && aspecto >= 1.2) pontosPulos.push({ x: carro.x, z: carro.z });
+  return {
+    alturaMinima: 12,
+    pontos: pontosPulos,
+  };
+}
+
+/**
+ * Câmera de estação do Parque do Dino (Etapa D2): mesma direção (0; 27; −23) da câmera do jogo,
+ * enquadrando todos os pontos da estação com margem 1,6 m e altura visível mínima de 10 a 12 m.
+ */
+export function calcularPoseEstacao(
+  estacao = 'pulos',
+  larguraTela = 1366,
+  alturaTela = 768,
+  fov = FOV_PADRAO,
+  { mapa = MAPA, carro = null } = {},
+) {
+  const larguraSegura = Math.max(1, larguraTela || 1);
+  const alturaSegura = Math.max(1, alturaTela || 1);
+  const aspecto = larguraSegura / alturaSegura;
+  const meia = Math.tan((fov * Math.PI) / 360);
+  const dir = normalizar(0, 27, -23);
+
+  const spec = typeof estacao === 'string'
+    ? pontosDaEstacao(estacao, mapa, { carro, aspecto })
+    : {
+      alturaMinima: estacao?.alturaMinima ?? 11,
+      pontos: estacao?.pontos || [],
+    };
+  const pontos = spec.pontos.length ? spec.pontos : [{ x: 0, z: 23 }];
+  const margem = estacao?.margem ?? 1.6;
+  const yFoco = estacao?.y ?? 0.6;
+  const alturaMinima = spec.alturaMinima ?? 11;
+
+  const xs = pontos.map(p => p.x);
+  const zs = pontos.map(p => p.z);
+  const xMin = Math.min(...xs) - margem;
+  const xMax = Math.max(...xs) + margem;
+  const zMin = Math.min(...zs) - margem;
+  const zMax = Math.max(...zs) + margem;
+  const alturaVisivel = Math.max(alturaMinima, (zMax - zMin) * dir.y + 6);
+  const distancia = Math.max(
+    (xMax - xMin) / (2 * meia * aspecto),
+    alturaVisivel / (2 * meia),
+  );
+  const foco = { x: (xMin + xMax) / 2, y: yFoco, z: (zMin + zMax) / 2 };
+  return {
+    foco,
+    posicao: {
+      x: foco.x + dir.x * distancia,
+      y: foco.y + dir.y * distancia,
+      z: foco.z + dir.z * distancia,
+    },
+    distancia,
+  };
+}
+
+/**
  * Câmera dos pulos do dino (Etapa 6): a mesma direção da câmera do jogo (ela nunca gira),
  * só mais perto, enquadrando os blocos, o lugar de onde o dino sai e, na tela larga, o
  * carrinho estacionado. Tudo vem do mapa; nada de posição fixa aqui.
@@ -95,39 +191,7 @@ export function calcularPosePulos({
   alturaTela = 768,
   fov = FOV_PADRAO,
 } = {}) {
-  const larguraSegura = Math.max(1, larguraTela || 1);
-  const alturaSegura = Math.max(1, alturaTela || 1);
-  const aspecto = larguraSegura / alturaSegura;
-  const meiaAltura = Math.tan((fov * Math.PI) / 360);
-  const pontos = [
-    ...(mapa.blocos || []).map(b => ({ x: b.x, z: b.z })),
-    ...(mapa.dinoInicial ? [{ x: mapa.dinoInicial.x, z: mapa.dinoInicial.z }] : []),
-  ];
-  // Só na tela larga cabe também o carrinho sem afastar demais a câmera.
-  if (carro && aspecto >= 1.2) pontos.push({ x: carro.x, z: carro.z });
-  const margem = 1.6;
-  const xMin = Math.min(...pontos.map(p => p.x)) - margem;
-  const xMax = Math.max(...pontos.map(p => p.x)) + margem;
-  const zMin = Math.min(...pontos.map(p => p.z)) - margem;
-  const zMax = Math.max(...pontos.map(p => p.z)) + margem;
-  const dir = normalizar(0, 27, -23);
-  // A profundidade da cena aparece encurtada pela inclinação; 12 m de “altura” no foco
-  // deixa os blocos grandes sem cortar quem pula para o bloco de trás.
-  const alturaVisivel = Math.max(12, (zMax - zMin) * dir.y + 6);
-  const distancia = Math.max(
-    (xMax - xMin) / (2 * meiaAltura * aspecto),
-    alturaVisivel / (2 * meiaAltura),
-  );
-  const foco = { x: (xMin + xMax) / 2, y: 0.6, z: (zMin + zMax) / 2 };
-  return {
-    foco,
-    posicao: {
-      x: foco.x + dir.x * distancia,
-      y: foco.y + dir.y * distancia,
-      z: foco.z + dir.z * distancia,
-    },
-    distancia,
-  };
+  return calcularPoseEstacao('pulos', larguraTela, alturaTela, fov, { mapa, carro });
 }
 
 /** Calcula foco e posição para qualquer uma das 5 vistas do jogo/DEV. */
@@ -154,6 +218,15 @@ export function calcularPoseCamera({
     };
   }
   if (vista === 'parque') {
+    if (mapa?.parqueDoDino) {
+      const foco = { x: -4, y: 0, z: 27 };
+      const posicao = { x: -4, y: 46, z: -8 };
+      return {
+        foco,
+        posicao,
+        distancia: Math.hypot(posicao.x - foco.x, posicao.y - foco.y, posicao.z - foco.z),
+      };
+    }
     const foco = { ...mapa.parque.focoCamera };
     return {
       foco,

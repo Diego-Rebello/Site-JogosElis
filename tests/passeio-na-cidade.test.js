@@ -1178,7 +1178,7 @@ describe('Passeio na Cidade — semáforo, ponte, chave e portão (Etapa 5)', ()
     expect(desceu.eventos.filter(e => e.tipo === 'ponteBaixou')).toHaveLength(1);
     expect(desceu.eventos.some(e => e.tipo === 'missaoCumprida' && e.missao.tipo === 'ponte')).toBe(true);
     expect(desceu.estado.feitos.ponte).toBe(true);
-    expect(missaoAtualDe(desceu.estado)).toEqual({ tipo: 'pulos', quantidade: 5 });
+    expect(missaoAtualDe(desceu.estado)).toMatchObject({ tipo: 'pulos', quantidade: 5 });
     const passa = avancarPasseio(desceu.estado, 1 / 30, { seta: 'cima', segurando: false }, MAPA);
     expect(passa.estado.carro.trecho).toMatchObject({ de: 'ponteNorte', para: 'ponteSul' });
   });

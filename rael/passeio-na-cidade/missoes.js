@@ -19,7 +19,7 @@ import './missoes/lavaRapido.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
 import './missoes/loja.js';
 import './missoes/obra.js';
-import './missoes/parque.js';
+import { montarModoParque } from './missoes/parque.js';
 import './missoes/passageiro.js';
 import './missoes/ponte.js';
 import './missoes/portao.js';
@@ -34,6 +34,7 @@ export {
   balaoJaNoCarro,
   ehMesmoTipoDeMissao,
   listarTiposDeMissao,
+  montarModoParque,
   numeroPorExtenso,
   registrarMissao,
   tipoDaMissao,
@@ -203,8 +204,8 @@ export function textoDaMissao(missao) {
 /**
  * Localiza o alvo do mapa correspondente à missão informada.
  */
-export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [], proximoBloco = 1 } = {}) {
+export function alvoDaMissao(missao, mapa = MAPA, { baloesNoCarro = [], proximoBloco = 1, estado = null } = {}) {
   if (!missao || !mapa?.alvos) return null;
   const def = tipoDaMissao(missao.tipo);
-  return def ? def.alvoAtual(missao, { baloesNoCarro, blocos: { proximo: proximoBloco } }, mapa) : null;
+  return def ? def.alvoAtual(missao, estado || { baloesNoCarro, blocos: { proximo: proximoBloco } }, mapa) : null;
 }

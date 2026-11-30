@@ -13,14 +13,16 @@ import {
   moleDeChegada,
   poseDoCarro,
   puloFofinho,
+  rotaDoDinoNoParque,
   suavizar,
 } from '../animacoes.js';
 import {
   alavancaAtiva, alvoAtualDe, blocosTocaveis, rotaAteAlvo, vezDoDino,
 } from '../jogo.js';
 import { limitesDoMapa } from '../mapa.js';
+import { obterBrincadeira } from '../parque/registro.js';
 import {
-  calcularPoseCamera, calcularPoseGeral, calcularPosePulos, posicionarCamera,
+  calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
 } from './camera.js';
 import {
   definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
@@ -67,8 +69,9 @@ const ALTURA_PULO_DINO = 1.3;
 const ALTURA_FESTA_DINO = 0.8;
 const DURACAO_NAO_DINO = 0.6;
 const DURACAO_TORCIDA = 0.7;
-// A câmera vai para os blocos (e volta) em 1 s.
-const DURACAO_CAMERA_PARQUE = 1;
+// A câmera vai para a estação do parque (e entre estações) em 0,8 s (Etapa D2).
+const DURACAO_CAMERA_PARQUE = 0.8;
+const VELOCIDADE_DINO_PARQUE = 1.5;
 
 function aplicarEscalaCorpo(corpo, escalaY) {
   const sXZ = 1 / Math.sqrt(Math.max(0.2, escalaY));
@@ -154,6 +157,7 @@ export function criarSincronizador({
   }
   const olhosDino = dino.userData.olhos;
   const raboDino = dino.userData.rabo;
+  const pesDino = dino.userData.pes || [];
   const contatoDino = dino.userData.contato;
   const centroBloco = new THREE.Vector3();
   const afundamentos = new Map();
@@ -161,6 +165,11 @@ export function criarSincronizador({
   let naoDinoTempo = -1;
   let torcidaTempo = -1;
   let fatorParque = 0;
+  let estacaoAtivaCam = 'pulos';
+  let estacaoAnteriorCam = null;
+  let tempoTransicaoEstacao = DURACAO_CAMERA_PARQUE;
+  let dinoEstacaoAtual = 'pulos';
+  let caminhadaDino = null;
 
   const cadeado = pecaPortao.userData.cadeado;
   const baseCadeadoY = cadeado.position.y;
@@ -1363,8 +1372,14 @@ export function criarSincronizador({
     }
   }
 
-  /** Pose da câmera do jogo, indo para a câmera dos pulos quando o carro estaciona no parque. */
-  function poseDoJogo(poseCarro, dt, emParque, imediato) {
+  function estacaoDaBrincadeira(estado) {
+    const missao = estado?.missoes?.[estado?.indiceMissao || 0];
+    const nome = estado?.brincadeira?.nome || missao?.brincadeira || 'pulos';
+    return obterBrincadeira(nome)?.estacao || 'pulos';
+  }
+
+  /** Pose da câmera do jogo, indo para a câmera da estação quando é a vez do dino no parque. */
+  function poseDoJogo(poseCarro, dt, emParque, imediato, estacao = 'pulos') {
     const limites = limitesDoMapa(mapa);
     const poseCam = calcularPoseCamera({
       vista: 'jogo',
@@ -1376,23 +1391,53 @@ export function criarSincronizador({
       fov: camera.fov,
     });
     const alvo = emParque ? 1 : 0;
-    if (imediato) fatorParque = alvo;
-    else if (dt > 0) {
-      const passo = dt / DURACAO_CAMERA_PARQUE;
-      fatorParque = alvo > fatorParque ? Math.min(alvo, fatorParque + passo) : Math.max(alvo, fatorParque - passo);
+    if (imediato) {
+      fatorParque = alvo;
+      estacaoAtivaCam = estacao;
+      estacaoAnteriorCam = null;
+      tempoTransicaoEstacao = DURACAO_CAMERA_PARQUE;
+    } else {
+      if (dt > 0) {
+        const passo = dt / DURACAO_CAMERA_PARQUE;
+        fatorParque = alvo > fatorParque ? Math.min(alvo, fatorParque + passo) : Math.max(alvo, fatorParque - passo);
+      }
+      if (emParque && estacao !== estacaoAtivaCam) {
+        estacaoAnteriorCam = estacaoAtivaCam;
+        estacaoAtivaCam = estacao;
+        tempoTransicaoEstacao = 0;
+      } else if (estacaoAnteriorCam && dt > 0) {
+        tempoTransicaoEstacao = Math.min(DURACAO_CAMERA_PARQUE, tempoTransicaoEstacao + dt);
+        if (tempoTransicaoEstacao >= DURACAO_CAMERA_PARQUE) estacaoAnteriorCam = null;
+      }
     }
     if (fatorParque <= 0) return poseCam;
-    const pulos = calcularPosePulos({
-      mapa, carro: poseCarro, larguraTela, alturaTela, fov: camera.fov,
+    let estPose = calcularPoseEstacao(estacaoAtivaCam, larguraTela, alturaTela, camera.fov, {
+      mapa,
+      carro: poseCarro,
     });
+    if (estacaoAnteriorCam && tempoTransicaoEstacao < DURACAO_CAMERA_PARQUE) {
+      const antPose = calcularPoseEstacao(estacaoAnteriorCam, larguraTela, alturaTela, camera.fov, {
+        mapa,
+        carro: poseCarro,
+      });
+      const ke = suavizarCubico(tempoTransicaoEstacao / DURACAO_CAMERA_PARQUE);
+      estPose = {
+        foco: {
+          x: THREE.MathUtils.lerp(antPose.foco.x, estPose.foco.x, ke),
+          y: THREE.MathUtils.lerp(antPose.foco.y, estPose.foco.y, ke),
+          z: THREE.MathUtils.lerp(antPose.foco.z, estPose.foco.z, ke),
+        },
+        distancia: THREE.MathUtils.lerp(antPose.distancia, estPose.distancia, ke),
+      };
+    }
     const k = suavizarCubico(fatorParque);
     const lerp = (a, b) => THREE.MathUtils.lerp(a, b, k);
     const foco = {
-      x: lerp(poseCam.foco.x, pulos.foco.x),
-      y: lerp(poseCam.foco.y, pulos.foco.y),
-      z: lerp(poseCam.foco.z, pulos.foco.z),
+      x: lerp(poseCam.foco.x, estPose.foco.x),
+      y: lerp(poseCam.foco.y, estPose.foco.y),
+      z: lerp(poseCam.foco.z, estPose.foco.z),
     };
-    const distancia = lerp(poseCam.distancia, pulos.distancia);
+    const distancia = lerp(poseCam.distancia, estPose.distancia);
     // As duas câmeras olham na mesma direção: só o foco e a distância mudam (ela não gira).
     const dx = (poseCam.posicao.x - poseCam.foco.x) / poseCam.distancia;
     const dy = (poseCam.posicao.y - poseCam.foco.y) / poseCam.distancia;
@@ -1404,7 +1449,7 @@ export function criarSincronizador({
     };
   }
 
-  function aplicarCamera(poseCarro, dt, { imediato = false, emParque = false } = {}) {
+  function aplicarCamera(poseCarro, dt, { imediato = false, emParque = false, estacao = 'pulos' } = {}) {
     if (vista !== 'jogo') {
       posicionarCamera(camera, posicionarSol, {
         vista,
@@ -1419,7 +1464,7 @@ export function criarSincronizador({
     }
 
     const limites = limitesDoMapa(mapa);
-    const poseCam = poseDoJogo(poseCarro, dt, emParque, imediato);
+    const poseCam = poseDoJogo(poseCarro, dt, emParque, imediato, estacao);
 
     if (sobrevooTempo >= 0) {
       sobrevooTempo += dt;
@@ -1927,11 +1972,13 @@ export function criarSincronizador({
     pecaChave.rotation.set(0, reduzirMovimento ? 0 : t * 4, 0);
   }
 
-  /** Onde o dino fica de pé no bloco (0 = no chão, ao lado do bloco 1). */
-  function topoDoBloco(numero) {
+  /** Onde o dino fica de pé no bloco (0 = no chão da estação). */
+  function topoDoBloco(numero, estacao = 'pulos') {
     const dados = dadosBlocos.get(numero);
     const peca = pecaPorBloco.get(numero);
     if (!numero || !dados || !peca) {
+      const est = mapa.parqueDoDino?.estacoes?.[estacao];
+      if (est?.dino) return { x: est.dino.x, y: 0.2, z: est.dino.z };
       return { x: mapa.dinoInicial.x, y: mapa.dinoInicial.y, z: mapa.dinoInicial.z };
     }
     return { x: dados.x, y: peca.position.y + dados.altura, z: dados.z };
@@ -1940,6 +1987,7 @@ export function criarSincronizador({
   function atualizarBlocosEDino(estado, dt, t, imediato) {
     const blocos = estado.blocos || {};
     const tocaveis = blocosTocaveis(estado, mapa);
+    const estacao = estacaoDaBrincadeira(estado);
 
     for (const [numero, peca] of pecaPorBloco) {
       let afundou = 0;
@@ -1965,29 +2013,103 @@ export function criarSincronizador({
       }
     }
 
-    const pulo = blocos.pulo;
-    const poseDino = pulo
-      ? calcularPoseDino({
-        parado: false,
-        de: topoDoBloco(pulo.de),
-        para: topoDoBloco(pulo.para),
-        tPulo: limitar01(pulo.tempo / pulo.duracao),
-        festa: Boolean(pulo.festa),
-        estacao: 'pulos',
-        tempo: t,
-        reduzirMovimento,
-        imediato,
-        alturaPulo: ALTURA_PULO_DINO,
-        alturaFesta: ALTURA_FESTA_DINO,
-      })
-      : calcularPoseDino({
-        parado: true,
-        para: topoDoBloco(blocos.emCima || 0),
-        estacao: 'pulos',
-        tempo: t,
-        reduzirMovimento,
-        imediato,
-      });
+    if (imediato) {
+      dinoEstacaoAtual = estacao;
+      caminhadaDino = null;
+    } else if (estacao !== dinoEstacaoAtual && !blocos.pulo) {
+      const origemAtual = caminhadaDino
+        ? { x: dino.position.x, z: dino.position.z }
+        : null;
+      const rota = rotaDoDinoNoParque(dinoEstacaoAtual, estacao, mapa);
+      if (origemAtual) rota[0] = origemAtual;
+      dinoEstacaoAtual = estacao;
+      caminhadaDino = rota.length >= 2
+        ? { pontos: rota, segIndice: 0, sNoSeg: 0, distTotal: 0 }
+        : null;
+    }
+
+    let poseDino;
+    let passoPerna = 0;
+    if (caminhadaDino) {
+      const c = caminhadaDino;
+      if (dt > 0) {
+        let avanco = dt * VELOCIDADE_DINO_PARQUE;
+        while (avanco > 0 && c.segIndice < c.pontos.length - 1) {
+          const p0 = c.pontos[c.segIndice];
+          const p1 = c.pontos[c.segIndice + 1];
+          const comp = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+          if (comp < 1e-4) {
+            c.segIndice += 1;
+            c.sNoSeg = 0;
+            continue;
+          }
+          const resta = comp - c.sNoSeg;
+          if (avanco >= resta) {
+            avanco -= resta;
+            c.distTotal += resta;
+            c.segIndice += 1;
+            c.sNoSeg = 0;
+          } else {
+            c.sNoSeg += avanco;
+            c.distTotal += avanco;
+            avanco = 0;
+          }
+        }
+      }
+      if (c.segIndice >= c.pontos.length - 1) {
+        caminhadaDino = null;
+        poseDino = calcularPoseDino({
+          parado: true,
+          para: topoDoBloco(blocos.emCima || 0, estacao),
+          estacao,
+          tempo: t,
+          reduzirMovimento,
+          imediato,
+        });
+      } else {
+        const p0 = c.pontos[c.segIndice];
+        const p1 = c.pontos[c.segIndice + 1];
+        const comp = Math.hypot(p1.x - p0.x, p1.z - p0.z) || 1;
+        const f = Math.min(1, c.sNoSeg / comp);
+        const x = THREE.MathUtils.lerp(p0.x, p1.x, f);
+        const z = THREE.MathUtils.lerp(p0.z, p1.z, f);
+        const pulinho = reduzirMovimento ? 0 : Math.abs(Math.sin(c.distTotal * 4)) * 0.25;
+        passoPerna = reduzirMovimento ? 0 : Math.sin(c.distTotal * 6) * 0.48;
+        const basePose = calcularPoseDino({ parado: true, para: { x, y: 0.2, z }, estacao, tempo: t, reduzirMovimento, imediato });
+        poseDino = {
+          ...basePose,
+          x,
+          y: 0.2 + pulinho,
+          z,
+          alturaSalto: pulinho,
+          rotacaoY: Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z)),
+        };
+      }
+    } else {
+      const pulo = blocos.pulo;
+      poseDino = pulo
+        ? calcularPoseDino({
+          parado: false,
+          de: topoDoBloco(pulo.de, estacao),
+          para: topoDoBloco(pulo.para, estacao),
+          tPulo: limitar01(pulo.tempo / pulo.duracao),
+          festa: Boolean(pulo.festa),
+          estacao,
+          tempo: t,
+          reduzirMovimento,
+          imediato,
+          alturaPulo: ALTURA_PULO_DINO,
+          alturaFesta: ALTURA_FESTA_DINO,
+        })
+        : calcularPoseDino({
+          parado: true,
+          para: topoDoBloco(blocos.emCima || 0, estacao),
+          estacao,
+          tempo: t,
+          reduzirMovimento,
+          imediato,
+        });
+    }
 
     rotacaoDino = (imediato || dt <= 0)
       ? poseDino.rotacaoY
@@ -2007,6 +2129,8 @@ export function criarSincronizador({
     aplicarEscalaCorpo(dino.userData.corpo, poseDino.escalaY);
     abrirBocaDoDino(dino, poseDino.boca);
     if (raboDino) raboDino.rotation.y = poseDino.raboY;
+    if (pesDino[0]) pesDino[0].rotation.x = passoPerna;
+    if (pesDino[1]) pesDino[1].rotation.x = -passoPerna;
     if (contatoDino) contatoDino.position.y = 0.02 - poseDino.alturaSalto;
 
     // Pisca a cada 3 s por 0,16 s (no Dino 2.0 o pivô dos olhos já fica no centro deles).
@@ -2430,6 +2554,7 @@ export function criarSincronizador({
     aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, {
       imediato,
       emParque: vezDoDino(estado),
+      estacao: estacaoDaBrincadeira(estado),
     });
   }
 
@@ -2452,7 +2577,12 @@ export function criarSincronizador({
     naoDinoTempo = -1;
     torcidaTempo = -1;
     fatorParque = 0;
-    rotacaoDino = ROTACAO_DINO_ESTACAO.pulos;
+    estacaoAtivaCam = estacaoDaBrincadeira(estado);
+    estacaoAnteriorCam = null;
+    tempoTransicaoEstacao = DURACAO_CAMERA_PARQUE;
+    dinoEstacaoAtual = estacaoAtivaCam;
+    caminhadaDino = null;
+    rotacaoDino = ROTACAO_DINO_ESTACAO[dinoEstacaoAtual] ?? ROTACAO_DINO_ESTACAO.pulos;
     animacoesCasa.clear();
     animacoesLoja.clear();
     animacoesErro.clear();
@@ -2500,7 +2630,11 @@ export function criarSincronizador({
     if (l) larguraTela = l;
     if (a) alturaTela = a;
     const pose = poseDoCarro(estado, mapa);
-    aplicarCamera(pose, 0, { imediato: vista !== 'jogo', emParque: vezDoDino(estado) });
+    aplicarCamera(pose, 0, {
+      imediato: vista !== 'jogo',
+      emParque: vezDoDino(estado),
+      estacao: estacaoDaBrincadeira(estado),
+    });
   }
 
   return {

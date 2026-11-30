@@ -120,6 +120,13 @@ body a {
   margin: 0 auto;
 }
 
+@media (min-width: 680px) {
+  .niveis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 640px);
+  }
+}
+
 .niveis .nivel {
   display: flex;
   align-items: center;
@@ -169,6 +176,15 @@ body a {
 
 .niveis .nivel--longo:hover {
   background: #991b1b;
+}
+
+.niveis .nivel--parque {
+  background: #0f766e;
+  box-shadow: 0 4px 0 #115e59;
+}
+
+.niveis .nivel--parque:hover {
+  background: #0d5c56;
 }
 
 .niveis .nivel.nivel--destaque {
@@ -658,6 +674,29 @@ body a {
 /* Na vez do dino as setas somem (o carrinho está estacionado) e os números ficam no lugar. */
 .palco--pulos .controles {
   visibility: hidden;
+}
+
+.brincadeira-botoes {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  display: flex;
+  gap: 14px;
+  transform: translateX(-50%);
+}
+
+.brincadeira-botoes[hidden] {
+  display: none;
+}
+
+.cortina-esconde {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: #0b1220;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* --- Sobreposições (pausa e falta de WebGL) ------------------------------- */

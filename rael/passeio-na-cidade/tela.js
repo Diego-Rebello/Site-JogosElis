@@ -59,6 +59,8 @@ const veiculoParam = opcoesDev?.get('veiculo');
 const veiculoDev = ehVeiculoValido(veiculoParam) ? veiculoParam : null;
 const missaoParam = opcoesDev?.get('missao');
 const missaoDev = missaoParam && tipoDaMissao(missaoParam) ? missaoParam : null;
+const brincadeiraDev = opcoesDev?.get('brincadeira') || null;
+const modoDev = opcoesDev?.get('modo') === 'parque' ? 'parque' : null;
 const passageiroDev = opcoesDev?.get('passageiro') || null;
 const acaoBruta = opcoesDev?.get('acao');
 const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '' && Number.isFinite(Number(acaoBruta))
@@ -121,6 +123,7 @@ const TECLA_PARA_DIRECAO = Object.freeze({
 
 let faseDaTela = 'convite';
 let nivelAtual = DESTAQUE_POR_ETAPA[nivelDaEtapa()] || 'medio';
+let modoAtual = modoDev || 'passeio';
 let veiculoAtual = veiculoDev || lerVeiculoSalvo(window.localStorage);
 let configuracoes = obterConfiguracoes();
 definirPreferencia(configuracoes.voz);
@@ -267,9 +270,9 @@ function registrarLugarNoHistorico(tipo, id) {
   }
 }
 
-function criarEstadoParaInicio(nivel) {
-  const veiculo = veiculoDev || veiculoAtual || 'carro';
-  if (parado && !missaoDev && !nivelDev) {
+function criarEstadoParaInicio(nivel, modo = 'passeio') {
+  const veiculo = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
+  if (parado && !missaoDev && !nivelDev && !brincadeiraDev && modo !== 'parque') {
     return aplicarBrinquedosDev(criarEstadoInicial({ nivel, veiculo }));
   }
   const sortear = sementeDev !== null
@@ -277,12 +280,17 @@ function criarEstadoParaInicio(nivel) {
     : (parado ? () => 0 : Math.random);
   let estado = criarPasseio({
     nivel,
+    modo,
     veiculo,
     sortear,
     historico: lerHistoricoDeLugares(),
     lugarForcado: lugarDev,
   });
-  if (missaoDev) estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
+  if (brincadeiraDev && obterBrincadeira(brincadeiraDev)) {
+    estado = pularParaMissao(estado, 'pulos', mapaAtual, { lugarForcado: brincadeiraDev });
+  } else if (missaoDev) {
+    estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
+  }
   // O lugar da 1ª missão é sorteado dentro de `criarPasseio`, que não devolve o evento
   // `lugarSorteado`: grava aqui o histórico do estado (o lido do localStorage mais esse sorteio).
   salvarHistoricoDeLugares(estado.historico);
@@ -506,7 +514,9 @@ function criarEstadoParaInicio(nivel) {
 }
 
 function definirInerteDaCena(ativo) {
-  for (const id of ['painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'blocos-botoes']) {
+  for (const id of [
+    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'blocos-botoes', 'brincadeira-botoes',
+  ]) {
     const el = $(id);
     if (el) el.inert = ativo;
   }
@@ -885,14 +895,18 @@ function atualizarBotoesDeBlocos(emChegada) {
   const ativo = Boolean(brincadeira.ativo);
 
   const grupo = $('blocos-botoes');
-  if (grupo.hidden === tocaveis) grupo.hidden = !tocaveis;
+  const usarBlocos = tocaveis && (brincadeira.nome === 'pulos' || brincadeira.nome === 'musica');
+  if (grupo.hidden === usarBlocos) grupo.hidden = !usarBlocos;
+  const grupoBrincadeira = $('brincadeira-botoes');
+  const botoesExtra = tocaveis && !usarBlocos && ativo ? botoes : [];
+  if (grupoBrincadeira && botoesExtra.length === 0) grupoBrincadeira.hidden = true;
   // As setas somem só na vez do dino; no Passeio livre elas continuam (dá para ir embora).
   $('palco').classList.toggle('palco--pulos', tocaveis && ativo);
   for (const botao of grupo.querySelectorAll('[data-bloco]')) {
     const numero = Number(botao.dataset.bloco);
-    const visivel = idsVisiveis.has(`bloco-${numero}`);
+    const visivel = usarBlocos && idsVisiveis.has(`bloco-${numero}`);
     if (botao.hidden === visivel) botao.hidden = !visivel;
-    const ajuda = tocaveis && ativo && Boolean(estadoJogo.ajudaVisivel)
+    const ajuda = usarBlocos && ativo && Boolean(estadoJogo.ajudaVisivel)
       && !brincadeira.pulo && numero === brincadeira.proximo;
     botao.classList.toggle('botao--bloco-ajuda', ajuda);
   }
@@ -932,9 +946,11 @@ function mostrarFim() {
   limparTextoNarrado();
   $('tela-pausa').hidden = true;
   definirInerteDaCena(false);
-  $('texto-fim').textContent = ehVeiculoDeTrabalho(estadoJogo.veiculo)
-    ? FALAS_VEICULOS.garagemPlantao
-    : FALA_FIM_PADRAO;
+  $('texto-fim').textContent = estadoJogo.modo === 'parque'
+    ? 'Tchau, dino! Até a próxima!'
+    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+      ? FALAS_VEICULOS.garagemPlantao
+      : FALA_FIM_PADRAO);
 
   const figurinha = $('figurinha');
   const id = premioDoPasseio?.figurinha;
@@ -984,7 +1000,36 @@ function feitosDoPasseio(estado) {
     passageiros: Number(feitos.passageiros) || 0,
     estrelas: Number(feitos.estrelas) || 0,
     lavagens: Number(feitos.lavagens) || 0,
+    dinoBrincadeiras: Number(feitos.dinoBrincadeiras) || 0,
+    lanches: Number(feitos.lanches) || 0,
+    esconde: Number(feitos.esconde) || 0,
+    ninhos: Number(feitos.ninhos) || 0,
+    musicas: Number(feitos.musicas) || 0,
   };
+}
+
+function iniciarFimModoParque(falas = ['Tchau, dino! Até a próxima!']) {
+  if (rodadaRegistrada || faseDaTela !== 'passeio') return;
+  rodadaRegistrada = true;
+  faseDaTela = 'chegada';
+  limparEntradas();
+  atualizarBotoesSeta();
+  atualizarPainelDaMissao();
+  tocar('vitoria');
+  lancarConfete();
+
+  premioDoPasseio = estadoJogo.nivel !== 'livre'
+    ? registrarRodada('passeio-na-cidade', { feitos: feitosDoPasseio(estadoJogo) })
+    : null;
+
+  const geracao = geracaoDoPasseio;
+  const espera = new Promise(resolve => setTimeout(resolve, 1600));
+  const falaFinal = narrarSequencia(falas.filter(Boolean)).catch(() => {});
+
+  Promise.all([espera, falaFinal]).then(() => {
+    if (geracao !== geracaoDoPasseio || faseDaTela !== 'chegada') return;
+    mostrarFim();
+  });
 }
 
 function iniciarChegadaNaGaragem(missao) {
@@ -1253,10 +1298,19 @@ const REACOES = Object.freeze({
       ctx.falas.push(falaDaMissaoAgora(evento.missao));
     }
   },
-  passeioConcluido: (_evento, ctx) => {
+  brincadeiraComecou: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+  },
+  brincadeiraPasso: () => {},
+  brincadeiraConcluida: () => {},
+  passeioConcluido: (evento, ctx) => {
     ctx.atualizouPainel = true;
     ctx.parar = true;
-    iniciarChegadaNaGaragem({ tipo: 'garagem' });
+    if (evento.modo === 'parque') {
+      iniciarFimModoParque([...ctx.falas, 'Tchau, dino! Até a próxima!']);
+    } else {
+      iniciarChegadaNaGaragem({ tipo: 'garagem' });
+    }
   },
 });
 
@@ -1317,6 +1371,8 @@ function aoQuadro(dt = 0) {
     larguraTela: larguraPalco,
     alturaTela: alturaPalco,
   });
+  const cortina = $('cortina-esconde');
+  if (cortina) cortina.style.opacity = String(estadoJogo.brincadeira?.escuro || 0);
   atualizarMedidor();
 }
 
@@ -1420,13 +1476,14 @@ function focarPalco() {
   $('palco').focus({ preventScroll: true });
 }
 
-async function iniciarPasseio(nivel, { automatico = false } = {}) {
+async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = {}) {
   if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
   const geracao = ++geracaoDoPasseio;
 
   nivelAtual = nivel;
+  modoAtual = modo;
   faseDaTela = 'passeio';
-  estadoJogo = criarEstadoParaInicio(nivel);
+  estadoJogo = criarEstadoParaInicio(nivel, modo);
   avisouSemRua = false;
   rodadaRegistrada = false;
   premioDoPasseio = null;
@@ -1491,7 +1548,7 @@ async function iniciarPasseio(nivel, { automatico = false } = {}) {
     return;
   }
 
-  if (vistaDev === 'jogo') {
+  if (vistaDev === 'jogo' && estadoJogo.modo !== 'parque' && !brincadeiraDev) {
     sincronizador?.iniciarSobrevoo();
   }
 
@@ -1519,9 +1576,11 @@ function narrarLargadaSePuder() {
   if (!largadaPendente || faseDaTela !== 'passeio' || document.hidden) return;
   largadaPendente = false;
   const missaoInicial = missaoAtualDe(estadoJogo);
-  const largada = ehVeiculoDeTrabalho(estadoJogo.veiculo)
-    ? (FALAS_VEICULOS.largada[estadoJogo.veiculo] || FALAS_FIXAS.largada)
-    : FALAS_FIXAS.largada;
+  const largada = estadoJogo.modo === 'parque'
+    ? 'Vamos brincar no parque do dino!'
+    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+      ? (FALAS_VEICULOS.largada[estadoJogo.veiculo] || FALAS_FIXAS.largada)
+      : FALAS_FIXAS.largada);
   const falas = missaoInicial
     ? [largada, falaDaMissaoAgora(missaoInicial)]
     : [largada];
@@ -1640,9 +1699,12 @@ cartoesVeiculos.forEach((cartao, indice) => {
 
 for (const id of BOTOES_DE_NIVEL) {
   $(id).addEventListener('click', evento => {
-    iniciarPasseio(evento.currentTarget.dataset.nivel);
+    iniciarPasseio(evento.currentTarget.dataset.nivel, { modo: 'passeio' });
   });
 }
+$('modo-parque')?.addEventListener('click', () => {
+  iniciarPasseio(nivelAtual, { modo: 'parque' });
+});
 
 /** Alvo 3D tocável sob o ponteiro (hoje só a alavanca), ou null. */
 function alvoSobOPonteiro(evento) {
@@ -1752,9 +1814,9 @@ if (botaoAcaoEl) {
     }
   });
 }
-$('de-novo').addEventListener('click', () => iniciarPasseio(nivelAtual));
+$('de-novo').addEventListener('click', () => iniciarPasseio(nivelAtual, { modo: modoAtual }));
 $('trocar-passeio').addEventListener('click', voltarAoConvite);
-$('passeio-livre').addEventListener('click', () => iniciarPasseio('livre'));
+$('passeio-livre').addEventListener('click', () => iniciarPasseio('livre', { modo: 'passeio' }));
 
 document.addEventListener('fullscreenchange', () => {
   atualizarBotaoTelaCheia();
@@ -1853,6 +1915,6 @@ atualizarBotaoTelaCheia();
 atualizarBotaoRepetir();
 mostrarTela('convite');
 
-if (parado || nivelDev || veiculoDev || missaoDev || simularSemWebGL || vistaParam || mapaParam) {
-  iniciarPasseio(nivelComAMissao(nivelDev || 'curto'), { automatico: true });
+if (parado || nivelDev || veiculoDev || missaoDev || brincadeiraDev || modoDev || simularSemWebGL || vistaParam || mapaParam) {
+  iniciarPasseio(nivelComAMissao(nivelDev || 'curto'), { automatico: true, modo: modoDev || 'passeio' });
 }

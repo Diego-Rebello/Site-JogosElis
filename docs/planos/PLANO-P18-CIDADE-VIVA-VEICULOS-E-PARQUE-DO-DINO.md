@@ -1461,10 +1461,12 @@ estações), `cena/camera.js` (`calcularPoseEstacao`), `cena/cidade.js`, `jogo.j
 peças da estação que já existirem).
 
 **Aceite:**
-- [ ] Nenhuma árvore tampa uma estação na câmera de estação.
-- [ ] A câmera nunca corta um alvo tocável (teste puro: todos os pontos da estação dentro do
-  quadro em 1366×768, 1920×1080 e 400×760).
-- [ ] Portão de captura com o ok do Diego.
+- [x] Nenhuma árvore tampa uma estação na câmera de estação. (`PARQUE_DO_DINO.moverArvoresDoParque` em `mapa.js`; teste em `tests/passeio-na-cidade-parque.test.js` verificando distância ≥ 2,5 m de todos os alvos das estações e `/tmp/p18-capturas/etapa-d2-parque.png`)
+- [x] A câmera nunca corta um alvo tocável (teste puro: todos os pontos da estação dentro do
+  quadro em 1366×768, 1920×1080 e 400×760). (`calcularPoseEstacao` e `pontosDaEstacao` em `cena/camera.js`; teste de projeção em NDC `[-1, 1] × [-1, 1]` para as 5 estações nas 3 resoluções em `tests/passeio-na-cidade-parque.test.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão D2 (2026-11-30, Antigravity).** Exportado `PARQUE_DO_DINO` em `mapa.js` com os números exatos de `lugares.js` e movidas as 5 árvores em `criarMapa`. Adicionada `criarChaoDaEstacao` em `cena/pecas-parque.js` e integrados os 3 chãos das estações ao setor do parque em `cena/cidade.js`. Implementadas `pontosDaEstacao`, `calcularPoseEstacao` e vista `parque` enquadrando o parque em `cena/camera.js`, transição de 0,8 s entre estações e caminhada do dino a 1,5 m/s com `rotaDoDinoNoParque` (`animacoes.js`) em `cena/sincronizar.js`. Implementados `sortearBrincadeiraDoParque`, `montarModoParque`, suporte a `modo: 'parque'` em `jogo.js`, `missoes.js` e `missoes/parque.js` (com reordenação de `aoPularPara` pós-`prepararMissaoAtual` em `pularParaMissao` para `?brincadeira=`), e botão `🦕 Parque do Dino` em `index.html`/`passeio-na-cidade.css`/`tela.js` (layout 2×2 em desktop sem rolagem: `scrollHeight === innerHeight` em 1366×768 e 1920×1080). Teste de Ouro regravado apenas com os 36 eventos `lugarSorteado` (`parque: 'pulos'`). Captura `/tmp/p18-capturas/etapa-d2-parque.png` com 120 chamadas e 94.789 triângulos. Tudo passa (`npm test` 56 arquivos / 748 testes, `typecheck`, `build`). Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa D2.”
 

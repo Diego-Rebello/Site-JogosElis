@@ -210,3 +210,15 @@ export function abrirBocaDoDino(dino, quanto) {
   if (!dino?.userData?.mandibula) return;
   dino.userData.mandibula.rotation.x = -0.55 * Math.max(0, Math.min(1, quanto));
 }
+
+/** Terreno da estação do parque (terra, areia ou feno): mancha plana e redonda no gramado. */
+export function criarChaoDaEstacao({ cor, largura, profundidade }) {
+  const chao = malha(
+    new THREE.CylinderGeometry(0.5, 0.5, 0.03, 40),
+    material(cor, { roughness: 0.95 }),
+    { sombra: false },
+  );
+  chao.scale.set(largura, 1, profundidade);
+  chao.position.y = 0.015;
+  return chao;
+}

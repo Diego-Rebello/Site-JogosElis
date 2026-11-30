@@ -171,6 +171,11 @@
           "texto": "Entregar pão na casa 5"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "x-22z0",
           "para": "x0z0",
@@ -488,6 +493,11 @@
           "texto": "Entregar bolo na casa 2"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -774,6 +784,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar frutas na casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -1253,6 +1268,11 @@
           "texto": "Baixar a ponte"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "chegouNoCruzamento",
           "no": "x-22z-22"
         },
@@ -1677,6 +1697,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2123,6 +2148,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -2921,6 +2951,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -3764,6 +3799,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -4543,6 +4583,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -4843,6 +4888,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pão na casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -5152,6 +5202,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pão na casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -5483,6 +5538,11 @@
           "texto": "Entregar pizza na casa 1"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -5790,6 +5850,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pão na casa 5"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -6153,6 +6218,11 @@
           "texto": "Entregar bolo na casa 3"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -6480,6 +6550,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pizza na casa 2"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -6930,6 +7005,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pizza na casa 4"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -7479,6 +7559,11 @@
           "tipo": "missaoCumprida",
           "indice": 2,
           "texto": "Entregar pizza na casa 3"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -8164,6 +8249,11 @@
           "texto": "Entregar pizza na casa 3"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "x22z0",
           "para": "x0z0",
@@ -8603,6 +8693,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9069,6 +9164,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -9548,6 +9648,11 @@
           "texto": "Baixar a ponte"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "chegouNoCruzamento",
           "no": "x-22z-22"
         },
@@ -10023,6 +10128,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -10502,6 +10612,11 @@
           "texto": "Baixar a ponte"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "chegouNoCruzamento",
           "no": "x-22z-22"
         },
@@ -10966,6 +11081,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -11560,6 +11680,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -12225,6 +12350,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -12975,6 +13105,11 @@
           "tipo": "missaoCumprida",
           "indice": 4,
           "texto": "Baixar a ponte"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "chegouNoCruzamento",
@@ -13834,6 +13969,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -14614,6 +14754,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -15361,6 +15506,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -16175,6 +16325,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -16924,6 +17079,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -17795,6 +17955,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -18829,6 +18994,11 @@
           "texto": "Portão do parque"
         },
         {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
+        },
+        {
           "tipo": "partiu",
           "de": "ponteSul",
           "para": "parque",
@@ -19853,6 +20023,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",
@@ -20939,6 +21114,11 @@
           "tipo": "missaoCumprida",
           "indice": 10,
           "texto": "Portão do parque"
+        },
+        {
+          "tipo": "lugarSorteado",
+          "missaoTipo": "parque",
+          "lugarId": "pulos"
         },
         {
           "tipo": "partiu",

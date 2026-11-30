@@ -329,6 +329,60 @@ const BASE_COMUM = {
   ],
 };
 
+/** Parque do Dino: estações das brincadeiras e árvores movidas (números exatos de lugares.js). */
+export const PARQUE_DO_DINO = Object.freeze({
+  casaDoDino: Object.freeze({ x: 14.4, z: 21.8 }),
+  estacoes: Object.freeze({
+    pulos: Object.freeze({
+      dino: Object.freeze({ x: 14.4, z: 21.8, rotacaoY: 0.5 }),
+    }),
+    musica: Object.freeze({
+      dino: Object.freeze({ x: 7.1, z: 22.4, rotacaoY: 0, emCimaDoBloco: 3 }),
+    }),
+    lanche: Object.freeze({
+      arvore: Object.freeze({ x: -7, z: 26.6 }),
+      frutas: Object.freeze([
+        Object.freeze({ id: 'fruta-1', x: -7.88, y: 3.27, z: 25.73 }),
+        Object.freeze({ id: 'fruta-2', x: -6.12, y: 3.27, z: 25.73 }),
+        Object.freeze({ id: 'fruta-3', x: -7.0, y: 3.75, z: 25.79 }),
+        Object.freeze({ id: 'fruta-4', x: -7.56, y: 2.63, z: 25.35 }),
+        Object.freeze({ id: 'fruta-5', x: -6.44, y: 2.63, z: 25.35 }),
+        Object.freeze({ id: 'fruta-6', x: -8.51, y: 2.56, z: 25.96 }),
+      ]),
+      dino: Object.freeze({ x: -4.5, z: 24.0, rotacaoY: -0.5 }),
+      cesta: Object.freeze({ x: -9.7, z: 24.2 }),
+      chao: Object.freeze({ x: -7, z: 25.4, largura: 7.6, profundidade: 5.6, cor: 0xd8bd84 }),
+    }),
+    esconde: Object.freeze({
+      esconderijos: Object.freeze([
+        Object.freeze({ id: 'esconderijo-arbusto', tipo: 'arbusto', x: -12.8, z: 28 }),
+        Object.freeze({ id: 'esconderijo-escorregador', tipo: 'escorregador', x: -16.8, z: 28.6 }),
+        Object.freeze({ id: 'esconderijo-casinha', tipo: 'casinha', x: -20.8, z: 28 }),
+        Object.freeze({ id: 'esconderijo-arvore', tipo: 'arvore', x: -24.6, z: 28.6 }),
+      ]),
+      dino: Object.freeze({ x: -18.6, z: 24.8, rotacaoY: 0.5 }),
+      chao: Object.freeze({ x: -18.7, z: 27.4, largura: 16, profundidade: 6.4, cor: 0xf2e2a8 }),
+    }),
+    ninho: Object.freeze({
+      ninhos: Object.freeze([
+        Object.freeze({ id: 'ninho-vermelho', cor: 'vermelho', x: 6, z: 31.4 }),
+        Object.freeze({ id: 'ninho-azul', cor: 'azul', x: 9.6, z: 32 }),
+        Object.freeze({ id: 'ninho-amarelo', cor: 'amarelo', x: 13.2, z: 31.4 }),
+      ]),
+      monteDeOvos: Object.freeze({ x: 16.8, z: 29.2 }),
+      dino: Object.freeze({ x: 15.4, z: 29.6, rotacaoY: 0.5 }),
+      chao: Object.freeze({ x: 11.2, z: 31, largura: 13.5, profundidade: 5.4, cor: 0xe8d28a }),
+    }),
+  }),
+  moverArvoresDoParque: Object.freeze([
+    Object.freeze({ de: Object.freeze({ x: -16, z: 27 }), para: Object.freeze({ x: -27.5, z: 32.5 }) }),
+    Object.freeze({ de: Object.freeze({ x: -14, z: 20.5 }), para: Object.freeze({ x: -28.5, z: 22.5 }) }),
+    Object.freeze({ de: Object.freeze({ x: 6, z: 31 }), para: Object.freeze({ x: 4, z: 35.5 }) }),
+    Object.freeze({ de: Object.freeze({ x: 15, z: 30 }), para: Object.freeze({ x: 19.5, z: 33.5 }) }),
+    Object.freeze({ de: Object.freeze({ x: -3, z: 33 }), para: Object.freeze({ x: -6, z: 35.5 }) }),
+  ]),
+});
+
 /** Lotes onde a obra pode aparecer (números de `docs/planos/p18-referencia/lugares.js`). */
 export const LOTES_DE_OBRA = Object.freeze([
   { id: 'obra-1', x: -39.9, z: -17.9, rotacaoY: Math.PI, largura: 7, profundidade: 5 },
@@ -1040,6 +1094,12 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     });
   });
 
+  const parqueDoDino = definicao.parqueDoDino || PARQUE_DO_DINO;
+  const arvoresDoParque = (definicao.parque?.arvores || []).map(a => {
+    const mover = parqueDoDino.moverArvoresDoParque?.find(m => pertoDe(a, m.de));
+    return mover ? { ...a, x: mover.para.x, z: mover.para.z } : a;
+  });
+
   return Object.freeze({
     nome: definicao.nome || 'cidade',
     ruasX: Object.freeze([...definicao.ruasX].sort((a, b) => a - b)),
@@ -1064,12 +1124,13 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     parque: Object.freeze({
       ...definicao.parque,
       focoCamera: Object.freeze({ ...definicao.parque.focoCamera }),
-      arvores: Object.freeze(definicao.parque.arvores.map(a => Object.freeze({ ...a }))),
+      arvores: Object.freeze(arvoresDoParque.map(a => Object.freeze({ ...a }))),
       flores: Object.freeze(definicao.parque.flores.map(f => Object.freeze({ ...f }))),
     }),
+    parqueDoDino,
     quadras: Object.freeze(quadras),
     construcoes: Object.freeze(construcoes),
-    arvores: Object.freeze([...arvoresCidade, ...definicao.parque.arvores]),
+    arvores: Object.freeze([...arvoresCidade, ...arvoresDoParque]),
     postes: Object.freeze(postes),
     nos: Object.freeze(nos),
     arestas: Object.freeze(arestas.map(a => Object.freeze({ ...a }))),

@@ -33,7 +33,7 @@ import {
   criarPocaDeLama,
   criarPontoDeOnibus,
 } from './pecas-cidade.js';
-import { criarDinoNovo } from './pecas-parque.js';
+import { criarChaoDaEstacao, criarDinoNovo } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
 function juntarSetor(nome, grupoBruto) {
@@ -370,6 +370,17 @@ function montarSetorParque(mapa, raizDinamicos) {
     const flor = malha(new THREE.SphereGeometry(0.12, 8, 6), material(f.cor), { sombra: false });
     flor.position.set(f.x, 0.32, f.z);
     bruto.add(flor);
+  }
+
+  const estacoes = mapa.parqueDoDino?.estacoes;
+  if (estacoes) {
+    for (const nome of ['lanche', 'esconde', 'ninho']) {
+      const c = estacoes[nome]?.chao;
+      if (!c) continue;
+      const chao = criarChaoDaEstacao(c);
+      chao.position.set(c.x, 0.2, c.z);
+      bruto.add(chao);
+    }
   }
 
   const garagem = criarGaragem(mapa.garagem);

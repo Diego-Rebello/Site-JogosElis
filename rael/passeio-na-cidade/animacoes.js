@@ -273,3 +273,64 @@ export function calcularPoseDino({
     boca: Math.max(0, Math.min(1, Number(bocaAberta) || 0)),
   };
 }
+
+/**
+ * Pontos seguros no parque para o dino caminhar entre estações sem atravessar blocos,
+ * árvore de frutas, esconderijos ou garagem (Etapa D2).
+ */
+const PASSAGEM_PARQUE_LESTE_NORTE = Object.freeze({ x: 14.4, z: 25.0 });
+const PASSAGEM_PARQUE_GARAGEM_FRENTE = Object.freeze({ x: 2.2, z: 25.4 });
+const PASSAGEM_PARQUE_OESTE_FRENTE = Object.freeze({ x: -10.5, z: 23.6 });
+
+function posicaoDinoDaEstacao(estacao, mapa) {
+  const est = mapa?.parqueDoDino?.estacoes?.[estacao];
+  if (est?.dino) return { x: est.dino.x, z: est.dino.z };
+  return { x: mapa?.dinoInicial?.x ?? 14.4, z: mapa?.dinoInicial?.z ?? 21.8 };
+}
+
+/**
+ * Devolve a lista ordenada de pontos `{ x, z }` para o dino andar entre duas estações
+ * (1,5 m/s com pulinhos), contornando obstáculos do parque.
+ */
+export function rotaDoDinoNoParque(estacaoDe, estacaoPara, mapa) {
+  const origem = posicaoDinoDaEstacao(estacaoDe, mapa);
+  const destino = posicaoDinoDaEstacao(estacaoPara, mapa);
+  if (estacaoDe === estacaoPara) return [origem];
+
+  const lado = e => (e === 'lanche' || e === 'esconde' ? 'oeste' : 'leste');
+  const pontos = [origem];
+  const adicionar = p => {
+    const ult = pontos.at(-1);
+    if (!ult || Math.hypot(p.x - ult.x, p.z - ult.z) > 0.2) {
+      pontos.push({ x: p.x, z: p.z });
+    }
+  };
+
+  if (estacaoDe === 'pulos' || estacaoDe === 'musica') {
+    if (estacaoPara === 'ninho') {
+      adicionar(PASSAGEM_PARQUE_LESTE_NORTE);
+    } else if (lado(estacaoPara) === 'oeste') {
+      adicionar({ x: 7.1, z: 26.8 });
+      adicionar(PASSAGEM_PARQUE_GARAGEM_FRENTE);
+      if (estacaoPara === 'esconde') adicionar(PASSAGEM_PARQUE_OESTE_FRENTE);
+    }
+  } else if (estacaoDe === 'ninho') {
+    if (lado(estacaoPara) === 'oeste') {
+      adicionar(PASSAGEM_PARQUE_LESTE_NORTE);
+      adicionar(PASSAGEM_PARQUE_GARAGEM_FRENTE);
+      if (estacaoPara === 'esconde') adicionar(PASSAGEM_PARQUE_OESTE_FRENTE);
+    } else if (estacaoPara === 'pulos' || estacaoPara === 'musica') {
+      adicionar(PASSAGEM_PARQUE_LESTE_NORTE);
+    }
+  } else if (lado(estacaoDe) === 'oeste') {
+    if (lado(estacaoPara) === 'leste') {
+      if (estacaoDe === 'esconde') adicionar(PASSAGEM_PARQUE_OESTE_FRENTE);
+      adicionar(PASSAGEM_PARQUE_GARAGEM_FRENTE);
+      if (estacaoPara === 'ninho') adicionar(PASSAGEM_PARQUE_LESTE_NORTE);
+      else adicionar({ x: 7.1, z: 26.8 });
+    }
+  }
+
+  adicionar(destino);
+  return pontos;
+}
