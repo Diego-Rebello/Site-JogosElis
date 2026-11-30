@@ -784,12 +784,17 @@ fica fora do repositório.
 
 **Aceite:**
 - [ ] Ambulância dirigível, com as rodas girando. B ou Espaço tocam o “ni-nó” e as 4 luzes
-  piscam alternadas por 3 s.
-- [ ] Ambulância ≥ 190 px e cruz do teto ≥ 68 px (0.4).
-- [ ] 6 cartões numa linha em 1366×768 e 1920×1080, sem rolar a página; 2 linhas de 3 em 400×760.
-- [ ] `?medir`: ≤ 150 chamadas com a ambulância na largada.
-- [ ] Atribuição escrita; os 2 SVGs com os bytes da tabela 2.1.
-- [ ] Portão de captura com o ok do Diego.
+  piscam alternadas por 3 s. (testes unitários de `criarVeiculo`, `piscarLuzes`, `abrirPortas` e `sireneAmbulancia` passam; falta o Diego testar manualmente com som)
+- [x] Ambulância ≥ 190 px e cruz do teto ≥ 68 px (0.4) — medida na captura `etapa-a1-largada.png` (1366×768): ambulância ~218 px, cruz do teto 89 px (largura horizontal).
+- [x] 6 cartões numa linha em 1366×768 e 1920×1080, sem rolar a página (`scrollV: false`, `scrollH: false`); 2 linhas de 3 em 400×760.
+- [x] `?medir`: ≤ 150 chamadas com a ambulância na largada (145 chamadas, 140 564 triângulos).
+- [x] Atribuição escrita em `public/figuras/LICENCA.txt`; os 2 SVGs com os bytes da tabela 2.1 (`ambulancia.svg`: 4342 bytes, `hospital.svg`: 4080 bytes) e `ambulancia.png` (41200 bytes).
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas salvas e conferidas em `/tmp/p19-capturas/etapa-a1-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: `criarAmbulancia`, `abrirPortas`, `piscarLuzes` (`i % 2`), catálogo/falas em `veiculos.js`, 6º cartão no convite + CSS `max-width: 920px`, `sireneAmbulancia`, figuras e licença, e testes.
+- Fora do previsto: ajustados `branco` e `vermelho` da ambulância para `roughness: 0.5` (mantendo as cores exatas de `COR_AMBULANCIA`) para fundirem no `juntarPorMaterial` e manter a largada em 145 chamadas (≤ 150); atualizado `tests/passeio-na-cidade-plantao.test.js` para incluir `ambulancia` em `FALAS_VEICULOS.largada`.
+- Falta: confirmação visual e teste manual com áudio pelo Diego.
 
 > **Prompt:** “Execute a Etapa A1 de `docs/planos/PLANO-P19-AMBULANCIA.md`. Copie a ambulância
 > de `docs/planos/p19-ambulancia-referencia/pecas.js` sem mudar proporção nem cor, juntando as

@@ -58,6 +58,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
       policia: 'Plantão da polícia! Vamos cuidar da cidade.',
       betoneira: 'Plantão da betoneira! Vamos construir.',
       tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
+      ambulancia: 'Plantão da ambulância! Vamos cuidar de quem precisa.',
     });
     expect(FALAS_LEMBRETE_ACAO).toEqual({
       agua: 'Aperta o botão da água!',

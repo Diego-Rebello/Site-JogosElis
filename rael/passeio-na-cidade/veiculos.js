@@ -63,6 +63,17 @@ export const VEICULOS = Object.freeze([
     traseira: 2.10,
     missoes: Object.freeze(['combustivel']),
   }),
+  Object.freeze({
+    id: 'ambulancia',
+    nome: 'Ambulância',
+    icone: '🚑',
+    miniatura: '/figuras/cidade/veiculos/ambulancia.png',
+    som: 'sireneAmbulancia',
+    sirene: true,
+    frente: 2.53,
+    traseira: 2.57,
+    missoes: Object.freeze(['socorro']),
+  }),
 ]);
 
 const POR_ID = new Map(VEICULOS.map(v => [v.id, v]));
@@ -74,12 +85,14 @@ export const FALAS_VEICULOS = Object.freeze({
     policia: 'Carro da polícia! Ui-ui-ui!',
     betoneira: 'Betoneira! Vamos construir!',
     tanque: 'Caminhão-tanque! Vamos abastecer!',
+    ambulancia: 'Ambulância! Ni-nó, ni-nó!',
   }),
   largada: Object.freeze({
     bombeiros: 'Plantão dos bombeiros! Vamos ajudar a cidade.',
     policia: 'Plantão da polícia! Vamos cuidar da cidade.',
     betoneira: 'Plantão da betoneira! Vamos construir.',
     tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
+    ambulancia: 'Plantão da ambulância! Vamos cuidar de quem precisa.',
   }),
   fimDoUltimoPedido: 'Plantão terminado! Vamos voltar para a garagem.',
   garagemPlantao: 'Que plantão! Você ajudou a cidade inteira!',

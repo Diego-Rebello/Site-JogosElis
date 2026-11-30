@@ -36,6 +36,27 @@ export const COR_VEICULO = Object.freeze({
   guaxinimEscuro: 0x2a2d33,
 });
 
+export const COR_AMBULANCIA = Object.freeze({
+  branco: 0xf6f7fb,
+  vermelho: 0xe8333a,
+  cromado: 0xe9edf2,
+  escuro: 0x2b2f36,
+  interior: 0x46505f,
+  luzVermelha: 0xff2a2a,
+  luzBranca: 0xfff1c9,
+  metal: 0xc9d1db,
+  colchao: 0xf4f6fa,
+  cobertor: 0x6db8ff,
+  hospital: 0xf7f9fc,
+  hospitalRodape: 0xd5dce6,
+  moldura: 0xc3cfdd,
+  heliponto: 0x5b6370,
+  galo: 0xff9db0,
+  gelo: 0x9fdcff,
+  curativo: 0xf2c48d,
+  bochechaFebre: 0xff5a5a,
+});
+
 let texturaTamborCache = null;
 function obterTexturaTambor() {
   if (texturaTamborCache) return texturaTamborCache;
@@ -150,11 +171,11 @@ function barraDeLuzes(grupoBruto, corpo, { y, z, cores, largura = 0.9, incluirBa
   return luzes;
 }
 
-/** Pisca da sirene: `t` em segundos. Alterna as duas luzes ~3 vezes por segundo. */
+/** Pisca da sirene: `t` em segundos. Alterna luzes pares e ímpares ~3 vezes por segundo. */
 export function piscarLuzes(veiculo, t, ligada = true, { estatico = false } = {}) {
   const luzes = veiculo?.userData?.luzes || [];
   luzes.forEach((luz, i) => {
-    const acesa = Boolean(ligada) && (estatico || Math.floor(t * 6) % 2 === i);
+    const acesa = Boolean(ligada) && (estatico || Math.floor(t * 6) % 2 === i % 2);
     luz.material.emissiveIntensity = acesa ? (estatico ? 1.0 : 1.4) : 0.15;
     if (luz.userData.brilho) luz.userData.brilho.visible = acesa;
   });
@@ -410,12 +431,193 @@ export function criarCaminhaoTanque() {
   return g;
 }
 
-/** Cria o modelo 3D de um dos 5 veículos (mantendo `criarCarrinho` para o azul). */
+function luzDaSirene(grupo, cor, { x, y, z, largura = 0.4, altura = 0.18, profundidade = 0.26 }) {
+  // Material próprio de cada luz (o cache de `material()` faria todas piscarem juntas).
+  const matLuz = new THREE.MeshStandardMaterial({
+    color: cor,
+    emissive: cor,
+    emissiveIntensity: 0.15,
+    roughness: 0.2,
+  });
+  matLuz.userData.proprio = true;
+  const luz = caixaRedonda(largura, altura, profundidade, 0.07, matLuz);
+  luz.position.set(x, y, z);
+  luz.castShadow = false;
+  grupo.add(luz);
+
+  const matBrilho = new THREE.SpriteMaterial({
+    map: texturaDeHalo(),
+    color: cor,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  matBrilho.userData.proprio = true;
+  const brilho = new THREE.Sprite(matBrilho);
+  brilho.scale.set(1.1, 1.1, 1);
+  brilho.position.set(x, y + 0.1, z);
+  brilho.visible = false;
+  grupo.add(brilho);
+  luz.userData.brilho = brilho;
+  return luz;
+}
+
+export function criarAmbulancia() {
+  const g = new THREE.Group();
+  const corpo = new THREE.Group();
+  const corpoBruto = new THREE.Group();
+  g.add(corpo);
+
+  // Mesma propriedade fosca (roughness >= 0.5, metalness 0) para fundir branco/vermelho/escuro no juntarPorMaterial.
+  const branco = material(COR_AMBULANCIA.branco, { roughness: 0.5 });
+  const vermelho = material(COR_AMBULANCIA.vermelho, { roughness: 0.5 });
+  const vidro = material(COR.vidro, { roughness: 0.08, metalness: 0.3 });
+
+  // Cabine: z de −1,83 a −0,78.
+  const zCabine = -1.3;
+  const compCabine = 1.05;
+  const altCabine = 1.15;
+  const cabineAmb = caixaRedonda(1.56, altCabine, compCabine, 0.22, branco);
+  cabineAmb.position.set(0, 0.42 + altCabine / 2, zCabine);
+  const parabrisa = caixaRedonda(1.36, 0.48, 0.2, 0.08, vidro);
+  parabrisa.position.set(0, 0.42 + altCabine - 0.36, zCabine - compCabine / 2 + 0.06);
+  parabrisa.castShadow = false;
+  corpoBruto.add(cabineAmb, parabrisa);
+  for (const lado of [-1, 1]) {
+    const janela = caixa(0.04, 0.4, 0.58, COR.vidro, { roughness: 0.08, metalness: 0.3 });
+    janela.position.set(lado * 0.79, 0.42 + altCabine - 0.37, zCabine - 0.05);
+    janela.castShadow = false;
+    const faixaCabine = caixa(0.03, 0.2, compCabine - 0.1, vermelho);
+    faixaCabine.position.set(lado * 0.795, 0.8, zCabine);
+    faixaCabine.castShadow = false;
+    const farol = malha(
+      new THREE.SphereGeometry(0.14, 16, 12),
+      material(0xfffbe6, { emissive: 0xfff3b0, emissiveIntensity: 0.9 }),
+      { sombra: false },
+    );
+    farol.scale.z = 0.5;
+    farol.position.set(lado * 0.5, 0.62, zCabine - compCabine / 2 - 0.02);
+    corpoBruto.add(janela, faixaCabine, farol);
+  }
+  const parachoque = caixaRedonda(1.62, 0.22, 0.2, 0.08, COR_AMBULANCIA.cromado, { roughness: 0.4, metalness: 0.4 });
+  parachoque.position.set(0, 0.36, zCabine - compCabine / 2 - 0.06);
+  corpoBruto.add(parachoque);
+  const faixaCapo = caixa(1.2, 0.03, 0.22, vermelho);
+  faixaCapo.position.set(0, 0.42 + altCabine + 0.005, zCabine - 0.2);
+  faixaCapo.castShadow = false;
+  corpoBruto.add(faixaCapo);
+
+  // Baú: z de −0,78 a 1,72, mais alto (topo em y = 2,2) e mais largo que a cabine.
+  const zBau = 0.47;
+  const compBau = 2.5;
+  const altBau = 1.78;
+  const largBau = 1.74;
+  const bau = caixaRedonda(largBau, altBau, compBau, 0.14, branco);
+  bau.position.set(0, 0.42 + altBau / 2, zBau);
+  corpoBruto.add(bau);
+  const topoBau = 0.42 + altBau;
+  for (const lado of [-1, 1]) {
+    const faixa = caixa(0.03, 0.28, compBau - 0.12, vermelho);
+    faixa.position.set(lado * (largBau / 2 + 0.01), 1.0, zBau);
+    faixa.castShadow = false;
+    const cruzV = caixa(0.03, 0.66, 0.22, vermelho);
+    const cruzH = caixa(0.03, 0.22, 0.66, vermelho);
+    for (const parte of [cruzV, cruzH]) {
+      parte.position.set(lado * (largBau / 2 + 0.012), 1.62, zBau + 0.35);
+      parte.castShadow = false;
+      corpoBruto.add(parte);
+    }
+    const janelinha = caixa(0.03, 0.34, 0.5, COR.vidro, { roughness: 0.08, metalness: 0.3 });
+    janelinha.position.set(lado * (largBau / 2 + 0.012), 1.62, zBau - 0.75);
+    janelinha.castShadow = false;
+    corpoBruto.add(faixa, janelinha);
+  }
+  const cruzTetoV = caixa(0.36, 0.03, 1.3, vermelho);
+  const cruzTetoH = caixa(1.3, 0.03, 0.36, vermelho);
+  for (const parte of [cruzTetoV, cruzTetoH]) {
+    parte.position.set(0, topoBau + 0.012, zBau + 0.1);
+    parte.castShadow = false;
+    corpoBruto.add(parte);
+  }
+
+  // Interior escuro (aparece quando as portas abrem).
+  const interior = caixa(largBau - 0.24, altBau - 0.3, 0.02, COR_AMBULANCIA.interior);
+  interior.position.set(0, 0.42 + altBau / 2, zBau + compBau / 2 + 0.012);
+  interior.castShadow = false;
+  corpoBruto.add(interior);
+
+  const degrau = caixaRedonda(1.4, 0.08, 0.28, 0.03, COR_AMBULANCIA.cromado, { roughness: 0.4, metalness: 0.4 });
+  degrau.position.set(0, 0.36, zBau + compBau / 2 + 0.16);
+  corpoBruto.add(degrau);
+
+  const base = caixaRedonda(1.1, 0.1, 0.3, 0.04, COR_AMBULANCIA.escuro);
+  base.position.set(0, 0.42 + altCabine + 0.06, zCabine + 0.05);
+  corpoBruto.add(base);
+
+  corpo.add(juntarPorMaterial(corpoBruto));
+
+  // Portas de trás: pivô na borda de fora; abrir = girar para fora (ver abrirPortas).
+  const portas = [-1, 1].map(lado => {
+    const pivo = new THREE.Group();
+    pivo.position.set(lado * (largBau / 2 - 0.02), 0, zBau + compBau / 2 + 0.035);
+    const portaBruta = new THREE.Group();
+    const larguraPorta = largBau / 2 - 0.03;
+    const folha = caixaRedonda(larguraPorta, altBau - 0.12, 0.06, 0.03, branco);
+    folha.position.set(-lado * larguraPorta / 2, 0.42 + altBau / 2, 0);
+    const faixa = caixa(larguraPorta, 0.28, 0.07, vermelho);
+    faixa.position.set(-lado * larguraPorta / 2, 1.0, 0.002);
+    faixa.castShadow = false;
+    const janela = caixa(larguraPorta - 0.3, 0.42, 0.07, COR.vidro, { roughness: 0.08, metalness: 0.3 });
+    janela.position.set(-lado * larguraPorta / 2, 1.78, 0.002);
+    janela.castShadow = false;
+    const macaneta = caixa(0.05, 0.16, 0.06, COR_AMBULANCIA.escuro);
+    macaneta.position.set(-lado * (larguraPorta - 0.1), 1.3, 0.04);
+    portaBruta.add(folha, faixa, janela, macaneta);
+    pivo.add(juntarPorMaterial(portaBruta));
+    pivo.userData.lado = lado;
+    corpo.add(pivo);
+    return pivo;
+  });
+
+  // Luzes: barra vermelha e branca na cabine, duas vermelhas nos cantos de trás do baú.
+  const yBarra = 0.42 + altCabine + 0.18;
+  const luzes = [
+    luzDaSirene(corpo, COR_AMBULANCIA.luzVermelha, { x: 0.27, y: yBarra, z: zCabine + 0.05, largura: 0.5 }),
+    luzDaSirene(corpo, COR_AMBULANCIA.luzBranca, { x: -0.27, y: yBarra, z: zCabine + 0.05, largura: 0.5 }),
+    luzDaSirene(corpo, COR_AMBULANCIA.luzVermelha, { x: -0.68, y: topoBau + 0.1, z: zBau + compBau / 2 - 0.16, largura: 0.26, altura: 0.16, profundidade: 0.22 }),
+    luzDaSirene(corpo, COR_AMBULANCIA.luzVermelha, { x: 0.68, y: topoBau + 0.1, z: zBau + compBau / 2 - 0.16, largura: 0.26, altura: 0.16, profundidade: 0.22 }),
+  ];
+
+  const listaRodas = rodas(g, [[-0.7, -1.2], [0.7, -1.2], [-0.72, 1.0], [0.72, 1.0]], 0.33);
+  sombraDeContato(g, 2.1, 4.1);
+  g.userData = {
+    corpo,
+    rodas: listaRodas,
+    luzes,
+    portas,
+    // Ponto no chão, atrás das portas, onde a maca desce (coordenadas do modelo).
+    saidaMaca: new THREE.Vector3(0, 0, zBau + compBau / 2 + 0.95),
+    raioRoda: 0.33,
+    tipo: 'ambulancia',
+  };
+  return g;
+}
+
+/** Abre as portas de trás: `quanto` de 0 (fechadas) a 1 (abertas, ~110°). */
+export function abrirPortas(ambulancia, quanto) {
+  for (const porta of ambulancia?.userData?.portas || []) {
+    porta.rotation.y = porta.userData.lado * quanto * 1.92;
+  }
+}
+
+/** Cria o modelo 3D de um dos 6 veículos (mantendo `criarCarrinho` para o azul). */
 export function criarVeiculo(tipo = 'carro') {
   if (tipo === 'bombeiros') return criarCaminhaoDeBombeiros();
   if (tipo === 'policia') return criarCarroDePolicia();
   if (tipo === 'betoneira') return criarBetoneira();
   if (tipo === 'tanque') return criarCaminhaoTanque();
+  if (tipo === 'ambulancia') return criarAmbulancia();
   const carro = criarCarrinho(COR.carro);
   const materiaisBrilho = [];
   const clonesMat = new Map();

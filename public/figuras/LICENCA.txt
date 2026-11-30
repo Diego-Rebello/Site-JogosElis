@@ -32,6 +32,8 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
   26FD.svg   →  cidade/bomba-de-combustivel.svg
   1F6A7.svg  →  cidade/cone.svg
   1F3B5.svg  →  cidade/nota-musical.svg
+  1F691.svg  →  cidade/ambulancia.svg
+  1F3E5.svg  →  cidade/hospital.svg
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
 entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.

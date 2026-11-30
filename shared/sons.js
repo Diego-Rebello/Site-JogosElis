@@ -179,6 +179,14 @@ const RECEITAS = {
     }
   },
 
+  // Sirene da ambulância: “ni-nó” em dois tons, mais lenta e mais grave que a da polícia (1,4 s).
+  sireneAmbulancia: ctx => {
+    for (let i = 0; i < 4; i += 1) {
+      const freq = i % 2 === 0 ? 988 : 784;
+      nota(ctx, { frequencia: freq, duracao: 0.32, tipo: 'triangle', volume: 0.1, inicio: i * 0.35 });
+    }
+  },
+
   // Buzina grossa de caminhão: 2 notas graves (0,5 s).
   buzinaGrossa: ctx => {
     nota(ctx, { frequencia: 164.81, duracao: 0.16, tipo: 'sawtooth', volume: 0.07, inicio: 0 });

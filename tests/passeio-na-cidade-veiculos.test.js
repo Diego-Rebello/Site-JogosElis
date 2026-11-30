@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAPA, NO_LARGADA } from '../rael/passeio-na-cidade/mapa.js';
 import { avancarPasseio, criarEstadoInicial, linhaDoSemaforo, rotaAteAlvo } from '../rael/passeio-na-cidade/jogo.js';
+import { abrirPortas, criarVeiculo, piscarLuzes } from '../rael/passeio-na-cidade/cena/veiculos.js';
 import {
   FALAS_VEICULOS,
   VEICULOS,
@@ -19,8 +21,8 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(semComentarios).not.toMatch(/\bthree\b|localStorage|document\.|window\./);
   });
 
-  it('confere frenteDoVeiculo, traseiraDoVeiculo e propriedades da seção 2.4', () => {
-    expect(VEICULOS.map(v => v.id)).toEqual(['carro', 'bombeiros', 'policia', 'betoneira', 'tanque']);
+  it('confere frenteDoVeiculo, traseiraDoVeiculo e propriedades da seção 2.4 e P19 A1', () => {
+    expect(VEICULOS.map(v => v.id)).toEqual(['carro', 'bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia']);
 
     expect(frenteDoVeiculo('carro')).toBe(1.56);
     expect(traseiraDoVeiculo('carro')).toBe(1.56);
@@ -32,10 +34,14 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(traseiraDoVeiculo('betoneira')).toBe(3.09);
     expect(frenteDoVeiculo('tanque')).toBe(2.48);
     expect(traseiraDoVeiculo('tanque')).toBe(2.10);
+    expect(frenteDoVeiculo('ambulancia')).toBe(2.53);
+    expect(traseiraDoVeiculo('ambulancia')).toBe(2.57);
 
     expect(ehVeiculoDeTrabalho('carro')).toBe(false);
     expect(ehVeiculoDeTrabalho('bombeiros')).toBe(true);
+    expect(ehVeiculoDeTrabalho('ambulancia')).toBe(true);
     expect(FALAS_VEICULOS.cartao.bombeiros).toBe('Caminhão de bombeiros! Uóóó, uóóó!');
+    expect(FALAS_VEICULOS.cartao.ambulancia).toBe('Ambulância! Ni-nó, ni-nó!');
   });
 
   it('guarda e lê o veículo salvo, usando carro azul como padrão sem localStorage', () => {
@@ -52,6 +58,8 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(lerVeiculoSalvo(storage)).toBe('carro');
     salvarVeiculo('betoneira', storage);
     expect(lerVeiculoSalvo(storage)).toBe('betoneira');
+    salvarVeiculo('ambulancia', storage);
+    expect(lerVeiculoSalvo(storage)).toBe('ambulancia');
     salvarVeiculo('invalido', storage);
     expect(lerVeiculoSalvo(storage)).toBe('carro');
   });
@@ -95,5 +103,57 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
     expect(p1.estado.sirene).toBe(3);
     const p2 = avancarPasseio(p1.estado, 0.1, {}, MAPA);
     expect(p2.estado.sirene).toBeLessThan(p1.estado.sirene);
+  });
+
+  it('criarVeiculo("ambulancia") tem 4 rodas, 4 luzes, 2 portas, saidaMaca e caixa envolvente compatível (P19 A1, seção 2.5)', () => {
+    const prevDoc = globalThis.document;
+    globalThis.document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+          fillRect: () => {},
+          fillStyle: '',
+        }),
+      }),
+    };
+    let amb;
+    try {
+      amb = criarVeiculo('ambulancia');
+    } finally {
+      globalThis.document = prevDoc;
+    }
+
+    expect(amb.userData.tipo).toBe('ambulancia');
+    expect(amb.userData.rodas).toHaveLength(4);
+    expect(amb.userData.luzes).toHaveLength(4);
+    expect(amb.userData.portas).toHaveLength(2);
+    expect(amb.userData.saidaMaca).toBeInstanceOf(THREE.Vector3);
+
+    const caixa = new THREE.Box3().setFromObject(amb.userData.corpo);
+    expect(Math.abs(caixa.min.z) * 1.2 + 0.15).toBeCloseTo(frenteDoVeiculo('ambulancia'), 1);
+    expect(caixa.max.z * 1.2 + 0.15).toBeCloseTo(traseiraDoVeiculo('ambulancia'), 1);
+    expect(Math.abs(Math.abs(caixa.min.z) * 1.2 + 0.15 - 2.53)).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(caixa.max.z * 1.2 + 0.15 - 2.57)).toBeLessThanOrEqual(0.03);
+
+    abrirPortas(amb, 1);
+    expect(amb.userData.portas[0].rotation.y).toBeCloseTo(-1.92, 6);
+    expect(amb.userData.portas[1].rotation.y).toBeCloseTo(1.92, 6);
+  });
+
+  it('piscarLuzes alterna 4 luzes em pares/ímpares e preserva 2 luzes (P19 A1)', () => {
+    const fazerLuz = () => ({ material: { emissiveIntensity: 0 }, userData: { brilho: { visible: false } } });
+    const v4 = { userData: { luzes: [fazerLuz(), fazerLuz(), fazerLuz(), fazerLuz()] } };
+    piscarLuzes(v4, 0, true);
+    expect(v4.userData.luzes.map(l => l.userData.brilho.visible)).toEqual([true, false, true, false]);
+    piscarLuzes(v4, 1 / 6, true);
+    expect(v4.userData.luzes.map(l => l.userData.brilho.visible)).toEqual([false, true, false, true]);
+
+    const v2 = { userData: { luzes: [fazerLuz(), fazerLuz()] } };
+    piscarLuzes(v2, 0, true);
+    expect(v2.userData.luzes.map(l => l.userData.brilho.visible)).toEqual([true, false]);
+    piscarLuzes(v2, 1 / 6, true);
+    expect(v2.userData.luzes.map(l => l.userData.brilho.visible)).toEqual([false, true]);
   });
 });
