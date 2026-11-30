@@ -9,6 +9,7 @@ import { CORES_BALAO } from './missoes/balao.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/garagem.js';
+import './missoes/incendio.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
 import './missoes/parque.js';
 import './missoes/ponte.js';

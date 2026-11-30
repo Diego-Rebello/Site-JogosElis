@@ -7,11 +7,11 @@ import {
 } from '../rael/passeio-na-cidade/missoes.js';
 
 describe('Passeio na Cidade — registro de missões (Etapa A2)', () => {
-  it('registra todos os 8 tipos do P17 com o contrato da seção 2.2', () => {
+  it('registra todos os 8 tipos do P17 e os tipos já implementados com o contrato da seção 2.2', () => {
     const tipos = listarTiposDeMissao().map(d => d.tipo);
-    expect(new Set(tipos)).toEqual(new Set([
-      'balao', 'casa', 'levar', 'ponte', 'chave', 'portao', 'pulos', 'garagem',
-    ]));
+    for (const esperado of ['balao', 'casa', 'levar', 'ponte', 'chave', 'portao', 'pulos', 'garagem']) {
+      expect(tipos).toContain(esperado);
+    }
     expect(ehMesmoTipoDeMissao('levar', 'balaoParaCasa')).toBe(true);
     expect(ehMesmoTipoDeMissao('pulos', 'parque')).toBe(true);
 

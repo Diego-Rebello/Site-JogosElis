@@ -406,7 +406,72 @@ body a {
   pointer-events: none;
 }
 
-/* --- Controles de direção e buzina ---------------------------------------- */
+/* --- Controles de direção, ação (120 px) e buzina ------------------------- */
+
+.botao--acao {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left, 0px));
+  bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 96px);
+  z-index: 6;
+  width: 120px;
+  height: 120px;
+  min-width: 120px;
+  min-height: 120px;
+  padding: 8px;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 50%;
+  border: 4px solid #fde047;
+  background-color: #0284c7;
+  box-shadow: 0 6px 0 #075985, 0 10px 22px rgba(15, 23, 42, 0.28);
+  font-size: 1rem;
+  line-height: 1.05;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.botao--acao:hover {
+  background-color: #0369a1;
+}
+
+.botao--acao:active {
+  box-shadow: 0 2px 0 #075985;
+}
+
+.botao-acao__icone {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.botao-acao__rotulo {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .botao--acao {
+    animation: acao-pulsar 1.15s ease-in-out infinite;
+  }
+
+  .botao--acao-lembrete {
+    animation: acao-pulsar-forte 0.7s ease-in-out infinite;
+  }
+}
+
+.botao--acao-lembrete {
+  box-shadow: 0 6px 0 #075985, 0 0 0 8px rgba(250, 204, 21, 0.75);
+}
+
+@keyframes acao-pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes acao-pulsar-forte {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.13); }
+}
 
 .botao--buzina {
   position: absolute;
@@ -688,6 +753,11 @@ body a {
     min-width: 72px;
     min-height: 72px;
     font-size: 1.65rem;
+  }
+
+  .botao--acao {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 252px);
   }
 }
 

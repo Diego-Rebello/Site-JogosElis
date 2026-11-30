@@ -15,7 +15,8 @@ import {
 } from './missoes.js';
 import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
 import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
-import { frenteDoVeiculo } from './veiculos.js';
+import { geradorComSemente } from './sorteio.js';
+import { ehVeiculoDeTrabalho, frenteDoVeiculo, traseiraDoVeiculo } from './veiculos.js';
 
 export { DURACAO_FESTA_DINO, DURACAO_PULO_DINO };
 
@@ -73,7 +74,11 @@ function distanciaNoTrecho(ponto, de, para, mapa) {
   const noDe = obterNo(de, mapa);
   const noPara = obterNo(para, mapa);
   if (!noDe || !noPara) return 0;
-  return Math.hypot(ponto.x - noDe.x, ponto.z - noDe.z);
+  const dx = noPara.x - noDe.x;
+  const dz = noPara.z - noDe.z;
+  const comp = Math.hypot(dx, dz);
+  if (comp < 1e-6) return 0;
+  return ((ponto.x - noDe.x) * dx + (ponto.z - noDe.z) * dz) / comp;
 }
 
 function arestaIgual(aresta, de, para) {
@@ -201,9 +206,16 @@ export function missaoAtualDe(estado) {
 
 /** Alvo do mapa para onde a missão atual manda ir agora (no “balão para a casa”, a parte certa). */
 export function alvoAtualDe(estado, mapa = MAPA) {
-  return alvoDaMissao(missaoAtualDe(estado), mapa, {
+  const missao = missaoAtualDe(estado);
+  const def = tipoDaMissao(missao?.tipo);
+  if (def && !mapa?.alvos?.length) return null;
+  if (def && missao?.lugar) {
+    return def.alvoAtual(missao, estado, mapa);
+  }
+  return alvoDaMissao(missao, mapa, {
     baloesNoCarro: estado?.baloesNoCarro || [],
     proximoBloco: estado?.brincadeira?.proximo || estado?.blocos?.proximo || 1,
+    estado,
   });
 }
 
@@ -274,6 +286,7 @@ export function criarEstadoInicial({
   portaoAberto = true,
   noInicial = NO_LARGADA,
   semente = 0,
+  historico = {},
 } = {}) {
   return {
     nivel,
@@ -303,14 +316,75 @@ export function criarEstadoInicial({
     portao: { aberto: portaoAberto, comChave: false, progresso: portaoAberto ? 1 : 0, abrindo: false },
     baloesNoCarro: [],
     baloesEntregues: [],
+    itens: [],
     // emCima: bloco onde o dino está (0 = no chão); pulo: { de, para, tempo, duracao, festa }.
     blocos: { ativo: false, proximo: 1, emCima: 0, pulo: null },
     brincadeira: null,
+    acao: null,
+    bandido: null,
+    bandidoNoBanco: false,
+    obra: null,
+    obrasFeitas: [],
     sirene: 0,
-    feitos: { baloes: 0, casas: [], ponte: false, portao: false, pulos: false },
+    historico: historico && typeof historico === 'object' ? { ...historico } : {},
+    feitos: {
+      baloes: 0,
+      casas: [],
+      ponte: false,
+      portao: false,
+      pulos: false,
+      incendios: 0,
+      bandidos: 0,
+      obras: 0,
+      buracos: 0,
+      abastecidos: 0,
+      veiculos: ehVeiculoDeTrabalho(veiculo) ? [veiculo] : [],
+    },
     inativo: 0,
     inatividadeAvisada: false,
     concluido: false,
+  };
+}
+
+function registrarNoHistorico(historico, tipo, id) {
+  if (!tipo || !id) return historico;
+  const anterior = Array.isArray(historico?.[tipo]) ? historico[tipo].filter(x => x !== id) : [];
+  return {
+    ...(historico || {}),
+    [tipo]: [...anterior, id].slice(-3),
+  };
+}
+
+/** Prepara a missão atual quando ela exige sorteio de lugar em tempo real. */
+export function prepararMissaoAtual(estado, mapa = MAPA, { lugarForcado = null, sortear = null } = {}) {
+  if (!estado || estado.concluido) return { estado, eventos: [] };
+  const indice = estado.indiceMissao || 0;
+  const missao = estado.missoes?.[indice];
+  const def = tipoDaMissao(missao?.tipo);
+  if (!def?.sorteiaLugar || missao?.preparada) return { estado, eventos: [] };
+
+  const gerador = sortear || geradorComSemente(((estado.semente || 1) + (indice + 1) * 7919) >>> 0);
+  const contextoBase = {
+    estado,
+    mapa,
+    sortear: gerador,
+    historico: estado.historico || {},
+    lugarForcado,
+    ocupados: [],
+  };
+  let preparada = def.prepararMissao(contextoBase);
+  if (!preparada && !lugarForcado) {
+    preparada = def.prepararMissao({ ...contextoBase, historico: {} });
+  }
+  if (!preparada) return { estado, eventos: [] };
+
+  const missoes = estado.missoes.map((m, i) => (i === indice ? { ...m, ...preparada, preparada: true } : m));
+  const lugarId = preparada.lugar?.id || null;
+  const historico = lugarId ? registrarNoHistorico(estado.historico, missao.tipo, lugarId) : estado.historico;
+  const eventos = lugarId ? [{ tipo: 'lugarSorteado', missaoTipo: missao.tipo, lugarId }] : [];
+  return {
+    estado: { ...estado, missoes, historico },
+    eventos,
   };
 }
 
@@ -321,11 +395,14 @@ export function criarPasseio({
   sortear = Math.random,
   missoes,
   baloesVisiveis,
+  historico = {},
+  lugarForcado = null,
+  mapa = MAPA,
 } = {}) {
   const plano = montarPasseio(nivel, sortear);
   // Depois de montar o passeio, para não mudar as missões sorteadas com a mesma semente.
   const semente = Math.floor(sortear() * 4294967296) >>> 0;
-  return criarEstadoInicial({
+  const inicial = criarEstadoInicial({
     semente,
     nivel: plano.nivel,
     veiculo,
@@ -333,7 +410,9 @@ export function criarPasseio({
     baloesVisiveis: baloesVisiveis ?? plano.baloesVisiveis,
     ponteBaixa: plano.ponteBaixa,
     portaoAberto: plano.portaoAberto,
+    historico,
   });
+  return prepararMissaoAtual(inicial, mapa, { lugarForcado }).estado;
 }
 
 /** Informa quais das 4 setas têm rua disponível no momento (parado ou no próximo nó). */
@@ -342,6 +421,8 @@ export function saidasDisponiveis(estado, mapa = MAPA) {
   const nenhuma = { cima: false, baixo: false, esquerda: false, direita: false };
   // Esperando o sinal abrir, nenhuma seta faz nada: a criança só espera a contagem.
   if (carro.paradoNoSinal) return nenhuma;
+  // Durante uma ação (água, cimento, combustível), as setas ficam desligadas.
+  if (estado.acao) return nenhuma;
   // Estacionado no parque, a vez é do dino: as setas voltam quando os pulos acabam.
   if (estado.brincadeira?.ativo || estado.blocos?.ativo) return nenhuma;
   if (carro.no) {
@@ -503,21 +584,45 @@ function fazerMeiaVolta(carro, seta, eventos) {
  * até o alvo certo: quem dirige para o lado certo passa pelas casas e balões do caminho sem
  * parar, e assim a parada errada (que conta tentativa) é sempre um erro de verdade.
  */
+function distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, estado, carro) {
+  const def = tipoDaMissao(missao?.tipo);
+  if (typeof def?.distanciaDeParada === 'function') {
+    return def.distanciaDeParada(missao, alvo, estado, {
+      distEixo,
+      comprimento,
+      direcao: carro.direcao,
+    });
+  }
+  const veiculo = estado.veiculo || 'carro';
+  const alinhamento = def?.alinhamentoParada || (veiculo !== 'carro' && alvo.tipo === 'casa' ? 'frente' : null);
+  if (alinhamento === 'frente') {
+    const folga = def?.folgaFrente || 0;
+    return Math.max(0.1, Math.min(comprimento - 0.1, distEixo - frenteDoVeiculo(veiculo) - folga));
+  }
+  if (alinhamento === 'traseira') {
+    return Math.max(0.1, Math.min(comprimento - 0.1, distEixo + traseiraDoVeiculo(veiculo)));
+  }
+  return distEixo;
+}
+
 function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa) {
   if (!carro.trecho || !missao) return null;
   const { de, para, comprimento, distancia } = carro.trecho;
   const estadoAlvo = { ...estado, baloesNoCarro };
   const aFrente = [];
 
-  for (const alvo of mapa.alvos) {
+  const candidatos = [...mapa.alvos];
+  const alvoMissao = alvoAtualDe(estadoAlvo, mapa);
+  if (alvoMissao?.aresta && alvoMissao?.parada && !candidatos.some(a => a.id === alvoMissao.id)) {
+    candidatos.push(alvoMissao);
+  }
+
+  for (const alvo of candidatos) {
     if (!arestaIgual(alvo.aresta, de, para)) continue;
     if (!alvoCompativelComMissao(alvo, missao, estadoAlvo)) continue;
 
     const distEixo = distanciaNoTrecho(alvo.parada, de, para, mapa);
-    const veiculo = estado.veiculo || 'carro';
-    const distAlvo = (veiculo !== 'carro' && alvo.tipo === 'casa')
-      ? Math.max(0.1, Math.min(comprimento - 0.1, distEixo - frenteDoVeiculo(veiculo)))
-      : distEixo;
+    const distAlvo = distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, estadoAlvo, carro);
     if (distAlvo < distancia - 1e-4 || distAlvo >= comprimento - 1e-4) continue;
     if (alvo.id === carro.alvoIgnorado && Math.abs(distAlvo - distancia) < 0.25) continue;
     aFrente.push({ alvo, distAlvo, certo: alvoEhCerto(alvo, missao, estadoAlvo) });
@@ -549,6 +654,14 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   };
   const baloesNoCarro = [...(estado.baloesNoCarro || [])];
   const baloesEntregues = [...(estado.baloesEntregues || [])];
+  const itens = [...(estado.itens || [])];
+  let missoes = estado.missoes;
+  let acao = estado.acao ? { ...estado.acao } : null;
+  let bandido = estado.bandido ? { ...estado.bandido } : null;
+  let bandidoNoBanco = Boolean(estado.bandidoNoBanco);
+  let obra = estado.obra ? { ...estado.obra } : null;
+  let obrasFeitas = [...(estado.obrasFeitas || [])];
+  let historico = estado.historico || {};
   const feitos = {
     ...(estado.feitos || { baloes: 0, casas: [], ponte: false, portao: false, pulos: false }),
     casas: [...(estado.feitos?.casas || [])],
@@ -599,7 +712,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     eventos.push({ tipo: 'sireneLigada' });
   }
 
-  const missaoAgora = () => (concluido ? null : (estado.missoes?.[indiceMissao] || null));
+  const missaoAgora = () => (concluido ? null : (missoes?.[indiceMissao] || null));
   const alvoDoTipo = tipo => mapa.alvos.find(a => a.tipo === tipo) || { id: tipo, tipo };
   const zerarAjuda = () => {
     tentativas = 0;
@@ -607,11 +720,28 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     inativo = 0;
     inatividadeAvisada = false;
   };
+  const prepararProximaSePreciso = () => {
+    const prep = prepararMissaoAtual({
+      ...estado,
+      missoes,
+      indiceMissao,
+      carro,
+      ponte,
+      portao,
+      historico,
+      obrasFeitas,
+      concluido,
+    }, mapa);
+    if (prep.estado.missoes !== missoes) missoes = prep.estado.missoes;
+    if (prep.estado.historico !== historico) historico = prep.estado.historico;
+    if (prep.eventos?.length) eventos.push(...prep.eventos);
+  };
   const cumprirMissao = (missao, alvo) => {
     eventos.push({ tipo: 'alvoCerto', missao, alvo });
     eventos.push({ tipo: 'missaoCumprida', missao, indice: indiceMissao });
     indiceMissao += 1;
     zerarAjuda();
+    prepararProximaSePreciso();
   };
   const tentarAbrirPortao = motivo => {
     if (portao.aberto || portao.abrindo) return;
@@ -826,8 +956,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     }
   };
 
-  if (brincadeira?.ativo) {
-    // Estacionado no parque durante a brincadeira: as setas esperam o dino terminar.
+  if (brincadeira?.ativo || acao) {
+    // Estacionado no parque ou executando a ação de 3 passos: as setas esperam terminar.
   } else if (carro.no) {
     if (seta && DIRECOES_DA_TELA[seta]) {
       const { livres, bloqueios } = saidasLivres(carro.no, brinquedos, mapa);
@@ -899,7 +1029,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const missaoAntesDoPasso = missaoAgora();
 
   // --- Movimento -----------------------------------------------------------------------
-  if (dtSeguro > 0 && carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal) {
+  if (dtSeguro > 0 && carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal && !acao) {
     const setaAtual = SETA_POR_DIRECAO[carro.direcao];
     const { livres: saidasProx, bloqueios: bloqueiosProx } = saidasLivres(carro.trecho.para, brinquedos, mapa);
     // Ponte levantada ou portão trancado à frente: o nó de passagem vira ponto de parada.
@@ -1003,12 +1133,20 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
 
       const estadoAntesParar = {
         ...estado,
+        missoes,
         indiceMissao,
         carro,
         ponte,
         portao,
         baloesNoCarro,
         baloesEntregues,
+        itens,
+        acao,
+        bandido,
+        bandidoNoBanco,
+        obra,
+        obrasFeitas,
+        sirene,
         blocos: espelharBlocos(brincadeira, blocosBase),
         feitos,
         concluido,
@@ -1019,8 +1157,16 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         const res = def.aoParar(estadoAntesParar, missao, alvoParado, mapa);
         baloesNoCarro.splice(0, baloesNoCarro.length, ...(res.estado.baloesNoCarro || []));
         baloesEntregues.splice(0, baloesEntregues.length, ...(res.estado.baloesEntregues || []));
+        itens.splice(0, itens.length, ...(res.estado.itens || []));
         Object.assign(feitos, res.estado.feitos);
         Object.assign(portao, res.estado.portao);
+        acao = res.estado.acao ?? acao;
+        bandido = res.estado.bandido ?? bandido;
+        bandidoNoBanco = res.estado.bandidoNoBanco ?? bandidoNoBanco;
+        obra = res.estado.obra ?? obra;
+        if (res.estado.obrasFeitas) obrasFeitas = [...res.estado.obrasFeitas];
+        if (res.estado.missoes) missoes = res.estado.missoes;
+        if (typeof res.estado.sirene === 'number') sirene = res.estado.sirene;
         if (res.eventos?.length) eventos.push(...res.eventos);
         if (res.cumprida) cumprirMissao(missao, res.alvo ?? alvoParado);
         else if (res.zerarAjuda) zerarAjuda();
@@ -1153,14 +1299,66 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     eventos.push({ tipo: 'chegouNoParque', missao: missaoParqueAtual });
   }
 
+  // --- Lógica por quadro da missão ativa (ação de 3 passos, perseguição, etc.) ------
+  const missaoAvancar = missaoAgora();
+  const defAvancar = tipoDaMissao(missaoAvancar?.tipo);
+  if (defAvancar?.avancar) {
+    const resAvancar = defAvancar.avancar(
+      {
+        ...estado,
+        missoes,
+        indiceMissao,
+        carro,
+        ponte,
+        portao,
+        baloesNoCarro,
+        baloesEntregues,
+        itens,
+        acao,
+        bandido,
+        bandidoNoBanco,
+        obra,
+        obrasFeitas,
+        sirene,
+        tentativas,
+        ajudaVisivel,
+        feitos,
+        concluido,
+      },
+      missaoAvancar,
+      dtSeguro,
+      entrada,
+      mapa,
+    );
+    if (resAvancar) {
+      if (resAvancar.estado) {
+        acao = resAvancar.estado.acao !== undefined ? resAvancar.estado.acao : acao;
+        bandido = resAvancar.estado.bandido !== undefined ? resAvancar.estado.bandido : bandido;
+        bandidoNoBanco = resAvancar.estado.bandidoNoBanco !== undefined
+          ? resAvancar.estado.bandidoNoBanco
+          : bandidoNoBanco;
+        obra = resAvancar.estado.obra !== undefined ? resAvancar.estado.obra : obra;
+        if (resAvancar.estado.obrasFeitas) obrasFeitas = [...resAvancar.estado.obrasFeitas];
+        if (resAvancar.estado.itens) itens.splice(0, itens.length, ...resAvancar.estado.itens);
+        if (resAvancar.estado.missoes) missoes = resAvancar.estado.missoes;
+        if (resAvancar.estado.feitos) Object.assign(feitos, resAvancar.estado.feitos);
+        if (typeof resAvancar.estado.sirene === 'number') sirene = resAvancar.estado.sirene;
+        if (typeof resAvancar.estado.tentativas === 'number') tentativas = resAvancar.estado.tentativas;
+        if (typeof resAvancar.estado.ajudaVisivel === 'boolean') ajudaVisivel = resAvancar.estado.ajudaVisivel;
+      }
+      if (resAvancar.eventos?.length) eventos.push(...resAvancar.eventos);
+      if (resAvancar.cumprida) cumprirMissao(missaoAvancar, resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo));
+    }
+  }
+
   // --- Inatividade ---------------------------------------------------------------------
   const missaoAtual = missaoAgora();
   const emMovimento = Boolean(carro.trecho && !carro.paradoNoAlvo && !carro.paradoNoSinal);
-  // Esperando o sinal, a ponte descer ou o portão abrir, a criança não precisa fazer nada.
+  // Esperando o sinal, a ponte descer, o portão abrir ou a ação de 3 passos (ela tem lembrete próprio).
   const esperandoBrinquedo = Boolean(
-    carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo || brincadeira?.pulo,
+    carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo || brincadeira?.pulo || acao,
   );
-  const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou)
+  const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
     || (Boolean(seta) && !entradaBloqueadaAoParar);
 
   if (emMovimento || houveAcao || esperandoBrinquedo) {
@@ -1181,6 +1379,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   return {
     estado: {
       ...estado,
+      missoes,
       indiceMissao,
       tentativas,
       ajudaVisivel,
@@ -1190,8 +1389,15 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       portao,
       baloesNoCarro,
       baloesEntregues,
+      itens,
       blocos: espelharBlocos(brincadeira, blocosBase),
       brincadeira,
+      acao,
+      bandido,
+      bandidoNoBanco,
+      obra,
+      obrasFeitas,
+      historico,
       sirene,
       feitos,
       inativo,
@@ -1207,8 +1413,15 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
  * efeito de cada uma (balões no carro, chave, ponte baixa…), e põe o carro perto do alvo.
  * Devolve o estado sem mudança se o passeio não tem aquela missão.
  */
-export function pularParaMissao(estado, tipo, mapa = MAPA) {
-  const indice = (estado.missoes || []).findIndex(m => ehMesmoTipoDeMissao(m.tipo, tipo));
+export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null } = {}) {
+  let indice = (estado.missoes || []).findIndex(m => ehMesmoTipoDeMissao(m.tipo, tipo));
+  const defPedido = tipoDaMissao(tipo);
+  if (indice < 0 && defPedido && defPedido.familia === 'trabalho') {
+    const extras = [defPedido.prepararMissao({ estado, mapa, lugarForcado }) || { tipo }, { tipo: 'garagem' }];
+    const estadoComMissao = { ...estado, missoes: extras, indiceMissao: 0 };
+    const prep = prepararMissaoAtual(estadoComMissao, mapa, { lugarForcado });
+    return pularParaMissao(prep.estado, tipo, mapa, { lugarForcado });
+  }
   if (indice < 0) return estado;
   let proximoEstado = {
     ...estado,
@@ -1228,9 +1441,11 @@ export function pularParaMissao(estado, tipo, mapa = MAPA) {
   if (defAlvo?.aoPularPara) {
     proximoEstado = defAlvo.aoPularPara(proximoEstado, missaoAlvo);
   }
-  const pertoDoAlvo = defAlvo?.noPertoDoAlvo || 'x0z0';
+  const pertoDoAlvo = defAlvo?.noPertoDoAlvo
+    || missaoAlvo?.lugar?.aresta?.[0]
+    || 'x0z0';
   const no = mapa.nos[pertoDoAlvo] ? pertoDoAlvo : proximoEstado.carro.no;
-  return {
+  const pulado = {
     ...proximoEstado,
     indiceMissao: indice,
     carro: {
@@ -1244,4 +1459,5 @@ export function pularParaMissao(estado, tipo, mapa = MAPA) {
       paradoNoSinal: false,
     },
   };
+  return prepararMissaoAtual(pulado, mapa, { lugarForcado }).estado;
 }

@@ -163,6 +163,33 @@ const RECEITAS = {
     nota(ctx, { frequencia: 164.81, duracao: 0.16, tipo: 'sawtooth', volume: 0.07, inicio: 0 });
     nota(ctx, { frequencia: 146.83, duracao: 0.24, tipo: 'sawtooth', volume: 0.07, inicio: 0.22 });
   },
+
+  // Jato d'água dos bombeiros: sopro filtrado suave (0,65 s).
+  jato: ctx => {
+    const duracao = 0.65;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(1100, ctx.currentTime);
+    filtro.Q.setValueAtTime(1.4, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.11, t0 + 0.05);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

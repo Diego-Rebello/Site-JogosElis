@@ -963,10 +963,12 @@ travar; nunca a mesma casa duas vezes seguidas.
 `capturas/incendio.png`.
 
 **Aceite:**
-- [ ] Incêndio do pedido ao agradecimento, só ouvindo a voz.
-- [ ] Chamas ≥ 128 px, fumaça ≥ 200 px acima do telhado.
-- [ ] As setas não fazem nada durante a ação; a buzina (B) continua.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Incêndio do pedido ao agradecimento, só ouvindo a voz. (`tests/passeio-na-cidade-incendio.test.js`, `missoes/incendio.js`, `tela.js`)
+- [x] Chamas ≥ 128 px, fumaça ≥ 200 px acima do telhado. (Medido em 1366×768: chamas 136 px, fumaça 398 px acima do telhado; `calls: 123`)
+- [x] As setas não fazem nada durante a ação; a buzina (B) continua. (`tests/passeio-na-cidade-incendio.test.js`, `tests/passeio-na-cidade-acao.test.js`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão B2 (2026-11-29, Antigravity).** Criados `acao.js` (puro: 3 passos, 0,8 s/passo, 1 guardado, segurar 0,9 s, lembrete único aos 8 s), `missoes/incendio.js`, `cena/pecas-cidade.js` (`COR_NOVA`, `criarBichinho`), `cena/pecas-missoes.js` (`criarFogo`, `definirFogo`, `criarJatoDeAgua`, `posicionarJato`), som `jato` em `shared/sons.js` e botão `#botao-acao` (120 px) em `index.html`/`passeio-na-cidade.css`/`tela.js`. Generalizado `jogo.js` para `sorteiaLugar`, `alinhamentoParada`, `acao` e `avancar` por missão mantendo o teste de ouro intacto (`npm test` 46 arquivos / 699 testes, `typecheck`, `build`). Captura `/tmp/p18-capturas/etapa-b2-incendio.png` com 123 chamadas, chamas 136 px e fumaça 398 px acima do telhado. Falta aprovação visual do Diego.
 
 > **Prompt:** “Execute a Etapa B2. A ação de 3 passos é comum aos quatro veículos: escreva-a
 > genérica em `acao.js`. Falas exatas do Apêndice A.”

@@ -22,7 +22,11 @@ import {
 } from './camera.js';
 import { trocarVeiculo } from './cidade.js';
 import { acenderSemaforo, criarTrilhaDeSetas } from './pecas.js';
-import { piscarLuzes } from './veiculos.js';
+import { criarBichinho } from './pecas-cidade.js';
+import {
+  criarFogo, criarJatoDeAgua, definirFogo, posicionarJato,
+} from './pecas-missoes.js';
+import { descartarObjeto3D, piscarLuzes } from './veiculos.js';
 
 const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -86,6 +90,7 @@ export function criarSincronizador({
   cena,
   vista = 'jogo',
   reduzirMovimento = false,
+  economica = false,
 }) {
   const trilha = criarTrilhaDeSetas(64);
   cidade.raiz.add(trilha);
@@ -182,6 +187,152 @@ export function criarSincronizador({
   const animacoesCasa = new Map();
   const animacoesErro = new Map();
   let garagemTempo = -1;
+
+  // --- Peças dinâmicas das missões da Fase B -----------------------------------------
+  const grupoMissoes = new THREE.Group();
+  cidade.raiz.add(grupoMissoes);
+  const posAlvoTmp = new THREE.Vector3();
+  const vecDeTmp = new THREE.Vector3();
+  const vecParaTmp = new THREE.Vector3();
+  let incendioVisual = null; // { chave, fogo, jato, morador, vaporTempo, casa, rotEscadaAtual, subEscadaAtual }
+  let jatoTempo = 0;
+
+  function limparIncendioVisual() {
+    if (!incendioVisual) return;
+    for (const obj of [incendioVisual.fogo, incendioVisual.jato, incendioVisual.morador]) {
+      if (obj) {
+        grupoMissoes.remove(obj);
+        descartarObjeto3D(obj);
+      }
+    }
+    incendioVisual = null;
+  }
+
+  function atualizarIncendio(estado, dt, t, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao];
+    const ehIncendio = !estado.concluido && missao?.tipo === 'incendio' && missao.lugar;
+    const escada = cidade.dinamicos.carro?.userData?.escada;
+
+    if (ehIncendio) {
+      const lugar = missao.lugar;
+      const chave = `${estado.indiceMissao}:${lugar.id}`;
+      if (!incendioVisual || incendioVisual.chave !== chave) {
+        limparIncendioVisual();
+        const fogo = criarFogo();
+        const prof = lugar.profundidade || 4.2;
+        fogo.position.set(lugar.x, 4.35, lugar.z + (Math.cos(lugar.rotacaoY || 0) < 0 ? prof / 2 : -prof / 2));
+        grupoMissoes.add(fogo);
+        const jato = criarJatoDeAgua({ economica });
+        jato.visible = false;
+        grupoMissoes.add(jato);
+        incendioVisual = {
+          chave,
+          fogo,
+          jato,
+          morador: null,
+          vaporTempo: -1,
+          casa: lugar,
+          rotEscada: 0,
+          subEscada: -0.04,
+        };
+      }
+
+      const acao = estado.acao?.acao === 'agua' ? estado.acao : null;
+      const passo = acao ? acao.passo : 0;
+      const animando = acao && (acao.animando > 0 || (imediato && passo > 0));
+      const passoFogo = (imediato && passo > 0) ? (passo - 1) : passo;
+      const progressoFogo = acao ? Math.max(0, 1 - passoFogo / 3) : 1;
+      definirFogo(incendioVisual.fogo, progressoFogo);
+
+      // Balanço suave das bolas de fumaça até ~7 m acima do telhado.
+      incendioVisual.fogo.userData.fumaca.forEach((bola, i) => {
+        const base = bola.userData.base;
+        if (!reduzirMovimento && (!imediato || dt > 0)) {
+          bola.position.x = base.x + Math.sin(t * 1.4 + i * 0.9) * 0.28;
+          bola.position.z = base.z + Math.cos(t * 1.1 + i * 0.7) * 0.2;
+        }
+      });
+
+      // Escada gira para a casa e sobe 0,42 rad em 0,6 s.
+      if (escada) {
+        const carro = cidade.dinamicos.carro;
+        const dx = lugar.x - carro.position.x;
+        const dz = lugar.z - carro.position.z;
+        const angMundo = Math.atan2(-dx, -dz);
+        const alvoRotY = diferencaAngular(carro.rotation.y, angMundo);
+        const alvoSub = 0.42;
+        if (acao) {
+          if (imediato || dt <= 0) {
+            incendioVisual.rotEscada = alvoRotY;
+            incendioVisual.subEscada = alvoSub;
+          } else {
+            const k = Math.min(1, dt / 0.6);
+            incendioVisual.rotEscada += diferencaAngular(incendioVisual.rotEscada, alvoRotY) * Math.min(1, k * 2.5);
+            incendioVisual.subEscada = THREE.MathUtils.lerp(incendioVisual.subEscada, alvoSub, Math.min(1, k * 2.5));
+          }
+          escada.rotation.y = incendioVisual.rotEscada;
+          escada.rotation.x = incendioVisual.subEscada;
+        } else {
+          escada.rotation.y = 0;
+          escada.rotation.x = -0.04;
+        }
+      }
+
+      if (incendioVisual.jato) {
+        if (animando && cidade.dinamicos.carro?.userData?.bico) {
+          cidade.dinamicos.carro.updateMatrixWorld(true);
+          cidade.dinamicos.carro.userData.bico.getWorldPosition(vecDeTmp);
+          const ladoTelhado = Math.cos(lugar.rotacaoY || 0) < 0 ? 1 : -1;
+          vecParaTmp.set(lugar.x, 4.5, lugar.z + ladoTelhado * 1.4);
+          jatoTempo += dt;
+          incendioVisual.jato.visible = true;
+          posicionarJato(incendioVisual.jato, vecDeTmp, vecParaTmp, imediato ? 0.15 : jatoTempo, 1.2);
+        } else {
+          incendioVisual.jato.visible = false;
+        }
+      }
+      return;
+    }
+
+    if (incendioVisual) {
+      if (incendioVisual.vaporTempo < 0) {
+        // Apagou! Vapor branco por 2 s + morador na porta agradecendo.
+        incendioVisual.vaporTempo = 0;
+        definirFogo(incendioVisual.fogo, 0);
+        if (incendioVisual.jato) incendioVisual.jato.visible = false;
+        const ultimaMissao = estado.missoes?.[estado.indiceMissao - 1];
+        const moradorTipo = ultimaMissao?.morador || 'cachorro';
+        const morador = criarBichinho(moradorTipo);
+        const ladoTelhado = Math.cos(incendioVisual.casa.rotacaoY || 0) < 0 ? 1 : -1;
+        morador.position.set(
+          incendioVisual.casa.x,
+          0.2,
+          incendioVisual.casa.z - ladoTelhado * 0.55,
+        );
+        morador.rotation.y = 0;
+        grupoMissoes.add(morador);
+        incendioVisual.morador = morador;
+      }
+      incendioVisual.vaporTempo += dt;
+      if (escada) {
+        escada.rotation.y = THREE.MathUtils.lerp(escada.rotation.y, 0, Math.min(1, dt * 6));
+        escada.rotation.x = THREE.MathUtils.lerp(escada.rotation.x, -0.04, Math.min(1, dt * 6));
+      }
+      if (incendioVisual.morador?.userData?.cabeca && !reduzirMovimento) {
+        incendioVisual.morador.userData.cabeca.rotation.z = Math.sin(t * 7) * 0.2;
+      }
+      if (incendioVisual.vaporTempo >= 2) {
+        if (escada) {
+          escada.rotation.y = 0;
+          escada.rotation.x = -0.04;
+        }
+        limparIncendioVisual();
+      }
+    } else if (escada && Math.abs(escada.rotation.y) + Math.abs(escada.rotation.x + 0.04) > 0.01) {
+      escada.rotation.y = 0;
+      escada.rotation.x = -0.04;
+    }
+  }
 
   function atualizarAlcanceENeblina(distancia) {
     const limites = limitesDoMapa(mapa);
@@ -529,8 +680,14 @@ export function criarSincronizador({
       marcador.position.set(alvo.x, 0.2, alvo.z);
       marcador.userData.seta.position.y = (alvo.tipo === 'chave' ? 3.1 : 2.9) + puloSeta;
     } else if (alvo.tipo === 'casa') {
+      const missaoAtual = estado.missoes?.[estado.indiceMissao];
+      const carroPos = cidade.dinamicos.carro?.position;
+      const dist = carroPos
+        ? Math.hypot(carroPos.x - alvo.parada.x, carroPos.z - alvo.parada.z)
+        : 0;
+      const altoFumaca = missaoAtual?.tipo === 'incendio' && dist > 40;
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
-      marcador.userData.seta.position.y = 3.2 + puloSeta;
+      marcador.userData.seta.position.y = (altoFumaca ? 11.8 : 3.2) + puloSeta;
     } else {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 3.6 + puloSeta;
@@ -1054,6 +1211,7 @@ export function criarSincronizador({
     atualizarChave(estado, dt, tBrinquedos, carro);
     atualizarBaloes(estado, dt, tempoFixo, imediato);
     atualizarCasas(dt);
+    atualizarIncendio(estado, dt, tBrinquedos, imediato);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
     atualizarTrilha(estado);
@@ -1085,6 +1243,8 @@ export function criarSincronizador({
     rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
     animacoesCasa.clear();
     animacoesErro.clear();
+    limparIncendioVisual();
+    jatoTempo = 0;
     trilha.visible = false;
     trilha.count = 0;
     if (portaGaragem) {
