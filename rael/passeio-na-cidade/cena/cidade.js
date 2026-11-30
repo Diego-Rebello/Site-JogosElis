@@ -28,6 +28,7 @@ import {
   malha,
 } from './pecas.js';
 import {
+  COR_NOVA,
   criarLavaRapido,
   criarLoja,
   criarPocaDeLama,
@@ -39,6 +40,7 @@ import {
   criarChaoDaEstacao,
   criarDinoNovo,
   criarEsconderijo,
+  criarNinho,
 } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
@@ -398,6 +400,13 @@ function montarSetorParque(mapa, raizDinamicos) {
       for (const esc of estacoes.esconde.esconderijos) {
         const peca = criarEsconderijo(esc.tipo);
         peca.position.set(esc.x, 0.2, esc.z);
+        bruto.add(peca);
+      }
+    }
+    if (estacoes.ninho) {
+      for (const n of estacoes.ninho.ninhos) {
+        const peca = criarNinho(COR_NOVA[n.cor] ?? COR_NOVA.azul);
+        peca.position.set(n.x, 0.2, n.z);
         bruto.add(peca);
       }
     }

@@ -1526,8 +1526,10 @@ peças da estação que já existirem).
    e nasce um filhote azul em cada ninho (escala 0,45), que pula uma vez.
 
 **Aceite:**
-- [ ] Ovo nunca afunda no ninho.
-- [ ] Portão de captura com o ok do Diego (comparar a `capturas/ninho.png`).
+- [x] Ovo nunca afunda no ninho. _(`ALTURA_OVO_NO_NINHO = 0.5` = `0.2 + alturaDentro (0.3)`, validado em `tests/passeio-na-cidade-ninho.test.js`)_
+- [ ] Portão de captura com o ok do Diego (comparar a `capturas/ninho.png`). _(falta o Diego; `/tmp/p18-capturas/etapa-d5-ninho.png` 111 calls / 90 491 tri)_
+
+> **Revisão D5 (2026-11-30, Antigravity).** `parque/ninho.js` (puro) implementado com 3 ovos embaralhados (`vermelho`, `azul`, `amarelo`), botões/teclas 1–3 ordenados da esquerda para a direita (amarelo, azul, vermelho) com `ovo.svg` e alto contraste, entrega no ninho em 0,9 s com `ALTURA_OVO_NO_NINHO = 0.5`, erro com balanço de cabeça e correção do Apêndice A.4, e eclosão em 2,0 s com casca abrindo e 3 filhotes azuis (`escala: 0.45`) pulando uma vez. `pecas-parque.js` + `cidade.js` mesclam os 3 ninhos estaticamente no `setorParque` (111 draw calls, 90 491 tri). `npm test` (59 arquivos / 759 testes, ouro regravado só no parque), `npm run typecheck` e `npm run build` verdes. Falta apenas o ok do Diego na captura `/tmp/p18-capturas/etapa-d5-ninho.png`.
 
 > **Prompt:** “Execute a Etapa D5.”
 

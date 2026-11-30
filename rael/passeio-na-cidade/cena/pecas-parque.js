@@ -408,3 +408,71 @@ export function criarSurpresa(arquivo) {
   sprite.renderOrder = 6;
   return sprite;
 }
+
+/** Ninho de brinquedo: tigela colorida com borda de palha. */
+export function criarNinho(cor) {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const tigela = malha(
+    new THREE.SphereGeometry(0.8, 28, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    material(cor, { roughness: 0.55, side: THREE.DoubleSide }),
+  );
+  tigela.scale.set(1, 0.55, 1);
+  tigela.position.y = 0.44;
+  const borda = malha(
+    new THREE.TorusGeometry(0.8, 0.13, 8, 28),
+    material(COR_NOVA.ninhoPalha, { roughness: 0.95, flatShading: true }),
+  );
+  borda.rotation.x = Math.PI / 2;
+  borda.position.y = 0.44;
+  const fundo = malha(new THREE.CircleGeometry(0.72, 24), material(0xb98a4a, { roughness: 0.95 }));
+  fundo.rotation.x = -Math.PI / 2;
+  fundo.position.y = 0.3;
+  bruto.add(tigela, borda, fundo);
+  for (let k = 0; k < 10; k += 1) {
+    const a = (k / 10) * Math.PI * 2;
+    const graveto = malha(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 5), material(0xa8763f));
+    graveto.position.set(Math.cos(a) * 0.85, 0.5, Math.sin(a) * 0.85);
+    graveto.rotation.set(Math.PI / 2, 0, a + 0.6);
+    bruto.add(graveto);
+  }
+  g.add(juntarPorMaterial(bruto));
+  // Altura do fundo de dentro (onde o ovo assenta), contada do chão do ninho.
+  g.userData = { alturaDentro: 0.3 };
+  return g;
+}
+
+/** Ovo pintadinho da cor pedida, com casca em duas metades (para chocar). ~0,7 m. */
+export function criarOvo(cor) {
+  const g = new THREE.Group();
+  const cascaDupla = material(cor, { roughness: 0.45, side: THREE.DoubleSide });
+  const pinta = material(0xffffff, { roughness: 0.5 });
+  const metade = (de, ate) => {
+    const parte = new THREE.Group();
+    const geo = new THREE.SphereGeometry(0.27, 22, 16, 0, Math.PI * 2, de, ate);
+    const m = malha(geo, cascaDupla);
+    parte.add(m);
+    return parte;
+  };
+  const baixo = metade(Math.PI * 0.45, Math.PI * 0.55);
+  const cima = metade(0, Math.PI * 0.45);
+  for (const p of [baixo, cima]) p.scale.set(1, 1.3, 1);
+  for (const [x, y, z, r] of [
+    [0.2, 0.12, -0.12, 0.05],
+    [-0.18, 0.02, -0.15, 0.04],
+    [0.02, 0.2, -0.23, 0.035],
+    [-0.1, 0.28, -0.14, 0.04],
+    [0.15, -0.12, -0.18, 0.04],
+  ]) {
+    const p = malha(new THREE.SphereGeometry(r, 8, 6), pinta, { sombra: false });
+    p.scale.set(1, 1, 0.4);
+    p.position.set(x, y, z);
+    (y > 0.1 ? cima : baixo).add(p);
+  }
+  const ovo = new THREE.Group();
+  ovo.add(baixo, cima);
+  ovo.position.y = 0.35;
+  g.add(ovo);
+  g.userData = { cima, baixo, ovo };
+  return g;
+}

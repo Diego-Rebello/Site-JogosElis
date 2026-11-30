@@ -274,6 +274,8 @@ describe('Passeio na Cidade — estações, câmera de estação e modo Parque d
           if (f) tocou = f.id;
         } else if (br.nome === 'esconde') {
           if (br.fase === 'procurando') tocou = br.esconderijoId;
+        } else if (br.nome === 'ninho') {
+          if (br.fase === 'escolhendo') tocou = `ninho-${br.ovoAtual}`;
         } else if (!br.pulo && br.proximo) {
           tocou = `bloco-${br.proximo}`;
         }

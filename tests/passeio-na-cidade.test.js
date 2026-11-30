@@ -1027,6 +1027,8 @@ function roboCompleta(estadoInicial, maxPassos = 6000, dt = 1 / 30) {
         if (fruta) tocar = fruta.id;
       } else if (br?.nome === 'esconde' && br.ativo) {
         if (br.fase === 'procurando') tocar = br.esconderijoId;
+      } else if (br?.nome === 'ninho' && br.ativo) {
+        if (br.fase === 'escolhendo') tocar = `ninho-${br.ovoAtual}`;
       } else if (!estado.blocos.pulo) {
         tocar = `bloco-${estado.blocos.proximo}`;
       }

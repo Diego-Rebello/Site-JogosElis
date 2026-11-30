@@ -86,7 +86,7 @@ describe('Passeio na Cidade — Esconde-esconde (Etapa D4)', () => {
       nivel: 'curto',
       modo: 'parque',
       sortear: geradorComSemente(11),
-      lugarForcado: 'esconde',
+      missoes: [{ tipo: 'pulos', brincadeira: 'esconde', preparada: true }],
     });
     expect(estado.brincadeira.nome).toBe('esconde');
 

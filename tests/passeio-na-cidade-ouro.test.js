@@ -193,6 +193,16 @@ function executarRodada(nivel, semente, { erra = false } = {}) {
             tocou = br.esconderijoId;
           }
         }
+      } else if (br?.nome === 'ninho' && br.ativo) {
+        if (br.fase === 'escolhendo') {
+          if (erra && errouEsteBloco !== br.indice + 1) {
+            errouEsteBloco = br.indice + 1;
+            const errado = br.ninhos.find(n => n.cor !== br.ovoAtual);
+            tocou = errado ? errado.id : `ninho-${br.ovoAtual}`;
+          } else {
+            tocou = `ninho-${br.ovoAtual}`;
+          }
+        }
       } else if (!br?.pulo) {
         const proximo = br?.proximo || 1;
         if (erra && errouEsteBloco !== proximo) {

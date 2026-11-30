@@ -40,6 +40,7 @@ import {
 import { obterBrincadeira } from './parque/registro.js';
 import { falaEscondeCerto, falaEscondeErrado } from './parque/esconde.js';
 import { falaFrutaCerta, falaFrutaErrada } from './parque/lanche.js';
+import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho.js';
 import { geradorComSemente } from './sorteio.js';
 import {
   FALAS_VEICULOS, ehVeiculoDeTrabalho, ehVeiculoValido, lerVeiculoSalvo, obterVeiculo, salvarVeiculo,
@@ -290,10 +291,10 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   });
   if (brincadeiraDev && obterBrincadeira(brincadeiraDev)) {
     estado = pularParaMissao(estado, 'pulos', mapaAtual, { lugarForcado: brincadeiraDev });
-    if (parado && brincadeiraDev === 'esconde') {
+    if (parado && (brincadeiraDev === 'esconde' || brincadeiraDev === 'ninho')) {
       estado = {
         ...estado,
-        brincadeira: obterBrincadeira('esconde').criar(estado.nivel, sortear, { ativo: true, parado: true }),
+        brincadeira: obterBrincadeira(brincadeiraDev).criar(estado.nivel, sortear, { ativo: true, parado: true }),
       };
     }
   } else if (missaoDev) {
@@ -1379,13 +1380,25 @@ const REACOES = Object.freeze({
         tocar('pop');
         ctx.falas.push(falaEscondeErrado(evento.surpresa));
       }
+    } else if (evento.nome === 'ninho') {
+      if (evento.certo) {
+        tocar('pop');
+        ctx.falas.push(falaNinhoCerto(evento.cor));
+        if (evento.proximoOvo) ctx.falas.push(falaNinhoPedido(evento.proximoOvo));
+      } else {
+        tocar('erro');
+        ctx.falas.push(falaNinhoErrado(evento.outraCor, evento.cor));
+      }
     }
   },
   lancheMastigando: () => {
     tocar('mola');
   },
+  ovosChocando: () => {
+    tocar('mola');
+  },
   brincadeiraConcluida: evento => {
-    if (evento.nome === 'lanche') tocar('acerto');
+    if (evento.nome === 'lanche' || evento.nome === 'ninho') tocar('acerto');
   },
   passeioConcluido: (evento, ctx) => {
     ctx.atualizouPainel = true;
