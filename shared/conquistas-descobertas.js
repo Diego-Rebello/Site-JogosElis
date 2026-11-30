@@ -132,8 +132,16 @@ const CONQUISTAS_DO_LABIRINTO = [
 ].map(conquista => ({ ...conquista, pagina: 'labirinto', atividade: LABIRINTO }));
 
 const passeio = contexto => contexto.marcas?.[PASSEIO] || {};
+const CASAS_DA_CIDADE = [1, 2, 3, 4, 5];
+const VEICULOS_DA_CIDADE = ['bombeiros', 'policia', 'betoneira', 'tanque'];
+const LOJAS_DA_CIDADE = ['bolo', 'pizzaria', 'padaria', 'frutas'];
+const listaUnica = (lista, permitidos) => (
+  Array.isArray(lista)
+    ? [...new Set(lista.filter(item => permitidos.includes(item)))]
+    : []
+);
 
-/** Conquistas do Passeio na Cidade (P17): somas e conjuntos, nada de tempo ou acerto. */
+/** Conquistas do Passeio na Cidade (P17 + P18): somas e conjuntos, nada de tempo ou acerto. */
 const CONQUISTAS_DA_CIDADE = [
   {
     id: 'cidade-baloes', figura: 'cidade/balao.svg', nome: 'Pegador de balões', meta: 10,
@@ -145,7 +153,7 @@ const CONQUISTAS_DA_CIDADE = [
     id: 'cidade-carteiro', figura: 'casa.svg', nome: 'Carteiro da cidade', meta: 5,
     comoGanhar: 'Visite as cinco casas numeradas da cidade.',
     parabens: 'Você já visitou as cinco casas da cidade!',
-    medir: contexto => (Array.isArray(passeio(contexto).casas) ? new Set(passeio(contexto).casas).size : 0),
+    medir: contexto => listaUnica(passeio(contexto).casas, CASAS_DA_CIDADE).length,
   },
   {
     id: 'cidade-ponte', figura: 'labirinto/ponte.svg', nome: 'Abre-ponte', meta: 1,
@@ -161,9 +169,93 @@ const CONQUISTAS_DA_CIDADE = [
   },
   {
     id: 'cidade-dino', figura: 'dinossauro.svg', nome: 'Amigo do dino', meta: 5,
-    comoGanhar: 'Ajude o dino a pular nos blocos em cinco passeios.',
-    parabens: 'O dino já pulou com você em cinco passeios!',
-    medir: contexto => numero(passeio(contexto).pulos),
+    comoGanhar: 'Brinque com o dino no parque cinco vezes.',
+    parabens: 'Você já brincou com o dino cinco vezes!',
+    medir: contexto => Math.max(numero(passeio(contexto).dinoBrincadeiras), numero(passeio(contexto).pulos)),
+  },
+  {
+    id: 'cidade-bombeiro', figura: 'cidade/caminhao-de-bombeiros.svg', nome: 'Bombeiro herói', meta: 3,
+    comoGanhar: 'Apague três incêndios com o caminhão de bombeiros.',
+    parabens: 'Você apagou três incêndios pela cidade!',
+    medir: contexto => numero(passeio(contexto).incendios),
+  },
+  {
+    id: 'cidade-policia', figura: 'cidade/carro-de-policia.svg', nome: 'Polícia da cidade', meta: 3,
+    comoGanhar: 'Pegue o guaxinim três vezes com o carro da polícia.',
+    parabens: 'Você recuperou o bolo três vezes!',
+    medir: contexto => numero(passeio(contexto).bandidos),
+  },
+  {
+    id: 'cidade-construtor', figura: 'cidade/obra.svg', nome: 'Construtor', meta: 3,
+    comoGanhar: 'Deixe três prédios prontos com a betoneira.',
+    parabens: 'Você construiu três prédios na cidade!',
+    medir: contexto => numero(passeio(contexto).obras),
+  },
+  {
+    id: 'cidade-abastecedor', figura: 'cidade/bomba-de-combustivel.svg', nome: 'Abastecedor', meta: 3,
+    comoGanhar: 'Abasteça três carros parados com o caminhão-tanque.',
+    parabens: 'Você abasteceu três carros na rua!',
+    medir: contexto => numero(passeio(contexto).abastecidos),
+  },
+  {
+    id: 'cidade-frota', figura: 'caminhao.svg', nome: 'Motorista de tudo', meta: 4,
+    comoGanhar: 'Faça um plantão com bombeiros, polícia, betoneira e caminhão-tanque.',
+    parabens: 'Você já dirigiu todos os veículos de trabalho!',
+    medir: contexto => listaUnica(passeio(contexto).veiculos, VEICULOS_DA_CIDADE).length,
+  },
+  {
+    id: 'cidade-fregues', figura: 'pizza.svg', nome: 'Freguês', meta: 4,
+    comoGanhar: 'Visite a loja de bolo, a pizzaria, a padaria e a loja de frutas.',
+    parabens: 'Você já visitou todas as quatro lojas da cidade!',
+    medir: contexto => listaUnica(passeio(contexto).lojas, LOJAS_DA_CIDADE).length,
+  },
+  {
+    id: 'cidade-entregador', figura: 'bolo.svg', nome: 'Entregador', meta: 5,
+    comoGanhar: 'Faça cinco entregas das lojas até as casas da cidade.',
+    parabens: 'Você já fez cinco entregas pela cidade!',
+    medir: contexto => numero(passeio(contexto).entregas),
+  },
+  {
+    id: 'cidade-motorista-bichos', figura: 'coelho.svg', nome: 'Motorista dos bichos', meta: 5,
+    comoGanhar: 'Leve cinco bichinhos do ponto de ônibus até a loja.',
+    parabens: 'Você já deu carona para cinco bichinhos!',
+    medir: contexto => numero(passeio(contexto).passageiros),
+  },
+  {
+    id: 'cidade-estrelas', figura: 'estrela.svg', nome: 'Caçador de estrelas', meta: 20,
+    comoGanhar: 'Pegue vinte estrelas pelas ruas da cidade.',
+    parabens: 'Você já juntou vinte estrelas na cidade!',
+    medir: contexto => numero(passeio(contexto).estrelas),
+  },
+  {
+    id: 'cidade-lava', figura: 'carro.svg', nome: 'Carro brilhando', meta: 3,
+    comoGanhar: 'Lave o carrinho e deixe ele brilhando três vezes.',
+    parabens: 'Seu carrinho já ficou brilhando três vezes!',
+    medir: contexto => numero(passeio(contexto).lavagens),
+  },
+  {
+    id: 'cidade-lanche', figura: 'maca.svg', nome: 'Barriga cheia', meta: 3,
+    comoGanhar: 'Dê o lanche completo para o dino três vezes.',
+    parabens: 'O dino já lanchou três vezes com você!',
+    medir: contexto => numero(passeio(contexto).lanches),
+  },
+  {
+    id: 'cidade-esconde', figura: 'dinossauro.svg', nome: 'Achei o dino', meta: 5,
+    comoGanhar: 'Ache o dino escondido no parque cinco vezes.',
+    parabens: 'Você achou o dino cinco vezes!',
+    medir: contexto => numero(passeio(contexto).esconde),
+  },
+  {
+    id: 'cidade-ninho', figura: 'ovo.svg', nome: 'Ninho cheio', meta: 3,
+    comoGanhar: 'Guarde todos os ovos no ninho certo três vezes.',
+    parabens: 'Os filhotes já nasceram três vezes com você!',
+    medir: contexto => numero(passeio(contexto).ninhos),
+  },
+  {
+    id: 'cidade-maestro', figura: 'cidade/nota-musical.svg', nome: 'Maestro', meta: 3,
+    comoGanhar: 'Complete a brincadeira de música do dino três vezes.',
+    parabens: 'Você já tocou três músicas inteiras com o dino!',
+    medir: contexto => numero(passeio(contexto).musicas),
   },
 ].map(conquista => ({ ...conquista, pagina: 'cidade', atividade: PASSEIO }));
 
@@ -252,20 +344,51 @@ function acumularLabirinto(anterior = {}, feitos = {}) {
   return marcas;
 }
 
-const CASAS_DA_CIDADE = [1, 2, 3, 4, 5];
-
 /**
- * Passeio na Cidade: balões somados, números de casa já visitados (conjunto) e em quantos
- * passeios a ponte baixou, o portão abriu com a chave e o dino pulou.
+ * Passeio na Cidade: soma contadores, une conjuntos (casas, veículos, lojas) sem repetir
+ * e é compatível com marcas antigas do P17.
  */
 function acumularPasseio(anterior = {}, feitos = {}) {
-  const casas = lista => (Array.isArray(lista) ? lista.filter(n => CASAS_DA_CIDADE.includes(n)) : []);
+  const casas = listaUnica([...(Array.isArray(anterior.casas) ? anterior.casas : []), ...(Array.isArray(feitos.casas) ? feitos.casas : [])], CASAS_DA_CIDADE)
+    .sort((a, b) => a - b);
+  const veiculos = listaUnica(
+    [...(Array.isArray(anterior.veiculos) ? anterior.veiculos : []), ...(Array.isArray(feitos.veiculos) ? feitos.veiculos : [])],
+    VEICULOS_DA_CIDADE,
+  );
+  const lojas = listaUnica(
+    [...(Array.isArray(anterior.lojas) ? anterior.lojas : []), ...(Array.isArray(feitos.lojas) ? feitos.lojas : [])],
+    LOJAS_DA_CIDADE,
+  );
+  const pulosAntes = numero(anterior.pulos);
+  const pulos = pulosAntes + (feitos.pulos ? 1 : 0);
+  const dinoAntes = Math.max(numero(anterior.dinoBrincadeiras), pulosAntes);
+  const incDino = feitos.dinoBrincadeiras !== undefined
+    ? numero(feitos.dinoBrincadeiras)
+    : (feitos.pulos ? 1 : 0);
+  const dinoBrincadeiras = Math.max(dinoAntes + incDino, pulos);
+
   return {
     baloes: numero(anterior.baloes) + numero(feitos.baloes),
-    casas: [...new Set([...casas(anterior.casas), ...casas(feitos.casas)])].sort((a, b) => a - b),
+    casas,
     ponte: numero(anterior.ponte) + (feitos.ponte ? 1 : 0),
     portao: numero(anterior.portao) + (feitos.portao ? 1 : 0),
-    pulos: numero(anterior.pulos) + (feitos.pulos ? 1 : 0),
+    pulos,
+    incendios: numero(anterior.incendios) + numero(feitos.incendios),
+    bandidos: numero(anterior.bandidos) + numero(feitos.bandidos),
+    obras: numero(anterior.obras) + numero(feitos.obras),
+    buracos: numero(anterior.buracos) + numero(feitos.buracos),
+    abastecidos: numero(anterior.abastecidos) + numero(feitos.abastecidos),
+    veiculos,
+    lojas,
+    entregas: numero(anterior.entregas) + numero(feitos.entregas),
+    passageiros: numero(anterior.passageiros) + numero(feitos.passageiros),
+    estrelas: numero(anterior.estrelas) + numero(feitos.estrelas),
+    lavagens: numero(anterior.lavagens) + numero(feitos.lavagens),
+    dinoBrincadeiras,
+    lanches: numero(anterior.lanches) + numero(feitos.lanches),
+    esconde: numero(anterior.esconde) + numero(feitos.esconde),
+    ninhos: numero(anterior.ninhos) + numero(feitos.ninhos),
+    musicas: numero(anterior.musicas) + numero(feitos.musicas),
   };
 }
 

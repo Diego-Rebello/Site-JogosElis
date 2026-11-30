@@ -772,6 +772,8 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   const feitos = {
     ...(estado.feitos || { baloes: 0, casas: [], ponte: false, portao: false, pulos: false }),
     casas: [...(estado.feitos?.casas || [])],
+    veiculos: [...(estado.feitos?.veiculos || [])],
+    lojas: [...(estado.feitos?.lojas || [])],
   };
   const semaforoAnterior = estado.semaforo || { cor: 'verde', tempo: 0 };
   const semaforo = {

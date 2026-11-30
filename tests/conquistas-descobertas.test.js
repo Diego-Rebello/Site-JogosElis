@@ -452,13 +452,14 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     });
     expect(PAGINAS.map(p => p.id)).toEqual(['labirinto', 'cidade', 'brincadeiras', 'geral']);
     const daCidade = CONQUISTAS.filter(c => c.pagina === 'cidade');
-    expect(daCidade.map(c => [c.id, c.nome, c.meta, c.figura])).toEqual([
+    expect(daCidade.slice(0, 5).map(c => [c.id, c.nome, c.meta, c.figura])).toEqual([
       ['cidade-baloes', 'Pegador de balões', 10, '/figuras/cidade/balao.svg'],
       ['cidade-carteiro', 'Carteiro da cidade', 5, '/figuras/casa.svg'],
       ['cidade-ponte', 'Abre-ponte', 1, '/figuras/labirinto/ponte.svg'],
       ['cidade-chave', 'Chave do parque', 1, '/figuras/chave.svg'],
       ['cidade-dino', 'Amigo do dino', 5, '/figuras/dinossauro.svg'],
     ]);
+    expect(daCidade).toHaveLength(19);
     daCidade.forEach(c => expect(c.atividade).toBe(PASSEIO));
     expect(ids(CONQUISTAS.filter(c => c.atividade === PASSEIO && c.pagina === 'brincadeiras')))
       .toEqual([`${PASSEIO}-estreia`, `${PASSEIO}-fa`]);
@@ -468,12 +469,12 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     const antes = { [PASSEIO]: { baloes: 2, casas: [1], ponte: 0, portao: 0, pulos: 1 } };
     let marcas = acumularFeitos(PASSEIO, antes, passeio({ baloes: 2, casas: [3, 1], ponte: true }));
     expect(antes[PASSEIO]).toEqual({ baloes: 2, casas: [1], ponte: 0, portao: 0, pulos: 1 });
-    expect(marcas[PASSEIO]).toEqual({ baloes: 4, casas: [1, 3], ponte: 1, portao: 0, pulos: 2 });
+    expect(marcas[PASSEIO]).toMatchObject({ baloes: 4, casas: [1, 3], ponte: 1, portao: 0, pulos: 2 });
     marcas = acumularFeitos(PASSEIO, marcas, passeio({ baloes: 0, casas: [9, 'x', 2], pulos: false, portao: true }));
-    expect(marcas[PASSEIO]).toEqual({ baloes: 4, casas: [1, 2, 3], ponte: 1, portao: 1, pulos: 2 });
+    expect(marcas[PASSEIO]).toMatchObject({ baloes: 4, casas: [1, 2, 3], ponte: 1, portao: 1, pulos: 2 });
     // Sem feitos (rodada antiga ou dado estragado) só conta o dia.
     expect(acumularFeitos(PASSEIO, { [PASSEIO]: 'lixo' }, undefined)[PASSEIO])
-      .toEqual({ baloes: 0, casas: [], ponte: 0, portao: 0, pulos: 0 });
+      .toMatchObject({ baloes: 0, casas: [], ponte: 0, portao: 0, pulos: 0 });
     // Outras atividades não mexem nas marcas do passeio.
     expect(acumularFeitos('corrida-3d', marcas, passeio())[PASSEIO]).toEqual(marcas[PASSEIO]);
   });
@@ -499,14 +500,14 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     expect(ids(decimo.conquistasNovas)).toEqual(['cidade-baloes', `${PASSEIO}-fa`]);
 
     const daAtividade = conquistasDaAtividade(PASSEIO, armazenamento);
-    expect(daAtividade).toHaveLength(7);
-    expect(daAtividade.every(c => c.ganha)).toBe(true);
+    expect(daAtividade).toHaveLength(21);
+    expect(daAtividade.filter(c => c.ganha)).toHaveLength(7);
 
     // Conquista nunca se perde, mesmo se as marcas sumirem.
     const estado = obterEstado(armazenamento);
     estado.marcas[PASSEIO] = {};
     armazenamento.setItem('jogos-elis:descobertas', JSON.stringify(estado));
-    expect(conquistasDaAtividade(PASSEIO, armazenamento).every(c => c.ganha)).toBe(true);
+    expect(conquistasDaAtividade(PASSEIO, armazenamento).filter(c => c.ganha)).toHaveLength(7);
     expect(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas).toEqual([]);
   });
 
@@ -517,5 +518,92 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     ATIVIDADES_DESCOBERTAS.filter(a => a.id !== PASSEIO).forEach(a => registrarRodada(a.id, {}, armazenamento));
     expect(obterEstado(armazenamento).conquistas).not.toHaveProperty('geral-todas');
     expect(ids(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas)).toContain('geral-todas');
+  });
+});
+
+describe('Conquistas — Passeio na Cidade (P18, Etapa E2, seção 1.7)', () => {
+  it('catálogo tem as 14 conquistas novas da seção 1.7 na página Cidade', () => {
+    const esperadas = [
+      ['cidade-bombeiro', 'Bombeiro herói', 3, '/figuras/cidade/caminhao-de-bombeiros.svg'],
+      ['cidade-policia', 'Polícia da cidade', 3, '/figuras/cidade/carro-de-policia.svg'],
+      ['cidade-construtor', 'Construtor', 3, '/figuras/cidade/obra.svg'],
+      ['cidade-abastecedor', 'Abastecedor', 3, '/figuras/cidade/bomba-de-combustivel.svg'],
+      ['cidade-frota', 'Motorista de tudo', 4, '/figuras/caminhao.svg'],
+      ['cidade-fregues', 'Freguês', 4, '/figuras/pizza.svg'],
+      ['cidade-entregador', 'Entregador', 5, '/figuras/bolo.svg'],
+      ['cidade-motorista-bichos', 'Motorista dos bichos', 5, '/figuras/coelho.svg'],
+      ['cidade-estrelas', 'Caçador de estrelas', 20, '/figuras/estrela.svg'],
+      ['cidade-lava', 'Carro brilhando', 3, '/figuras/carro.svg'],
+      ['cidade-lanche', 'Barriga cheia', 3, '/figuras/maca.svg'],
+      ['cidade-esconde', 'Achei o dino', 5, '/figuras/dinossauro.svg'],
+      ['cidade-ninho', 'Ninho cheio', 3, '/figuras/ovo.svg'],
+      ['cidade-maestro', 'Maestro', 3, '/figuras/cidade/nota-musical.svg'],
+    ];
+    for (const [id, nome, meta, figura] of esperadas) {
+      const c = CONQUISTAS.find(item => item.id === id);
+      expect(c, id).toBeDefined();
+      expect(c).toMatchObject({ id, nome, meta, figura, pagina: 'cidade', atividade: PASSEIO });
+    }
+  });
+
+  it('marcas antigas reais do P17 abrem sem erro, preservam tudo e mantêm Amigo do dino com o máximo', () => {
+    const marcasReaisP17 = {
+      versao: 2,
+      nome: 'Rael',
+      alternativas: 3,
+      atividades: {
+        [PASSEIO]: { rodadas: 4, ultimaEm: '2026-11-28T15:00:00.000Z' },
+      },
+      figurinhas: [FIGURINHAS[0], FIGURINHAS[1], FIGURINHAS[2], FIGURINHAS[3]],
+      marcas: {
+        geral: { dias: ['2026-11-28'] },
+        [PASSEIO]: { baloes: 6, casas: [1, 3], ponte: 1, portao: 0, pulos: 4 },
+      },
+      conquistas: {
+        [`${PASSEIO}-estreia`]: '2026-11-28',
+        'cidade-ponte': '2026-11-28',
+      },
+    };
+    const armazenamento = criarArmazenamento(marcasReaisP17);
+    const albumAntes = obterAlbum(armazenamento);
+    const dinoAntes = albumAntes.conquistas.find(c => c.id === 'cidade-dino');
+    expect(dinoAntes).toMatchObject({ progresso: 4, meta: 5, ganha: false });
+    expect(albumAntes.conquistas.find(c => c.id === 'cidade-baloes').progresso).toBe(6);
+    expect(albumAntes.conquistas.find(c => c.id === 'cidade-ponte').ganha).toBe(true);
+
+    // Qualquer brincadeira nova do dino completa os 5 sem perder os 4 pulos antigos.
+    const premio = registrarRodada(PASSEIO, { feitos: { dinoBrincadeiras: 1, lanches: 1 } }, armazenamento);
+    expect(ids(premio.conquistasNovas)).toContain('cidade-dino');
+
+    // Valor guardado de dinoBrincadeiras nunca diminui (max(anterior, novo)).
+    const marcasDepois = acumularFeitos(PASSEIO, { [PASSEIO]: { pulos: 4, dinoBrincadeiras: 2 } }, { dinoBrincadeiras: 0 });
+    expect(marcasDepois[PASSEIO].dinoBrincadeiras).toBe(4);
+  });
+
+  it.each([
+    ['cidade-bombeiro', { incendios: 2 }, { incendios: 1 }],
+    ['cidade-policia', { bandidos: 2 }, { bandidos: 1 }],
+    ['cidade-construtor', { obras: 2 }, { obras: 1 }],
+    ['cidade-abastecedor', { abastecidos: 2 }, { abastecidos: 1 }],
+    ['cidade-frota', { veiculos: ['bombeiros', 'policia', 'betoneira', 'bombeiros', 'carro'] }, { veiculos: ['tanque'] }],
+    ['cidade-fregues', { lojas: ['bolo', 'pizzaria', 'padaria', 'bolo', 'invalida'] }, { lojas: ['frutas'] }],
+    ['cidade-entregador', { entregas: 4 }, { entregas: 1 }],
+    ['cidade-motorista-bichos', { passageiros: 4 }, { passageiros: 1 }],
+    ['cidade-estrelas', { estrelas: 19 }, { estrelas: 1 }],
+    ['cidade-lava', { lavagens: 2 }, { lavagens: 1 }],
+    ['cidade-lanche', { lanches: 2 }, { lanches: 1 }],
+    ['cidade-esconde', { esconde: 4 }, { esconde: 1 }],
+    ['cidade-ninho', { ninhos: 2 }, { ninhos: 1 }],
+    ['cidade-maestro', { musicas: 2 }, { musicas: 1 }],
+  ])('teste de meta para %s: só libera ao atingir a meta e não repete depois', (id, antesDaMeta, fechamento) => {
+    const armazenamento = criarArmazenamento();
+    const antes = registrarRodada(PASSEIO, { feitos: antesDaMeta }, armazenamento);
+    expect(ids(antes.conquistasNovas)).not.toContain(id);
+
+    const bateu = registrarRodada(PASSEIO, { feitos: fechamento }, armazenamento);
+    expect(ids(bateu.conquistasNovas)).toContain(id);
+
+    const depois = registrarRodada(PASSEIO, { feitos: fechamento }, armazenamento);
+    expect(ids(depois.conquistasNovas)).not.toContain(id);
   });
 });
