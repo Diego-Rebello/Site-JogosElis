@@ -896,6 +896,7 @@ export function janelaDoHospital(grupo, x, y, z, giro = 0) {
  */
 export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } = {}) {
   const g = new THREE.Group();
+  const bruto = new THREE.Group();
   const alturaAndar = 2.2;
   const altura = alturaAndar * (andares + 1);
   const branco = material(COR_HOSPITAL.hospital, { roughness: 0.7 });
@@ -905,7 +906,7 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
   corpo.position.set(0, altura / 2, -profundidade / 2);
   const rodape = caixa(largura + 0.08, 0.32, profundidade + 0.08, COR_HOSPITAL.hospitalRodape);
   rodape.position.set(0, 0.16, -profundidade / 2);
-  g.add(corpo, rodape);
+  bruto.add(corpo, rodape);
 
   // Faixa vermelha em volta, no alto do térreo.
   for (const [l, p, x, z] of [
@@ -917,14 +918,14 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
     const faixa = caixa(l, 0.36, p, vermelho);
     faixa.position.set(x, alturaAndar + 0.12, z);
     faixa.castShadow = false;
-    g.add(faixa);
+    bruto.add(faixa);
   }
 
   // Laje, mureta e heliponto.
   const laje = caixa(largura - 0.1, 0.06, profundidade - 0.1, 0xb9c0c9);
   laje.position.set(0, altura + 0.03, -profundidade / 2);
   laje.castShadow = false;
-  g.add(laje);
+  bruto.add(laje);
   for (const [l, p, x, z] of [
     [largura + 0.2, 0.2, 0, 0.0],
     [largura + 0.2, 0.2, 0, -profundidade],
@@ -933,7 +934,7 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
   ]) {
     const mureta = caixa(l, 0.4, p, 0xffffff);
     mureta.position.set(x, altura + 0.2, z);
-    g.add(mureta);
+    bruto.add(mureta);
   }
   const heliponto = new THREE.Mesh(
     new THREE.CircleGeometry(1.8, 32),
@@ -951,13 +952,13 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
   for (let a = 1; a <= andares; a += 1) {
     const y = alturaAndar * a + 1.1;
     for (const x of colunas) {
-      janelaDoHospital(g, x, y, 0.04);
-      janelaDoHospital(g, x, y, -profundidade - 0.04, Math.PI);
+      janelaDoHospital(bruto, x, y, 0.04);
+      janelaDoHospital(bruto, x, y, -profundidade - 0.04, Math.PI);
     }
-    janelaDoHospital(g, 0, y, -profundidade - 0.04, Math.PI);
+    janelaDoHospital(bruto, 0, y, -profundidade - 0.04, Math.PI);
     for (const z of [-profundidade * 0.25, -profundidade * 0.5, -profundidade * 0.75]) {
-      janelaDoHospital(g, largura / 2 + 0.04, y, z, Math.PI / 2);
-      janelaDoHospital(g, -largura / 2 - 0.04, y, z, -Math.PI / 2);
+      janelaDoHospital(bruto, largura / 2 + 0.04, y, z, Math.PI / 2);
+      janelaDoHospital(bruto, -largura / 2 - 0.04, y, z, -Math.PI / 2);
     }
   }
   const texPlaca = texturaDaPlacaDoHospital();
@@ -973,12 +974,12 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
     const vitrine = caixa(1.9, 1.25, 0.1, COR.vidro, { roughness: 0.15, metalness: 0.1 });
     vitrine.position.set(lado * 2.45 * (largura / 7.2), 1.2, 0.05);
     vitrine.castShadow = false;
-    g.add(vitrine);
+    bruto.add(vitrine);
   }
   const batente = caixa(2.3, 2.3, 0.08, COR_HOSPITAL.escuro);
   batente.position.set(0, 1.15, 0.03);
   batente.castShadow = false;
-  g.add(batente);
+  bruto.add(batente);
   const portas = [-1, 1].map(lado => {
     const folha = caixa(1.0, 2.05, 0.08, COR.vidro, { roughness: 0.1, metalness: 0.2 });
     folha.position.set(lado * 0.52, 1.08, 0.09);
@@ -992,12 +993,12 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
   const tapete = caixa(2.2, 0.03, 1.3, vermelho);
   tapete.position.set(0, 0.015, 0.7);
   tapete.castShadow = false;
-  g.add(tapete);
+  bruto.add(tapete);
 
   // Marquise sobre a calçada, com colunas e a faixa vermelha “PRONTO-SOCORRO”.
-  const marquise = caixaRedonda(3.6, 0.22, 1.7, 0.06, branco);
+  const marquise = caixaRedonda(3.6, 0.22, 1.7, 0.06, branco, undefined, 2);
   marquise.position.set(0, 2.62, 0.85);
-  g.add(marquise);
+  bruto.add(marquise);
   const faixaMarquise = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 0.45),
     materialBasicoHospital('faixa-pronto-socorro', texturaDaFaixa('PRONTO-SOCORRO')),
@@ -1007,8 +1008,9 @@ export function criarHospital({ largura = 7.2, profundidade = 7, andares = 2 } =
   for (const lado of [-1, 1]) {
     const coluna = malha(new THREE.CylinderGeometry(0.08, 0.08, 2.52, 12), branco);
     coluna.position.set(lado * 1.62, 1.26, 1.52);
-    g.add(coluna);
+    bruto.add(coluna);
   }
+  g.add(juntarPorMaterial(bruto));
 
   // Placa flutuante (sprite) sobre a frente do telhado: a mesma das lojas, com a cruz.
   const placa = new THREE.Sprite(new THREE.SpriteMaterial({ map: texPlaca, depthWrite: false }));

@@ -478,9 +478,9 @@ export function criarAmbulancia() {
   const zCabine = -1.3;
   const compCabine = 1.05;
   const altCabine = 1.15;
-  const cabineAmb = caixaRedonda(1.56, altCabine, compCabine, 0.22, branco);
+  const cabineAmb = caixaRedonda(1.56, altCabine, compCabine, 0.22, branco, undefined, 3);
   cabineAmb.position.set(0, 0.42 + altCabine / 2, zCabine);
-  const parabrisa = caixaRedonda(1.36, 0.48, 0.2, 0.08, vidro);
+  const parabrisa = caixaRedonda(1.36, 0.48, 0.2, 0.08, vidro, undefined, 2);
   parabrisa.position.set(0, 0.42 + altCabine - 0.36, zCabine - compCabine / 2 + 0.06);
   parabrisa.castShadow = false;
   corpoBruto.add(cabineAmb, parabrisa);
@@ -500,7 +500,7 @@ export function criarAmbulancia() {
     farol.position.set(lado * 0.5, 0.62, zCabine - compCabine / 2 - 0.02);
     corpoBruto.add(janela, faixaCabine, farol);
   }
-  const parachoque = caixaRedonda(1.62, 0.22, 0.2, 0.08, COR_AMBULANCIA.cromado, { roughness: 0.4, metalness: 0.4 });
+  const parachoque = caixaRedonda(1.62, 0.22, 0.2, 0.08, COR_AMBULANCIA.cromado, { roughness: 0.5 }, 2);
   parachoque.position.set(0, 0.36, zCabine - compCabine / 2 - 0.06);
   corpoBruto.add(parachoque);
   const faixaCapo = caixa(1.2, 0.03, 0.22, vermelho);
@@ -513,7 +513,7 @@ export function criarAmbulancia() {
   const compBau = 2.5;
   const altBau = 1.78;
   const largBau = 1.74;
-  const bau = caixaRedonda(largBau, altBau, compBau, 0.14, branco);
+  const bau = caixaRedonda(largBau, altBau, compBau, 0.14, branco, undefined, 2);
   bau.position.set(0, 0.42 + altBau / 2, zBau);
   corpoBruto.add(bau);
   const topoBau = 0.42 + altBau;
@@ -547,11 +547,11 @@ export function criarAmbulancia() {
   interior.castShadow = false;
   corpoBruto.add(interior);
 
-  const degrau = caixaRedonda(1.4, 0.08, 0.28, 0.03, COR_AMBULANCIA.cromado, { roughness: 0.4, metalness: 0.4 });
+  const degrau = caixaRedonda(1.4, 0.08, 0.28, 0.03, COR_AMBULANCIA.cromado, { roughness: 0.5 }, 2);
   degrau.position.set(0, 0.36, zBau + compBau / 2 + 0.16);
   corpoBruto.add(degrau);
 
-  const base = caixaRedonda(1.1, 0.1, 0.3, 0.04, COR_AMBULANCIA.escuro);
+  const base = caixaRedonda(1.1, 0.1, 0.3, 0.04, COR_AMBULANCIA.escuro, undefined, 2);
   base.position.set(0, 0.42 + altCabine + 0.06, zCabine + 0.05);
   corpoBruto.add(base);
 
@@ -563,12 +563,12 @@ export function criarAmbulancia() {
     pivo.position.set(lado * (largBau / 2 - 0.02), 0, zBau + compBau / 2 + 0.035);
     const portaBruta = new THREE.Group();
     const larguraPorta = largBau / 2 - 0.03;
-    const folha = caixaRedonda(larguraPorta, altBau - 0.12, 0.06, 0.03, branco);
+    const folha = caixaRedonda(larguraPorta, altBau - 0.12, 0.06, 0.03, branco, undefined, 2);
     folha.position.set(-lado * larguraPorta / 2, 0.42 + altBau / 2, 0);
     const faixa = caixa(larguraPorta, 0.28, 0.07, vermelho);
     faixa.position.set(-lado * larguraPorta / 2, 1.0, 0.002);
     faixa.castShadow = false;
-    const janela = caixa(larguraPorta - 0.3, 0.42, 0.07, COR.vidro, { roughness: 0.08, metalness: 0.3 });
+    const janela = caixa(larguraPorta - 0.3, 0.42, 0.07, COR.vidro, { roughness: 0.5 });
     janela.position.set(-lado * larguraPorta / 2, 1.78, 0.002);
     janela.castShadow = false;
     const macaneta = caixa(0.05, 0.16, 0.06, COR_AMBULANCIA.escuro);

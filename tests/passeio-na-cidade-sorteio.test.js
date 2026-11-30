@@ -240,4 +240,20 @@ describe('Passeio na Cidade — sorteio de lugares (Etapa A5, seção 1.2)', () 
     }
     expect(criarMapa(DEFINICAO_DA_CIDADE).lotesDeObra).toEqual(LOTES_DE_OBRA);
   });
+
+  it('Filtro 3 (socorro, seção 1.2): CANDIDATOS.socorro respeita folga de 4,6 m dos nós da aresta', () => {
+    const candidatas = CANDIDATOS.socorro(MAPA);
+    expect(candidatas).toHaveLength(7);
+    for (const casa of candidatas) {
+      for (const noId of casa.aresta) {
+        const no = obterNo(noId, MAPA);
+        expect(Math.hypot(casa.parada.x - no.x, casa.parada.z - no.z)).toBeGreaterThanOrEqual(4.6 - 1e-6);
+      }
+    }
+    const pertoDemais = {
+      ...MAPA,
+      casasDoSocorro: [{ id: 'casa-x33.8z4.1', numero: null, paciente: { x: 34.48, z: 2.55 } }],
+    };
+    expect(sortearLugar('socorro', { mapa: pertoDemais, origem: NO_LARGADA, sortear: geradorComSemente(1) })).toBeNull();
+  });
 });

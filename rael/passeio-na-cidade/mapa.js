@@ -511,6 +511,23 @@ export const HOSPITAL = Object.freeze({
   substitui: Object.freeze({ tipo: 'casa', x: 13.5, z: -17.9 }),
 });
 
+/**
+ * Casas onde o paciente pode estar (todas as que têm a frente para a câmera, parada numa aresta
+ * e o lugar do paciente a ≥ 4,6 m dos dois nós; ver o plano, 1.2). `paciente` = onde ele espera.
+ */
+export const CASAS_DO_SOCORRO = Object.freeze([
+  Object.freeze({ id: 'casa-x-9z-17.9', numero: null, paciente: Object.freeze({ x: -8.32, z: -19.45 }) }),
+  Object.freeze({ id: 'casa-x28.1z-17.9', numero: null, paciente: Object.freeze({ x: 28.78, z: -19.45 }) }),
+  Object.freeze({ id: 'casa-x-10.5z4.1', numero: 5, paciente: Object.freeze({ x: -9.85, z: 2.55 }) }),
+  Object.freeze({ id: 'casa-x-6z4.1', numero: 4, paciente: Object.freeze({ x: -5.35, z: 2.55 }) }),
+  Object.freeze({ id: 'casa-x6.1z4.1', numero: 3, paciente: Object.freeze({ x: 6.78, z: 2.55 }) }),
+  Object.freeze({ id: 'casa-x10.8z4.1', numero: 2, paciente: Object.freeze({ x: 11.48, z: 2.55 }) }),
+  Object.freeze({ id: 'casa-x15.5z4.1', numero: 1, paciente: Object.freeze({ x: 16.18, z: 2.55 }) }),
+]);
+
+/** Quanto a maca anda para trás da ambulância antes de virar para o paciente (m). */
+export const RECUO_DA_MACA = 1.5;
+
 /** Árvores e postes que saem porque ficariam perto de um alvo novo (lugares.js). */
 export const REMOVER = Object.freeze({
   arvores: Object.freeze([
@@ -1163,6 +1180,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
     lojas: Object.freeze(lojas),
     hospital: definicao.hospital || null,
+    casasDoSocorro: CASAS_DO_SOCORRO,
     pontos: Object.freeze(pontos),
     lavaRapido,
     pocas: Object.freeze(pocas),

@@ -5,8 +5,9 @@
  */
 import * as THREE from 'three';
 import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
-import { caixa, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
-import { COR_VEICULO } from './veiculos.js';
+import { caixa, caixaRedonda, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
+import { criarBichinho } from './pecas-cidade.js';
+import { COR_AMBULANCIA, COR_VEICULO } from './veiculos.js';
 
 const _mFogo = new THREE.Matrix4();
 
@@ -657,4 +658,135 @@ export function posicionarMangueira(malhaMangueira, de, para) {
   const curva = new THREE.CatmullRomCurve3([de.clone(), meio, para.clone()]);
   malhaMangueira.geometry?.dispose?.();
   malhaMangueira.geometry = new THREE.TubeGeometry(curva, 8, 0.07, 8, false);
+}
+
+/** Coração vermelho (o paciente curado). */
+export function desenharCoracao(ctx, tamanho, cor = '#ff4f7b') {
+  const s = tamanho / 100;
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.moveTo(50 * s, 88 * s);
+  ctx.bezierCurveTo(10 * s, 60 * s, 2 * s, 34 * s, 18 * s, 18 * s);
+  ctx.bezierCurveTo(32 * s, 4 * s, 48 * s, 12 * s, 50 * s, 26 * s);
+  ctx.bezierCurveTo(52 * s, 12 * s, 68 * s, 4 * s, 82 * s, 18 * s);
+  ctx.bezierCurveTo(98 * s, 34 * s, 90 * s, 60 * s, 50 * s, 88 * s);
+  ctx.fill();
+}
+
+let texturaCoracaoCache = null;
+function obterTexturaCoracao() {
+  if (texturaCoracaoCache) return texturaCoracaoCache;
+  const tela = document.createElement('canvas');
+  tela.width = 128;
+  tela.height = 128;
+  desenharCoracao(tela.getContext('2d'), 128);
+  const textura = new THREE.CanvasTexture(tela);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  texturaCoracaoCache = textura;
+  return textura;
+}
+
+/** Coração flutuante (sprite), sem balão. */
+export function criarCoracao(tamanho = 1.4) {
+  const mat = new THREE.SpriteMaterial({ map: obterTexturaCoracao(), transparent: true, depthWrite: false });
+  mat.userData.proprio = true;
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(tamanho, tamanho, 1);
+  sprite.renderOrder = 6;
+  return sprite;
+}
+
+/**
+ * Maca: quadro de metal, colchão branco, travesseiro e cobertor azul-claro; 4 rodinhas.
+ * Cabeceira em −z. `userData.assento` = onde o paciente senta (coordenadas da maca).
+ */
+export function criarMaca({ economica = false } = {}) {
+  const g = new THREE.Group();
+  const bruto = new THREE.Group();
+  const metal = material(COR_AMBULANCIA.metal, { roughness: 0.5 });
+  const quadro = caixaRedonda(0.64, 0.07, 1.62, 0.03, metal, undefined, 2);
+  quadro.position.y = 0.52;
+  bruto.add(quadro);
+  for (const [x, z] of [[-0.25, -0.66], [0.25, -0.66], [-0.25, 0.66], [0.25, 0.66]]) {
+    const perna = malha(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), metal, { sombra: !economica });
+    perna.position.set(x, 0.3, z);
+    const rodinha = malha(new THREE.SphereGeometry(0.075, 8, 5), material(COR_AMBULANCIA.escuro), { sombra: !economica });
+    rodinha.position.set(x, 0.075, z);
+    bruto.add(perna, rodinha);
+  }
+  const colchao = caixaRedonda(0.6, 0.14, 1.56, 0.05, COR_AMBULANCIA.colchao, undefined, 2);
+  colchao.position.y = 0.62;
+  const travesseiro = caixaRedonda(0.5, 0.13, 0.32, 0.06, 0xffffff, undefined, 2);
+  travesseiro.position.set(0, 0.74, -0.56);
+  const cobertor = caixaRedonda(0.66, 0.1, 0.86, 0.04, COR_AMBULANCIA.cobertor, undefined, 2);
+  cobertor.position.set(0, 0.72, 0.33);
+  const alca = caixa(0.56, 0.04, 0.04, COR_AMBULANCIA.metal);
+  alca.position.set(0, 0.72, 0.83);
+  bruto.add(colchao, travesseiro, cobertor, alca);
+
+  const juntado = juntarPorMaterial(bruto);
+  if (economica) {
+    juntado.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  }
+  g.add(juntado);
+  g.userData = { assento: new THREE.Vector3(0, 0.66, -0.3) };
+  return g;
+}
+
+/**
+ * Paciente: um bichinho da cidade (`criarBichinho`) com o dodói ou cuidado (Fase B).
+ */
+export function criarPaciente(tipo = 'coelho', estado = null, { economica = false } = {}) {
+  const bicho = criarBichinho(tipo);
+  const { cabeca } = bicho.userData;
+  if (estado === 'galo') {
+    const galo = malha(new THREE.SphereGeometry(0.11, 14, 10), material(COR_AMBULANCIA.galo, { roughness: 0.5 }));
+    galo.position.set(0.08, 0.27, -0.06);
+    cabeca.add(galo);
+  }
+  if (estado === 'gelo') {
+    const bolsa = caixaRedonda(0.34, 0.1, 0.26, 0.05, COR_AMBULANCIA.gelo);
+    bolsa.position.set(0.04, 0.3, -0.04);
+    bolsa.rotation.z = -0.25;
+    const tampa = malha(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 10), material(0x2f80ed));
+    tampa.position.set(0.22, 0.34, -0.04);
+    tampa.rotation.z = Math.PI / 2 - 0.25;
+    cabeca.add(bolsa, tampa);
+  }
+  if (estado === 'arranhao') {
+    for (let i = 0; i < 3; i += 1) {
+      const risco = caixaRedonda(0.16, 0.03, 0.03, 0.012, COR_AMBULANCIA.bochechaFebre);
+      risco.position.set(0.1, 0.17 - i * 0.045, -0.235 + i * 0.01);
+      risco.rotation.set(-0.5, 0, 0.55);
+      cabeca.add(risco);
+    }
+  }
+  if (estado === 'curativo') {
+    const fita = caixaRedonda(0.3, 0.09, 0.035, 0.03, COR_AMBULANCIA.curativo);
+    fita.position.set(0.09, 0.14, -0.245);
+    fita.rotation.set(-0.5, 0, 0.55);
+    const almofada = caixaRedonda(0.1, 0.07, 0.04, 0.02, 0xfff3e0);
+    almofada.position.set(0.09, 0.14, -0.252);
+    almofada.rotation.set(-0.5, 0, 0.55);
+    cabeca.add(fita, almofada);
+  }
+  if (estado === 'febre') {
+    for (const lado of [-1, 1]) {
+      const bochecha = malha(new THREE.SphereGeometry(0.06, 10, 8), material(COR_AMBULANCIA.bochechaFebre, { roughness: 0.6 }));
+      bochecha.scale.set(1, 0.6, 0.4);
+      bochecha.position.set(lado * 0.17, -0.06, -0.24);
+      cabeca.add(bochecha);
+    }
+    const termometro = malha(new THREE.CylinderGeometry(0.018, 0.018, 0.26, 8), material(0xffffff));
+    termometro.rotation.set(Math.PI / 2, 0, -0.5);
+    termometro.position.set(0.08, -0.12, -0.36);
+    const ponta = malha(new THREE.SphereGeometry(0.03, 8, 6), material(COR_AMBULANCIA.vermelho));
+    ponta.position.set(0.14, -0.12, -0.47);
+    cabeca.add(termometro, ponta);
+  }
+  if (economica) {
+    bicho.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  }
+  bicho.userData.estado = estado;
+  return bicho;
 }

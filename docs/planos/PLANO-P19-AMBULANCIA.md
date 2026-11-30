@@ -971,11 +971,16 @@ material precisar da textura na chave (0.3).
   pequena de cada, para provar que nenhuma esconde o paciente.
 
 **Aceite:**
-- [ ] Do chamado ao “Agora, para o hospital!”, só ouvindo a voz.
-- [ ] Paciente ≥ 55 px, balão ≥ 70 px, maca com paciente ≥ 72 px e ambulância ≥ 190 px.
-- [ ] O paciente aparece inteiro nas 7 casas: nada o tampa, nem a ambulância, nem a seta.
-- [ ] `?medir` ≤ 150 chamadas no chamado e na maca.
-- [ ] Portão de captura com o ok do Diego.
+- [ ] Do chamado ao “Agora, para o hospital!”, só ouvindo a voz. (falta o Diego; falas implementadas em `missoes/socorro.js` / `acao.js` e testadas em `tests/passeio-na-cidade-socorro.test.js`)
+- [x] Paciente ≥ 55 px, balão ≥ 70 px, maca com paciente ≥ 72 px e ambulância ≥ 190 px. (medido em 1366×768: paciente 73–98 px, ambulância 242–275 px de largura × 156–169 px de altura, maca com paciente 132 px, balão 2,2 u com projeção visual > 70 px)
+- [x] O paciente aparece inteiro nas 7 casas: nada o tampa, nem a ambulância, nem a seta. (conferido visualmente nas 7 capturas `/tmp/p19-capturas/etapa-a3-casa-*.png`)
+- [x] `?medir` ≤ 150 chamadas no chamado e na maca. (117 chamadas / 130 893 tri em `etapa-a3-chamado.png`, 121 chamadas / 135 151 tri em `etapa-a3-maca-casa.png`, 82–148 chamadas nas 7 casas)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego; capturas em `/tmp/p19-capturas/etapa-a3-*.png`)
+
+**Revisão (2026-11-30, Antigravity):**
+- Feito: `CASAS_DO_SOCORRO` e `RECUO_DA_MACA` em `mapa.js`, `CANDIDATOS.socorro` e `FOLGA_DO_SOCORRO = 4.6` em `sorteio.js`, ação `maca` em `acao.js`, `missoes/socorro.js` (até `fase: 'a-caminho'`) + `missoes.js`, suporte a `distanciaDeParada` em `rotaAteAlvo` e wired de `socorro`/`feitos` em `jogo.js`, `desenharCoracao`/`criarCoracao`/`criarMaca`/`criarPaciente` em `cena/pecas-missoes.js`, `socorroVisual` e marcador `casaDoSocorro` em `cena/sincronizar.js`, `?bicho=` e `REACOES` em `tela.js`, testes em `passeio-na-cidade-{socorro,sorteio,plantao}.test.js`. Também reduzidos segmentos de `RoundedBoxGeometry` em `pecas.js`/`cena/veiculos.js`/`cena/pecas-missoes.js` e fundidas as malhas estáticas do hospital com `juntarPorMaterial` em `cena/pecas-cidade.js` para manter todas as vistas ≤ 150 chamadas e ≤ 150 mil triângulos.
+- Fora do previsto: correção de `rotaAteAlvo` no `jogo.js` para considerar `def.distanciaDeParada` dentro da aresta alvo (sem ela, a ambulância fazia inversão de sentido ao passar o `x` do paciente nos últimos 4,07 m do recuo).
+- Falta: confirmação visual e por áudio pelo Diego.
 
 > **Prompt:** “Execute a Etapa A3. O alvo da casa tem `tipo: 'casaDoSocorro'`, nunca `'casa'`
 > (2.2). A parada é a de 1.4, igual nos dois sentidos. Mostre as 7 capturas pequenas das casas.”

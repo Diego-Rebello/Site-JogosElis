@@ -228,6 +228,29 @@ export const CANDIDATOS = Object.freeze({
   lama: (mapa = MAPA) => (mapa.pocas || []).map(p => ({ ...p, tipo: 'lama' })),
 
   balao: (mapa = MAPA) => pontosDeCalcada(mapa),
+
+  socorro: (mapa = MAPA) => {
+    const lista = [];
+    for (const casa of mapa.casasDoSocorro || []) {
+      const c = (mapa.construcoes || []).find(k => k.tipo === 'casa' && `casa-x${k.x}z${k.z}` === casa.id);
+      const loc = c && pontoDeParadaDoLote(c, mapa);
+      if (!loc) continue;
+      lista.push({
+        id: casa.id,
+        tipo: 'casaDoSocorro',
+        numero: casa.numero,
+        x: c.x,
+        z: c.z,
+        rotacaoY: c.rotacaoY,
+        largura: c.largura,
+        profundidade: c.profundidade,
+        paciente: casa.paciente,
+        parada: { x: casa.paciente.x, z: loc.parada.z }, // o ponto de parada é o do paciente, não o do lote
+        aresta: loc.aresta,
+      });
+    }
+    return lista;
+  },
 });
 
 function comprimentoDoCaminho(caminho, mapa) {
@@ -351,10 +374,21 @@ function pontasDoNorte(mapa) {
   return lista;
 }
 
+const FOLGA_DO_SOCORRO = 4.6;
+
 function passaFiltroForaDosCruzamentos(tipo, alvo, mapa) {
   if (tipo === 'buraco' || tipo === 'combustivel' || tipo === 'balao') {
     for (const no of Object.values(mapa.nos || {})) {
       if (Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < 6 - 1e-6) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (tipo === 'socorro' && Array.isArray(alvo.aresta)) {
+    for (const noId of alvo.aresta) {
+      const no = obterNo(noId, mapa);
+      if (no && Math.hypot(alvo.parada.x - no.x, alvo.parada.z - no.z) < FOLGA_DO_SOCORRO - 1e-6) {
         return false;
       }
     }

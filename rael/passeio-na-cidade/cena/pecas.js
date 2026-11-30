@@ -30,9 +30,9 @@ export function caixa(l, a, p, cor, extra) {
   );
 }
 
-export function caixaRedonda(l, a, p, raio, cor, extra) {
+export function caixaRedonda(l, a, p, raio, cor, extra, segmentos = 4) {
   return malha(
-    new RoundedBoxGeometry(l, a, p, 4, raio),
+    new RoundedBoxGeometry(l, a, p, segmentos, raio),
     typeof cor === 'number' ? material(cor, extra) : cor,
   );
 }

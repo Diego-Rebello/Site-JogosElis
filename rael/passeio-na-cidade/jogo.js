@@ -349,6 +349,7 @@ export function criarEstadoInicial({
     bandidoNoBanco: false,
     obra: null,
     obrasFeitas: [],
+    socorro: null,
     sirene: 0,
     historico: historico && typeof historico === 'object' ? { ...historico } : {},
     feitos: {
@@ -373,6 +374,8 @@ export function criarEstadoInicial({
       esconde: 0,
       ninhos: 0,
       musicas: 0,
+      pacientes: 0,
+      consultas: 0,
     },
     inativo: 0,
     inatividadeAvisada: false,
@@ -597,9 +600,25 @@ export function rotaAteAlvo(estado, mapa = MAPA) {
 
   let pontos = null;
   if (carro.trecho && arestaIgual(alvo.aresta, carro.trecho.de, carro.trecho.para)) {
+    const missao = missaoAtualDe(estado);
+    const def = tipoDaMissao(missao?.tipo);
+    let destinoNoTrecho = alvo.parada;
+    if (typeof def?.distanciaDeParada === 'function') {
+      const a = obterNo(carro.trecho.de, mapa);
+      const b = obterNo(carro.trecho.para, mapa);
+      const comp = carro.trecho.comprimento || 1;
+      const distEixo = distanciaNoTrecho(alvo.parada, carro.trecho.de, carro.trecho.para, mapa);
+      const distAlvo = def.distanciaDeParada(missao, alvo, estado, {
+        distEixo,
+        comprimento: comp,
+        direcao: carro.direcao,
+      });
+      const f = Math.max(0, Math.min(1, distAlvo / comp));
+      if (a && b) destinoNoTrecho = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f };
+    }
     pontos = [];
     adicionarPontoSemDuplicata(pontos, posCarro);
-    adicionarPontoSemDuplicata(pontos, alvo.parada);
+    adicionarPontoSemDuplicata(pontos, destinoNoTrecho);
   } else {
     const origens = carro.no
       ? [{ no: carro.no, dist: 0 }]
@@ -768,6 +787,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
   let bandidoNoBanco = Boolean(estado.bandidoNoBanco);
   let obra = estado.obra ? { ...estado.obra } : null;
   let obrasFeitas = [...(estado.obrasFeitas || [])];
+  let socorro = estado.socorro ? { ...estado.socorro } : null;
   let historico = estado.historico || {};
   const feitos = {
     ...(estado.feitos || { baloes: 0, casas: [], ponte: false, portao: false, pulos: false }),
@@ -1327,6 +1347,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         bandidoNoBanco,
         obra,
         obrasFeitas,
+        socorro,
         sirene,
         blocos: espelharBlocos(brincadeira, blocosBase),
         feitos,
@@ -1351,6 +1372,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         bandidoNoBanco = res.estado.bandidoNoBanco ?? bandidoNoBanco;
         obra = res.estado.obra ?? obra;
         if (res.estado.obrasFeitas) obrasFeitas = [...res.estado.obrasFeitas];
+        if ('socorro' in res.estado) socorro = res.estado.socorro ? { ...res.estado.socorro } : null;
         if (res.estado.missoes) missoes = res.estado.missoes;
         if (typeof res.estado.sirene === 'number') sirene = res.estado.sirene;
         if (res.eventos?.length) eventos.push(...res.eventos);
@@ -1513,6 +1535,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         bandidoNoBanco,
         obra,
         obrasFeitas,
+        socorro,
         sirene,
         tentativas,
         ajudaVisivel,
@@ -1533,6 +1556,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
           : bandidoNoBanco;
         obra = resAvancar.estado.obra !== undefined ? resAvancar.estado.obra : obra;
         if (resAvancar.estado.obrasFeitas) obrasFeitas = [...resAvancar.estado.obrasFeitas];
+        if ('socorro' in resAvancar.estado) socorro = resAvancar.estado.socorro ? { ...resAvancar.estado.socorro } : null;
         if (resAvancar.estado.itens) itens.splice(0, itens.length, ...resAvancar.estado.itens);
         if ('passageiro' in resAvancar.estado) {
           passageiro = resAvancar.estado.passageiro ? { ...resAvancar.estado.passageiro } : null;
@@ -1619,6 +1643,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       bandidoNoBanco,
       obra,
       obrasFeitas,
+      socorro,
       historico,
       sirene,
       feitos,

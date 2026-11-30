@@ -33,16 +33,17 @@ import {
 import { acenderSemaforo, criarTrilhaDeSetas, juntarPorMaterial } from './pecas.js';
 import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, abrirPortasDoHospital, balaoDePensamento, criarBichinho,
-  criarEstrela, criarEstrelasInstanciadas, criarItem,
+  criarEstrela, criarEstrelasInstanciadas, criarItem, desenharCruz,
 } from './pecas-cidade.js';
 import { abrirBocaDoDino, criarDinoNovo, criarFruta, criarOndaDeSom, criarOvo, criarSurpresa } from './pecas-parque.js';
 import {
   animarFumacaDoFogo, atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
-  criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
-  criarMangueira, criarMedidorDeCombustivel, criarObra, definirEtapaDaObra,
-  definirFogo, desenharBombaDeCombustivel, posicionarJato, posicionarMangueira,
+  criarCarroSemCombustivel, criarCoracao, criarFogo, criarGuaxinim, criarJatoDeAgua,
+  criarMaca, criarMangueira, criarMedidorDeCombustivel, criarObra, criarPaciente,
+  definirEtapaDaObra, definirFogo, desenharBombaDeCombustivel, posicionarJato,
+  posicionarMangueira,
 } from './pecas-missoes.js';
-import { descartarObjeto3D, piscarLuzes } from './veiculos.js';
+import { abrirPortas, descartarObjeto3D, piscarLuzes } from './veiculos.js';
 
 const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -245,6 +246,7 @@ export function criarSincronizador({
   const estrelasSaindo = []; // { grupo, tempo, duracao, x, z }
   let respingosLama = null; // { malha, tempo, duracao, origemX, origemZ, particulas }
   let brilhoCarroTempo = -1;
+  let socorroVisual = null; // { chave, bicho, dodoi, lugar, paciente, balao, maca }
   const lamaTmp = new THREE.Object3D();
   const bolhaTmp = new THREE.Object3D();
 
@@ -338,6 +340,17 @@ export function criarSincronizador({
       grupoMissoes.remove(item.grupo);
       descartarObjeto3D(item.grupo);
     }
+  }
+
+  function limparSocorroVisual() {
+    if (!socorroVisual) return;
+    for (const obj of [socorroVisual.paciente, socorroVisual.balao, socorroVisual.maca]) {
+      if (obj) {
+        grupoMissoes.remove(obj);
+        descartarObjeto3D(obj);
+      }
+    }
+    socorroVisual = null;
   }
 
   function limparBagageiroVisual() {
@@ -1092,6 +1105,184 @@ export function criarSincronizador({
     hospitalDinamico.placa.position.y = baseHospital.placaY + balanco;
     hospitalDinamico.placa.scale.set(1.8, 1.8, 1);
     abrirPortasDoHospital(hospitalDinamico, 0);
+  }
+
+  const saidaMacaTmp = new THREE.Vector3();
+  const dentroMacaTmp = new THREE.Vector3();
+  const assentoMacaTmp = new THREE.Vector3();
+
+  function interpolarAngulo(a, b, t) {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+
+  function posicionarPacienteNaMaca(paciente, maca) {
+    assentoMacaTmp.copy(maca.userData.assento)
+      .multiplyScalar(1.2)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), maca.rotation.y)
+      .add(maca.position);
+    paciente.position.copy(assentoMacaTmp);
+    paciente.scale.setScalar(1.1);
+    paciente.rotation.set(0, 0, 0);
+  }
+
+  function atualizarSocorro(estado, tBrinquedos, imediato) {
+    const missao = estado.missoes?.[estado.indiceMissao || 0];
+    const carro = cidade.dinamicos.carro;
+    const ehSocorro = !estado.concluido && missao?.tipo === 'socorro' && missao.lugar;
+
+    if (!ehSocorro) {
+      limparSocorroVisual();
+      if (carro?.userData?.portas) abrirPortas(carro, 0);
+      return;
+    }
+
+    const bicho = missao.bicho || 'coelho';
+    const dodoi = missao.dodoi || null;
+    const lugar = missao.lugar;
+    const chave = `${estado.indiceMissao}:${lugar.id}:${bicho}:${dodoi || ''}`;
+    if (!socorroVisual || socorroVisual.chave !== chave) {
+      limparSocorroVisual();
+      const paciente = criarPaciente(bicho, dodoi, { economica });
+      const balao = balaoDesenhado((ctx, tam) => desenharCruz(ctx, tam));
+      balao.renderOrder = 6;
+      const maca = criarMaca({ economica });
+      maca.scale.setScalar(1.2);
+      grupoMissoes.add(paciente, balao, maca);
+      socorroVisual = { chave, bicho, dodoi, lugar, paciente, balao, maca };
+    }
+
+    const { paciente, balao, maca } = socorroVisual;
+    const px = lugar.paciente.x;
+    const pz = lugar.paciente.z;
+    balao.position.set(px + 0.15, 3.45, pz);
+
+    const soc = estado.socorro;
+    if (!soc && !missao.aBordo) {
+      if (carro?.userData?.portas) abrirPortas(carro, 0);
+      maca.visible = false;
+      balao.visible = true;
+      paciente.visible = true;
+      paciente.scale.setScalar(1.5);
+      paciente.position.set(px, 0.2, pz);
+      paciente.rotation.set(0, 0, (reduzirMovimento || imediato) ? 0 : Math.sin(tBrinquedos * Math.PI * 2) * 0.08);
+      return;
+    }
+
+    if (soc?.fase === 'maca' && carro?.userData?.saidaMaca) {
+      carro.updateMatrixWorld(true);
+      saidaMacaTmp.copy(carro.userData.saidaMaca).applyMatrix4(carro.matrixWorld);
+      saidaMacaTmp.y = 0.2;
+      dentroMacaTmp.set(0, 0.25, 0.8).applyMatrix4(carro.matrixWorld);
+      dentroMacaTmp.y = 0.2;
+
+      const lado = Math.sign(pz - saidaMacaTmp.z) || 1;
+      const rotCarro = carro.rotation.y;
+      const rotAlvo = lado >= 0 ? Math.PI : 0;
+      const curvaX = px;
+      const curvaZ = saidaMacaTmp.z;
+      const encostoZ = pz - 0.55 * lado;
+
+      const passo = estado.acao?.passo || 0;
+      const anim = estado.acao?.animando || 0;
+      const u = anim > 0 ? Math.min(1, Math.max(0, (0.8 - anim) / 0.8)) : 1;
+
+      if (passo === 0) {
+        abrirPortas(carro, 0);
+        maca.visible = false;
+        balao.visible = true;
+        paciente.visible = true;
+        paciente.scale.setScalar(1.5);
+        paciente.position.set(px, 0.2, pz);
+        paciente.rotation.set(0, 0, (reduzirMovimento || imediato) ? 0 : Math.sin(tBrinquedos * Math.PI * 2) * 0.08);
+      } else if (passo === 1) {
+        abrirPortas(carro, Math.min(1, (u * 0.8) / 0.3));
+        maca.visible = true;
+        maca.position.lerpVectors(dentroMacaTmp, saidaMacaTmp, u);
+        maca.rotation.set(0, rotCarro, 0);
+        balao.visible = true;
+        paciente.visible = true;
+        paciente.scale.setScalar(1.5);
+        paciente.position.set(px, 0.2, pz);
+        paciente.rotation.set(0, 0, 0);
+      } else if (passo === 2) {
+        abrirPortas(carro, 1);
+        maca.visible = true;
+        if (u < 0.35) {
+          const k = u / 0.35;
+          maca.position.set(THREE.MathUtils.lerp(saidaMacaTmp.x, curvaX, k), 0.2, THREE.MathUtils.lerp(saidaMacaTmp.z, curvaZ, k));
+          maca.rotation.set(0, rotCarro, 0);
+        } else if (u < 0.55) {
+          const k = (u - 0.35) / 0.2;
+          maca.position.set(curvaX, 0.2, curvaZ);
+          maca.rotation.set(0, interpolarAngulo(rotCarro, rotAlvo, k), 0);
+        } else {
+          const k = Math.min(1, (u - 0.55) / 0.25);
+          maca.position.set(curvaX, 0.2, THREE.MathUtils.lerp(curvaZ, encostoZ, k));
+          maca.rotation.set(0, rotAlvo, 0);
+        }
+        const s = Math.min(1, Math.max(0, (u - 0.75) / 0.25));
+        balao.visible = s < 0.5;
+        paciente.visible = true;
+        if (s <= 0) {
+          paciente.scale.setScalar(1.5);
+          paciente.position.set(px, 0.2, pz);
+          paciente.rotation.set(0, 0, 0);
+        } else {
+          posicionarPacienteNaMaca(paciente, maca);
+          if (s < 1) {
+            paciente.position.set(
+              THREE.MathUtils.lerp(px, assentoMacaTmp.x, s),
+              THREE.MathUtils.lerp(0.2, assentoMacaTmp.y, s) + Math.sin(Math.PI * s) * 0.4,
+              THREE.MathUtils.lerp(pz, assentoMacaTmp.z, s),
+            );
+            paciente.scale.setScalar(THREE.MathUtils.lerp(1.5, 1.1, s));
+          }
+        }
+      } else {
+        balao.visible = false;
+        if (u < 0.35) {
+          const k = u / 0.35;
+          maca.visible = true;
+          maca.position.set(curvaX, 0.2, THREE.MathUtils.lerp(encostoZ, curvaZ, k));
+          maca.rotation.set(0, rotAlvo, 0);
+          paciente.visible = true;
+          posicionarPacienteNaMaca(paciente, maca);
+        } else if (u < 0.5) {
+          const k = (u - 0.35) / 0.15;
+          maca.visible = true;
+          maca.position.set(curvaX, 0.2, curvaZ);
+          maca.rotation.set(0, interpolarAngulo(rotAlvo, rotCarro, k), 0);
+          paciente.visible = true;
+          posicionarPacienteNaMaca(paciente, maca);
+        } else if (u < 0.9) {
+          const k = (u - 0.5) / 0.4;
+          maca.visible = true;
+          if (k < 0.5) {
+            const k1 = k / 0.5;
+            maca.position.set(THREE.MathUtils.lerp(curvaX, saidaMacaTmp.x, k1), 0.2, THREE.MathUtils.lerp(curvaZ, saidaMacaTmp.z, k1));
+          } else {
+            const k2 = (k - 0.5) / 0.5;
+            maca.position.lerpVectors(saidaMacaTmp, dentroMacaTmp, k2);
+          }
+          maca.rotation.set(0, rotCarro, 0);
+          paciente.visible = u < 0.85;
+          if (paciente.visible) posicionarPacienteNaMaca(paciente, maca);
+        } else {
+          maca.visible = false;
+          paciente.visible = false;
+        }
+        const fPorta = u < 0.625 ? 1 : Math.max(0, 1 - (u - 0.625) / 0.375);
+        abrirPortas(carro, fPorta);
+      }
+      return;
+    }
+
+    if (carro?.userData?.portas) abrirPortas(carro, 0);
+    maca.visible = false;
+    balao.visible = false;
+    paciente.visible = false;
   }
 
   function atualizarBagageiro(estado, dt, imediato) {
@@ -2125,6 +2316,9 @@ export function criarSincronizador({
       // O guaxinim (escala 1,4) chega a ~2,6 m com o pulinho: a seta a 3,2 m tampava a cabeça.
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 4.4 + puloSeta;
+    } else if (alvo.tipo === 'casaDoSocorro') {
+      marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
+      marcador.userData.seta.position.y = 4.4 + puloSeta;
     } else if (alvo.tipo === 'combustivel') {
       marcador.position.set(alvo.parada.x, 0.09, alvo.parada.z);
       marcador.userData.seta.position.y = 4.9 + puloSeta;
@@ -3068,6 +3262,7 @@ export function criarSincronizador({
     atualizarCasas(dt);
     atualizarLojas(dt);
     atualizarHospital(tBrinquedos, imediato && tempoFixo === null);
+    atualizarSocorro(estado, tBrinquedos, imediato && tempoFixo === null);
     atualizarIncendio(estado, dt, tBrinquedos, imediato);
     atualizarBandido(estado, tBrinquedos, imediato, tempoFixo);
     const fioEmUso = atualizarObra(estado, dt, imediato);
@@ -3131,6 +3326,7 @@ export function criarSincronizador({
     limparObrasVisuais();
     limparBuracoVisual();
     limparCombustivelVisual();
+    limparSocorroVisual();
     limparFioCimento();
     jatoTempo = 0;
     trilha.visible = false;

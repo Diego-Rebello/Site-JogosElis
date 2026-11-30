@@ -34,6 +34,7 @@ import {
 } from './missoes.js';
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
+import { BICHOS } from './missoes/passageiro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
 } from './acao.js';
@@ -66,6 +67,8 @@ const missaoDev = missaoParam && tipoDaMissao(missaoParam) ? missaoParam : null;
 const brincadeiraDev = opcoesDev?.get('brincadeira') || null;
 const modoDev = opcoesDev?.get('modo') === 'parque' ? 'parque' : null;
 const passageiroDev = opcoesDev?.get('passageiro') || null;
+const bichoParam = opcoesDev?.get('bicho');
+const bichoDev = bichoParam && BICHOS[bichoParam] ? bichoParam : null;
 const acaoBruta = opcoesDev?.get('acao');
 const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '' && Number.isFinite(Number(acaoBruta))
   ? Math.max(0, Math.min(3, Math.floor(Number(acaoBruta))))
@@ -301,6 +304,16 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   } else if (missaoDev) {
     estado = pularParaMissao(estado, missaoDev, mapaAtual, { lugarForcado: lugarDev });
   }
+  if (bichoDev) {
+    const idx = estado.indiceMissao || 0;
+    const mAtual = estado.missoes?.[idx];
+    if (mAtual?.tipo === 'socorro') {
+      estado = {
+        ...estado,
+        missoes: estado.missoes.map((m, i) => (i === idx ? { ...m, bicho: bichoDev } : m)),
+      };
+    }
+  }
   // O lugar da 1ª missão é sorteado dentro de `criarPasseio`, que não devolve o evento
   // `lugarSorteado`: grava aqui o histórico do estado (o lido do localStorage mais esse sorteio).
   salvarHistoricoDeLugares(estado.historico);
@@ -333,12 +346,19 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
         const dir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 'leste' : 'oeste') : (dz > 0 ? 'sul' : 'norte');
         const distEixo = ((alvo.parada.x - a.x) * dx + (alvo.parada.z - a.z) * dz) / comp;
         const def = tipoDaMissao(missao.tipo);
-        const alinhamento = def?.alinhamentoParada;
-        const offset = alinhamento === 'traseira'
-          ? (obterVeiculo(estado.veiculo).traseira)
-          : -(obterVeiculo(estado.veiculo).frente + (def?.folgaFrente || 0));
-        const distancia = Math.max(0.1, Math.min(comp - 0.1, distEixo + offset));
-        const acaoNome = missao?.tipo === 'incendio' ? 'agua' : (missao?.tipo === 'combustivel' ? 'combustivel' : 'cimento');
+        let distancia;
+        if (typeof def?.distanciaDeParada === 'function') {
+          distancia = def.distanciaDeParada(missao, alvo, estado, { distEixo, comprimento: comp, direcao: dir });
+        } else {
+          const alinhamento = def?.alinhamentoParada;
+          const offset = alinhamento === 'traseira'
+            ? (obterVeiculo(estado.veiculo).traseira)
+            : -(obterVeiculo(estado.veiculo).frente + (def?.folgaFrente || 0));
+          distancia = Math.max(0.1, Math.min(comp - 0.1, distEixo + offset));
+        }
+        const acaoNome = missao?.tipo === 'incendio'
+          ? 'agua'
+          : (missao?.tipo === 'combustivel' ? 'combustivel' : (missao?.tipo === 'socorro' ? 'maca' : 'cimento'));
         const itensCaptura = (missao?.tipo === 'loja' && missao.item)
           ? [missao.item]
           : estado.itens;
@@ -352,7 +372,15 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
             trecho: { de: deId, para: paraId, comprimento: comp, distancia, direcaoAnterior: dir },
           },
           itens: itensCaptura,
-          acao: acaoDev !== null ? criarAcao(acaoNome, { passoInicial: acaoDev, animando: acaoDev > 0 ? 0.5 : 0 }) : estado.acao,
+          acao: acaoDev !== null
+            ? criarAcao(acaoNome, {
+                passoInicial: acaoDev,
+                animando: acaoNome === 'maca' ? 0 : (acaoDev > 0 ? 0.5 : 0),
+              })
+            : estado.acao,
+          socorro: (acaoDev !== null && missao?.tipo === 'socorro')
+            ? { fase: 'maca', t: 0, cuidado: null, erros: 0, parado: 0 }
+            : estado.socorro,
           obra: (acaoDev !== null && missao?.tipo === 'obra') ? { lote: alvo.id, etapa: acaoDev } : estado.obra,
           sirene: (acaoDev !== null && obterVeiculo(estado.veiculo).sirene) ? 3 : estado.sirene,
         };
@@ -1265,6 +1293,7 @@ const REACOES = Object.freeze({
         ? 'Chegamos na obra! Aperta o botão do cimento!'
         : 'Achamos o buraco! Aperta o botão do cimento!',
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
+      maca: 'Chegamos! Aperta o botão da maca!',
     };
     ctx.falas.push(falas[evento.acao] || FALAS_LEMBRETE_ACAO[evento.acao]);
   },
@@ -1283,6 +1312,17 @@ const REACOES = Object.freeze({
       tocar('mola');
       if (evento.passo === 1) ctx.falas.push('Enchendo!');
       else if (evento.passo === 2) ctx.falas.push('Quase cheio!');
+    } else if (evento.acao === 'maca') {
+      const nomeBicho = BICHOS[missaoAtualDe(estadoJogo)?.bicho]?.nome || 'bichinho';
+      if (evento.passo === 1) {
+        tocar('mola');
+        ctx.falas.push('A maca está descendo!');
+      } else if (evento.passo === 2) {
+        tocar('pop');
+        ctx.falas.push(`Sobe, ${nomeBicho}!`);
+      } else if (evento.passo === 3) {
+        tocar('mola');
+      }
     }
   },
   obraSubiu: (evento, ctx) => {
@@ -1297,6 +1337,12 @@ const REACOES = Object.freeze({
     ctx.falas.push(FALAS_LEMBRETE_ACAO[evento.acao]);
   },
   acaoConcluida: () => {},
+  pacienteNaMaca: () => {},
+  pacienteNaAmbulancia: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    const nomeBicho = BICHOS[evento.bicho]?.nome || 'bichinho';
+    ctx.falas.push(`O ${nomeBicho} está na ambulância. Agora, para o hospital!`);
+  },
   carroAbastecido: () => {
     tocar('buzina');
     setTimeout(() => tocar('buzina'), 260);

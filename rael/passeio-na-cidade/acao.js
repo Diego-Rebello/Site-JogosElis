@@ -19,12 +19,14 @@ export const FALAS_LEMBRETE_ACAO = Object.freeze({
   agua: 'Aperta o botão da água!',
   cimento: 'Aperta o botão do cimento!',
   combustivel: 'Aperta o botão para abastecer!',
+  maca: 'Aperta o botão da maca!',
 });
 
 export const BOTOES_ACAO = Object.freeze({
   agua: Object.freeze({ icone: '🔥💧', label: 'Água', ariaLabel: 'Jogar água' }),
   cimento: Object.freeze({ icone: '🪣', label: 'Cimento', ariaLabel: 'Despejar cimento' }),
   combustivel: Object.freeze({ icone: '⛽', label: 'Abastecer', ariaLabel: 'Abastecer combustível' }),
+  maca: Object.freeze({ icone: '🚑', label: 'Maca', ariaLabel: 'Pegar o paciente com a maca' }),
 });
 
 /** Cria o estado inicial da ação pendente (ou em andamento, via `?acao=`). */
