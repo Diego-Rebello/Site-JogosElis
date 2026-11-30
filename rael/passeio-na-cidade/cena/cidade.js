@@ -16,7 +16,6 @@ import {
   criarCasa,
   criarCerca,
   criarChave,
-  criarDino,
   criarGaragem,
   criarInterdicao,
   criarMarcador,
@@ -34,6 +33,7 @@ import {
   criarPocaDeLama,
   criarPontoDeOnibus,
 } from './pecas-cidade.js';
+import { criarDinoNovo } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 
 function juntarSetor(nome, grupoBruto) {
@@ -520,10 +520,10 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
     return b;
   });
 
-  // Regra 0.3: parado, o dino fica virado para a câmera (rosto visível).
-  const dino = criarDino();
+  // Regra 1.5 (D1): Dino 2.0, parado 3/4 de frente para a câmera.
+  const dino = criarDinoNovo();
   dino.position.set(mapa.dinoInicial.x, mapa.dinoInicial.y, mapa.dinoInicial.z);
-  dino.rotation.y = mapa.dinoInicial.rotacaoY;
+  dino.rotation.y = 0.5;
   grupoDinamicos.add(dino);
 
   const ondaGeometria = new THREE.PlaneGeometry(1.8, 0.12);

@@ -183,3 +183,93 @@ export function poseDoCarro(estado, mapa = MAPA) {
 
   return { x, z, rotacaoY, inclinacao };
 }
+
+/**
+ * Rotação 3/4 padrão do dino parado em cada estação (seção 1.5 e lugares.js):
+ * sempre olhando para a frente (+0,5 ou −0,5 rad; na música sobre o bloco 3, 0 rad).
+ */
+export const ROTACAO_DINO_ESTACAO = Object.freeze({
+  pulos: 0.5,
+  lanche: -0.5,
+  esconde: 0.5,
+  ninho: 0.5,
+  musica: 0,
+});
+
+/**
+ * Pose pura do Dino 2.0 (Etapa D1):
+ * - parado: sempre 3/4 de frente (nunca de costas), respirando (±2 %), rabo (±0,15 rad) e piscando a cada 3 s por 0,16 s;
+ * - pulando: curvas de `puloFofinho`, vira para o destino só durante o pulo;
+ * - festa: pulo duplo com a boca aberta, de frente para a câmera.
+ */
+export function calcularPoseDino({
+  parado = true,
+  de = { x: 0, y: 0.2, z: 0 },
+  para = de,
+  tPulo = 0,
+  festa = false,
+  estacao = 'pulos',
+  tempo = 0,
+  reduzirMovimento = false,
+  imediato = false,
+  alturaPulo = 1.3,
+  alturaFesta = 0.8,
+  bocaAberta = 0,
+} = {}) {
+  const rotacaoPadrao = ROTACAO_DINO_ESTACAO[estacao] ?? 0.5;
+  const fasePiscar = ((tempo % 3) + 3) % 3;
+  const olhoScaleY = (!reduzirMovimento && fasePiscar < 0.16)
+    ? 1 - 0.85 * Math.sin((fasePiscar / 0.16) * Math.PI)
+    : 1;
+  const raboY = (reduzirMovimento || imediato) ? 0 : Math.sin(tempo * 2) * 0.15;
+
+  if (parado) {
+    const escalaY = (reduzirMovimento || imediato) ? 1 : 1 + Math.sin(tempo * 2.6) * 0.02;
+    return {
+      x: para.x,
+      y: para.y,
+      z: para.z,
+      alturaSalto: 0,
+      escalaY,
+      rotacaoY: rotacaoPadrao,
+      raboY,
+      olhoScaleY,
+      boca: Math.max(0, Math.min(1, Number(bocaAberta) || 0)),
+    };
+  }
+
+  const tp = Math.max(0, Math.min(1, tPulo));
+  if (festa) {
+    const p = puloFofinho((tp * 2) % 1, alturaFesta * (reduzirMovimento ? 0.3 : 1));
+    return {
+      x: para.x,
+      y: para.y + p.altura,
+      z: para.z,
+      alturaSalto: p.altura,
+      escalaY: p.escalaY,
+      rotacaoY: rotacaoPadrao,
+      raboY,
+      olhoScaleY,
+      boca: 1,
+    };
+  }
+
+  const p = puloFofinho(tp, alturaPulo * (reduzirMovimento ? 0.3 : 1));
+  const k = Math.max(0, Math.min(1, (tp - 0.15) / 0.6));
+  const mudouDeLugar = Math.abs(de.x - para.x) > 1e-4 || Math.abs(de.z - para.z) > 1e-4;
+  const rotacaoY = (mudouDeLugar && tp < 0.8)
+    ? Math.atan2(de.x - para.x, de.z - para.z)
+    : rotacaoPadrao;
+
+  return {
+    x: de.x + (para.x - de.x) * k,
+    y: de.y + (para.y - de.y) * k + p.altura,
+    z: de.z + (para.z - de.z) * k,
+    alturaSalto: p.altura,
+    escalaY: p.escalaY,
+    rotacaoY,
+    raboY,
+    olhoScaleY,
+    boca: Math.max(0, Math.min(1, Number(bocaAberta) || 0)),
+  };
+}

@@ -1429,10 +1429,12 @@ passeio longo ficou comprido demais (cronometrar). **Ajustar o plano antes da Fa
 **Captura:** pulos com o dino novo comparado a `capturas/musica.png` e `capturas/dino-jogo.png`.
 
 **Aceite:**
-- [ ] Dino ≥ 98 px de altura na câmera de pulos; placas laranja e rabo visíveis de cima.
-- [ ] Nunca de costas parado.
-- [ ] `?medir` ≤ 150 chamadas no parque.
-- [ ] Portão de captura com o ok do Diego.
+- [x] Dino ≥ 98 px de altura na câmera de pulos; placas laranja e rabo visíveis de cima. (Medido em 1366×768 em `/tmp/p18-capturas/etapa-d1-pulos.png`: dino com 129×150 px, placas laranja e rabo visíveis, `tests/passeio-na-cidade-parque.test.js`)
+- [x] Nunca de costas parado. (`ROTACAO_DINO_ESTACAO` e `calcularPoseDino` em `animacoes.js` testados em `tests/passeio-na-cidade-parque.test.js`)
+- [x] `?medir` ≤ 150 chamadas no parque. (`116` chamadas e `83.777` triângulos em `/tmp/p18-capturas/etapa-d1-pulos.png`)
+- [ ] Portão de captura com o ok do Diego. (falta o Diego)
+
+> **Revisão D1 (2026-11-30, Antigravity).** Criado `cena/pecas-parque.js` com `criarDinoNovo` e `abrirBocaDoDino` copiados da referência (grupos animados separados em `userData` e pernas com pivô no quadril). Adicionadas `ROTACAO_DINO_ESTACAO` e `calcularPoseDino` em `animacoes.js` (parado 3/4 de frente, respiração ±2 %, rabo ±0,15 rad, pisca a cada 3 s por 0,16 s e boca aberta na festa). Atualizados `cena/cidade.js` (mantendo `criarDino` em `cena/pecas.js` porque `docs/planos/p18-referencia/cena.js` ainda o importa) e `cena/sincronizar.js` (pivô dos olhos preservado sem alterar `position.y`). Passam `npm test` (56 arquivos / 744 testes com Teste de Ouro intacto), `typecheck` e `build`. Falta aprovação visual do Diego para `/tmp/p18-capturas/etapa-d1-pulos.png`.
 
 > **Prompt:** “Execute a Etapa D1. O dino antigo parecia uma bola verde de cima: compare as
 > duas capturas antes de pedir o ok.”

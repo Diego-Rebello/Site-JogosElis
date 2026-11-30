@@ -10,6 +10,10 @@ import {
   falaDePuloErrado,
   falaDoPulo,
 } from '../rael/passeio-na-cidade/parque/pulos.js';
+import {
+  ROTACAO_DINO_ESTACAO,
+  calcularPoseDino,
+} from '../rael/passeio-na-cidade/animacoes.js';
 
 describe('Passeio na Cidade — brincadeiras do parque e pulos (Etapa A3)', () => {
   it('registra pulos seguindo o contrato da seção 2.3', () => {
@@ -105,6 +109,47 @@ describe('Passeio na Cidade — brincadeiras do parque e pulos (Etapa A3)', () =
     const numerosA = [sa(), sa(), sa()];
     expect([sb(), sb(), sb()]).toEqual(numerosA);
     expect(sortearDaBrincadeira(a, indice + 1)()).not.toBe(numerosA[0]);
+  });
+});
+
+describe('Passeio na Cidade — Dino 2.0 (Etapa D1, seção 1.5)', () => {
+  it('parado, o dino fica 3/4 de frente em todas as estações (nunca de costas)', () => {
+    for (const [estacao, rot] of Object.entries(ROTACAO_DINO_ESTACAO)) {
+      const pose = calcularPoseDino({ parado: true, estacao, tempo: 0 });
+      expect(pose.rotacaoY).toBe(rot);
+      expect(Math.cos(pose.rotacaoY)).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('respira (±2%), balança o rabo (±0,15 rad) e pisca a cada 3 s por 0,16 s', () => {
+    const escalas = [];
+    const rabos = [];
+    for (let t = 0; t <= 4; t += 0.05) {
+      const p = calcularPoseDino({ parado: true, tempo: t });
+      escalas.push(p.escalaY);
+      rabos.push(p.raboY);
+    }
+    expect(Math.max(...escalas)).toBeCloseTo(1.02, 2);
+    expect(Math.min(...escalas)).toBeCloseTo(0.98, 2);
+    expect(Math.max(...rabos)).toBeCloseTo(0.15, 2);
+    expect(Math.min(...rabos)).toBeCloseTo(-0.15, 2);
+
+    expect(calcularPoseDino({ parado: true, tempo: 0.08 }).olhoScaleY).toBeCloseTo(0.15, 2);
+    expect(calcularPoseDino({ parado: true, tempo: 0.2 }).olhoScaleY).toBe(1);
+    expect(calcularPoseDino({ parado: true, tempo: 3.08 }).olhoScaleY).toBeCloseTo(0.15, 2);
+  });
+
+  it('vira para o destino só durante o pulo e abre a boca na festa', () => {
+    const de = { x: 14.4, y: 0.2, z: 21.8 };
+    const para = { x: 12, y: 0.9, z: 22.5 };
+    const meio = calcularPoseDino({ parado: false, de, para, tPulo: 0.45, estacao: 'pulos' });
+    expect(meio.alturaSalto).toBeGreaterThan(0);
+    expect(meio.rotacaoY).toBeCloseTo(Math.atan2(de.x - para.x, de.z - para.z), 5);
+    expect(meio.boca).toBe(0);
+
+    const festa = calcularPoseDino({ parado: false, de: para, para, tPulo: 0.3, festa: true, estacao: 'pulos' });
+    expect(festa.boca).toBe(1);
+    expect(festa.rotacaoY).toBe(ROTACAO_DINO_ESTACAO.pulos);
   });
 });
 

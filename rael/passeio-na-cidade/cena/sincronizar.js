@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import {
   INCLINACAO_MAXIMA,
+  ROTACAO_DINO_ESTACAO,
+  calcularPoseDino,
   moleDeChegada,
   poseDoCarro,
   puloFofinho,
@@ -28,6 +30,7 @@ import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, balaoDePensamento, criarBichinho, criarEstrela,
   criarEstrelasInstanciadas, criarItem,
 } from './pecas-cidade.js';
+import { abrirBocaDoDino } from './pecas-parque.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarBuracoNaRua,
   criarCarroSemCombustivel, criarFogo, criarGuaxinim, criarJatoDeAgua,
@@ -63,8 +66,6 @@ const DURACAO_AFUNDAR = 0.6;
 const ALTURA_PULO_DINO = 1.3;
 const ALTURA_FESTA_DINO = 0.8;
 const DURACAO_NAO_DINO = 0.6;
-const INTERVALO_PISCAR = 3;
-const DURACAO_PISCAR = 0.16;
 const DURACAO_TORCIDA = 0.7;
 // A câmera vai para os blocos (e volta) em 1 s.
 const DURACAO_CAMERA_PARQUE = 1;
@@ -152,10 +153,11 @@ export function criarSincronizador({
     });
   }
   const olhosDino = dino.userData.olhos;
-  const alturaOlhosDino = dino.userData.alturaOlhos || 0;
+  const raboDino = dino.userData.rabo;
+  const contatoDino = dino.userData.contato;
   const centroBloco = new THREE.Vector3();
   const afundamentos = new Map();
-  let rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
+  let rotacaoDino = ROTACAO_DINO_ESTACAO.pulos;
   let naoDinoTempo = -1;
   let torcidaTempo = -1;
   let fatorParque = 0;
@@ -1964,38 +1966,32 @@ export function criarSincronizador({
     }
 
     const pulo = blocos.pulo;
-    let pos;
-    let escalaY = 1;
-    let rotacaoAlvo = mapa.dinoInicial.rotacaoY || 0;
-    if (pulo) {
-      const tp = limitar01(pulo.tempo / pulo.duracao);
-      const de = topoDoBloco(pulo.de);
-      const para = topoDoBloco(pulo.para);
-      if (pulo.festa) {
-        // Pulo duplo de festa no último bloco, olhando para a câmera.
-        const p = puloFofinho((tp * 2) % 1, ALTURA_FESTA_DINO * (reduzirMovimento ? 0.3 : 1));
-        pos = { x: para.x, y: para.y + p.altura, z: para.z };
-        escalaY = p.escalaY;
-      } else {
-        const p = puloFofinho(tp, ALTURA_PULO_DINO * (reduzirMovimento ? 0.3 : 1));
-        const k = limitar01((tp - 0.15) / 0.6);
-        pos = {
-          x: THREE.MathUtils.lerp(de.x, para.x, k),
-          y: THREE.MathUtils.lerp(de.y, para.y, k) + p.altura,
-          z: THREE.MathUtils.lerp(de.z, para.z, k),
-        };
-        escalaY = p.escalaY;
-        // Só durante o pulo ele olha para o bloco de destino; parado, olha para a câmera.
-        if (pulo.de !== pulo.para && tp < 0.8) rotacaoAlvo = Math.atan2(de.x - para.x, de.z - para.z);
-      }
-    } else {
-      pos = topoDoBloco(blocos.emCima || 0);
-      escalaY = (reduzirMovimento || imediato) ? 1 : 1 + Math.sin(t * 3) * 0.015;
-    }
+    const poseDino = pulo
+      ? calcularPoseDino({
+        parado: false,
+        de: topoDoBloco(pulo.de),
+        para: topoDoBloco(pulo.para),
+        tPulo: limitar01(pulo.tempo / pulo.duracao),
+        festa: Boolean(pulo.festa),
+        estacao: 'pulos',
+        tempo: t,
+        reduzirMovimento,
+        imediato,
+        alturaPulo: ALTURA_PULO_DINO,
+        alturaFesta: ALTURA_FESTA_DINO,
+      })
+      : calcularPoseDino({
+        parado: true,
+        para: topoDoBloco(blocos.emCima || 0),
+        estacao: 'pulos',
+        tempo: t,
+        reduzirMovimento,
+        imediato,
+      });
 
     rotacaoDino = (imediato || dt <= 0)
-      ? rotacaoAlvo
-      : rotacaoDino + diferencaAngular(rotacaoDino, rotacaoAlvo) * (1 - Math.exp(-14 * dt));
+      ? poseDino.rotacaoY
+      : rotacaoDino + diferencaAngular(rotacaoDino, poseDino.rotacaoY) * (1 - Math.exp(-14 * dt));
     let nao = 0;
     if (naoDinoTempo >= 0) {
       naoDinoTempo += dt;
@@ -2006,18 +2002,16 @@ export function criarSincronizador({
       }
     }
 
-    dino.position.set(pos.x, pos.y, pos.z);
+    dino.position.set(poseDino.x, poseDino.y, poseDino.z);
     dino.rotation.y = rotacaoDino + nao;
-    aplicarEscalaCorpo(dino.userData.corpo, escalaY);
+    aplicarEscalaCorpo(dino.userData.corpo, poseDino.escalaY);
+    abrirBocaDoDino(dino, poseDino.boca);
+    if (raboDino) raboDino.rotation.y = poseDino.raboY;
+    if (contatoDino) contatoDino.position.y = 0.02 - poseDino.alturaSalto;
 
-    // Pisca a cada 3 s (fecha e abre os olhos sem tirá-los do lugar).
-    const fase = ((t % INTERVALO_PISCAR) + INTERVALO_PISCAR) % INTERVALO_PISCAR;
-    const olho = (!reduzirMovimento && fase < DURACAO_PISCAR)
-      ? 1 - 0.9 * Math.sin((fase / DURACAO_PISCAR) * Math.PI)
-      : 1;
+    // Pisca a cada 3 s por 0,16 s (no Dino 2.0 o pivô dos olhos já fica no centro deles).
     if (olhosDino) {
-      olhosDino.scale.y = olho;
-      olhosDino.position.y = alturaOlhosDino * (1 - olho);
+      olhosDino.scale.y = poseDino.olhoScaleY;
     }
   }
 
@@ -2458,7 +2452,7 @@ export function criarSincronizador({
     naoDinoTempo = -1;
     torcidaTempo = -1;
     fatorParque = 0;
-    rotacaoDino = mapa.dinoInicial.rotacaoY || 0;
+    rotacaoDino = ROTACAO_DINO_ESTACAO.pulos;
     animacoesCasa.clear();
     animacoesLoja.clear();
     animacoesErro.clear();
