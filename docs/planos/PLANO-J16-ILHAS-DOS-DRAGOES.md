@@ -913,10 +913,15 @@ que fica fora do repositório.
    base do desempenho (2.4).
 
 **Aceite:**
-- [ ] Os quatro comandos passam sem mudança no código (anotar o número de arquivos e de testes).
-- [ ] Todas as vistas da referência abrem sem erro.
-- [ ] As duas capturas batem com as do repositório.
-- [ ] Os números do `?medir` da referência estão anotados.
+- [x] Os quatro comandos passam sem mudança no código (`npm install`: 69 pacotes, 0 vulnerabilidades; `npm test`: 62 arquivos, 815 testes passando; `npm run typecheck`; `npm run build`: 233 módulos, 373 endereços no precache).
+- [x] Todas as vistas da referência abrem sem erro (18 vistas da tabela 0.2 conferidas via `capturar.mjs` em `http://localhost:5175/docs/planos/j16-dragoes-referencia/`, todas com `pronto: true` e `erros: []`).
+- [x] As duas capturas batem com as do repositório (`jogo-1366.png` e `especies.png` comparadas visualmente com `docs/planos/j16-dragoes-referencia/capturas/`).
+- [x] Os números do `?medir` da referência estão anotados (`?vista=jogo`: `calls: 1359`, `triangles: 569784`, `points: 0`, `lines: 0`).
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: branch `j16-ilhas-dos-dragoes` confirmada (`8336ec2`), linha de base validada sem criar arquivos do jogo, todas as 18 vistas da tabela 0.2 capturadas e conferidas sem erros no console, `jogo-1366` e `especies` comparadas lado a lado com as do repositório e `?medir` anotado.
+- Fora do previsto: na 1.ª execução de `npm test`, `tests/passeio-na-cidade-bandido.test.js` deu timeout de 5 000 ms sob carga paralela; na reexecução imediata, todos os 62 arquivos / 815 testes passaram. O servidor DEV subiu na porta `5175` (5173 e 5174 ocupadas).
+- Falta: nada.
 
 > **Prompt:** “Execute a Etapa 0 de `docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md`. Leia antes as
 > seções 0 e 3. Não crie nenhum arquivo do jogo. Mostre a saída dos comandos, os números do
