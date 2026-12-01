@@ -998,12 +998,16 @@ ilhas têm de ter a mesma forma, as mesmas cores de bioma e a mesma água. É **
 faltem as árvores, os lugares, as nuvens e as ilhas do céu.
 
 **Aceite:**
-- [ ] `npm test`, `npm run typecheck` e `npm run build` passam (saída colada).
-- [ ] A página abre em `/Games/ilhas-dos-dragoes/` sem erro no console.
-- [ ] A captura `geral` foi aprovada pelo Diego.
-- [ ] `?medir` em `geral` dá ≤ 60 chamadas (terreno, água e céu).
-- [ ] O aviso “sem 3D” aparece quando o WebGL 2 é desligado no navegador (Chrome com
-  `--disable-webgl`).
+- [x] `npm test`, `npm run typecheck` e `npm run build` passam (`npm test`: 64 arquivos, 825 testes passando; `npm run typecheck` sem erros; `npm run build`: 242 módulos, `ilhas-dos-dragoes` 17,18 kB / 7,27 kB gzip, 379 endereços no precache).
+- [x] A página abre em `/Games/ilhas-dos-dragoes/` sem erro no console (`capturar.mjs` com `pronto: true`, nenhuma exceção; apenas o aviso esperado de `sw.js` no servidor DEV).
+- [ ] A captura `geral` foi aprovada pelo Diego (capturada em `/tmp/j16-capturas/etapa-A1-geral.png` e conferida com `geral.png`; **aguardando ok do Diego**).
+- [x] `?medir` em `geral` dá ≤ 60 chamadas (`calls: 19`, `triangles: 217070` com terreno agrupado em setores 400×400 m).
+- [x] O aviso “sem 3D” aparece quando o WebGL 2 é desligado no navegador (verificado no Chrome headless com `--disable-webgl --disable-webgl2`: `#aviso-sem-3d` visível, sem exceções).
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: `vite.config.ts` atualizado; `mundo.js` copiado com `cp` sem alterações; `index.html`, `ilhas-dos-dragoes.css`, `tela.js`, `cena/renderizador.js`, `cena/ceu.js`, `cena/terreno-dados.js`, `cena/terreno.js` e `cena/agua.js` criados; testes `ilhas-dos-dragoes-mundo.test.js` e `ilhas-dos-dragoes-terreno.test.js` passando; captura `etapa-A1-geral.png` conferida.
+- Fora do previsto: os pedaços de 100×100 m do terreno foram agrupados por setor de 400×400 m para manter `calls: 19` (≤ 60) e em `cena/agua.js` foi adicionada uma saia plana de mar profundo de 700 a 2500 m (1 malha) para evitar corte visível na vista `geral`.
+- Falta: aprovação visual da captura `etapa-A1-geral.png` pelo Diego.
 
 > **Prompt:** “Execute a Etapa A1 de `docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md`. Leia antes as
 > seções 0, 2.1, 2.4, 2.5 e 3. Copie `mundo.js` com `cp`, sem tocar. Mostre os testes, o `?medir`

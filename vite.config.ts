@@ -35,6 +35,7 @@ const paginas = {
   labirinto: 'Games/labirinto/index.html',
   memoria: 'Games/memoria/index.html',
   velha: 'Games/velha/index.html',
+  'ilhas-dos-dragoes': 'Games/ilhas-dos-dragoes/index.html',
   // Jogos do Rael: o site irmão de pré-alfabetização (seção 6 do MELHORIAS).
   rael: 'rael/index.html',
   'rael-configuracoes': 'rael/configuracoes.html',

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Choque um ovo, crie o seu dragão e explore um arquipélago 3D cheio de segredos e amigos!">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ilhas dos Dragões — Jogos da Elis">
+  <meta property="og:description" content="Explore seis ilhas e cinco ilhas do céu, descubra bichos e plantas e aprenda novos poderes com outros dragões.">
+  <meta name="theme-color" content="#4f9fea">
+  <title>Ilhas dos Dragões — Jogos da Elis</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/icone-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../../shared/base.css">
+  <link rel="stylesheet" href="./ilhas-dos-dragoes.css">
+  <script type="module" src="../../shared/pwa.js"></script>
+</head>
+<body>
+  <canvas id="mundo"></canvas>
+
+  <div id="aviso-sem-3d" class="aviso-tela" role="alert" hidden>
+    <div class="aviso-cartao">
+      <p>Este navegador não conseguiu abrir o 3D. Tente no Chrome ou no Safari atualizados.</p>
+      <a href="../../index.html" class="aviso-botao">← Início</a>
+    </div>
+  </div>
+
+  <div id="aviso-celular" class="aviso-tela" role="alert" hidden>
+    <div class="aviso-cartao">
+      <p>Este jogo é para computador ou tablet. 🐉</p>
+      <a href="../../index.html" class="aviso-botao">← Início</a>
+    </div>
+  </div>
+
+  <script type="module" src="./tela.js"></script>
+</body>
+</html>
