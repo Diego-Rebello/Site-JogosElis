@@ -288,6 +288,62 @@ const RECEITAS = {
   nota3: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[2]),
   nota4: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[3]),
   nota5: ctx => tocarNotaMusical(ctx, FREQUENCIAS_NOTAS[4]),
+
+  // Batida de asa do dragão (Ilhas dos Dragões, J16): sopro curto e baixinho (volume 0,04).
+  asa: ctx => {
+    const duracao = 0.14;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(340, ctx.currentTime);
+    filtro.Q.setValueAtTime(1.2, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.04, t0 + 0.025);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
+
+  // Respingo na água (Ilhas dos Dragões, J16).
+  respingo: ctx => {
+    const duracao = 0.28;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(1100, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(380, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(1.6, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+    glissando(ctx, { de: 280, para: 130, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

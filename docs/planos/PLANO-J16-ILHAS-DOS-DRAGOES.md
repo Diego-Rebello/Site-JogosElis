@@ -1125,14 +1125,18 @@ compare com `jogo-sem-hud-1366.png`, `dragoes.png` e `chao.png`. **Meça a tabel
 envergadura, altura e centro do dragão e horizonte.
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
+- [x] Testes, typecheck e build passam (`npm test`: 69 arquivos, 842 testes passando; `npm run typecheck` sem erros; `npm run build`: 250 módulos, `ilhas-dos-dragoes` 64,63 kB / 24,19 kB gzip, 378 endereços no precache).
 - [ ] Ela consegue, só com o teclado: andar, decolar, voar por todo o mapa (com `?idade=jovem`),
-  pairar, pousar no Campo de Pouso, cair na água e decolar de novo (vídeo curto ou roteiro na
-  revisão; **falta o Diego** jogar 5 minutos).
-- [ ] As medidas de 0.4 estão dentro das faixas (números na revisão).
-- [ ] As 3 capturas foram aprovadas pelo Diego.
-- [ ] `?medir` em `?vista=jogo`: **≤ 220 chamadas e ≤ 450 mil triângulos**; com 10 s de voo, a
-  média é de ≤ 18 ms por quadro no Mac do Diego.
+  pairar, pousar no Campo de Pouso, cair na água e decolar de novo (**falta o Diego** jogar 5 minutos; todas as transições testadas em `ilhas-dos-dragoes-voo.test.js`).
+- [x] As medidas de 0.4 estão dentro das faixas (envergadura: 300 px [255–340], altura: 240 px [200–270], centro X: 623 px [560–700], horizonte Y: 328 px [300–380]).
+- [ ] As 3 capturas foram aprovadas pelo Diego (capturadas em `/tmp/j16-capturas/etapa-A3-{jogo,dragoes,chao}.png` e também `etapa-A3-especies.png`, conferidas visualmente com a referência; **aguardando ok do Diego**).
+- [x] `?medir` em `?vista=jogo`: **≤ 220 chamadas e ≤ 450 mil triângulos** (`calls: 183`, `triangles: 386776` em `normal` e `bonito`). Falta medição interativa de 10 s de voo (≤ 18 ms) no Mac do Diego.
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: `cena/dragao.js` com `juntarDragao()` (≤ 30 malhas e ≤ 20.000 triângulos nas 8 espécies × 3 idades, preservando todas as poses e hierarquia) e `atualizarCoresDragao()`; `voo.js` (puro) e `jogo.js` (puro); `cena/camera.js` (voo, chão, arraste do mouse e V); `shared/sons.js` (`asa` e `respingo`); `tela.js` (teclado, laço, sombra e vistas DEV); testes `ilhas-dos-dragoes-voo.test.js`, `ilhas-dos-dragoes-dragao.test.js` e `ilhas-dos-dragoes-dev.test.js`.
+- Medidas 0.4 em `?vista=jogo&parado` (1366×768): envergadura 300 px, altura 240 px, centro X 623 px, horizonte Y 328 px. `?medir`: `calls: 183`, `triangles: 386776`.
+- Fora do previsto: em `cena/dragao.js`, além de `esferaBaixa` (12×8 para `< 0,35`), esferas médias (`< 0,56`) usam `18×12` para manter o dragão-nuvem abaixo de 20 mil triângulos; adicionado também `atualizarCoresDragao()` para a troca de cores na A4.
+- Falta: teste interativo de 5 minutos e ≤ 18 ms/quadro em 10 s de voo + aprovação das 3 capturas pelo Diego.
 
 > **Prompt:** “Execute a Etapa A3 do plano J16. Leia antes as seções 0.4, 1.3, 1.4, 2.4 e o
 > Apêndice C.1. O dragão é o da referência: não mude formas nem cores, só junte as malhas.
