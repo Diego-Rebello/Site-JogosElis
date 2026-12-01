@@ -1,0 +1,25 @@
+Figuras da referência do J16 — Ilhas dos Dragões
+================================================
+
+Todos os arquivos .svg desta pasta são do projeto OpenMoji.
+
+  OpenMoji — the open-source emoji and icon project
+  https://openmoji.org
+  Licença: Creative Commons Attribution-ShareAlike 4.0 International
+           (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/
+
+Baixados da versão colorida (color/svg) do repositório oficial, commit
+aeb8bb3a59e2de39c754ac79180c8131c906acea, e apenas renomeados:
+
+  1F432 → dragao.svg          1F409 → dragao-inteiro.svg   1F525 → fogo.svg
+  1F4A7 → gota.svg            1F32C → vento.svg            2744  → floco.svg
+  1F48E → cristal.svg         1F319 → lua.svg              1F5FA → mapa.svg
+  1F4D6 → caderno.svg         1F9ED → bussola.svg          1F989 → coruja.svg
+  2B50  → estrela.svg         2728  → brilho.svg           1F344 → cogumelo.svg
+  1F30B → vulcao.svg          1F3D4 → montanha-neve.svg    1F3DD → ilha.svg
+  1F3DC → deserto.svg         2601  → nuvem.svg            1F95A → ovo.svg
+  1F98B → borboleta.svg       1F41F → peixe.svg            1F338 → flor.svg
+  1F332 → pinheiro.svg        23F8  → pausa.svg            1F50A → som.svg
+
+Nenhum desenho foi alterado. Quem redistribuir estes arquivos precisa manter
+esta atribuição e a mesma licença.

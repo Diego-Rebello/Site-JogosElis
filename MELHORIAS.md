@@ -62,6 +62,7 @@
 | J03 | Ditado Mágico | Alta | M | Sonnet | `shared/fala.js` (pronto, da P00) |
 | J12 | Quebra-Cabeça Deslizante | Baixa | P | Sonnet | T09 (pronta) |
 | J14 | Brincando de Rimar | Média | M | Opus | T09 (pronta); motor parcial já existe (P04) |
+| J16 | Ilhas dos Dragões (3D) | Alta | G | Opus (referências de arte: Claude) | `docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md`; decisões D1–D14 tomadas (2026-12-01) |
 | P01 | Quem Faz Esse Som? | Alta | M | Sonnet | P00 (pronta) |
 | P08 | O Que Vem Depois? | Média | P | Sonnet | P00 (pronta) |
 | P09 | Meu Nome | Alta | M | Sonnet | P00 (pronta) |
@@ -324,6 +325,28 @@ em Configurações ("Zerar progresso" apaga também o cofrinho); cofrinho com 6 
 ao carrinho, das linhas do cupom e da moedinha no cofrinho, desligadas com movimento reduzido.
 Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa.test.js` e
 `tests/mercadinho-figuras.test.js`. Matriz V01 a V12 verificada no build de produção.
+
+---
+
+### J16 — Ilhas dos Dragões
+
+**Status:** planejado em 2026-12-01; nada implementado. O Diego decidiu D1 a D14 em 2026-12-01
+(D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
+pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
+fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
+EF04MA16, EF04CI02, EF04CI03, EF04CI09, EF04CI10 e EF04CI11)
+
+Jogo 3D de exploração em three.js, em `Games/ilhas-dos-dragoes/` (id `ilhas-dos-dragoes`). A Elis
+choca um ovo, dá nome e cores ao seu dragão e voa por um arquipélago de 6 ilhas e 5 ilhas do céu.
+Ela enche o Caderno da Exploradora (96 descobertas) e faz amizade com 7 dragões, que ensinam
+poderes que abrem 24 segredos. Há também 100 estrelas, o mapa com névoa e mirantes, as pistas da
+Coruja por quadrado e rumo, dia e noite, fases da Lua e o Festival dos Dragões. Não tem game over
+nem relógio, e o jogo salva sozinho. São umas 8 a 12 horas de conteúdo.
+
+**O plano completo, com decisões, mecânica, arquitetura, etapas, critérios de aceite e as 96
+entradas do caderno, está em `docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md`.** A referência de
+arte, uma cena 3D conferida com 19 capturas, está em `docs/planos/j16-dragoes-referencia/`.
+O mundo (`mundo.js`) é copiado de lá sem mudança.
 
 ---
 

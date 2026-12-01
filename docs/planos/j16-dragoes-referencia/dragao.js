@@ -1,0 +1,583 @@
+// dragao.js — o dragão paramétrico (montado só com primitivas do three.js).
+//
+// Referência do plano docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md. O jogo copia este arquivo para
+// Games/ilhas-dos-dragoes/cena/dragao.js (Etapa A3). NÃO redesenhar o dragão no jogo: se algo
+// precisar mudar, muda aqui, tira captura, o Diego aprova, e só então vai para o jogo.
+//
+//   criarDragao({ especie, cores, idade })  → { raiz, partes, parametros }
+//   aplicarPose(dragao, pose, t)            → anima (pose: 'parado' | 'voando' | 'planando' |
+//                                             'andando' | 'sentado' | 'soprando' | 'feliz')
+//
+// Eixos do dragão: frente = +z, cima = +y. Os pés ficam em y = 0 na pose 'parado'.
+// idade: 0 = filhote (cabeção, olhão, asinha), 0,5 = jovem, 1 = adulto.
+
+import * as THREE from 'three';
+
+export const ESPECIES = Object.freeze({
+  // O dragão da criança: estas são só as cores iniciais; ela escolhe as dela (paleta abaixo).
+  elis: {
+    nome: 'Seu dragão', corpo: 0x3fb7b0, barriga: 0xffe6b0, asa: 0xff8f7e, detalhe: 0xffcf4d,
+    olho: 0xf2a23a, chifre: 'curvo', ponta: 'lanca', asaForma: 'morcego',
+  },
+  folha: {
+    nome: 'Dragão-folha', corpo: 0x5fbf4f, barriga: 0xdaf2a4, asa: 0x2f9446, detalhe: 0x8a5a33,
+    olho: 0xffd23f, chifre: 'galho', ponta: 'folha', asaForma: 'folha',
+  },
+  brasa: {
+    nome: 'Dragão-brasa', corpo: 0xe5553a, barriga: 0xffc23d, asa: 0x9a2b2b, detalhe: 0x3a2a2a,
+    olho: 0xfff07a, chifre: 'curvo', ponta: 'chama', asaForma: 'morcego', brilhoBarriga: 0.55,
+  },
+  gelo: {
+    nome: 'Dragão-gelo', corpo: 0x9fd6fb, barriga: 0xf6fbff, asa: 0xd9f3ff, detalhe: 0xe9f8ff,
+    olho: 0x3a7bd5, chifre: 'cristal', ponta: 'floco', asaForma: 'morcego',
+  },
+  agua: {
+    nome: 'Dragão-d’água', corpo: 0x2b8fb9, barriga: 0xc3f0e6, asa: 0x5ad3d6, detalhe: 0x1d6f93,
+    olho: 0xffe07a, chifre: 'bigode', ponta: 'nadadeira', asaForma: 'nadadeira',
+  },
+  cristal: {
+    nome: 'Dragão-cristal', corpo: 0xa49bd8, barriga: 0xeee8ff, asa: 0x6e62b8, detalhe: 0xff8fd0,
+    olho: 0x7a3cc2, chifre: 'cristal', ponta: 'cristal', asaForma: 'morcego', cristaisNasCostas: true,
+  },
+  nuvem: {
+    nome: 'Dragão-nuvem', corpo: 0xf5f6ff, barriga: 0xe2dcff, asa: 0xffffff, detalhe: 0xb9b3f0,
+    olho: 0x6aa8ff, chifre: 'curto', ponta: 'nuvem', asaForma: 'nuvem',
+  },
+  lua: {
+    nome: 'Dragão-lua', corpo: 0x2c3f86, barriga: 0x8fa2e6, asa: 0x1c2658, detalhe: 0xdfe6ff,
+    olho: 0xfff3a6, chifre: 'lua', ponta: 'estrela', asaForma: 'morcego', pintasQueBrilham: true,
+  },
+});
+
+/** Paleta da personalização (Etapa A4): 12 cores para cada parte. */
+export const PALETA = Object.freeze([
+  0x3fb7b0, 0x2b8fb9, 0x5b6ee1, 0x8e6cf0, 0xd45fd0, 0xff7aa8,
+  0xe5553a, 0xff9f45, 0xffcf4d, 0x7ccf5a, 0xf5f6ff, 0x4a4f63,
+]);
+
+const mix = (a, b, t) => a + (b - a) * t;
+
+/** Medidas que mudam com a idade. Tudo em "unidades de dragão" antes da escala final. */
+export function proporcoes(idade = 0.5) {
+  const a = Math.min(1, Math.max(0, idade));
+  return {
+    escala: mix(0.78, 1.35, a),
+    cabeca: mix(0.6, 0.47, a),
+    olho: mix(0.21, 0.15, a),
+    corpoLarg: mix(0.5, 0.56, a),
+    corpoAlt: mix(0.5, 0.54, a),
+    corpoComp: mix(0.6, 0.95, a),
+    pescoco: Math.round(mix(1, 3, a)),
+    pescocoPasso: mix(0.26, 0.3, a),
+    cauda: mix(1.15, 2.5, a),
+    caudaRaio: mix(0.28, 0.34, a),
+    asa: mix(1.2, 2.6, a),
+    perna: mix(0.36, 0.55, a),
+    chifre: mix(0.22, 0.62, a),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ajudantes de geometria
+// ---------------------------------------------------------------------------------------------
+
+const GEO = {
+  esfera: new THREE.SphereGeometry(1, 24, 16),
+  esferaBaixa: new THREE.SphereGeometry(1, 12, 8),
+  cone: new THREE.ConeGeometry(1, 1, 10),
+  cilindro: new THREE.CylinderGeometry(1, 1, 1, 10),
+  octa: new THREE.OctahedronGeometry(1, 0),
+};
+
+function mat(cor, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color: cor, roughness: 0.62, metalness: 0, ...extra });
+}
+
+function malha(geo, material, { pos = [0, 0, 0], esc = [1, 1, 1], rot = [0, 0, 0], sombra = true } = {}) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(...pos);
+  m.scale.set(...esc);
+  m.rotation.set(...rot);
+  m.castShadow = sombra;
+  m.receiveShadow = false;
+  return m;
+}
+
+/** Tubo que afina ao longo de uma curva (chifres, bigodes, garras). */
+function tuboAfinado(pontos, raioIni, raioFim, material, segmentos = 12, radial = 8) {
+  const curva = new THREE.CatmullRomCurve3(pontos.map(p => new THREE.Vector3(...p)));
+  const geo = new THREE.TubeGeometry(curva, segmentos, 1, radial, false);
+  const pos = geo.attributes.position;
+  const centro = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= segmentos; i += 1) {
+    const t = i / segmentos;
+    curva.getPointAt(t, centro);
+    const r = mix(raioIni, raioFim, t);
+    for (let j = 0; j <= radial; j += 1) {
+      const k = i * (radial + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(centro).multiplyScalar(r).add(centro);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  // tampa a ponta grossa com uma esfera
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = true;
+  g.add(m);
+  const tampa = malha(GEO.esferaBaixa, material, { pos: pontos[0], esc: [raioIni, raioIni, raioIni] });
+  g.add(tampa);
+  return g;
+}
+
+/** Placa plana a partir de um polígono no plano xz (x, z). Dupla face. */
+function placa(pontosXZ, material) {
+  const forma = new THREE.Shape(pontosXZ.map(([x, z]) => new THREE.Vector2(x, z)));
+  const geo = new THREE.ShapeGeometry(forma, 6);
+  geo.rotateX(Math.PI / 2); // (x, y, 0) → (x, 0, y)
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = true;
+  return m;
+}
+
+// ---------------------------------------------------------------------------------------------
+// O dragão
+// ---------------------------------------------------------------------------------------------
+
+export function criarDragao({ especie = 'elis', cores = {}, idade = 0.5 } = {}) {
+  const base = ESPECIES[especie] ?? ESPECIES.elis;
+  const C = { ...base, ...cores };
+  const P = proporcoes(idade);
+
+  const M = {
+    // o dragão-lua tem um brilho leve no corpo para aparecer no céu da noite
+    corpo: mat(C.corpo, C.pintasQueBrilham ? { emissive: 0x2a3c8f, emissiveIntensity: 0.55 } : {}),
+    barriga: mat(C.barriga, C.brilhoBarriga ? { emissive: C.barriga, emissiveIntensity: C.brilhoBarriga } : {}),
+    asa: mat(C.asa, { side: THREE.DoubleSide, roughness: 0.75 }),
+    detalhe: mat(C.detalhe, { roughness: 0.45 }),
+    olhoBranco: mat(0xffffff, { roughness: 0.25 }),
+    iris: mat(C.olho, { roughness: 0.3 }),
+    pupila: mat(0x15151c, { roughness: 0.2 }),
+    brilho: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    garra: mat(0xfff7e8, { roughness: 0.4 }),
+    narina: mat(0x2a1f24),
+    bochecha: mat(0xff9fb0, { transparent: true, opacity: 0.55, roughness: 0.9 }),
+    pinta: new THREE.MeshStandardMaterial({ color: 0xfff6c2, emissive: 0xfff0a0, emissiveIntensity: 1.2 }),
+    cristal: new THREE.MeshStandardMaterial({
+      color: C.detalhe, emissive: C.detalhe, emissiveIntensity: 0.35, roughness: 0.15, flatShading: true,
+    }),
+    chama: new THREE.MeshStandardMaterial({ color: 0xffb13b, emissive: 0xff6a1a, emissiveIntensity: 1.3, flatShading: true }),
+  };
+
+  const W = P.corpoLarg;
+  const H = P.corpoAlt;
+  const L = P.corpoComp;
+  const alturaDoCorpo = P.perna + H * 0.55;
+
+  const raiz = new THREE.Group();
+  raiz.name = 'dragao';
+  const escala = new THREE.Group();
+  escala.scale.setScalar(P.escala);
+  raiz.add(escala);
+
+  // corpoG: gira para inclinar o corpo (subir/descer) e balança na respiração
+  const corpoG = new THREE.Group();
+  corpoG.position.y = alturaDoCorpo;
+  escala.add(corpoG);
+
+  // tronco + barriga (a barriga é uma esfera menor que "aparece" por baixo)
+  corpoG.add(malha(GEO.esfera, M.corpo, { esc: [W, H, L] }));
+  corpoG.add(malha(GEO.esfera, M.barriga, { pos: [0, -H * 0.16, L * 0.1], esc: [W * 0.8, H * 0.84, L * 0.9] }));
+
+  if (C.pintasQueBrilham) {
+    for (const [x, y, z, r] of [[0.32, 0.3, 0.1, 0.09], [-0.3, 0.32, -0.15, 0.08], [0.18, 0.42, -0.4, 0.07], [-0.15, 0.4, 0.35, 0.07], [0.4, 0.1, -0.35, 0.07], [-0.38, 0.12, 0.3, 0.06], [0, 0.5, -0.1, 0.08]]) {
+      corpoG.add(malha(GEO.esferaBaixa, M.pinta, { pos: [x * W / 0.5, y * H / 0.5, z * L / 0.8], esc: [r, r, r], sombra: false }));
+    }
+  }
+
+  // ---------------- pescoço e cabeça ----------------
+  const pescocoBase = new THREE.Group();
+  pescocoBase.position.set(0, H * 0.42, L * 0.72);
+  corpoG.add(pescocoBase);
+
+  let elo = pescocoBase;
+  const elosDoPescoco = [];
+  for (let i = 0; i < P.pescoco; i += 1) {
+    const g = new THREE.Group();
+    g.position.set(0, i === 0 ? 0 : P.pescocoPasso * 0.8, i === 0 ? 0 : P.pescocoPasso * 0.55);
+    const r = mix(0.33, 0.27, i / Math.max(1, P.pescoco));
+    g.add(malha(GEO.esfera, M.corpo, { esc: [r, r * 1.05, r * 1.1] }));
+    g.add(malha(GEO.esfera, M.barriga, { pos: [0, -r * 0.18, r * 0.32], esc: [r * 0.74, r * 0.85, r * 0.8] }));
+    elo.add(g);
+    elosDoPescoco.push(g);
+    elo = g;
+  }
+
+  const cabeca = new THREE.Group();
+  const Rc = P.cabeca;
+  cabeca.position.set(0, P.pescocoPasso * 0.85 + Rc * 0.45, P.pescocoPasso * 0.6 + Rc * 0.2);
+  elo.add(cabeca);
+
+  cabeca.add(malha(GEO.esfera, M.corpo, { esc: [Rc, Rc * 0.92, Rc * 0.98] }));
+  // focinho e queixo
+  cabeca.add(malha(GEO.esfera, M.corpo, { pos: [0, -Rc * 0.22, Rc * 0.72], esc: [Rc * 0.66, Rc * 0.5, Rc * 0.62] }));
+  const queixo = malha(GEO.esfera, M.barriga, { pos: [0, -Rc * 0.45, Rc * 0.62], esc: [Rc * 0.56, Rc * 0.3, Rc * 0.56] });
+  cabeca.add(queixo);
+  for (const lado of [1, -1]) {
+    cabeca.add(malha(GEO.esferaBaixa, M.narina, { pos: [lado * Rc * 0.2, -Rc * 0.06, Rc * 1.28], esc: [Rc * 0.06, Rc * 0.045, Rc * 0.05], sombra: false }));
+  }
+
+  // olhos: branco grande + íris + pupila + brilho (é o que dá a "cara" fofa)
+  const olhos = [];
+  const Ro = P.olho;
+  for (const lado of [1, -1]) {
+    const olho = new THREE.Group();
+    olho.position.set(lado * Rc * 0.5, Rc * 0.16, Rc * 0.6);
+    olho.rotation.y = lado * 0.5;
+    olho.add(malha(GEO.esfera, M.olhoBranco, { esc: [Ro, Ro * 1.08, Ro * 0.9], sombra: false }));
+    olho.add(malha(GEO.esfera, M.iris, { pos: [0, -Ro * 0.02, Ro * 0.42], esc: [Ro * 0.74, Ro * 0.8, Ro * 0.6], sombra: false }));
+    olho.add(malha(GEO.esfera, M.pupila, { pos: [0, -Ro * 0.02, Ro * 0.62], esc: [Ro * 0.46, Ro * 0.52, Ro * 0.42], sombra: false }));
+    olho.add(malha(GEO.esferaBaixa, M.brilho, { pos: [lado * -Ro * 0.22, Ro * 0.26, Ro * 0.9], esc: [Ro * 0.2, Ro * 0.2, Ro * 0.12], sombra: false }));
+    olho.add(malha(GEO.esferaBaixa, M.brilho, { pos: [lado * Ro * 0.18, -Ro * 0.22, Ro * 0.92], esc: [Ro * 0.09, Ro * 0.09, Ro * 0.06], sombra: false }));
+    cabeca.add(olho);
+    olhos.push(olho);
+    // bochecha rosada (só aparece bem no filhote)
+    if (idade < 0.7) {
+      cabeca.add(malha(GEO.esferaBaixa, M.bochecha, { pos: [lado * Rc * 0.62, -Rc * 0.28, Rc * 0.46], esc: [Rc * 0.18, Rc * 0.1, Rc * 0.12], sombra: false }));
+    }
+  }
+
+  // chifres
+  const hc = P.chifre;
+  for (const lado of [1, -1]) {
+    const x = lado * Rc * 0.36;
+    let chifre;
+    switch (C.chifre) {
+      case 'galho':
+        chifre = tuboAfinado([[x, Rc * 0.6, -Rc * 0.1], [x * 1.3, Rc * 0.6 + hc * 0.6, -Rc * 0.3], [x * 1.9, Rc * 0.6 + hc, -Rc * 0.45]], 0.07, 0.025, M.detalhe);
+        chifre.add(tuboAfinado([[x * 1.2, Rc * 0.6 + hc * 0.45, -Rc * 0.25], [x * 0.9, Rc * 0.6 + hc * 0.85, -Rc * 0.1]], 0.04, 0.02, M.detalhe, 6, 6));
+        break;
+      case 'cristal': {
+        chifre = new THREE.Group();
+        const c1 = malha(GEO.octa, M.cristal, { pos: [x * 1.1, Rc * 0.62 + hc * 0.35, -Rc * 0.25], esc: [0.07, hc * 0.55, 0.07], rot: [-0.55, 0, lado * -0.25] });
+        const c2 = malha(GEO.octa, M.cristal, { pos: [x * 1.55, Rc * 0.5 + hc * 0.2, -Rc * 0.2], esc: [0.05, hc * 0.35, 0.05], rot: [-0.4, 0, lado * -0.7] });
+        chifre.add(c1, c2);
+        break;
+      }
+      case 'lua':
+        chifre = tuboAfinado([[x, Rc * 0.6, -Rc * 0.05], [x * 1.6, Rc * 0.6 + hc * 0.55, -Rc * 0.35], [x * 1.2, Rc * 0.6 + hc * 0.95, -Rc * 0.15]], 0.075, 0.018, M.detalhe);
+        break;
+      case 'bigode':
+        chifre = tuboAfinado([[x * 0.6, -Rc * 0.18, Rc * 1.15], [x * 2.0, -Rc * 0.28, Rc * 1.05], [x * 3.2, -Rc * 0.55, Rc * 0.7]], 0.03, 0.012, M.detalhe, 10, 6);
+        chifre.add(tuboAfinado([[x, Rc * 0.62, -Rc * 0.1], [x * 1.2, Rc * 0.62 + hc * 0.4, -Rc * 0.45]], 0.06, 0.02, M.detalhe, 6, 6));
+        break;
+      case 'curto':
+        chifre = tuboAfinado([[x, Rc * 0.62, -Rc * 0.1], [x * 1.15, Rc * 0.62 + hc * 0.45, -Rc * 0.35]], 0.07, 0.03, M.detalhe, 6, 8);
+        break;
+      default: // curvo
+        chifre = tuboAfinado([[x, Rc * 0.58, -Rc * 0.05], [x * 1.15, Rc * 0.58 + hc * 0.55, -Rc * 0.35], [x * 1.05, Rc * 0.58 + hc * 0.7, -Rc * 0.75]], 0.085, 0.02, M.detalhe);
+    }
+    cabeca.add(chifre);
+    // orelhas-barbatana (leque) dos dois lados
+    const orelha = placa([[0, 0], [Rc * 0.55, -Rc * 0.18], [Rc * 0.42, -Rc * 0.38], [Rc * 0.6, -Rc * 0.55], [0, -Rc * 0.35]], M.asa);
+    orelha.position.set(lado * Rc * 0.72, Rc * 0.05, -Rc * 0.05);
+    orelha.rotation.set(0.25, lado > 0 ? 0.35 : Math.PI - 0.35, lado * 0.5);
+    cabeca.add(orelha);
+  }
+
+  // ---------------- cauda (corrente de elos que balança) ----------------
+  const caudaBase = new THREE.Group();
+  caudaBase.position.set(0, H * 0.05, -L * 0.82);
+  caudaBase.rotation.x = -0.18;
+  corpoG.add(caudaBase);
+  const N_CAUDA = 8;
+  const passoCauda = P.cauda / N_CAUDA;
+  const elosDaCauda = [];
+  let eloCauda = caudaBase;
+  for (let i = 0; i < N_CAUDA; i += 1) {
+    const g = new THREE.Group();
+    g.position.z = i === 0 ? 0 : -passoCauda;
+    const r = mix(P.caudaRaio, 0.06, Math.pow(i / N_CAUDA, 0.9));
+    g.add(malha(GEO.esfera, M.corpo, { pos: [0, 0, -passoCauda * 0.5], esc: [r, r * 0.95, passoCauda * 1.05] }));
+    eloCauda.add(g);
+    elosDaCauda.push(g);
+    eloCauda = g;
+  }
+  const ponta = criarPontaDaCauda(C.ponta, M, C);
+  ponta.position.z = -passoCauda * 0.9;
+  eloCauda.add(ponta);
+
+  // crista: espinhos da cabeça à cauda
+  const espinho = (pai, x, y, z, tam, incl = -0.5) => {
+    if (C.cristaisNasCostas) {
+      pai.add(malha(GEO.octa, M.cristal, { pos: [x, y + tam * 0.4, z], esc: [tam * 0.35, tam * 0.9, tam * 0.35], rot: [incl * 0.6, 0, 0] }));
+    } else if (C.asaForma === 'nuvem') {
+      pai.add(malha(GEO.esferaBaixa, M.asa, { pos: [x, y + tam * 0.1, z], esc: [tam * 0.55, tam * 0.45, tam * 0.55] }));
+    } else {
+      pai.add(malha(GEO.cone, M.detalhe, { pos: [x, y + tam * 0.35, z], esc: [tam * 0.32, tam, tam * 0.32], rot: [incl, 0, 0] }));
+    }
+  };
+  espinho(cabeca, 0, Rc * 0.85, -Rc * 0.35, 0.2);
+  espinho(corpoG, 0, H * 0.92, L * 0.35, 0.22);
+  espinho(corpoG, 0, H * 0.98, 0, 0.26);
+  espinho(corpoG, 0, H * 0.9, -L * 0.38, 0.22);
+  for (const el of elosDoPescoco) espinho(el, 0, 0.27, -0.05, 0.17);
+  elosDaCauda.forEach((el, i) => {
+    if (i < 6) espinho(el, 0, mix(P.caudaRaio, 0.06, i / N_CAUDA) * 0.8, -passoCauda * 0.4, mix(0.2, 0.08, i / 6));
+  });
+
+  // ---------------- pernas ----------------
+  const pernas = [];
+  const fazerPerna = (lado, frente) => {
+    const quadril = new THREE.Group();
+    quadril.position.set(lado * W * (frente ? 0.62 : 0.7), -H * (frente ? 0.3 : 0.28), (frente ? 0.45 : -0.42) * L);
+    corpoG.add(quadril);
+    const coxa = frente ? 0.17 : 0.24;
+    quadril.add(malha(GEO.esfera, M.corpo, { esc: [coxa, coxa * 1.15, coxa * 1.1] }));
+    const canela = new THREE.Group();
+    canela.position.set(0, -coxa * 0.5, frente ? 0.02 : 0.04);
+    quadril.add(canela);
+    const comp = alturaDoCorpo - H * 0.3 - coxa * 0.5;
+    canela.add(malha(GEO.esfera, M.corpo, { pos: [0, -comp * 0.45, 0], esc: [coxa * 0.55, comp * 0.55, coxa * 0.6] }));
+    const pe = new THREE.Group();
+    pe.position.set(0, -comp + 0.06, 0.05);
+    canela.add(pe);
+    pe.add(malha(GEO.esfera, M.corpo, { pos: [0, 0, 0.04], esc: [coxa * 0.62, 0.08, coxa * 0.85] }));
+    for (const dx of [-1, 0, 1]) {
+      pe.add(malha(GEO.cone, M.garra, { pos: [dx * coxa * 0.32, -0.01, coxa * 0.78], esc: [0.035, 0.1, 0.035], rot: [Math.PI / 2, 0, 0], sombra: false }));
+    }
+    pernas.push({ quadril, canela, pe, frente, lado });
+  };
+  fazerPerna(1, false); fazerPerna(-1, false); fazerPerna(1, true); fazerPerna(-1, true);
+
+  // ---------------- asas ----------------
+  const asas = [];
+  const S = P.asa;
+  for (const lado of [1, -1]) {
+    const espelho = new THREE.Group();
+    espelho.scale.x = lado; // a asa direita é a esquerda espelhada
+    espelho.position.set(lado * W * 0.55, H * 0.55, L * 0.22);
+    corpoG.add(espelho);
+    const ombro = new THREE.Group();
+    espelho.add(ombro);
+    asas.push({ ombro, lado, ...criarAsa(ombro, S, C.asaForma, M) });
+  }
+
+  // olhos piscam; boca: a "chama" do sopro sai daqui
+  const boca = new THREE.Group();
+  boca.position.set(0, -Rc * 0.3, Rc * 1.25);
+  cabeca.add(boca);
+
+  // sombra só no que importa (os olhos e brilhos já estão sem)
+  raiz.traverse(o => { if (o.isMesh && o.castShadow === undefined) o.castShadow = true; });
+
+  return {
+    raiz,
+    parametros: { especie, cores: C, idade, P, alturaDoCorpo },
+    partes: { escala, corpoG, pescocoBase, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas, boca, materiais: M },
+  };
+}
+
+function criarAsa(ombro, S, forma, M) {
+  // Braço: do ombro (0,0,0) até o punho. A membrana fica no plano xz (horizontal aberta).
+  const punho = [S * 0.46, 0.04 * S, S * 0.12];
+  const ossoMat = M.corpo;
+  const braco = tuboAfinado([[0, 0, 0], [punho[0] * 0.5, punho[1] + 0.04, punho[2] * 1.2], punho], 0.09, 0.06, ossoMat, 8, 8);
+  ombro.add(braco);
+
+  const antebraco = new THREE.Group();
+  antebraco.position.set(...punho);
+  ombro.add(antebraco);
+
+  const pontas = forma === 'nadadeira'
+    ? [[S * 0.42, 0, -S * 0.08], [S * 0.3, 0, -S * 0.36], [S * 0.06, 0, -S * 0.5]]
+    : [[S * 0.56, 0, -S * 0.06], [S * 0.42, 0, -S * 0.42], [S * 0.12, 0, -S * 0.6]];
+  if (forma !== 'nadadeira') {
+    for (const p of pontas) {
+      antebraco.add(tuboAfinado([[0, 0, 0], [p[0] * 0.5, 0.03, p[2] * 0.5], p], 0.05, 0.015, ossoMat, 6, 6));
+    }
+    // garrinha do polegar
+    antebraco.add(malha(GEO.cone, M.garra, { pos: [0.02, 0.06, 0.08], esc: [0.035, 0.12, 0.035], rot: [0.9, 0, 0], sombra: false }));
+  }
+
+  // Membrana de fora (presa ao antebraço) com a borda de trás em "ondinhas"
+  const recuo = (a, b, k = 0.3) => [mix(a[0], b[0], 0.5) * (1 - k), mix(a[2], b[2], 0.5) * (1 - k)];
+  let externa;
+  if (forma === 'folha') {
+    externa = [[0, 0.05], [pontas[0][0], pontas[0][2]], [pontas[0][0] * 0.95, pontas[0][2] - 0.18 * S], recuo(pontas[0], pontas[1], 0.1),
+      [pontas[1][0], pontas[1][2]], recuo(pontas[1], pontas[2], 0.12), [pontas[2][0], pontas[2][2]], [-0.02, -S * 0.32]];
+  } else if (forma === 'nuvem' || forma === 'nadadeira') {
+    externa = [[0, 0.05], [pontas[0][0], pontas[0][2]], recuo(pontas[0], pontas[1], 0.05), [pontas[1][0], pontas[1][2]],
+      recuo(pontas[1], pontas[2], 0.05), [pontas[2][0], pontas[2][2]], [-0.02, -S * 0.32]];
+  } else {
+    externa = [[0, 0.05], [pontas[0][0], pontas[0][2]], recuo(pontas[0], pontas[1]), [pontas[1][0], pontas[1][2]],
+      recuo(pontas[1], pontas[2]), [pontas[2][0], pontas[2][2]], [-0.02, -S * 0.32]];
+  }
+  const membranaExt = placa(externa, M.asa);
+  membranaExt.position.y = -0.01;
+  antebraco.add(membranaExt);
+
+  // Membrana de dentro (presa ao ombro): do corpo até o último dedo
+  const p3 = [punho[0] + pontas[2][0], punho[2] + pontas[2][2]];
+  const interna = [[0, 0.12], [punho[0], punho[2]], [punho[0] - 0.02, punho[2] - S * 0.32], p3,
+    [mix(p3[0], 0, 0.55), mix(p3[1], -S * 0.45, 0.55) + S * 0.08], [0, -S * 0.42]];
+  const membranaInt = placa(interna, M.asa);
+  membranaInt.position.y = -0.015;
+  ombro.add(membranaInt);
+
+  if (forma === 'nuvem') {
+    for (const p of pontas) {
+      antebraco.add(malha(GEO.esferaBaixa, M.asa, { pos: p, esc: [0.2 * S / 1.6, 0.14 * S / 1.6, 0.2 * S / 1.6] }));
+    }
+  }
+  return { antebraco, punho };
+}
+
+function criarPontaDaCauda(tipo, M, C) {
+  const g = new THREE.Group();
+  switch (tipo) {
+    case 'folha': {
+      const folha = placa([[0, 0], [0.16, -0.12], [0.18, -0.32], [0, -0.55], [-0.18, -0.32], [-0.16, -0.12]], M.asa);
+      g.add(folha);
+      break;
+    }
+    case 'chama': {
+      g.add(malha(GEO.cone, M.chama, { pos: [0, 0.05, -0.14], esc: [0.14, 0.42, 0.14], rot: [-1.2, 0, 0] }));
+      g.add(malha(GEO.cone, M.chama, { pos: [0.08, 0.06, -0.08], esc: [0.07, 0.24, 0.07], rot: [-1.0, 0, -0.5] }));
+      g.add(malha(GEO.cone, M.chama, { pos: [-0.08, 0.06, -0.08], esc: [0.07, 0.24, 0.07], rot: [-1.0, 0, 0.5] }));
+      break;
+    }
+    case 'floco':
+    case 'cristal': {
+      const m = tipo === 'floco' ? M.cristal : M.cristal;
+      g.add(malha(GEO.octa, m, { pos: [0, 0, -0.18], esc: [0.12, 0.12, 0.3] }));
+      g.add(malha(GEO.octa, m, { pos: [0.12, 0, -0.08], esc: [0.05, 0.05, 0.16], rot: [0, 0.9, 0] }));
+      g.add(malha(GEO.octa, m, { pos: [-0.12, 0, -0.08], esc: [0.05, 0.05, 0.16], rot: [0, -0.9, 0] }));
+      break;
+    }
+    case 'nadadeira': {
+      const n = placa([[0, 0.05], [0.04, -0.2], [0.02, -0.5], [0, -0.3], [-0.02, -0.5], [-0.04, -0.2]], M.asa);
+      n.rotation.z = Math.PI / 2;
+      g.add(n);
+      const n2 = placa([[0, 0.05], [0.3, -0.35], [0.12, -0.28], [0, -0.42], [-0.12, -0.28], [-0.3, -0.35]], M.asa);
+      g.add(n2);
+      break;
+    }
+    case 'nuvem':
+      for (const [x, y, z, r] of [[0, 0, -0.12, 0.16], [0.12, 0.04, -0.22, 0.12], [-0.11, 0.03, -0.24, 0.12], [0, 0.06, -0.32, 0.11]]) {
+        g.add(malha(GEO.esferaBaixa, M.asa, { pos: [x, y, z], esc: [r, r * 0.85, r] }));
+      }
+      break;
+    case 'estrela': {
+      const forma = new THREE.Shape();
+      for (let i = 0; i < 10; i += 1) {
+        const r = i % 2 ? 0.08 : 0.2;
+        const a = (i / 10) * Math.PI * 2;
+        const p = [Math.sin(a) * r, Math.cos(a) * r];
+        if (i === 0) forma.moveTo(...p); else forma.lineTo(...p);
+      }
+      const geo = new THREE.ExtrudeGeometry(forma, { depth: 0.06, bevelEnabled: false });
+      const e = new THREE.Mesh(geo, M.pinta);
+      e.position.set(0, 0, -0.22);
+      g.add(e);
+      break;
+    }
+    default: { // lança (losango)
+      const l = placa([[0, 0.02], [0.17, -0.18], [0, -0.42], [-0.17, -0.18]], M.detalhe);
+      l.rotation.z = Math.PI / 2;
+      g.add(l);
+      const l2 = placa([[0, 0.02], [0.17, -0.18], [0, -0.42], [-0.17, -0.18]], M.detalhe);
+      g.add(l2);
+    }
+  }
+  void C;
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Poses e animação (código, não esqueleto: cada parte é um Group que gira)
+// ---------------------------------------------------------------------------------------------
+
+// Asa dobrada: o braço aponta para trás e um pouco para cima; a membrana fica de pé, pendurada
+// ao longo do flanco, um pouco aberta para fora (como guarda-chuva fechado).
+const Q_DOBRA = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2));
+const Q_PARA_FORA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5);
+const Q_ERGUE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.38);
+const Q_ASA_DOBRADA = Q_ERGUE.clone().multiply(Q_PARA_FORA).multiply(Q_DOBRA);
+
+/**
+ * pose: 'parado' | 'voando' | 'planando' | 'andando' | 'sentado' | 'soprando' | 'feliz'
+ * t: tempo em segundos. opcoes.inclinacao: rolagem do corpo em curva (radianos, só no ar).
+ */
+export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}) {
+  const { corpoG, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas } = dragao.partes;
+  const { alturaDoCorpo, P } = dragao.parametros;
+  const noAr = pose === 'voando' || pose === 'planando';
+
+  // piscar: 0,12 s a cada ~3,7 s
+  const piscando = (t % 3.7) < 0.12;
+  for (const o of olhos) o.scale.y = piscando ? 0.12 : 1;
+
+  // respiração
+  const resp = Math.sin(t * 2.4);
+  corpoG.position.y = alturaDoCorpo + (noAr ? Math.sin(t * 5.2) * 0.06 : resp * 0.012);
+  corpoG.scale.set(1 + resp * 0.012, 1 + resp * 0.018, 1);
+  corpoG.rotation.set(noAr ? -0.12 - subida * 0.35 : 0, 0, noAr ? inclinacao : 0);
+
+  // pescoço e cabeça
+  elosDoPescoco.forEach((el, i) => {
+    el.rotation.x = noAr ? -0.25 + i * 0.05 : (pose === 'sentado' ? 0.05 : -0.05);
+  });
+  cabeca.rotation.set(noAr ? 0.28 + subida * 0.2 : Math.sin(t * 0.9) * 0.05, pose === 'feliz' ? Math.sin(t * 9) * 0.25 : Math.sin(t * 0.6) * 0.12, 0);
+
+  // cauda: onda que corre da base à ponta
+  const ampCauda = noAr ? 0.11 : 0.16;
+  elosDaCauda.forEach((el, i) => {
+    el.rotation.y = Math.sin(t * (noAr ? 4 : 2.2) - i * 0.55) * ampCauda * (0.4 + i * 0.12);
+    el.rotation.x = noAr ? 0.02 : (i < 3 ? 0.11 : -0.03);
+  });
+
+  // pernas
+  for (const p of pernas) {
+    if (noAr) {
+      p.quadril.rotation.x = p.frente ? 0.9 : -0.85;
+      p.canela.rotation.x = p.frente ? -1.1 : 0.6;
+    } else if (pose === 'andando') {
+      const fase = (p.lado > 0 ? 0 : Math.PI) + (p.frente ? Math.PI : 0);
+      p.quadril.rotation.x = Math.sin(t * 7 + fase) * 0.45;
+      p.canela.rotation.x = Math.max(0, -Math.sin(t * 7 + fase)) * 0.5;
+    } else if (pose === 'sentado') {
+      p.quadril.rotation.x = p.frente ? 0 : -1.2;
+      p.canela.rotation.x = p.frente ? 0 : 1.2;
+    } else {
+      p.quadril.rotation.x = 0;
+      p.canela.rotation.x = 0;
+    }
+  }
+  if (pose === 'andando') corpoG.position.y += Math.abs(Math.sin(t * 7)) * 0.04;
+  if (pose === 'sentado') {
+    corpoG.position.y -= P.perna * 0.45;
+    corpoG.rotation.x = -0.35;
+  }
+
+  // asas
+  for (const a of asas) {
+    if (pose === 'voando') {
+      const bate = Math.sin(t * 6.5);
+      a.ombro.rotation.set(0, 0.12, 0.15 + bate * 0.62);
+      a.antebraco.rotation.set(0, 0, Math.sin(t * 6.5 - 0.9) * 0.4);
+    } else if (pose === 'planando') {
+      a.ombro.rotation.set(0, 0.08, 0.12 + Math.sin(t * 1.4) * 0.05);
+      a.antebraco.rotation.set(0, 0, -0.06);
+    } else if (pose === 'feliz') {
+      const bate = Math.sin(t * 9);
+      a.ombro.rotation.set(0, 0.5, 0.7 + bate * 0.35);
+      a.antebraco.rotation.set(0, 0.6, -0.4);
+    } else {
+      // dobradas ao longo do corpo
+      a.ombro.quaternion.copy(Q_ASA_DOBRADA);
+      a.antebraco.rotation.set(0, -0.1, Math.PI - 0.18 + resp * 0.02);
+    }
+  }
+}

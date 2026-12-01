@@ -1,0 +1,455 @@
+// pecas.js — as peças do cenário (só primitivas). Cada fábrica devolve um THREE.Group com a
+// base em y = 0. As que se repetem muito (árvores, pedras, cogumelos) viram InstancedMesh com
+// instanciar(); as únicas (mirante, ninho, coruja) entram como Group.
+//
+// Referência do plano docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md. O jogo copia para
+// Games/ilhas-dos-dragoes/cena/pecas.js.
+
+import * as THREE from 'three';
+
+export const COR = Object.freeze({
+  tronco: 0x8a5a3b, troncoClaro: 0xa8754d,
+  copa1: 0x5cb85a, copa2: 0x78c95b, copa3: 0x3f9a4a, copaFloresta: 0x2f8a46, copaFloresta2: 0x46a04f,
+  pinho: 0x2f7d55, pinhoNeve: 0xf3f8ff,
+  palmeira: 0x5cbf5a,
+  cogumeloCaule: 0xfff1da, cogumeloChapeu1: 0xe8504a, cogumeloChapeu2: 0x9a63d8, cogumeloChapeu3: 0x3fa7d6, pinta: 0xfffaf0,
+  pedra: 0xa39c92, pedraEscura: 0x6f6863, basalto: 0x4b403e,
+  cristalRosa: 0xff8fd0, cristalAzul: 0x7fd3ff, cristalLilas: 0xb79bff,
+  gelo: 0xcdeeff,
+  coral1: 0xff7a8a, coral2: 0xffa64d, coral3: 0xb56bff,
+  flor1: 0xff6fa8, flor2: 0xffd84d, flor3: 0xffffff, flor4: 0x9b7bff,
+  palha: 0xd9b56a, palhaEscura: 0xb48a45,
+  pedraMirante: 0xd8d0c2, pedraMiranteEscura: 0xa99f8f, telhado: 0x4f7fd9, bandeira: 0xff5d5d,
+  lava: 0xff6a1a, ouro: 0xffcf4d, nuvem: 0xffffff,
+  coruja: 0xb78a5c, corujaBarriga: 0xf3dfb8, corujaOculos: 0x3a3a48,
+});
+
+const geos = new Map();
+function geo(chave, fazer) {
+  if (!geos.has(chave)) geos.set(chave, fazer());
+  return geos.get(chave);
+}
+const mats = new Map();
+export function mat(cor, extra = {}) {
+  const chave = `${cor}|${JSON.stringify(extra)}`;
+  if (!mats.has(chave)) {
+    mats.set(chave, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.85, metalness: 0, ...extra }));
+  }
+  return mats.get(chave);
+}
+
+function parte(g, material, { pos = [0, 0, 0], esc = [1, 1, 1], rot = [0, 0, 0] } = {}) {
+  const m = new THREE.Mesh(g, material);
+  m.position.set(...pos);
+  m.scale.set(...esc);
+  m.rotation.set(...rot);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+const G = {
+  ico: () => geo('ico', () => new THREE.IcosahedronGeometry(1, 0)),
+  ico1: () => geo('ico1', () => new THREE.IcosahedronGeometry(1, 1)),
+  dodeca: () => geo('dodeca', () => new THREE.DodecahedronGeometry(1, 0)),
+  cil: () => geo('cil', () => new THREE.CylinderGeometry(1, 1, 1, 8)),
+  tronco: () => geo('tronco', () => new THREE.CylinderGeometry(0.7, 1, 1, 7)),
+  cone: () => geo('cone', () => new THREE.ConeGeometry(1, 1, 8)),
+  cone6: () => geo('cone6', () => new THREE.ConeGeometry(1, 1, 6)),
+  octa: () => geo('octa', () => new THREE.OctahedronGeometry(1, 0)),
+  esfera: () => geo('esfera', () => new THREE.SphereGeometry(1, 16, 12)),
+  meiaEsfera: () => geo('meiaEsfera', () => new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+  toro: () => geo('toro', () => new THREE.TorusGeometry(1, 0.32, 8, 20)),
+};
+
+const plano = cor => mat(cor, { flatShading: true });
+
+// ---------------------------------------------------------------------------------------------
+// Vegetação
+// ---------------------------------------------------------------------------------------------
+
+export function arvoreRedonda(cor = COR.copa1) {
+  const g = new THREE.Group();
+  g.add(parte(G.tronco(), plano(COR.tronco), { pos: [0, 1.6, 0], esc: [0.38, 3.2, 0.38] }));
+  g.add(parte(G.ico(), plano(cor), { pos: [0, 4.4, 0], esc: [2.4, 2.1, 2.4] }));
+  g.add(parte(G.ico(), plano(cor), { pos: [0.9, 3.6, 0.5], esc: [1.5, 1.3, 1.5], rot: [0.4, 0.8, 0] }));
+  g.add(parte(G.ico(), plano(cor), { pos: [-0.8, 3.8, -0.4], esc: [1.4, 1.3, 1.4], rot: [0.2, 0.3, 0.5] }));
+  return g;
+}
+
+export function pinheiro(comNeve = false) {
+  const g = new THREE.Group();
+  g.add(parte(G.tronco(), plano(COR.tronco), { pos: [0, 0.8, 0], esc: [0.3, 1.6, 0.3] }));
+  const andares = [[1.9, 2.4, 1.9], [1.5, 2.1, 3.3], [1.05, 1.8, 4.6]];
+  for (const [r, h, y] of andares) {
+    g.add(parte(G.cone6(), plano(COR.pinho), { pos: [0, y, 0], esc: [r, h, r] }));
+    if (comNeve) g.add(parte(G.cone6(), plano(COR.pinhoNeve), { pos: [0, y + h * 0.28, 0], esc: [r * 0.62, h * 0.46, r * 0.62] }));
+  }
+  return g;
+}
+
+export function palmeira() {
+  const g = new THREE.Group();
+  const curva = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.4, 2.5, 0), new THREE.Vector3(1.2, 5.2, 0)]);
+  const t = new THREE.Mesh(new THREE.TubeGeometry(curva, 8, 0.22, 6), plano(COR.troncoClaro));
+  t.castShadow = true;
+  g.add(t);
+  const topo = new THREE.Vector3(1.2, 5.2, 0);
+  for (let i = 0; i < 7; i += 1) {
+    const folha = parte(G.cone(), plano(COR.palmeira), { pos: [topo.x, topo.y, topo.z], esc: [0.55, 3.0, 0.12] });
+    folha.rotation.set(0, (i / 7) * Math.PI * 2, 0);
+    folha.rotateZ(1.95);
+    folha.translateY(1.3);
+    g.add(folha);
+  }
+  g.add(parte(G.esfera(), plano(0x8a5a2b), { pos: [topo.x, topo.y - 0.25, 0.15], esc: [0.25, 0.25, 0.25] }));
+  return g;
+}
+
+export function cogumeloGigante(corChapeu = COR.cogumeloChapeu1, altura = 5) {
+  const g = new THREE.Group();
+  g.add(parte(G.cil(), mat(COR.cogumeloCaule), { pos: [0, altura / 2, 0], esc: [0.55, altura, 0.55] }));
+  g.add(parte(G.cil(), mat(COR.cogumeloCaule), { pos: [0, altura * 0.62, 0], esc: [0.9, 0.18, 0.9] }));
+  const chapeu = parte(G.meiaEsfera(), mat(corChapeu, { roughness: 0.55 }), { pos: [0, altura - 0.2, 0], esc: [2.6, 1.6, 2.6] });
+  g.add(chapeu);
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    const r = i % 2 ? 1.7 : 1.15;
+    const y = altura - 0.2 + Math.sqrt(Math.max(0, 1 - (r / 2.6) ** 2)) * 1.6;
+    g.add(parte(G.esfera(), mat(COR.pinta), { pos: [Math.cos(a) * r, y, Math.sin(a) * r], esc: [0.28, 0.12, 0.28] }));
+  }
+  return g;
+}
+
+export function arbustoComFlores(corFlor = COR.flor1) {
+  const g = new THREE.Group();
+  g.add(parte(G.ico(), plano(COR.copa2), { pos: [0, 0.55, 0], esc: [1.0, 0.75, 1.0] }));
+  g.add(parte(G.ico(), plano(COR.copa1), { pos: [0.7, 0.4, 0.3], esc: [0.7, 0.55, 0.7] }));
+  for (const [x, y, z] of [[0.3, 1.15, 0.4], [-0.5, 1.0, 0.2], [0.1, 1.05, -0.55], [0.95, 0.85, 0.55], [-0.2, 0.8, 0.8]]) {
+    g.add(parte(G.esfera(), mat(corFlor), { pos: [x, y, z], esc: [0.16, 0.16, 0.16] }));
+  }
+  return g;
+}
+
+export function rocha(cor = COR.pedra) {
+  const g = new THREE.Group();
+  g.add(parte(G.dodeca(), plano(cor), { pos: [0, 0.6, 0], esc: [1.6, 1.1, 1.3], rot: [0.3, 0.5, 0.1] }));
+  g.add(parte(G.dodeca(), plano(cor), { pos: [1.2, 0.3, 0.6], esc: [0.8, 0.6, 0.7], rot: [0.8, 0.2, 0.4] }));
+  return g;
+}
+
+export function cristais(cor = COR.cristalRosa) {
+  const g = new THREE.Group();
+  const m = mat(cor, { emissive: cor, emissiveIntensity: 0.45, roughness: 0.2, flatShading: true });
+  for (const [x, z, h, inc] of [[0, 0, 3.2, 0], [0.8, 0.3, 2.0, 0.35], [-0.7, 0.4, 2.3, -0.3], [0.2, -0.8, 1.6, 0.25], [-0.4, -0.5, 1.2, -0.4]]) {
+    const c = parte(G.octa(), m, { pos: [x, h * 0.45, z], esc: [0.42, h * 0.55, 0.42], rot: [inc * 0.6, 0.4, inc] });
+    g.add(c);
+  }
+  return g;
+}
+
+export function espinhosDeGelo() {
+  const g = new THREE.Group();
+  const m = mat(COR.gelo, { roughness: 0.15, flatShading: true, emissive: 0x9fd8ff, emissiveIntensity: 0.15 });
+  for (const [x, z, h] of [[0, 0, 4.5], [1.1, 0.4, 3], [-0.9, 0.6, 2.6], [0.3, -1, 2.2]]) {
+    g.add(parte(G.cone6(), m, { pos: [x, h / 2, z], esc: [0.55, h, 0.55], rot: [x * 0.08, 0, -x * 0.1] }));
+  }
+  return g;
+}
+
+/** Corais: 0 = cérebro (bola enrugada), 1 = tubos, 2 = leque. Nada que pareça gente. */
+export function coral(cor = COR.coral1, tipo = 0) {
+  const g = new THREE.Group();
+  const m = mat(cor, { roughness: 0.7, flatShading: true });
+  if (tipo === 0) {
+    g.add(parte(G.ico1(), m, { pos: [0, 0.45, 0], esc: [0.95, 0.65, 0.9] }));
+    g.add(parte(G.ico1(), m, { pos: [0.8, 0.3, 0.3], esc: [0.5, 0.38, 0.5] }));
+  } else if (tipo === 1) {
+    const claro = mat(0xfff0d8, { roughness: 0.6 });
+    for (const [x, z, h] of [[0, 0, 1.1], [0.35, 0.15, 0.8], [-0.3, 0.2, 0.9], [0.1, -0.35, 0.7], [-0.25, -0.25, 0.55]]) {
+      g.add(parte(G.cil(), m, { pos: [x, h / 2, z], esc: [0.16, h, 0.16] }));
+      g.add(parte(G.cil(), claro, { pos: [x, h, z], esc: [0.17, 0.05, 0.17] }));
+    }
+  } else {
+    const leque = new THREE.Mesh(new THREE.CircleGeometry(1, 9, 0, Math.PI), mat(cor, { side: THREE.DoubleSide, flatShading: true }));
+    leque.scale.set(1.1, 1.3, 1);
+    leque.position.y = 0.05;
+    g.add(leque);
+    g.add(parte(G.cil(), m, { pos: [0, 0.2, 0], esc: [0.1, 0.4, 0.1] }));
+  }
+  return g;
+}
+
+export function arvoreSeca() {
+  const g = new THREE.Group();
+  g.add(parte(G.tronco(), plano(0x5a4636), { pos: [0, 1.4, 0], esc: [0.28, 2.8, 0.28] }));
+  g.add(parte(G.cil(), plano(0x5a4636), { pos: [0.5, 2.6, 0], esc: [0.12, 1.4, 0.12], rot: [0, 0, -0.8] }));
+  g.add(parte(G.cil(), plano(0x5a4636), { pos: [-0.4, 2.3, 0.2], esc: [0.1, 1.1, 0.1], rot: [0.3, 0, 0.7] }));
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lugares
+// ---------------------------------------------------------------------------------------------
+
+export function ovo(corBase = 0xfff3dc, corPinta = 0x3fb7b0, tamanho = 1) {
+  const g = new THREE.Group();
+  g.add(parte(G.esfera(), mat(corBase, { roughness: 0.4 }), { pos: [0, 0.62 * tamanho, 0], esc: [0.5 * tamanho, 0.66 * tamanho, 0.5 * tamanho] }));
+  for (const [a, y, r] of [[0.2, 0.75, 0.12], [1.9, 0.5, 0.1], [3.4, 0.85, 0.09], [4.6, 0.4, 0.11], [5.6, 0.95, 0.08], [2.7, 1.05, 0.07]]) {
+    const raio = 0.5 * Math.sqrt(Math.max(0.05, 1 - ((y - 0.62) / 0.66) ** 2)) * tamanho;
+    g.add(parte(G.esfera(), mat(corPinta, { roughness: 0.5 }), { pos: [Math.cos(a) * raio, y * tamanho, Math.sin(a) * raio], esc: [r * tamanho, r * tamanho, r * 0.5 * tamanho], rot: [0, -a + Math.PI / 2, 0] }));
+  }
+  return g;
+}
+
+export function ninho({ comOvo = true } = {}) {
+  const g = new THREE.Group();
+  // fundo de palha
+  g.add(parte(G.cil(), plano(COR.palhaEscura), { pos: [0, 0.25, 0], esc: [2.1, 0.5, 2.1] }));
+  // a borda é feita de gravetos deitados em volta, em três voltas desencontradas
+  const graveto = plano(COR.palha);
+  const gravetoEsc = plano(COR.palhaEscura);
+  for (let volta = 0; volta < 3; volta += 1) {
+    const n = 16;
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2 + volta * 0.35;
+      const r = 2.25 - volta * 0.12;
+      const gr = parte(G.cil(), (i + volta) % 3 ? graveto : gravetoEsc, {
+        pos: [Math.cos(a) * r, 0.35 + volta * 0.32, Math.sin(a) * r],
+        esc: [0.13, 1.25, 0.13],
+      });
+      gr.rotation.set(Math.PI / 2, 0, 0);
+      gr.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -a + 0.2 * (volta - 1));
+      gr.rotateOnWorldAxis(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), 0.25 * ((i % 2) - 0.5));
+      g.add(gr);
+    }
+  }
+  // gravetos espetados para fora
+  for (let i = 0; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI * 2 + 0.15;
+    g.add(parte(G.cil(), gravetoEsc, { pos: [Math.cos(a) * 2.55, 0.7, Math.sin(a) * 2.55], esc: [0.06, 1.4, 0.06], rot: [Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2] }));
+  }
+  if (comOvo) {
+    const o = ovo();
+    o.position.y = 0.45;
+    o.scale.setScalar(1.35);
+    o.rotation.z = 0.12;
+    g.add(o);
+  }
+  return g;
+}
+
+export function mirante() {
+  const g = new THREE.Group();
+  const pedra = mat(COR.pedraMirante, { flatShading: true });
+  const escura = mat(COR.pedraMiranteEscura, { flatShading: true });
+  g.add(parte(G.cil(), escura, { pos: [0, 0.6, 0], esc: [3.4, 1.2, 3.4] }));
+  g.add(parte(new THREE.CylinderGeometry(2.1, 2.7, 1, 8), pedra, { pos: [0, 6.5, 0], esc: [1, 11, 1] }));
+  for (const y of [3.5, 7.5, 11.5]) g.add(parte(G.cil(), escura, { pos: [0, y, 0], esc: [2.6 - y * 0.03, 0.5, 2.6 - y * 0.03] }));
+  g.add(parte(G.cil(), escura, { pos: [0, 12.4, 0], esc: [3.0, 0.6, 3.0] }));
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    g.add(parte(G.cil(), pedra, { pos: [Math.cos(a) * 2.6, 13.2, Math.sin(a) * 2.6], esc: [0.22, 1.2, 0.22] }));
+  }
+  g.add(parte(G.cone(), mat(COR.telhado, { flatShading: true }), { pos: [0, 15.3, 0], esc: [3.4, 2.8, 3.4] }));
+  g.add(parte(G.cil(), mat(0x6b4a33), { pos: [0, 17.6, 0], esc: [0.08, 2.4, 0.08] }));
+  const band = parte(new THREE.PlaneGeometry(1.6, 0.9), mat(COR.bandeira, { side: THREE.DoubleSide }), { pos: [0.82, 18.3, 0] });
+  g.add(band);
+  // cristal-farol: acende quando o mirante é ativado (revela o pedaço do mapa)
+  g.add(parte(G.octa(), mat(COR.cristalAzul, { emissive: COR.cristalAzul, emissiveIntensity: 0.8, flatShading: true }), { pos: [0, 13.8, 0], esc: [0.7, 1.1, 0.7] }));
+  return g;
+}
+
+export function coruja() {
+  const g = new THREE.Group();
+  const corpo = mat(COR.coruja, { roughness: 0.8 });
+  g.add(parte(G.esfera(), corpo, { pos: [0, 0.8, 0], esc: [0.62, 0.8, 0.55] }));
+  g.add(parte(G.esfera(), mat(COR.corujaBarriga), { pos: [0, 0.7, 0.22], esc: [0.45, 0.6, 0.38] }));
+  g.add(parte(G.esfera(), corpo, { pos: [0, 1.62, 0], esc: [0.58, 0.5, 0.5] }));
+  for (const l of [1, -1]) {
+    g.add(parte(G.cone(), corpo, { pos: [l * 0.38, 2.05, -0.02], esc: [0.12, 0.32, 0.12], rot: [0, 0, l * -0.4] }));
+    g.add(parte(G.esfera(), mat(0xffffff, { roughness: 0.3 }), { pos: [l * 0.22, 1.66, 0.38], esc: [0.2, 0.2, 0.1] }));
+    g.add(parte(G.esfera(), mat(0x1d1d26), { pos: [l * 0.22, 1.66, 0.46], esc: [0.1, 0.11, 0.05] }));
+    g.add(parte(G.toro(), mat(COR.corujaOculos), { pos: [l * 0.22, 1.66, 0.47], esc: [0.2, 0.2, 0.2] }));
+    g.add(parte(G.esfera(), corpo, { pos: [l * 0.6, 0.85, -0.05], esc: [0.16, 0.55, 0.38], rot: [0, 0, l * 0.15] }));
+  }
+  g.add(parte(G.cone(), mat(0xffb23d), { pos: [0, 1.5, 0.5], esc: [0.09, 0.22, 0.09], rot: [Math.PI / 2 + 0.4, 0, 0] }));
+  // o mapa enrolado debaixo da asa
+  g.add(parte(G.cil(), mat(0xf6e7c1), { pos: [0.62, 0.55, 0.25], esc: [0.12, 0.9, 0.12], rot: [0, 0, 1.2] }));
+  return g;
+}
+
+export function casaDaCoruja() {
+  const g = new THREE.Group();
+  g.add(parte(G.tronco(), plano(COR.tronco), { pos: [0, 4, 0], esc: [2.1, 8, 2.1] }));
+  g.add(parte(G.ico(), plano(COR.copa3), { pos: [0, 10.5, 0], esc: [5.6, 4.4, 5.6] }));
+  g.add(parte(G.ico(), plano(COR.copa1), { pos: [2.6, 9.3, 1.6], esc: [3.4, 2.8, 3.4], rot: [0.3, 0.7, 0] }));
+  g.add(parte(G.ico(), plano(COR.copa2), { pos: [-2.7, 9.6, -1.2], esc: [3.2, 2.7, 3.2] }));
+  // porta redonda e janela
+  g.add(parte(G.cil(), mat(0x5b3a24), { pos: [0, 1.25, 1.62], esc: [0.85, 0.15, 0.85], rot: [Math.PI / 2, 0, 0] }));
+  g.add(parte(G.cil(), mat(0xffe9a0, { emissive: 0xffd56a, emissiveIntensity: 0.6 }), { pos: [0.4, 5.2, 1.4], esc: [0.5, 0.12, 0.5], rot: [Math.PI / 2, 0, 0] }));
+  // varanda onde a coruja fica
+  g.add(parte(G.cil(), plano(COR.troncoClaro), { pos: [0, 6.6, 1.9], esc: [1.6, 0.25, 1.1] }));
+  const c = coruja();
+  c.position.set(0, 6.75, 2.05);
+  g.add(c);
+  return g;
+}
+
+/** Relógio de sol: disco de pedra com vara (gnômon) e as 8 direções gravadas. */
+export function relogioDeSol() {
+  const g = new THREE.Group();
+  g.add(parte(G.cil(), mat(0xd9d2c3, { flatShading: true }), { pos: [0, 0.2, 0], esc: [5, 0.4, 5] }));
+  g.add(parte(G.cil(), mat(0xc4bba8, { flatShading: true }), { pos: [0, 0.45, 0], esc: [4.3, 0.12, 4.3] }));
+  g.add(parte(G.cil(), mat(0x6b4a33), { pos: [0, 2.3, 0], esc: [0.16, 3.8, 0.16] }));
+  // marcos: N (norte = −z) em vermelho, os outros em cinza
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    const norte = i === 0;
+    const x = Math.sin(a) * 3.8;
+    const z = -Math.cos(a) * 3.8;
+    g.add(parte(G.cil(), mat(norte ? 0xe8504a : 0x8f8676), { pos: [x, 0.75, z], esc: [norte ? 0.45 : 0.3, norte ? 0.7 : 0.45, norte ? 0.45 : 0.3] }));
+  }
+  return g;
+}
+
+export function braseiro(aceso = false) {
+  const g = new THREE.Group();
+  g.add(parte(G.cil(), mat(0x6c635e, { flatShading: true }), { pos: [0, 0.9, 0], esc: [0.55, 1.8, 0.55] }));
+  g.add(parte(new THREE.CylinderGeometry(1.2, 0.7, 0.7, 8), mat(0x4b403e, { flatShading: true }), { pos: [0, 2.1, 0] }));
+  if (aceso) g.add(fogo(1));
+  return g;
+}
+
+/** Fogo estilizado: línguas de chama sem luz (MeshBasicMaterial), do vermelho ao amarelo. */
+export function fogo(tamanho = 1) {
+  const g = new THREE.Group();
+  g.name = 'fogo';
+  const linguas = [
+    [0, 0, 2.3, 0.42, 0xffd84a], [0.42, 0, 1.5, 0.3, 0xff6a1f], [-0.36, 0.22, 1.8, 0.3, 0xff9a24],
+    [0.1, 0.42, 1.3, 0.28, 0xff5a1f], [-0.12, -0.42, 1.6, 0.3, 0xffb42e], [0.3, -0.3, 1.1, 0.24, 0xff7a1f],
+  ];
+  for (const [x, z, h, r, cor] of linguas) {
+    const m = new THREE.Mesh(G.cone6(), new THREE.MeshBasicMaterial({ color: cor }));
+    m.position.set(x * tamanho, (2.45 + h * 0.5) * tamanho, z * tamanho);
+    m.scale.set(r * tamanho, h * tamanho, r * tamanho);
+    m.rotation.set(z * 0.5, 0, -x * 0.5);
+    g.add(m);
+  }
+  return g;
+}
+
+/** Estrela-do-céu: o colecionável (gira e brilha). */
+export function estrelaDoCeu() {
+  const forma = new THREE.Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 ? 0.45 : 1.0;
+    const a = (i / 10) * Math.PI * 2;
+    const p = [Math.sin(a) * r, Math.cos(a) * r];
+    if (i === 0) forma.moveTo(...p); else forma.lineTo(...p);
+  }
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(forma, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 1 }),
+    mat(COR.ouro, { emissive: 0xffb020, emissiveIntensity: 0.7, roughness: 0.3, flatShading: true }),
+  );
+  m.geometry.center();
+  m.castShadow = true;
+  g.add(m);
+  return g;
+}
+
+/** Corrente de ar: coluna que leva o dragão para cima (folhinhas girando + anel no chão). */
+export function correnteDeAr(altura = 60) {
+  const g = new THREE.Group();
+  const folha = mat(0xffffff, { emissive: 0xc8f2ff, emissiveIntensity: 0.7, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const folhaVerde = mat(0xb8f07a, { emissive: 0x9fe060, emissiveIntensity: 0.5, side: THREE.DoubleSide });
+  const n = Math.floor(altura * 2.4);
+  for (let i = 0; i < n; i += 1) {
+    const y = (i / n) * altura;
+    const a = i * 0.62;
+    const r = 3.6 + Math.sin(i * 0.37) * 0.9;
+    const p = parte(geo('folhinha', () => new THREE.PlaneGeometry(1.1, 0.42)), i % 3 ? folha : folhaVerde, { pos: [Math.cos(a) * r, y, Math.sin(a) * r], rot: [0.4, -a, 0.3] });
+    p.castShadow = false;
+    g.add(p);
+  }
+  const anel = parte(G.toro(), mat(0xe6f7ff, { transparent: true, opacity: 0.5, emissive: 0xbfefff, emissiveIntensity: 0.4 }), { pos: [0, 0.4, 0], esc: [4.2, 4.2, 0.4], rot: [Math.PI / 2, 0, 0] });
+  anel.castShadow = false;
+  g.add(anel);
+  return g;
+}
+
+export function nuvem(semente = 1) {
+  const g = new THREE.Group();
+  const m = mat(COR.nuvem, { flatShading: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.12 });
+  const pedacos = [[0, 0, 0, 7], [6, -1, 1, 5], [-6, -1.5, 0, 5.5], [2, 2.5, -1, 4.5], [-3, 1.5, 2, 4], [9, -2, -1, 3.5]];
+  pedacos.forEach(([x, y, z, r], i) => {
+    const p = parte(G.ico1(), m, { pos: [x, y, z], esc: [r, r * 0.62, r * 0.8], rot: [0, semente + i, 0] });
+    p.castShadow = false;
+    p.receiveShadow = false;
+    g.add(p);
+  });
+  return g;
+}
+
+/** Ilha flutuante: rocha em cone virado para baixo, grama em cima. */
+export function ilhaFlutuante(raio = 20) {
+  const g = new THREE.Group();
+  const pedra = mat(0xc9b49a, { flatShading: true, emissive: 0x5a4632, emissiveIntensity: 0.45 });
+  const pedraEsc = mat(0xa8927a, { flatShading: true, emissive: 0x4a3828, emissiveIntensity: 0.4 });
+  // rocha de baixo: perfil girado (LatheGeometry), facetado
+  const perfil = [[0, -1.45], [0.1, -1.38], [0.3, -1.12], [0.52, -0.82], [0.78, -0.5], [0.94, -0.22], [1.0, 0]]
+    .map(([r, y]) => new THREE.Vector2(r * raio, y * raio));
+  g.add(parte(new THREE.LatheGeometry(perfil, 10), pedra, { pos: [0, 0, 0] }));
+  g.add(parte(G.dodeca(), pedraEsc, { pos: [raio * 0.45, -raio * 0.55, raio * 0.2], esc: [raio * 0.32, raio * 0.4, raio * 0.3], rot: [0.4, 0.2, 0.3] }));
+  g.add(parte(G.dodeca(), pedraEsc, { pos: [-raio * 0.35, -raio * 0.75, -raio * 0.25], esc: [raio * 0.25, raio * 0.35, raio * 0.25], rot: [0.1, 0.8, 0.2] }));
+  // cipós pendurados
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + 0.4;
+    const comp = raio * (0.25 + (i % 3) * 0.12);
+    g.add(parte(G.cil(), mat(0x4f9a46), { pos: [Math.cos(a) * raio * 0.97, -comp / 2, Math.sin(a) * raio * 0.97], esc: [0.18, comp, 0.18] }));
+  }
+  // topo de grama em domo baixo, facetado
+  g.add(parte(new THREE.CylinderGeometry(raio * 1.0, raio * 1.0, 1.2, 14), mat(0x6fb54e, { flatShading: true }), { pos: [0, -0.4, 0] }));
+  g.add(parte(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x86cc5c, { flatShading: true }), { pos: [0, 0.1, 0], esc: [raio * 0.99, raio * 0.12, raio * 0.99] }));
+  const k = raio / 20;
+  const coisas = [
+    [arvoreRedonda(COR.copa2), -0.35, 0.15, 1.1], [arvoreRedonda(COR.copa1), 0.15, -0.45, 0.9], [pinheiro(), -0.55, -0.3, 0.8],
+    [arbustoComFlores(COR.flor4), 0.4, -0.15, 1], [arbustoComFlores(COR.flor1), -0.1, 0.55, 1], [arbustoComFlores(COR.flor2), 0.55, 0.35, 0.9],
+    [rocha(), 0.62, 0.05, 0.7], [rocha(), -0.7, 0.45, 0.6],
+  ];
+  for (const [obj, fx, fz, e] of coisas) {
+    const d = Math.hypot(fx, fz);
+    obj.position.set(fx * raio, raio * 0.12 * Math.sqrt(Math.max(0, 1 - d * d)) + 0.1, fz * raio);
+    obj.scale.setScalar(e * Math.max(0.6, k));
+    g.add(obj);
+  }
+  // cachoeirinha que cai da borda e vira névoa
+  const agua = mat(0xdff6ff, { emissive: 0xbfefff, emissiveIntensity: 0.35, transparent: true, opacity: 0.85 });
+  const cach = parte(new THREE.PlaneGeometry(2.6, raio * 1.9), agua, { pos: [raio * 1.0, -raio * 0.85, 0], rot: [0, Math.PI / 2, 0] });
+  cach.castShadow = false;
+  g.add(cach);
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Instanciar: transforma um Group-modelo em InstancedMesh (uma por parte), para muitas cópias.
+// ---------------------------------------------------------------------------------------------
+
+export function instanciar(modelo, matrizes) {
+  const saida = new THREE.Group();
+  modelo.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(modelo.matrixWorld).invert();
+  const m = new THREE.Matrix4();
+  modelo.traverse(o => {
+    if (!o.isMesh) return;
+    const local = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    const inst = new THREE.InstancedMesh(o.geometry, o.material, matrizes.length);
+    matrizes.forEach((mz, i) => inst.setMatrixAt(i, m.multiplyMatrices(mz, local)));
+    inst.castShadow = o.castShadow;
+    inst.receiveShadow = true;
+    inst.computeBoundingSphere();
+    saida.add(inst);
+  });
+  return saida;
+}
