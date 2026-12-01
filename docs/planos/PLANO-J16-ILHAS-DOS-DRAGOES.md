@@ -1057,11 +1057,16 @@ faltem as árvores, os lugares, as nuvens e as ilhas do céu.
 resto (árvores, cogumelos, pedras, lugares, luz, sombra e água) tem de ser igual.
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
-- [ ] As 7 capturas foram aprovadas pelo Diego.
-- [ ] `?medir` em `?vista=jogo` dá **≤ 180 chamadas e ≤ 420 mil triângulos** (ainda sem o
-  dragão).
-- [ ] O teste de ouro foi criado e o JSON foi mostrado na revisão.
+- [x] Testes, typecheck e build passam (`npm test`: 66 arquivos, 830 testes passando; `npm run typecheck` sem erros; `npm run build`: 246 módulos, `ilhas-dos-dragoes` 38,35 kB / 14,83 kB gzip, 379 endereços no precache).
+- [ ] As 7 capturas foram aprovadas pelo Diego (capturadas em `/tmp/j16-capturas/etapa-A2-{floresta,vulcao,gelo,lagoa,canion,ceu,ninho}.png` e conferidas com a referência; **aguardando ok do Diego**).
+- [x] `?medir` em `?vista=jogo` dá **≤ 180 chamadas e ≤ 420 mil triângulos** (`calls: 127`, `triangles: 363768` em `?vista=jogo&parado&qualidade=normal&medir`).
+- [x] O teste de ouro foi criado e o JSON foi mostrado na revisão (`tests/fixtures/ilhas-dos-dragoes-ouro.json` validado por `tests/ilhas-dos-dragoes-ouro.test.js`).
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: `cena/pecas.js` criado com `juntar(grupo)` e `instanciar()` usando `mergeGeometries`; `espalhamento.js` (puro) e `cena/espalhar.js` (1 `InstancedMesh` por tipo/material/ilha, escondendo ilhas além de 1.000 m); `cena/lugares.js` (ninho, ovo separado, coruja, relógio, mirantes, braseiros, cristais, lava, 5 ilhas do céu juntadas e corrente de ar); 34 nuvens em 3 `InstancedMesh` em `cena/ceu.js`; vistas DEV em `tela.js`; testes `ilhas-dos-dragoes-espalhamento.test.js` e `ilhas-dos-dragoes-ouro.test.js`.
+- Ouro (`tests/fixtures/ilhas-dos-dragoes-ouro.json`): `ninho` (arbusto 32, arbusto2 18, arvore 48, arvore2 25, rocha 10), `floresta` (arbusto3 61, arvoreF 303, arvoreF2 154, cogumelo1 33, cogumelo2 22, cogumelo3 22, pinheiro 105), `vulcao` (arvoreV 5, basalto 9, seca 4), `gelo` (espinhos 11, pinheiroN 42, rochaF 8), `lagoa` (arbustoR 10, palmeira 27), `canion` (arvoreC 23, cristalL 7, cristalR 11, rochaC 38, secaC 12), corais (23/27/31/27/30/20/27/28/24).
+- Fora do previsto: em `cena/pecas.js`, `fogo()` passou a usar `mat(cor, { emissive: cor, emissiveIntensity: 1.0, roughness: 1 })` para manter compatibilidade uniforme com `MeshStandardMaterial` ao juntar; sem impacto visual nas capturas.
+- Falta: aprovação das 7 capturas pelo Diego.
 
 > **Prompt:** “Execute a Etapa A2 do plano J16. Leia antes as seções 0.3, 2.4 e 3.9. Copie as
 > regras e as peças da referência; não invente peças. Mostre o `?medir` e as 7 capturas lado a

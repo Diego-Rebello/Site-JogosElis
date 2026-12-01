@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { criarSorteio } from '../mundo.js';
+import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
 
 export const CEU = Object.freeze({
@@ -92,6 +94,64 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   astro.lookAt(0, 0, 0);
   cena.add(astro);
 
+  // 34 nuvens em 3 InstancedMesh (um por formato)
+  const instNuvens = [];
+  {
+    const sorteio = criarSorteio(4243);
+    const matrizesPorFormato = [[], [], []];
+    const tmpPos = new THREE.Vector3();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpEsc = new THREE.Vector3();
+    for (let i = 0; i < 34; i += 1) {
+      const a = sorteio() * Math.PI * 2;
+      const r = 150 + sorteio() * 650;
+      const x = Math.cos(a) * r;
+      const y = 95 + sorteio() * 60;
+      const z = Math.sin(a) * r;
+      const esc = 1.2 + sorteio() * 1.6;
+      const m = new THREE.Matrix4().compose(
+        tmpPos.set(x, y, z),
+        tmpQuat,
+        tmpEsc.set(esc, esc, esc),
+      );
+      matrizesPorFormato[i % 3].push(m);
+    }
+    const matNuvemNoite = P.mat(0x3a4a78, { flatShading: true, roughness: 1 });
+    for (let f = 0; f < 3; f += 1) {
+      const modelo = P.nuvem(f);
+      if (faixa === 'noite') {
+        modelo.traverse((o) => {
+          if (o.isMesh) o.material = matNuvemNoite;
+        });
+      }
+      const juntado = P.juntar(modelo);
+      const mesh = juntado.children[0];
+      const matrizes = matrizesPorFormato[f];
+      const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, matrizes.length);
+      for (let idx = 0; idx < matrizes.length; idx += 1) {
+        inst.setMatrixAt(idx, matrizes[idx]);
+      }
+      inst.castShadow = false;
+      inst.receiveShadow = false;
+      inst.computeBoundingSphere();
+      inst.userData.totalInstancias = matrizes.length;
+      cena.add(inst);
+      instNuvens.push(inst);
+    }
+  }
+
+  function atualizarContagemNuvens(limiteTotal) {
+    let restante = limiteTotal;
+    for (let i = 0; i < instNuvens.length; i += 1) {
+      const inst = instNuvens[i];
+      const total = inst.userData.totalInstancias;
+      const cota = i === instNuvens.length - 1 ? restante : Math.min(total, Math.ceil(limiteTotal / 3));
+      inst.count = Math.min(total, Math.max(0, cota));
+      restante -= inst.count;
+    }
+  }
+  atualizarContagemNuvens(q.nuvens);
+
   function focarSombra(x, y, z) {
     sol.target.position.set(x, y, z);
     sol.position.set(x, y, z).addScaledVector(dirSol, 180);
@@ -118,6 +178,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     cena.fog.near = qNovo.nevoa[0];
     cena.fog.far = qNovo.nevoa[1];
     sol.castShadow = qNovo.sombra;
+    atualizarContagemNuvens(qNovo.nuvens);
     if (qNovo.mapaSombra) {
       sol.shadow.mapSize.set(qNovo.mapaSombra, qNovo.mapaSombra);
       if (sol.shadow.map) {

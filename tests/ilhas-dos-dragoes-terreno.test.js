@@ -13,6 +13,7 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ARQUIVOS_PUROS = [
   'Games/ilhas-dos-dragoes/mundo.js',
   'Games/ilhas-dos-dragoes/cena/terreno-dados.js',
+  'Games/ilhas-dos-dragoes/espalhamento.js',
 ];
 
 describe('Ilhas dos Dragões — terreno-dados.js e módulos puros (Etapa A1, seções 2.1 e 2.4)', () => {
