@@ -1,4 +1,6 @@
-// tempo.js — relógio do jogo, posição do Sol e da Lua, fases da Lua e dormir (PURO).
+// tempo.js — relógio do jogo, posição do Sol e da Lua, fases da Lua, clima e estrelas cadentes (PURO).
+
+import { ILHAS, criarSorteio } from './mundo.js';
 
 export const HORA_INICIAL = 9;
 export const DURACAO_HORA_DIA = 60;    // 6h às 18h (12 h * 60 s = 720 s)
@@ -158,4 +160,81 @@ export function dormir(relogio) {
     hora: 6,
     ate: 'manha',
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clima (chuva e arco-íris) e estrelas cadentes determinísticos (Etapa B3)
+// ---------------------------------------------------------------------------------------------
+
+const DURACAO_CHUVA_HORAS = 2 / DURACAO_HORA_DIA;     // 2 min reais entre 10h e 16h
+const ESPERA_ARCO_IRIS_HORAS = 1 / DURACAO_HORA_DIA;  // 1 min após a chuva
+const DURACAO_ARCO_IRIS_HORAS = 2 / DURACAO_HORA_DIA; // 2 min visível
+
+/** Sorteio determinístico da ilha e horário de chuva (10h–16h) e arco-íris do dia. */
+export function climaDoDia(dia = 1) {
+  const d = Math.max(1, Math.floor(dia));
+  const sorteio = criarSorteio(d * 9137 + 521);
+  const ilha = ILHAS[Math.floor(sorteio() * ILHAS.length)];
+  const inicioChuva = 10 + sorteio() * 5.5;
+  const fimChuva = inicioChuva + DURACAO_CHUVA_HORAS;
+  const inicioArcoIris = fimChuva + ESPERA_ARCO_IRIS_HORAS;
+  const fimArcoIris = inicioArcoIris + DURACAO_ARCO_IRIS_HORAS;
+  return {
+    dia: d,
+    ilhaChuva: ilha.id,
+    inicioChuva,
+    fimChuva,
+    inicioArcoIris,
+    fimArcoIris,
+  };
+}
+
+/** Estado atual da chuva e do arco-íris para `{ dia, hora }`. */
+export function estadoClima(relogio) {
+  const dia = Math.max(1, Math.floor(relogio?.dia ?? 1));
+  const hora = Number.isFinite(relogio?.hora) ? ((relogio.hora % 24) + 24) % 24 : HORA_INICIAL;
+  const cfg = climaDoDia(dia);
+  const chovendo = hora >= cfg.inicioChuva && hora < cfg.fimChuva;
+  const arcoIris = hora >= cfg.inicioArcoIris && hora < cfg.fimArcoIris;
+  return {
+    ...cfg,
+    chovendo,
+    arcoIris,
+    progressoChuva: chovendo ? (hora - cfg.inicioChuva) / DURACAO_CHUVA_HORAS : 0,
+    progressoArcoIris: arcoIris ? (hora - cfg.inicioArcoIris) / DURACAO_ARCO_IRIS_HORAS : 0,
+  };
+}
+
+const DURACAO_ESTRELA_CADENTE = 2.4;
+
+/**
+ * Estrela cadente noturna determinística pelo dia e pela hora (a cada 70–110 s).
+ * Retorna `{ ativa, progresso, azimute, elevacao }`.
+ */
+export function estrelaCadenteNoInstante(relogio) {
+  const dia = Math.max(1, Math.floor(relogio?.dia ?? 1));
+  const hora = Number.isFinite(relogio?.hora) ? ((relogio.hora % 24) + 24) % 24 : HORA_INICIAL;
+  if (hora >= 5 && hora < 19) {
+    return { ativa: false, progresso: 0, azimute: 0, elevacao: 0.5 };
+  }
+  const horasNoite = hora >= 19 ? hora - 19 : hora + 5; // 0..10 h noturnas (300 s reais)
+  const segNoite = horasNoite * DURACAO_HORA_NOITE;
+  const cicloBase = Math.max(1, Math.floor(dia));
+  const sorteio = criarSorteio(cicloBase * 6311 + 17);
+
+  let tempo = 35 + sorteio() * 45;
+  while (tempo < 305) {
+    const azimute = sorteio() * Math.PI * 2;
+    const elevacao = 0.28 + sorteio() * 0.45;
+    if (segNoite >= tempo && segNoite < tempo + DURACAO_ESTRELA_CADENTE) {
+      return {
+        ativa: true,
+        progresso: (segNoite - tempo) / DURACAO_ESTRELA_CADENTE,
+        azimute,
+        elevacao,
+      };
+    }
+    tempo += 70 + sorteio() * 40;
+  }
+  return { ativa: false, progresso: 0, azimute: 0, elevacao: 0.5 };
 }

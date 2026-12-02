@@ -725,7 +725,8 @@ canvas#mundo {
   cursor: pointer;
 }
 
-.tela--caderno .folha {
+.tela--caderno .folha,
+.tela--armario .folha {
   position: relative;
   width: min(1200px, 95vw);
   height: min(700px, 92vh);
@@ -735,7 +736,8 @@ canvas#mundo {
   background: linear-gradient(90deg, var(--papel) 49.6%, #d9c7a3 50%, var(--papel) 50.4%);
 }
 
-.tela--caderno .pagina {
+.tela--caderno .pagina,
+.tela--armario .pagina {
   min-height: 0;
   padding: 22px 28px;
   display: grid;
@@ -1262,4 +1264,73 @@ canvas#mundo {
 .cortina-dormir--ativa {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* ================= ARMÁRIO (B3) ================= */
+.armario-folha {
+  gap: 0;
+}
+
+.armario-pagina {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.armario-pagina h3 {
+  margin: 0;
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 28px;
+  color: var(--tinta);
+}
+
+.armario-info {
+  margin: 0;
+  font-size: 18px;
+  color: #526270;
+}
+
+.armario-enfeites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.armario-enfeite {
+  min-height: 54px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2px solid #c9b48c;
+  background: var(--papel-escuro);
+  color: var(--tinta);
+  font-family: var(--corpo);
+  font-size: 18px;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+}
+
+.armario-enfeite strong {
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 19px;
+}
+
+.armario-enfeite span {
+  font-size: 18px;
+  color: #5b6978;
+}
+
+.armario-enfeite--ativo {
+  background: #fff3c4;
+  border-color: #e0a92a;
+  box-shadow: 0 0 0 3px #ffe59a;
+}
+
+.armario-enfeite--bloqueado {
+  opacity: 0.65;
+  cursor: default;
+  background: #efe7d6;
 }

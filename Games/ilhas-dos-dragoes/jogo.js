@@ -8,6 +8,11 @@ import {
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { ENTRADAS } from './dados.js';
 import {
+  ENFEITES,
+  enfeitesDesbloqueados,
+  estrelasProximasParaColetar,
+} from './estrelas.js';
+import {
   FASE_ATIVA,
   RAIO_POUSO,
   descobrir,
@@ -175,6 +180,8 @@ export function criarEstadoDemo() {
       nome: 'Faísca',
       cores: { ...CORES_PADRAO },
       idade: 'jovem',
+      enfeites: ['lenco'],
+      enfeiteUsado: null,
     },
     posicao: criarEstadoDoVoo({ x, y, z, direcao: 0, modo: 'voo' }),
     relogio: { dia: 3, hora: 9.5 },
@@ -287,6 +294,34 @@ export function escolherCores(estado, cores = {}) {
   };
 }
 
+export function atualizarNomeDragao(estado, nome) {
+  return {
+    ...estado,
+    dragao: {
+      ...estado.dragao,
+      nome: normalizarNome(nome),
+    },
+  };
+}
+
+export function escolherEnfeite(estado, id) {
+  const desbloqueados = new Set([
+    ...(estado.dragao?.enfeites ?? []),
+    ...enfeitesDesbloqueados(estado.estrelas?.length ?? 0),
+  ]);
+  if (!id) {
+    return {
+      ...estado,
+      dragao: { ...estado.dragao, enfeites: [...desbloqueados], enfeiteUsado: null },
+    };
+  }
+  if (!desbloqueados.has(id)) return estado;
+  return {
+    ...estado,
+    dragao: { ...estado.dragao, enfeites: [...desbloqueados], enfeiteUsado: id },
+  };
+}
+
 export function confirmarNomeECores(estado, { nome, cores } = {}) {
   const comCores = cores ? escolherCores(estado, cores) : estado;
   const nomeFinal = normalizarNome(nome);
@@ -363,7 +398,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     alturaDoChao: alturaDoTerreno,
     idade: estado.dragao.idade,
     poderes: estado.poderes,
-    zonaDoCeu: false,
+    zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
     carregando: false,
   });
 
@@ -401,6 +436,46 @@ export function passo(estado, entrada, dt, contexto = {}) {
   const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
   if (resMapa.mudou) {
     proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+  }
+
+  // Corrente de ar descobre automaticamente "corrente-de-ar" (B3)
+  if (eventos.some(ev => ev.tipo === 'corrente')) {
+    const rCorr = descobrir(proximo, 'corrente-de-ar', {
+      dia: proximo.relogio?.dia ?? 1,
+      quadrado: quadradoDe(estadoDoVoo.x, estadoDoVoo.z),
+    });
+    if (rCorr.nova) {
+      proximo = rCorr.estado;
+      eventos.push({ tipo: 'descoberta', id: 'corrente-de-ar', entrada: rCorr.entrada });
+    }
+  }
+
+  // Coleta estrelas próximas (<= 2,5 m) e desbloqueia enfeites a cada 10 (1.12 / B3)
+  const achadas = estrelasProximasParaColetar(estadoDoVoo, proximo.estrelas, proximo.poderes);
+  if (achadas.length > 0) {
+    const atuais = new Set(proximo.estrelas ?? []);
+    const enfeitesAntes = new Set(proximo.dragao?.enfeites ?? enfeitesDesbloqueados(atuais.size));
+    for (const indice of achadas) {
+      atuais.add(indice);
+      const total = atuais.size;
+      const agoraDesbloqueados = enfeitesDesbloqueados(total);
+      let novoEnfeite = null;
+      for (const idEnf of agoraDesbloqueados) {
+        if (!enfeitesAntes.has(idEnf)) {
+          enfeitesAntes.add(idEnf);
+          novoEnfeite = ENFEITES.find(e => e.id === idEnf) ?? null;
+        }
+      }
+      eventos.push({ tipo: 'estrela', indice, total, novoEnfeite });
+    }
+    proximo = {
+      ...proximo,
+      estrelas: [...atuais],
+      dragao: {
+        ...proximo.dragao,
+        enfeites: [...enfeitesAntes],
+      },
+    };
   }
 
   // Ativação automática dos mirantes (1.7)

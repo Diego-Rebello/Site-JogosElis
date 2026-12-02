@@ -4,6 +4,8 @@ import {
   entradasComBrilho,
   pontoMaisProximo,
 } from '../caderno.js';
+import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
+import * as P from './pecas.js';
 
 const MAX_BRILHOS = 128;
 const PARTICULAS_CRESCER = 36;
@@ -145,12 +147,91 @@ export function criarEfeitos(cena) {
   const vOrigemFita = new THREE.Vector3();
   const vAlvoFita = new THREE.Vector3();
 
+  // -------- As 100 estrelas douradas (1 único InstancedMesh, 1 chamada de desenho) --------
+  const estrelaBruta = P.estrelaDoCeu();
+  const meshEstrelaBase = estrelaBruta.children[0];
+  const instEstrelas = new THREE.InstancedMesh(
+    meshEstrelaBase.geometry,
+    meshEstrelaBase.material,
+    ESTRELAS_DO_MUNDO.length,
+  );
+  instEstrelas.name = 'estrelas-do-ceu';
+  instEstrelas.castShadow = false;
+  instEstrelas.receiveShadow = false;
+  instEstrelas.frustumCulled = false;
+  cena.add(instEstrelas);
+
+  const matrizEstrela = new THREE.Matrix4();
+  const posEstrelaV = new THREE.Vector3();
+  const quatEstrela = new THREE.Quaternion();
+  const eixoY = new THREE.Vector3(0, 1, 0);
+  const escEstrela = new THREE.Vector3();
+  const ESCALA_ZERO = new THREE.Vector3(0, 0, 0);
+
+  // -------- Rastro de brilho nas asas (enfeite 'rastro-asas') --------
+  const RASTRO_COUNT = 16;
+  const posRastro = new Float32Array(RASTRO_COUNT * 3);
+  const geoRastro = new THREE.BufferGeometry();
+  const attrRastro = new THREE.BufferAttribute(posRastro, 3);
+  attrRastro.setUsage(THREE.DynamicDrawUsage);
+  geoRastro.setAttribute('position', attrRastro);
+  const matRastro = new THREE.PointsMaterial({
+    color: 0xffe97d,
+    size: 5,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const pontosRastro = new THREE.Points(geoRastro, matRastro);
+  pontosRastro.visible = false;
+  pontosRastro.frustumCulled = false;
+  cena.add(pontosRastro);
+
   function atualizar(t, estado, contexto = {}) {
     matBrilhos.uniforms.uTempo.value = t;
 
+    // Atualiza as 100 estrelas colecionáveis
+    const coletadas = new Set(estado.estrelas ?? []);
+    for (let i = 0; i < ESTRELAS_DO_MUNDO.length; i += 1) {
+      const est = ESTRELAS_DO_MUNDO[i];
+      if (coletadas.has(est.indice)) {
+        matrizEstrela.compose(posEstrelaV.set(est.x, est.y, est.z), quatEstrela, ESCALA_ZERO);
+      } else {
+        const flutua = est.y + Math.sin(t * 2.1 + est.indice * 0.7) * 0.25;
+        posEstrelaV.set(est.x, flutua, est.z);
+        quatEstrela.setFromAxisAngle(eixoY, t * 1.6 + est.indice * 0.5);
+        escEstrela.setScalar(1.05);
+        matrizEstrela.compose(posEstrelaV, quatEstrela, escEstrela);
+      }
+      instEstrelas.setMatrixAt(i, matrizEstrela);
+    }
+    instEstrelas.instanceMatrix.needsUpdate = true;
+
+    // Rastro de brilho nas asas quando equipado
+    const ref = estado.posicao;
+    if (estado.dragao?.enfeiteUsado === 'rastro-asas') {
+      pontosRastro.visible = true;
+      const radDir = ((estado.posicao?.direcao ?? 0) * Math.PI) / 180;
+      const fx = Math.sin(radDir);
+      const fz = -Math.cos(radDir);
+      const rx = Math.cos(radDir);
+      const rz = Math.sin(radDir);
+      for (let i = 0; i < RASTRO_COUNT; i += 1) {
+        const lado = i % 2 === 0 ? 1 : -1;
+        const passo = Math.floor(i / 2);
+        const atras = 0.6 + passo * 0.55;
+        const lateral = lado * (1.25 + Math.sin(t * 6 + passo) * 0.25);
+        posRastro[i * 3] = ref.x - fx * atras + rx * lateral;
+        posRastro[i * 3 + 1] = ref.y + 0.5 + Math.cos(t * 5 + i) * 0.28;
+        posRastro[i * 3 + 2] = ref.z - fz * atras + rz * lateral;
+      }
+      attrRastro.needsUpdate = true;
+    } else {
+      pontosRastro.visible = false;
+    }
+
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);
-    const ref = estado.posicao;
 
     let n = 0;
     for (const ent of candidatas) {

@@ -17,6 +17,7 @@ export const RAIO_POUSO = 22;
 const COS_MIRA_MUNDO = Math.cos((ANGULO_MIRA_MUNDO_GRAUS * Math.PI) / 180);
 const COS_MIRA_CEU = Math.cos((ANGULO_MIRA_CEU_GRAUS * Math.PI) / 180);
 const COS_MIRA_POR_SOL = Math.cos((40 * Math.PI) / 180);
+const COS_MIRA_CADENTE = Math.cos((38 * Math.PI) / 180);
 
 const ORDEM_IDADES = Object.freeze(['filhote', 'jovem', 'adulto']);
 
@@ -183,15 +184,31 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
   const dirCam = normalizarVetor(contexto.dirCamera);
   if (!dirCam) return false;
 
-  // Entradas do céu: sem limite de distância; basta a direção da câmera.
+  // Entradas do céu: sem limite de distância (exceto nuvem de chuva, com raio 60 m); basta a mira.
   if (o?.tipo === 'ceu') {
     if (o.alvo === 'oeste') {
       return -dirCam.x >= COS_MIRA_POR_SOL && dirCam.y > -0.15;
     }
+    if (o.alvo === 'nuvem-de-chuva') {
+      const posChuva = contexto.direcoesCeu?.posChuva ?? contexto.clima?.posChuva;
+      if (!posChuva || !posRef) return false;
+      const dHoriz = Math.hypot(posRef.x - posChuva.x, posRef.z - posChuva.z);
+      if (dHoriz > (entrada.raio ?? 60)) return false;
+      const posCam = contexto.posCamera ?? posRef;
+      const vNuvem = normalizarVetor({
+        x: posChuva.x - posCam.x,
+        y: posChuva.y - posCam.y,
+        z: posChuva.z - posCam.z,
+      });
+      if (!vNuvem) return true;
+      const dot = dirCam.x * vNuvem.x + dirCam.y * vNuvem.y + dirCam.z * vNuvem.z;
+      return dot >= COS_MIRA_MUNDO || dirCam.y >= 0.35;
+    }
     const dirAlvo = normalizarVetor(contexto.direcoesCeu?.[o.alvo]);
     if (!dirAlvo) return false;
     const dot = dirCam.x * dirAlvo.x + dirCam.y * dirAlvo.y + dirCam.z * dirAlvo.z;
-    return dot >= COS_MIRA_CEU;
+    const limiteCos = o.alvo === 'estrela-cadente' ? COS_MIRA_CADENTE : COS_MIRA_CEU;
+    return dot >= limiteCos;
   }
 
   if (!posRef) return false;

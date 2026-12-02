@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
+import { ILHAS, LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
 import { direcaoDaLua, direcaoDoSol, faseDaLua, pesosDoCeu } from '../tempo.js';
 import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
@@ -327,6 +327,76 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   luzNinho.position.set(n.x + 3, n.y + 4, n.z + 3);
   cena.add(luzNinho);
 
+  // ---------------- Clima (chuva e arco-íris) e estrela cadente (Etapa B3) ----------------
+  const grupoChuva = new THREE.Group();
+  grupoChuva.name = 'clima-chuva';
+  grupoChuva.visible = false;
+  const nuvemChuva = P.nuvem(3.4);
+  nuvemChuva.traverse((o) => {
+    if (o.isMesh) {
+      o.material = new THREE.MeshStandardMaterial({
+        color: 0x6f7c8e, emissive: 0x2c3645, emissiveIntensity: 0.2, roughness: 0.9, flatShading: true,
+      });
+    }
+  });
+  grupoChuva.add(nuvemChuva);
+
+  const gotasCount = 260;
+  const gotasBase = new Float32Array(gotasCount * 3);
+  const sorteioGota = criarSorteio(8421);
+  for (let i = 0; i < gotasCount; i += 1) {
+    gotasBase[i * 3] = (sorteioGota() - 0.5) * 48;
+    gotasBase[i * 3 + 1] = -sorteioGota() * 44;
+    gotasBase[i * 3 + 2] = (sorteioGota() - 0.5) * 48;
+  }
+  const geoGotas = new THREE.BufferGeometry();
+  geoGotas.setAttribute('position', new THREE.BufferAttribute(gotasBase.slice(), 3));
+  const pontosChuva = new THREE.Points(
+    geoGotas,
+    new THREE.PointsMaterial({ color: 0x9ed8ff, size: 2.8, sizeAttenuation: false, transparent: true, opacity: 0.78 }),
+  );
+  grupoChuva.add(pontosChuva);
+  cena.add(grupoChuva);
+
+  // Arco-íris (7 faixas curvadas, oposto ao Sol)
+  const grupoArcoIris = new THREE.Group();
+  grupoArcoIris.name = 'clima-arco-iris';
+  grupoArcoIris.visible = false;
+  const CORES_ARCO = [0xff5b5b, 0xffa042, 0xffe44d, 0x6ed45e, 0x4db8f0, 0x5c6ce6, 0xa86cf0];
+  CORES_ARCO.forEach((cor, i) => {
+    const r = 240 - i * 7.5;
+    const matFaixa = new THREE.MeshBasicMaterial({
+      color: cor,
+      transparent: true,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      fog: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 7.5, r, 48, 1, 0, Math.PI), matFaixa);
+    grupoArcoIris.add(ring);
+  });
+  cena.add(grupoArcoIris);
+
+  // Estrela cadente
+  const grupoCadente = new THREE.Group();
+  grupoCadente.name = 'estrela-cadente';
+  grupoCadente.visible = false;
+  const matCadente = new THREE.MeshBasicMaterial({ color: 0xfff8c8, transparent: true, opacity: 0.95, fog: false });
+  const cabecaCadente = new THREE.Mesh(new THREE.SphereGeometry(6, 8, 8), matCadente);
+  const rastroCadente = new THREE.Mesh(
+    new THREE.ConeGeometry(4.5, 160, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffe885, transparent: true, opacity: 0.55, fog: false }),
+  );
+  rastroCadente.position.z = -80;
+  rastroCadente.rotation.x = Math.PI / 2;
+  grupoCadente.add(cabecaCadente, rastroCadente);
+  cena.add(grupoCadente);
+
+  const dirArcoIris = new THREE.Vector3(0, 0.3, 1).normalize();
+  const dirEstrelaCadente = new THREE.Vector3(0, 0.4, 1).normalize();
+  const posChuva = { x: 0, y: 80, z: 0 };
+
   function atualizarContagemNuvens(limiteTotal) {
     let restante = limiteTotal;
     for (let i = 0; i < instNuvens.length; i += 1) {
@@ -481,6 +551,69 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  function atualizarClima(clima, estrelaCadente, t = 0) {
+    let ativoChuva = false;
+    if (clima?.chovendo) {
+      const ilha = ILHAS.find(i => i.id === clima.ilhaChuva);
+      if (ilha) {
+        ativoChuva = true;
+        posChuva.x = ilha.x;
+        posChuva.y = ilha.altura + 38;
+        posChuva.z = ilha.z;
+        grupoChuva.position.set(posChuva.x, posChuva.y, posChuva.z);
+        const pos = pontosChuva.geometry.attributes.position;
+        const queda = (t * 28) % 44;
+        for (let i = 0; i < gotasCount; i += 1) {
+          let gy = gotasBase[i * 3 + 1] - queda;
+          if (gy < -44) gy += 44;
+          pos.setY(i, gy);
+        }
+        pos.needsUpdate = true;
+      }
+    }
+    grupoChuva.visible = ativoChuva;
+
+    const ativoArco = Boolean(clima?.arcoIris);
+    grupoArcoIris.visible = ativoArco;
+    if (ativoArco) {
+      let ox = -dirSol.x;
+      let oz = -dirSol.z;
+      const magH = Math.hypot(ox, oz) || 1;
+      ox /= magH;
+      oz /= magH;
+      grupoArcoIris.position.set(ox * 520, 20, oz * 520);
+      grupoArcoIris.lookAt(0, 20, 0);
+      dirArcoIris.set(ox * 520, 145, oz * 520).normalize();
+    }
+
+    const ativaCadente = Boolean(estrelaCadente?.ativa);
+    grupoCadente.visible = ativaCadente;
+    if (ativaCadente) {
+      const p = estrelaCadente.progresso ?? 0;
+      const az = (estrelaCadente.azimute ?? 0) + (p - 0.5) * 0.45;
+      const alt = Math.max(0.12, (estrelaCadente.elevacao ?? 0.45) - (p - 0.5) * 0.25);
+      const distC = 2100;
+      const px = Math.cos(alt) * Math.sin(az) * distC;
+      const py = Math.sin(alt) * distC;
+      const pz = Math.cos(alt) * Math.cos(az) * distC;
+      grupoCadente.position.set(px, py, pz);
+      const azProx = az + 0.08;
+      const altProx = Math.max(0.08, alt - 0.05);
+      grupoCadente.lookAt(
+        Math.cos(altProx) * Math.sin(azProx) * distC,
+        Math.sin(altProx) * distC,
+        Math.cos(altProx) * Math.cos(azProx) * distC,
+      );
+      dirEstrelaCadente.set(px, py, pz).normalize();
+    }
+
+    return {
+      posChuva: ativoChuva ? posChuva : null,
+      dirArcoIris: ativoArco ? dirArcoIris : null,
+      dirEstrelaCadente: ativaCadente ? dirEstrelaCadente : null,
+    };
+  }
+
   return {
     hora: faixa,
     cfg,
@@ -494,7 +627,11 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     dirCruzeiro,
     dirTresMarias,
     dirVenus,
+    dirArcoIris,
+    dirEstrelaCadente,
+    posChuva,
     atualizarTempo,
+    atualizarClima,
     focarSombra,
     configurarSombraGeral,
     aplicarNevoa,

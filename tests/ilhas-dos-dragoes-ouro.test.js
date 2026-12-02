@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { espalharMundo } from '../Games/ilhas-dos-dragoes/espalhamento.js';
+import { ESTRELAS_DO_MUNDO } from '../Games/ilhas-dos-dragoes/estrelas.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arred = v => Math.round(v * 100) / 100;
@@ -41,6 +42,15 @@ describe('Ilhas dos Dragões — teste de ouro (Etapa A2 / B2, seção 3.9)', ()
       ),
       corais: resumir(corais),
       algas: resumir(algas),
+      estrelas: ESTRELAS_DO_MUNDO.map(e => ({
+        indice: e.indice,
+        x: arred(e.x),
+        y: arred(e.y),
+        z: arred(e.z),
+        lugar: e.lugar,
+        tipo: e.tipo,
+        submersa: e.submersa,
+      })),
     };
 
     expect(atual).toEqual(ouro);

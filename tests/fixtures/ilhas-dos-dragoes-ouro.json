@@ -1108,5 +1108,907 @@
         }
       ]
     }
-  }
+  },
+  "estrelas": [
+    {
+      "indice": 0,
+      "x": 102.88,
+      "y": 14,
+      "z": 177.85,
+      "lugar": "ninho",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 1,
+      "x": 107.24,
+      "y": 19.3,
+      "z": 205.51,
+      "lugar": "ninho",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 2,
+      "x": 111.6,
+      "y": 22.03,
+      "z": 233.17,
+      "lugar": "ninho",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 3,
+      "x": -38.22,
+      "y": 34.98,
+      "z": 202.2,
+      "lugar": "ninho",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 4,
+      "x": -2.83,
+      "y": 29.08,
+      "z": 168.82,
+      "lugar": "ninho",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 5,
+      "x": -20.02,
+      "y": 34.97,
+      "z": 234.03,
+      "lugar": "ninho",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 6,
+      "x": 58.77,
+      "y": 5.65,
+      "z": 142.2,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 7,
+      "x": 121.36,
+      "y": 5.83,
+      "z": 256.82,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 8,
+      "x": 11.52,
+      "y": 23.6,
+      "z": 190.61,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 9,
+      "x": -24.18,
+      "y": 25.5,
+      "z": 305.33,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 10,
+      "x": -42.64,
+      "y": 14.04,
+      "z": 351.19,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 11,
+      "x": 2.44,
+      "y": 32.88,
+      "z": 246.19,
+      "lugar": "ninho",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 12,
+      "x": -434.8,
+      "y": 27.49,
+      "z": 187.64,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 13,
+      "x": -459.01,
+      "y": 30.25,
+      "z": 173.57,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 14,
+      "x": -483.22,
+      "y": 32.33,
+      "z": 159.51,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 15,
+      "x": -327.83,
+      "y": 23.18,
+      "z": -10.02,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 16,
+      "x": -306.14,
+      "y": 22.76,
+      "z": 7.69,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 17,
+      "x": -284.45,
+      "y": 24.35,
+      "z": 25.4,
+      "lugar": "floresta",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 18,
+      "x": -362.59,
+      "y": 42.92,
+      "z": 2.99,
+      "lugar": "floresta",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 19,
+      "x": -337.39,
+      "y": 43.37,
+      "z": 95.96,
+      "lugar": "floresta",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 20,
+      "x": -449.34,
+      "y": 44.13,
+      "z": 22.59,
+      "lugar": "floresta",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 21,
+      "x": -366.71,
+      "y": 39.99,
+      "z": 104.98,
+      "lugar": "floresta",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 22,
+      "x": -462.3,
+      "y": 12.47,
+      "z": -22.74,
+      "lugar": "floresta",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 23,
+      "x": -525.92,
+      "y": 12.47,
+      "z": 96.6,
+      "lugar": "floresta",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 24,
+      "x": -367,
+      "y": 11.86,
+      "z": -38.06,
+      "lugar": "floresta",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 25,
+      "x": -407.01,
+      "y": 34.44,
+      "z": 151.29,
+      "lugar": "floresta",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 26,
+      "x": -2.72,
+      "y": 78.45,
+      "z": -398.77,
+      "lugar": "vulcao",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 27,
+      "x": 25.25,
+      "y": 84.24,
+      "z": -397.39,
+      "lugar": "vulcao",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 28,
+      "x": 53.21,
+      "y": 81.26,
+      "z": -396,
+      "lugar": "vulcao",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 29,
+      "x": -106.54,
+      "y": 35.33,
+      "z": -284.46,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 30,
+      "x": 125.31,
+      "y": 21.62,
+      "z": -433.62,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 31,
+      "x": -51.15,
+      "y": 71.41,
+      "z": -283.69,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 32,
+      "x": 28.97,
+      "y": 101.47,
+      "z": -329.41,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 33,
+      "x": -0.66,
+      "y": 54.26,
+      "z": -235.87,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 34,
+      "x": 11.61,
+      "y": 80.9,
+      "z": -277.05,
+      "lugar": "vulcao",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 35,
+      "x": -5.49,
+      "y": 36.94,
+      "z": -440.76,
+      "lugar": "vulcao",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 36,
+      "x": 66.03,
+      "y": 55.41,
+      "z": -409.37,
+      "lugar": "vulcao",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 37,
+      "x": -56.08,
+      "y": 58.1,
+      "z": -326.81,
+      "lugar": "vulcao",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 38,
+      "x": -83.45,
+      "y": 16.97,
+      "z": -400.55,
+      "lugar": "vulcao",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 39,
+      "x": 35.22,
+      "y": 70.04,
+      "z": -264.28,
+      "lugar": "vulcao",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 40,
+      "x": 318.21,
+      "y": 75.97,
+      "z": -251.01,
+      "lugar": "gelo",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 41,
+      "x": 319.19,
+      "y": 39.8,
+      "z": -279,
+      "lugar": "gelo",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 42,
+      "x": 320.16,
+      "y": 40.47,
+      "z": -306.98,
+      "lugar": "gelo",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 43,
+      "x": 442.91,
+      "y": 69.58,
+      "z": -187.86,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 44,
+      "x": 443.36,
+      "y": 114,
+      "z": -293.34,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 45,
+      "x": 320.19,
+      "y": 23.76,
+      "z": -370.61,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 46,
+      "x": 313.69,
+      "y": 25.5,
+      "z": -165.81,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 47,
+      "x": 342.33,
+      "y": 70.89,
+      "z": -324.59,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 48,
+      "x": 425.63,
+      "y": 98.25,
+      "z": -231.27,
+      "lugar": "gelo",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 49,
+      "x": 504.97,
+      "y": 57.15,
+      "z": -185.78,
+      "lugar": "gelo",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 50,
+      "x": 426.2,
+      "y": 42.04,
+      "z": -126.24,
+      "lugar": "gelo",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 51,
+      "x": 552.17,
+      "y": 15.1,
+      "z": -344.16,
+      "lugar": "gelo",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 52,
+      "x": 571.49,
+      "y": 14.93,
+      "z": -227.83,
+      "lugar": "gelo",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 53,
+      "x": 344.07,
+      "y": 47.33,
+      "z": -151.47,
+      "lugar": "gelo",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 54,
+      "x": 403.6,
+      "y": -3,
+      "z": 203.71,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": true
+    },
+    {
+      "indice": 55,
+      "x": 456.79,
+      "y": -3,
+      "z": 251.8,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": true
+    },
+    {
+      "indice": 56,
+      "x": 453.95,
+      "y": -3,
+      "z": 304.76,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": true
+    },
+    {
+      "indice": 57,
+      "x": 420.94,
+      "y": -3,
+      "z": 307.23,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": true
+    },
+    {
+      "indice": 58,
+      "x": 493.66,
+      "y": 16.85,
+      "z": 333.7,
+      "lugar": "lagoa",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 59,
+      "x": 466.78,
+      "y": 20.52,
+      "z": 341.56,
+      "lugar": "lagoa",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 60,
+      "x": 439.91,
+      "y": 21.84,
+      "z": 349.43,
+      "lugar": "lagoa",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 61,
+      "x": 329.41,
+      "y": 12.59,
+      "z": 287.05,
+      "lugar": "lagoa",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 62,
+      "x": 463.62,
+      "y": 18.55,
+      "z": 129.55,
+      "lugar": "lagoa",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 63,
+      "x": 342.18,
+      "y": 20.93,
+      "z": 312.17,
+      "lugar": "lagoa",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 64,
+      "x": 532.45,
+      "y": 11.33,
+      "z": 305.55,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 65,
+      "x": 538.51,
+      "y": 12.07,
+      "z": 174.6,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 66,
+      "x": 365.13,
+      "y": 7.98,
+      "z": 340.81,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 67,
+      "x": 378.75,
+      "y": 7.38,
+      "z": 155.83,
+      "lugar": "lagoa",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 68,
+      "x": -499.38,
+      "y": 34.63,
+      "z": -269.93,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 69,
+      "x": -513.52,
+      "y": 36.93,
+      "z": -294.1,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 70,
+      "x": -527.65,
+      "y": 38.13,
+      "z": -318.27,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 71,
+      "x": -391.9,
+      "y": 47.32,
+      "z": -409.52,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 72,
+      "x": -366.73,
+      "y": 50.08,
+      "z": -397.26,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 73,
+      "x": -341.56,
+      "y": 52.27,
+      "z": -384.99,
+      "lugar": "canion",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 74,
+      "x": -333.8,
+      "y": 14.57,
+      "z": -462,
+      "lugar": "canion",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 75,
+      "x": -422.09,
+      "y": 37.87,
+      "z": -261.61,
+      "lugar": "canion",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 76,
+      "x": -288.7,
+      "y": 35.34,
+      "z": -379.87,
+      "lugar": "canion",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 77,
+      "x": -481.12,
+      "y": 28.83,
+      "z": -289.08,
+      "lugar": "canion",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 78,
+      "x": -404.54,
+      "y": 54.89,
+      "z": -316.93,
+      "lugar": "canion",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 79,
+      "x": -420.07,
+      "y": 52.89,
+      "z": -366.68,
+      "lugar": "canion",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 80,
+      "x": -434.3,
+      "y": 45.88,
+      "z": -344.26,
+      "lugar": "canion",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 81,
+      "x": -469.24,
+      "y": 27.72,
+      "z": -415.65,
+      "lugar": "canion",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 82,
+      "x": -44,
+      "y": 38,
+      "z": -70,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 83,
+      "x": -50.01,
+      "y": 72,
+      "z": -60.2,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 84,
+      "x": -61.47,
+      "y": 106,
+      "z": -61.11,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 85,
+      "x": -70.5,
+      "y": 134,
+      "z": -120.5,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 86,
+      "x": -58,
+      "y": 148,
+      "z": -138,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 87,
+      "x": -45.5,
+      "y": 162,
+      "z": -155.5,
+      "lugar": "ceu",
+      "tipo": "trilha",
+      "submersa": false
+    },
+    {
+      "indice": 88,
+      "x": -113.38,
+      "y": 125.2,
+      "z": -99.65,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 89,
+      "x": -12.03,
+      "y": 145.2,
+      "z": -46.39,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 90,
+      "x": -159.92,
+      "y": 107.2,
+      "z": -24.96,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 91,
+      "x": -151.91,
+      "y": 143.2,
+      "z": -151.61,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 92,
+      "x": -82.71,
+      "y": 125.2,
+      "z": -98.77,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 93,
+      "x": -104.95,
+      "y": 125.2,
+      "z": -73.07,
+      "lugar": "ceu",
+      "tipo": "chao",
+      "submersa": false
+    },
+    {
+      "indice": 94,
+      "x": -68.86,
+      "y": 171.04,
+      "z": -156.77,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 95,
+      "x": -175.17,
+      "y": 121.92,
+      "z": -39.02,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 96,
+      "x": -28.07,
+      "y": 175.52,
+      "z": -143.13,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 97,
+      "x": -62.98,
+      "y": 134.41,
+      "z": -62.78,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 98,
+      "x": -48.28,
+      "y": 171.29,
+      "z": -186.4,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    },
+    {
+      "indice": 99,
+      "x": -99.59,
+      "y": 135.09,
+      "z": -120.61,
+      "lugar": "ceu",
+      "tipo": "alto",
+      "submersa": false
+    }
+  ]
 }

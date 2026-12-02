@@ -330,8 +330,7 @@ Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa
 
 ### J16 — Ilhas dos Dragões
 
-**Status:** Fase A feita (A1–A7, no ramo `j16-ilhas-dos-dragoes`) e revisada pelo Claude em
-2026-12-01; falta a validação J16-1 com a Elis. O Diego decidiu D1 a D14 em 2026-12-01
+**Status:** Fases A e B feitas (`A1–A7` e `B1–B3`, no ramo `j16-ilhas-dos-dragoes`); aguardando validação J16-1 / J16-2 com a Elis e aprovações visuais da Fase B pelo Diego. O Diego decidiu D1 a D14 em 2026-12-01
 (D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
 pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
 fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
@@ -354,6 +353,13 @@ com mirantes, a Coruja, o Relógio de Sol, dia e noite e o jogo salvo. A revisã
 com Shift, o Campo de Pouso descoberto sozinho, os erros do relógio, a câmera do mirante, as
 fotos do caderno e a sobreposição de avisos no HUD; detalhes e 6 decisões para confirmar no bloco
 “Revisão da Fase A” do plano.
+
+**J16 — Fase B (2026-12-02):** arquipélago inteiro ativo (Fase B do Caderno, 62 entradas):
+referência e implementação dos 18 bichos, 12 plantas novas, 7 lugares novos e Círculo dos
+Braseiros apagado (`bichos.js`, `espalhamento.js`, `mundo.js`), 100 estrelas douradas determinísticas
+congeladas no teste de ouro (`estrelas.js`), corrente de ar levando às Ilhas do Céu com teto de
+185 m (`voo.js`), chuva diária, arco-íris oposto ao Sol e estrelas cadentes noturnas (`tempo.js`,
+`cena/ceu.js`), mais o baú do Armário com troca de nome/cores e 10 enfeites no dragão.
 
 ---
 

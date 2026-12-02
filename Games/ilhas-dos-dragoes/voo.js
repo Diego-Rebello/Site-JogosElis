@@ -1,13 +1,18 @@
 // voo.js — física arcade de chão, voo, nado e mergulho (PURO: sem three e sem DOM).
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
-import { ILHAS, LIMITE_DO_MUNDO, limitar } from './mundo.js';
+import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar } from './mundo.js';
 
 const NINHO_ILHA = ILHAS.find(i => i.id === 'ninho');
 const VULCAO_ILHA = ILHAS.find(i => i.id === 'vulcao');
 const RAIO_LAVA = VULCAO_ILHA.raio * 0.12;
 const ALCANCE_FILHOTE = 200;
 const RAIO_VENTO_LIMITE = 720;
+const ZONA_DO_CEU = Object.freeze({ x: -90, z: -95, raio: 140 });
+const RAIO_CORRENTE = 18;
+const TETO_ZONA_DO_CEU = 185;
+const ALTURA_CORRENTE = 175;
+const VELOCIDADE_CORRENTE = 12;
 const RAD_PARA_GRAUS = 180 / Math.PI;
 const GRAUS_PARA_RAD = Math.PI / 180;
 /** Abaixo desta altura sobre o chão, Shift freia até a velocidade de pouso. */
@@ -81,6 +86,7 @@ export function criarEstadoDoVoo({
     tempoParado: 0,
     avisoTetoFeito: false,
     tempoDesdeLava: 60,
+    naZonaDoCeu: false,
   };
 }
 
@@ -100,6 +106,16 @@ function virarEmDirecao(atualGraus, alvoGraus, maxPassoGraus) {
 
 function lerChao(alturaDoChao, x, z) {
   return typeof alturaDoChao === 'function' ? alturaDoChao(x, z) : alturaDoChao;
+}
+
+function alturaDoSuporte(alturaDoChao, x, z, yAtual) {
+  let base = lerChao(alturaDoChao, x, z);
+  for (const ic of ILHAS_DO_CEU) {
+    if (Math.hypot(x - ic.x, z - ic.z) <= ic.raio * 0.96 && yAtual >= ic.y - 3) {
+      if (ic.y + 0.6 > base) base = ic.y + 0.6;
+    }
+  }
+  return base;
 }
 
 /**
@@ -163,24 +179,32 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       const rad = s.direcao * GRAUS_PARA_RAD;
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
-      const chao = lerChao(alturaDoChao, s.x, s.z);
-      s.y = Math.max(0, chao);
-      s.vy = 0;
-      s.inclinacao = 0;
-      s.subida = 0;
-
-      if (chao < -0.2) {
-        s.modo = 'nadando';
-        s.y = 0.2;
-        s.velocidade = Math.min(3, Math.abs(s.velocidade));
-        emitir({ tipo: 'respingo' });
-      } else if (querSubir) {
+      const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
+      if (s.y > 5 && chao < s.y - 4) {
         s.modo = 'voo';
-        s.vy = 3;
-        s.velocidade = 6;
-        s.y = chao + folga + 0.1;
+        s.vy = -1;
+        s.velocidade = Math.max(dados.cruzeiro * 0.6, s.velocidade);
         s.tempoSemSubir = 0;
         s.tempoParado = 0;
+      } else {
+        s.y = Math.max(0, chao);
+        s.vy = 0;
+        s.inclinacao = 0;
+        s.subida = 0;
+
+        if (chao < -0.2) {
+          s.modo = 'nadando';
+          s.y = 0.2;
+          s.velocidade = Math.min(3, Math.abs(s.velocidade));
+          emitir({ tipo: 'respingo' });
+        } else if (querSubir) {
+          s.modo = 'voo';
+          s.vy = 3;
+          s.velocidade = 6;
+          s.y = chao + folga + 0.1;
+          s.tempoSemSubir = 0;
+          s.tempoParado = 0;
+        }
       }
     } else if (s.modo === 'nadando') {
       s.direcao = normalizarAngulo(s.direcao + giroEntrada * dados.giroAr * RAD_PARA_GRAUS * h);
@@ -196,7 +220,16 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       s.inclinacao = 0;
       s.subida = 0;
 
-      if (chao > 0.35 && querFrente) {
+      const distCorrNado = Math.hypot(s.x - CORRENTE_DE_AR.x, s.z - CORRENTE_DE_AR.z);
+      if (idade !== 'filhote' && distCorrNado <= RAIO_CORRENTE) {
+        s.modo = 'voo';
+        s.vy = VELOCIDADE_CORRENTE;
+        s.velocidade = Math.max(6, s.velocidade);
+        s.y = 1.0;
+        s.naZonaDoCeu = true;
+        s.tempoSemSubir = 0;
+        emitir({ tipo: 'corrente' });
+      } else if (chao > 0.35 && querFrente) {
         s.modo = 'chao';
         s.y = chao;
       } else if (querSubir) {
@@ -242,7 +275,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       let fatorVel = 1 - Math.exp(-2.5 * h);
       // Shift perto do chão (até 8 m) também freia até a velocidade de pouso, para que a pista
       // “chegue devagar perto do chão e segure Shift” funcione só com o Shift (1.3, regra 1).
-      const chaoAqui = lerChao(alturaDoChao, s.x, s.z);
+      const chaoAqui = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
       const pertoDoChao = chaoAqui > 0 && s.y - chaoAqui <= ALTURA_FREIO_POUSO;
       if (querRajada) {
         velAlvo = dados.rajada * fatorCarga;
@@ -258,17 +291,35 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       }
       s.velocidade += (velAlvo - s.velocidade) * fatorVel;
 
+      const distCorrente = Math.hypot(s.x - CORRENTE_DE_AR.x, s.z - CORRENTE_DE_AR.z);
+      const naCorrente = idade !== 'filhote' && distCorrente <= RAIO_CORRENTE && s.y < ALTURA_CORRENTE;
+      if (naCorrente) {
+        s.naZonaDoCeu = true;
+        emitir({ tipo: 'corrente' });
+      }
+      const distZonaCeu = Math.hypot(s.x - ZONA_DO_CEU.x, s.z - ZONA_DO_CEU.z);
+      if (distZonaCeu > ZONA_DO_CEU.raio && distCorrente > RAIO_CORRENTE) {
+        s.naZonaDoCeu = false;
+      }
+
       let vyAlvo = 0;
-      if (querSubir) {
+      if (naCorrente) {
+        vyAlvo = VELOCIDADE_CORRENTE;
+        s.vy = Math.max(s.vy, VELOCIDADE_CORRENTE);
+        s.tempoSemSubir = 0;
+      } else if (querSubir) {
         vyAlvo = dados.subir;
         s.tempoSemSubir = 0;
       } else {
         s.tempoSemSubir += h;
         if (querDescer) vyAlvo = -dados.descer;
       }
-      s.vy += (vyAlvo - s.vy) * (1 - Math.exp(-6 * h));
+      if (!naCorrente) {
+        s.vy += (vyAlvo - s.vy) * (1 - Math.exp(-6 * h));
+      }
 
-      const teto = zonaDoCeu && idade !== 'filhote' ? 185 : dados.teto;
+      const zonaAtiva = (zonaDoCeu || s.naZonaDoCeu) && idade !== 'filhote';
+      const teto = zonaAtiva ? TETO_ZONA_DO_CEU : dados.teto;
       if (s.y > teto) {
         s.vy = Math.min(s.vy, -3);
         if (!s.avisoTetoFeito) {
@@ -284,7 +335,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       s.z -= Math.cos(rad) * s.velocidade * h;
       s.y += s.vy * h;
 
-      const chao = lerChao(alturaDoChao, s.x, s.z);
+      const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
 
       // Lava na cratera do Monte Brasa
       const distLava = Math.hypot(s.x - VULCAO_ILHA.x, s.z - VULCAO_ILHA.z);

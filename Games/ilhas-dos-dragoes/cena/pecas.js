@@ -717,6 +717,22 @@ export function ilhotaFarol() {
   return g;
 }
 
+export function bau() {
+  const g = new THREE.Group();
+  const madeira = plano(0x8e5630);
+  const madeiraEsc = plano(0x6b3e20);
+  const ouro = mat(0xf5c445, { metalness: 0.35, roughness: 0.35, emissive: 0x7a5410, emissiveIntensity: 0.2, flatShading: true });
+  g.add(parte(G.caixa(), madeira, { pos: [0, 0.45, 0], esc: [1.8, 0.9, 1.15] }));
+  g.add(parte(G.cil(), madeiraEsc, { pos: [0, 0.9, 0], esc: [0.57, 1.82, 0.57], rot: [0, 0, Math.PI / 2] }));
+  for (const fx of [-0.72, 0.72]) {
+    g.add(parte(G.caixa(), ouro, { pos: [fx, 0.46, 0], esc: [0.12, 0.94, 1.2] }));
+    g.add(parte(G.cil(), ouro, { pos: [fx, 0.9, 0], esc: [0.6, 0.13, 0.6], rot: [0, 0, Math.PI / 2] }));
+  }
+  g.add(parte(G.caixa(), ouro, { pos: [0, 0.82, 0.6], esc: [0.34, 0.36, 0.1] }));
+  g.add(parte(G.octa(), ouro, { pos: [0, 1.25, 0.56], esc: [0.18, 0.18, 0.08] }));
+  return g;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Juntar e instanciar
 // ---------------------------------------------------------------------------------------------

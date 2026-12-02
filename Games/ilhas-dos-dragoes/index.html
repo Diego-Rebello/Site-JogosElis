@@ -119,6 +119,45 @@
     </div>
   </section>
 
+  <!-- ================= ARMÁRIO DO DRAGÃO (B3) ================= -->
+  <section id="tela-armario" class="tela tela--armario" role="dialog" aria-modal="true" aria-label="Armário do dragão" hidden>
+    <div class="folha armario-folha">
+      <button id="btn-fechar-armario" class="fechar" type="button" aria-label="Fechar o Armário">✕</button>
+      <section class="pagina armario-pagina">
+        <h2>Armário</h2>
+        <div class="nome-entrada">
+          <label for="armario-campo-nome" class="subtitulo-cores">Nome do seu dragão</label>
+          <input id="armario-campo-nome" class="campo-nome" type="text" maxlength="12" placeholder="Faísca" aria-label="Nome do dragão no Armário">
+          <div class="sugestoes-nome" role="group" aria-label="Sugestões de nome no Armário">
+            <button type="button" class="botao-sugestao armario-sugestao" data-nome="Faísca">Faísca</button>
+            <button type="button" class="botao-sugestao armario-sugestao" data-nome="Coral">Coral</button>
+            <button type="button" class="botao-sugestao armario-sugestao" data-nome="Trovão">Trovão</button>
+          </div>
+        </div>
+        <p class="subtitulo-cores">Cores: corpo, barriga e asas</p>
+        <div class="grade-cores">
+          <div class="linha-cor" data-parte="corpo">
+            <span class="linha-cor__rotulo">Corpo</span>
+            <div class="swatches" role="group" aria-label="Cores do corpo no Armário"></div>
+          </div>
+          <div class="linha-cor" data-parte="barriga">
+            <span class="linha-cor__rotulo">Barriga</span>
+            <div class="swatches" role="group" aria-label="Cores da barriga no Armário"></div>
+          </div>
+          <div class="linha-cor" data-parte="asa">
+            <span class="linha-cor__rotulo">Asas</span>
+            <div class="swatches" role="group" aria-label="Cores das asas no Armário"></div>
+          </div>
+        </div>
+      </section>
+      <section class="pagina armario-pagina armario-pagina--direita">
+        <h3>Enfeites</h3>
+        <p id="armario-estrelas-info" class="armario-info"></p>
+        <div id="armario-enfeites" class="armario-enfeites" role="group" aria-label="Enfeites do dragão"></div>
+      </section>
+    </div>
+  </section>
+
   <!-- ================= TELA INICIAL ================= -->
   <section id="tela-inicio" class="sobreposicao" aria-labelledby="titulo-jogo" hidden>
     <div class="cartao-modal cartao-modal--inicio">

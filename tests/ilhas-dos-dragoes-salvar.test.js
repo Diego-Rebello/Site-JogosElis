@@ -111,4 +111,14 @@ describe('Ilhas dos Dragões — jogo salvo, migrações, cópia e :quebrado (Et
     expect(arm.getItem(CHAVE_QUEBRADO)).toBeNull();
     expect(nomeArquivoCopia('Faísca Azul', new Date(2026, 11, 1))).toBe('ilhas-dos-dragoes-faisca-azul-2026-12-01.json');
   });
+
+  it('Etapa B3: carrega salvo da Fase A sem campos de enfeites sem quebrar', () => {
+    const salvoFaseA = JSON.parse(serializar(criarEstado({ etapa: 'jogando' })));
+    delete salvoFaseA.dragao.enfeites;
+    delete salvoFaseA.dragao.enfeiteUsado;
+    const res = carregar(JSON.stringify(salvoFaseA));
+    expect(res.ok).toBe(true);
+    expect(res.estado.dragao.enfeites).toEqual([]);
+    expect(res.estado.dragao.enfeiteUsado).toBeNull();
+  });
 });

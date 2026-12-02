@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ILHAS, LIMITE_DO_MUNDO, alturaDoTerreno, criarSorteio,
+  CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LIMITE_DO_MUNDO, alturaDoTerreno, criarSorteio,
 } from '../Games/ilhas-dos-dragoes/mundo.js';
 import {
   DADOS_IDADE, criarEstadoDoVoo, passoDoVoo,
@@ -153,5 +153,61 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
       b = passoDoVoo(b, ent, 0.13, { alturaDoChao: alturaDoTerreno, idade: 'jovem' }).estadoDoVoo;
     }
     expect(a).toEqual(b);
+  });
+
+  it('Etapa B3: corrente de ar sobe o jovem até y = 175, libera teto 185 na zona do céu e desce fora dela', () => {
+    let s = criarEstadoDoVoo({
+      x: CORRENTE_DE_AR.x,
+      y: 25,
+      z: CORRENTE_DE_AR.z,
+      direcao: 0,
+      modo: 'voo',
+    });
+    let viuCorrente = false;
+    for (let i = 0; i < 400; i += 1) {
+      const res = passoDoVoo(s, { freio: true }, 0.05, {
+        alturaDoChao: alturaDoTerreno,
+        idade: 'jovem',
+      });
+      s = res.estadoDoVoo;
+      if (res.eventos.some(e => e.tipo === 'corrente')) viuCorrente = true;
+    }
+    expect(viuCorrente).toBe(true);
+    expect(s.naZonaDoCeu).toBe(true);
+    expect(s.y).toBeGreaterThanOrEqual(170);
+    expect(s.y).toBeLessThanOrEqual(185);
+
+    // Dentro da zona do céu (-90, -95, raio 140 m), o teto sobe para 185
+    let noCeu = criarEstadoDoVoo({ x: -90, y: 165, z: -95, modo: 'voo', direcao: 0 });
+    noCeu.naZonaDoCeu = true;
+    for (let i = 0; i < 100; i += 1) {
+      noCeu = passoDoVoo(noCeu, { subir: true, freio: true }, 0.05, {
+        alturaDoChao: -14,
+        idade: 'jovem',
+      }).estadoDoVoo;
+    }
+    expect(noCeu.y).toBeGreaterThan(175);
+    expect(noCeu.y).toBeLessThanOrEqual(186);
+
+    // Fora da zona do céu, o teto volta a 120 e o dragão desce suavemente
+    let fora = criarEstadoDoVoo({ x: -300, y: 170, z: -300, modo: 'voo', direcao: 0 });
+    fora.naZonaDoCeu = true;
+    const resFora = passoDoVoo(fora, { freio: true }, 0.05, {
+      alturaDoChao: -14,
+      idade: 'jovem',
+    });
+    expect(resFora.estadoDoVoo.naZonaDoCeu).toBe(false);
+    expect(resFora.estadoDoVoo.vy).toBeLessThan(0);
+
+    // Consegue pousar em uma Ilha do Céu
+    const ilhCeu = ILHAS_DO_CEU[0];
+    const pouso = passoDoVoo(
+      { ...criarEstadoDoVoo({ x: ilhCeu.x, y: ilhCeu.y + 1.1, z: ilhCeu.z, modo: 'voo' }), velocidade: 2, vy: -2 },
+      { descer: true },
+      0.05,
+      { alturaDoChao: -14, idade: 'jovem' },
+    );
+    expect(pouso.estadoDoVoo.modo).toBe('chao');
+    expect(pouso.estadoDoVoo.y).toBeCloseTo(ilhCeu.y + 0.6, 1);
   });
 });

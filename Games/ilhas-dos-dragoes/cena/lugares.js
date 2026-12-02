@@ -5,6 +5,8 @@ import {
 import * as P from './pecas.js';
 import { marcoQuePisca } from '../pistas.js';
 
+export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
+
 function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
   const base = LUGARES.find(l => l.id === 'braseiros');
@@ -240,6 +242,14 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   const ipes = P.juntar(grupoIpes);
   cena.add(ipes);
   gruposPorLocal.push({ x: 35, z: 286, obj: ipes });
+
+  // Baú do Armário ao lado do Ninho (B3)
+  const bauObj = P.juntar(P.bau());
+  bauObj.name = 'bau-armario';
+  bauObj.position.set(BAU_ARMARIO.x, Math.max(0, alturaDoTerreno(BAU_ARMARIO.x, BAU_ARMARIO.z)) - 0.05, BAU_ARMARIO.z);
+  bauObj.rotation.y = 0.55;
+  cena.add(bauObj);
+  gruposPorLocal.push({ x: BAU_ARMARIO.x, z: BAU_ARMARIO.z, obj: bauObj });
 
   // Plantas únicas e das Ilhas do Céu (Etapa B2, C.5)
   const jequitibaObj = P.juntar(P.jequitiba());

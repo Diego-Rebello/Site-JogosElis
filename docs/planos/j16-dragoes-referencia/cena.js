@@ -14,6 +14,7 @@ import {
 } from './mundo.js';
 import * as P from './pecas.js';
 import * as PB from './pecas-bichos.js';
+import { LISTA_ENFEITES, anexarEnfeite, criarBau } from './enfeites.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
 const url = new URLSearchParams(location.search);
@@ -618,6 +619,31 @@ switch (VISTA) {
   case 'ilhota': {
     const l = aoLadoDe('ilhota');
     olhar([l.x + 11, l.y + 6.5, l.z + 16], [l.x, l.y + 2.5, l.z], 50);
+    break;
+  }
+  case 'enfeites': {
+    const b = aoLadoDe('campo-de-pouso');
+    const y0 = b.y;
+    LISTA_ENFEITES.forEach((enf, i) => {
+      const col = i % 5;
+      const lin = Math.floor(i / 5);
+      const px = b.x - 10 + col * 5.0;
+      const pz = b.z - 4.0 + lin * 6.5;
+      const giro = enf.id === 'mochila' ? 2.2 : (enf.id === 'pintas-brilho' ? 0.9 : 0.25);
+      const d = porDragao({ idade: 0.55, x: px, z: pz, y: y0, giro, pose: enf.no === 'asas' ? 'voando' : 'parado' });
+      anexarEnfeite(d, enf.id);
+      const pl = PB.placaNome(enf.nome);
+      pl.position.set(px, y0, pz + 2.3);
+      cena.add(pl);
+    });
+    const bau = criarBau();
+    bau.position.set(b.x + 14.5, y0, b.z - 0.8);
+    bau.rotation.y = -0.35;
+    cena.add(bau);
+    const plBau = PB.placaNome('Baú do Armário');
+    plBau.position.set(b.x + 14.5, y0, b.z + 1.5);
+    cena.add(plBau);
+    olhar([b.x + 1.8, y0 + 10.2, b.z + 21.5], [b.x + 1.2, y0 + 1.4, b.z - 0.3], 48);
     break;
   }
   case 'gelo': {
