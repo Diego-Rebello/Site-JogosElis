@@ -9,6 +9,7 @@ import { SEGREDOS_DADOS, SEGREDO_POR_ID, posicaoDoSegredo } from '../segredos.js
 import * as P from './pecas.js';
 import { criarSegredo } from './pecas-segredos.js';
 import { alturaDaMalha, criarRioDeLava } from './rios.js';
+import { criarSuavizador } from './suavizar.js';
 
 /** Do beiço da cratera até a encosta norte do Ninho, passando por baixo da ponte (10, −300). */
 const CAMINHO_LAVA = {
@@ -169,6 +170,8 @@ export function criarSegredosCena(cena) {
     return reg;
   }
 
+  const suavizarAurora = criarSuavizador(1.8);
+
   function atualizar(t, estado, posCam, { faseAtual = FASE_ATIVA } = {}) {
     const ativo = faseAtiva('D', faseAtual) && estado?.etapa === 'jogando';
     const feitos = new Set(ativo ? estado.segredos : []);
@@ -187,7 +190,7 @@ export function criarSegredosCena(cena) {
     // A aurora só aparece para quem já tem a Luz da lua, e acende devagar quando anoitece
     const querAurora = ativo && noite && estado.poderes?.includes('lua') && dist(aurora.position.x, aurora.position.z) <= 620;
     const forca = aurora.material.uniforms.uForca;
-    forca.value += ((querAurora ? 0.85 : 0) - forca.value) * 0.03;
+    forca.value = suavizarAurora(t, forca.value, querAurora ? 0.85 : 0);
     aurora.visible = forca.value > 0.01;
     aurora.material.uniforms.uT.value = t;
 

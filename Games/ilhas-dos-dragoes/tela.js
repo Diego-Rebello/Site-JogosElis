@@ -28,6 +28,7 @@ import {
 } from './jogo.js';
 import {
   ENTRADA_DO_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
+  recomecarMusicaDosCristais,
 } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
 import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
@@ -51,7 +52,7 @@ import {
   lerSalvo,
   nomeArquivoCopia,
   serializar,
-  zerarSalvo,
+  apagarMundo,
 } from './salvar.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
@@ -776,6 +777,8 @@ if (!rend) {
   let avisoBreveAberto = false;
   let confirmarAberto = false;
   let dormirAberto = false;
+  /** Da confirmação até a cortina abrir: o mundo para e nenhuma tecla vale. */
+  let dormindo = false;
   let lembreteAberto = false;
   let armarioAberto = false;
   let cartaoFestivalAberto = false;
@@ -818,6 +821,12 @@ if (!rend) {
     dragaoJogador.raiz.rotation.y = rotY;
     dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
+  }
+
+  /** Com qualquer uma destas abertas, o mundo e as falas ficam parados. */
+  function temJanelaAberta() {
+    return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
+      || armarioAberto || cartaoFestivalAberto || cadernoTela.estaAberto() || mapaTela.estaAberto();
   }
 
   function abrirEmBreve(mensagem) {
@@ -878,6 +887,17 @@ if (!rend) {
     if (ultimo !== undefined && agora - ultimo < intervalo) return;
     ultimoAviso.set(chave, agora);
     mostrarConversaCoruja(texto, 5);
+  }
+
+  /** Outro mundo: nada do anterior (falas, convite, tempos) pode valer nele. */
+  function esquecerMundoAnterior() {
+    conversaCoruja = '';
+    tempoConversaCoruja = 0;
+    quemFala = null;
+    convitePendente = '';
+    ultimoAviso.clear();
+    temposMira.clear();
+    ultimoMarcoRelogio = -1;
   }
 
   function tratarAvisoDoVoo(ev) {
@@ -964,6 +984,7 @@ if (!rend) {
     return q;
   }
 
+  /** O som não entra aqui: quem manda é o mudo do site, e só o botão da pausa (ou o site) o muda. */
   function aplicarOpcoesNoMotor() {
     const op = estado.opcoes ?? {};
     const qReal = qualidadeEfetiva(op.qualidade || 'auto');
@@ -971,7 +992,6 @@ if (!rend) {
     ceu.aplicarQualidade(qReal);
     agua.aplicarQualidade(qReal);
     espalhar.aplicarQualidade(qReal);
-    definirSom(op.som !== false);
   }
 
   function medirQualidadeAutomatica(dt) {
@@ -1253,6 +1273,7 @@ if (!rend) {
       estado = resFest.estado;
       conversaCoruja = '';
       tempoConversaCoruja = 0;
+      convitePendente = '';
       ultimoMarcoFogos = -1;
       cresceuNoFestival = estado.dragao?.idade === 'adulto';
       if (hudFestivalPular) hudFestivalPular.hidden = false;
@@ -1580,7 +1601,8 @@ if (!rend) {
   atualizarBotoesNivelInicio();
 
   function carregarEstadoJogavel(novoEstado) {
-    estado = novoEstado;
+    esquecerMundoAnterior();
+    estado = recomecarMusicaDosCristais(novoEstado);
     const pAtual = pistaAtual(estado);
     estado = {
       ...estado,
@@ -1609,7 +1631,7 @@ if (!rend) {
   document.getElementById('btn-novo-jogo')?.addEventListener('click', () => {
     tocar('clique');
     const irNovo = () => {
-      if (podeSalvar) zerarSalvo(window.localStorage);
+      if (podeSalvar) apagarMundo(window.localStorage);
       salvoDisponivel = null;
       if (btnContinuarInicio) btnContinuarInicio.hidden = true;
       estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
@@ -1761,6 +1783,8 @@ if (!rend) {
   btnDormirConfirmar?.addEventListener('click', () => {
     tocar('clique');
     dormirAberto = false;
+    dormindo = true;
+    teclas.clear();
     if (telaDormir) telaDormir.hidden = true;
     cortinaDormir?.classList.add('cortina-dormir--ativa');
     setTimeout(() => {
@@ -1774,6 +1798,7 @@ if (!rend) {
       salvarAgora();
       setTimeout(() => {
         cortinaDormir?.classList.remove('cortina-dormir--ativa');
+        dormindo = false;
       }, 950);
     }, 900);
   });
@@ -1827,12 +1852,15 @@ if (!rend) {
   const teclas = new Set();
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
+    if (dormindo) {
+      if (TECLAS_BLOQUEADAS.has(e.code) || e.code === 'Enter') e.preventDefault();
+      return;
+    }
     const emCampoTexto = document.activeElement === campoNome || document.activeElement === armarioCampoNome;
     // Em voo o Espaço/setas nunca acionam o botão com foco (senão, depois de clicar no M,
     // o Espaço para subir reabria o mapa). Já num menu ou janela aberta, Espaço e setas no
     // botão/seletor com foco funcionam como de costume (teclado sem mouse).
-    const menuAberto = estado.etapa !== 'jogando' || pausado || dormirAberto || lembreteAberto
-      || confirmarAberto || avisoBreveAberto || armarioAberto || cartaoFestivalAberto || cadernoTela.estaAberto() || mapaTela.estaAberto();
+    const menuAberto = estado.etapa !== 'jogando' || temJanelaAberta();
     const emControle = Boolean(document.activeElement?.closest?.('button, select, input, a[href]'));
     if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code) && !(menuAberto && emControle)) {
       e.preventDefault();
@@ -1877,9 +1905,9 @@ if (!rend) {
     if (e.code === 'KeyE' && estado.etapa === 'ovo') {
       acionarOvo();
     } else if (estado.etapa === 'jogando') {
-      // Com uma janela aberta (pausa, dormir, lembrete, confirmação), M, C e E não fazem nada:
+      // Com uma janela aberta (pausa, dormir, lembrete, confirmação, mapa, caderno), M, C e E não fazem nada:
       // antes, M abria o mapa por cima da pausa e E abria o “dormir” com o jogo pausado.
-      const janelaAberta = pausado || dormirAberto || lembreteAberto || confirmarAberto || avisoBreveAberto || armarioAberto || cartaoFestivalAberto || estado.festivalEmCurso;
+      const janelaAberta = temJanelaAberta() || estado.festivalEmCurso;
       if (e.code === 'KeyP') {
         if (pausado || !janelaAberta) alternarPausa();
       } else if (janelaAberta) {
@@ -1993,13 +2021,15 @@ if (!rend) {
     if (controlesLivres) controlesLivres.update();
     if (tempoFeliz > 0) tempoFeliz = Math.max(0, tempoFeliz - dt);
     if (tempoSoprando > 0) tempoSoprando = Math.max(0, tempoSoprando - dt);
-    if (tempoConversaCoruja > 0) {
+    // As falas só gastam o tempo de leitura quando ela pode lê-las
+    const janelaAberta = temJanelaAberta();
+    if (!janelaAberta && tempoConversaCoruja > 0) {
       tempoConversaCoruja = Math.max(0, tempoConversaCoruja - dt);
       if (tempoConversaCoruja <= 0 && estado.estadoRelogio?.etapa !== 'esperando_pouso') {
         conversaCoruja = '';
       }
     }
-    if (convitePendente && !conversaCoruja && estado.estadoRelogio?.etapa !== 'animando') {
+    if (!janelaAberta && convitePendente && !conversaCoruja && estado.estadoRelogio?.etapa !== 'animando') {
       mostrarConversaCoruja(convitePendente, 10);
       convitePendente = '';
     }
@@ -2099,7 +2129,7 @@ if (!rend) {
           conversaCoruja,
           quemFala,
         });
-      } else if (!pausado && !avisoBreveAberto && !confirmarAberto && !dormirAberto && !lembreteAberto && !armarioAberto && !cartaoFestivalAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
+      } else if (!janelaAberta) {
         if (estado.festivalEmCurso) {
           const tf = (estado.tempoFestival ?? 0) + dt;
           estado = { ...estado, tempoFestival: tf };

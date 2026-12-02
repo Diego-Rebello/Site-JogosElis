@@ -369,7 +369,6 @@ export function criarEfeitos(cena) {
   cena.add(pontosSopro);
 
   let tempoSoproRestante = 0;
-  let ultimoAtualizarSopro = -1;
 
   function dispararSopro(poder, origem, dir) {
     if (!origem || !dir) return;
@@ -396,10 +395,7 @@ export function criarEfeitos(cena) {
     pontosSopro.visible = true;
   }
 
-  function atualizarSopro(t, estado, contexto) {
-    const dt = ultimoAtualizarSopro < 0 ? 0 : Math.min(0.05, Math.max(0, t - ultimoAtualizarSopro));
-    ultimoAtualizarSopro = t;
-
+  function atualizarSopro(t, dt, estado, contexto) {
     const brasaEmprestada = Boolean(estado.amigos?.brasa?.dados?.brasaEmprestada);
     if (brasaEmprestada && estado.etapa === 'jogando') {
       const ref = estado.posicao;
@@ -640,7 +636,11 @@ export function criarEfeitos(cena) {
     attrNasceu.needsUpdate = true;
   }
 
+  let ultimoT = -1;
+
   function atualizar(t, estado, contexto = {}) {
+    const dt = ultimoT < 0 ? 0 : Math.min(0.05, Math.max(0, t - ultimoT));
+    ultimoT = t;
     matBrilhos.uniforms.uTempo.value = t;
 
     // Atualiza as 100 estrelas colecionáveis
@@ -663,11 +663,11 @@ export function criarEfeitos(cena) {
     const ref = estado.posicao;
     atualizarRastro(t, estado, contexto.dragao);
     atualizarPegadasFaro(t, estado, contexto);
-    atualizarSopro(t, estado, contexto);
+    atualizarSopro(t, dt, estado, contexto);
     atualizarAguaEfeitos(t, estado);
     atualizarRajada(t, estado);
     if (tempoOndaCanto > 0) {
-      tempoOndaCanto = Math.max(0, tempoOndaCanto - 0.016);
+      tempoOndaCanto = Math.max(0, tempoOndaCanto - dt);
       const pOnda = 1 - tempoOndaCanto / 0.65;
       ondaCanto.scale.setScalar(1 + pOnda * 6.5);
       ondaCanto.material.opacity = (1 - pOnda) * 0.85;

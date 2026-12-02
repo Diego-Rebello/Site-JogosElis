@@ -149,9 +149,9 @@ export const FALAS_AMIGOS = Object.freeze({
   folha: Object.freeze({
     encontro: 'Ih, você me achou! Eu sou o dragão-folha. Ninguém me vê quando fico paradinho na sombra. Brinca de esconde-esconde comigo?',
     novaRodada: Object.freeze({
-      passeio: 'Agora fui para o {rumo} do {marco}! Siga a fita.',
-      aventura: 'Agora fui para o {rumo} do {marco}, no quadrado {quadrado}!',
-      desafio: 'Agora fui para o {rumo} do {marco}!',
+      passeio: 'Agora fui para o {rumo} {doMarco}! Siga a fita.',
+      aventura: 'Agora fui para o {rumo} {doMarco}, no quadrado {quadrado}!',
+      desafio: 'Agora fui para o {rumo} {doMarco}!',
     }),
     achadoDeNovo: 'Achou de novo! Você é boa nisso.',
     fim: 'Você é a melhor exploradora que eu já vi! Vou te ensinar o Faro: quando tiver um segredo por perto, você vai ver pegadas brilhantes.',
@@ -184,6 +184,7 @@ export const FALAS_AMIGOS = Object.freeze({
   }),
   cristal: Object.freeze({
     encontro: 'Plim! Eu sou o dragão-cristal. Estes cristais cantam. Escute a música e cante igual: vire para o cristal e aperte E.',
+    deNovo: 'Escute a música de novo e cante igual: vire para o cristal e aperte E.',
     erro: 'Quase! Escute de novo, mais devagar.',
     rodada: 'Lindo! Agora uma música maior.',
     fim: 'Você canta como um cristal! Fique com o Canto: algumas pedras deste mundo respondem à música.',

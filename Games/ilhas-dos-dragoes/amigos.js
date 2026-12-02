@@ -63,9 +63,9 @@ export const ESCONDERIJOS_FOLHA = Object.freeze([
 ]);
 
 const MARCOS_FLORESTA = Object.freeze([
-  { id: 'circulo-de-cogumelos', nome: 'Círculo de Cogumelos', x: -355, z: 145 },
-  { id: 'arvore-oca', nome: 'Árvore Oca', x: -435, z: 45 },
-  { id: 'mirante-floresta', nome: 'Mirante da Floresta', x: -360, z: 40 },
+  { id: 'circulo-de-cogumelos', doNome: 'do Círculo de Cogumelos', x: -355, z: 145 },
+  { id: 'arvore-oca', doNome: 'da Árvore Oca', x: -435, z: 45 },
+  { id: 'mirante-floresta', doNome: 'do Mirante da Floresta', x: -360, z: 40 },
 ]);
 
 /** Os 8 braseiros em volta do Círculo dos Braseiros (1.10.2, C2). */
@@ -168,25 +168,60 @@ export const ANEIS_DE_VENTO = Object.freeze([
   Object.freeze({ indice: 7, x: -125, y: 126, z: -72 }),
 ]);
 
-/** Retorna o índice (0..4) do cristal mais alinhado com a direção atual do dragão dentro da roda (<= 18 m). */
+/** Onde o dragão-cristal fica, na beira da roda. */
+const CASA_CRISTAL = Object.freeze({ x: CENTRO_CRISTAIS.x + 5, z: CENTRO_CRISTAIS.z + 7 });
+/** Dentro da roda ela escuta e canta; só ao passar de 25 m a música volta para o começo. */
+const RAIO_RODA_CRISTAIS = 18;
+const RAIO_SAIU_DA_RODA = 25;
+/** A música da rodada, do começo: a 1.ª nota toca depois de um intervalo, com ela na roda. */
+const MUSICA_DO_COMECO = Object.freeze({
+  fase: 'tocando',
+  indiceTocando: 0,
+  tempoNota: 0,
+  entrada: Object.freeze([]),
+  cristalAceso: -1,
+  tempoBrilho: 0,
+});
+
+/**
+ * Retorna o índice (0..4) do cristal mais alinhado com a direção atual do dragão dentro da roda
+ * (<= 18 m), ou -1. Perto do dragão-cristal e virada para ele, também é -1: ali o E é conversar.
+ */
 export function cristalNaDirecao(pos, direcao = 0) {
-  if (!pos || Math.hypot(pos.x - CENTRO_CRISTAIS.x, pos.z - CENTRO_CRISTAIS.z) > 18) return -1;
+  if (!pos || Math.hypot(pos.x - CENTRO_CRISTAIS.x, pos.z - CENTRO_CRISTAIS.z) > RAIO_RODA_CRISTAIS) return -1;
   const rad = (direcao * Math.PI) / 180;
   const fx = Math.sin(rad);
   const fz = -Math.cos(rad);
+  const alinhamento = (alvo) => {
+    const dx = alvo.x - pos.x;
+    const dz = alvo.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    return dist <= 0.2 ? 0.82 : ((dx / dist) * fx + (dz / dist) * fz);
+  };
   let melhor = 0;
   let melhorDot = -Infinity;
   for (const c of CRISTAIS_MUNDO) {
-    const dx = c.x - pos.x;
-    const dz = c.z - pos.z;
-    const dist = Math.hypot(dx, dz);
-    const dot = dist <= 0.2 ? 0.82 : ((dx / dist) * fx + (dz / dist) * fz);
+    const dot = alinhamento(c);
     if (dot > melhorDot) {
       melhorDot = dot;
       melhor = c.indice;
     }
   }
-  return melhor;
+  const pertoDoDragao = Math.hypot(pos.x - CASA_CRISTAL.x, pos.z - CASA_CRISTAL.z) <= 8;
+  return pertoDoDragao && alinhamento(CASA_CRISTAL) > melhorDot ? -1 : melhor;
+}
+
+/**
+ * A música dos cristais volta para o começo da rodada, sem perder a rodada. Ao abrir um mundo salvo
+ * no meio da música, ninguém lembra das notas que já tocaram.
+ */
+export function recomecarMusicaDosCristais(estado) {
+  const cristal = obterEstadoAmigo(estado, 'cristal');
+  if (cristal.etapa !== 'atividade') return estado;
+  return atualizarRegistroAmigo(estado, 'cristal', {
+    ...cristal,
+    dados: { ...cristal.dados, ...MUSICA_DO_COMECO },
+  });
 }
 
 /** Índice do rumo oposto na rosa de 8 rumos (C2). */
@@ -315,10 +350,8 @@ export function posicaoDoAmigo(estado, amigoId) {
     case 'agua':
       // Boiando no raso, na beira oeste da ilhota (por onde ela chega voando do Ninho)
       return { x: 383, y: 0.2, z: 258 };
-    case 'cristal': {
-      const l = lugarPorId('cristais-cantantes');
-      return noChaoPonto(l.x + 5, l.z + 7);
-    }
+    case 'cristal':
+      return noChaoPonto(CASA_CRISTAL.x, CASA_CRISTAL.z);
     case 'nuvem':
       return { x: -85, y: 122 + 3.6, z: -81 };
     case 'lua': {
@@ -355,7 +388,7 @@ function textoNovaRodadaFolha(esconderijoIdx, nivel) {
   const nv = ['passeio', 'aventura', 'desafio'].includes(nivel) ? nivel : 'aventura';
   return formatarFala(FALAS_AMIGOS.folha.novaRodada[nv], {
     rumo,
-    marco: marco.nome,
+    doMarco: marco.doNome,
     quadrado,
   });
 }
@@ -456,10 +489,19 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
   }
 
   const cristal = obterEstadoAmigo(estado, 'cristal');
-  if (cristal.etapa === 'escondido' || (cristal.etapa === 'atividade' && cristal.dados?.fase !== 'aguardando')) {
+  if (cristal.etapa === 'escondido' || cristal.etapa === 'atividade') {
     const posC = posicaoDoAmigo(estado, 'cristal');
-    if (Math.hypot(p.x - posC.x, p.z - posC.z) <= 8 && Math.abs(p.y - posC.y) <= 7) {
-      return { tipo: 'amigo', amigo: 'cristal', rotulo: 'E: conversar com o dragão-cristal' };
+    // Na vez dela cantar, o E só é do dragão se ela estiver virada para ele, e não para um cristal
+    const cantando = cristal.etapa === 'atividade' && cristal.dados?.fase === 'aguardando'
+      && cristalNaDirecao(p, p.direcao) >= 0;
+    if (!cantando && Math.hypot(p.x - posC.x, p.z - posC.z) <= 8 && Math.abs(p.y - posC.y) <= 7) {
+      return {
+        tipo: 'amigo',
+        amigo: 'cristal',
+        rotulo: cristal.etapa === 'escondido'
+          ? 'E: conversar com o dragão-cristal'
+          : 'E: ouvir a música de novo',
+      };
     }
   }
 
@@ -986,6 +1028,13 @@ export function acaoAmigo(estado, contexto = {}) {
       };
     }
 
+    if (acao.tipo === 'amigo' && cristal.etapa === 'atividade') {
+      return {
+        estado: recomecarMusicaDosCristais(estado),
+        eventos: [{ tipo: 'amigoFala', amigo: 'cristal', texto: FALAS_AMIGOS.cristal.deNovo }],
+      };
+    }
+
     if (acao.tipo === 'atividade' && cristal.etapa === 'atividade' && cristal.dados?.fase === 'aguardando') {
       const dados = { ...(cristal.dados ?? {}) };
       const sequencias = dados.sequencias ?? gerarSequenciasCristal(estado, nivel);
@@ -1363,8 +1412,19 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
   // ---------------- Dragão-cristal: toca notas e controla o brilho ativo ----------------
   const cristal = obterEstadoAmigo(proximo, 'cristal');
   if (cristal.etapa === 'atividade' && cristal.dados) {
-    const dCristal = { ...cristal.dados };
+    let dCristal = { ...cristal.dados };
     let mudouCristal = false;
+    const pC = proximo.posicao ?? CENTRO_CRISTAIS;
+    const distRoda = Math.hypot(pC.x - CENTRO_CRISTAIS.x, pC.z - CENTRO_CRISTAIS.z);
+    const noComeco = dCristal.fase === 'tocando' && (dCristal.indiceTocando ?? 0) === 0;
+    // Saiu da roda no meio: quando ela voltar, a música toca de novo, do começo
+    if (distRoda > RAIO_SAIU_DA_RODA && !noComeco) {
+      dCristal = { ...dCristal, ...MUSICA_DO_COMECO };
+      mudouCristal = true;
+    }
+    const naRoda = distRoda <= RAIO_RODA_CRISTAIS
+      && Math.abs((pC.y ?? CRISTAIS_MUNDO[0].y) - CRISTAIS_MUNDO[0].y) <= 10;
+    const esperando = dCristal.fase === 'tocando' && (dCristal.indiceTocando ?? 0) === 0 && !naRoda;
     if ((dCristal.tempoBrilho ?? 0) > 0) {
       dCristal.tempoBrilho = Math.max(0, dCristal.tempoBrilho - dtLimpo);
       if (dCristal.tempoBrilho === 0 && dCristal.fase === 'aguardando') {
@@ -1372,7 +1432,7 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
       }
       mudouCristal = true;
     }
-    if (dCristal.fase === 'tocando') {
+    if (dCristal.fase === 'tocando' && !esperando) {
       const seq = dCristal.sequencias?.[cristal.passo ?? 0] ?? [];
       const intervalo = dCristal.intervaloNota ?? 0.72;
       dCristal.tempoNota = (dCristal.tempoNota ?? 0) + dtLimpo;

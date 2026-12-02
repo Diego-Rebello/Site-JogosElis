@@ -149,6 +149,7 @@ export function criarRetratos({
     garantirRecursos();
     const alvoAnterior = renderer.getRenderTarget();
     let url = null;
+    let desfazer = null;
 
     try {
       if (f.tipo === 'dragao' || f.tipo === 'planta' || f.tipo === 'bicho' || f.tipo === 'segredo') {
@@ -165,7 +166,17 @@ export function criarRetratos({
         // O dragão dela é refeito ao crescer e ao carregar o jogo: pega sempre o atual.
         const dragaoJogador = obterDragaoJogador();
         const visJogador = dragaoJogador?.raiz?.visible;
+        const estavaSubmerso = Boolean(ceu?.submerso);
+        const relogioAgora = obterRelogio();
+        // Tudo o que a foto muda no mundo volta no fim, mesmo se o desenho falhar.
+        desfazer = () => {
+          if (relogioAgora) ceu?.atualizarTempo?.(relogioAgora.hora, relogioAgora.dia);
+          ceu?.definirSubmerso?.(estavaSubmerso);
+          if (dragaoJogador?.raiz) dragaoJogador.raiz.visible = visJogador;
+        };
         if (dragaoJogador?.raiz) dragaoJogador.raiz.visible = false;
+        // Com ela mergulhando, a névoa de debaixo d’água deixava a foto toda azul (e ela fica no cache).
+        ceu?.definirSubmerso?.(false);
         const pos = f.pos ?? [34, 24, 270];
         const mirar = f.alvo ?? [0, 8, 250];
         camMundo.position.set(...pos);
@@ -174,7 +185,6 @@ export function criarRetratos({
         camMundo.updateProjectionMatrix();
         // A foto do lugar sai na hora dela (`foto.hora`, padrão meio-dia), não na hora do jogo:
         // senão, quem abre o caderno à noite guarda fotos escuras até recarregar a página.
-        const relogioAgora = obterRelogio();
         if (ceu?.atualizarTempo) ceu.atualizarTempo(f.hora ?? 12, 1);
         // Só depois da hora: a sombra usa a direção do Sol da foto. O Sol, a Lua e as estrelas
         // acompanham a câmera da foto, e no quadro seguinte o jogo os leva de volta.
@@ -184,16 +194,11 @@ export function criarRetratos({
         renderer.clear();
         renderer.render(cena, camMundo);
         url = exportarAlvoParaDataUrl();
-        if (ceu?.atualizarTempo && relogioAgora) {
-          ceu.atualizarTempo(relogioAgora.hora, relogioAgora.dia);
-        }
-        if (dragaoJogador?.raiz && visJogador !== undefined) {
-          dragaoJogador.raiz.visible = visJogador;
-        }
       }
     } catch {
       url = null;
     } finally {
+      desfazer?.();
       renderer.setRenderTarget(alvoAnterior);
     }
 

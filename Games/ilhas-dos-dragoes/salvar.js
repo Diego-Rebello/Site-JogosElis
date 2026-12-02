@@ -8,9 +8,9 @@ import { criarNevoaVazia, deBase64, paraBase64 } from './mapa.js';
 import {
   CORES_PADRAO, PALETA_CORES, criarEstado, normalizarNome,
 } from './jogo.js';
-import { CHAVE_QUEBRADO, CHAVE_SALVO, zerarSalvo } from './chaves.js';
+import { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo } from './chaves.js';
 
-export { CHAVE_QUEBRADO, CHAVE_SALVO, zerarSalvo };
+export { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo };
 export const VERSAO_ATUAL = 1;
 
 const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);

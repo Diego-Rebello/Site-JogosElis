@@ -5,6 +5,7 @@ import {
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from '../bichos.js';
 import { criarBau } from './enfeites.js';
 import * as P from './pecas.js';
+import { criarSuavizador } from './suavizar.js';
 import {
   alturaDaMalha, criarCachoeira, criarGeleira, criarRiacho,
 } from './rios.js';
@@ -398,6 +399,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   cena.add(cachoeiraGrupo);
   gruposPorLocal.push({ x: CACHOEIRA_PICOS.x, z: CACHOEIRA_PICOS.z, obj: cachoeiraGrupo });
   let fatorCongelamento = 0;
+  const suavizarCongelamento = criarSuavizador(9);
 
   function atualizarEstado(estado, dirSol, t = 0) {
     // Atualiza faróis dos mirantes
@@ -510,7 +512,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
 
     // Cachoeira congelada dos Picos (C3)
     const alvoCong = estado?.cachoeiraCongelada ? 1 : 0;
-    fatorCongelamento += (alvoCong - fatorCongelamento) * 0.14;
+    fatorCongelamento = suavizarCongelamento(t, fatorCongelamento, alvoCong);
     if (Math.abs(alvoCong - fatorCongelamento) < 0.02) fatorCongelamento = alvoCong;
     escadaCachoeira.visible = fatorCongelamento > 0.05;
     // A escada sai de dentro da água, e a água some quando ela a cobre

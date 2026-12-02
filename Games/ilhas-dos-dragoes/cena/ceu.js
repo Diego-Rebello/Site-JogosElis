@@ -729,6 +729,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     configurarSombraGeral,
     aplicarNevoa,
     definirSubmerso,
+    get submerso() {
+      return submersoAtual;
+    },
     aplicarQualidade,
   };
 }

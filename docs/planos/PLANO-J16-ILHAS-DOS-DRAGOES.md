@@ -2057,6 +2057,29 @@ Decisões tomadas na revisão (**confirmadas pelo Diego em 2026-12-02**):
 7. A câmera do Festival para na frente de cada amigo, em vez de passar por 6 pontos fixos.
 8. O limite do JS sobe de 120 para 130 kB, já contando com os controles de toque da E1.
 
+#### Revisão geral das Fases A a D (2026-12-02, Claude)
+
+O jogo inteiro foi relido. Nove defeitos achados e corrigidos:
+
+- **Mundo que não abriu:** “Novo jogo” apagava também a cópia guardada para o adulto (2.2). Agora usa
+  `apagarMundo`, e só o “Zerar progresso” das Configurações apaga a cópia `:quebrado`.
+- **Som:** o jogo religava o som do site ao continuar, abrir uma cópia ou mudar a qualidade. Agora
+  quem manda é o mudo do site; `opcoes.som` continua no save, mas não muda mais nada ao carregar.
+- **Caderno aberto mergulhando:** as fotos de lugares saíam azuis e ficavam assim no cache.
+- **Música dos cristais:** quem saía e voltava não ouvia a música de novo. Agora ela recomeça, na mesma
+  rodada, ao abrir o mundo salvo ou ao voltar à roda depois de passar de 25 m. Virada para o
+  dragão-cristal, a até 8 m, o E é “ouvir a música de novo” (fala nova em A.4).
+- **Falas e convite do Festival:** só gastam o tempo de leitura sem nenhuma janela aberta
+  (`temJanelaAberta` em `tela.js`, a lista única usada também pelo teclado).
+- **Dormir:** da confirmação até a cortina abrir, o mundo para e nenhuma tecla vale.
+- **Abrir uma cópia:** as falas, o convite e os intervalos dos avisos do mundo anterior são esquecidos.
+- **Dragão-folha:** “do Árvore Oca” virou “da Árvore Oca”.
+- **Telas de 30 e 120 Hz:** a onda do Canto, a cachoeira congelando e a aurora têm o mesmo ritmo em
+  todas (`cena/suavizar.js`).
+
+Testes novos em `tests/ilhas-dos-dragoes-revisao-geral.test.js`. O JS do jogo está com 122,9 kB gzip
+(limite de 130).
+
 > **Prompt para D1 e D2:** “Execute a Etapa D{n} do plano J16. Leia antes as seções 1.11, 1.14 e o
 > Apêndice B.6. Passo de referência primeiro, com o meu ok. Mostre os testes e as capturas, e
 > espere o meu ok.”
@@ -2270,7 +2293,7 @@ ilha apareceu! Aperte M para ver.”
 | Amigo | Momento | Texto |
 |---|---|---|
 | folha | achado (1.ª vez) | “Ih, você me achou! Eu sou o dragão-folha. Ninguém me vê quando fico paradinho na sombra. Brinca de esconde-esconde comigo?” |
-| folha | nova rodada | Passeio: “Agora fui para o {rumo} do {marco}! Siga a fita.” Aventura: “Agora fui para o {rumo} do {marco}, no quadrado {quadrado}!” Desafio: “Agora fui para o {rumo} do {marco}!” |
+| folha | nova rodada | Passeio: “Agora fui para o {rumo} {doMarco}! Siga a fita.” Aventura: “Agora fui para o {rumo} {doMarco}, no quadrado {quadrado}!” Desafio: “Agora fui para o {rumo} {doMarco}!” ({doMarco}: “do Círculo de Cogumelos”, “da Árvore Oca”, “do Mirante da Floresta”) |
 | folha | achado de novo | “Achou de novo! Você é boa nisso.” |
 | folha | fim | “Você é a melhor exploradora que eu já vi! Vou te ensinar o Faro: quando tiver um segredo por perto, você vai ver pegadas brilhantes.” |
 | brasa | encontro | “Oi… eu sou o dragão-brasa. A chuva apagou os meus braseiros, e sem eles eu fico triste e frio. Você me ajuda?” |
@@ -2290,6 +2313,7 @@ ilha apareceu! Aperte M para ver.”
 | agua | acerto | “Uma pérola! Faltam {n}.” |
 | agua | fim | “Todas! Agora vou te ensinar a mergulhar. Na água, segure Shift. Vem comigo!” |
 | cristal | encontro | “Plim! Eu sou o dragão-cristal. Estes cristais cantam. Escute a música e cante igual: vire para o cristal e aperte E.” |
+| cristal | ouvir de novo | “Escute a música de novo e cante igual: vire para o cristal e aperte E.” |
 | cristal | erro | “Quase! Escute de novo, mais devagar.” |
 | cristal | rodada | “Lindo! Agora uma música maior.” |
 | cristal | fim | “Você canta como um cristal! Fique com o Canto: algumas pedras deste mundo respondem à música.” |
