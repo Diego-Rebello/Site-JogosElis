@@ -1857,8 +1857,14 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
    corrente de ar) e as posições dos 8 anéis. Captura e ok.
 2. A atividade de 1.10.6 e a Rajada (R segurado, 1,6 × a rápida, FOV 62°, rastro de vento).
 
-**Aceite:** passar pelo anel a até 6 m do centro conta (teste); a Rajada nunca atravessa o chão
-(teste do `voo`); a captura `ceu` está aprovada.
+**Aceite:**
+- [x] Passar pelo anel a até 6 m do centro conta (`6.5 m` não conta) nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`); Rajada atinge 48 m/s no adulto e nunca atravessa o chão (`tests/ilhas-dos-dragoes-voo.test.js`).
+- [ ] Capturas `aneis` (referência e jogo) e `ceu` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/aneis.png`, `/tmp/j16-capturas/etapa-C6-aneis.png` e `/tmp/j16-capturas/etapa-C6-ceu.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: peça `anelDeVento` e vista `aneis` adicionadas na referência (`j16-dragoes-referencia/pecas.js`, `cena.js`, captura `capturas/aneis.png`) com os 8 anéis anotados no Apêndice C.5; atividade de voo pelos 8 anéis de vento do dragão-nuvem nos 3 níveis (`ANEIS_DE_VENTO`, raio 6 m, impulso >= 28 m/s, rumos no Desafio) em `amigos.js`; `anelDeVento` copiado para `cena/pecas.js`; anéis sob demanda (0 chamadas quando inativos) em `cena/amigos.js`; rastro de vento da Rajada em `cena/efeitos.js`; som `rajada` em `shared/sons.js`; vista `aneis` + evento `anelPassado` em `tela.js`; testes em `amigos.test.js` e `voo.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `106,48 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 127 testes), `typecheck` e `build` passando.
+- Falta: aprovação visual do Diego nas capturas `aneis.png`, `etapa-C6-aneis.png` e `etapa-C6-ceu.png`.
 
 #### Etapa C7 — O dragão-lua, o Calendário da Lua e a Luz da lua ⟶ portão → **J16-3**
 
@@ -2403,7 +2409,7 @@ Para todas as idades:
 | Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | **Únicas:** jequitibá (−395, 45), barriguda (−495, −285), orquídea (−89,7, −82,7, y=128, presa no tronco da árvore maior da `ceu-1`), bromélia (−12, −45, y=144,4 na `ceu-2`) · **Espalhadas:** dente-de-leão (Ninho), samambaia (Floresta), líquen e musgo (Monte Brasa), araucária (Picos base, y≤45) e edelvais (Picos alto, y 35–95), alga (Lagoa fundo −6,5 a −1,5), mandacaru (Cânion) | — |
 | 6 esconderijos do dragão-folha (C1) | Floresta: (−355, 145), (−430, 115), (−445, 55), (−380, 15), (−325, 85), (−410, 160) | — |
 | 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
-| 8 anéis de vento (C6, no passo de referência) | | — |
+| 8 anéis de vento (C6, no passo de referência) | (−65, y=134, −75), (−32, y=145, −56), (−22, y=155, −108), (−52, y=166, −152), (−105, y=154, −158), (−154, y=138, −112), (−162, y=118, −55), (−125, y=126, −72) | — |
 | 24 segredos (D1, no passo de referência) | | — |
 
 ### C.6 Figuras (OpenMoji, commit `aeb8bb3a59e2de39c754ac79180c8131c906acea`, `color/svg`)

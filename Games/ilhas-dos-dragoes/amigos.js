@@ -104,6 +104,18 @@ export const SEQUENCIAS_CRISTAL = Object.freeze({
   desafio: Object.freeze([4, 5, 6, 7]),
 });
 
+/** Os 8 anéis de vento entre as 5 Ilhas do Céu (1.10.6 / Apêndice C.5, C6). */
+export const ANEIS_DE_VENTO = Object.freeze([
+  Object.freeze({ indice: 0, x: -65, y: 134, z: -75 }),
+  Object.freeze({ indice: 1, x: -32, y: 145, z: -56 }),
+  Object.freeze({ indice: 2, x: -22, y: 155, z: -108 }),
+  Object.freeze({ indice: 3, x: -52, y: 166, z: -152 }),
+  Object.freeze({ indice: 4, x: -105, y: 154, z: -158 }),
+  Object.freeze({ indice: 5, x: -154, y: 138, z: -112 }),
+  Object.freeze({ indice: 6, x: -162, y: 118, z: -55 }),
+  Object.freeze({ indice: 7, x: -125, y: 126, z: -72 }),
+]);
+
 /** Retorna o índice (0..4) do cristal mais alinhado com a direção atual do dragão dentro da roda (<= 18 m). */
 export function cristalNaDirecao(pos, direcao = 0) {
   if (!pos || Math.hypot(pos.x - CENTRO_CRISTAIS.x, pos.z - CENTRO_CRISTAIS.z) > 18) return -1;
@@ -372,6 +384,14 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
     const posC = posicaoDoAmigo(estado, 'cristal');
     if (Math.hypot(p.x - posC.x, p.z - posC.z) <= 8 && Math.abs(p.y - posC.y) <= 7) {
       return { tipo: 'amigo', amigo: 'cristal', rotulo: 'E: conversar com o dragão-cristal' };
+    }
+  }
+
+  const nuvem = obterEstadoAmigo(estado, 'nuvem');
+  if (nuvem.etapa === 'escondido' || nuvem.etapa === 'atividade') {
+    const posN = posicaoDoAmigo(estado, 'nuvem');
+    if (Math.hypot(p.x - posN.x, p.z - posN.z) <= 8 && Math.abs(p.y - posN.y) <= 7) {
+      return { tipo: 'amigo', amigo: 'nuvem', rotulo: 'E: conversar com o dragão-nuvem' };
     }
   }
   return null;
@@ -922,6 +942,45 @@ export function acaoAmigo(estado, contexto = {}) {
     }
   }
 
+  if (acao.amigo === 'nuvem') {
+    const nuvem = obterEstadoAmigo(estado, 'nuvem');
+    const nivel = estado.nivel ?? 'aventura';
+    if (acao.tipo === 'amigo') {
+      if (nuvem.etapa === 'escondido') {
+        const total = nivel === 'passeio' ? 5 : 8;
+        const proximo = atualizarRegistroAmigo(estado, 'nuvem', {
+          etapa: 'atividade',
+          passo: 0,
+          dados: { total },
+        });
+        const prox = ANEIS_DE_VENTO[0];
+        const rumo = rumoPorExtenso(rumoEntrePontos(estado.posicao, prox));
+        const fala = nivel === 'desafio'
+          ? `${FALAS_AMIGOS.nuvem.encontro} ${formatarFala(FALAS_AMIGOS.nuvem.desafio, { rumo })}`
+          : FALAS_AMIGOS.nuvem.encontro;
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoPasso', amigo: 'nuvem', passo: 0 },
+            { tipo: 'amigoFala', amigo: 'nuvem', texto: fala },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+      if (nuvem.etapa === 'atividade') {
+        const prox = ANEIS_DE_VENTO[nuvem.passo ?? 0] ?? ANEIS_DE_VENTO[0];
+        const rumo = rumoPorExtenso(rumoEntrePontos(estado.posicao, prox));
+        const fala = nivel === 'desafio'
+          ? formatarFala(FALAS_AMIGOS.nuvem.desafio, { rumo })
+          : FALAS_AMIGOS.nuvem.encontro;
+        return {
+          estado,
+          eventos: [{ tipo: 'amigoFala', amigo: 'nuvem', texto: fala }],
+        };
+      }
+    }
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -1126,6 +1185,54 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
     }
   }
 
+  // ---------------- Dragão-nuvem: 8 anéis de vento entre as Ilhas do Céu (1.10.6) ----------------
+  const nuvem = obterEstadoAmigo(proximo, 'nuvem');
+  if (nuvem.etapa === 'atividade' && proximo.posicao) {
+    const idx = nuvem.passo ?? 0;
+    const total = nuvem.dados?.total ?? (proximo.nivel === 'passeio' ? 5 : 8);
+    const anel = ANEIS_DE_VENTO[idx];
+    const p = proximo.posicao;
+    if (anel && Math.hypot(p.x - anel.x, p.y - anel.y, p.z - anel.z) <= 6) {
+      proximo = {
+        ...proximo,
+        posicao: {
+          ...p,
+          velocidade: Math.max(p.velocidade ?? 0, 28),
+        },
+      };
+      const novoPasso = idx + 1;
+      if (novoPasso >= total) {
+        proximo = atualizarRegistroAmigo(proximo, 'nuvem', {
+          etapa: 'amigo',
+          passo: total,
+          dados: { total },
+        });
+        proximo = concederAmizade(proximo, 'nuvem', eventos);
+        eventos.push({ tipo: 'amigoFala', amigo: 'nuvem', texto: FALAS_AMIGOS.nuvem.fim });
+      } else {
+        proximo = atualizarRegistroAmigo(proximo, 'nuvem', {
+          etapa: 'atividade',
+          passo: novoPasso,
+          dados: { total },
+        });
+        const proxAnel = ANEIS_DE_VENTO[novoPasso];
+        eventos.push(
+          { tipo: 'amigoPasso', amigo: 'nuvem', passo: novoPasso },
+          { tipo: 'anelPassado', indice: idx },
+          { tipo: 'salvar' },
+        );
+        if (proximo.nivel === 'desafio' && proxAnel) {
+          const rumo = rumoPorExtenso(rumoEntrePontos(anel, proxAnel));
+          eventos.push({
+            tipo: 'amigoFala',
+            amigo: 'nuvem',
+            texto: formatarFala(FALAS_AMIGOS.nuvem.desafio, { rumo }),
+          });
+        }
+      }
+    }
+  }
+
   return { estado: proximo, eventos };
 }
 
@@ -1209,6 +1316,23 @@ export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
       marco: nv === 'desafio'
         ? null
         : { x: CENTRO_CRISTAIS.x, z: CENTRO_CRISTAIS.z, figura: 'cristal', rotulo: 'A1 ?' },
+    };
+  }
+  const nuvem = obterEstadoAmigo(estado, 'nuvem');
+  if (nuvem.etapa === 'atividade') {
+    const anel = ANEIS_DE_VENTO[nuvem.passo ?? 0] ?? ANEIS_DE_VENTO[0];
+    const rumo = estado.posicao ? rumoPorExtenso(rumoEntrePontos(estado.posicao, anel)) : null;
+    return {
+      id: 'atividade-nuvem',
+      texto: nv === 'desafio' && rumo
+        ? formatarFala(FALAS_AMIGOS.nuvem.desafio, { rumo })
+        : FALAS_AMIGOS.nuvem.encontro,
+      guia: nv === 'passeio' ? { x: anel.x, y: anel.y, z: anel.z } : null,
+      quadrado: nv === 'desafio' ? null : quadradoDe(anel.x, anel.z),
+      rumo,
+      marco: nv === 'desafio'
+        ? null
+        : { x: anel.x, z: anel.z, figura: 'vento', rotulo: 'Anel' },
     };
   }
   return null;

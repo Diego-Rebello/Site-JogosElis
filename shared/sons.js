@@ -447,6 +447,34 @@ const RECEITAS = {
       nota(ctx, { frequencia: freq * 2, duracao: 0.16, tipo: 'triangle', volume: 0.04, inicio: i * 0.09 + 0.01 });
     });
   },
+
+  // Rajada (J16, Etapa C6): sopro forte de vento no voo rápido.
+  rajada: ctx => {
+    const duracao = 0.45;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(420, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(1150, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(0.9, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.14, t0 + 0.06);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

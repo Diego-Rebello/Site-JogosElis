@@ -379,6 +379,53 @@ export function correnteDeAr(altura = 60) {
   return g;
 }
 
+export function anelDeVento(raio = 5.5, aceso = false) {
+  const g = new THREE.Group();
+  const corAro = aceso ? 0xffe478 : 0xe6f7ff;
+  const corEmissiva = aceso ? 0xffc83d : 0xbfefff;
+  const aro = parte(
+    geo(`anelVento-${raio}`, () => new THREE.TorusGeometry(raio, 0.22, 8, 28)),
+    mat(corAro, {
+      transparent: true,
+      opacity: aceso ? 0.8 : 0.55,
+      emissive: corEmissiva,
+      emissiveIntensity: aceso ? 0.95 : 0.5,
+    }),
+  );
+  aro.castShadow = false;
+  g.add(aro);
+
+  const fita = mat(0xffffff, {
+    emissive: aceso ? 0xffe478 : 0xc8f2ff,
+    emissiveIntensity: 0.7,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const folhaVerde = mat(0xb8f07a, {
+    emissive: 0x9fe060,
+    emissiveIntensity: 0.5,
+    side: THREE.DoubleSide,
+  });
+  const n = 16;
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * Math.PI * 2;
+    const r = raio + Math.sin(i * 1.7) * 0.45;
+    const z = (i % 3 - 1) * 0.45;
+    const p = parte(
+      geo('folhinha', () => new THREE.PlaneGeometry(1.1, 0.42)),
+      i % 3 ? fita : folhaVerde,
+      {
+        pos: [Math.cos(a) * r, Math.sin(a) * r, z],
+        rot: [0.35, 0.4, a + Math.PI / 2],
+      },
+    );
+    p.castShadow = false;
+    g.add(p);
+  }
+  return g;
+}
+
 export function nuvem(semente = 1) {
   const g = new THREE.Group();
   const m = mat(COR.nuvem, { flatShading: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.12 });

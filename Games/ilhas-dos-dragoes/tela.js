@@ -190,7 +190,7 @@ if (!rend) {
 
   const VISTAS_FIXAS = new Set([
     'geral', 'dragoes', 'especies', 'ninho', 'chao',
-    'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'noite',
+    'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'aneis', 'noite',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -364,6 +364,9 @@ if (!rend) {
         focoInicial = { x: ic.x, z: ic.z };
         break;
       }
+      case 'aneis':
+        focoInicial = { x: -65, z: -75 };
+        break;
       default:
         break;
     }
@@ -587,6 +590,24 @@ if (!rend) {
         porDragao({ idade: 0.5, x: ic.x + 20, z: ic.z + 20, y: ic.y + 9, giro: -2.6, pose: 'voando' });
         olhar([ic.x + 26, ic.y + 12, ic.z + 40], [ic.x + 10, ic.y + 4, ic.z + 10], 50);
         alvoControle = [ic.x + 10, ic.y + 4, ic.z + 10];
+        break;
+      }
+      case 'aneis': {
+        const ic = ILHAS_DO_CEU[0];
+        const p1 = [-65, 134, -75];
+        const p2 = [-32, 145, -56];
+        const a1 = P.juntarComCores(P.anelDeVento(5.5, true), { sombra: false });
+        a1.position.set(p1[0], p1[1], p1[2]);
+        a1.lookAt(p2[0], p2[1], p2[2]);
+        cena.add(a1);
+        const a2 = P.juntarComCores(P.anelDeVento(5.5, false), { sombra: false });
+        a2.position.set(p2[0], p2[1], p2[2]);
+        a2.lookAt(-22, 155, -108);
+        cena.add(a2);
+        porDragao({ especie: 'elis', idade: 0.75, x: p1[0] - 8, y: p1[1] - 1.5, z: p1[2] - 5, giro: 2.1, pose: 'voando' });
+        porDragao({ especie: 'nuvem', idade: 0.85, x: ic.x + 10, z: ic.z + 14, y: ic.y + 3.6, giro: 0.5, pose: 'parado' });
+        olhar([p1[0] - 18, p1[1] + 5, p1[2] + 15], [p1[0] + 5, p1[1] + 1, p1[2] - 5], 54);
+        alvoControle = [p1[0] + 5, p1[1] + 1, p1[2] - 5];
         break;
       }
       case 'noite': {
@@ -961,7 +982,7 @@ if (!rend) {
       if (ev.tipo === 'amigoVoar') {
         amigosCena.iniciarVoo(ev.amigo, ev.de, ev.para, camera.position, dirCamVec);
       }
-      if (ev.tipo === 'amigoPasso') {
+      if (ev.tipo === 'amigoPasso' || ev.tipo === 'anelPassado') {
         tocar('acerto');
         salvarPorEvento = true;
       }
@@ -1748,6 +1769,7 @@ if (!rend) {
   sincronizarAmbienteDoTempo();
 
   let ultimoSomAsa = -1;
+  let ultimoSomRajada = -1;
 
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
@@ -1930,6 +1952,10 @@ if (!rend) {
         if (pose === 'voando' && dt > 0 && t - ultimoSomAsa >= 0.55) {
           tocar('asa');
           ultimoSomAsa = t;
+        }
+        if (entrada.rajada && estado.poderes?.includes('rajada') && p.modo === 'voo' && dt > 0 && t - ultimoSomRajada >= 0.6) {
+          tocar('rajada');
+          ultimoSomRajada = t;
         }
 
         if (!controlesLivres) {

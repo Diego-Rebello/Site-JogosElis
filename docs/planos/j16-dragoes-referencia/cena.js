@@ -725,6 +725,23 @@ switch (VISTA) {
     olhar([ic.x + 26, ic.y + 12, ic.z + 40], [ic.x + 10, ic.y + 4, ic.z + 10], 50);
     break;
   }
+  case 'aneis': {
+    const ic = ILHAS_DO_CEU[0];
+    const p1 = [-65, 134, -75];
+    const p2 = [-32, 145, -56];
+    const a1 = P.anelDeVento(5.5, true);
+    a1.position.set(...p1);
+    a1.lookAt(...p2);
+    cena.add(a1);
+    const a2 = P.anelDeVento(5.5, false);
+    a2.position.set(...p2);
+    a2.lookAt(-22, 155, -108);
+    cena.add(a2);
+    porDragao({ especie: 'elis', idade: 0.75, x: p1[0] - 8, y: p1[1] - 1.5, z: p1[2] - 5, giro: 2.1, pose: 'voando' });
+    porDragao({ especie: 'nuvem', idade: 0.85, x: ic.x + 10, z: ic.z + 14, y: ic.y + 3.6, giro: 0.5, pose: 'parado' });
+    olhar([p1[0] - 18, p1[1] + 5, p1[2] + 15], [p1[0] + 5, p1[1] + 1, p1[2] - 5], 54);
+    break;
+  }
   case 'noite': {
     const n = aoLadoDe('ninho');
     // olhando para o SUL: o Cruzeiro do Sul aparece no céu, o dragão-lua passa voando

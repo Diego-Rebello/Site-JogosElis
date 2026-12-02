@@ -512,6 +512,51 @@ export function criarEfeitos(cena) {
     tempoOndaCanto = 0.65;
   }
 
+  // -------- Rastro de vento da Rajada (C6) --------
+  const RAJADA_MAX = 36;
+  const posRajada = new Float32Array(RAJADA_MAX * 3);
+  const geoRajada = new THREE.BufferGeometry();
+  const attrRajada = new THREE.BufferAttribute(posRajada, 3).setUsage(THREE.DynamicDrawUsage);
+  geoRajada.setAttribute('position', attrRajada);
+  const pontosRajada = new THREE.Points(
+    geoRajada,
+    new THREE.PointsMaterial({
+      color: 0xe6f8ff,
+      size: 0.45,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  pontosRajada.visible = false;
+  pontosRajada.frustumCulled = false;
+  cena.add(pontosRajada);
+
+  function atualizarRajada(t, estado) {
+    const p = estado.posicao;
+    const emRajada = Boolean(
+      p && p.modo === 'voo' && estado.poderes?.includes?.('rajada') && (p.velocidade ?? 0) >= 34,
+    );
+    pontosRajada.visible = emRajada;
+    if (!emRajada) return;
+    const rad = ((p.direcao ?? 0) * Math.PI) / 180;
+    const fx = Math.sin(rad);
+    const fz = -Math.cos(rad);
+    const rx = Math.cos(rad);
+    const rz = Math.sin(rad);
+    for (let i = 0; i < RAJADA_MAX; i += 1) {
+      const ciclo = (t * 2.8 + i * 0.13) % 1;
+      const atras = -2 - ciclo * 14;
+      const lado = (((i % 7) - 3) * 0.75);
+      const alto = (((i % 5) - 2) * 0.45);
+      posRajada[i * 3] = p.x + fx * atras + rx * lado;
+      posRajada[i * 3 + 1] = p.y + 1.1 + alto;
+      posRajada[i * 3 + 2] = p.z + fz * atras + rz * lado;
+    }
+    attrRajada.needsUpdate = true;
+  }
+
   function atualizarRastro(t, estado, dragao) {
     const usa = estado.dragao?.enfeiteUsado === 'rastro-asas' && Boolean(dragao);
     pontosRastro.visible = usa;
@@ -556,6 +601,7 @@ export function criarEfeitos(cena) {
     atualizarPegadasFaro(t, estado, contexto);
     atualizarSopro(t, estado, contexto);
     atualizarAguaEfeitos(t, estado);
+    atualizarRajada(t, estado);
     if (tempoOndaCanto > 0) {
       tempoOndaCanto = Math.max(0, tempoOndaCanto - 0.016);
       const pOnda = 1 - tempoOndaCanto / 0.65;

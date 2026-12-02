@@ -3,11 +3,13 @@
 import * as THREE from 'three';
 import {
   AMIGOS_IDS,
+  ANEIS_DE_VENTO,
   obterEstadoAmigo,
   posicaoDoAmigo,
 } from '../amigos.js';
 import { FASE_ATIVA, faseAtiva } from '../caderno.js';
 import { aplicarPose, criarDragao, juntarDragao } from './dragao.js';
+import { anelDeVento, juntarComCores } from './pecas.js';
 
 const DISTANCIA_VISIVEL = 300;
 const DURACAO_VOO_FOLHA = 2.6;
@@ -37,6 +39,28 @@ export function criarAmigosCena(cena) {
   haloDica.rotation.x = -Math.PI / 2;
   haloDica.visible = false;
   cena.add(haloDica);
+
+  let grupoAneis = null;
+  let anelDourado = null;
+  const aneisBase = [];
+  function garantirAneis() {
+    if (grupoAneis) return;
+    grupoAneis = new THREE.Group();
+    for (let i = 0; i < ANEIS_DE_VENTO.length; i += 1) {
+      const a = ANEIS_DE_VENTO[i];
+      const prox = ANEIS_DE_VENTO[(i + 1) % ANEIS_DE_VENTO.length];
+      const malha = juntarComCores(anelDeVento(5.5, false), { sombra: false });
+      malha.position.set(a.x, a.y, a.z);
+      malha.lookAt(prox.x, prox.y, prox.z);
+      malha.visible = false;
+      grupoAneis.add(malha);
+      aneisBase.push(malha);
+    }
+    anelDourado = juntarComCores(anelDeVento(5.5, true), { sombra: false });
+    anelDourado.visible = false;
+    grupoAneis.add(anelDourado);
+    cena.add(grupoAneis);
+  }
 
   function obterModelo(especie) {
     if (!modelos.has(especie)) {
@@ -180,6 +204,32 @@ export function criarAmigosCena(cena) {
 
     if (!mostrouHalo) {
       haloDica.visible = false;
+    }
+
+    const infoNuvem = obterEstadoAmigo(estado, 'nuvem');
+    if (infoNuvem.etapa === 'atividade') {
+      garantirAneis();
+      const total = infoNuvem.dados?.total ?? (estado?.nivel === 'passeio' ? 5 : 8);
+      const passoAtual = infoNuvem.passo ?? 0;
+      const destaque = estado?.nivel !== 'desafio' ? passoAtual : -1;
+      for (let i = 0; i < aneisBase.length; i += 1) {
+        const ativo = i >= passoAtual && i < total && i !== destaque;
+        aneisBase[i].visible = ativo;
+        if (ativo) aneisBase[i].rotation.z = t * 0.6 + i;
+      }
+      if (destaque >= 0 && destaque < total && ANEIS_DE_VENTO[destaque]) {
+        const ad = ANEIS_DE_VENTO[destaque];
+        const prox = ANEIS_DE_VENTO[(destaque + 1) % ANEIS_DE_VENTO.length];
+        anelDourado.visible = true;
+        anelDourado.position.set(ad.x, ad.y, ad.z);
+        anelDourado.lookAt(prox.x, prox.y, prox.z);
+        anelDourado.rotateZ(t * 0.9);
+      } else {
+        anelDourado.visible = false;
+      }
+    } else if (grupoAneis) {
+      for (const m of aneisBase) m.visible = false;
+      if (anelDourado) anelDourado.visible = false;
     }
   }
 

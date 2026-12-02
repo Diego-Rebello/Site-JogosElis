@@ -258,4 +258,26 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
     }).estadoDoVoo;
     expect(s.modo).toBe('voo');
   });
+
+  it('Etapa C6: Rajada atinge 48 m/s no adulto e nunca atravessa o chão ao mergulhar em direção ao terreno', () => {
+    let s = criarEstadoDoVoo({ x: 0, y: 38, z: 250, direcao: 0, modo: 'voo' });
+    for (let i = 0; i < 80; i += 1) {
+      s = passoDoVoo(s, { frente: true, rajada: true }, 0.05, {
+        alturaDoChao: -14,
+        idade: 'adulto',
+        poderes: ['rajada'],
+      }).estadoDoVoo;
+    }
+    expect(s.velocidade).toBeCloseTo(48, 0);
+
+    // Mergulho rápido em Rajada sobre a ilha nunca fica abaixo da altura do terreno
+    for (let i = 0; i < 120; i += 1) {
+      s = passoDoVoo(s, { frente: true, rajada: true, descer: true }, 0.05, {
+        alturaDoChao: alturaDoTerreno,
+        idade: 'adulto',
+        poderes: ['rajada'],
+      }).estadoDoVoo;
+      expect(s.y).toBeGreaterThanOrEqual(alturaDoTerreno(s.x, s.z) - 1e-4);
+    }
+  });
 });

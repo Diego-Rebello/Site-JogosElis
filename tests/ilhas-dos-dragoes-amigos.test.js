@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANEIS_DE_VENTO,
   BLOCOS_GELEIRA,
   BRASEIROS_ALVOS,
   CACHOEIRA_PICOS,
@@ -413,6 +414,50 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
       e = escolherPoder(e, 'canto');
       const rLivre = executarAcaoE({ ...e, posicao: { ...e.posicao, x: 0, z: 220 } });
       expect(rLivre.eventos.some(ev => ev.tipo === 'sopro' && ev.poder === 'canto' && ev.livre)).toBe(true);
+    }
+  });
+
+  it('Etapa C6: anéis de vento do dragão-nuvem nos 3 níveis e raio de 6 m', () => {
+    expect(ANEIS_DE_VENTO).toHaveLength(8);
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      let e = criarEstado({ nome: 'Faísca', nivel });
+      e = { ...e, etapa: 'jogando', dragao: { ...e.dragao, idade: 'jovem' } };
+
+      const posN = posicaoDoAmigo(e, 'nuvem');
+      const rIni = executarAcaoE({ ...e, posicao: { ...e.posicao, x: posN.x, y: posN.y, z: posN.z } });
+      e = rIni.estado;
+      expect(obterEstadoAmigo(e, 'nuvem').etapa).toBe('atividade');
+      const total = nivel === 'passeio' ? 5 : 8;
+      expect(obterEstadoAmigo(e, 'nuvem').dados.total).toBe(total);
+      if (nivel === 'desafio') {
+        expect(rIni.eventos.find(ev => ev.tipo === 'amigoFala').texto).toContain('próximo anel');
+      }
+
+      // Passar a 6,5 m do primeiro anel NÃO conta; a 6,0 m conta e dá empurrão
+      const a0 = ANEIS_DE_VENTO[0];
+      e = atualizarAmigos({
+        ...e,
+        posicao: { ...e.posicao, x: a0.x + 6.5, y: a0.y, z: a0.z, modo: 'voo', velocidade: 12 },
+      }, 0.05).estado;
+      expect(obterEstadoAmigo(e, 'nuvem').passo).toBe(0);
+
+      for (let i = 0; i < total; i += 1) {
+        const a = ANEIS_DE_VENTO[i];
+        const pista = pistaDaAtividade(e, nivel);
+        expect(pista.id).toBe('atividade-nuvem');
+        const dist = i === 0 ? 6 : 0;
+        e = atualizarAmigos({
+          ...e,
+          posicao: { ...e.posicao, x: a.x + dist, y: a.y, z: a.z, modo: 'voo', velocidade: 12 },
+        }, 0.05).estado;
+        if (i === 0) {
+          expect(e.posicao.velocidade).toBeGreaterThanOrEqual(28);
+        }
+      }
+
+      expect(obterEstadoAmigo(e, 'nuvem').etapa).toBe('amigo');
+      expect(e.poderes).toContain('rajada');
+      expect(e.caderno['dragao-nuvem']).toBeDefined();
     }
   });
 });
