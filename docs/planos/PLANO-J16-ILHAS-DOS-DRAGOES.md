@@ -314,14 +314,17 @@ Regras:
    e Espaço decola de novo. Com Mergulho, Shift no modo `nadando` mergulha até o fundo menos 1,5 m.
 5. **Lava** (na cratera do Monte Brasa): o dragão é empurrado para cima a 9 m/s, com “Ui, que
    quente!” no máximo uma vez por minuto.
-6. **As árvores seguram o dragão** (pedido do Diego em 2026-12-02; antes ele passava por elas).
-   Valem todas as árvores, os cogumelos gigantes, o mandacaru e a Casa da Coruja
-   (`obstaculos.js`). Ele encosta no tronco ou no miolo da copa e **escorrega para o lado**, sem
-   dano e sem parar; as folhas da ponta deixam passar. O empurrão é só para o lado, nunca para
-   cima ou para baixo: Espaço sempre sobe e Shift sempre chega no chão, então nada prende a
-   criança. Pedras, arbustos, cristais, mirantes e outras construções continuam sem colisão. No
-   modo Leve, só as árvores desenhadas seguram. Árvore nova que se repete ou lugar novo com tronco
-   precisa de um perfil em `PERFIS`.
+6. **Árvores, pedras, cristais, mirantes e construções seguram o dragão** (pedido do Diego em
+   2026-12-02; antes ele passava por tudo). A lista e os perfis estão em `obstaculos.js`. Ele
+   encosta e **escorrega para o lado**, sem dano; as folhas da ponta das copas deixam passar.
+   - O empurrão é só para o lado, nunca para cima ou para baixo: Espaço sempre sobe e Shift sempre
+     chega no chão, então nada prende a criança.
+   - Num vão estreito demais, a pé ele para quieto; voando, vira sozinho até achar saída.
+   - **Ficam abertos:** o Ninho (ele descansa dentro), o piso e os marcos do Relógio de Sol (a
+     atividade pede para pousar neles; só a vara segura), o gelo do Lago Congelado, a geleira, os
+     arbustos, as plantas baixas e tudo que fica debaixo d’água.
+   - No modo Leve, só o que é desenhado segura.
+   - Peça nova com tronco, pedra ou parede precisa de um perfil em `PERFIS`.
 7. `voo.js` é **determinístico**: a mesma entrada, o mesmo `dt` e o mesmo estado dão sempre o
    mesmo resultado. O teste do robô (E2) depende disso.
 
@@ -670,7 +673,7 @@ Games/ilhas-dos-dragoes/
   pistas.js                a pista da Coruja por nível (1.8)
   mapa.js                  névoa em bits, mirantes, alfinete (1.7)
   espalhamento.js          posições das árvores, pedras, corais e plantas (as REGRAS da referência)
-  obstaculos.js            as árvores que seguram o dragão: perfis e grade de busca (1.3-6)
+  obstaculos.js            o que segura o dragão: perfis e grade de busca (1.3-6)
   estrelas.js              as 100 estrelas (1.12)
   bichos.js                caminhos e horários dos bichos (B2)
   amigos.js                as 7 atividades, como máquinas de estado (1.10)
@@ -1720,11 +1723,12 @@ Para o Diego confirmar (decisões tomadas na revisão):
    (tabela C.5).
 3. A chuva começa entre 10h e 14h, para os 2 minutos caberem até 16h e o arco-íris até 18h.
 4. O baú ganha do Ninho quando ela está a até 4,5 m dele; no meio do Ninho, E continua descansando.
-5. ~~As árvores não param o dragão.~~ O Diego pediu para corrigir (2026-12-02): a regra 1.3-6
-   mudou, e as árvores agora seguram o dragão (`obstaculos.js`, `contornarArvores` em `voo.js`).
-   Testes em `tests/ilhas-dos-dragoes-arvores.test.js`: pousar em cima de cada árvore, nas 3
-   idades, termina fora do tronco; a pé e voando ele contorna; a Floresta não prende; toda estrela
-   continua ao alcance; os perfis batem com as peças desenhadas.
+5. ~~As árvores não param o dragão.~~ O Diego pediu para corrigir (2026-12-02), primeiro as
+   árvores e depois as pedras, os cristais, os mirantes e as construções. A regra 1.3-6 mudou
+   (`obstaculos.js` e `contornarObstaculos` em `voo.js`). Testes em
+   `tests/ilhas-dos-dragoes-obstaculos.test.js`: pousar em cima de cada obstáculo, nas 3 idades,
+   termina fora dele; a pé e voando ele contorna, sem tremer; a Floresta não prende; estrelas,
+   marcos do Relógio, baú, Coruja e mirantes continuam ao alcance; os perfis batem com as peças.
 
 **✋ Validação J16-2 com a Elis:** ela explora sozinha? Que ilha ela prefere? Ela acha os bichos
 pelos ✨? Ela sobe nas ilhas do céu? Ela gosta do Armário (que enfeite escolhe)? Ela usa o mapa e o
@@ -1951,7 +1955,7 @@ da fase seguinte. Com o ok do Diego, a fase vai para a `main` (D11).
 | Risco | Como reduzir |
 |---|---|
 | O jogo fica pesado no computador dela | orçamento de 2.4 medido em toda etapa; juntar malhas desde a A2 e a A3; modo Leve automático; teste no aparelho dela já na J16-1 |
-| Voar enjoa ou é difícil de controlar | voo arcade que nivela sozinho; câmera suave; as árvores só empurram para o lado, sem parar o voo (1.3-6); movimento reduzido; observar na J16-1 e ajustar o C.1 |
+| Voar enjoa ou é difícil de controlar | voo arcade que nivela sozinho; câmera suave; os obstáculos só empurram para o lado (1.3-6); movimento reduzido; observar na J16-1 e ajustar o C.1 |
 | Ela se perde ou não sabe o que fazer | pista sempre visível; ✨ por perto; mirantes; seta guia no Passeio; a Coruja sempre tem uma pista de exploração (1.8) |
 | O executor redesenha o dragão ou as peças | protocolo 3.6; portões de captura; teste que compara `mundo.js` com a referência |
 | Arte nova (bichos, enfeites, segredos) fica feia ou estranha | referência primeiro, feita pelo Claude e aprovada pelo Diego (D12) |

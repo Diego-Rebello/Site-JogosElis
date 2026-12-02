@@ -1,19 +1,23 @@
-// obstaculos.js — as árvores que o dragão contorna em vez de atravessar (PURO: sem three e sem DOM).
-// Cada árvore é um perfil de círculos empilhados. O contato só empurra para o lado, nunca para cima
+// obstaculos.js — árvores, pedras, cristais e construções que o dragão contorna em vez de
+// atravessar (PURO: sem three e sem DOM). Cada um é um perfil de círculos empilhados. O contato só empurra para o lado, nunca para cima
 // ou para baixo: Espaço sempre tira o dragão de qualquer lugar e Shift sempre chega no chão.
 
 import { ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno } from './mundo.js';
+import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
 import { espalharMundo } from './espalhamento.js';
 
 /**
  * Perfis medidos nas peças de `cena/pecas.js`, em escala 1: `[altura, raio, desvio]`, de baixo para
  * cima. Embaixo vale o tronco. Na copa vale só o miolo: as folhas da ponta deixam passar. O raio
- * termina em 0 para quem desce em cima da árvore escorregar para o lado, sem pulo. `desvio` é o
+ * termina em 0 para quem desce em cima escorregar para o lado. `desvio` é o
  * quanto o tronco inclina para o +x da peça (só a palmeira).
  */
 const REDONDA = [[0, 0.4], [2.2, 0.36], [3.4, 1.5], [5, 1.5], [6.5, 0]];
 const PINHEIRO = [[0, 0.5], [0.8, 1.2], [3, 1], [5.5, 0]];
 const SECA = [[0, 0.3], [2.6, 0.3], [3.3, 0]];
+const ROCHA = [[0, 1.4], [0.8, 1.35], [1.3, 0.9], [1.7, 0]];
+const CRISTAIS = [[0, 1.15], [1.5, 1], [2.3, 0.45], [3.2, 0]];
+const pedraChata = (raio, h) => [[0, raio], [h, raio * 0.85], [h + 0.3, 0]];
 const cogumelo = h => [[0, 0.55], [h - 1, 0.55], [h - 0.2, 2], [h + 0.6, 1.8], [h + 1.4, 0]];
 
 export const PERFIS = Object.freeze({
@@ -40,17 +44,53 @@ export const PERFIS = Object.freeze({
   barriguda: [[0, 0.7], [1.4, 1.2], [2.8, 1.35], [4.4, 0.8], [5.2, 1.5], [6.2, 1.6], [7.9, 0]],
   arvoreOca: [[0, 1.8], [5.6, 1.6], [7, 2.8], [8.8, 2.8], [11.4, 0]],
   casaDaCoruja: [[0, 2.1], [6.2, 1.6], [8.2, 3.4], [11, 3.6], [14.8, 0]],
+  rocha: ROCHA,
+  basalto: ROCHA,
+  rochaF: ROCHA,
+  rochaC: ROCHA,
+  rochaMenor: [[0, 0.7], [0.5, 0.65], [0.9, 0]],
+  cristalR: CRISTAIS,
+  cristalL: CRISTAIS,
+  espinhos: [[0, 1.5], [1.2, 1.1], [2.5, 0.5], [4.5, 0]],
+  mirante: [[0, 3.4], [1.2, 3.3], [1.6, 2.65], [11.2, 2.2], [12.1, 3], [13.9, 3.3], [16.8, 0]],
+  braseiro: [[0, 0.6], [1.6, 0.6], [2.4, 1.2], [2.8, 0]],
+  vara: [[0, 0.2], [4, 0.2], [4.3, 0]],
+  farol: [[0, 1.8], [1, 1.7], [1.3, 1.3], [4, 0.95], [4.9, 1.15], [6, 0]],
+  bau: [[0, 0.6], [1.2, 0.55], [1.5, 0]],
+  pedraDoLago: [[0, 1.15], [0.7, 1.05], [1.2, 0]],
+  grutaLado: [[0, 1.45], [2.6, 1.4], [4.1, 0]],
+  grutaFundo: [[0, 0.8], [3.2, 0.8], [5, 0]],
+  grutaTeto: [[2.2, 0], [2.6, 2.6], [4.2, 2.6], [5.3, 0]],
+  pedraDaFoca: pedraChata(2.1, ALTURA_PEDRA_DA_FOCA),
+  pedraDaFocaMenor: pedraChata(1.1, 0.5),
 });
+
+/** A pedra menor que vem encostada em cada rocha: `[tipo, x, z]` na medida da peça. */
+const ENCOSTADA = ['rochaMenor', 1.2, 0.6];
+const TEM_ENCOSTADA = new Set(['rocha', 'basalto', 'rochaF', 'rochaC']);
+
+/** As pedras chatas da costa dos Picos, em volta da foca: `[dx, dz, raio]`; a primeira é a dela. */
+export const PEDRAS_DA_FOCA = Object.freeze([[0, 0, 2.1], [-2.6, 1.5, 1.2], [2.2, 2.2, 1], [1.1, -2.7, 1.1]]);
+
+/** Os 5 grupos dos Cristais Cantantes: `[x, z, escala]`. */
+export const CRISTAIS_CANTANTES = Object.freeze([[0, 0, 1.6], [6, 3, 1.2], [-5, 4, 1.3], [2, -6, 1], [-4, -4, 0.9]]);
+
+/** Onde fica o baú do Armário, ao lado do Ninho (Etapa B3), e o giro dele. */
+export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
+export const GIRO_DO_BAU = 0.55;
 
 /** Os 3 ipês-amarelos da Ilha do Ninho. */
 export const IPES = Object.freeze([[12, 306], [58, 284], [50, 268]]);
 
-/** As árvores que `ilhaFlutuante()` põe em cada Ilha do Céu: `[tipo, fx, fz, escala]`. */
-const ARVORES_DO_CEU = [['arvore2', -0.35, 0.15, 1.1], ['arvore', 0.15, -0.45, 0.9], ['pinheiro', -0.55, -0.3, 0.8]];
+/** As árvores e pedras que `ilhaFlutuante()` põe em cada Ilha do Céu: `[tipo, fx, fz, escala]`. */
+const COISAS_DO_CEU = [
+  ['arvore2', -0.35, 0.15, 1.1], ['arvore', 0.15, -0.45, 0.9], ['pinheiro', -0.55, -0.3, 0.8],
+  ['rocha', 0.62, 0.05, 0.7], ['rocha', -0.7, 0.45, 0.6],
+];
 
 const naTerra = (x, z) => Math.max(0, alturaDoTerreno(x, z)) - 0.15;
 
-function arvoresDosLugares() {
+function obstaculosDosLugares() {
   const lista = [];
   const por = (tipo, x, z, extra = {}) => lista.push({ tipo, x, y: naTerra(x, z), z, giro: 0, escala: 1, ...extra });
   const lugar = id => LUGARES.find(l => l.id === id);
@@ -68,11 +108,47 @@ function arvoresDosLugares() {
     });
   }
 
+  // O Ninho fica aberto (é onde ele descansa), e no Relógio de Sol só a vara do meio segura: a
+  // atividade pede para pousar nos marcos.
+  for (const l of LUGARES) {
+    if (l.tipo === 'mirante') por('mirante', l.x, l.z);
+    if (l.tipo === 'relogio') por('vara', l.x, l.z);
+    if (l.tipo === 'ilhota') por('farol', l.x, l.z);
+    if (l.tipo === 'cristais') {
+      for (const [x, z, escala] of CRISTAIS_CANTANTES) por('cristalR', l.x + x, l.z + z, { escala, y: naTerra(l.x, l.z) });
+    }
+    if (l.tipo === 'braseiros') {
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        por('braseiro', l.x + Math.sin(a) * 10, l.z - Math.cos(a) * 10);
+      }
+    }
+    if (l.tipo === 'lago-congelado') {
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        por('pedraDoLago', l.x + Math.cos(a) * 9.8, l.z + Math.sin(a) * 9.8, { y: naTerra(l.x, l.z) });
+      }
+    }
+    if (l.tipo === 'gruta-fria') {
+      const y = naTerra(l.x, l.z);
+      for (const x of [-2.8, 2.8]) for (const z of [-0.8, 0.8]) por('grutaLado', l.x + x, l.z + z, { y });
+      for (const x of [-1.2, 0, 1.2]) por('grutaFundo', l.x + x, l.z - 1.8, { y });
+      por('grutaTeto', l.x, l.z - 0.4, { y });
+    }
+  }
+  for (const lado of [-0.45, 0.45]) {
+    por('bau', BAU_ARMARIO.x + Math.cos(GIRO_DO_BAU) * lado, BAU_ARMARIO.z - Math.sin(GIRO_DO_BAU) * lado);
+  }
+  const { foca } = BICHO_POR_ID;
+  for (const [i, [dx, dz]] of PEDRAS_DA_FOCA.entries()) {
+    por(i === 0 ? 'pedraDaFoca' : 'pedraDaFocaMenor', foca.x + dx, foca.z + dz);
+  }
+
   for (const ic of ILHAS_DO_CEU) {
     const giro = ic.x * 0.05;
     const c = Math.cos(giro);
     const s = Math.sin(giro);
-    for (const [tipo, fx, fz, e] of ARVORES_DO_CEU) {
+    for (const [tipo, fx, fz, e] of COISAS_DO_CEU) {
       const d = Math.hypot(fx, fz);
       const escala = e * Math.max(0.6, ic.raio / 20);
       const ladeira = (0.12 * d) / Math.sqrt(1 - d * d);
@@ -90,8 +166,8 @@ function arvoresDosLugares() {
 }
 
 /**
- * Todas as árvores sólidas do arquipélago. `noLeve` é falso nas que o modo Leve não desenha (ele
- * mostra só a primeira metade de cada tipo em cada ilha): árvore invisível não pode segurar ninguém.
+ * Tudo que segura o dragão no arquipélago. `noLeve` é falso no que o modo Leve não desenha (ele
+ * mostra só a primeira metade de cada tipo em cada ilha): pedra invisível não pode segurar ninguém.
  */
 export function criarObstaculos() {
   const { porIlha } = espalharMundo();
@@ -112,6 +188,11 @@ export function criarObstaculos() {
       topo: item.y + perfil[perfil.length - 1][0] * item.escala,
       noLeve,
     }));
+    if (!TEM_ENCOSTADA.has(item.tipo)) return;
+    const [tipo, dx, dz] = ENCOSTADA;
+    const c = Math.cos(item.giro) * item.escala;
+    const s = Math.sin(item.giro) * item.escala;
+    por({ ...item, tipo, x: item.x + dx * c + dz * s, z: item.z + dz * c - dx * s }, noLeve);
   };
   for (const ilha of ILHAS) {
     const porTipo = new Map();
@@ -125,7 +206,7 @@ export function criarObstaculos() {
       itens.forEach((item, i) => por(item, i < mostradas));
     }
   }
-  for (const item of arvoresDosLugares()) por(item, true);
+  for (const item of obstaculosDosLugares()) por(item, true);
   return lista;
 }
 
@@ -150,9 +231,11 @@ function criarGrade(lista) {
   return grade;
 }
 
+const BEIRADA = 0.5;
+
 let grades = null;
 
-/** As árvores que podem encostar num dragão com o meio do corpo em (x, z). */
+/** O que pode encostar num dragão com o meio do corpo em (x, z). */
 export function obstaculosPerto(x, z, { leve = false } = {}) {
   if (!grades) {
     const todos = criarObstaculos();
@@ -162,17 +245,37 @@ export function obstaculosPerto(x, z, { leve = false } = {}) {
   return grade.get(chave(Math.floor(x / CASA), Math.floor(z / CASA))) ?? NENHUM;
 }
 
-/** O círculo `{ x, z, raio }` da árvore na altura `y` do mundo, ou null fora dela. */
-export function circuloNaAltura(o, y) {
-  const h = (y - o.y) / o.escala;
+/**
+ * O círculo `{ x, z, raio }` mais largo entre as alturas `yBaixo` e `yAlto` do mundo, ou null se o
+ * obstáculo não passa por ali. `fator` (0 a 1) encolhe a folga do corpo nos últimos `BEIRADA`
+ * metros do topo, para ele passar rente a uma pedra baixa sem tranco.
+ */
+export function circuloNaFaixa(o, yBaixo, yAlto) {
+  const baixo = (yBaixo - o.y) / o.escala;
+  const alto = (yAlto - o.y) / o.escala;
   const { perfil } = o;
-  // um palmo abaixo do pé ainda é a árvore (chão inclinado); mais que isso é estar debaixo da ilha
-  if (h < -1.5 || y >= o.topo) return null;
-  let i = 1;
-  while (i < perfil.length - 1 && h > perfil[i][0]) i += 1;
-  const [h0, r0, d0 = 0] = perfil[i - 1];
-  const [h1, r1, d1 = 0] = perfil[i];
-  const t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
-  const desvio = (d0 + (d1 - d0) * t) * o.escala;
-  return { x: o.x + o.cos * desvio, z: o.z - o.sen * desvio, raio: (r0 + (r1 - r0) * t) * o.escala };
+  // um palmo abaixo do pé ainda conta (chão inclinado); mais que isso é estar debaixo da ilha
+  if (alto < -1.5 || yBaixo >= o.topo) return null;
+  let raio = 0;
+  let desvio = 0;
+  const olhar = (r, d) => {
+    if (r > raio) { raio = r; desvio = d; }
+  };
+  for (let i = 1; i < perfil.length; i += 1) {
+    const [h0, r0, d0 = 0] = perfil[i - 1];
+    const [h1, r1, d1 = 0] = perfil[i];
+    if (alto < h0 && i > 1) break;
+    if (baixo > h1) continue;
+    for (const h of [baixo, alto]) {
+      const t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
+      olhar(r0 + (r1 - r0) * t, d0 + (d1 - d0) * t);
+    }
+  }
+  if (raio <= 0) return null;
+  return {
+    x: o.x + o.cos * desvio * o.escala,
+    z: o.z - o.sen * desvio * o.escala,
+    raio: raio * o.escala,
+    fator: Math.min(1, (o.topo - yBaixo) / BEIRADA),
+  };
 }

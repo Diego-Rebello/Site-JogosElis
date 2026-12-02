@@ -2,7 +2,7 @@
 
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import { DADOS_IDADE, criarEstadoDoVoo, passoDoVoo } from './voo.js';
-import { obstaculosPerto } from './obstaculos.js';
+import { BAU_ARMARIO, obstaculosPerto } from './obstaculos.js';
 import {
   FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
@@ -305,8 +305,7 @@ export function atualizarNomeDragao(estado, nome) {
   };
 }
 
-/** Onde fica o baú do Armário, ao lado do Ninho (Etapa B3). */
-export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
+export { BAU_ARMARIO };
 /** Perto assim do baú, o Armário ganha do “descansar no Ninho” (o baú fica a 7 m do meio dele). */
 export const RAIO_BAU = 4.5;
 
@@ -420,10 +419,10 @@ export function dormirNoNinho(estado) {
   };
 }
 
-const arvoresNormal = (x, z) => obstaculosPerto(x, z);
-const arvoresLeve = (x, z) => obstaculosPerto(x, z, { leve: true });
+const obstaculosNormal = (x, z) => obstaculosPerto(x, z);
+const obstaculosLeve = (x, z) => obstaculosPerto(x, z, { leve: true });
 
-/** `contexto.leve`: o modo Leve desenha só metade das árvores, e só essas seguram o dragão. */
+/** `contexto.leve`: o modo Leve desenha só metade das árvores e pedras, e só essas seguram. */
 export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -434,7 +433,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
     carregando: false,
-    obstaculos: contexto.leve ? arvoresLeve : arvoresNormal,
+    obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };

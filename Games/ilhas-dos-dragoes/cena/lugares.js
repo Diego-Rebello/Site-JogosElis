@@ -7,9 +7,10 @@ import { criarBau } from './enfeites.js';
 import * as P from './pecas.js';
 import { criarGeleira, criarRiacho } from './rios.js';
 import { ENTRADA_POR_ID } from '../dados.js';
-import { BAU_ARMARIO } from '../jogo.js';
 import { marcoQuePisca } from '../pistas.js';
-import { IPES } from '../obstaculos.js';
+import {
+  BAU_ARMARIO, CRISTAIS_CANTANTES, GIRO_DO_BAU, IPES, PEDRAS_DA_FOCA,
+} from '../obstaculos.js';
 
 function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
@@ -35,14 +36,10 @@ function criarBraseiros(acesosIniciais = 0) {
 
 function criarCristaisCantantes() {
   const g = new THREE.Group();
-  const defs = [
-    [0, 0, P.COR.cristalRosa, 1.6],
-    [6, 3, P.COR.cristalAzul, 1.2],
-    [-5, 4, P.COR.cristalLilas, 1.3],
-    [2, -6, P.COR.cristalAzul, 1.0],
-    [-4, -4, P.COR.cristalRosa, 0.9],
-  ];
-  for (const [x, z, cor, e] of defs) {
+  const { cristalRosa, cristalAzul, cristalLilas } = P.COR;
+  const cores = [cristalRosa, cristalAzul, cristalLilas, cristalAzul, cristalRosa];
+  for (const [i, [x, z, e]] of CRISTAIS_CANTANTES.entries()) {
+    const cor = cores[i];
     const c = P.cristais(cor);
     c.position.set(x, 0, z);
     c.scale.setScalar(e);
@@ -187,7 +184,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   // Pedras chatas da costa dos Picos, onde a foca dorme
   const foca = BICHO_POR_ID.foca;
   const pedrasFoca = new THREE.Group();
-  for (const [dx, dz, r] of [[0, 0, 2.1], [-2.6, 1.5, 1.2], [2.2, 2.2, 1], [1.1, -2.7, 1.1]]) {
+  for (const [dx, dz, r] of PEDRAS_DA_FOCA) {
     const p = P.rochaChata(r, r === 2.1 ? ALTURA_PEDRA_DA_FOCA : 0.5);
     p.position.set(foca.x + dx, alturaDoTerreno(foca.x + dx, foca.z + dz), foca.z + dz);
     p.rotation.y = dx;
@@ -268,7 +265,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   const bauObj = P.juntarComCores(criarBau());
   bauObj.name = 'bau-armario';
   bauObj.position.set(BAU_ARMARIO.x, Math.max(0, alturaDoTerreno(BAU_ARMARIO.x, BAU_ARMARIO.z)) - 0.05, BAU_ARMARIO.z);
-  bauObj.rotation.y = 0.55;
+  bauObj.rotation.y = GIRO_DO_BAU;
   cena.add(bauObj);
   gruposPorLocal.push({ x: BAU_ARMARIO.x, z: BAU_ARMARIO.z, obj: bauObj });
 

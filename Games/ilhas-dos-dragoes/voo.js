@@ -2,7 +2,7 @@
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
 import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
-import { circuloNaAltura } from './obstaculos.js';
+import { circuloNaFaixa } from './obstaculos.js';
 
 const NINHO_ILHA = ILHAS.find(i => i.id === 'ninho');
 const VULCAO_ILHA = ILHAS.find(i => i.id === 'vulcao');
@@ -152,27 +152,31 @@ export function contatoComCirculo(s, corpo, fx, fz, c) {
   const dx = s.x + fx * frente - c.x;
   const dz = s.z + fz * frente - c.z;
   const dist = Math.hypot(dx, dz);
-  const dentro = c.raio + raioDoCorpo(corpo, frente) - dist;
+  const dentro = c.raio + raioDoCorpo(corpo, frente) * (c.fator ?? 1) - dist;
   // bem no meio do corpo não há lado certo: sai para a direita
   return dist > 1e-3
     ? { dentro, nx: dx / dist, nz: dz / dist }
     : { dentro, nx: -fz, nz: fx };
 }
 
-/** Enfiado mais que isto depois de todos os empurrões, ele está entalado entre duas árvores. */
-const ENTALO = 0.2;
+/** Enfiado mais que isto depois de todos os empurrões, ele está entalado entre dois obstáculos. */
+const ENTALO = 0.08;
 const VELOCIDADE_DO_ENTALO = 5;
+/** Graus por segundo que ele vira sozinho quando voa para dentro de um vão sem saída. */
+const GIRO_NO_VAO = 120;
 
-/** Entre duas árvores coladas os empurrões se anulam: anda até o lugar livre mais perto. */
+function maisEnfiado(p, corpo, fx, fz, circulos) {
+  return circulos.reduce((m, c) => Math.max(m, contatoComCirculo(p, corpo, fx, fz, c).dentro), 0);
+}
+
+/** Entre duas coisas coladas os empurrões se anulam: anda até o lugar livre mais perto. */
 function sairDoEntalo(s, corpo, fx, fz, circulos, h) {
-  const enfiado = p => circulos.reduce((m, c) => Math.max(m, contatoComCirculo(p, corpo, fx, fz, c).dentro), 0);
-  if (enfiado(s) <= ENTALO) return;
   for (let r = 0.5; r <= 6; r += 0.5) {
     for (let k = 0; k < 16; k += 1) {
       const a = (k / 16) * Math.PI * 2;
       const dx = Math.cos(a);
       const dz = Math.sin(a);
-      if (enfiado({ x: s.x + dx * r, z: s.z + dz * r }) > 0) continue;
+      if (maisEnfiado({ x: s.x + dx * r, z: s.z + dz * r }, corpo, fx, fz, circulos) > 0) continue;
       const anda = Math.min(r, VELOCIDADE_DO_ENTALO * h);
       s.x += dx * anda;
       s.z += dz * anda;
@@ -181,28 +185,65 @@ function sairDoEntalo(s, corpo, fx, fz, circulos, h) {
   }
 }
 
+/** Altura do corpo que encosta nas coisas, em × escala acima do pé. */
+const PE = 0.3;
+const PEITO = 0.9;
+/** O empurrão mais rápido (m/s), para ele escorregar e não pular para o lado. */
+const EMPURRAO_MAXIMO = 18;
+
+/** A faixa de altura `[yBaixo, yAlto]` em que o corpo encosta nas coisas. */
+export function faixaDoCorpo(s, escala) {
+  // No ar também vale a altura em que o corpo fica depois do pouso (1,2 × escala mais baixo): sem
+  // isso, ele descia por cima de uma pedra ou árvore baixa e caía dentro dela.
+  return [s.y + (s.modo === 'voo' ? PE - 1.2 : PE) * escala, s.y + PEITO * escala];
+}
+
 /**
- * Tira o dragão de dentro das árvores, só para o lado. Quem vem de frente escorrega em volta do
- * tronco em vez de ficar parado nele. Muda `s.x` e `s.z`.
+ * Tira o dragão de dentro das árvores, pedras e construções, só para o lado. Quem vem de frente
+ * escorrega em volta em vez de ficar parado; num vão estreito demais ele para quieto (a pé) ou vira
+ * sozinho (voando). `(x0, z0)` é onde ele estava antes de andar neste passo. Muda `s.x`, `s.z` e,
+ * só no vão, `s.direcao`.
  */
-function contornarArvores(s, idade, escala, obstaculos, h) {
+function contornarObstaculos(s, idade, escala, obstaculos, h, x0, z0) {
   const perto = obstaculos(s.x, s.z);
   if (!perto.length) return;
   const corpo = CORPO_DO_DRAGAO[idade] ?? CORPO_DO_DRAGAO.filhote;
   const rad = s.direcao * GRAUS_PARA_RAD;
   const fx = Math.sin(rad);
   const fz = -Math.cos(rad);
-  // No ar também vale a altura em que o corpo fica depois do pouso (1,2 × escala mais baixo): sem
-  // isso, ele descia por cima de uma árvore baixa e caía dentro do tronco.
-  const yMeio = s.y + 0.9 * escala;
-  const yPouso = s.modo === 'voo' ? yMeio - 1.2 * escala : yMeio;
+  const [yBaixo, yAlto] = faixaDoCorpo(s, escala);
   const circulos = [];
   for (const o of perto) {
-    const c = circuloNaAltura(o, yMeio);
-    const b = yPouso < yMeio ? circuloNaAltura(o, yPouso) : null;
-    const maior = b && (!c || b.raio > c.raio) ? b : c;
-    if (maior && maior.raio > 0) circulos.push(maior);
+    const c = circuloNaFaixa(o, yBaixo, yAlto);
+    if (c) circulos.push(c);
   }
+  if (!circulos.length) return;
+  const { x, z } = s;
+  empurrar(s, corpo, fx, fz, circulos);
+  // Escorregar em volta de uma coisa nunca leva para trás: parado ou de volta é um vão sem saída
+  const passo = Math.abs(s.velocidade) * h;
+  const avanco = ((s.x - x0) * fx + (s.z - z0) * fz) * Math.sign(s.velocidade);
+  const semSaida = Math.hypot(s.x - x0, s.z - z0) < 0.15 * passo || avanco < -0.02 * passo;
+  if (semSaida || maisEnfiado(s, corpo, fx, fz, circulos) > ENTALO) {
+    // Voando ele não pode ficar parado no vão: vira sozinho, sempre para o mesmo lado, até achar saída
+    if (s.modo === 'voo' && s.velocidade > 2) s.direcao = normalizarAngulo(s.direcao + GIRO_NO_VAO * h);
+    if (maisEnfiado({ x: x0, z: z0 }, corpo, fx, fz, circulos) <= ENTALO) {
+      s.x = x0;
+      s.z = z0;
+      return;
+    }
+    sairDoEntalo(s, corpo, fx, fz, circulos, h);
+  }
+  const andou = Math.hypot(s.x - x, s.z - z);
+  const maximo = Math.max(EMPURRAO_MAXIMO, Math.abs(s.velocidade) * 1.5) * h;
+  if (andou > maximo) {
+    s.x = x + ((s.x - x) * maximo) / andou;
+    s.z = z + ((s.z - z) * maximo) / andou;
+  }
+}
+
+function empurrar(s, corpo, fx, fz, circulos) {
+  let primeiro = null;
   for (let volta = 0; volta < VOLTAS_DO_EMPURRAO; volta += 1) {
     let encostou = false;
     for (const c of circulos) {
@@ -211,16 +252,17 @@ function contornarArvores(s, idade, escala, obstaculos, h) {
       encostou = true;
       s.x += nx * dentro;
       s.z += nz * dentro;
-      if (volta === 0 && Math.abs(s.velocidade) > 0.5) {
+      // só encostado numa coisa sozinha: entre duas, o escorregão de uma brigaria com o da outra
+      if (volta === 0 && !primeiro && Math.abs(s.velocidade) > 0.5) {
         const lado = nx * -fz + nz * fx >= 0 ? 1 : -1;
         const desliza = Math.min(dentro, 0.2) * 0.35 * lado;
         s.x += -fz * desliza;
         s.z += fx * desliza;
       }
+      primeiro ??= c;
     }
     if (!encostou) return;
   }
-  sairDoEntalo(s, corpo, fx, fz, circulos, h);
 }
 
 /**
@@ -283,9 +325,10 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       }
 
       const rad = s.direcao * GRAUS_PARA_RAD;
+      const { x: x0, z: z0 } = s;
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
-      if (obstaculos) contornarArvores(s, idade, dados.escala, obstaculos, h);
+      if (obstaculos) contornarObstaculos(s, idade, dados.escala, obstaculos, h, x0, z0);
       const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
       if (s.y > 5 && chao < s.y - 4) {
         s.modo = 'voo';
@@ -438,10 +481,11 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       }
 
       const rad = s.direcao * GRAUS_PARA_RAD;
+      const { x: x0, z: z0 } = s;
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
       s.y += s.vy * h;
-      if (obstaculos) contornarArvores(s, idade, dados.escala, obstaculos, h);
+      if (obstaculos) contornarObstaculos(s, idade, dados.escala, obstaculos, h, x0, z0);
 
       const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
 
