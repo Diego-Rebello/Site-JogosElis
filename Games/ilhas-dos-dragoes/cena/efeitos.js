@@ -277,8 +277,125 @@ export function criarEfeitos(cena) {
       instPegadas.setMatrixAt(i, matPegadaInst);
     }
     instPegadas.count = qtd;
+    instPegadas.visible = qtd > 0;
     instPegadas.instanceMatrix.needsUpdate = true;
     matPegada.opacity = 0.62 + Math.sin(t * 4) * 0.16;
+  }
+
+  // -------- Brasa emprestada flutuando sobre a cabeça do dragão (1.10.2, C2) --------
+  const grupoBrasaEmprestada = P.juntar(P.fogo(0.32));
+  grupoBrasaEmprestada.name = 'brasa-emprestada';
+  grupoBrasaEmprestada.visible = false;
+  cena.add(grupoBrasaEmprestada);
+
+  // -------- Partículas de sopro (brasa / gelo) em 1 único THREE.Points --------
+  const SOPRO_MAX = 48;
+  const SOPRO_DURACAO = 0.65;
+  const posSopro = new Float32Array(SOPRO_MAX * 3);
+  const velSopro = Array.from({ length: SOPRO_MAX }, () => new THREE.Vector3());
+  const geoSopro = new THREE.BufferGeometry();
+  const attrSopro = new THREE.BufferAttribute(posSopro, 3).setUsage(THREE.DynamicDrawUsage);
+  geoSopro.setAttribute('position', attrSopro);
+  const matSopro = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uCorA: { value: new THREE.Color(0xff5a10) },
+      uCorB: { value: new THREE.Color(0xffe169) },
+      uOpacidade: { value: 0 },
+    },
+    vertexShader: `
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(320.0 / max(3.0, -mv.z), 8.0, 38.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uCorA;
+      uniform vec3 uCorB;
+      uniform float uOpacidade;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float a = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(mix(uCorA, uCorB, a), a * uOpacidade);
+      }
+    `,
+  });
+  const pontosSopro = new THREE.Points(geoSopro, matSopro);
+  pontosSopro.visible = false;
+  pontosSopro.frustumCulled = false;
+  cena.add(pontosSopro);
+
+  let tempoSoproRestante = 0;
+  let ultimoAtualizarSopro = -1;
+
+  function dispararSopro(poder, origem, dir) {
+    if (!origem || !dir) return;
+    if (poder === 'gelo') {
+      matSopro.uniforms.uCorA.value.setHex(0x4bc8ff);
+      matSopro.uniforms.uCorB.value.setHex(0xf0fbff);
+    } else {
+      matSopro.uniforms.uCorA.value.setHex(0xff5a10);
+      matSopro.uniforms.uCorB.value.setHex(0xffe169);
+    }
+    const mag = Math.hypot(dir.x, dir.y, dir.z) || 1;
+    const dx = dir.x / mag;
+    const dy = dir.y / mag;
+    const dz = dir.z / mag;
+    for (let i = 0; i < SOPRO_MAX; i += 1) {
+      posSopro[i * 3] = origem.x;
+      posSopro[i * 3 + 1] = origem.y;
+      posSopro[i * 3 + 2] = origem.z;
+      const esp = 0.35;
+      const sx = (((i * 73) % 100) / 50 - 1) * esp;
+      const sy = (((i * 37) % 100) / 50 - 1) * esp * 0.6;
+      const sz = (((i * 97) % 100) / 50 - 1) * esp;
+      const vel = 8 + (i % 7) * 1.6;
+      velSopro[i].set((dx + sx) * vel, (dy + sy + 0.08) * vel, (dz + sz) * vel);
+    }
+    attrSopro.needsUpdate = true;
+    tempoSoproRestante = SOPRO_DURACAO;
+    pontosSopro.visible = true;
+  }
+
+  function atualizarSopro(t, estado, contexto) {
+    const dt = ultimoAtualizarSopro < 0 ? 0 : Math.min(0.05, Math.max(0, t - ultimoAtualizarSopro));
+    ultimoAtualizarSopro = t;
+
+    const brasaEmprestada = Boolean(estado.amigos?.brasa?.dados?.brasaEmprestada);
+    if (brasaEmprestada && estado.etapa === 'jogando') {
+      const ref = estado.posicao;
+      const esc = contexto.dragao?.parametros?.P?.escala ?? 1.065;
+      grupoBrasaEmprestada.visible = true;
+      grupoBrasaEmprestada.position.set(
+        ref.x,
+        ref.y + 2.2 * esc + Math.sin(t * 4) * 0.14,
+        ref.z,
+      );
+      grupoBrasaEmprestada.rotation.y = t * 2.2;
+    } else {
+      grupoBrasaEmprestada.visible = false;
+    }
+
+    if (tempoSoproRestante <= 0) {
+      pontosSopro.visible = false;
+      return;
+    }
+    tempoSoproRestante = Math.max(0, tempoSoproRestante - dt);
+    const prog = tempoSoproRestante / SOPRO_DURACAO;
+    matSopro.uniforms.uOpacidade.value = prog * 0.95;
+    for (let i = 0; i < SOPRO_MAX; i += 1) {
+      posSopro[i * 3] += velSopro[i].x * dt;
+      posSopro[i * 3 + 1] += velSopro[i].y * dt;
+      posSopro[i * 3 + 2] += velSopro[i].z * dt;
+    }
+    attrSopro.needsUpdate = true;
+    if (tempoSoproRestante <= 0) {
+      pontosSopro.visible = false;
+    }
   }
 
   function atualizarRastro(t, estado, dragao) {
@@ -323,6 +440,7 @@ export function criarEfeitos(cena) {
     const ref = estado.posicao;
     atualizarRastro(t, estado, contexto.dragao);
     atualizarPegadasFaro(t, estado, contexto);
+    atualizarSopro(t, estado, contexto);
 
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);
@@ -405,5 +523,6 @@ export function criarEfeitos(cena) {
   return {
     atualizar,
     atualizarCrescimento,
+    dispararSopro,
   };
 }

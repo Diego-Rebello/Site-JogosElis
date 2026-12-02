@@ -3,7 +3,10 @@
 import { BICHOS_DADOS } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { FASE_ATIVA, faseAtiva, mapaCaderno } from './caderno.js';
+import { acaoAtividadePerto, BRASEIROS_ALVOS } from './amigos.js';
 import { alturaDoTerreno } from './mundo.js';
+
+export const ALVOS_FOGO = BRASEIROS_ALVOS;
 
 export const PODERES_INFO = Object.freeze([
   Object.freeze({ id: 'faro', nome: 'Faro (do dragão-folha)', figura: 'pinheiro', tipo: 'passivo', escolhivel: false }),
@@ -66,8 +69,8 @@ export function alvosFaroProximos(estado, pos, contexto = {}) {
 }
 
 /** Alvo de poder do mundo perto do dragão para a prioridade 3 do botão E (seção 1.9). */
-export function alvoDePoderPerto(_estado, _contexto = {}) {
-  return null;
+export function alvoDePoderPerto(estado, contexto = {}) {
+  return acaoAtividadePerto(estado, contexto);
 }
 
 /** Dispara o sopro livre (prioridade 4 do botão E, seção 1.9). */

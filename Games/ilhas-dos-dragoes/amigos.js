@@ -45,6 +45,28 @@ const MARCOS_FLORESTA = Object.freeze([
   { id: 'mirante-floresta', nome: 'Mirante da Floresta', x: -360, z: 40 },
 ]);
 
+/** Os 8 braseiros em volta do Círculo dos Braseiros (1.10.2, C2). */
+const CENTRO_BRASEIROS = LUGARES.find(l => l.id === 'braseiros');
+export const BRASEIROS_ALVOS = Object.freeze(
+  Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    const x = Math.round((CENTRO_BRASEIROS.x + Math.sin(a) * 10) * 100) / 100;
+    const z = Math.round((CENTRO_BRASEIROS.z - Math.cos(a) * 10) * 100) / 100;
+    return Object.freeze({
+      indice: i,
+      rumo: RUMOS[i],
+      x,
+      y: Math.max(0, alturaDoTerreno(x, z)),
+      z,
+    });
+  }),
+);
+
+/** Índice do rumo oposto na rosa de 8 rumos (C2). */
+export function rumoOposto(indice) {
+  return ((indice % 8) + 8 + 4) % 8;
+}
+
 const COS_MIRA_AMIGO = Math.cos((30 * Math.PI) / 180);
 const DURACAO_VOO_FOLHA = 2.6;
 
@@ -224,13 +246,202 @@ function estaNaMiraAmigo(posJogador, posCamera, dirCamera, posAlvo, direcaoDraga
   return dot >= COS_MIRA_AMIGO;
 }
 
+function pedidoBrasaTexto(dados, passo) {
+  const ordem = dados?.ordem ?? [0, 2, 4, 6];
+  const alvoIdx = ordem[passo] ?? 0;
+  const opostos = dados?.opostos ?? [];
+  if (opostos.includes(passo)) {
+    const opostoIdx = rumoOposto(alvoIdx);
+    return formatarFala(FALAS_AMIGOS.brasa.pedidoOposto, {
+      rumo: rumoPorExtenso(RUMOS[opostoIdx]),
+    });
+  }
+  return formatarFala(FALAS_AMIGOS.brasa.pedido, {
+    RUMO: rumoPorExtenso(RUMOS[alvoIdx]).toUpperCase(),
+  });
+}
+
+function embaralharDeterministico(lista, semente) {
+  const arr = [...lista];
+  const sorteio = criarSorteio(semente);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(sorteio() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /** Verifica se há um amigo disponível para conversar com E a até 8 m (prioridade 1 do E). */
-export function amigoPertoParaFalar(_estado, _contexto = {}) {
+export function amigoPertoParaFalar(estado, contexto = {}) {
+  const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
+  if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') return null;
+  if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
+  const p = estado.posicao;
+
+  const brasa = obterEstadoAmigo(estado, 'brasa');
+  if (brasa.etapa === 'escondido' || brasa.etapa === 'atividade') {
+    const posB = posicaoDoAmigo(estado, 'brasa');
+    const pertoBraseiro = brasa.etapa === 'atividade'
+      && BRASEIROS_ALVOS.some(b => Math.hypot(p.x - b.x, p.z - b.z) <= 6 && Math.abs(p.y - b.y) <= 7);
+    if (!pertoBraseiro && Math.hypot(p.x - posB.x, p.z - posB.z) <= 8 && Math.abs(p.y - posB.y) <= 7) {
+      return { tipo: 'amigo', amigo: 'brasa', rotulo: 'E: conversar com o dragão-brasa' };
+    }
+  }
+  return null;
+}
+
+/** Verifica se há uma ação de atividade de amizade perto do dragão (prioridade 3 do E). */
+export function acaoAtividadePerto(estado, contexto = {}) {
+  const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
+  if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') return null;
+  if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
+  const p = estado.posicao;
+
+  const brasa = obterEstadoAmigo(estado, 'brasa');
+  if (brasa.etapa === 'atividade') {
+    let maisPerto = null;
+    let menorDist = 6;
+    for (const b of BRASEIROS_ALVOS) {
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (d <= menorDist && Math.abs(p.y - b.y) <= 7) {
+        menorDist = d;
+        maisPerto = b;
+      }
+    }
+    if (maisPerto) {
+      return {
+        tipo: 'atividade',
+        amigo: 'brasa',
+        alvoIdx: maisPerto.indice,
+        rotulo: 'E: acender este braseiro',
+      };
+    }
+  }
+
   return null;
 }
 
 /** Inicia ou avança uma ação do botão E ligada a um amigo ou atividade. */
-export function acaoAmigo(estado, _contexto = {}) {
+export function acaoAmigo(estado, contexto = {}) {
+  const acao = contexto.acao;
+  if (!acao) return { estado, eventos: [] };
+
+  if (acao.amigo === 'brasa') {
+    const brasa = obterEstadoAmigo(estado, 'brasa');
+    if (acao.tipo === 'amigo') {
+      if (brasa.etapa === 'escondido') {
+        const semente = sementeDoEstado(estado, 3101);
+        const nivel = estado.nivel ?? 'aventura';
+        const base = nivel === 'desafio' ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 2, 4, 6];
+        const ordem = nivel === 'passeio' ? base : embaralharDeterministico(base, semente);
+        const opostos = nivel === 'desafio' ? [2, 5] : [];
+        const dados = {
+          ordem,
+          opostos,
+          acesos: [],
+          brasaEmprestada: true,
+          errosPasso: 0,
+          brilharBraseiro: -1,
+        };
+        const proximo = atualizarRegistroAmigo(estado, 'brasa', {
+          etapa: 'atividade',
+          passo: 0,
+          dados,
+        });
+        const fala = `${FALAS_AMIGOS.brasa.encontro} ${FALAS_AMIGOS.brasa.brasaEmprestada} ${pedidoBrasaTexto(dados, 0)}`;
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoPasso', amigo: 'brasa', passo: 0 },
+            { tipo: 'amigoFala', amigo: 'brasa', texto: fala },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+      if (brasa.etapa === 'atividade') {
+        const fala = `${FALAS_AMIGOS.brasa.brasaEmprestada} ${pedidoBrasaTexto(brasa.dados, brasa.passo)}`;
+        return {
+          estado,
+          eventos: [{ tipo: 'amigoFala', amigo: 'brasa', texto: fala }],
+        };
+      }
+    }
+
+    if (acao.tipo === 'atividade' && brasa.etapa === 'atividade') {
+      const dados = { ...(brasa.dados ?? {}) };
+      const ordem = dados.ordem ?? [0, 2, 4, 6];
+      const passo = brasa.passo ?? 0;
+      const esperado = ordem[passo] ?? 0;
+      const escolhido = acao.alvoIdx;
+      const braseiro = BRASEIROS_ALVOS[escolhido];
+
+      if (escolhido === esperado) {
+        const acesos = [...new Set([...(dados.acesos ?? []), esperado])];
+        const novoPasso = passo + 1;
+        const eventos = [{ tipo: 'sopro', poder: 'brasa', alvo: braseiro }];
+
+        if (novoPasso >= ordem.length) {
+          let proximo = atualizarRegistroAmigo(estado, 'brasa', {
+            etapa: 'amigo',
+            passo: ordem.length,
+            dados: {
+              ...dados,
+              acesos: [0, 1, 2, 3, 4, 5, 6, 7],
+              brasaEmprestada: false,
+              errosPasso: 0,
+              brilharBraseiro: -1,
+            },
+          });
+          proximo = concederAmizade(proximo, 'brasa', eventos);
+          eventos.push({ tipo: 'amigoFala', amigo: 'brasa', texto: FALAS_AMIGOS.brasa.fim });
+          return { estado: proximo, eventos };
+        }
+
+        const novosDados = {
+          ...dados,
+          acesos,
+          errosPasso: 0,
+          brilharBraseiro: -1,
+        };
+        const proximo = atualizarRegistroAmigo(estado, 'brasa', {
+          etapa: 'atividade',
+          passo: novoPasso,
+          dados: novosDados,
+        });
+        eventos.push(
+          { tipo: 'amigoPasso', amigo: 'brasa', passo: novoPasso },
+          {
+            tipo: 'amigoFala',
+            amigo: 'brasa',
+            texto: `${FALAS_AMIGOS.brasa.acerto} ${pedidoBrasaTexto(novosDados, novoPasso)}`,
+          },
+          { tipo: 'salvar' },
+        );
+        return { estado: proximo, eventos };
+      }
+
+      // Braseiro errado: nunca acende e nunca volta passo
+      const errosPasso = (dados.errosPasso ?? 0) + 1;
+      const brilharBraseiro = estado.nivel === 'passeio' && errosPasso >= 2 ? esperado : -1;
+      const proximo = atualizarRegistroAmigo(estado, 'brasa', {
+        etapa: 'atividade',
+        passo,
+        dados: { ...dados, errosPasso, brilharBraseiro },
+      });
+      const rumoEle = rumoPorExtenso(RUMOS[escolhido]);
+      const rumoPedido = RUMOS[esperado];
+      const falaErro = formatarFala(FALAS_AMIGOS.brasa.erro, {
+        rumoEle,
+        pedido: rumoPorExtenso(rumoPedido),
+        dica: FALAS_AMIGOS.dicasRumoBrasa[rumoPedido] ?? 'na direção da bússola',
+      });
+      return {
+        estado: proximo,
+        eventos: [{ tipo: 'amigoFala', amigo: 'brasa', texto: falaErro }],
+      };
+    }
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -381,6 +592,19 @@ export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
       quadrado: nv === 'desafio' ? null : quad,
       rumo,
       marco: nv === 'desafio' ? null : { x: alvo.x, z: alvo.z, figura: 'dragao', rotulo: `${quad} ?` },
+    };
+  }
+  const brasa = obterEstadoAmigo(estado, 'brasa');
+  if (brasa.etapa === 'atividade') {
+    const idx = brasa.dados?.ordem?.[brasa.passo ?? 0] ?? 0;
+    const alvo = BRASEIROS_ALVOS[idx] ?? BRASEIROS_ALVOS[0];
+    return {
+      id: 'atividade-brasa',
+      texto: pedidoBrasaTexto(brasa.dados, brasa.passo ?? 0),
+      guia: nv === 'passeio' ? { x: alvo.x, y: alvo.y + 3, z: alvo.z } : null,
+      quadrado: nv === 'desafio' ? null : 'D3',
+      rumo: rumoPorExtenso(RUMOS[idx]),
+      marco: nv === 'desafio' ? null : { x: CENTRO_BRASEIROS.x, z: CENTRO_BRASEIROS.z, figura: 'fogo', rotulo: 'D3 ?' },
     };
   }
   return null;

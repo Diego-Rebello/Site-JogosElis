@@ -1789,8 +1789,15 @@ Faro até o bicho-pau.
 **Arquivos:** `amigos.js`, `poderes.js`, `cena/lugares.js`,
 `cena/efeitos.js`, `cena/amigos.js`, `dados.js`, `falas.js`, `shared/sons.js` e o teste dos amigos.
 
-**Aceite:** braseiro errado nunca acende nem tira passo (teste); no Desafio, “o oposto de” está
-certo nos 8 rumos (teste); captura `vulcao` aprovada.
+**Aceite:**
+- [x] Braseiro errado nunca acende nem tira passo (`tests/ilhas-dos-dragoes-amigos.test.js`); no Desafio, “o oposto de” está certo nos 8 rumos (`rumoOposto`).
+- [ ] Captura `vulcao` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C2-vulcao.png` comparada com `capturas/vulcao.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: pose `soprando` adicionada em `j16-dragoes-referencia/dragao.js` e `cena/dragao.js`; atividade do dragão-brasa nos 3 níveis (`BRASEIROS_ALVOS`, `rumoOposto`, dicas pedagógicas de rumo em `falas.js`) em `amigos.js`; `ALVOS_FOGO` em `poderes.js`; 8 braseiros dinâmicos juntados com `juntarComCores` + anel de dica no Passeio em `cena/lugares.js`; brasa emprestada flutuante + partículas de sopro em `cena/efeitos.js`; som `soproFogo` em `shared/sons.js`; câmera da vista `vulcao` alinhada à referência em `tela.js` e culling de sombra além de 80 m em `cena/amigos.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 207` (<= 220) e `triangles: 266.010` (<= 450.000); JS do jogo: `100,22 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 119 testes), `typecheck` e `build` passando.
+- Mudou fora do previsto: bases dos 8 braseiros juntadas com `juntarComCores` em `cena/lugares.js` e `castShadow` desligado além de 80 m em `cena/amigos.js` para manter folga no orçamento de chamadas.
+- Falta: aprovação visual do Diego na captura `etapa-C2-vulcao.png`.
 
 #### Etapa C3 — O dragão-gelo e o Sopro gelado ⟶ portão
 

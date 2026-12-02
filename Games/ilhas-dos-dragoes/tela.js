@@ -506,8 +506,8 @@ if (!rend) {
       case 'vulcao': {
         const b = aoLadoDe('braseiros');
         porDragao({ especie: 'brasa', idade: 0.85, x: b.x + 1, z: b.z + 2, giro: 0.45, pose: 'parado' });
-        olhar([b.x + 6, b.y + 5.5, b.z + 15], [b.x, b.y + 2.6, b.z - 1], 50);
-        alvoControle = [b.x, b.y + 2.6, b.z - 1];
+        olhar([b.x + 11, b.y + 8.5, b.z + 21], [b.x, b.y + 2.4, b.z], 52);
+        alvoControle = [b.x, b.y + 2.4, b.z];
         break;
       }
       case 'gelo': {
@@ -629,6 +629,7 @@ if (!rend) {
   let falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
   let mostrandoNascimento = false;
   let tempoFeliz = 0;
+  let tempoSoprando = 0;
   let tempoCrescimento = -1;
   let idadeAnteriorCrescimento = estado.dragao.idade;
   let idadeAlvoCrescimento = estado.dragao.idade;
@@ -924,6 +925,22 @@ if (!rend) {
       }
       if (ev.tipo === 'poder' || ev.tipo === 'salvar') {
         salvarPorEvento = true;
+      }
+      if (ev.tipo === 'sopro') {
+        tempoSoprando = 0.65;
+        if (ev.poder === 'brasa') tocar('soproFogo');
+        if (ev.poder === 'gelo') tocar('soproGelo');
+        const rad = (estado.posicao.direcao * Math.PI) / 180;
+        const dirSopro = { x: Math.sin(rad), y: -0.08, z: -Math.cos(rad) };
+        const posBoca = new THREE.Vector3(
+          estado.posicao.x + dirSopro.x * 1.4,
+          estado.posicao.y + 1.4,
+          estado.posicao.z + dirSopro.z * 1.4,
+        );
+        if (dragaoJogador?.partes?.boca) {
+          dragaoJogador.partes.boca.getWorldPosition(posBoca);
+        }
+        efeitos.dispararSopro(ev.poder, posBoca, dirSopro);
       }
       if (ev.tipo === 'descoberta' && ev.entrada) {
         salvarPorEvento = true;
@@ -1677,6 +1694,7 @@ if (!rend) {
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
     if (tempoFeliz > 0) tempoFeliz = Math.max(0, tempoFeliz - dt);
+    if (tempoSoprando > 0) tempoSoprando = Math.max(0, tempoSoprando - dt);
     if (tempoConversaCoruja > 0) {
       tempoConversaCoruja = Math.max(0, tempoConversaCoruja - dt);
       if (tempoConversaCoruja <= 0 && estado.estadoRelogio?.etapa !== 'esperando_pouso') {
@@ -1837,10 +1855,16 @@ if (!rend) {
           }
         }
 
-        const pose = tempoFeliz > 0 && p.modo === 'chao'
-          ? 'feliz'
-          : poseDoVoo(p, estado.dragao.idade);
-        aplicarPose(dragaoJogador, pose, t, { inclinacao: p.inclinacao, subida: p.subida });
+        const pose = tempoSoprando > 0
+          ? 'soprando'
+          : (tempoFeliz > 0 && p.modo === 'chao'
+            ? 'feliz'
+            : poseDoVoo(p, estado.dragao.idade));
+        aplicarPose(dragaoJogador, pose, t, {
+          inclinacao: p.inclinacao,
+          subida: p.subida,
+          noAr: p.modo === 'voo',
+        });
 
         if (pose === 'voando' && dt > 0 && t - ultimoSomAsa >= 0.55) {
           tocar('asa');

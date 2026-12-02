@@ -510,10 +510,10 @@ const Q_ASA_DOBRADA = Q_ERGUE.clone().multiply(Q_PARA_FORA).multiply(Q_DOBRA);
  * pose: 'parado' | 'voando' | 'planando' | 'andando' | 'sentado' | 'soprando' | 'feliz'
  * t: tempo em segundos. opcoes.inclinacao: rolagem do corpo em curva (radianos, só no ar).
  */
-export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}) {
+export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr: noArOpt = false } = {}) {
   const { corpoG, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas } = dragao.partes;
   const { alturaDoCorpo, P } = dragao.parametros;
-  const noAr = pose === 'voando' || pose === 'planando';
+  const noAr = pose === 'voando' || pose === 'planando' || (noArOpt && pose === 'soprando');
 
   // piscar: 0,12 s a cada ~3,7 s
   const piscando = (t % 3.7) < 0.12;
@@ -526,10 +526,17 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}
   corpoG.rotation.set(noAr ? -0.12 - subida * 0.35 : 0, 0, noAr ? inclinacao : 0);
 
   // pescoço e cabeça
+  const soprando = pose === 'soprando';
   elosDoPescoco.forEach((el, i) => {
-    el.rotation.x = noAr ? -0.25 + i * 0.05 : (pose === 'sentado' ? 0.05 : -0.05);
+    el.rotation.x = noAr
+      ? -0.25 + i * 0.05
+      : (soprando ? 0.22 - i * 0.04 : (pose === 'sentado' ? 0.05 : -0.05));
   });
-  cabeca.rotation.set(noAr ? 0.28 + subida * 0.2 : Math.sin(t * 0.9) * 0.05, pose === 'feliz' ? Math.sin(t * 9) * 0.25 : Math.sin(t * 0.6) * 0.12, 0);
+  cabeca.rotation.set(
+    soprando ? -0.18 : (noAr ? 0.28 + subida * 0.2 : Math.sin(t * 0.9) * 0.05),
+    pose === 'feliz' ? Math.sin(t * 9) * 0.25 : (soprando ? 0 : Math.sin(t * 0.6) * 0.12),
+    0,
+  );
 
   // cauda: onda que corre da base à ponta
   const ampCauda = noAr ? 0.11 : 0.16;
@@ -563,7 +570,7 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}
 
   // asas
   for (const a of asas) {
-    if (pose === 'voando') {
+    if (pose === 'voando' || (noAr && soprando)) {
       const bate = Math.sin(t * 6.5);
       a.ombro.rotation.set(0, 0.12, 0.15 + bate * 0.62);
       a.antebraco.rotation.set(0, 0, Math.sin(t * 6.5 - 0.9) * 0.4);
@@ -574,6 +581,9 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}
       const bate = Math.sin(t * 9);
       a.ombro.rotation.set(0, 0.5, 0.7 + bate * 0.35);
       a.antebraco.rotation.set(0, 0.6, -0.4);
+    } else if (soprando) {
+      a.ombro.rotation.set(0, 0.25, 0.45);
+      a.antebraco.rotation.set(0, 0.2, -0.35);
     } else {
       // dobradas ao longo do corpo
       a.ombro.quaternion.copy(Q_ASA_DOBRADA);

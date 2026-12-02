@@ -372,6 +372,34 @@ const RECEITAS = {
     nota(ctx, { frequencia: 587.33, duracao: 0.16, tipo: 'triangle', volume: 0.15, inicio: 0 });
     nota(ctx, { frequencia: 880.0, duracao: 0.28, tipo: 'triangle', volume: 0.16, inicio: 0.13 });
   },
+
+  // Sopro de brasa (J16, 2.6).
+  soproFogo: ctx => {
+    const duracao = 0.5;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(650, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(240, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(1.1, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.14, t0 + 0.05);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

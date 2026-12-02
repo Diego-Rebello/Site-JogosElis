@@ -16,21 +16,61 @@ function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
   const base = LUGARES.find(l => l.id === 'braseiros');
   const yBase = alturaDoTerreno(base.x, base.z);
+  const basesGrupo = new THREE.Group();
+  const fogos = [];
+  const posicoes = [];
+
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2;
     const x = Math.sin(a) * 10;
     const z = -Math.cos(a) * 10;
     const aceso = i < acesosIniciais;
-    const b = P.juntar(P.braseiro(aceso));
-    if (aceso) {
-      const luz = new THREE.PointLight(0xff8a2a, 60, 18, 1.6);
-      luz.position.y = 4;
-      b.add(luz);
-    }
+    const b = P.braseiro(false);
     const yLocal = alturaDoTerreno(base.x + x, base.z + z) - yBase;
     b.position.set(x, yLocal, z);
-    g.add(b);
+    basesGrupo.add(b);
+
+    const fogo = P.juntarComCores(P.fogo(1), { sombra: false });
+    fogo.position.set(x, yLocal, z);
+    fogo.visible = aceso;
+    if (aceso && acesosIniciais > 0) {
+      const luzFixa = new THREE.PointLight(0xff8a2a, 60, 18, 1.6);
+      luzFixa.position.y = 4;
+      fogo.add(luzFixa);
+    }
+    g.add(fogo);
+    fogos.push(fogo);
+    posicoes.push({ x, y: yLocal, z });
   }
+  g.add(P.juntarComCores(basesGrupo));
+
+  let luzDinamica = null;
+  if (acesosIniciais === 0) {
+    luzDinamica = new THREE.PointLight(0xff8a2a, 0, 32, 1.5);
+    luzDinamica.position.set(0, 4.5, 0);
+    g.add(luzDinamica);
+  }
+
+  const anelDica = new THREE.Mesh(
+    new THREE.RingGeometry(1.5, 2.2, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xffcf4d,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  anelDica.rotation.x = -Math.PI / 2;
+  anelDica.visible = false;
+  g.add(anelDica);
+
+  g.userData.fogos = fogos;
+  g.userData.posicoes = posicoes;
+  g.userData.luzDinamica = luzDinamica;
+  g.userData.anelDica = anelDica;
+  g.userData.acesosIniciais = acesosIniciais;
   return g;
 }
 
@@ -333,6 +373,44 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
         }
       } else if (linha) {
         linha.visible = false;
+      }
+    }
+
+    // Atualiza os 8 braseiros do Monte Brasa (C2)
+    const braseirosObj = objetos.braseiros;
+    if (braseirosObj && braseirosObj.userData.acesosIniciais === 0) {
+      const infoBrasa = estado?.amigos?.brasa;
+      const ehAmigo = infoBrasa?.etapa === 'amigo';
+      const acesosSet = new Set(infoBrasa?.dados?.acesos ?? []);
+      const fogos = braseirosObj.userData.fogos ?? [];
+      const posicoes = braseirosObj.userData.posicoes ?? [];
+      let sx = 0;
+      let sz = 0;
+      let nAcesos = 0;
+      for (let i = 0; i < fogos.length; i += 1) {
+        const aceso = ehAmigo || acesosSet.has(i);
+        fogos[i].visible = aceso;
+        if (aceso && posicoes[i]) {
+          sx += posicoes[i].x;
+          sz += posicoes[i].z;
+          nAcesos += 1;
+        }
+      }
+      const luz = braseirosObj.userData.luzDinamica;
+      if (luz) {
+        luz.intensity = nAcesos > 0 ? 75 : 0;
+        if (nAcesos > 0) luz.position.set(sx / nAcesos, 4.5, sz / nAcesos);
+      }
+      const anel = braseirosObj.userData.anelDica;
+      const dicaIdx = infoBrasa?.etapa === 'atividade' ? (infoBrasa?.dados?.brilharBraseiro ?? -1) : -1;
+      if (anel) {
+        if (dicaIdx >= 0 && posicoes[dicaIdx]) {
+          anel.visible = true;
+          anel.position.set(posicoes[dicaIdx].x, posicoes[dicaIdx].y + 2.45, posicoes[dicaIdx].z);
+          anel.scale.setScalar(1 + Math.sin(t * 6) * 0.15);
+        } else {
+          anel.visible = false;
+        }
       }
     }
   }

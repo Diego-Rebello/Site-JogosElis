@@ -149,9 +149,10 @@ export function criarAmigosCena(cena) {
         opcoesPose = { inclinacao: 0.25 };
       }
 
+      let distCam = 0;
       if (posCam) {
-        const dist = posTmp.set(px, py, pz).distanceTo(posCam);
-        if (dist > DISTANCIA_VISIVEL) {
+        distCam = posTmp.set(px, py, pz).distanceTo(posCam);
+        if (distCam > DISTANCIA_VISIVEL) {
           const existente = modelos.get(id);
           if (existente) existente.raiz.visible = false;
           continue;
@@ -160,6 +161,13 @@ export function criarAmigosCena(cena) {
 
       const d = obterModelo(id);
       d.raiz.visible = true;
+      const comSombra = distCam <= 80;
+      if (d.raiz.userData.castShadow !== comSombra) {
+        d.raiz.userData.castShadow = comSombra;
+        d.raiz.traverse((o) => {
+          if (o.isMesh) o.castShadow = comSombra;
+        });
+      }
       d.raiz.position.set(px, py, pz);
       if (id !== 'folha' || info.dados?.tempoVoo > 0) {
         d.raiz.rotation.y = rotY;

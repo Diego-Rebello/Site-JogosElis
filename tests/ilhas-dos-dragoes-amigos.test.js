@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRASEIROS_ALVOS,
   ESCONDERIJOS_FOLHA,
   atualizarAmigos,
   obterEstadoAmigo,
   pistaDaAtividade,
   posicaoDoAmigo,
+  rumoOposto,
 } from '../Games/ilhas-dos-dragoes/amigos.js';
 import {
+  ALVOS_FOGO,
   alvosFaroProximos,
   escolherPoder,
 } from '../Games/ilhas-dos-dragoes/poderes.js';
@@ -143,5 +146,71 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
     });
     expect(pertoCoruja.acao?.tipo).toBe('coruja');
     expect(pertoCoruja.eventos).toEqual([]);
+  });
+
+  it('conclui os braseiros do dragão-brasa nos 3 níveis, valida opostos nos 8 rumos e não acende braseiro errado (1.10.2, C.4)', () => {
+    expect(ALVOS_FOGO).toHaveLength(8);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(rumoOposto)).toEqual([4, 5, 6, 7, 0, 1, 2, 3]);
+
+    for (const [nivel, esperados] of [['passeio', 4], ['aventura', 4], ['desafio', 8]]) {
+      let e = criarEstado({ etapa: 'jogando', idade: 'jovem', nivel });
+      const posBrasa = posicaoDoAmigo(e, 'brasa');
+      e = { ...e, posicao: { ...e.posicao, x: posBrasa.x, y: posBrasa.y, z: posBrasa.z } };
+
+      const inicio = executarAcaoE(e);
+      expect(inicio.acao?.tipo).toBe('amigo');
+      e = inicio.estado;
+      expect(obterEstadoAmigo(e, 'brasa').etapa).toBe('atividade');
+      expect(obterEstadoAmigo(e, 'brasa').dados.brasaEmprestada).toBe(true);
+
+      const ordem = obterEstadoAmigo(e, 'brasa').dados.ordem;
+      expect(ordem).toHaveLength(esperados);
+
+      let opostosContados = 0;
+      for (let i = 0; i < ordem.length; i += 1) {
+        const alvoIdx = ordem[i];
+        const pista = pistaDaAtividade(e, nivel);
+        if (pista.texto.includes('oposto')) opostosContados += 1;
+
+        // Tenta um braseiro errado 2 vezes: nunca acende novo nem volta passo; no Passeio, brilha após 2 erros
+        const acesosAntes = obterEstadoAmigo(e, 'brasa').dados.acesos;
+        const erradoIdx = Array.from({ length: 8 }, (_, k) => (alvoIdx + 1 + k) % 8)
+          .find(k => k !== alvoIdx && !acesosAntes.includes(k)) ?? ((alvoIdx + 1) % 8);
+        const eraApagado = !acesosAntes.includes(erradoIdx);
+        const bErrado = BRASEIROS_ALVOS[erradoIdx];
+        for (let err = 0; err < 2; err += 1) {
+          const rErr = executarAcaoE({
+            ...e,
+            posicao: { ...e.posicao, x: bErrado.x, y: bErrado.y, z: bErrado.z },
+          });
+          e = rErr.estado;
+          expect(obterEstadoAmigo(e, 'brasa').passo).toBe(i);
+          if (eraApagado) {
+            expect(obterEstadoAmigo(e, 'brasa').dados.acesos).not.toContain(erradoIdx);
+          }
+        }
+        if (nivel === 'passeio') {
+          expect(obterEstadoAmigo(e, 'brasa').dados.brilharBraseiro).toBe(alvoIdx);
+        }
+
+        // Acende o braseiro certo
+        const bCerto = BRASEIROS_ALVOS[alvoIdx];
+        const rOk = executarAcaoE({
+          ...e,
+          posicao: { ...e.posicao, x: bCerto.x, y: bCerto.y, z: bCerto.z },
+        });
+        e = rOk.estado;
+        expect(rOk.eventos.some(ev => ev.tipo === 'sopro' && ev.poder === 'brasa')).toBe(true);
+      }
+
+      if (nivel === 'desafio') {
+        expect(opostosContados).toBe(2);
+      }
+      expect(obterEstadoAmigo(e, 'brasa').etapa).toBe('amigo');
+      expect(obterEstadoAmigo(e, 'brasa').dados.acesos).toHaveLength(8);
+      expect(obterEstadoAmigo(e, 'brasa').dados.brasaEmprestada).toBe(false);
+      expect(e.poderes).toContain('brasa');
+      expect(e.caderno['dragao-brasa']).toBeDefined();
+    }
   });
 });
