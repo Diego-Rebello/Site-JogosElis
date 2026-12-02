@@ -3,10 +3,11 @@
 import { BICHOS_DADOS } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { FASE_ATIVA, faseAtiva, mapaCaderno } from './caderno.js';
-import { acaoAtividadePerto, BRASEIROS_ALVOS } from './amigos.js';
+import { acaoAtividadePerto, BRASEIROS_ALVOS, CACHOEIRA_PICOS } from './amigos.js';
 import { alturaDoTerreno } from './mundo.js';
 
 export const ALVOS_FOGO = BRASEIROS_ALVOS;
+export { CACHOEIRA_PICOS };
 
 export const PODERES_INFO = Object.freeze([
   Object.freeze({ id: 'faro', nome: 'Faro (do dragão-folha)', figura: 'pinheiro', tipo: 'passivo', escolhivel: false }),
@@ -68,9 +69,45 @@ export function alvosFaroProximos(estado, pos, contexto = {}) {
   return alvos;
 }
 
-/** Alvo de poder do mundo perto do dragão para a prioridade 3 do botão E (seção 1.9). */
+/** Alvo de atividade ou poder do mundo perto do dragão (prioridades 2 e 3 do botão E, seção 1.9). */
 export function alvoDePoderPerto(estado, contexto = {}) {
-  return acaoAtividadePerto(estado, contexto);
+  const ativ = acaoAtividadePerto(estado, contexto);
+  if (ativ) return ativ;
+
+  if (estado?.etapa !== 'jogando') return null;
+  const p = estado.posicao;
+  const poder = poderDeSoproAtual(estado);
+
+  if (poder === 'gelo' && !estado.cachoeiraCongelada && p) {
+    const d = Math.hypot(p.x - CACHOEIRA_PICOS.x, p.z - CACHOEIRA_PICOS.z);
+    if (d <= 12) {
+      return {
+        tipo: 'poder',
+        poder: 'gelo',
+        alvoId: 'cachoeira-picos',
+        rotulo: 'E: congelar a cachoeira',
+      };
+    }
+  }
+  return null;
+}
+
+/** Executa um poder escolhido no alvo do mundo (prioridade 3 do botão E). */
+export function usarPoderNoAlvo(estado, acao) {
+  if (!acao || acao.tipo !== 'poder') return { estado, eventos: [] };
+  if (acao.alvoId === 'cachoeira-picos' && acao.poder === 'gelo') {
+    return {
+      estado: {
+        ...estado,
+        cachoeiraCongelada: true,
+      },
+      eventos: [
+        { tipo: 'sopro', poder: 'gelo', alvo: CACHOEIRA_PICOS },
+        { tipo: 'salvar' },
+      ],
+    };
+  }
+  return { estado, eventos: [] };
 }
 
 /** Dispara o sopro livre (prioridade 4 do botão E, seção 1.9). */

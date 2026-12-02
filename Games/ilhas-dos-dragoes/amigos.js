@@ -62,6 +62,16 @@ export const BRASEIROS_ALVOS = Object.freeze(
   }),
 );
 
+/** Zona de sombra na Gruta Fria e os 3 blocos de gelo na geleira (1.10.3 / Apêndice C.5, C3). */
+export const ZONA_SOMBRA_GRUTA = Object.freeze({ x: 425, z: -175, raio: 12 });
+export const BLOCOS_GELEIRA = Object.freeze([
+  Object.freeze({ x: 462, z: -296 }),
+  Object.freeze({ x: 468, z: -298 }),
+  Object.freeze({ x: 465, z: -292 }),
+]);
+/** Cachoeira dos Picos que congela com o Sopro gelado (C3 / Apêndice C.5). */
+export const CACHOEIRA_PICOS = Object.freeze({ x: 404, z: -232 });
+
 /** Índice do rumo oposto na rosa de 8 rumos (C2). */
 export function rumoOposto(indice) {
   return ((indice % 8) + 8 + 4) % 8;
@@ -287,15 +297,58 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
       return { tipo: 'amigo', amigo: 'brasa', rotulo: 'E: conversar com o dragão-brasa' };
     }
   }
+
+  const gelo = obterEstadoAmigo(estado, 'gelo');
+  if (gelo.etapa === 'escondido' || gelo.etapa === 'atividade') {
+    const posG = posicaoDoAmigo(estado, 'gelo');
+    if (Math.hypot(p.x - posG.x, p.z - posG.z) <= 8 && Math.abs(p.y - posG.y) <= 7) {
+      return { tipo: 'amigo', amigo: 'gelo', rotulo: 'E: conversar com o dragão-gelo' };
+    }
+  }
   return null;
 }
 
-/** Verifica se há uma ação de atividade de amizade perto do dragão (prioridade 3 do E). */
+/** Verifica se há uma ação de atividade de amizade perto do dragão (prioridade 2/3 do E). */
 export function acaoAtividadePerto(estado, contexto = {}) {
   const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
   if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') return null;
   if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
   const p = estado.posicao;
+
+  const gelo = obterEstadoAmigo(estado, 'gelo');
+  if (gelo.etapa === 'atividade') {
+    const carregando = gelo.dados?.carregando ?? -1;
+    if (carregando >= 0) {
+      return {
+        tipo: 'bloco',
+        amigo: 'gelo',
+        acao: 'soltar',
+        indice: carregando,
+        rotulo: 'E: soltar bloco de gelo',
+      };
+    }
+    const blocos = gelo.dados?.blocos ?? [];
+    let maisPerto = null;
+    let menorDist = 3;
+    blocos.forEach((b, idx) => {
+      if (b.estado !== 'geleira' && b.estado !== 'derretendo') return;
+      const yB = noChaoPonto(b.x, b.z).y;
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (d <= menorDist && Math.abs(p.y - yB) <= 5) {
+        menorDist = d;
+        maisPerto = idx;
+      }
+    });
+    if (maisPerto !== null) {
+      return {
+        tipo: 'bloco',
+        amigo: 'gelo',
+        acao: 'pegar',
+        indice: maisPerto,
+        rotulo: 'E: pegar bloco de gelo',
+      };
+    }
+  }
 
   const brasa = obterEstadoAmigo(estado, 'brasa');
   if (brasa.etapa === 'atividade') {
@@ -442,6 +495,126 @@ export function acaoAmigo(estado, contexto = {}) {
     }
   }
 
+  if (acao.amigo === 'gelo') {
+    const gelo = obterEstadoAmigo(estado, 'gelo');
+    if (acao.tipo === 'amigo') {
+      if (gelo.etapa === 'escondido') {
+        const total = estado.nivel === 'passeio' ? 2 : 3;
+        const blocos = BLOCOS_GELEIRA.map((b, i) => ({
+          id: i,
+          estado: 'geleira',
+          x: b.x,
+          z: b.z,
+          tempoDerreter: 0,
+        }));
+        const proximo = atualizarRegistroAmigo(estado, 'gelo', {
+          etapa: 'atividade',
+          passo: 0,
+          dados: { total, carregando: -1, blocos },
+        });
+        const fala = estado.nivel === 'passeio'
+          ? `${FALAS_AMIGOS.gelo.encontro} ${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`
+          : `${FALAS_AMIGOS.gelo.encontro} ${FALAS_AMIGOS.gelo.pedido}`;
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoPasso', amigo: 'gelo', passo: 0 },
+            { tipo: 'amigoFala', amigo: 'gelo', texto: fala },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+      if (gelo.etapa === 'atividade') {
+        const fala = `${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`;
+        return {
+          estado,
+          eventos: [{ tipo: 'amigoFala', amigo: 'gelo', texto: fala }],
+        };
+      }
+    }
+
+    if (acao.tipo === 'bloco' && gelo.etapa === 'atividade') {
+      const dados = { ...(gelo.dados ?? {}) };
+      const blocos = (dados.blocos ?? []).map(b => ({ ...b }));
+      const idx = acao.indice;
+      if (acao.acao === 'pegar' && (dados.carregando ?? -1) < 0 && blocos[idx]) {
+        blocos[idx] = { ...blocos[idx], estado: 'carregando', tempoDerreter: 0 };
+        const proximo = atualizarRegistroAmigo(estado, 'gelo', {
+          etapa: 'atividade',
+          passo: gelo.passo,
+          dados: { ...dados, carregando: idx, blocos },
+        });
+        return {
+          estado: proximo,
+          eventos: [{ tipo: 'blocoPegar', amigo: 'gelo', indice: idx }, { tipo: 'salvar' }],
+        };
+      }
+      if (acao.acao === 'soltar' && (dados.carregando ?? -1) >= 0) {
+        const carregIdx = dados.carregando;
+        const p = estado.posicao;
+        const naSombra = Math.hypot(p.x - ZONA_SOMBRA_GRUTA.x, p.z - ZONA_SOMBRA_GRUTA.z) <= ZONA_SOMBRA_GRUTA.raio;
+        if (naSombra && blocos[carregIdx]) {
+          blocos[carregIdx] = {
+            ...blocos[carregIdx],
+            estado: 'entregue',
+            x: ZONA_SOMBRA_GRUTA.x,
+            z: ZONA_SOMBRA_GRUTA.z,
+            tempoDerreter: 0,
+          };
+          const total = dados.total ?? (estado.nivel === 'passeio' ? 2 : 3);
+          const novoPasso = (gelo.passo ?? 0) + 1;
+          const eventos = [];
+          if (novoPasso >= total) {
+            let proximo = atualizarRegistroAmigo(estado, 'gelo', {
+              etapa: 'amigo',
+              passo: total,
+              dados: { ...dados, total, carregando: -1, blocos },
+            });
+            proximo = concederAmizade(proximo, 'gelo', eventos);
+            eventos.push({ tipo: 'amigoFala', amigo: 'gelo', texto: FALAS_AMIGOS.gelo.fim });
+            return { estado: proximo, eventos };
+          }
+          const proximo = atualizarRegistroAmigo(estado, 'gelo', {
+            etapa: 'atividade',
+            passo: novoPasso,
+            dados: { ...dados, total, carregando: -1, blocos },
+          });
+          const faltam = total - novoPasso;
+          const fala = faltam === 1
+            ? FALAS_AMIGOS.gelo.acertoUm
+            : formatarFala(FALAS_AMIGOS.gelo.acerto, { n: faltam });
+          eventos.push(
+            { tipo: 'amigoPasso', amigo: 'gelo', passo: novoPasso },
+            { tipo: 'amigoFala', amigo: 'gelo', texto: fala },
+            { tipo: 'salvar' },
+          );
+          return { estado: proximo, eventos };
+        }
+        if (blocos[carregIdx]) {
+          blocos[carregIdx] = {
+            ...blocos[carregIdx],
+            estado: 'derretendo',
+            x: p.x,
+            z: p.z,
+            tempoDerreter: 0,
+          };
+        }
+        const proximo = atualizarRegistroAmigo(estado, 'gelo', {
+          etapa: 'atividade',
+          passo: gelo.passo,
+          dados: { ...dados, carregando: -1, blocos },
+        });
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoFala', amigo: 'gelo', texto: FALAS_AMIGOS.gelo.soltouNoSol },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+    }
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -572,6 +745,37 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
     }
   }
 
+  // ---------------- Dragão-gelo: derretimento de bloco solto no sol em 6 s ----------------
+  const gelo = obterEstadoAmigo(proximo, 'gelo');
+  if (gelo.etapa === 'atividade' && Array.isArray(gelo.dados?.blocos)) {
+    let mudouGelo = false;
+    const blocos = gelo.dados.blocos.map((b, i) => {
+      if (b.estado !== 'derretendo') return b;
+      mudouGelo = true;
+      const tempo = (b.tempoDerreter ?? 0) + dtLimpo;
+      if (tempo >= 6) {
+        const orig = BLOCOS_GELEIRA[i] ?? BLOCOS_GELEIRA[0];
+        return { id: i, estado: 'geleira', x: orig.x, z: orig.z, tempoDerreter: 0 };
+      }
+      return { ...b, tempoDerreter: tempo };
+    });
+    if (mudouGelo) {
+      proximo = atualizarRegistroAmigo(proximo, 'gelo', {
+        etapa: 'atividade',
+        passo: gelo.passo,
+        dados: { ...gelo.dados, blocos },
+      });
+    }
+  }
+
+  // ---------------- Cachoeira congelada: descongela ao se afastar mais de 100 m ----------------
+  if (proximo.cachoeiraCongelada && proximo.posicao) {
+    const distC = Math.hypot(proximo.posicao.x - CACHOEIRA_PICOS.x, proximo.posicao.z - CACHOEIRA_PICOS.z);
+    if (distC > 100) {
+      proximo = { ...proximo, cachoeiraCongelada: false };
+    }
+  }
+
   return { estado: proximo, eventos };
 }
 
@@ -607,12 +811,35 @@ export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
       marco: nv === 'desafio' ? null : { x: CENTRO_BRASEIROS.x, z: CENTRO_BRASEIROS.z, figura: 'fogo', rotulo: 'D3 ?' },
     };
   }
+  const gelo = obterEstadoAmigo(estado, 'gelo');
+  if (gelo.etapa === 'atividade') {
+    const carregando = (gelo.dados?.carregando ?? -1) >= 0;
+    const destino = carregando
+      ? noChaoPonto(ZONA_SOMBRA_GRUTA.x, ZONA_SOMBRA_GRUTA.z)
+      : noChaoPonto(BLOCOS_GELEIRA[0].x, BLOCOS_GELEIRA[0].z);
+    return {
+      id: 'atividade-gelo',
+      texto: `${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`,
+      guia: nv === 'passeio' ? { x: destino.x, y: destino.y + 3, z: destino.z } : null,
+      quadrado: nv === 'desafio' ? null : 'E1',
+      rumo: carregando ? 'sul' : 'norte',
+      marco: nv === 'desafio'
+        ? null
+        : {
+            x: destino.x,
+            z: destino.z,
+            figura: 'montanha',
+            rotulo: carregando ? 'Gruta fria' : 'Geleira',
+          },
+    };
+  }
   return null;
 }
 
 /** Retorna verdadeiro quando o dragão está segurando um bloco de gelo (Etapa C3). */
-export function estaCarregandoBloco(_estado) {
-  return false;
+export function estaCarregandoBloco(estado) {
+  const gelo = obterEstadoAmigo(estado, 'gelo');
+  return gelo.etapa === 'atividade' && (gelo.dados?.carregando ?? -1) >= 0;
 }
 
 export { RUMOS };

@@ -22,7 +22,7 @@ import {
   passo,
   tocarOvo,
 } from './jogo.js';
-import { PODER_DO_AMIGO } from './amigos.js';
+import { PODER_DO_AMIGO, estaCarregandoBloco } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
 import {
   AVISOS, FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
@@ -439,9 +439,34 @@ if (!rend) {
   }
 
   let dragaoJogador = null;
+  let blocoCarregado = null;
   let controleCamera = null;
   let alvoControle = [0, 0, 0];
   let focoAgua = focoInicial;
+
+  function anexarBlocoNoDragao(d) {
+    if (!d?.partes?.corpoG) return;
+    if (!blocoCarregado) {
+      blocoCarregado = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.46, 0.56),
+        new THREE.MeshStandardMaterial({
+          color: 0xb7ecff,
+          transparent: true,
+          opacity: 0.86,
+          roughness: 0.18,
+          metalness: 0.05,
+        }),
+      );
+      blocoCarregado.castShadow = true;
+      blocoCarregado.visible = false;
+    }
+    blocoCarregado.position.set(
+      0,
+      -d.parametros.P.corpoAlt * 0.28,
+      d.parametros.P.corpoComp * 0.88,
+    );
+    d.partes.corpoG.add(blocoCarregado);
+  }
 
   if (vistaFixa) {
     switch (opcoesDev.vista) {
@@ -571,6 +596,7 @@ if (!rend) {
       idade: dadosIdade.idadeNum,
     }));
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
+    anexarBlocoNoDragao(dragaoJogador);
     dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
     controleCamera = criarCamera(camera, canvas);
@@ -649,6 +675,7 @@ if (!rend) {
       idade: dadosIdade.idadeNum,
     }));
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
+    anexarBlocoNoDragao?.(dragaoJogador);
     dragaoJogador.raiz.position.copy(pos);
     dragaoJogador.raiz.rotation.y = rotY;
     dragaoJogador.raiz.name = 'dragao-jogador';
@@ -1855,15 +1882,18 @@ if (!rend) {
           }
         }
 
+        const carregandoBloco = estaCarregandoBloco(estado);
+        if (blocoCarregado) blocoCarregado.visible = carregandoBloco;
         const pose = tempoSoprando > 0
           ? 'soprando'
           : (tempoFeliz > 0 && p.modo === 'chao'
             ? 'feliz'
-            : poseDoVoo(p, estado.dragao.idade));
+            : (carregandoBloco ? 'carregando' : poseDoVoo(p, estado.dragao.idade)));
         aplicarPose(dragaoJogador, pose, t, {
           inclinacao: p.inclinacao,
           subida: p.subida,
           noAr: p.modo === 'voo',
+          andando: p.modo === 'chao' && Math.abs(p.velocidade ?? 0) > 0.3,
         });
 
         if (pose === 'voando' && dt > 0 && t - ultimoSomAsa >= 0.55) {

@@ -740,10 +740,11 @@ const Q_PARA_FORA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,
 const Q_ERGUE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.38);
 const Q_ASA_DOBRADA = Q_ERGUE.clone().multiply(Q_PARA_FORA).multiply(Q_DOBRA);
 
-export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr: noArOpt = false } = {}) {
+export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr: noArOpt = false, andando = false } = {}) {
   const { corpoG, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas } = dragao.partes;
   const { alturaDoCorpo, P } = dragao.parametros;
-  const noAr = pose === 'voando' || pose === 'planando' || (noArOpt && pose === 'soprando');
+  const carregando = pose === 'carregando';
+  const noAr = pose === 'voando' || pose === 'planando' || (noArOpt && (pose === 'soprando' || carregando));
 
   const piscando = (t % 3.7) < 0.12;
   for (const o of olhos) o.scale.y = piscando ? 0.12 : 1;
@@ -757,11 +758,11 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr:
   elosDoPescoco.forEach((el, i) => {
     el.rotation.x = noAr
       ? -0.25 + i * 0.05
-      : (soprando ? 0.22 - i * 0.04 : (pose === 'sentado' ? 0.05 : -0.05));
+      : (soprando ? 0.22 - i * 0.04 : (carregando ? -0.14 : (pose === 'sentado' ? 0.05 : -0.05)));
   });
   cabeca.rotation.set(
-    soprando ? -0.18 : (noAr ? 0.28 + subida * 0.2 : Math.sin(t * 0.9) * 0.05),
-    pose === 'feliz' ? Math.sin(t * 9) * 0.25 : (soprando ? 0 : Math.sin(t * 0.6) * 0.12),
+    soprando ? -0.18 : (noAr ? 0.28 + subida * 0.2 : (carregando ? 0.06 : Math.sin(t * 0.9) * 0.05)),
+    pose === 'feliz' ? Math.sin(t * 9) * 0.25 : (soprando ? 0 : Math.sin(t * 0.6) * (carregando ? 0.05 : 0.12)),
     0,
   );
 
@@ -772,10 +773,15 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr:
   });
 
   for (const p of pernas) {
-    if (noAr) {
+    p.quadril.rotation.z = 0;
+    if (carregando && p.frente) {
+      p.quadril.rotation.x = -0.85;
+      p.quadril.rotation.z = -p.lado * 0.14;
+      p.canela.rotation.x = -0.45;
+    } else if (noAr) {
       p.quadril.rotation.x = p.frente ? 0.9 : -0.85;
       p.canela.rotation.x = p.frente ? -1.1 : 0.6;
-    } else if (pose === 'andando') {
+    } else if (pose === 'andando' || (carregando && andando)) {
       const fase = (p.lado > 0 ? 0 : Math.PI) + (p.frente ? Math.PI : 0);
       p.quadril.rotation.x = Math.sin(t * 7 + fase) * 0.45;
       p.canela.rotation.x = Math.max(0, -Math.sin(t * 7 + fase)) * 0.5;
@@ -787,14 +793,14 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr:
       p.canela.rotation.x = 0;
     }
   }
-  if (pose === 'andando') corpoG.position.y += Math.abs(Math.sin(t * 7)) * 0.04;
+  if (pose === 'andando' || (carregando && andando && !noAr)) corpoG.position.y += Math.abs(Math.sin(t * 7)) * 0.04;
   if (pose === 'sentado') {
     corpoG.position.y -= P.perna * 0.45;
     corpoG.rotation.x = -0.35;
   }
 
   for (const a of asas) {
-    if (pose === 'voando' || (noAr && soprando)) {
+    if (pose === 'voando' || (noAr && (soprando || carregando))) {
       const bate = Math.sin(t * 6.5);
       a.ombro.rotation.set(0, 0.12, 0.15 + bate * 0.62);
       a.antebraco.rotation.set(0, 0, Math.sin(t * 6.5 - 0.9) * 0.4);

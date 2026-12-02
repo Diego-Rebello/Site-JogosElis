@@ -78,9 +78,9 @@ describe('Ilhas dos Dragões — dragao.js (Etapa A3, seção 2.4 item 1)', () =
     expect(Math.abs(tamB.z - tamJ.z)).toBeLessThan(0.05);
   });
 
-  it('aplicarPose roda nas 7 poses sem erro após juntarDragao', () => {
+  it('aplicarPose roda nas 8 poses sem erro após juntarDragao', () => {
     const d = juntarDragao(criarDragao({ especie: 'elis', idade: 0.5 }));
-    const poses = ['parado', 'voando', 'planando', 'andando', 'sentado', 'soprando', 'feliz'];
+    const poses = ['parado', 'voando', 'planando', 'andando', 'sentado', 'soprando', 'carregando', 'feliz'];
     for (const pose of poses) {
       expect(() => aplicarPose(d, pose, 0.97, { inclinacao: -0.12, subida: 0.1 })).not.toThrow();
     }

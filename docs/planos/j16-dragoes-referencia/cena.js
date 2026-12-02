@@ -664,6 +664,21 @@ switch (VISTA) {
     olhar([m.x + 13, m.y + 6, m.z + 24], [m.x + 4, m.y + 4, m.z - 4], 52);
     break;
   }
+  case 'carregando': {
+    const g = aoLadoDe('geleira');
+    const d1 = porDragao({ especie: 'elis', idade: 0.5, x: g.x - 4, z: g.z + 13, giro: 0.55, pose: 'carregando' });
+    const d2 = porDragao({ especie: 'elis', idade: 0.5, x: g.x + 2.2, z: g.z + 14.5, y: g.y + 3.0, giro: -0.45, pose: 'carregando', opcoes: { noAr: true } });
+    const matBloco = new THREE.MeshStandardMaterial({ color: 0xb7ecff, transparent: true, opacity: 0.86, roughness: 0.18, metalness: 0.05 });
+    const geoBloco = new THREE.BoxGeometry(0.56, 0.46, 0.56);
+    for (const d of [d1, d2]) {
+      const m = new THREE.Mesh(geoBloco, matBloco);
+      m.position.set(0, -d.parametros.P.corpoAlt * 0.28, d.parametros.P.corpoComp * 0.88);
+      m.castShadow = true;
+      d.partes.corpoG.add(m);
+    }
+    olhar([g.x - 0.5, g.y + 5.0, g.z + 25.0], [g.x - 0.8, g.y + 2.4, g.z + 13.0], 45);
+    break;
+  }
   case 'lagoa': {
     const l = ILHAS.find(i => i.id === 'lagoa');
     const x = l.x - 60; const z = l.z + 40;

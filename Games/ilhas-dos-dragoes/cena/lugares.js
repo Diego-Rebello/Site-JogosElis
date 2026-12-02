@@ -9,6 +9,9 @@ import { criarGeleira, criarRiacho } from './rios.js';
 import { ENTRADA_POR_ID } from '../dados.js';
 import { marcoQuePisca } from '../pistas.js';
 import {
+  BLOCOS_GELEIRA, CACHOEIRA_PICOS, ZONA_SOMBRA_GRUTA,
+} from '../amigos.js';
+import {
   BAU_ARMARIO, CRISTAIS_CANTANTES, GIRO_DO_BAU, IPES, PEDRAS_DA_FOCA,
 } from '../obstaculos.js';
 
@@ -335,6 +338,84 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   cena.add(bromeliaObj);
   gruposPorLocal.push({ x: ondeBromelia.x, z: ondeBromelia.z, obj: bromeliaObj });
 
+  // Blocos de gelo carregáveis (Etapa C3) + guia da gruta fria no Passeio
+  const geoBloco = new THREE.BoxGeometry(0.92, 0.72, 0.92);
+  const matBloco = new THREE.MeshStandardMaterial({
+    color: 0xb7ecff,
+    transparent: true,
+    opacity: 0.88,
+    roughness: 0.16,
+    metalness: 0.05,
+  });
+  const blocosGelo = BLOCOS_GELEIRA.map((b) => {
+    const m = new THREE.Mesh(geoBloco, matBloco.clone());
+    m.position.set(b.x, Math.max(0, alturaDoTerreno(b.x, b.z)) + 0.36, b.z);
+    m.visible = false;
+    cena.add(m);
+    return m;
+  });
+
+  const anelSombraGelo = new THREE.Mesh(
+    new THREE.RingGeometry(ZONA_SOMBRA_GRUTA.raio - 0.8, ZONA_SOMBRA_GRUTA.raio, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x9fd6fb,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  anelSombraGelo.rotation.x = -Math.PI / 2;
+  anelSombraGelo.position.set(
+    ZONA_SOMBRA_GRUTA.x,
+    Math.max(0, alturaDoTerreno(ZONA_SOMBRA_GRUTA.x, ZONA_SOMBRA_GRUTA.z)) + 0.12,
+    ZONA_SOMBRA_GRUTA.z,
+  );
+  anelSombraGelo.visible = false;
+  cena.add(anelSombraGelo);
+
+  // Cachoeira dos Picos (C3): água corrente ou escada de gelo ao receber Sopro gelado
+  const cachoeiraGrupo = new THREE.Group();
+  const cX = CACHOEIRA_PICOS.x;
+  const cZ = CACHOEIRA_PICOS.z;
+  const aguaCachoeiraGrupo = new THREE.Group();
+  const geloCachoeiraGrupo = new THREE.Group();
+  const matAguaQueda = new THREE.MeshStandardMaterial({
+    color: 0x5ed2f7,
+    emissive: 0x165e88,
+    emissiveIntensity: 0.35,
+    transparent: true,
+    opacity: 0.82,
+    roughness: 0.25,
+    flatShading: true,
+  });
+  const matEscadaGelo = new THREE.MeshStandardMaterial({
+    color: 0xcbf2ff,
+    emissive: 0x2b6e9e,
+    emissiveIntensity: 0.28,
+    roughness: 0.15,
+    flatShading: true,
+  });
+  for (let i = 0; i < 6; i += 1) {
+    const f = i / 5;
+    const px = cX + f * 12;
+    const pz = cZ - f * 10;
+    const py = Math.max(0, alturaDoTerreno(px, pz));
+    const gota = new THREE.Mesh(new THREE.BoxGeometry(3.2 - f * 0.4, 2.2, 2.4), matAguaQueda);
+    gota.position.set(px, py + 0.8, pz);
+    aguaCachoeiraGrupo.add(gota);
+    const degrau = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.35, 2.8), matEscadaGelo);
+    degrau.position.set(px, py + 0.55, pz);
+    geloCachoeiraGrupo.add(degrau);
+  }
+  const aguaCachoeira = P.juntarComCores(aguaCachoeiraGrupo, { sombra: false });
+  const escadaCachoeira = P.juntarComCores(geloCachoeiraGrupo, { sombra: false });
+  escadaCachoeira.visible = false;
+  cachoeiraGrupo.add(aguaCachoeira, escadaCachoeira);
+  cena.add(cachoeiraGrupo);
+  gruposPorLocal.push({ x: cX, z: cZ, obj: cachoeiraGrupo });
+  let fatorCongelamento = 0;
+
   function atualizarEstado(estado, dirSol, t = 0) {
     // Atualiza faróis dos mirantes
     const ativos = new Set(estado?.mirantes ?? []);
@@ -413,6 +494,42 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
         }
       }
     }
+
+    // Atualiza blocos de gelo da Gruta Fria e anel de sombra (C3)
+    const infoGelo = estado?.amigos?.gelo;
+    const blocosDados = infoGelo?.dados?.blocos ?? [];
+    const emAtividadeGelo = infoGelo?.etapa === 'atividade';
+    const carregandoIdx = emAtividadeGelo ? (infoGelo?.dados?.carregando ?? -1) : -1;
+    for (let i = 0; i < blocosGelo.length; i += 1) {
+      const m = blocosGelo[i];
+      const b = blocosDados[i];
+      if (!emAtividadeGelo || !b || b.estado === 'carregando') {
+        m.visible = false;
+        continue;
+      }
+      m.visible = true;
+      const dx = b.estado === 'entregue' ? (i - 1) * 1.1 : 0;
+      const bx = b.x + dx;
+      const bz = b.z;
+      const by = Math.max(0, alturaDoTerreno(bx, bz));
+      const escala = b.estado === 'derretendo'
+        ? Math.max(0.22, 1 - (b.tempoDerreter ?? 0) / 6)
+        : 1;
+      m.scale.setScalar(escala);
+      m.position.set(bx, by + 0.36 * escala, bz);
+    }
+    anelSombraGelo.visible = emAtividadeGelo && carregandoIdx >= 0 && estado?.nivel === 'passeio';
+    if (anelSombraGelo.visible) {
+      anelSombraGelo.scale.setScalar(1 + Math.sin(t * 3.5) * 0.04);
+    }
+
+    // Cachoeira congelada dos Picos (C3)
+    const alvoCong = estado?.cachoeiraCongelada ? 1 : 0;
+    fatorCongelamento += (alvoCong - fatorCongelamento) * 0.14;
+    if (Math.abs(alvoCong - fatorCongelamento) < 0.02) fatorCongelamento = alvoCong;
+    escadaCachoeira.visible = fatorCongelamento > 0.05;
+    escadaCachoeira.scale.y = Math.max(0.05, fatorCongelamento);
+    aguaCachoeira.visible = fatorCongelamento < 0.95;
   }
 
   function atualizar(t, posCam = null, { mostrarTudo = false } = {}) {

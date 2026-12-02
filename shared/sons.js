@@ -400,6 +400,36 @@ const RECEITAS = {
     fonte.start(t0);
     fonte.stop(t0 + duracao + 0.02);
   },
+
+  // Sopro gelado (J16, Etapa C3): brisa aguda + tilintar cristalino.
+  soproGelo: ctx => {
+    const duracao = 0.55;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) {
+      dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(1900, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(3200, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(2.0, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.11, t0 + 0.04);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+    nota(ctx, { frequencia: 1318.51, duracao: 0.22, tipo: 'sine', volume: 0.08, inicio: 0.04 });
+    nota(ctx, { frequencia: 1760.0, duracao: 0.26, tipo: 'sine', volume: 0.07, inicio: 0.12 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

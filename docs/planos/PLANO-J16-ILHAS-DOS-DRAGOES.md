@@ -1811,8 +1811,14 @@ Faro até o bicho-pau.
 **Arquivos:** referência (pose `carregando`), `amigos.js`, `poderes.js`, `voo.js`, `cena/dragao.js`,
 `cena/lugares.js`, `cena/efeitos.js`, `dados.js`, `falas.js`, `shared/sons.js` e testes.
 
-**Aceite:** o bloco solto na zona certa conta e fora dela volta (teste); a zona de sombra fica na
-encosta sul (teste: o centro da zona tem z maior que o centro do pico); captura `gelo` aprovada.
+**Aceite:**
+- [x] Bloco solto na zona certa conta e fora dela derrete em 6 s sem tirar passo (`tests/ilhas-dos-dragoes-amigos.test.js`); zona de sombra fica na encosta sul (`ZONA_SOMBRA_GRUTA.z > pico.z`); carregar bloco reduz velocidade em 15 % (`tests/ilhas-dos-dragoes-voo.test.js`).
+- [ ] Capturas `carregando` e `gelo` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/carregando.png` e `/tmp/j16-capturas/etapa-C3-gelo.png` comparada com `capturas/gelo.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: pose `carregando` com bloco translúcido entre as patas dianteiras criada na referência (`j16-dragoes-referencia/dragao.js` + `cena.js`, captura `capturas/carregando.png`) e portada para `cena/dragao.js` (no chão e no ar); máquina de estados do dragão-gelo nos 3 níveis em `amigos.js` (`ZONA_SOMBRA_GRUTA`, `BLOCOS_GELEIRA`, pegar a 3 m, derretimento no sol em 6 s, entrega na gruta); `CACHOEIRA_PICOS` e `usarPoderNoAlvo` em `poderes.js`/`jogo.js` (congela até 12 m e descongela acima de 100 m); 3 blocos + anel da sombra no Passeio + cachoeira/escada de gelo em `cena/lugares.js`; bloco carregado no dragão em `tela.js`; som `soproGelo` em `shared/sons.js`; testes em `amigos.test.js`, `voo.test.js` e `dragao.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 207` (<= 220) e `triangles: 266.010` (<= 450.000); JS do jogo: `102,34 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 122 testes), `typecheck` e `build` passando.
+- Falta: aprovação visual do Diego nas capturas `carregando.png` e `etapa-C3-gelo.png`.
 
 #### Etapa C4 — O dragão-d’água e o Mergulho ⟶ portão
 

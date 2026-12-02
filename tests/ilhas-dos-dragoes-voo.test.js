@@ -211,4 +211,14 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
     expect(pouso.estadoDoVoo.modo).toBe('chao');
     expect(pouso.estadoDoVoo.y).toBeCloseTo(topoDaIlhaDoCeu(ilhCeu, ilhCeu.x, ilhCeu.z), 1);
   });
+
+  it('Etapa C3: carregar bloco reduz a velocidade máxima em 15%', () => {
+    let normal = criarEstadoDoVoo({ x: 0, y: 40, z: 250, direcao: 0, modo: 'voo' });
+    let carregando = criarEstadoDoVoo({ x: 0, y: 40, z: 250, direcao: 0, modo: 'voo' });
+    for (let i = 0; i < 80; i += 1) {
+      normal = passoDoVoo(normal, { frente: true }, 0.05, { alturaDoChao: -14, idade: 'jovem', carregando: false }).estadoDoVoo;
+      carregando = passoDoVoo(carregando, { frente: true }, 0.05, { alturaDoChao: -14, idade: 'jovem', carregando: true }).estadoDoVoo;
+    }
+    expect(carregando.velocidade).toBeCloseTo(normal.velocidade * 0.85, 2);
+  });
 });

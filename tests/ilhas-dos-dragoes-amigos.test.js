@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BLOCOS_GELEIRA,
   BRASEIROS_ALVOS,
+  CACHOEIRA_PICOS,
   ESCONDERIJOS_FOLHA,
+  ZONA_SOMBRA_GRUTA,
   atualizarAmigos,
+  estaCarregandoBloco,
   obterEstadoAmigo,
   pistaDaAtividade,
   posicaoDoAmigo,
@@ -15,7 +19,7 @@ import {
 } from '../Games/ilhas-dos-dragoes/poderes.js';
 import { descobrir } from '../Games/ilhas-dos-dragoes/caderno.js';
 import { criarEstado, executarAcaoE } from '../Games/ilhas-dos-dragoes/jogo.js';
-import { alturaDoTerreno, quadradoDe } from '../Games/ilhas-dos-dragoes/mundo.js';
+import { ILHAS, alturaDoTerreno, quadradoDe } from '../Games/ilhas-dos-dragoes/mundo.js';
 
 function olharPara(de, para) {
   const dx = para.x - de.x;
@@ -211,6 +215,72 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
       expect(obterEstadoAmigo(e, 'brasa').dados.brasaEmprestada).toBe(false);
       expect(e.poderes).toContain('brasa');
       expect(e.caderno['dragao-brasa']).toBeDefined();
+    }
+  });
+
+  it('Etapa C3: zona de sombra da gruta fria fica na encosta sul do pico gelado', () => {
+    const picos = ILHAS.find(i => i.id === 'gelo');
+    expect(ZONA_SOMBRA_GRUTA.z).toBeGreaterThan(picos.z);
+  });
+
+  it('Etapa C3: atividade do dragão-gelo nos 3 níveis, derretimento em 6 s e Sopro gelado na cachoeira', () => {
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      let e = criarEstado({ nome: 'Faísca', nivel });
+      e = { ...e, etapa: 'jogando', dragao: { ...e.dragao, idade: 'jovem' } };
+
+      const posG = posicaoDoAmigo(e, 'gelo');
+      e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: posG.x, y: posG.y, z: posG.z } }).estado;
+      expect(obterEstadoAmigo(e, 'gelo').etapa).toBe('atividade');
+
+      const total = nivel === 'passeio' ? 2 : 3;
+      expect(obterEstadoAmigo(e, 'gelo').dados.total).toBe(total);
+
+      // Pega bloco 0 e solta no sol (fora da zona da gruta): não perde passo e derrete em 6 s voltando para a geleira
+      const b0 = BLOCOS_GELEIRA[0];
+      const yB0 = Math.max(0, alturaDoTerreno(b0.x, b0.z));
+      e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: b0.x, y: yB0, z: b0.z } }).estado;
+      expect(estaCarregandoBloco(e)).toBe(true);
+      e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: b0.x + 15, y: yB0, z: b0.z + 15 } }).estado;
+      expect(estaCarregandoBloco(e)).toBe(false);
+      expect(obterEstadoAmigo(e, 'gelo').passo).toBe(0);
+      expect(obterEstadoAmigo(e, 'gelo').dados.blocos[0].estado).toBe('derretendo');
+
+      e = atualizarAmigos(e, 6.1).estado;
+      expect(obterEstadoAmigo(e, 'gelo').dados.blocos[0].estado).toBe('geleira');
+      expect(obterEstadoAmigo(e, 'gelo').passo).toBe(0);
+
+      // Agora entrega os blocos na zona de sombra da gruta fria
+      const yGruta = Math.max(0, alturaDoTerreno(ZONA_SOMBRA_GRUTA.x, ZONA_SOMBRA_GRUTA.z));
+      for (let i = 0; i < total; i += 1) {
+        const b = BLOCOS_GELEIRA[i];
+        const yb = Math.max(0, alturaDoTerreno(b.x, b.z));
+        e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: b.x, y: yb, z: b.z } }).estado;
+        expect(estaCarregandoBloco(e)).toBe(true);
+        const pistaCarregando = pistaDaAtividade(e, nivel);
+        expect(pistaCarregando.id).toBe('atividade-gelo');
+        e = executarAcaoE({
+          ...e,
+          posicao: { ...e.posicao, x: ZONA_SOMBRA_GRUTA.x, y: yGruta, z: ZONA_SOMBRA_GRUTA.z },
+        }).estado;
+        expect(estaCarregandoBloco(e)).toBe(false);
+      }
+
+      expect(obterEstadoAmigo(e, 'gelo').etapa).toBe('amigo');
+      expect(e.poderes).toContain('gelo');
+      expect(e.caderno['dragao-gelo']).toBeDefined();
+
+      // Sopro gelado congela a cachoeira até 12 m e descongela após > 100 m
+      e = escolherPoder(e, 'gelo');
+      const rFreeze = executarAcaoE({
+        ...e,
+        posicao: { ...e.posicao, x: CACHOEIRA_PICOS.x + 4, y: Math.max(0, alturaDoTerreno(CACHOEIRA_PICOS.x, CACHOEIRA_PICOS.z)), z: CACHOEIRA_PICOS.z },
+      });
+      e = rFreeze.estado;
+      expect(rFreeze.eventos.some(ev => ev.tipo === 'sopro' && ev.poder === 'gelo')).toBe(true);
+      expect(e.cachoeiraCongelada).toBe(true);
+
+      e = atualizarAmigos({ ...e, posicao: { ...e.posicao, x: CACHOEIRA_PICOS.x + 110, z: CACHOEIRA_PICOS.z } }, 0.1).estado;
+      expect(e.cachoeiraCongelada).toBe(false);
     }
   });
 });

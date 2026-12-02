@@ -50,6 +50,7 @@ import {
 import {
   alvoDePoderPerto,
   escolherPoder,
+  usarPoderNoAlvo,
   usarSoproLivre,
 } from './poderes.js';
 
@@ -362,6 +363,10 @@ export function executarAcaoE(estado, contexto = {}) {
   }
   if (acao && ['amigo', 'bloco', 'atividade'].includes(acao.tipo)) {
     const res = acaoAmigo(estado, { ...contexto, acao });
+    return { estado: res.estado, eventos: res.eventos, acao };
+  }
+  if (acao && acao.tipo === 'poder') {
+    const res = usarPoderNoAlvo(estado, acao);
     return { estado: res.estado, eventos: res.eventos, acao };
   }
   const resLivre = usarSoproLivre(estado);
