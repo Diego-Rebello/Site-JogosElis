@@ -40,11 +40,53 @@ function criarCristaisCantantes() {
   return P.juntar(g);
 }
 
+function criarRelogioDinamico() {
+  const g = new THREE.Group();
+  const bruto = P.relogioDeSol();
+  const filhos = [...bruto.children];
+
+  const base = new THREE.Group();
+  for (let i = 0; i < 3; i += 1) {
+    if (filhos[i]) base.add(filhos[i]);
+  }
+  g.add(P.juntar(base));
+
+  const marcos = [];
+  for (let i = 3; i < filhos.length; i += 1) {
+    const m = filhos[i];
+    m.material = new THREE.MeshStandardMaterial({
+      color: 0x8f8676,
+      roughness: 0.75,
+    });
+    g.add(m);
+    marcos.push(m);
+  }
+
+  // Linha escura da sombra do gnômon (calculada pela direção do Sol em atualizarRelogio)
+  const geoSombra = new THREE.BoxGeometry(0.28, 0.04, 1);
+  geoSombra.translate(0, 0, 0.5); // pivô na base do gnômon, estende para +Z local
+  const matSombra = new THREE.MeshBasicMaterial({
+    color: 0x2a231c,
+    transparent: true,
+    opacity: 0.72,
+  });
+  const linhaSombra = new THREE.Mesh(geoSombra, matSombra);
+  linhaSombra.position.set(0, 0.53, 0);
+  linhaSombra.visible = false;
+  g.add(linhaSombra);
+
+  g.userData.marcos = marcos;
+  g.userData.linhaSombra = linhaSombra;
+  return g;
+}
+
 /**
  * Cria todos os lugares fixos do arquipélago, a lava do vulcão, as 5 ilhas do céu e a corrente de ar.
  */
 export function criarLugares(cena) {
   const objetos = {};
+  const mirantesPorIlha = {};
+  let relogioObj = null;
 
   for (const lugar of LUGARES) {
     const l = noChao(lugar);
@@ -67,7 +109,8 @@ export function criarLugares(cena) {
         obj = new THREE.Group();
         break;
       case 'relogio':
-        obj = P.juntar(P.relogioDeSol());
+        obj = criarRelogioDinamico();
+        relogioObj = obj;
         break;
       case 'coruja':
         obj = P.juntar(P.casaDaCoruja());
@@ -79,9 +122,12 @@ export function criarLugares(cena) {
         if (cristal) bruto.remove(cristal);
         obj = P.juntar(bruto);
         if (cristal) {
+          cristal.material = cristal.material.clone();
+          cristal.material.emissiveIntensity = 0.12;
           obj.add(cristal);
           obj.userData.cristalFarol = cristal;
         }
+        mirantesPorIlha[l.ilha] = obj;
         break;
       }
       case 'braseiros':
@@ -165,6 +211,42 @@ export function criarLugares(cena) {
   const ipes = P.juntar(grupoIpes);
   cena.add(ipes);
 
+  function atualizarEstado(estado, dirSol, t = 0) {
+    // Atualiza faróis dos mirantes
+    const ativos = new Set(estado?.mirantes ?? []);
+    for (const [ilhaId, objMirante] of Object.entries(mirantesPorIlha)) {
+      const c = objMirante?.userData?.cristalFarol;
+      if (!c) continue;
+      const aceso = ativos.has(ilhaId);
+      c.material.emissiveIntensity = aceso ? (1.35 + Math.sin(t * 3) * 0.25) : 0.12;
+      c.rotation.y = t * (aceso ? 1.4 : 0.3);
+    }
+
+    // Atualiza marco N (vermelho após atividade) e linha escura da sombra do Relógio de Sol
+    if (relogioObj) {
+      const marcoN = relogioObj.userData.marcos?.[0];
+      if (marcoN) {
+        marcoN.material.color.setHex(estado?.relogioFeito ? 0xe8504a : 0x8f8676);
+      }
+      const linha = relogioObj.userData.linhaSombra;
+      if (linha && dirSol && dirSol.y > 0.05) {
+        const sx = -dirSol.x;
+        const sz = -dirSol.z;
+        const horiz = Math.hypot(sx, sz);
+        if (horiz > 0.001) {
+          const comp = Math.min(3.55, Math.max(1.2, (3.4 * horiz) / Math.max(0.45, dirSol.y)));
+          linha.visible = true;
+          linha.rotation.y = Math.atan2(sx, sz);
+          linha.scale.set(1, 1, comp);
+        } else {
+          linha.visible = false;
+        }
+      } else if (linha) {
+        linha.visible = false;
+      }
+    }
+  }
+
   function atualizar(t) {
     corrente.rotation.y = t * 0.6;
   }
@@ -174,6 +256,7 @@ export function criarLugares(cena) {
     ilhasDoCeu,
     corrente,
     ipes,
+    atualizarEstado,
     atualizar,
   };
 }

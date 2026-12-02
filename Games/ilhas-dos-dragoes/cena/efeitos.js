@@ -94,6 +94,41 @@ export function criarEfeitos(cena) {
   pontosCrescer.frustumCulled = false;
   cena.add(pontosCrescer);
 
+  // -------- Coluna de luz do alfinete (visível a 1 km) --------
+  const matAlfinete = new THREE.MeshBasicMaterial({
+    color: 0x6ef7ff,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const geoAlfinete = new THREE.CylinderGeometry(1.1, 1.8, 220, 12, 1, true);
+  geoAlfinete.translate(0, 110, 0);
+  const luzAlfinete = new THREE.Mesh(geoAlfinete, matAlfinete);
+  luzAlfinete.visible = false;
+  cena.add(luzAlfinete);
+
+  // -------- Seta/fita guia do Passeio (20 m saindo do dragão, some a < 30 m do alvo) --------
+  const matFita = new THREE.MeshBasicMaterial({
+    color: 0xffe46b,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const geoFita = new THREE.PlaneGeometry(1.1, 20, 1, 10);
+  geoFita.rotateX(-Math.PI / 2);
+  geoFita.translate(0, 0, -10); // pivô na origem, ponta em -Z local (lookAt aponta +Z, ajustado abaixo)
+  const fitaGuia = new THREE.Mesh(geoFita, matFita);
+  fitaGuia.visible = false;
+  cena.add(fitaGuia);
+
+  const vOrigemFita = new THREE.Vector3();
+  const vAlvoFita = new THREE.Vector3();
+
   function atualizar(t, estado, contexto = {}) {
     matBrilhos.uniforms.uTempo.value = t;
 
@@ -114,6 +149,40 @@ export function criarEfeitos(cena) {
     }
     attrPos.needsUpdate = true;
     geoBrilhos.setDrawRange(0, n);
+
+    // Alfinete
+    if (estado.alfinete) {
+      const distCam = Math.hypot(estado.alfinete.x - ref.x, estado.alfinete.z - ref.z);
+      luzAlfinete.visible = distCam <= 1100;
+      luzAlfinete.position.set(estado.alfinete.x, 0, estado.alfinete.z);
+      matAlfinete.opacity = 0.36 + Math.sin(t * 2.5) * 0.12;
+    } else {
+      luzAlfinete.visible = false;
+    }
+
+    // Fita guia (apenas no Passeio quando há alvo a >= 30 m)
+    const guia = contexto.guia;
+    if (estado.nivel === 'passeio' && guia) {
+      const distAlvo = Math.hypot(guia.x - ref.x, guia.z - ref.z);
+      if (distAlvo >= 30) {
+        fitaGuia.visible = true;
+        vOrigemFita.set(ref.x, ref.y + 1.8, ref.z);
+        vAlvoFita.set(guia.x, (guia.y ?? ref.y + 4) + 1.5, guia.z);
+        fitaGuia.position.copy(vOrigemFita);
+        // Alinha o eixo -Z local da fita em direção ao alvo
+        const dx = vAlvoFita.x - vOrigemFita.x;
+        const dy = vAlvoFita.y - vOrigemFita.y;
+        const dz = vAlvoFita.z - vOrigemFita.z;
+        const compHoriz = Math.hypot(dx, dz) || 1;
+        fitaGuia.rotation.set(0, Math.atan2(-dx, -dz), 0);
+        fitaGuia.rotateX(Math.atan2(dy, compHoriz));
+        matFita.opacity = 0.65 + Math.sin(t * 4) * 0.18;
+      } else {
+        fitaGuia.visible = false;
+      }
+    } else {
+      fitaGuia.visible = false;
+    }
   }
 
   function atualizarCrescimento(progresso, pos) {

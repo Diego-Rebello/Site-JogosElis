@@ -12,9 +12,29 @@ import {
   mapaCaderno,
   podeDescobrir,
 } from './caderno.js';
+import {
+  ativarMirante,
+  criarNevoaVazia,
+  deBase64,
+  explorar,
+  paraBase64,
+  podeAtivarMirante,
+  revelarIlha,
+} from './mapa.js';
+import {
+  avancarRelogioDeSol,
+  criarEstadoRelogio,
+  iniciarRelogioDeSol,
+  marcoPorPosicao,
+  pistaAtual,
+  proximaDicaCoruja,
+  textoDaPista,
+  verificarMarcoRelogio,
+} from './pistas.js';
 
 const CAMPO_POUSO = LUGARES.find(l => l.id === 'campo-de-pouso');
 const NINHO_LUGAR = LUGARES.find(l => l.id === 'ninho');
+const MIRANTES = LUGARES.filter(l => l.tipo === 'mirante');
 
 export const PALETA_CORES = Object.freeze([
   0x3fb7b0, 0x2b8fb9, 0x5b6ee1, 0x8e6cf0, 0xd45fd0, 0xff7aa8,
@@ -55,6 +75,7 @@ export function criarEstado({
   const chao = alturaDoTerreno(x, z);
   const dados = DADOS_IDADE[idade] ?? DADOS_IDADE.filhote;
   const yInicial = y ?? (modo === 'chao' ? Math.max(0, chao) : Math.max(0, chao) + 1.2 * dados.escala);
+  const { bits: nevoaInicial } = explorar(criarNevoaVazia(), x, z, yInicial);
   return {
     etapa,
     nivel,
@@ -69,13 +90,20 @@ export function criarEstado({
     estrelas: [],
     caderno: etapa === 'jogando' ? { faisca: { dia: 1, quadrado: quadradoDe(x, z) } } : {},
     descobertas: etapa === 'jogando' ? ['faisca'] : [],
+    mapa: paraBase64(nevoaInicial),
+    mirantes: [],
+    alfinete: null,
     poderes: [...poderes],
     amigos: {},
     relogioFeito: false,
+    estadoRelogio: criarEstadoRelogio(),
+    ultimaDicaCoruja: -1,
+    ultimoDiaAvisoCopia: -10,
     pistaAtual: etapa === 'jogando' ? 'andar' : null,
     pistaTexto: etapa === 'jogando' ? PISTAS_TUTORIAL.andar : '',
     avisoDescoberta: null,
     tempoDeJogo: 0,
+    tempoNoAr: 0,
     progressoTutorial: {
       andou: false,
       decolou: false,
@@ -117,6 +145,10 @@ export function criarEstadoDemo() {
   const z = 175;
   const y = alturaDoTerreno(x, z) + 24;
   const caderno = Object.fromEntries(DEMO_ENTRADAS.map(([id, dia, quadrado]) => [id, { dia, quadrado }]));
+  let bits = criarNevoaVazia();
+  bits = revelarIlha(bits, 'ninho');
+  bits = revelarIlha(bits, 'floresta');
+  bits = revelarIlha(bits, 'lagoa');
   return {
     etapa: 'jogando',
     nivel: 'aventura',
@@ -131,12 +163,18 @@ export function criarEstadoDemo() {
     estrelas: Array.from({ length: 12 }, (_, i) => i),
     caderno,
     descobertas: DEMO_ENTRADAS.map(([id]) => id),
+    mapa: paraBase64(bits),
+    mirantes: ['ninho', 'floresta', 'lagoa'],
+    alfinete: null,
     poderes: ['faro', 'brasa'],
     amigos: {
       folha: { etapa: 'amigo' },
       brasa: { etapa: 'amigo' },
     },
     relogioFeito: true,
+    estadoRelogio: { ...criarEstadoRelogio(), etapa: 'concluido' },
+    ultimaDicaCoruja: -1,
+    ultimoDiaAvisoCopia: -10,
     pistaAtual: 'folha',
     pistaTexto: 'o dragão-folha gosta de sombra fresquinha. Procure entre os cogumelos gigantes, no quadrado C5.',
     avisoDescoberta: {
@@ -146,6 +184,7 @@ export function criarEstadoDemo() {
       figura: 'brilho',
     },
     tempoDeJogo: 5230,
+    tempoNoAr: 120,
     progressoTutorial: {
       andou: true,
       decolou: true,
@@ -250,6 +289,42 @@ export function confirmarNomeECores(estado, { nome, cores } = {}) {
   };
 }
 
+export function conversarComCoruja(estado, { faseAtual = FASE_ATIVA } = {}) {
+  const pid = pistaAtual(estado, faseAtual);
+  const infoPista = textoDaPista(pid, estado, estado.nivel);
+  const dica = proximaDicaCoruja(estado);
+  const proximo = {
+    ...estado,
+    ultimaDicaCoruja: dica.indice,
+    ultimoDiaAvisoCopia: dica.foiAvisoCopia ? (estado.relogio?.dia ?? 1) : (estado.ultimoDiaAvisoCopia ?? -10),
+    progressoTutorial: {
+      ...estado.progressoTutorial,
+      falouCoruja: true,
+    },
+  };
+  const novoPid = pistaAtual(proximo, faseAtual);
+  const novoTextoPista = textoDaPista(novoPid, proximo, proximo.nivel).texto;
+  return {
+    estado: {
+      ...proximo,
+      pistaAtual: novoPid,
+      pistaTexto: novoTextoPista,
+    },
+    fala: `${infoPista.texto} ${dica.texto}`,
+  };
+}
+
+export function iniciarAtividadeRelogio(estado) {
+  const estadoRelogio = iniciarRelogioDeSol(estado.estadoRelogio, estado.relogio?.hora ?? 9);
+  return {
+    estado: {
+      ...estado,
+      estadoRelogio,
+    },
+    fala: estadoRelogio.fala,
+  };
+}
+
 export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -262,11 +337,88 @@ export function passo(estado, entrada, dt, contexto = {}) {
     carregando: false,
   });
 
+  const tutAtual = { ...(estado.progressoTutorial ?? {}) };
+  let tempoNoAr = estado.tempoNoAr ?? 0;
+  if (estadoDoVoo.modo === 'chao' && (entrada.frente || Math.abs(estadoDoVoo.velocidade) > 0.4)) {
+    tutAtual.andou = true;
+  }
+  if (estadoDoVoo.modo === 'voo') {
+    tutAtual.decolou = true;
+    if (entrada.subir || entrada.descer || entrada.esquerda || entrada.direita || entrada.frente) {
+      tempoNoAr += Math.max(0, dt);
+      if (tempoNoAr >= 2) tutAtual.voou = true;
+    }
+  }
+  if (estadoDoVoo.modo === 'chao' && CAMPO_POUSO) {
+    if (Math.hypot(estadoDoVoo.x - CAMPO_POUSO.x, estadoDoVoo.z - CAMPO_POUSO.z) <= 22) {
+      tutAtual.pousouNoCampo = true;
+    }
+  }
+
   let proximo = {
     ...estado,
     posicao: estadoDoVoo,
     tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
+    tempoNoAr,
+    progressoTutorial: tutAtual,
   };
+
+  // Explora a névoa do mapa
+  const bitsAtuais = deBase64(proximo.mapa);
+  const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
+  if (resMapa.mudou) {
+    proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+  }
+
+  // Ativação automática dos mirantes (1.7)
+  for (const m of MIRANTES) {
+    if (!proximo.mirantes?.includes(m.ilha) && podeAtivarMirante(estadoDoVoo, m)) {
+      const resMirante = ativarMirante(proximo, m.ilha);
+      if (resMirante.novo) {
+        proximo = resMirante.estado;
+        eventos.push({
+          tipo: 'mirante',
+          ilha: m.ilha,
+          mirante: m,
+          vistas: resMirante.vistas,
+        });
+      }
+    }
+  }
+
+  // Animação e pouso nos marcos do Relógio de Sol (A6)
+  if (proximo.estadoRelogio?.etapa === 'animando') {
+    const av = avancarRelogioDeSol(proximo.estadoRelogio, dt, proximo.nivel);
+    proximo = {
+      ...proximo,
+      estadoRelogio: av.estadoRelogio,
+      relogio: av.horaJogo !== null ? { ...proximo.relogio, hora: av.horaJogo } : proximo.relogio,
+    };
+    if (av.estadoRelogio.etapa === 'esperando_pouso') {
+      eventos.push({ tipo: 'relogioFala', fala: av.estadoRelogio.fala });
+    }
+  } else if (proximo.estadoRelogio?.etapa === 'esperando_pouso' && estadoDoVoo.modo === 'chao') {
+    const idx = marcoPorPosicao(estadoDoVoo.x, estadoDoVoo.z);
+    if (idx >= 0 && idx !== contexto.ultimoMarcoRelogio) {
+      const resRel = verificarMarcoRelogio(proximo.estadoRelogio, idx, proximo.nivel);
+      proximo = { ...proximo, estadoRelogio: resRel.estadoRelogio };
+      if (resRel.concluir) {
+        proximo = { ...proximo, relogioFeito: true };
+        const quad = quadradoDe(estadoDoVoo.x, estadoDoVoo.z);
+        const dia = proximo.relogio?.dia ?? 1;
+        for (const idDesc of ['relogio-de-sol', 'sol']) {
+          const rDesc = descobrir(proximo, idDesc, { dia, quadrado: quad });
+          if (rDesc.nova) {
+            proximo = rDesc.estado;
+            eventos.push({ tipo: 'descoberta', id: idDesc, entrada: rDesc.entrada });
+          }
+        }
+        eventos.push({ tipo: 'relogioConcluido', fala: resRel.fala, marcoIndex: idx });
+      } else if (resRel.fala) {
+        eventos.push({ tipo: 'relogioErro', fala: resRel.fala, marcoIndex: idx });
+      }
+    }
+  }
 
   // Verifica descobertas do Caderno quando o contexto traz câmera e acumulador de mira
   const mira = contexto.temposMira;
@@ -336,6 +488,17 @@ export function passo(estado, entrada, dt, contexto = {}) {
     };
     eventos.push({ tipo: 'crescer', idade: novaIdade });
   }
+
+  const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);
+  const infoNovaPista = textoDaPista(novaPistaId, proximo, proximo.nivel);
+  if (novaPistaId !== proximo.pistaAtual) {
+    eventos.push({ tipo: 'pista', id: novaPistaId });
+  }
+  proximo = {
+    ...proximo,
+    pistaAtual: novaPistaId,
+    pistaTexto: infoNovaPista.texto,
+  };
 
   return {
     estado: proximo,

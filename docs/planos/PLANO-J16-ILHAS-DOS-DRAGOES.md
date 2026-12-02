@@ -1337,10 +1337,18 @@ Capture também `?em=34,250&hora=12` com o relógio depois da atividade e a linh
 sul (o Diego aprova pela captura).
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
-- [ ] As 2 capturas foram aprovadas pelo Diego.
-- [ ] Nos 3 níveis, a pista do Relógio e a do Mirante do Ninho aparecem como em 1.8 (capturas do
-  HUD na revisão).
+- [x] Testes, typecheck e build passam.
+- [ ] As 2 capturas foram aprovadas pelo Diego (`aguardando ok do Diego`).
+- [x] Nos 3 níveis, a pista do Relógio e a do Mirante do Ninho aparecem como em 1.8 (textos e capturas do HUD na revisão).
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: `mapa.js` (puro: névoa 32×32 bits = 128 bytes, `explorar` raio 90 m e teto 200 m, `paraBase64`/`deBase64`, `revelarIlha` raio × 1,2, `podeAtivarMirante` 10 m do topo / 12 m pousado na base, `ativarMirante` com 3 vistas + rumos, `alternarAlfinete`); `falas.js` completo com o Apêndice A.3; `pistas.js` (puro: `ORDEM_PISTAS`, `rumoEntre`, `pistaAtual`, `textoDaPista` nos 3 níveis, `proximaDicaCoruja` sem repetir, máquina de estados do Relógio de Sol para os 3 níveis); `mapa-tela.js` com `desenharMapa`/`noMapa`, rede­senho só quando a névoa muda, clique para pôr/tirar alfinete e lista ordenada das ilhas; `cena/lugares.js` com os 8 marcos do Relógio de Sol começando cinza e marco N vermelho ao concluir + linha escura da sombra do gnômon + cristal-farol individual por mirante; `cena/camera.js` com panorama de 6 s ao ativar mirante (pulável por qualquer tecla); `cena/efeitos.js` com coluna de luz do alfinete e fita guia de 20 m do Passeio; interação `E` com a Coruja (somente texto, sem voz/🔊 — D14) e Relógio de Sol (anima hora até 12h em 4 s).
+- Testes e medições: `tests/ilhas-dos-dragoes-mapa.test.js` e `tests/ilhas-dos-dragoes-pistas.test.js` passando; `?vista=jogo&parado&estado=demo&qualidade=normal&medir`: `calls: 183` (<= 220), `triangles: 384152` (<= 450 mil), sem erros JS.
+- Pistas verificadas nos 3 níveis (de `(10, 270)`):
+  - `relogio`: Passeio (`guia: true`, `E6`) `"Siga a fita até o Relógio de Sol, ao lado da minha casa."`; Aventura (`guia: false`, `E6`) `"Vá ao Relógio de Sol, no quadrado E6. Fica a nordeste de você."`; Desafio (`guia: false`, `quadrado: null`) `"O Relógio de Sol fica a norte da minha casa."`
+  - `mirante-ninho`: Passeio (`guia: true`, `D6`) `"Siga a fita até o Mirante do Ninho e chegue perto do topo da torre."`; Aventura (`guia: false`, `D6`) `"Suba no Mirante do Ninho, no quadrado D6, a noroeste de você. Lá de cima, o mapa aparece!"`; Desafio (`guia: false`, `quadrado: null`) `"O mirante fica a noroeste do ninho. Lá de cima, o mapa aparece!"`
+- Fora do previsto: em DEV adicionado `?pista=` e ajuste de `dirSol` para `?hora=` numérica (para validar os textos de HUD e a sombra ao sul às 12h antes da Etapa A7); ordenadas as ilhas conhecidas primeiro na lista do mapa como em `capturas/mapa.png`.
+- Falta: aprovação das capturas `/tmp/j16-capturas/etapa-A6-mapa.png` e `/tmp/j16-capturas/etapa-A6-relogio.png` pelo Diego.
 
 > **Prompt:** “Execute a Etapa A6 do plano J16. Leia antes as seções 1.7, 1.8, 1.18 e o Apêndice
 > A.3. Use `desenharMapa` da referência. Mostre os testes, as capturas, os textos das pistas nos 3

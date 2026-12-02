@@ -1,0 +1,376 @@
+// pistas.js — ordem das pistas da Coruja, formatação por nível e Relógio de Sol (PURO).
+
+import {
+  CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe,
+} from './mundo.js';
+import { ENTRADAS } from './dados.js';
+import {
+  FASE_ATIVA, contagens, faseAtiva, mapaCaderno, pontoMaisProximo,
+} from './caderno.js';
+import {
+  DICAS_CORUJA, FALAS_RELOGIO, PISTAS_HISTORIA, PISTAS_TUTORIAL, formatarFala, rumoPorExtenso,
+} from './falas.js';
+
+export const ORDEM_PISTAS = Object.freeze([
+  'andar',
+  'decolar',
+  'voar',
+  'pousar',
+  'coruja',
+  'relogio',
+  'crescer',
+  'mirante-ninho',
+  'folha',
+  'brasa',
+  'agua',
+  'gelo',
+  'cristal',
+  'corrente',
+  'nuvem',
+  'festival',
+  'explorar',
+]);
+
+const POS_MARCOS = Object.freeze(
+  Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return {
+      x: Math.sin(a) * 3.8,
+      z: -Math.cos(a) * 3.8,
+      rumo: ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][i],
+    };
+  }),
+);
+
+/** Calcula o rumo de bússola (`N`, `NE`, ...) de `de` até `para` (0° = norte = −z). */
+export function rumoEntre(de, para) {
+  const dx = para.x - de.x;
+  const dz = para.z - de.z;
+  const ang = (Math.atan2(dx, -dz) * 180) / Math.PI;
+  return rumoDe(ang);
+}
+
+function lugarPorId(id) {
+  return LUGARES.find(l => l.id === id);
+}
+
+function ilhaPorId(id) {
+  return ILHAS.find(i => i.id === id);
+}
+
+/** Decide qual é a pista atual do jogo conforme o progresso e a fase ativa (Apêndice A.3). */
+export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
+  const tut = estado?.progressoTutorial ?? {};
+  const amigos = estado?.amigos ?? {};
+  const hora = estado?.relogio?.hora ?? 9;
+  const ehNoite = hora >= 19 || hora < 5;
+
+  // Lua passa na frente de todas à noite quando o dragão já é jovem e o dragão-lua ainda não é amigo
+  if (
+    faseAtiva('C', faseAtual)
+    && estado?.dragao?.idade !== 'filhote'
+    && ehNoite
+    && amigos.lua?.etapa !== 'amigo'
+  ) {
+    return 'lua';
+  }
+
+  const mirantes = estado?.mirantes ?? [];
+  const cadernoMap = mapaCaderno(estado);
+
+  for (const id of ORDEM_PISTAS) {
+    switch (id) {
+      case 'andar':
+        if (!tut.andou) return id;
+        break;
+      case 'decolar':
+        if (!tut.decolou) return id;
+        break;
+      case 'voar':
+        if (!tut.voou) return id;
+        break;
+      case 'pousar':
+        if (!tut.pousouNoCampo) return id;
+        break;
+      case 'coruja':
+        if (!tut.falouCoruja) return id;
+        break;
+      case 'relogio':
+        if (!estado?.relogioFeito) return id;
+        break;
+      case 'crescer':
+        if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return id;
+        break;
+      case 'mirante-ninho':
+        if (!mirantes.includes('ninho')) return id;
+        break;
+      case 'folha':
+      case 'brasa':
+      case 'agua':
+      case 'gelo':
+      case 'cristal':
+      case 'nuvem':
+        if (faseAtiva('C', faseAtual) && amigos[id]?.etapa !== 'amigo') return id;
+        break;
+      case 'corrente':
+        if (faseAtiva('B', faseAtual) && !cadernoMap['corrente-de-ar']) return id;
+        break;
+      case 'festival': {
+        if (!faseAtiva('D', faseAtual)) break;
+        const todosAmigos = ['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']
+          .every(a => amigos[a]?.etapa === 'amigo');
+        if (todosAmigos && !estado?.festival) return id;
+        break;
+      }
+      case 'explorar':
+        return 'explorar';
+      default:
+        break;
+    }
+  }
+  return 'explorar';
+}
+
+function alvoDaPista(pistaId, estado) {
+  const cadernoMap = mapaCaderno(estado);
+  const mirantes = estado?.mirantes ?? [];
+  switch (pistaId) {
+    case 'pousar':
+      return lugarPorId('campo-de-pouso');
+    case 'coruja':
+      return lugarPorId('casa-da-coruja');
+    case 'relogio':
+      return lugarPorId('relogio-de-sol');
+    case 'mirante-ninho':
+      return lugarPorId('mirante-ninho');
+    case 'folha':
+      return { x: -355, z: 145, nome: 'Círculo de Cogumelos' };
+    case 'brasa':
+      return lugarPorId('braseiros');
+    case 'agua':
+      return { x: 405, z: 255, nome: 'Ilhota da Lagoa' };
+    case 'gelo':
+      return { x: 400, z: -215, nome: 'Lago Congelado' };
+    case 'cristal':
+      return lugarPorId('cristais-cantantes');
+    case 'corrente':
+      return { x: CORRENTE_DE_AR.x, z: CORRENTE_DE_AR.z, nome: 'Corrente de ar' };
+    case 'nuvem':
+      return { x: -95, z: -95, y: 122, nome: 'Ilha do Céu' };
+    case 'lua':
+    case 'festival':
+      return lugarPorId('ninho');
+    case 'explorar': {
+      const proximaIlha = ILHAS.find(i => !mirantes.includes(i.id));
+      if (proximaIlha) return { x: proximaIlha.x, z: proximaIlha.z, nome: proximaIlha.nome };
+      const proxEntrada = ENTRADAS.find(e => !cadernoMap[e.id] && e.onde && e.onde.tipo !== 'ceu');
+      const pt = proxEntrada ? pontoMaisProximo(proxEntrada, estado.posicao) : null;
+      return pt ? { x: pt.x, z: pt.z, nome: proxEntrada.nome } : lugarPorId('ninho');
+    }
+    default:
+      return null;
+  }
+}
+
+function referenciaDesafio(pistaId, estado) {
+  switch (pistaId) {
+    case 'relogio':
+      return lugarPorId('casa-da-coruja');
+    case 'mirante-ninho':
+      return lugarPorId('ninho');
+    case 'gelo':
+      return ilhaPorId('vulcao');
+    case 'cristal':
+      return ilhaPorId('floresta');
+    case 'nuvem':
+      return CORRENTE_DE_AR;
+    case 'explorar':
+      return estado?.posicao ?? lugarPorId('ninho');
+    default:
+      return ilhaPorId('ninho');
+  }
+}
+
+/** Formata a pista para o HUD e marca do mapa segundo o nível (seção 1.8 e Apêndice A.3). */
+export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura') {
+  const nivelValido = ['passeio', 'aventura', 'desafio'].includes(nivel) ? nivel : 'aventura';
+  const pos = estado?.posicao ?? { x: -48, y: 8, z: 238 };
+  const alvo = alvoDaPista(pistaId, estado);
+  const nomeDragao = estado?.dragao?.nome || 'Faísca';
+
+  if (pistaId === 'crescer') {
+    const n = Math.min(8, contagens(estado).total);
+    return {
+      id: pistaId,
+      texto: formatarFala(PISTAS_TUTORIAL.crescer, { nome: nomeDragao, n }),
+      guia: null,
+      quadrado: 'D6',
+      rumo: null,
+      marco: null,
+    };
+  }
+
+  if (PISTAS_TUTORIAL[pistaId]) {
+    const rumo = alvo ? rumoPorExtenso(rumoEntre(pos, alvo)) : 'norte';
+    const texto = formatarFala(PISTAS_TUTORIAL[pistaId], { rumo, nome: nomeDragao });
+    const quadrado = alvo ? quadradoDe(alvo.x, alvo.z) : null;
+    const yAlvo = alvo ? (alvo.y ?? Math.max(0, alturaDoTerreno(alvo.x, alvo.z)) + 4) : null;
+    return {
+      id: pistaId,
+      texto,
+      guia: nivelValido === 'passeio' && alvo ? { x: alvo.x, y: yAlvo, z: alvo.z } : null,
+      quadrado: nivelValido === 'desafio' ? null : quadrado,
+      rumo,
+      marco: nivelValido === 'desafio' || !alvo ? null : { x: alvo.x, z: alvo.z, figura: 'brilho', rotulo: quadrado },
+    };
+  }
+
+  const modelos = PISTAS_HISTORIA[pistaId] ?? PISTAS_HISTORIA.explorar;
+  const origemRumo = nivelValido === 'desafio' ? referenciaDesafio(pistaId, estado) : pos;
+  const rumoCodigo = alvo ? rumoEntre(origemRumo, alvo) : 'N';
+  const rumo = rumoPorExtenso(rumoCodigo);
+  const quadrado = alvo ? quadradoDe(alvo.x, alvo.z) : null;
+  const yAlvo = alvo ? (alvo.y ?? Math.max(0, alturaDoTerreno(alvo.x, alvo.z)) + 4) : null;
+
+  const texto = formatarFala(modelos[nivelValido], {
+    rumo,
+    ilha: alvo?.nome ?? 'o arquipélago',
+    nome: nomeDragao,
+  });
+
+  return {
+    id: pistaId,
+    texto,
+    guia: nivelValido === 'passeio' && alvo ? { x: alvo.x, y: yAlvo, z: alvo.z } : null,
+    quadrado: nivelValido === 'desafio' ? null : quadrado,
+    rumo,
+    marco: nivelValido === 'desafio' || !alvo ? null : {
+      x: alvo.x,
+      z: alvo.z,
+      figura: pistaId === 'mirante-ninho' || pistaId === 'relogio'
+        ? 'bussola'
+        : (['folha', 'brasa', 'agua', 'gelo', 'cristal', 'nuvem', 'lua'].includes(pistaId) ? 'dragao' : 'brilho'),
+      rotulo: quadrado ? `${quadrado} ?` : '?',
+    },
+  };
+}
+
+/** Escolhe uma dica da conversa com a Coruja sem repetir a anterior (A.3). */
+export function proximaDicaCoruja(estado) {
+  const ultimaIdx = estado?.ultimaDicaCoruja ?? -1;
+  const diaAtual = estado?.relogio?.dia ?? 1;
+  const ultimoDiaCopia = estado?.ultimoDiaAvisoCopia ?? -10;
+  const indicesValidos = DICAS_CORUJA
+    .map((_d, i) => i)
+    .filter((i) => {
+      if (i === ultimaIdx) return false;
+      if (i === 5 && diaAtual - ultimoDiaCopia < 5) return false;
+      return true;
+    });
+  const escolhido = indicesValidos[0] ?? 0;
+  return {
+    indice: escolhido,
+    texto: DICAS_CORUJA[escolhido],
+    foiAvisoCopia: escolhido === 5,
+  };
+}
+
+// ---------------- Máquina de estado do Relógio de Sol (A6, EF04CI09/10) ----------------
+
+export function criarEstadoRelogio() {
+  return {
+    etapa: 'inativo', // 'inativo' | 'animando' | 'esperando_pouso' | 'concluido'
+    progressoAnimacao: 0,
+    horaInicial: 9,
+    fala: '',
+  };
+}
+
+export function iniciarRelogioDeSol(relogioAtual, horaJogo = 9) {
+  if (relogioAtual?.etapa === 'concluido') {
+    return relogioAtual;
+  }
+  return {
+    etapa: 'animando',
+    progressoAnimacao: 0,
+    horaInicial: horaJogo,
+    fala: FALAS_RELOGIO.inicio,
+  };
+}
+
+export function avancarRelogioDeSol(estadoRelogio, dt, nivel = 'aventura') {
+  if (!estadoRelogio || estadoRelogio.etapa !== 'animando') {
+    return { estadoRelogio, horaJogo: null };
+  }
+  const prox = Math.min(1, estadoRelogio.progressoAnimacao + Math.max(0, dt) / 4);
+  // Interpola pelo caminho mais curto até 12h
+  let diff = 12 - estadoRelogio.horaInicial;
+  if (diff < 0) diff += 24;
+  const horaJogo = (estadoRelogio.horaInicial + diff * prox) % 24;
+
+  if (prox >= 1) {
+    const pedir = nivel === 'desafio' ? FALAS_RELOGIO.pedirLeste : FALAS_RELOGIO.pedirNorte;
+    return {
+      estadoRelogio: {
+        ...estadoRelogio,
+        etapa: 'esperando_pouso',
+        progressoAnimacao: 1,
+        fala: `${FALAS_RELOGIO.sombra} ${pedir}`,
+      },
+      horaJogo: 12,
+    };
+  }
+  return {
+    estadoRelogio: {
+      ...estadoRelogio,
+      progressoAnimacao: prox,
+    },
+    horaJogo,
+  };
+}
+
+/** Devolve o índice (0..7) do marco onde `(x, z)` está pousado, ou `-1` se fora dos marcos. */
+export function marcoPorPosicao(x, z, raioTolerancia = 1.75) {
+  const base = lugarPorId('relogio-de-sol');
+  if (!base) return -1;
+  for (let i = 0; i < POS_MARCOS.length; i += 1) {
+    const mx = base.x + POS_MARCOS[i].x;
+    const mz = base.z + POS_MARCOS[i].z;
+    if (Math.hypot(x - mx, z - mz) <= raioTolerancia) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+export function verificarMarcoRelogio(estadoRelogio, idxMarco, nivel = 'aventura') {
+  if (!estadoRelogio || estadoRelogio.etapa !== 'esperando_pouso' || idxMarco < 0 || idxMarco > 7) {
+    return { estadoRelogio, acertou: false, concluir: false, fala: '' };
+  }
+  const alvoIdx = nivel === 'desafio' ? 2 : 0;
+  if (idxMarco === alvoIdx) {
+    return {
+      estadoRelogio: {
+        ...estadoRelogio,
+        etapa: 'concluido',
+        fala: FALAS_RELOGIO.acerto,
+      },
+      acertou: true,
+      concluir: true,
+      fala: FALAS_RELOGIO.acerto,
+    };
+  }
+  const rumoMarco = rumoPorExtenso(POS_MARCOS[idxMarco].rumo);
+  const fala = nivel === 'desafio'
+    ? FALAS_RELOGIO.erroLeste
+    : formatarFala(FALAS_RELOGIO.erroNorte, { rumo: rumoMarco });
+  return {
+    estadoRelogio: {
+      ...estadoRelogio,
+      fala,
+    },
+    acertou: false,
+    concluir: false,
+    fala,
+  };
+}

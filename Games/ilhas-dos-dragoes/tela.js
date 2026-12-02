@@ -5,18 +5,26 @@ import {
 import {
   PALETA_CORES,
   confirmarNomeECores,
+  conversarComCoruja,
   criarEstado,
   criarEstadoDemo,
   escolherCores,
   escolherNivel,
+  iniciarAtividadeRelogio,
   irParaNivel,
   irParaOvo,
   passo,
   tocarOvo,
 } from './jogo.js';
-import { FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala } from './falas.js';
+import {
+  FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
+} from './falas.js';
 import { ABAS_CADERNO } from './dados.js';
 import { contagens } from './caderno.js';
+import { alternarAlfinete } from './mapa.js';
+import {
+  marcoPorPosicao, pistaAtual, textoDaPista,
+} from './pistas.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
@@ -33,6 +41,7 @@ import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
 import { criarCadernoTela } from './caderno-tela.js';
+import { criarMapaTela } from './mapa-tela.js';
 import { tocar } from '../../shared/sons.js';
 import { nomeDaCrianca } from '../../shared/progresso.js';
 
@@ -62,6 +71,8 @@ let opcoesDev = {
   nivel: '',
   estadoDemo: false,
   hudForcado: null,
+  relogioNum: null,
+  relogioPronto: false,
 };
 
 if (import.meta.env.DEV) {
@@ -76,9 +87,14 @@ if (import.meta.env.DEV) {
     }
   }
   const hudVal = url.get('hud');
+  const horaStr = url.get('hora');
+  const relogioNum = horaStr !== null && Number.isFinite(Number(horaStr)) ? Number(horaStr) : null;
+  const horaFaixa = relogioNum !== null
+    ? (relogioNum >= 19 || relogioNum < 5 ? 'noite' : (relogioNum >= 16.5 ? 'tarde' : 'dia'))
+    : (horaStr || (vista === 'noite' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')));
   opcoesDev = {
     vista,
-    hora: url.get('hora') || (vista === 'noite' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')),
+    hora: horaFaixa,
     parado: url.has('parado'),
     tempo: Number(url.get('tempo') ?? 0.97),
     qualidade: url.get('qualidade') || 'normal',
@@ -91,6 +107,9 @@ if (import.meta.env.DEV) {
     nivel: url.get('nivel') || '',
     estadoDemo: url.get('estado') === 'demo',
     hudForcado: url.has('hud') ? hudVal !== '0' : null,
+    relogioNum,
+    relogioPronto: url.has('relogio') || (em?.x === 34 && em?.z === 250 && relogioNum === 12),
+    pistaForcada: url.get('pista') || '',
   };
 }
 
@@ -109,6 +128,17 @@ if (!rend) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 4000);
 
   const ceu = criarCeu(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
+  if (import.meta.env.DEV && opcoesDev.relogioNum !== null && opcoesDev.relogioNum >= 6 && opcoesDev.relogioNum <= 18) {
+    const theta = ((opcoesDev.relogioNum - 6) / 12) * Math.PI;
+    const rad62 = (62 * Math.PI) / 180;
+    ceu.dirSol.set(
+      Math.cos(theta),
+      Math.sin(theta) * Math.sin(rad62),
+      -Math.sin(theta) * Math.cos(rad62),
+    ).normalize();
+    ceu.astro.position.copy(ceu.dirSol).multiplyScalar(2300);
+    ceu.astro.lookAt(0, 0, 0);
+  }
   const aoLadoDe = id => noChao(LUGARES.find(l => l.id === id));
   const olhar = (posCam, alvo, fov = 55) => {
     camera.position.set(...posCam);
@@ -144,7 +174,7 @@ if (!rend) {
   } else if (import.meta.env.DEV && opcoesDev.vista === 'nome') {
     estado = irParaOvo(criarEstado());
     estado = { ...estado, etapa: 'nome', toquesOvo: 3, descobertas: ['faisca'] };
-  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length)) {
+  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel)) {
     estado = criarEstado({
       etapa: 'jogando',
       idade: opcoesDev.idade || 'filhote',
@@ -156,6 +186,31 @@ if (!rend) {
       direcao: opcoesDev.direcao ?? 0,
       modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
     });
+    if (opcoesDev.relogioNum !== null) {
+      estado = { ...estado, relogio: { ...estado.relogio, hora: opcoesDev.relogioNum } };
+    }
+    if (opcoesDev.relogioPronto) {
+      estado = { ...estado, relogioFeito: true };
+    }
+    if (opcoesDev.pistaForcada) {
+      estado = {
+        ...estado,
+        progressoTutorial: {
+          andou: true, decolou: true, voou: true, pousouNoCampo: true, falouCoruja: true,
+        },
+        relogioFeito: opcoesDev.pistaForcada === 'mirante-ninho',
+        dragao: {
+          ...estado.dragao,
+          idade: opcoesDev.pistaForcada === 'mirante-ninho' ? 'jovem' : estado.dragao.idade,
+        },
+      };
+    }
+    const pAtual = opcoesDev.pistaForcada || pistaAtual(estado);
+    estado = {
+      ...estado,
+      pistaAtual: pAtual,
+      pistaTexto: textoDaPista(pAtual, estado, estado.nivel).texto,
+    };
   } else {
     estado = criarEstado({
       etapa: 'inicio',
@@ -494,26 +549,87 @@ if (!rend) {
       teclas.clear();
     },
   });
+  const mapaTela = criarMapaTela({
+    aoFechar: () => {
+      teclas.clear();
+    },
+    aoAlternarAlfinete: (ponto) => {
+      estado = alternarAlfinete(estado, ponto);
+      return estado;
+    },
+  });
+
+  let conversaCoruja = '';
+  let tempoConversaCoruja = 0;
+  let ultimoMarcoRelogio = -1;
+
+  function mostrarConversaCoruja(texto, duracao = 9) {
+    conversaCoruja = texto;
+    tempoConversaCoruja = duracao;
+  }
+
+  function calcularAcaoE() {
+    if (estado.etapa !== 'jogando') return null;
+    const p = estado.posicao;
+    const casa = LUGARES.find(l => l.id === 'casa-da-coruja');
+    if (casa && Math.hypot(p.x - casa.x, p.z - casa.z) <= 12) {
+      return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
+    }
+    const rel = LUGARES.find(l => l.id === 'relogio-de-sol');
+    if (rel && !estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && Math.hypot(p.x - rel.x, p.z - rel.z) <= 10) {
+      return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
+    }
+    return null;
+  }
+
+  function acionarE() {
+    const acao = calcularAcaoE();
+    if (!acao) return;
+    tocar('clique');
+    if (acao.tipo === 'coruja') {
+      const res = conversarComCoruja(estado);
+      estado = res.estado;
+      mostrarConversaCoruja(res.fala, 10);
+      return;
+    }
+    if (acao.tipo === 'relogio') {
+      const res = iniciarAtividadeRelogio(estado);
+      estado = res.estado;
+      mostrarConversaCoruja(res.fala, 8);
+    }
+  }
 
   function fecharModais() {
     avisoBreveAberto = false;
     pausado = false;
     cadernoTela.fechar();
+    mapaTela.fechar();
     if (telaEmBreve) telaEmBreve.hidden = true;
     if (telaPausa) telaPausa.hidden = true;
   }
 
   const hud = criarHud({
-    aoAbrirMapa: () => abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!'),
+    aoAbrirMapa: () => {
+      if (cadernoTela.estaAberto()) cadernoTela.fechar();
+      teclas.clear();
+      tocar('clique');
+      mapaTela.abrir(estado);
+    },
     aoAbrirCaderno: () => {
+      if (mapaTela.estaAberto()) mapaTela.fechar();
       teclas.clear();
       tocar('clique');
       cadernoTela.abrir(estado);
     },
     aoAbrirPausa: () => {
-      if (cadernoTela.estaAberto()) return;
+      if (cadernoTela.estaAberto() || mapaTela.estaAberto()) return;
       pausado = !pausado;
       if (telaPausa) telaPausa.hidden = !pausado;
+      tocar('clique');
+    },
+    aoFecharCoruja: () => {
+      conversaCoruja = '';
+      tempoConversaCoruja = 0;
       tocar('clique');
     },
   });
@@ -685,10 +801,17 @@ if (!rend) {
     teclas.add(e.code);
 
     if (e.repeat) return;
+    if (controleCamera?.emPanorama?.()) {
+      controleCamera.pularPanorama();
+    }
     if (cadernoTela.tratarTecla(e)) return;
+    if (mapaTela.tratarTecla(e)) return;
 
     if (e.code === 'Escape') {
-      if (avisoBreveAberto) {
+      if (conversaCoruja) {
+        conversaCoruja = '';
+        tempoConversaCoruja = 0;
+      } else if (avisoBreveAberto) {
         fecharModais();
       } else if (estado.etapa === 'jogando') {
         pausado = !pausado;
@@ -705,11 +828,15 @@ if (!rend) {
         pausado = !pausado;
         if (telaPausa) telaPausa.hidden = !pausado;
       } else if (e.code === 'KeyM') {
-        abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!');
+        teclas.clear();
+        tocar('clique');
+        mapaTela.abrir(estado);
       } else if (e.code === 'KeyC') {
         teclas.clear();
         tocar('clique');
         cadernoTela.abrir(estado);
+      } else if (e.code === 'KeyE') {
+        acionarE();
       }
     }
   });
@@ -757,6 +884,20 @@ if (!rend) {
       aba: 'dragoes',
       id: opcoesDev.estadoDemo ? 'dragao-folha' : 'faisca',
     });
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'mapa') {
+    mapaTela.abrir(estado);
+  }
+
+  function dirSolAtual() {
+    const h = estado?.relogio?.hora;
+    if (!Number.isFinite(h) || h < 6 || h > 18) return ceu.dirSol;
+    const theta = ((h - 6) / 12) * Math.PI;
+    const rad62 = (62 * Math.PI) / 180;
+    return {
+      x: Math.cos(theta),
+      y: Math.sin(theta) * Math.sin(rad62),
+      z: -Math.sin(theta) * Math.cos(rad62),
+    };
   }
 
   let ultimoSomAsa = -1;
@@ -764,6 +905,12 @@ if (!rend) {
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
     if (tempoFeliz > 0) tempoFeliz = Math.max(0, tempoFeliz - dt);
+    if (tempoConversaCoruja > 0) {
+      tempoConversaCoruja = Math.max(0, tempoConversaCoruja - dt);
+      if (tempoConversaCoruja <= 0 && estado.estadoRelogio?.etapa !== 'esperando_pouso') {
+        conversaCoruja = '';
+      }
+    }
 
     // Balanço do ovo e pedaços de casca
     if (objetoOvo && tempoBalancoOvo > 0) {
@@ -806,32 +953,73 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno')) {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'mapa' || opcoesDev.em)) {
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
-        aplicarPose(dragaoJogador, 'voando', t, { inclinacao: -0.12 });
+        aplicarPose(dragaoJogador, estado.posicao.modo === 'chao' ? 'parado' : 'voando', t, { inclinacao: -0.12 });
         controleCamera.posicionarImediato(estado);
         ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
+        lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
-          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.hudForcado !== false,
+          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'mapa' && opcoesDev.hudForcado !== false,
+          acaoE: calcularAcaoE()?.rotulo || '',
+          conversaCoruja,
         });
-      } else if (!pausado && !avisoBreveAberto && !cadernoTela.estaAberto()) {
+      } else if (!pausado && !avisoBreveAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
         const entrada = lerEntrada();
         camera.getWorldDirection(dirCamVec);
+        const dirSol = dirSolAtual();
+        if (estado.posicao.modo !== 'chao' || marcoPorPosicao(estado.posicao.x, estado.posicao.z) < 0) {
+          ultimoMarcoRelogio = -1;
+        }
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
           temposMira,
-          direcoesCeu: { sol: ceu.dirSol },
+          direcoesCeu: { sol: dirSol },
+          ultimoMarcoRelogio,
         });
         estado = res.estado;
         hud.avancarAvisos(dt);
 
         for (const ev of res.eventos) {
           if (ev.tipo === 'respingo') tocar('respingo');
+          if (ev.tipo === 'mirante') {
+            tocar('descoberta');
+            tempoFeliz = 2.0;
+            const vs = ev.vistas ?? [];
+            const txtPan = formatarFala(FALAS_MIRANTE.panorama, {
+              a: vs[0]?.nome || 'o mar',
+              rumoA: vs[0]?.rumo || 'norte',
+              b: vs[1]?.nome || 'o Ninho',
+              rumoB: vs[1]?.rumo || 'sul',
+              c: vs[2]?.nome || 'outras ilhas',
+              rumoC: vs[2]?.rumo || 'leste',
+            });
+            mostrarConversaCoruja(`${txtPan} ${FALAS_MIRANTE.mapa}`, 8);
+            const movRed = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            controleCamera.iniciarPanorama({
+              x: ev.mirante.x,
+              y: Math.max(0, alturaDoTerreno(ev.mirante.x, ev.mirante.z)) + 13,
+              z: ev.mirante.z,
+            }, { duracao: 6, movimentoReduzido: movRed });
+          }
+          if (ev.tipo === 'relogioFala') {
+            mostrarConversaCoruja(ev.fala, 12);
+          }
+          if (ev.tipo === 'relogioErro') {
+            ultimoMarcoRelogio = ev.marcoIndex;
+            mostrarConversaCoruja(ev.fala, 8);
+          }
+          if (ev.tipo === 'relogioConcluido') {
+            ultimoMarcoRelogio = ev.marcoIndex;
+            tocar('acerto');
+            tempoFeliz = 2.5;
+            mostrarConversaCoruja(ev.fala, 8);
+          }
           if (ev.tipo === 'descoberta' && ev.entrada) {
             tocar('descoberta');
             tempoFeliz = 2.0;
@@ -893,19 +1081,27 @@ if (!rend) {
         }
 
         if (!controlesLivres) {
-          controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu });
+          const movRed = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed });
         }
         ceu.focarSombra(p.x, p.y, p.z);
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
+        const infoPista = textoDaPista(estado.pistaAtual ?? pistaAtual(estado), estado, estado.nivel);
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
           poderes: estado.poderes,
           amigos: estado.amigos,
           relogioFeito: Boolean(estado.relogioFeito),
+          guia: infoPista.guia,
         });
-        hud.atualizar(estado, { visivel: opcoesDev.hudForcado !== false });
+        lugares.atualizarEstado(estado, dirSol, t);
+        hud.atualizar(estado, {
+          visivel: opcoesDev.hudForcado !== false,
+          acaoE: calcularAcaoE()?.rotulo || '',
+          conversaCoruja,
+        });
       }
     }
 

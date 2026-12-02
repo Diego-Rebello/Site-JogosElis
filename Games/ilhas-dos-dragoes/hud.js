@@ -35,6 +35,7 @@ export function criarHud({
   aoAbrirMapa,
   aoAbrirCaderno,
   aoAbrirPausa,
+  aoFecharCoruja,
 } = {}) {
   const raiz = document.getElementById('hud');
   const elRetrato = document.getElementById('hud-retrato');
@@ -45,6 +46,7 @@ export function criarHud({
   const elDescobertas = document.getElementById('hud-descobertas');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
+  const elAcaoE = document.getElementById('hud-acao-e');
   const elPistaTexto = document.getElementById('hud-pista-texto');
   const elDescoberta = document.getElementById('hud-descoberta');
   const elDescobertaImg = document.getElementById('hud-descoberta-img');
@@ -53,10 +55,13 @@ export function criarHud({
   const elDescobertaConta = document.getElementById('hud-descoberta-conta');
   const elTeclas = document.getElementById('hud-teclas');
   const elCrescimento = document.getElementById('hud-crescimento');
+  const elCorujaConversa = document.getElementById('hud-coruja-conversa');
+  const elCorujaTexto = document.getElementById('hud-coruja-texto');
 
   document.getElementById('btn-mapa')?.addEventListener('click', () => aoAbrirMapa?.());
   document.getElementById('btn-caderno')?.addEventListener('click', () => aoAbrirCaderno?.());
   document.getElementById('btn-pausa')?.addEventListener('click', () => aoAbrirPausa?.());
+  document.getElementById('btn-fechar-coruja')?.addEventListener('click', () => aoFecharCoruja?.());
 
   const filaAvisos = [];
   let avisoAtual = null;
@@ -147,7 +152,12 @@ export function criarHud({
     elBussola.setAttribute('aria-label', `Bússola: voando para o ${rExt}`);
   }
 
-  function atualizar(estado, { visivel = true, mostrarTeclas = true } = {}) {
+  function atualizar(estado, {
+    visivel = true,
+    mostrarTeclas = true,
+    acaoE = '',
+    conversaCoruja = '',
+  } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
     if (!visivel) return;
@@ -241,6 +251,24 @@ export function criarHud({
         elCrescimento.textContent = crescimentoTexto;
       } else {
         elCrescimento.hidden = true;
+      }
+    }
+
+    if (elAcaoE) {
+      if (acaoE) {
+        elAcaoE.hidden = false;
+        elAcaoE.textContent = acaoE;
+      } else {
+        elAcaoE.hidden = true;
+      }
+    }
+
+    if (elCorujaConversa && elCorujaTexto) {
+      if (conversaCoruja) {
+        elCorujaConversa.hidden = false;
+        elCorujaTexto.textContent = conversaCoruja;
+      } else {
+        elCorujaConversa.hidden = true;
       }
     }
 

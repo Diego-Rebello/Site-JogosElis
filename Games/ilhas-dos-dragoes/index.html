@@ -56,6 +56,8 @@
       </div>
     </div>
 
+    <div id="hud-acao-e" class="hud-acao-e painel" hidden></div>
+
     <div id="hud-pista" class="hud-pista painel">
       <img src="/figuras/dragoes/coruja.svg" alt="">
       <p id="hud-pista-texto"><strong>Pista da Coruja:</strong> Use W, A, S e D (ou as setas) para andar pela grama.</p>
@@ -67,7 +69,42 @@
     </div>
 
     <div id="hud-crescimento" class="hud-crescimento painel" role="status" hidden></div>
+    <div id="hud-coruja-conversa" class="hud-coruja-conversa painel" role="status" aria-live="polite" hidden>
+      <img src="/figuras/dragoes/coruja.svg" alt="">
+      <div class="hud-coruja-conversa__corpo">
+        <p id="hud-coruja-texto"></p>
+        <button id="btn-fechar-coruja" class="aviso-botao" type="button">Entendi!</button>
+      </div>
+    </div>
   </div>
+
+  <!-- ================= MAPA DO ARQUIPÉLAGO ================= -->
+  <section id="tela-mapa" class="tela tela--mapa" role="dialog" aria-modal="true" aria-label="Mapa do arquipélago" hidden>
+    <div class="folha">
+      <button id="btn-fechar-mapa" class="fechar" type="button" aria-label="Fechar o mapa">✕</button>
+      <div class="mapa">
+        <canvas id="mapa-canvas" class="mapa__canvas" width="320" height="320"></canvas>
+        <div class="mapa__grade"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="mapa__letras"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div>
+        <div class="mapa__numeros"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+        <div id="mapa-marcas" class="mapa__marcas"></div>
+        <svg class="mapa__rosa" viewBox="-50 -50 100 100" aria-label="Rosa dos ventos">
+          <circle r="44" fill="#fffaf0" stroke="#8a5a2b" stroke-width="3"/>
+          <polygon points="0,-40 7,-7 40,0 7,7 0,40 -7,7 -40,0 -7,-7" fill="#c9b48c" stroke="#8a5a2b" stroke-width="2"/>
+          <polygon points="0,-40 7,-7 -7,-7" fill="#e8504a"/>
+          <text y="-28" text-anchor="middle" font-family="Fredoka One" font-size="15" fill="#e8504a">N</text>
+          <text y="38" text-anchor="middle" font-family="Fredoka One" font-size="13" fill="#23405a">S</text>
+          <text x="31" y="5" text-anchor="middle" font-family="Fredoka One" font-size="13" fill="#23405a">L</text>
+          <text x="-31" y="5" text-anchor="middle" font-family="Fredoka One" font-size="13" fill="#23405a">O</text>
+        </svg>
+      </div>
+      <div class="mapa__lado">
+        <h2>Mapa do Arquipélago</h2>
+        <p id="mapa-onde" class="mapa__onde"></p>
+        <ul id="mapa-ilhas-lista" class="ilhas-lista"></ul>
+      </div>
+    </div>
+  </section>
 
   <!-- ================= CADERNO DA EXPLORADORA ================= -->
   <section id="tela-caderno" class="tela tela--caderno" role="dialog" aria-modal="true" aria-label="Caderno da Exploradora" hidden>

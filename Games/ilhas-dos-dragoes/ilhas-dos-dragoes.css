@@ -904,3 +904,263 @@ canvas#mundo {
   height: 22px;
   vertical-align: -5px;
 }
+
+/* ================= DICA DO E, CONVERSA DA CORUJA E MAPA ================= */
+.hud-acao-e {
+  position: absolute;
+  left: 16px;
+  bottom: 112px;
+  padding: 6px 16px;
+  font-family: var(--titulo);
+  font-size: 19px;
+  color: #b5651d;
+  background: #fff3c4;
+  border-color: #e0a92a;
+}
+
+.hud-coruja-conversa {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(640px, 90vw);
+  padding: 16px 20px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  box-sizing: border-box;
+  z-index: 26;
+}
+
+.hud-coruja-conversa img {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.hud-coruja-conversa__corpo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+}
+
+.hud-coruja-conversa__corpo p {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+  color: var(--tinta);
+  flex: 1;
+}
+
+.tela--mapa .folha {
+  position: relative;
+  width: min(1180px, 94vw);
+  height: min(700px, 92vh);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  padding: 22px 26px;
+  box-sizing: border-box;
+}
+
+.mapa {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1;
+  cursor: crosshair;
+}
+
+.mapa__canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  border: 3px solid #8a5a2b;
+  image-rendering: auto;
+  display: block;
+}
+
+.mapa__grade {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  pointer-events: none;
+}
+
+.mapa__grade span {
+  border-right: 1px dashed rgba(60, 40, 20, 0.35);
+  border-bottom: 1px dashed rgba(60, 40, 20, 0.35);
+}
+
+.mapa__letras,
+.mapa__numeros {
+  position: absolute;
+  display: flex;
+  font-family: var(--titulo);
+  font-size: 18px;
+  color: #8a5a2b;
+  pointer-events: none;
+}
+
+.mapa__letras {
+  top: -24px;
+  left: 3px;
+  right: 3px;
+}
+
+.mapa__numeros {
+  left: -22px;
+  top: 3px;
+  bottom: 3px;
+  flex-direction: column;
+}
+
+.mapa__letras span,
+.mapa__numeros span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.mapa__marcas {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+}
+
+.mapa__marca {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+}
+
+.mapa__marca img {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 2px 0 white);
+}
+
+.mapa__marca span {
+  font-family: var(--titulo);
+  font-size: 18px;
+  color: var(--tinta);
+  background: rgba(255, 250, 240, 0.9);
+  border-radius: 8px;
+  padding: 0 6px;
+}
+
+.mapa__marca--mirante img {
+  width: 26px;
+  height: 26px;
+}
+
+.mapa__marca--pista img {
+  width: 40px;
+  height: 40px;
+}
+
+.mapa__marca--pista span {
+  background: #fff3c4;
+  color: #b5651d;
+}
+
+.mapa__marca--alfinete img {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 0 6px #6ef7ff) drop-shadow(0 2px 0 white);
+}
+
+.mapa__nome {
+  position: absolute;
+  transform: translate(-50%, 0);
+  font-family: var(--titulo);
+  font-size: 18px;
+  color: #4a3520;
+  text-shadow: 0 0 4px white, 0 0 4px white;
+  white-space: nowrap;
+}
+
+.mapa__voce {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  border-left: 13px solid transparent;
+  border-right: 13px solid transparent;
+  border-bottom: 30px solid #e8504a;
+  filter: drop-shadow(0 0 2px white) drop-shadow(0 0 2px white);
+}
+
+.mapa__rosa {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
+.mapa__lado {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.mapa__onde {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--tinta);
+  margin: 0;
+}
+
+.ilhas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ilhas-lista li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--papel-escuro);
+}
+
+.ilhas-lista img {
+  width: 34px;
+  height: 34px;
+}
+
+.ilhas-lista b {
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 18px;
+  color: var(--tinta);
+}
+
+.ilhas-lista .nevoa {
+  opacity: 0.55;
+}
+
+.barrinha {
+  height: 10px;
+  border-radius: 5px;
+  background: #e0d3b8;
+  overflow: hidden;
+  width: 90px;
+}
+
+.barrinha i {
+  display: block;
+  height: 100%;
+  background: #3fb7b0;
+}

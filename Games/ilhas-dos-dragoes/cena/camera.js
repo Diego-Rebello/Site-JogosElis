@@ -18,6 +18,28 @@ export function criarCamera(camera, canvas) {
   let arrastando = false;
   let ultimoX = 0;
   let olhandoCeu = 0;
+  let panorama = null;
+
+  function iniciarPanorama(centro, { duracao = 6, movimentoReduzido = false } = {}) {
+    if (movimentoReduzido || !centro) {
+      panorama = null;
+      return false;
+    }
+    panorama = {
+      x: centro.x,
+      y: centro.y,
+      z: centro.z,
+      tempo: 0,
+      duracao,
+    };
+    return true;
+  }
+
+  function pularPanorama() {
+    if (!panorama) return false;
+    panorama = null;
+    return true;
+  }
 
   if (canvas) {
     canvas.addEventListener('pointerdown', (e) => {
@@ -97,6 +119,33 @@ export function criarCamera(camera, canvas) {
   }
 
   function atualizar(estado, dt, { olharCeu = false, movimentoReduzido = false } = {}) {
+    if (panorama) {
+      panorama.tempo += Math.max(0, dt);
+      const prog = Math.min(1, panorama.tempo / panorama.duracao);
+      const ang = -Math.PI * 0.5 + prog * Math.PI;
+      const raio = 22;
+      const camX = panorama.x + Math.sin(ang) * raio;
+      const camZ = panorama.z + Math.cos(ang) * raio;
+      const camY = panorama.y + 6;
+      // Câmera gira devagar mostrando o arquipélago ao redor da torre
+      const olharDist = 90;
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(
+        panorama.x - Math.sin(ang) * olharDist,
+        panorama.y - 4,
+        panorama.z - Math.cos(ang) * olharDist,
+      );
+      if (Math.abs(camera.fov - 58) > 0.1) {
+        camera.fov = 58;
+        camera.updateProjectionMatrix();
+      }
+      if (prog >= 1) {
+        panorama = null;
+        posicionarImediato(estado);
+      }
+      return;
+    }
+
     if (!arrastando && Math.abs(anguloOrbita) > 0.001) {
       const retorno = 1 - Math.exp(-(dt / 0.35));
       anguloOrbita *= Math.max(0, 1 - retorno * 0.25);
@@ -127,5 +176,8 @@ export function criarCamera(camera, canvas) {
   return {
     posicionarImediato,
     atualizar,
+    iniciarPanorama,
+    pularPanorama,
+    emPanorama: () => Boolean(panorama),
   };
 }
