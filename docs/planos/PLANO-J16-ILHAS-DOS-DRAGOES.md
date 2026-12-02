@@ -1534,10 +1534,14 @@ Para o Diego confirmar (decisões tomadas na revisão):
 achar estranho volta para o passo 1.
 
 **Aceite:**
-- [ ] Capturas `bichos`, `plantas` e lugares novos aprovadas.
-- [ ] `LUGARES` novos sem nenhum em água funda ou encosta (teste do `mundo` da A1 rodando na
-  referência).
-- [ ] Apêndice C.5 preenchido com posições e px.
+- [ ] Capturas `bichos`, `plantas` e lugares novos aprovadas (`aguardando ok do Diego`; todas capturadas em `docs/planos/j16-dragoes-referencia/capturas/`).
+- [x] `LUGARES` novos sem nenhum em água funda ou encosta (todos os 20 `LUGARES` verificados em terra firme `y > 0`, platôs com variação `0,0000 m` a 3 m do centro, `lago-congelado` no quadrado `G3` e `gruta-fria` na encosta sul `z = -175 > -255`).
+- [x] Apêndice C.5 preenchido com posições e px (todos os 18 bichos entre `67 px` e `121 px` a 10 m).
+
+**Revisão (2026-12-02, Antigravity):**
+- Feito: `docs/planos/j16-dragoes-referencia/mundo.js` atualizado com os 8 novos lugares (`circulo-de-cogumelos`, `arvore-oca`, `cratera`, `geleira`, `lago-congelado`, `gruta-fria`, `recife`, `ilhota`) e renomeação de `braseiros` para `Círculo dos Braseiros`; `docs/planos/j16-dragoes-referencia/pecas-bichos.js` criado com os 18 bichos, as 12 plantas novas e os 7 lugares novos no estilo low-poly/flatShading; `docs/planos/j16-dragoes-referencia/cena.js` atualizado com os 8 braseiros a 10 m do centro (1 por rumo) e as novas vistas; capturas `bichos.png`, `plantas.png`, `vulcao.png`, `circulo-de-cogumelos.png`, `arvore-oca.png`, `geleira.png`, `lago-congelado.png`, `gruta-fria.png`, `recife.png` e `ilhota.png` geradas em `1366×768` sem erros no console; Apêndice C.5 preenchido com todas as coordenadas e alturas em px a 10 m.
+- Fora do previsto: `cratera` foi adicionada sem `plano` para preservar a tigela natural do vulcão e a altura da lava; `recife` foi colocado no anel de terra do atol `(345, 290)` voltado para os corais para manter a invariante `y > 0` em todos os `LUGARES`.
+- Falta: aprovação visual das capturas da B1 pelo Diego.
 
 > **Prompt (para o Claude):** “Execute a Etapa B1 do plano J16: a referência dos bichos, das
 > plantas e dos lugares novos, no estilo das peças de `pecas.js`. Nada realista; olhos grandes.
@@ -2274,11 +2278,11 @@ Para todas as idades:
 
 | O quê | Posição | Altura do bicho a 10 m (px) |
 |---|---|---|
-| Círculo de Cogumelos, Árvore Oca, Cratera, Geleira, Lago Congelado (G3), gruta fria (zona de sombra), Recife, Ilhota | | — |
-| Casa de cada um dos 18 bichos | | |
-| Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | | — |
-| 6 esconderijos do dragão-folha (C1) | | — |
-| 5 pérolas (C4) | | — |
+| Círculo de Cogumelos, Árvore Oca, Cratera, Geleira, Lago Congelado (G3), gruta fria (zona de sombra), Recife, Ilhota | Círculo de Cogumelos (−355, 145) · Árvore Oca (−435, 45) · Cratera (25, −335) · Geleira (465, −300) · Lago Congelado (420, −220, G3) · Gruta Fria (425, −175, encosta sul) · Recife (345, 290) · Ilhota (405, 255) | — |
+| Casa de cada um dos 18 bichos | **Ninho:** beija-flor (8, 245), joaninha (−25, 295), maria-farinha (90, 345) · **Floresta:** bicho-pau (−375, 110), vaga-lume (−410, 120), tucano (−340, 75, y=18) · **Monte Brasa:** salamandra (95, −230), gavião (25, −275, y=82), besouro-bombardeiro (−65, −315) · **Picos:** pinguim (565, −245), raposa-do-ártico (495, −315), foca (575, −225) · **Lagoa:** tartaruga-marinha (465, 235, y=0), peixe-palhaço (375, 225, y=−3), coral (475, 275, y=−1,6) · **Cânion:** morcego (−395, −325, y=26), tatu-bola (−510, −330), calango (−510, −300) | beija-flor 101 · joaninha 87 · maria-farinha 82 · bicho-pau 92 · vaga-lume 71 · tucano 111 · salamandra 88 · gavião 103 · besouro-bombardeiro 91 · pinguim 121 · raposa-do-ártico 110 · foca 101 · tartaruga-marinha 67 · peixe-palhaço 84 · coral 92 · morcego 87 · tatu-bola 107 · calango 95 |
+| Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | **Únicas:** jequitibá (−395, 45), barriguda (−495, −285), orquídea (−92, −88, y=125,5 na `ceu-1`), bromélia (−12, −45, y=144,2 na `ceu-2`) · **Espalhadas:** dente-de-leão (Ninho), samambaia (Floresta), líquen e musgo (Monte Brasa), araucária (Picos base, y≤45) e edelvais (Picos alto, y 35–95), alga (Lagoa fundo −6,5 a −1,5), mandacaru (Cânion) | — |
+| 6 esconderijos do dragão-folha (C1) | Floresta: (−355, 145), (−430, 115), (−445, 55), (−380, 15), (−325, 85), (−410, 160) | — |
+| 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
 | 8 anéis de vento (C6, no passo de referência) | | — |
 | 24 segredos (D1, no passo de referência) | | — |
 

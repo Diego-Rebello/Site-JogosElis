@@ -13,6 +13,7 @@ import {
   ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LUGARES, alturaDoTerreno, corDoChao, criarSorteio, inclinacao, ruido, noChao,
 } from './mundo.js';
 import * as P from './pecas.js';
+import * as PB from './pecas-bichos.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
 const url = new URLSearchParams(location.search);
@@ -279,12 +280,22 @@ const FABRICA_LUGAR = {
   mirante: () => P.mirante(),
   braseiros: () => {
     const g = new THREE.Group();
-    [[-7, -7], [7, -7], [7, 7], [-7, 7]].forEach(([x, z], i) => {
-      const b = P.braseiro(i < 2);
-      if (i < 2) { const luz = new THREE.PointLight(0xff8a2a, 60, 18, 1.6); luz.position.y = 4; b.add(luz); }
-      b.position.set(x, alturaDoTerreno(LUGARES.find(l => l.id === 'braseiros').x + x, LUGARES.find(l => l.id === 'braseiros').z + z) - alturaDoTerreno(LUGARES.find(l => l.id === 'braseiros').x, LUGARES.find(l => l.id === 'braseiros').z), z);
+    const lBr = LUGARES.find(l => l.id === 'braseiros');
+    const yBase = alturaDoTerreno(lBr.x, lBr.z);
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const x = Math.sin(a) * 10;
+      const z = -Math.cos(a) * 10;
+      const aceso = i < 2;
+      const b = P.braseiro(aceso);
+      if (aceso) {
+        const luz = new THREE.PointLight(0xff8a2a, 60, 18, 1.6);
+        luz.position.y = 4;
+        b.add(luz);
+      }
+      b.position.set(x, alturaDoTerreno(lBr.x + x, lBr.z + z) - yBase, z);
       g.add(b);
-    });
+    }
     return g;
   },
   cristais: () => {
@@ -297,6 +308,14 @@ const FABRICA_LUGAR = {
     });
     return g;
   },
+  'circulo-cogumelos': () => PB.circuloDeCogumelos(),
+  'arvore-oca': () => PB.arvoreOca(),
+  cratera: () => new THREE.Group(),
+  geleira: () => PB.geleira(),
+  'lago-congelado': () => PB.lagoCongelado(),
+  'gruta-fria': () => PB.grutaFria(),
+  recife: () => PB.recifeMarco(),
+  ilhota: () => PB.ilhotaFarol(),
 };
 const objetosDosLugares = {};
 for (const lugar of LUGARES) {
@@ -440,6 +459,18 @@ function olhar(posCam, alvo, fov = 55) {
 
 const aoLadoDe = id => noChao(LUGARES.find(l => l.id === id));
 
+const bichosAnimados = [];
+function porBicho(id, x, z, y, giro = 0) {
+  const b = PB.criarBicho(id);
+  if (!b) return null;
+  const y0 = y ?? Math.max(0, alturaDoTerreno(x, z));
+  b.raiz.position.set(x, y0, z);
+  b.raiz.rotation.y = giro;
+  cena.add(b.raiz);
+  bichosAnimados.push({ id, bicho: b });
+  return b;
+}
+
 switch (VISTA) {
   case 'geral': {
     cena.fog.near = 1400; cena.fog.far = 3200;
@@ -498,7 +529,95 @@ switch (VISTA) {
   case 'vulcao': {
     const b = aoLadoDe('braseiros');
     porDragao({ especie: 'brasa', idade: 0.85, x: b.x + 1, z: b.z + 2, giro: 0.45, pose: 'parado' });
-    olhar([b.x + 6, b.y + 5.5, b.z + 15], [b.x, b.y + 2.6, b.z - 1], 50);
+    olhar([b.x + 11, b.y + 8.5, b.z + 21], [b.x, b.y + 2.4, b.z], 52);
+    break;
+  }
+  case 'bichos': {
+    const b = aoLadoDe('campo-de-pouso');
+    const y0 = b.y;
+    const ids = Object.keys(PB.MODELOS_BICHOS);
+    ids.forEach((id, i) => {
+      const col = i % 6;
+      const lin = Math.floor(i / 6);
+      const px = b.x - 9.0 + col * 3.6;
+      const pz = b.z - 5.5 + lin * 5.2;
+      porBicho(id, px, pz, y0, 0.25);
+      const pl = PB.placaNome(PB.MODELOS_BICHOS[id].nome);
+      pl.position.set(px, y0, pz + 1.5);
+      cena.add(pl);
+    });
+    olhar([b.x, y0 + 7.2, b.z + 18.5], [b.x, y0 + 0.8, b.z + 0.2], 46);
+    break;
+  }
+  case 'plantas': {
+    const b = aoLadoDe('campo-de-pouso');
+    const y0 = b.y;
+    const lista = [
+      ['Ipê-amarelo', () => { const m = P.arvoreRedonda(0xf2c12e); m.scale.setScalar(0.48); return m; }],
+      ['Jequitibá', () => { const m = PB.jequitiba(); m.scale.setScalar(0.24); return m; }],
+      ['Barriguda', () => { const m = PB.barriguda(); m.scale.setScalar(0.42); return m; }],
+      ['Cogumelo-gigante', () => P.cogumeloGigante(P.COR.cogumeloChapeu1, 3.2)],
+      ['Araucária', () => { const m = PB.araucaria(); m.scale.setScalar(0.45); return m; }],
+      ['Mandacaru', () => { const m = PB.mandacaru(); m.scale.setScalar(0.65); return m; }],
+      ['Coqueiro', () => { const m = P.palmeira(); m.scale.setScalar(0.55); return m; }],
+      ['Alga', () => { const m = PB.alga(); m.scale.setScalar(1.1); return m; }],
+      ['Hibisco', () => P.arbustoComFlores(P.COR.flor1)],
+      ['Samambaia', () => { const m = PB.samambaia(); m.scale.setScalar(1.2); return m; }],
+      ['Líquen', () => { const m = PB.liquen(); m.scale.setScalar(1.2); return m; }],
+      ['Musgo', () => { const m = PB.musgo(); m.scale.setScalar(1.3); return m; }],
+      ['Dente-de-leão', () => { const m = PB.denteDeLeao(); m.scale.setScalar(1.3); return m; }],
+      ['Edelvais', () => { const m = PB.edelvais(); m.scale.setScalar(1.5); return m; }],
+      ['Orquídea', () => { const m = PB.orquidea(); m.scale.setScalar(1.4); return m; }],
+      ['Bromélia', () => { const m = PB.bromelia(); m.scale.setScalar(1.5); return m; }],
+    ];
+    lista.forEach(([nome, criar], i) => {
+      const col = i % 4;
+      const lin = Math.floor(i / 4);
+      const px = b.x - 9.0 + col * 6.0;
+      const pz = b.z - 9.0 + lin * 6.0;
+      const m = criar();
+      m.position.set(px, y0, pz);
+      cena.add(m);
+      const pl = PB.placaNome(nome);
+      pl.position.set(px, y0, pz + 2.1);
+      cena.add(pl);
+    });
+    olhar([b.x, y0 + 12.2, b.z + 24.5], [b.x, y0 + 1.2, b.z + 0.5], 48);
+    break;
+  }
+  case 'circulo-de-cogumelos': {
+    const l = aoLadoDe('circulo-de-cogumelos');
+    olhar([l.x + 14, l.y + 8.5, l.z + 18], [l.x, l.y + 2.4, l.z], 50);
+    break;
+  }
+  case 'arvore-oca': {
+    const l = aoLadoDe('arvore-oca');
+    olhar([l.x + 4, l.y + 5.5, l.z + 16], [l.x, l.y + 3.8, l.z], 50);
+    break;
+  }
+  case 'geleira': {
+    const l = aoLadoDe('geleira');
+    olhar([l.x + 12, l.y + 7, l.z + 17], [l.x, l.y + 2.5, l.z], 50);
+    break;
+  }
+  case 'lago-congelado': {
+    const l = aoLadoDe('lago-congelado');
+    olhar([l.x + 13, l.y + 9, l.z + 20], [l.x, l.y + 1, l.z], 50);
+    break;
+  }
+  case 'gruta-fria': {
+    const l = aoLadoDe('gruta-fria');
+    olhar([l.x + 3, l.y + 4.5, l.z + 14], [l.x, l.y + 2, l.z], 50);
+    break;
+  }
+  case 'recife': {
+    const l = aoLadoDe('recife');
+    olhar([l.x + 10, l.y + 7, l.z + 14], [l.x + 6, l.y, l.z - 6], 52);
+    break;
+  }
+  case 'ilhota': {
+    const l = aoLadoDe('ilhota');
+    olhar([l.x + 11, l.y + 6.5, l.z + 16], [l.x, l.y + 2.5, l.z], 50);
     break;
   }
   case 'gelo': {
@@ -568,6 +687,7 @@ function quadro() {
   const t = PARADO ? TEMPO_FIXO : relogio.getElapsed();
   tempoAgua.value = t;
   for (const { dragao, pose, opcoes } of animados) aplicarPose(dragao, pose, t, opcoes);
+  for (const { id, bicho } of bichosAnimados) PB.animarBicho(id, bicho, t);
   estrelas.forEach((e, i) => { e.rotation.y = t * 1.6 + i; e.position.y += PARADO ? 0 : Math.sin(t * 2 + i) * 0.01; });
   corrente.rotation.y = t * 0.6;
   renderer.render(cena, camera);
@@ -580,4 +700,34 @@ function quadro() {
 }
 requestAnimationFrame(quadro);
 
-window.__cena = { renderer, cena, camera };
+function medirBichos10m() {
+  const camMed = new THREE.PerspectiveCamera(50, 1366 / 768, 0.5, 4000);
+  camMed.position.set(0, 1.5, 10);
+  camMed.lookAt(0, 0.8, 0);
+  camMed.updateMatrixWorld(true);
+  camMed.updateProjectionMatrix();
+  const res = {};
+  for (const id of Object.keys(PB.MODELOS_BICHOS)) {
+    const b = PB.criarBicho(id);
+    PB.animarBicho(id, b, 0.97);
+    b.raiz.position.set(0, 0, 0);
+    b.raiz.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(b.raiz);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const y of [box.min.y, box.max.y]) {
+        for (const z of [box.min.z, box.max.z]) {
+          const v = new THREE.Vector3(x, y, z).project(camMed);
+          const py = (1 - v.y) * 0.5 * 768;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+    }
+    res[id] = Math.round(maxY - minY);
+  }
+  return res;
+}
+
+window.__cena = { renderer, cena, camera, medirBichos10m };

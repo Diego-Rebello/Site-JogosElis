@@ -304,8 +304,16 @@ export const LUGARES = Object.freeze([
   { id: 'mirante-gelo', tipo: 'mirante', ilha: 'gelo', x: 360, z: -190, plano: 7, nome: 'Mirante dos Picos' },
   { id: 'mirante-lagoa', tipo: 'mirante', ilha: 'lagoa', x: 548, z: 250, plano: 7, minimo: 4, nome: 'Mirante da Lagoa' },
   { id: 'mirante-canion', tipo: 'mirante', ilha: 'canion', x: -330, z: -280, plano: 7, nome: 'Mirante do Cânion' },
-  { id: 'braseiros', tipo: 'braseiros', ilha: 'vulcao', x: -40, z: -280, plano: 13, nome: 'Os Quatro Braseiros' },
+  { id: 'braseiros', tipo: 'braseiros', ilha: 'vulcao', x: -40, z: -280, plano: 13, nome: 'Círculo dos Braseiros' },
   { id: 'cristais-cantantes', tipo: 'cristais', ilha: 'canion', x: -430, z: -300, plano: 12, nome: 'Cristais Cantantes' },
+  { id: 'circulo-de-cogumelos', tipo: 'circulo-cogumelos', ilha: 'floresta', x: -355, z: 145, plano: 11, nome: 'Círculo de Cogumelos' },
+  { id: 'arvore-oca', tipo: 'arvore-oca', ilha: 'floresta', x: -435, z: 45, plano: 9, nome: 'Árvore Oca' },
+  { id: 'cratera', tipo: 'cratera', ilha: 'vulcao', x: 25, z: -335, nome: 'Cratera de Lava' },
+  { id: 'geleira', tipo: 'geleira', ilha: 'gelo', x: 465, z: -300, plano: 11, nome: 'Geleira' },
+  { id: 'lago-congelado', tipo: 'lago-congelado', ilha: 'gelo', x: 420, z: -220, plano: 13, nome: 'Lago Congelado' },
+  { id: 'gruta-fria', tipo: 'gruta-fria', ilha: 'gelo', x: 425, z: -175, plano: 9, nome: 'Gruta Fria' },
+  { id: 'recife', tipo: 'recife', ilha: 'lagoa', x: 345, z: 290, plano: 8, nome: 'Recife de Coral' },
+  { id: 'ilhota', tipo: 'ilhota', ilha: 'lagoa', x: 405, z: 255, plano: 9, nome: 'Ilhota da Lagoa' },
 ]);
 
 /** Posição com y no chão (ou 0 se estiver no mar). */
