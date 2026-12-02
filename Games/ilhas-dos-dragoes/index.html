@@ -19,6 +19,163 @@
 <body>
   <canvas id="mundo"></canvas>
 
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hud" hidden>
+    <section class="hud-dragao painel" aria-label="Seu dragão">
+      <div class="hud-dragao__topo">
+        <div id="hud-retrato" class="hud-dragao__retrato"><img src="/figuras/dragoes/dragao.svg" alt=""></div>
+        <div>
+          <div id="hud-nome" class="hud-dragao__nome">Faísca</div>
+          <div id="hud-fase" class="hud-dragao__fase">Filhote</div>
+        </div>
+      </div>
+      <div id="hud-poderes" class="poderes" aria-label="Poderes: 0 de 7">
+        <span class="poder">?</span><span class="poder">?</span><span class="poder">?</span><span class="poder">?</span><span class="poder">?</span><span class="poder">?</span><span class="poder">?</span>
+      </div>
+      <div class="contadores">
+        <span><img src="/figuras/dragoes/estrela.svg" alt=""><span id="hud-estrelas">0 de 100</span></span>
+        <span><img src="/figuras/dragoes/caderno.svg" alt=""><span id="hud-descobertas">0 de 96</span></span>
+      </div>
+    </section>
+
+    <div id="hud-bussola" class="bussola painel" aria-label="Bússola"><div class="bussola__faixa"></div></div>
+    <div id="hud-onde" class="onde painel">Quadrado <b>D6</b> · Ilha do Ninho</div>
+
+    <div class="hud-botoes">
+      <button id="btn-mapa" class="botao-redondo painel" type="button" aria-label="Mapa"><img src="/figuras/dragoes/mapa.svg" alt=""><kbd>M</kbd></button>
+      <button id="btn-caderno" class="botao-redondo painel" type="button" aria-label="Caderno"><img src="/figuras/dragoes/caderno.svg" alt=""><kbd>C</kbd></button>
+      <button id="btn-pausa" class="botao-redondo painel" type="button" aria-label="Pausa"><img src="/figuras/dragoes/pausa.svg" alt=""><kbd>P</kbd></button>
+    </div>
+
+    <div id="hud-descoberta" class="hud-descoberta painel" role="status" hidden>
+      <img id="hud-descoberta-img" src="/figuras/dragoes/brilho.svg" alt="">
+      <div>
+        <div id="hud-descoberta-titulo" class="hud-descoberta__titulo">Nova descoberta!</div>
+        <div id="hud-descoberta-nome" class="hud-descoberta__nome"></div>
+        <div id="hud-descoberta-conta" class="hud-descoberta__conta"></div>
+      </div>
+    </div>
+
+    <div id="hud-pista" class="hud-pista painel">
+      <img src="/figuras/dragoes/coruja.svg" alt="">
+      <p id="hud-pista-texto"><strong>Pista da Coruja:</strong> Use W, A, S e D (ou as setas) para andar pela grama.</p>
+    </div>
+
+    <div id="hud-teclas" class="hud-teclas painel">
+      <kbd>W</kbd><kbd>S</kbd> frente e freio · <kbd>A</kbd><kbd>D</kbd> virar<br>
+      <kbd>Espaço</kbd> subir · <kbd>Shift</kbd> descer · <kbd>E</kbd> poder
+    </div>
+  </div>
+
+  <!-- ================= TELA INICIAL ================= -->
+  <section id="tela-inicio" class="sobreposicao" aria-labelledby="titulo-jogo" hidden>
+    <div class="cartao-modal cartao-modal--inicio">
+      <img class="cartao-modal__icone" src="/figuras/dragoes/dragao.svg" alt="">
+      <h1 id="titulo-jogo">Ilhas dos Dragões</h1>
+      <p>Choque o seu ovo, escolha as cores do seu dragão e explore um arquipélago cheio de segredos e amigos!</p>
+      <div class="acoes-modal">
+        <button id="btn-novo-jogo" class="botao-primario" type="button">Novo jogo</button>
+        <a href="../../index.html" class="aviso-botao">← Início</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TELA DE NÍVEL ================= -->
+  <section id="tela-nivel" class="sobreposicao" aria-labelledby="titulo-nivel" hidden>
+    <div class="cartao-modal cartao-modal--nivel">
+      <h2 id="titulo-nivel">Escolha o jeito de explorar</h2>
+      <div class="cartoes-nivel" role="radiogroup" aria-label="Nível do jogo">
+        <button type="button" class="cartao-nivel" data-nivel="passeio" aria-checked="false">
+          <img src="/figuras/dragoes/brilho.svg" alt="">
+          <strong>Passeio</strong>
+          <span>Seta guia brilhando no céu e pistas bem fáceis.</span>
+        </button>
+        <button type="button" class="cartao-nivel cartao-nivel--ativo" data-nivel="aventura" aria-checked="true">
+          <img src="/figuras/dragoes/bussola.svg" alt="">
+          <strong>Aventura</strong>
+          <span>Pistas pelo quadrado do mapa e pela bússola (padrão).</span>
+        </button>
+        <button type="button" class="cartao-nivel" data-nivel="desafio" aria-checked="false">
+          <img src="/figuras/dragoes/estrela.svg" alt="">
+          <strong>Desafio</strong>
+          <span>Só os rumos e enigmas para quem adora descobrir sozinha!</span>
+        </button>
+      </div>
+      <div class="acoes-modal">
+        <button id="btn-comecar-nivel" class="botao-primario" type="button">Chocar meu ovo!</button>
+        <button id="btn-voltar-inicio" class="aviso-botao" type="button">Voltar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FALA DO OVO ================= -->
+  <section id="tela-ovo" class="barra-ovo" aria-live="polite" hidden>
+    <div class="hud-pista painel barra-ovo__caixa">
+      <img src="/figuras/dragoes/coruja.svg" alt="">
+      <p id="ovo-fala"></p>
+      <button id="btn-ajudar-ovo" class="botao-primario botao-ovo" type="button">Ajudar (E)</button>
+    </div>
+  </section>
+
+  <!-- ================= PAINEL DE NOME E CORES ================= -->
+  <section id="tela-nome" class="painel-nome-wrap" aria-labelledby="titulo-nome-dragao" hidden>
+    <div class="cartao-modal cartao-modal--nome">
+      <h2 id="titulo-nome-dragao">Como vai se chamar o seu dragão?</h2>
+      <div class="nome-entrada">
+        <input id="campo-nome-dragao" class="campo-nome" type="text" maxlength="12" placeholder="Faísca" aria-label="Nome do dragão">
+        <div class="sugestoes-nome" role="group" aria-label="Sugestões de nome">
+          <button type="button" class="botao-sugestao" data-nome="Faísca">Faísca</button>
+          <button type="button" class="botao-sugestao" data-nome="Coral">Coral</button>
+          <button type="button" class="botao-sugestao" data-nome="Trovão">Trovão</button>
+        </div>
+      </div>
+
+      <p class="subtitulo-cores">Escolha as cores dele: corpo, barriga e asas.</p>
+
+      <div class="grade-cores">
+        <div class="linha-cor" data-parte="corpo">
+          <span class="linha-cor__rotulo">Corpo</span>
+          <div class="swatches" role="group" aria-label="Cores do corpo"></div>
+        </div>
+        <div class="linha-cor" data-parte="barriga">
+          <span class="linha-cor__rotulo">Barriga</span>
+          <div class="swatches" role="group" aria-label="Cores da barriga"></div>
+        </div>
+        <div class="linha-cor" data-parte="asa">
+          <span class="linha-cor__rotulo">Asas</span>
+          <div class="swatches" role="group" aria-label="Cores das asas"></div>
+        </div>
+      </div>
+
+      <div class="acoes-modal">
+        <button id="btn-pronto-nome" class="botao-primario" type="button">Pronto!</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAUSA / AVISO EM BREVE ================= -->
+  <section id="tela-pausa" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-pausa" hidden>
+    <div class="cartao-modal">
+      <h2 id="titulo-pausa">Jogo pausado</h2>
+      <p>Descanse um pouquinho e volte quando quiser voar de novo!</p>
+      <div class="acoes-modal">
+        <button id="btn-continuar-pausa" class="botao-primario" type="button">Continuar</button>
+        <a href="../../index.html" class="aviso-botao">← Início</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-em-breve" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-em-breve" hidden>
+    <div class="cartao-modal">
+      <h2 id="titulo-em-breve">Em breve!</h2>
+      <p id="texto-em-breve">Esta tela chega na próxima etapa.</p>
+      <div class="acoes-modal">
+        <button id="btn-fechar-em-breve" class="botao-primario" type="button">Voltar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= AVISOS DE COMPATIBILIDADE ================= -->
   <div id="aviso-sem-3d" class="aviso-tela" role="alert" hidden>
     <div class="aviso-cartao">
       <p>Este navegador não conseguiu abrir o 3D. Tente no Chrome ou no Safari atualizados.</p>

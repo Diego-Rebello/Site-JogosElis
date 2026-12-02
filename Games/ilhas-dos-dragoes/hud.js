@@ -1,0 +1,208 @@
+import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
+
+const NOMES_IDADE = {
+  filhote: 'Filhote',
+  jovem: 'Dragão jovem',
+  adulto: 'Dragão adulto',
+};
+
+const SLOTS_PODERES = [
+  { id: 'faro', nome: 'Faro (do dragão-folha)', figura: 'pinheiro' },
+  { id: 'brasa', nome: 'Sopro de fogo (do dragão-brasa)', figura: 'fogo' },
+  { id: 'gelo', nome: 'Sopro gelado (do dragão-gelo)', figura: 'floco' },
+  { id: 'mergulho', nome: 'Mergulho (do dragão-d’água)', figura: 'gota' },
+  { id: 'canto', nome: 'Canto (do dragão-cristal)', figura: 'cristal' },
+  { id: 'rajada', nome: 'Rajada (do dragão-nuvem)', figura: 'vento' },
+  { id: 'lua', nome: 'Luz da lua (do dragão-lua)', figura: 'lua' },
+];
+
+const RUMOS_EXTENSO = {
+  N: 'norte',
+  NE: 'nordeste',
+  L: 'leste',
+  SE: 'sudeste',
+  S: 'sul',
+  SO: 'sudoeste',
+  O: 'oeste',
+  NO: 'noroeste',
+};
+
+function corCssHex(num) {
+  return `#${Number(num).toString(16).padStart(6, '0')}`;
+}
+
+export function criarHud({
+  aoAbrirMapa,
+  aoAbrirCaderno,
+  aoAbrirPausa,
+} = {}) {
+  const raiz = document.getElementById('hud');
+  const elRetrato = document.getElementById('hud-retrato');
+  const elNome = document.getElementById('hud-nome');
+  const elFase = document.getElementById('hud-fase');
+  const elPoderes = document.getElementById('hud-poderes');
+  const elEstrelas = document.getElementById('hud-estrelas');
+  const elDescobertas = document.getElementById('hud-descobertas');
+  const elBussola = document.getElementById('hud-bussola');
+  const elOnde = document.getElementById('hud-onde');
+  const elPistaTexto = document.getElementById('hud-pista-texto');
+  const elDescoberta = document.getElementById('hud-descoberta');
+  const elDescobertaImg = document.getElementById('hud-descoberta-img');
+  const elDescobertaTitulo = document.getElementById('hud-descoberta-titulo');
+  const elDescobertaNome = document.getElementById('hud-descoberta-nome');
+  const elDescobertaConta = document.getElementById('hud-descoberta-conta');
+  const elTeclas = document.getElementById('hud-teclas');
+
+  document.getElementById('btn-mapa')?.addEventListener('click', () => aoAbrirMapa?.());
+  document.getElementById('btn-caderno')?.addEventListener('click', () => aoAbrirCaderno?.());
+  document.getElementById('btn-pausa')?.addEventListener('click', () => aoAbrirPausa?.());
+
+  // Bússola: cria os 24 marcadores uma única vez e só reposiciona quando mudar >= 0,5°
+  const faixa = elBussola?.querySelector('.bussola__faixa');
+  const marcadores = [];
+  if (faixa) {
+    faixa.replaceChildren();
+    for (let g = 0; g < 360; g += 15) {
+      const span = document.createElement('span');
+      if (g % 45 === 0) {
+        span.className = `bussola__rumo${g === 0 ? ' bussola__rumo--norte' : ''}${g % 90 ? ' bussola__rumo--meio' : ''}`;
+        span.textContent = rumoDe(g);
+      } else {
+        span.className = 'bussola__tique';
+      }
+      faixa.append(span);
+      marcadores.push({ grau: g, el: span });
+    }
+  }
+
+  let ultimaDirecao = null;
+  let ultimoQuadrado = '';
+  let ultimaIlha = '';
+  let ultimoNome = '';
+  let ultimaIdade = '';
+  let ultimaCor = -1;
+  let ultimosPoderes = '';
+  let ultimasEstrelas = -1;
+  let ultimasDescobertas = -1;
+  let ultimaPista = '';
+
+  function atualizarBussola(direcao, forcar = false) {
+    if (!elBussola) return;
+    if (ultimaDirecao !== null && !forcar) {
+      const dif = Math.abs((((direcao - ultimaDirecao) + 540) % 360) - 180);
+      if (dif < 0.5) return;
+    }
+    ultimaDirecao = direcao;
+
+    const largura = elBussola.clientWidth || 420;
+    const pxPorGrau = largura / 140;
+    for (const { grau, el } of marcadores) {
+      const delta = ((grau - direcao + 540) % 360) - 180;
+      if (Math.abs(delta) > 70) {
+        el.hidden = true;
+      } else {
+        el.hidden = false;
+        el.style.left = `${largura / 2 + delta * pxPorGrau}px`;
+      }
+    }
+    const rExt = RUMOS_EXTENSO[rumoDe(direcao)] ?? 'norte';
+    elBussola.setAttribute('aria-label', `Bússola: voando para o ${rExt}`);
+  }
+
+  function atualizar(estado, { visivel = true, mostrarTeclas = true } = {}) {
+    if (!raiz) return;
+    raiz.hidden = !visivel;
+    if (!visivel) return;
+
+    const { dragao, posicao, estrelas, descobertas, poderes, pistaTexto, avisoDescoberta } = estado;
+
+    if (dragao.nome !== ultimoNome) {
+      ultimoNome = dragao.nome;
+      elNome.textContent = dragao.nome;
+    }
+    if (dragao.idade !== ultimaIdade) {
+      ultimaIdade = dragao.idade;
+      elFase.textContent = NOMES_IDADE[dragao.idade] ?? 'Filhote';
+    }
+    if (dragao.cores.corpo !== ultimaCor && elRetrato) {
+      ultimaCor = dragao.cores.corpo;
+      elRetrato.style.background = corCssHex(dragao.cores.corpo);
+    }
+
+    const chavePoderes = poderes.join(',');
+    if (chavePoderes !== ultimosPoderes && elPoderes) {
+      ultimosPoderes = chavePoderes;
+      const tem = new Set(poderes);
+      elPoderes.setAttribute('aria-label', `Poderes: ${tem.size} de 7`);
+      elPoderes.replaceChildren(
+        ...SLOTS_PODERES.map((slot) => {
+          const span = document.createElement('span');
+          if (tem.has(slot.id)) {
+            span.className = 'poder poder--tem';
+            span.title = slot.nome;
+            const img = document.createElement('img');
+            img.src = `/figuras/dragoes/${slot.figura}.svg`;
+            img.alt = slot.nome;
+            span.append(img);
+          } else {
+            span.className = 'poder';
+            span.textContent = '?';
+          }
+          return span;
+        }),
+      );
+    }
+
+    if (estrelas.length !== ultimasEstrelas) {
+      ultimasEstrelas = estrelas.length;
+      elEstrelas.textContent = `${ultimasEstrelas} de 100`;
+    }
+    if (descobertas.length !== ultimasDescobertas) {
+      ultimasDescobertas = descobertas.length;
+      elDescobertas.textContent = `${ultimasDescobertas} de 96`;
+    }
+
+    atualizarBussola(posicao.direcao);
+
+    const quad = quadradoDe(posicao.x, posicao.z);
+    const prox = ilhaMaisProxima(posicao.x, posicao.z);
+    const localTexto = prox.d <= 1.15 ? prox.ilha.nome : 'Mar aberto';
+    if (quad !== ultimoQuadrado || localTexto !== ultimaIlha) {
+      ultimoQuadrado = quad;
+      ultimaIlha = localTexto;
+      elOnde.replaceChildren(
+        'Quadrado ',
+        Object.assign(document.createElement('b'), { textContent: quad }),
+        ` · ${localTexto}`,
+      );
+    }
+
+    if (pistaTexto !== ultimaPista && elPistaTexto) {
+      ultimaPista = pistaTexto;
+      const strong = document.createElement('strong');
+      strong.textContent = 'Pista da Coruja: ';
+      elPistaTexto.replaceChildren(strong, document.createTextNode(pistaTexto || 'Explore as ilhas!'));
+    }
+
+    if (elDescoberta) {
+      if (avisoDescoberta) {
+        elDescoberta.hidden = false;
+        elDescobertaImg.src = `/figuras/dragoes/${avisoDescoberta.figura || 'brilho'}.svg`;
+        elDescobertaTitulo.textContent = avisoDescoberta.titulo || 'Nova descoberta!';
+        elDescobertaNome.textContent = avisoDescoberta.nome || '';
+        elDescobertaConta.textContent = avisoDescoberta.conta || '';
+      } else {
+        elDescoberta.hidden = true;
+      }
+    }
+
+    if (elTeclas) {
+      elTeclas.hidden = !mostrarTeclas;
+    }
+  }
+
+  return {
+    atualizar,
+    atualizarBussola,
+  };
+}

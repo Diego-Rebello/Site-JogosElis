@@ -2,7 +2,19 @@ import * as THREE from 'three';
 import {
   ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, noChao,
 } from './mundo.js';
-import { criarEstado, passo } from './jogo.js';
+import {
+  PALETA_CORES,
+  confirmarNomeECores,
+  criarEstado,
+  criarEstadoDemo,
+  escolherCores,
+  escolherNivel,
+  irParaNivel,
+  irParaOvo,
+  passo,
+  tocarOvo,
+} from './jogo.js';
+import { FALAS_COMECAR, formatarFala } from './falas.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
@@ -10,10 +22,14 @@ import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
 import { criarLugares } from './cena/lugares.js';
-import { criarDragao, juntarDragao, aplicarPose } from './cena/dragao.js';
+import {
+  aplicarPose, atualizarCoresDragao, criarDragao, juntarDragao,
+} from './cena/dragao.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
+import { criarHud } from './hud.js';
 import { tocar } from '../../shared/sons.js';
+import { nomeDaCrianca } from '../../shared/progresso.js';
 
 const avisoSem3d = document.getElementById('aviso-sem-3d');
 const avisoCelular = document.getElementById('aviso-celular');
@@ -36,9 +52,11 @@ let opcoesDev = {
   livre: false,
   em: null,
   direcao: null,
-  idade: 'filhote',
+  idade: '',
   poderes: [],
-  nivel: 'aventura',
+  nivel: '',
+  estadoDemo: false,
+  hudForcado: null,
 };
 
 if (import.meta.env.DEV) {
@@ -52,6 +70,7 @@ if (import.meta.env.DEV) {
       em = { x: partes[0], z: partes[1], y: partes[2] };
     }
   }
+  const hudVal = url.get('hud');
   opcoesDev = {
     vista,
     hora: url.get('hora') || (vista === 'noite' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')),
@@ -62,9 +81,11 @@ if (import.meta.env.DEV) {
     livre: url.has('livre'),
     em,
     direcao: url.has('direcao') ? Number(url.get('direcao')) : null,
-    idade: url.get('idade') || 'filhote',
+    idade: url.get('idade') || '',
     poderes: url.get('poderes') ? url.get('poderes').split(',').filter(Boolean) : [],
-    nivel: url.get('nivel') || 'aventura',
+    nivel: url.get('nivel') || '',
+    estadoDemo: url.get('estado') === 'demo',
+    hudForcado: url.has('hud') ? hudVal !== '0' : null,
   };
 }
 
@@ -92,34 +113,50 @@ if (!rend) {
     ceu.focarSombra(...alvo);
   };
 
-  const vistaFixa = import.meta.env.DEV && opcoesDev.vista && opcoesDev.vista !== 'jogo';
+  const VISTAS_FIXAS = new Set([
+    'geral', 'dragoes', 'especies', 'ninho', 'chao',
+    'floresta', 'vulcao', 'gelo', 'lagoa', 'canion', 'ceu', 'noite',
+  ]);
+  const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
-  const inicioOpcoes = {
-    idade: opcoesDev.idade,
-    poderes: opcoesDev.poderes,
-    nivel: opcoesDev.nivel,
-  };
-  if (import.meta.env.DEV && opcoesDev.vista === 'jogo') {
-    inicioOpcoes.x = -6;
-    inicioOpcoes.z = 175;
-    inicioOpcoes.y = alturaDoTerreno(-6, 175) + 24;
-    inicioOpcoes.direcao = 0;
-    inicioOpcoes.modo = 'voo';
-    inicioOpcoes.idade = opcoesDev.idade === 'filhote' ? 'jovem' : opcoesDev.idade;
+  let estado;
+  if (import.meta.env.DEV && opcoesDev.estadoDemo) {
+    estado = criarEstadoDemo();
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'jogo') {
+    const x = -6;
+    const z = 175;
+    estado = criarEstado({
+      etapa: 'jogando',
+      idade: opcoesDev.idade || 'jovem',
+      poderes: opcoesDev.poderes,
+      nivel: opcoesDev.nivel || 'aventura',
+      x,
+      z,
+      y: alturaDoTerreno(x, z) + 24,
+      direcao: opcoesDev.direcao ?? 0,
+      modo: 'voo',
+    });
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'nome') {
+    estado = irParaOvo(criarEstado());
+    estado = { ...estado, etapa: 'nome', toquesOvo: 3, descobertas: ['faisca'] };
+  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length)) {
+    estado = criarEstado({
+      etapa: 'jogando',
+      idade: opcoesDev.idade || 'filhote',
+      poderes: opcoesDev.poderes,
+      nivel: opcoesDev.nivel || 'aventura',
+      x: opcoesDev.em?.x,
+      z: opcoesDev.em?.z,
+      y: opcoesDev.em?.y,
+      direcao: opcoesDev.direcao ?? 0,
+      modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
+    });
+  } else {
+    estado = criarEstado({
+      etapa: 'inicio',
+      nivel: opcoesDev.nivel || 'aventura',
+    });
   }
-  if (import.meta.env.DEV && opcoesDev.em) {
-    inicioOpcoes.x = opcoesDev.em.x;
-    inicioOpcoes.z = opcoesDev.em.z;
-    if (opcoesDev.em.y !== undefined) {
-      inicioOpcoes.y = opcoesDev.em.y;
-      inicioOpcoes.modo = 'voo';
-    }
-  }
-  if (import.meta.env.DEV && opcoesDev.direcao !== null && Number.isFinite(opcoesDev.direcao)) {
-    inicioOpcoes.direcao = opcoesDev.direcao;
-  }
-
-  let estado = criarEstado(inicioOpcoes);
 
   let focoInicial = { x: estado.posicao.x, z: estado.posicao.z };
   let detalheFixo = 0;
@@ -136,7 +173,8 @@ if (!rend) {
         focoInicial = { x: b.x, z: b.z };
         break;
       }
-      case 'ninho': {
+      case 'ninho':
+      case 'noite': {
         const n = aoLadoDe('ninho');
         focoInicial = { x: n.x, z: n.z };
         break;
@@ -176,20 +214,66 @@ if (!rend) {
         focoInicial = { x: ic.x, z: ic.z };
         break;
       }
-      case 'noite': {
-        const n = aoLadoDe('ninho');
-        focoInicial = { x: n.x, z: n.z };
-        break;
-      }
       default:
         break;
     }
+  } else if (estado.etapa !== 'jogando') {
+    const n = aoLadoDe('ninho');
+    focoInicial = { x: n.x, z: n.z };
   }
 
   const terreno = criarTerreno(cena, focoInicial, { detalheFixo });
   const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
   const lugares = criarLugares(cena);
+  const objetoNinho = lugares.objetos.ninho;
+  const objetoOvo = objetoNinho?.userData?.ovo ?? null;
+
+  // Rachaduras visuais no ovo (aparecem no 2.º toque)
+  let rachaduraOvo = null;
+  if (objetoOvo) {
+    rachaduraOvo = new THREE.Group();
+    const matRachadura = new THREE.MeshBasicMaterial({ color: 0x5b3a24 });
+    const segs = [
+      [[0.12, 0.72, 0.44], [0.1, 0.16, 0.04], [0.1, 0.2, 0.45]],
+      [[-0.06, 0.68, 0.46], [0.14, 0.16, 0.04], [-0.1, -0.1, -0.5]],
+      [[0.02, 0.56, 0.47], [0.12, 0.14, 0.04], [0, 0.05, 0.35]],
+    ];
+    for (const [pos, esc, rot] of segs) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matRachadura);
+      m.position.set(...pos);
+      m.scale.set(...esc);
+      m.rotation.set(...rot);
+      rachaduraOvo.add(m);
+    }
+    rachaduraOvo.visible = false;
+    objetoOvo.add(rachaduraOvo);
+  }
+
+  // 6 pedaços de casca que voam e somem em 1,5 s ao chocar
+  const pedacosCasca = [];
+  let tempoCasca = -1;
+  let tempoBalancoOvo = 0;
+
+  function soltarCasca() {
+    if (!objetoNinho) return;
+    const matCasca = new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.45, side: THREE.DoubleSide });
+    const geoCasca = new THREE.ConeGeometry(0.28, 0.32, 5);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const m = new THREE.Mesh(geoCasca, matCasca);
+      m.position.set(0, 0.9, 0);
+      m.rotation.set(a, i, a * 0.5);
+      objetoNinho.add(m);
+      pedacosCasca.push({
+        mesh: m,
+        vx: Math.cos(a) * 2.4,
+        vy: 3.0 + (i % 2) * 1.1,
+        vz: Math.sin(a) * 2.4,
+      });
+    }
+    tempoCasca = 0;
+  }
 
   const animados = [];
   function porDragao({ especie = 'elis', idade = 0.5, cores, x, z, y, giro = 0, pose = 'parado', opcoes = {} }) {
@@ -330,7 +414,7 @@ if (!rend) {
     cena.add(dragaoJogador.raiz);
     controleCamera = criarCamera(camera, canvas);
 
-    if (import.meta.env.DEV && opcoesDev.vista === 'jogo') {
+    if (import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.estadoDemo)) {
       const modeloEstrela = P.juntar(P.estrelaDoCeu());
       const porEstrela = (ex, ey, ez) => {
         const e = modeloEstrela.clone();
@@ -346,16 +430,241 @@ if (!rend) {
 
     dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
     dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
-    controleCamera.posicionarImediato(estado);
-    ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+    if (estado.etapa === 'jogando') {
+      controleCamera.posicionarImediato(estado);
+      ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+    }
   }
+
+  // ---------------- Telas de interface (A4) ----------------
+  const telaInicio = document.getElementById('tela-inicio');
+  const telaNivel = document.getElementById('tela-nivel');
+  const telaOvo = document.getElementById('tela-ovo');
+  const elOvoFala = document.getElementById('ovo-fala');
+  const telaNome = document.getElementById('tela-nome');
+  const campoNome = document.getElementById('campo-nome-dragao');
+  const telaPausa = document.getElementById('tela-pausa');
+  const telaEmBreve = document.getElementById('tela-em-breve');
+  const textoEmBreve = document.getElementById('texto-em-breve');
+
+  let pausado = false;
+  let avisoBreveAberto = false;
+  let falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
+
+  function abrirEmBreve(mensagem) {
+    avisoBreveAberto = true;
+    if (textoEmBreve) textoEmBreve.textContent = mensagem;
+    if (telaEmBreve) telaEmBreve.hidden = false;
+    tocar('clique');
+  }
+
+  function fecharModais() {
+    avisoBreveAberto = false;
+    pausado = false;
+    if (telaEmBreve) telaEmBreve.hidden = true;
+    if (telaPausa) telaPausa.hidden = true;
+  }
+
+  const hud = criarHud({
+    aoAbrirMapa: () => abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!'),
+    aoAbrirCaderno: () => abrirEmBreve('O Caderno da Exploradora chega na Etapa A5!'),
+    aoAbrirPausa: () => {
+      pausado = !pausado;
+      if (telaPausa) telaPausa.hidden = !pausado;
+      tocar('clique');
+    },
+  });
+
+  // Montar 3 fileiras de 12 swatches no painel de nome e cores
+  const corCss = num => `#${num.toString(16).padStart(6, '0')}`;
+  function atualizarSwatchesAtivos() {
+    document.querySelectorAll('.linha-cor').forEach((linha) => {
+      const parte = linha.dataset.parte;
+      const atual = estado.dragao.cores[parte];
+      linha.querySelectorAll('.swatch').forEach((btn) => {
+        const ativo = Number(btn.dataset.cor) === atual;
+        btn.classList.toggle('swatch--ativa', ativo);
+        btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      });
+    });
+  }
+
+  document.querySelectorAll('.linha-cor').forEach((linha) => {
+    const parte = linha.dataset.parte;
+    const container = linha.querySelector('.swatches');
+    if (!container) return;
+    PALETA_CORES.forEach((corHex, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch';
+      btn.dataset.cor = String(corHex);
+      btn.style.background = corCss(corHex);
+      btn.setAttribute('aria-label', `${parte} cor ${idx + 1}`);
+      btn.addEventListener('click', () => {
+        estado = escolherCores(estado, { [parte]: corHex });
+        if (dragaoJogador) atualizarCoresDragao(dragaoJogador, estado.dragao.cores);
+        atualizarSwatchesAtivos();
+        tocar('clique');
+      });
+      container.append(btn);
+    });
+  });
+
+  document.querySelectorAll('.botao-sugestao').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (campoNome) campoNome.value = btn.dataset.nome || 'Faísca';
+      tocar('clique');
+    });
+  });
+
+  document.querySelectorAll('.cartao-nivel').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      estado = escolherNivel(estado, btn.dataset.nivel);
+      document.querySelectorAll('.cartao-nivel').forEach((outro) => {
+        const ativo = outro === btn;
+        outro.classList.toggle('cartao-nivel--ativo', ativo);
+        outro.setAttribute('aria-checked', ativo ? 'true' : 'false');
+      });
+      tocar('clique');
+    });
+  });
+
+  function atualizarTelasComeco() {
+    const emJogo = !vistaFixa && estado.etapa === 'jogando';
+    const mostrarHud = vistaFixa
+      ? Boolean(opcoesDev.hudForcado)
+      : (emJogo && opcoesDev.hudForcado !== false);
+
+    if (telaInicio) telaInicio.hidden = vistaFixa || estado.etapa !== 'inicio';
+    if (telaNivel) telaNivel.hidden = vistaFixa || estado.etapa !== 'nivel';
+    if (telaOvo) telaOvo.hidden = vistaFixa || estado.etapa !== 'ovo';
+    if (telaNome) telaNome.hidden = vistaFixa || estado.etapa !== 'nome';
+
+    if (elOvoFala && estado.etapa === 'ovo') {
+      const strong = document.createElement('strong');
+      strong.textContent = 'Coruja: ';
+      elOvoFala.replaceChildren(strong, document.createTextNode(falaOvoAtual));
+    }
+
+    if (dragaoJogador && !vistaFixa) {
+      dragaoJogador.raiz.visible = estado.etapa === 'nome' || estado.etapa === 'jogando';
+    }
+    if (objetoOvo && !vistaFixa) {
+      objetoOvo.visible = estado.etapa === 'inicio' || estado.etapa === 'nivel' || estado.etapa === 'ovo';
+    }
+    if (rachaduraOvo) {
+      rachaduraOvo.visible = estado.toquesOvo >= 2;
+    }
+
+    hud.atualizar(estado, { visivel: mostrarHud });
+  }
+
+  function posicionarCameraNinho() {
+    const n = aoLadoDe('ninho');
+    if (estado.etapa === 'nome') {
+      // Coloca o filhote visível no lado direito da tela, bem livre do painel
+      olhar([n.x + 1.2, n.y + 3.4, n.z + 11.2], [n.x + 0.6, n.y + 1.2, n.z + 2.5], 44);
+    } else {
+      olhar([n.x + 6, n.y + 5, n.z + 15], [n.x + 2, n.y + 1.5, n.z + 1], 45);
+    }
+  }
+
+  function acionarOvo() {
+    if (estado.etapa !== 'ovo') return;
+    const res = tocarOvo(estado);
+    estado = res.estado;
+    falaOvoAtual = res.fala || falaOvoAtual;
+    tempoBalancoOvo = 0.65;
+    tocar(res.chocou ? 'acerto' : 'clique');
+    if (res.chocou) {
+      soltarCasca();
+      if (dragaoJogador) {
+        dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+        dragaoJogador.raiz.rotation.y = -0.6;
+      }
+      atualizarSwatchesAtivos();
+      posicionarCameraNinho();
+    }
+    atualizarTelasComeco();
+  }
+
+  document.getElementById('btn-novo-jogo')?.addEventListener('click', () => {
+    estado = irParaNivel(estado);
+    tocar('clique');
+    atualizarTelasComeco();
+  });
+
+  document.getElementById('btn-voltar-inicio')?.addEventListener('click', () => {
+    estado = { ...estado, etapa: 'inicio' };
+    tocar('clique');
+    atualizarTelasComeco();
+  });
+
+  document.getElementById('btn-comecar-nivel')?.addEventListener('click', () => {
+    estado = irParaOvo(estado);
+    falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
+    tocar('clique');
+    posicionarCameraNinho();
+    atualizarTelasComeco();
+  });
+
+  document.getElementById('btn-ajudar-ovo')?.addEventListener('click', acionarOvo);
+
+  document.getElementById('btn-pronto-nome')?.addEventListener('click', () => {
+    const res = confirmarNomeECores(estado, { nome: campoNome?.value });
+    estado = res.estado;
+    tocar('vitoria');
+    if (controleCamera) controleCamera.posicionarImediato(estado);
+    atualizarTelasComeco();
+  });
+
+  document.getElementById('btn-continuar-pausa')?.addEventListener('click', fecharModais);
+  document.getElementById('btn-fechar-em-breve')?.addEventListener('click', fecharModais);
+
+  // Estado inicial de câmera e UI
+  if (!vistaFixa && estado.etapa !== 'jogando') {
+    if (dragaoJogador) {
+      const n = aoLadoDe('ninho');
+      dragaoJogador.raiz.position.set(n.x + 4.2, n.y, n.z + 2.5);
+      dragaoJogador.raiz.rotation.y = -0.6;
+    }
+    posicionarCameraNinho();
+    atualizarSwatchesAtivos();
+  }
+  atualizarTelasComeco();
 
   // Teclado (seção 1.3)
   const teclas = new Set();
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
-    if (TECLAS_BLOQUEADAS.has(e.code)) e.preventDefault();
+    const emCampoTexto = document.activeElement === campoNome;
+    if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code)) e.preventDefault();
     teclas.add(e.code);
+
+    if (e.repeat) return;
+    if (e.code === 'Escape') {
+      if (avisoBreveAberto) {
+        fecharModais();
+      } else if (estado.etapa === 'jogando') {
+        pausado = !pausado;
+        if (telaPausa) telaPausa.hidden = !pausado;
+      }
+      return;
+    }
+    if (emCampoTexto) return;
+
+    if (e.code === 'KeyE' && estado.etapa === 'ovo') {
+      acionarOvo();
+    } else if (estado.etapa === 'jogando') {
+      if (e.code === 'KeyP') {
+        pausado = !pausado;
+        if (telaPausa) telaPausa.hidden = !pausado;
+      } else if (e.code === 'KeyM') {
+        abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!');
+      } else if (e.code === 'KeyC') {
+        abrirEmBreve('O Caderno da Exploradora chega na Etapa A5!');
+      }
+    }
   });
   window.addEventListener('keyup', (e) => {
     teclas.delete(e.code);
@@ -400,6 +709,32 @@ if (!rend) {
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
 
+    // Balanço do ovo e pedaços de casca
+    if (objetoOvo && tempoBalancoOvo > 0) {
+      tempoBalancoOvo = Math.max(0, tempoBalancoOvo - dt);
+      objetoOvo.rotation.z = 0.12 + Math.sin(tempoBalancoOvo * 28) * 0.24 * (tempoBalancoOvo / 0.65);
+    } else if (objetoOvo) {
+      objetoOvo.rotation.z = 0.12;
+    }
+    if (tempoCasca >= 0) {
+      tempoCasca += dt;
+      for (const ped of pedacosCasca) {
+        ped.mesh.position.x += ped.vx * dt;
+        ped.mesh.position.y += ped.vy * dt;
+        ped.mesh.position.z += ped.vz * dt;
+        ped.vy -= 9.8 * dt;
+        ped.mesh.rotation.x += 5 * dt;
+        ped.mesh.rotation.z += 4 * dt;
+      }
+      if (tempoCasca >= 1.5) {
+        for (const ped of pedacosCasca) {
+          ped.mesh.parent?.remove(ped.mesh);
+        }
+        pedacosCasca.length = 0;
+        tempoCasca = -1;
+      }
+    }
+
     if (vistaFixa) {
       for (const { dragao, pose, opcoes } of animados) {
         aplicarPose(dragao, pose, t, opcoes);
@@ -408,7 +743,14 @@ if (!rend) {
       espalhar.atualizar(camera.position, { mostrarTudo });
       agua.atualizar(t, focoAgua.x, focoAgua.z);
     } else if (dragaoJogador) {
-      if (opcoesDev.parado && import.meta.env.DEV && opcoesDev.vista === 'jogo') {
+      if (estado.etapa !== 'jogando') {
+        if (estado.etapa === 'nome') {
+          aplicarPose(dragaoJogador, 'feliz', t);
+        }
+        terreno.atualizar(camera.position);
+        espalhar.atualizar(camera.position);
+        agua.atualizar(t, camera.position.x, camera.position.z);
+      } else if (opcoesDev.parado && import.meta.env.DEV && opcoesDev.vista === 'jogo') {
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
         aplicarPose(dragaoJogador, 'voando', t, { inclinacao: -0.12 });
@@ -417,7 +759,8 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
-      } else {
+        hud.atualizar(estado, { visivel: opcoesDev.hudForcado !== false });
+      } else if (!pausado && !avisoBreveAberto) {
         const entrada = lerEntrada();
         const res = passo(estado, entrada, dt);
         estado = res.estado;
@@ -444,6 +787,7 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
+        hud.atualizar(estado, { visivel: opcoesDev.hudForcado !== false });
       }
     }
 

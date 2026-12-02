@@ -16,6 +16,7 @@ const ARQUIVOS_PUROS = [
   'Games/ilhas-dos-dragoes/espalhamento.js',
   'Games/ilhas-dos-dragoes/voo.js',
   'Games/ilhas-dos-dragoes/jogo.js',
+  'Games/ilhas-dos-dragoes/falas.js',
 ];
 
 describe('Ilhas dos Dragões — terreno-dados.js e módulos puros (Etapa A1, seções 2.1 e 2.4)', () => {

@@ -1189,11 +1189,15 @@ envergadura, altura e centro do dragão e horizonte.
 aprova pela captura).
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
-- [ ] As 4 capturas foram aprovadas pelo Diego.
-- [ ] Nenhum texto abaixo de 18 px (conferido no DevTools, Computed); todos os botões com 44 px
-  ou mais.
-- [ ] Os créditos do OpenMoji estão no `LICENCA.txt`.
+- [x] Testes, typecheck e build passam (`npm test`: 70 arquivos, 847 testes passando, incluindo `ilhas-dos-dragoes-inicio.test.js` e `figuras.test.js`; `npm run typecheck` sem erros; `npm run build`: 252 módulos, `ilhas-dos-dragoes` 78,12 kB / 29,21 kB gzip, 405 endereços no precache).
+- [ ] As 4 capturas foram aprovadas pelo Diego (capturadas em `/tmp/j16-capturas/etapa-A4-{jogo-1366,jogo-1920,jogo-tablet,nome-cores}.png` e conferidas visualmente com `jogo-{1366,1920,tablet}.png`; **aguardando ok do Diego**).
+- [x] Nenhum texto abaixo de 18 px (conferido no Chrome headless via `getComputedStyle`: `textosMenores: []`); todos os botões com 44 px ou mais (`botoesMenores: []`, swatches de 48×48 px) e caixas do HUD dentro de ±4 px da tabela 0.4.
+- [x] Os créditos do OpenMoji estão no `LICENCA.txt` (`public/figuras/LICENCA.txt`, seção `Subpasta dragoes/ (Ilhas dos Dragões)`).
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: 27 SVGs OpenMoji copiados para `public/figuras/dragoes/` com atribuição em `public/figuras/LICENCA.txt`; `falas.js` (puro, Apêndice A.1–A.2); máquina de estados inicial (`inicio → nivel → ovo → nome → jogando`) e `criarEstadoDemo()` em `jogo.js`; HUD completo copiado da referência em `index.html`, `ilhas-dos-dragoes.css` e `hud.js` (bússola sem recriar DOM por frame, só atualizando quando a direção muda ≥ 0,5°); telas HTML de início, nível, ovo (balanço, rachadura e 6 pedaços de casca em 1,5 s) e nome/cores (12 swatches de 48 px em fileira única, troca ao vivo via `atualizarCoresDragao`); `tests/ilhas-dos-dragoes-inicio.test.js` passando.
+- Fora do previsto: adicionada opção DEV `?vista=nome` em `tela.js` para permitir a captura automatizada do painel de nome e cores pelo `capturar.mjs`.
+- Falta: aprovação das 4 capturas da A4 pelo Diego.
 
 > **Prompt:** “Execute a Etapa A4 do plano J16. Leia antes as seções 0.4, 1.15, o Apêndice A.1–A.2
 > e o `<style>` da referência. Copie o HTML e o CSS do HUD; não redesenhe. Mostre as capturas lado

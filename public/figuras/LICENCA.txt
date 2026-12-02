@@ -40,3 +40,41 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
 entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.
+
+Subpasta dragoes/ (Ilhas dos Dragões)
+--------------------------------------
+
+Também do OpenMoji, mesma licença (CC BY-SA 4.0), versão colorida (color/svg)
+do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
+(https://github.com/hfg-gmuend/openmoji), apenas renomeado:
+
+  1F432.svg  →  dragoes/dragao.svg
+  1F409.svg  →  dragoes/dragao-inteiro.svg
+  1F525.svg  →  dragoes/fogo.svg
+  1F4A7.svg  →  dragoes/gota.svg
+  1F32C.svg  →  dragoes/vento.svg
+  2744.svg   →  dragoes/floco.svg
+  1F48E.svg  →  dragoes/cristal.svg
+  1F319.svg  →  dragoes/lua.svg
+  1F5FA.svg  →  dragoes/mapa.svg
+  1F4D6.svg  →  dragoes/caderno.svg
+  1F9ED.svg  →  dragoes/bussola.svg
+  1F989.svg  →  dragoes/coruja.svg
+  2B50.svg   →  dragoes/estrela.svg
+  2728.svg   →  dragoes/brilho.svg
+  1F344.svg  →  dragoes/cogumelo.svg
+  1F30B.svg  →  dragoes/vulcao.svg
+  1F3D4.svg  →  dragoes/montanha-neve.svg
+  1F3DD.svg  →  dragoes/ilha.svg
+  1F3DC.svg  →  dragoes/deserto.svg
+  2601.svg   →  dragoes/nuvem.svg
+  1F95A.svg  →  dragoes/ovo.svg
+  1F98B.svg  →  dragoes/borboleta.svg
+  1F41F.svg  →  dragoes/peixe.svg
+  1F338.svg  →  dragoes/flor.svg
+  1F332.svg  →  dragoes/pinheiro.svg
+  23F8.svg   →  dragoes/pausa.svg
+  1F50A.svg  →  dragoes/som.svg
+
+Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js. Nenhum
+desenho foi alterado.
