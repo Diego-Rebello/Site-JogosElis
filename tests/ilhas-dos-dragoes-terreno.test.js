@@ -14,6 +14,7 @@ const ARQUIVOS_PUROS = [
   'Games/ilhas-dos-dragoes/mundo.js',
   'Games/ilhas-dos-dragoes/cena/terreno-dados.js',
   'Games/ilhas-dos-dragoes/espalhamento.js',
+  'Games/ilhas-dos-dragoes/obstaculos.js',
   'Games/ilhas-dos-dragoes/voo.js',
   'Games/ilhas-dos-dragoes/jogo.js',
   'Games/ilhas-dos-dragoes/falas.js',

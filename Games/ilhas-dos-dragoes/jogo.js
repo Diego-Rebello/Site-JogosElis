@@ -2,6 +2,7 @@
 
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import { DADOS_IDADE, criarEstadoDoVoo, passoDoVoo } from './voo.js';
+import { obstaculosPerto } from './obstaculos.js';
 import {
   FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
@@ -419,6 +420,10 @@ export function dormirNoNinho(estado) {
   };
 }
 
+const arvoresNormal = (x, z) => obstaculosPerto(x, z);
+const arvoresLeve = (x, z) => obstaculosPerto(x, z, { leve: true });
+
+/** `contexto.leve`: o modo Leve desenha só metade das árvores, e só essas seguram o dragão. */
 export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -429,6 +434,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
     carregando: false,
+    obstaculos: contexto.leve ? arvoresLeve : arvoresNormal,
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };

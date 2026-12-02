@@ -2,6 +2,7 @@
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
 import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
+import { circuloNaAltura } from './obstaculos.js';
 
 const NINHO_ILHA = ILHAS.find(i => i.id === 'ninho');
 const VULCAO_ILHA = ILHAS.find(i => i.id === 'vulcao');
@@ -124,6 +125,105 @@ export function alturaDoSuporte(alturaDoChao, x, z, yAtual) {
 }
 
 /**
+ * O corpo visto de cima, do quadril à cabeça: `[à frente do meio, raio]` em metros, com o raio
+ * mudando aos poucos de um ponto ao outro. Asas e cauda ficam de fora para ele caber entre as
+ * árvores da floresta.
+ */
+export const CORPO_DO_DRAGAO = Object.freeze({
+  filhote: Object.freeze([[-0.5, 0.4], [0, 0.55], [0.6, 0.5]]),
+  jovem: Object.freeze([[-0.8, 0.6], [0, 0.75], [1.3, 0.6]]),
+  adulto: Object.freeze([[-1.2, 0.8], [0, 0.95], [1.9, 0.7]]),
+});
+const VOLTAS_DO_EMPURRAO = 8;
+
+function raioDoCorpo(corpo, frente) {
+  const i = frente <= corpo[1][0] ? 1 : 2;
+  const [f0, r0] = corpo[i - 1];
+  const [f1, r1] = corpo[i];
+  return r0 + ((r1 - r0) * (frente - f0)) / (f1 - f0);
+}
+
+/**
+ * Quanto o círculo `c` entra no corpo do dragão (≤ 0: não encosta) e para que lado sair.
+ * `(fx, fz)` é para onde ele olha.
+ */
+export function contatoComCirculo(s, corpo, fx, fz, c) {
+  const frente = limitar((c.x - s.x) * fx + (c.z - s.z) * fz, corpo[0][0], corpo[2][0]);
+  const dx = s.x + fx * frente - c.x;
+  const dz = s.z + fz * frente - c.z;
+  const dist = Math.hypot(dx, dz);
+  const dentro = c.raio + raioDoCorpo(corpo, frente) - dist;
+  // bem no meio do corpo não há lado certo: sai para a direita
+  return dist > 1e-3
+    ? { dentro, nx: dx / dist, nz: dz / dist }
+    : { dentro, nx: -fz, nz: fx };
+}
+
+/** Enfiado mais que isto depois de todos os empurrões, ele está entalado entre duas árvores. */
+const ENTALO = 0.2;
+const VELOCIDADE_DO_ENTALO = 5;
+
+/** Entre duas árvores coladas os empurrões se anulam: anda até o lugar livre mais perto. */
+function sairDoEntalo(s, corpo, fx, fz, circulos, h) {
+  const enfiado = p => circulos.reduce((m, c) => Math.max(m, contatoComCirculo(p, corpo, fx, fz, c).dentro), 0);
+  if (enfiado(s) <= ENTALO) return;
+  for (let r = 0.5; r <= 6; r += 0.5) {
+    for (let k = 0; k < 16; k += 1) {
+      const a = (k / 16) * Math.PI * 2;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      if (enfiado({ x: s.x + dx * r, z: s.z + dz * r }) > 0) continue;
+      const anda = Math.min(r, VELOCIDADE_DO_ENTALO * h);
+      s.x += dx * anda;
+      s.z += dz * anda;
+      return;
+    }
+  }
+}
+
+/**
+ * Tira o dragão de dentro das árvores, só para o lado. Quem vem de frente escorrega em volta do
+ * tronco em vez de ficar parado nele. Muda `s.x` e `s.z`.
+ */
+function contornarArvores(s, idade, escala, obstaculos, h) {
+  const perto = obstaculos(s.x, s.z);
+  if (!perto.length) return;
+  const corpo = CORPO_DO_DRAGAO[idade] ?? CORPO_DO_DRAGAO.filhote;
+  const rad = s.direcao * GRAUS_PARA_RAD;
+  const fx = Math.sin(rad);
+  const fz = -Math.cos(rad);
+  // No ar também vale a altura em que o corpo fica depois do pouso (1,2 × escala mais baixo): sem
+  // isso, ele descia por cima de uma árvore baixa e caía dentro do tronco.
+  const yMeio = s.y + 0.9 * escala;
+  const yPouso = s.modo === 'voo' ? yMeio - 1.2 * escala : yMeio;
+  const circulos = [];
+  for (const o of perto) {
+    const c = circuloNaAltura(o, yMeio);
+    const b = yPouso < yMeio ? circuloNaAltura(o, yPouso) : null;
+    const maior = b && (!c || b.raio > c.raio) ? b : c;
+    if (maior && maior.raio > 0) circulos.push(maior);
+  }
+  for (let volta = 0; volta < VOLTAS_DO_EMPURRAO; volta += 1) {
+    let encostou = false;
+    for (const c of circulos) {
+      const { dentro, nx, nz } = contatoComCirculo(s, corpo, fx, fz, c);
+      if (dentro <= 1e-4) continue;
+      encostou = true;
+      s.x += nx * dentro;
+      s.z += nz * dentro;
+      if (volta === 0 && Math.abs(s.velocidade) > 0.5) {
+        const lado = nx * -fz + nz * fx >= 0 ? 1 : -1;
+        const desliza = Math.min(dentro, 0.2) * 0.35 * lado;
+        s.x += -fz * desliza;
+        s.z += fx * desliza;
+      }
+    }
+    if (!encostou) return;
+  }
+  sairDoEntalo(s, corpo, fx, fz, circulos, h);
+}
+
+/**
  * Avança um passo determinístico do voo/chão/nado.
  * `dt` maior que 0,05 s é dividido em subpassos de no máximo 0,05 s.
  */
@@ -134,6 +234,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     poderes = [],
     zonaDoCeu = false,
     carregando = false,
+    obstaculos = null,
   } = contexto;
 
   const dados = DADOS_IDADE[idade] ?? DADOS_IDADE.filhote;
@@ -184,6 +285,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       const rad = s.direcao * GRAUS_PARA_RAD;
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
+      if (obstaculos) contornarArvores(s, idade, dados.escala, obstaculos, h);
       const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
       if (s.y > 5 && chao < s.y - 4) {
         s.modo = 'voo';
@@ -339,6 +441,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
       s.y += s.vy * h;
+      if (obstaculos) contornarArvores(s, idade, dados.escala, obstaculos, h);
 
       const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
 

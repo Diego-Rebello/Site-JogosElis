@@ -9,6 +9,7 @@ import { criarGeleira, criarRiacho } from './rios.js';
 import { ENTRADA_POR_ID } from '../dados.js';
 import { BAU_ARMARIO } from '../jogo.js';
 import { marcoQuePisca } from '../pistas.js';
+import { IPES } from '../obstaculos.js';
 
 function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
@@ -253,7 +254,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
 
   // Os 3 ipês-amarelos da Ilha do Ninho (A5), juntados em uma malha por material
   const grupoIpes = new THREE.Group();
-  for (const [ix, iz] of [[12, 306], [58, 284], [50, 268]]) {
+  for (const [ix, iz] of IPES) {
     const ipe = P.arvoreRedonda(0xf2c12e);
     ipe.position.set(ix, Math.max(0, alturaDoTerreno(ix, iz)) - 0.15, iz);
     ipe.rotation.y = (ix + iz) * 0.1;

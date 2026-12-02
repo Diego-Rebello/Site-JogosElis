@@ -1648,6 +1648,7 @@ if (!rend) {
             posChuva: ultimoClimaCena.posChuva,
           },
           ultimoMarcoRelogio,
+          leve: rend.qualidade === 'leve',
         });
         estado = res.estado;
         sincronizarAmbienteDoTempo(t);
