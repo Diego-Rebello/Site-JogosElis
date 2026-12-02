@@ -487,6 +487,31 @@ export function criarEfeitos(cena) {
     }
   }
 
+  // -------- Onda musical do Canto (C5) --------
+  const ondaCanto = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1.45, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xff8fd0,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  ondaCanto.rotation.x = -Math.PI / 2;
+  ondaCanto.visible = false;
+  cena.add(ondaCanto);
+  let tempoOndaCanto = 0;
+
+  function dispararOndaCanto(pos) {
+    if (!pos) return;
+    ondaCanto.position.set(pos.x, (pos.y ?? 0) + 1.4, pos.z);
+    ondaCanto.scale.setScalar(1);
+    ondaCanto.visible = true;
+    tempoOndaCanto = 0.65;
+  }
+
   function atualizarRastro(t, estado, dragao) {
     const usa = estado.dragao?.enfeiteUsado === 'rastro-asas' && Boolean(dragao);
     pontosRastro.visible = usa;
@@ -531,6 +556,13 @@ export function criarEfeitos(cena) {
     atualizarPegadasFaro(t, estado, contexto);
     atualizarSopro(t, estado, contexto);
     atualizarAguaEfeitos(t, estado);
+    if (tempoOndaCanto > 0) {
+      tempoOndaCanto = Math.max(0, tempoOndaCanto - 0.016);
+      const pOnda = 1 - tempoOndaCanto / 0.65;
+      ondaCanto.scale.setScalar(1 + pOnda * 6.5);
+      ondaCanto.material.opacity = (1 - pOnda) * 0.85;
+      if (tempoOndaCanto <= 0) ondaCanto.visible = false;
+    }
 
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);
@@ -614,5 +646,6 @@ export function criarEfeitos(cena) {
     atualizar,
     atualizarCrescimento,
     dispararSopro,
+    dispararOndaCanto,
   };
 }

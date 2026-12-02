@@ -974,10 +974,18 @@ if (!rend) {
       if (ev.tipo === 'poder' || ev.tipo === 'salvar') {
         salvarPorEvento = true;
       }
+      if (ev.tipo === 'cantoNota') {
+        tocar('canto', { nota: ev.nota ?? 0 });
+        efeitos.dispararOndaCanto(ev.pos ?? estado.posicao);
+      }
       if (ev.tipo === 'sopro') {
         tempoSoprando = 0.65;
         if (ev.poder === 'brasa') tocar('soproFogo');
         if (ev.poder === 'gelo') tocar('soproGelo');
+        if (ev.poder === 'canto') {
+          tocar('cantoLivre');
+          efeitos.dispararOndaCanto(estado.posicao);
+        }
         const rad = (estado.posicao.direcao * Math.PI) / 180;
         const dirSopro = { x: Math.sin(rad), y: -0.08, z: -Math.cos(rad) };
         const posBoca = new THREE.Vector3(
@@ -988,7 +996,9 @@ if (!rend) {
         if (dragaoJogador?.partes?.boca) {
           dragaoJogador.partes.boca.getWorldPosition(posBoca);
         }
-        efeitos.dispararSopro(ev.poder, posBoca, dirSopro);
+        if (ev.poder === 'brasa' || ev.poder === 'gelo') {
+          efeitos.dispararSopro(ev.poder, posBoca, dirSopro);
+        }
       }
       if (ev.tipo === 'descoberta' && ev.entrada) {
         salvarPorEvento = true;

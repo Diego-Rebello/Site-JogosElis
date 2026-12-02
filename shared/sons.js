@@ -430,6 +430,23 @@ const RECEITAS = {
     nota(ctx, { frequencia: 1318.51, duracao: 0.22, tipo: 'sine', volume: 0.08, inicio: 0.04 });
     nota(ctx, { frequencia: 1760.0, duracao: 0.26, tipo: 'sine', volume: 0.07, inicio: 0.12 });
   },
+
+  // Nota de cristal / Canto (J16, Etapa C5, usa FREQUENCIAS_NOTAS).
+  canto: (ctx, opcoes = {}) => {
+    const idx = Math.max(0, Math.min(FREQUENCIAS_NOTAS.length - 1, opcoes.nota ?? 0));
+    const freq = FREQUENCIAS_NOTAS[idx];
+    nota(ctx, { frequencia: freq, duracao: 0.36, tipo: 'sine', volume: 0.14, inicio: 0 });
+    nota(ctx, { frequencia: freq * 2, duracao: 0.22, tipo: 'triangle', volume: 0.05, inicio: 0.01 });
+  },
+
+  // Canto livre do dragão-cristal (3 notas alegres).
+  cantoLivre: ctx => {
+    [0, 2, 4].forEach((n, i) => {
+      const freq = FREQUENCIAS_NOTAS[n];
+      nota(ctx, { frequencia: freq, duracao: 0.26, tipo: 'sine', volume: 0.13, inicio: i * 0.09 });
+      nota(ctx, { frequencia: freq * 2, duracao: 0.16, tipo: 'triangle', volume: 0.04, inicio: i * 0.09 + 0.01 });
+    });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

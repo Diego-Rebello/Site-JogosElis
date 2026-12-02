@@ -9,7 +9,7 @@ import { criarGeleira, criarRiacho } from './rios.js';
 import { ENTRADA_POR_ID } from '../dados.js';
 import { marcoQuePisca } from '../pistas.js';
 import {
-  BLOCOS_GELEIRA, CACHOEIRA_PICOS, ZONA_SOMBRA_GRUTA,
+  BLOCOS_GELEIRA, CACHOEIRA_PICOS, ZONA_SOMBRA_GRUTA, cristalNaDirecao,
 } from '../amigos.js';
 import {
   BAU_ARMARIO, CRISTAIS_CANTANTES, GIRO_DO_BAU, IPES, PEDRAS_DA_FOCA,
@@ -81,14 +81,22 @@ function criarCristaisCantantes() {
   const g = new THREE.Group();
   const { cristalRosa, cristalAzul, cristalLilas } = P.COR;
   const cores = [cristalRosa, cristalAzul, cristalLilas, cristalAzul, cristalRosa];
+  const cristais = [];
   for (const [i, [x, z, e]] of CRISTAIS_CANTANTES.entries()) {
     const cor = cores[i];
-    const c = P.cristais(cor);
+    const c = P.juntar(P.cristais(cor));
+    c.traverse((m) => {
+      if (m.isMesh && m.material) {
+        m.material = m.material.clone();
+      }
+    });
     c.position.set(x, 0, z);
     c.scale.setScalar(e);
     g.add(c);
+    cristais.push(c);
   }
-  return P.juntar(g);
+  g.userData.cristais = cristais;
+  return g;
 }
 
 function criarRelogioDinamico() {
@@ -530,6 +538,24 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
     escadaCachoeira.visible = fatorCongelamento > 0.05;
     escadaCachoeira.scale.y = Math.max(0.05, fatorCongelamento);
     aguaCachoeira.visible = fatorCongelamento < 0.95;
+
+    // Cristais cantantes do Cânion (C5): brilho quando toca ou está na mira
+    const cristaisObj = objetos['cristais-cantantes'];
+    const cristais = cristaisObj?.userData?.cristais;
+    if (cristais) {
+      const infoCristal = estado?.amigos?.cristal;
+      const aceso = infoCristal?.etapa === 'atividade' ? (infoCristal.dados?.cristalAceso ?? -1) : -1;
+      const naMira = infoCristal?.etapa === 'atividade' && infoCristal.dados?.fase === 'aguardando' && estado?.posicao
+        ? cristalNaDirecao(estado.posicao, estado.posicao.direcao)
+        : -1;
+      for (let i = 0; i < cristais.length; i += 1) {
+        const c = cristais[i];
+        const eBrilho = aceso === i ? 2.1 : (naMira === i ? 1.25 + Math.sin(t * 6) * 0.25 : 0.45);
+        c.traverse((m) => {
+          if (m.isMesh && m.material) m.material.emissiveIntensity = eBrilho;
+        });
+      }
+    }
   }
 
   function atualizar(t, posCam = null, { mostrarTudo = false } = {}) {

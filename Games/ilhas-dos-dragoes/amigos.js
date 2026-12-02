@@ -4,6 +4,7 @@
 import {
   LUGARES, RUMOS, alturaDoTerreno, criarSorteio, quadradoDe, rumoDe,
 } from './mundo.js';
+import { CRISTAIS_CANTANTES } from './obstaculos.js';
 import { FALAS_AMIGOS, formatarFala, rumoPorExtenso } from './falas.js';
 import { FASE_ATIVA, descobrir, faseAtiva } from './caderno.js';
 
@@ -81,6 +82,48 @@ export const PEROLAS_LAGOA = Object.freeze([
   Object.freeze({ rumo: 'O', x: 365, z: 245 }),
   Object.freeze({ rumo: 'N', x: 395, z: 195 }),
 ]);
+
+/** Os 5 Cristais Cantantes no Cânion (1.10.5 / C5) e tamanhos das sequências (C.4). */
+const CENTRO_CRISTAIS = LUGARES.find(l => l.id === 'cristais-cantantes');
+export const CRISTAIS_MUNDO = Object.freeze(
+  CRISTAIS_CANTANTES.map(([dx, dz, escala], indice) => {
+    const x = CENTRO_CRISTAIS.x + dx;
+    const z = CENTRO_CRISTAIS.z + dz;
+    return Object.freeze({
+      indice,
+      x,
+      y: Math.max(0, alturaDoTerreno(x, z)),
+      z,
+      escala,
+    });
+  }),
+);
+export const SEQUENCIAS_CRISTAL = Object.freeze({
+  passeio: Object.freeze([2, 3, 3]),
+  aventura: Object.freeze([3, 4, 5]),
+  desafio: Object.freeze([4, 5, 6, 7]),
+});
+
+/** Retorna o índice (0..4) do cristal mais alinhado com a direção atual do dragão dentro da roda (<= 18 m). */
+export function cristalNaDirecao(pos, direcao = 0) {
+  if (!pos || Math.hypot(pos.x - CENTRO_CRISTAIS.x, pos.z - CENTRO_CRISTAIS.z) > 18) return -1;
+  const rad = (direcao * Math.PI) / 180;
+  const fx = Math.sin(rad);
+  const fz = -Math.cos(rad);
+  let melhor = 0;
+  let melhorDot = -Infinity;
+  for (const c of CRISTAIS_MUNDO) {
+    const dx = c.x - pos.x;
+    const dz = c.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    const dot = dist <= 0.2 ? 0.82 : ((dx / dist) * fx + (dz / dist) * fz);
+    if (dot > melhorDot) {
+      melhorDot = dot;
+      melhor = c.indice;
+    }
+  }
+  return melhor;
+}
 
 /** Índice do rumo oposto na rosa de 8 rumos (C2). */
 export function rumoOposto(indice) {
@@ -323,7 +366,27 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
       return { tipo: 'amigo', amigo: 'agua', rotulo: 'E: conversar com o dragão-d’água' };
     }
   }
+
+  const cristal = obterEstadoAmigo(estado, 'cristal');
+  if (cristal.etapa === 'escondido' || (cristal.etapa === 'atividade' && cristal.dados?.fase !== 'aguardando')) {
+    const posC = posicaoDoAmigo(estado, 'cristal');
+    if (Math.hypot(p.x - posC.x, p.z - posC.z) <= 8 && Math.abs(p.y - posC.y) <= 7) {
+      return { tipo: 'amigo', amigo: 'cristal', rotulo: 'E: conversar com o dragão-cristal' };
+    }
+  }
   return null;
+}
+
+function gerarSequenciasCristal(estado, nivel) {
+  const tamanhos = SEQUENCIAS_CRISTAL[nivel] ?? SEQUENCIAS_CRISTAL.aventura;
+  return tamanhos.map((tam, r) => {
+    const sorteio = criarSorteio(sementeDoEstado(estado, 5301 + r * 43));
+    const seq = [];
+    for (let i = 0; i < tam; i += 1) {
+      seq.push(Math.floor(sorteio() * CRISTAIS_MUNDO.length));
+    }
+    return seq;
+  });
 }
 
 function pedidoAguaTexto(dados, passo, nivel) {
@@ -413,6 +476,19 @@ export function acaoAtividadePerto(estado, contexto = {}) {
         amigo: 'agua',
         perolaIdx,
         rotulo: 'E: pegar a pérola',
+      };
+    }
+  }
+
+  const cristal = obterEstadoAmigo(estado, 'cristal');
+  if (cristal.etapa === 'atividade' && cristal.dados?.fase === 'aguardando') {
+    const cristalIdx = cristalNaDirecao(p, p.direcao);
+    if (cristalIdx >= 0 && Math.abs(p.y - CRISTAIS_MUNDO[0].y) <= 10) {
+      return {
+        tipo: 'atividade',
+        amigo: 'cristal',
+        cristalIdx,
+        rotulo: 'E: cantar para este cristal',
       };
     }
   }
@@ -730,6 +806,122 @@ export function acaoAmigo(estado, contexto = {}) {
     }
   }
 
+  if (acao.amigo === 'cristal') {
+    const cristal = obterEstadoAmigo(estado, 'cristal');
+    const nivel = estado.nivel ?? 'aventura';
+    if (acao.tipo === 'amigo' && cristal.etapa === 'escondido') {
+      const sequencias = gerarSequenciasCristal(estado, nivel);
+      const primeira = sequencias[0]?.[0] ?? 0;
+      const proximo = atualizarRegistroAmigo(estado, 'cristal', {
+        etapa: 'atividade',
+        passo: 0,
+        dados: {
+          sequencias,
+          fase: 'tocando',
+          indiceTocando: 1,
+          tempoNota: 0,
+          intervaloNota: 0.72,
+          entrada: [],
+          cristalAceso: primeira,
+          tempoBrilho: 0.45,
+        },
+      });
+      return {
+        estado: proximo,
+        eventos: [
+          { tipo: 'amigoPasso', amigo: 'cristal', passo: 0 },
+          { tipo: 'amigoFala', amigo: 'cristal', texto: FALAS_AMIGOS.cristal.encontro },
+          { tipo: 'cantoNota', nota: primeira, cristal: primeira, pos: CRISTAIS_MUNDO[primeira] },
+          { tipo: 'salvar' },
+        ],
+      };
+    }
+
+    if (acao.tipo === 'atividade' && cristal.etapa === 'atividade' && cristal.dados?.fase === 'aguardando') {
+      const dados = { ...(cristal.dados ?? {}) };
+      const sequencias = dados.sequencias ?? gerarSequenciasCristal(estado, nivel);
+      const passo = cristal.passo ?? 0;
+      const seq = sequencias[passo] ?? [0, 1];
+      const escolhido = acao.cristalIdx;
+      const eventos = [{ tipo: 'cantoNota', nota: escolhido, cristal: escolhido, pos: CRISTAIS_MUNDO[escolhido] }];
+      const entrada = dados.entrada ?? [];
+      const esperado = seq[entrada.length];
+
+      if (escolhido === esperado) {
+        const novaEntrada = [...entrada, escolhido];
+        if (novaEntrada.length >= seq.length) {
+          const novoPasso = passo + 1;
+          if (novoPasso >= sequencias.length) {
+            let proximo = atualizarRegistroAmigo(estado, 'cristal', {
+              etapa: 'amigo',
+              passo: sequencias.length,
+              dados: { ...dados, entrada: [], fase: 'fim', cristalAceso: -1, tempoBrilho: 0 },
+            });
+            proximo = concederAmizade(proximo, 'cristal', eventos);
+            eventos.push({ tipo: 'amigoFala', amigo: 'cristal', texto: FALAS_AMIGOS.cristal.fim });
+            return { estado: proximo, eventos };
+          }
+          const proxNota = sequencias[novoPasso][0] ?? 0;
+          const proximo = atualizarRegistroAmigo(estado, 'cristal', {
+            etapa: 'atividade',
+            passo: novoPasso,
+            dados: {
+              ...dados,
+              fase: 'tocando',
+              indiceTocando: 1,
+              tempoNota: 0,
+              intervaloNota: 0.72,
+              entrada: [],
+              cristalAceso: proxNota,
+              tempoBrilho: 0.45,
+            },
+          });
+          eventos.push(
+            { tipo: 'amigoPasso', amigo: 'cristal', passo: novoPasso },
+            { tipo: 'amigoFala', amigo: 'cristal', texto: FALAS_AMIGOS.cristal.rodada },
+            { tipo: 'cantoNota', nota: proxNota, cristal: proxNota, pos: CRISTAIS_MUNDO[proxNota] },
+            { tipo: 'salvar' },
+          );
+          return { estado: proximo, eventos };
+        }
+        const proximo = atualizarRegistroAmigo(estado, 'cristal', {
+          etapa: 'atividade',
+          passo,
+          dados: {
+            ...dados,
+            entrada: novaEntrada,
+            cristalAceso: escolhido,
+            tempoBrilho: 0.35,
+          },
+        });
+        return { estado: proximo, eventos };
+      }
+
+      // Nota errada: repete a sequência mais devagar, sem perder passo
+      const intervaloMaisLento = Math.min(1.4, (dados.intervaloNota ?? 0.72) + 0.25);
+      const primeiraNota = seq[0] ?? 0;
+      const proximo = atualizarRegistroAmigo(estado, 'cristal', {
+        etapa: 'atividade',
+        passo,
+        dados: {
+          ...dados,
+          fase: 'tocando',
+          indiceTocando: 1,
+          tempoNota: 0,
+          intervaloNota: intervaloMaisLento,
+          entrada: [],
+          cristalAceso: primeiraNota,
+          tempoBrilho: 0.5,
+        },
+      });
+      eventos.push(
+        { tipo: 'amigoFala', amigo: 'cristal', texto: FALAS_AMIGOS.cristal.erro },
+        { tipo: 'cantoNota', nota: primeiraNota, cristal: primeiraNota, pos: CRISTAIS_MUNDO[primeiraNota] },
+      );
+      return { estado: proximo, eventos };
+    }
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -891,6 +1083,49 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
     }
   }
 
+  // ---------------- Dragão-cristal: toca notas e controla o brilho ativo ----------------
+  const cristal = obterEstadoAmigo(proximo, 'cristal');
+  if (cristal.etapa === 'atividade' && cristal.dados) {
+    const dCristal = { ...cristal.dados };
+    let mudouCristal = false;
+    if ((dCristal.tempoBrilho ?? 0) > 0) {
+      dCristal.tempoBrilho = Math.max(0, dCristal.tempoBrilho - dtLimpo);
+      if (dCristal.tempoBrilho === 0 && dCristal.fase === 'aguardando') {
+        dCristal.cristalAceso = -1;
+      }
+      mudouCristal = true;
+    }
+    if (dCristal.fase === 'tocando') {
+      const seq = dCristal.sequencias?.[cristal.passo ?? 0] ?? [];
+      const intervalo = dCristal.intervaloNota ?? 0.72;
+      dCristal.tempoNota = (dCristal.tempoNota ?? 0) + dtLimpo;
+      mudouCristal = true;
+      while (dCristal.fase === 'tocando' && dCristal.tempoNota >= intervalo) {
+        dCristal.tempoNota -= intervalo;
+        const idxTocar = dCristal.indiceTocando ?? 0;
+        if (idxTocar < seq.length) {
+          const nota = seq[idxTocar];
+          dCristal.cristalAceso = nota;
+          dCristal.tempoBrilho = 0.45;
+          dCristal.indiceTocando = idxTocar + 1;
+          eventos.push({ tipo: 'cantoNota', nota, cristal: nota, pos: CRISTAIS_MUNDO[nota] });
+        } else {
+          dCristal.fase = 'aguardando';
+          dCristal.cristalAceso = -1;
+          dCristal.tempoBrilho = 0;
+          dCristal.tempoNota = 0;
+        }
+      }
+    }
+    if (mudouCristal) {
+      proximo = atualizarRegistroAmigo(proximo, 'cristal', {
+        etapa: 'atividade',
+        passo: cristal.passo,
+        dados: dCristal,
+      });
+    }
+  }
+
   return { estado: proximo, eventos };
 }
 
@@ -961,6 +1196,19 @@ export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
       marco: nv === 'desafio'
         ? null
         : { x: ILHOTA_LAGOA.x, z: ILHOTA_LAGOA.z, figura: 'gota', rotulo: 'E4 ?' },
+    };
+  }
+  const cristal = obterEstadoAmigo(estado, 'cristal');
+  if (cristal.etapa === 'atividade') {
+    return {
+      id: 'atividade-cristal',
+      texto: FALAS_AMIGOS.cristal.encontro,
+      guia: nv === 'passeio' ? { x: CENTRO_CRISTAIS.x, y: Math.max(0, alturaDoTerreno(CENTRO_CRISTAIS.x, CENTRO_CRISTAIS.z)) + 3, z: CENTRO_CRISTAIS.z } : null,
+      quadrado: nv === 'desafio' ? null : 'A1',
+      rumo: null,
+      marco: nv === 'desafio'
+        ? null
+        : { x: CENTRO_CRISTAIS.x, z: CENTRO_CRISTAIS.z, figura: 'cristal', rotulo: 'A1 ?' },
     };
   }
   return null;

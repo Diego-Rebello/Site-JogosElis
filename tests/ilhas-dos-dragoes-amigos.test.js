@@ -3,10 +3,13 @@ import {
   BLOCOS_GELEIRA,
   BRASEIROS_ALVOS,
   CACHOEIRA_PICOS,
+  CRISTAIS_MUNDO,
   ESCONDERIJOS_FOLHA,
   PEROLAS_LAGOA,
+  SEQUENCIAS_CRISTAL,
   ZONA_SOMBRA_GRUTA,
   atualizarAmigos,
+  cristalNaDirecao,
   estaCarregandoBloco,
   obterEstadoAmigo,
   pistaDaAtividade,
@@ -348,5 +351,68 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
     const est0 = submersas[0];
     expect(estrelasProximasParaColetar(est0, [], [])).not.toContain(est0.indice);
     expect(estrelasProximasParaColetar(est0, [], ['mergulho'])).toContain(est0.indice);
+  });
+
+  it('Etapa C5: música dos cristais nos 3 níveis, erro mais devagar sem perder passo e Canto livre', () => {
+    expect(SEQUENCIAS_CRISTAL.passeio).toEqual([2, 3, 3]);
+    expect(SEQUENCIAS_CRISTAL.aventura).toEqual([3, 4, 5]);
+    expect(SEQUENCIAS_CRISTAL.desafio).toEqual([4, 5, 6, 7]);
+
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      let e = criarEstado({ nome: 'Faísca', nivel });
+      e = { ...e, etapa: 'jogando', dragao: { ...e.dragao, idade: 'jovem' } };
+
+      const posC = posicaoDoAmigo(e, 'cristal');
+      e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: posC.x, y: posC.y, z: posC.z } }).estado;
+      const sequencias = obterEstadoAmigo(e, 'cristal').dados.sequencias;
+      expect(sequencias.map(s => s.length)).toEqual(SEQUENCIAS_CRISTAL[nivel]);
+
+      // Deixa tocar a sequência 0
+      const interval0 = obterEstadoAmigo(e, 'cristal').dados.intervaloNota;
+      for (let t = 0; t < 12 && obterEstadoAmigo(e, 'cristal').dados.fase === 'tocando'; t += 1) {
+        e = atualizarAmigos(e, interval0).estado;
+      }
+      expect(obterEstadoAmigo(e, 'cristal').dados.fase).toBe('aguardando');
+
+      // Erra a primeira nota: não perde o passo e o intervalo fica maior (mais devagar)
+      const c0 = CRISTAIS_MUNDO[0];
+      const pxTeste = c0.x + 2;
+      const pzTeste = c0.z + 1;
+      const errIdx = (sequencias[0][0] + 1) % CRISTAIS_MUNDO.length;
+      const cErr = CRISTAIS_MUNDO[errIdx];
+      const angErr = (Math.atan2(cErr.x - pxTeste, -(cErr.z - pzTeste)) * 180) / Math.PI;
+      e = executarAcaoE({
+        ...e,
+        posicao: { ...e.posicao, x: pxTeste, y: c0.y, z: pzTeste, direcao: angErr },
+      }).estado;
+      expect(obterEstadoAmigo(e, 'cristal').passo).toBe(0);
+      expect(obterEstadoAmigo(e, 'cristal').dados.fase).toBe('tocando');
+      expect(obterEstadoAmigo(e, 'cristal').dados.intervaloNota).toBeGreaterThan(interval0);
+
+      // Agora toca até aguardar e completa todas as rodadas mirando em cada cristal
+      for (let r = 0; r < sequencias.length; r += 1) {
+        const iv = obterEstadoAmigo(e, 'cristal').dados.intervaloNota;
+        for (let k = 0; k < 20 && obterEstadoAmigo(e, 'cristal').dados.fase === 'tocando'; k += 1) {
+          e = atualizarAmigos(e, iv).estado;
+        }
+        expect(obterEstadoAmigo(e, 'cristal').dados.fase).toBe('aguardando');
+        for (const alvoIdx of sequencias[r]) {
+          const alvoC = CRISTAIS_MUNDO[alvoIdx];
+          const ang = (Math.atan2(alvoC.x - pxTeste, -(alvoC.z - pzTeste)) * 180) / Math.PI;
+          const posTeste = { ...e.posicao, x: pxTeste, y: c0.y, z: pzTeste, direcao: ang };
+          expect(cristalNaDirecao(posTeste, ang)).toBe(alvoIdx);
+          e = executarAcaoE({ ...e, posicao: posTeste }).estado;
+        }
+      }
+
+      expect(obterEstadoAmigo(e, 'cristal').etapa).toBe('amigo');
+      expect(e.poderes).toContain('canto');
+      expect(e.caderno['dragao-cristal']).toBeDefined();
+
+      // Canto livre com o poder escolhido
+      e = escolherPoder(e, 'canto');
+      const rLivre = executarAcaoE({ ...e, posicao: { ...e.posicao, x: 0, z: 220 } });
+      expect(rLivre.eventos.some(ev => ev.tipo === 'sopro' && ev.poder === 'canto' && ev.livre)).toBe(true);
+    }
   });
 });

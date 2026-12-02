@@ -1842,8 +1842,14 @@ Faro até o bicho-pau.
 A atividade de 1.10.5 (som `canto`, de `FREQUENCIAS_NOTAS`), virando para o cristal pela direção
 do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas alegres).
 
-**Aceite:** sequências do C.4 por nível (teste); o erro repete a sequência mais devagar, sem tirar
-passo (teste); a captura `canion` está aprovada.
+**Aceite:**
+- [x] Sequências de C.4 por nível (`[2,3,3]`, `[3,4,5]`, `[4,5,6,7]`) e erro repetindo mais devagar sem tirar passo (`tests/ilhas-dos-dragoes-amigos.test.js`); Canto livre emite 3 notas.
+- [ ] Captura `canion` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C5-canion.png` comparada com `capturas/canion.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: atividade musical dos 5 Cristais Cantantes nos 3 níveis (`CRISTAIS_MUNDO`, `SEQUENCIAS_CRISTAL`, `cristalNaDirecao`, repetição mais lenta no erro) e Canto livre em `amigos.js`/`poderes.js`; sons `canto` (`FREQUENCIAS_NOTAS`) e `cantoLivre` em `shared/sons.js`; 5 grupos de cristais com brilho independente para reprodução e mira em `cena/lugares.js`; onda musical expansiva em `cena/efeitos.js`; eventos `cantoNota` e `sopro` (`'canto'`) ligados em `tela.js`; testes em `amigos.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `105,14 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 125 testes), `typecheck` e `build` passando.
+- Falta: aprovação visual do Diego na captura `etapa-C5-canion.png`.
 
 #### Etapa C6 — O dragão-nuvem e a Rajada ⟶ portão
 
