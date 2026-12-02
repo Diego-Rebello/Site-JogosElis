@@ -745,9 +745,112 @@ export function criarEfeitos(cena) {
     attrCrescer.needsUpdate = true;
   }
 
+  // -------- Fogos de artifício do Festival por espécie (1 único THREE.Points, visível só na festa) --------
+  const MAX_FOGOS = 180;
+  const CORES_FOGOS = [
+    new THREE.Color(0x60c965), // folha
+    new THREE.Color(0xff6e2e), // brasa
+    new THREE.Color(0x7fdfff), // gelo
+    new THREE.Color(0x38d9c0), // água
+    new THREE.Color(0xe57cff), // cristal
+    new THREE.Color(0xe8f4ff), // nuvem
+    new THREE.Color(0xb89eff), // lua
+  ];
+  const posFogos = new Float32Array(MAX_FOGOS * 3);
+  const corFogos = new Float32Array(MAX_FOGOS * 3);
+  const alphaFogos = new Float32Array(MAX_FOGOS);
+  const geoFogos = new THREE.BufferGeometry();
+  const attrPosFogos = new THREE.BufferAttribute(posFogos, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCorFogos = new THREE.BufferAttribute(corFogos, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrAlphaFogos = new THREE.BufferAttribute(alphaFogos, 1).setUsage(THREE.DynamicDrawUsage);
+  geoFogos.setAttribute('position', attrPosFogos);
+  geoFogos.setAttribute('aCor', attrCorFogos);
+  geoFogos.setAttribute('aAlpha', attrAlphaFogos);
+  const matFogos = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aCor;
+      attribute float aAlpha;
+      varying vec3 vCor;
+      varying float vAlpha;
+      void main() {
+        vCor = aCor;
+        vAlpha = aAlpha;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aAlpha <= 0.0 ? 0.0 : clamp(520.0 / max(4.0, -mv.z), 8.0, 42.0) * (0.4 + 0.6 * aAlpha);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vCor;
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5 || vAlpha <= 0.0) discard;
+        float a = smoothstep(0.5, 0.0, d) * vAlpha;
+        gl_FragColor = vec4(mix(vCor, vec3(1.0), a * 0.45), a);
+      }
+    `,
+  });
+  const pontosFogos = new THREE.Points(geoFogos, matFogos);
+  pontosFogos.visible = false;
+  pontosFogos.frustumCulled = false;
+  cena.add(pontosFogos);
+
+  function atualizarFestivalFogos(tempoFestival, centroNinho) {
+    if (tempoFestival === null || tempoFestival === undefined || tempoFestival < 0) {
+      pontosFogos.visible = false;
+      return;
+    }
+    pontosFogos.visible = true;
+    const nx = centroNinho?.x ?? -18;
+    const ny = centroNinho?.y ?? 29;
+    const nz = centroNinho?.z ?? 262;
+    const rajadas = 3;
+    const porRajada = MAX_FOGOS / rajadas;
+    const finalJunto = tempoFestival >= 42;
+
+    for (let r = 0; r < rajadas; r += 1) {
+      const ciclo = (tempoFestival + r * 1.35) % 3.6;
+      const idxFesta = Math.floor((tempoFestival + r * 1.35) / 3.6);
+      const especieIdx = (idxFesta + r * 2) % CORES_FOGOS.length;
+      const cor = CORES_FOGOS[especieIdx];
+      const ang = (idxFesta * 1.7 + r * 2.1);
+      const dist = 12 + (idxFesta % 3) * 6;
+      const cx = nx + Math.cos(ang) * dist;
+      const cy = ny + 18 + (r * 4.5) + (idxFesta % 2) * 3;
+      const cz = nz + Math.sin(ang) * dist;
+      const prog = Math.min(1, ciclo / 3.2);
+      const raio = 1.2 + Math.pow(prog, 0.55) * 11.5;
+      const queda = prog * prog * 4.5;
+      const brilho = prog < 0.12 ? prog / 0.12 : Math.max(0, 1 - (prog - 0.12) / 0.88);
+
+      for (let k = 0; k < porRajada; k += 1) {
+        const i = r * porRajada + k;
+        const phi = ((k * 2.39996) % (Math.PI * 2));
+        const cosT = 1 - ((k + 0.5) / porRajada) * 2;
+        const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+        posFogos[i * 3] = cx + Math.cos(phi) * sinT * raio;
+        posFogos[i * 3 + 1] = cy + cosT * raio - queda;
+        posFogos[i * 3 + 2] = cz + Math.sin(phi) * sinT * raio;
+        const c = finalJunto ? CORES_FOGOS[k % CORES_FOGOS.length] : cor;
+        corFogos[i * 3] = c.r;
+        corFogos[i * 3 + 1] = c.g;
+        corFogos[i * 3 + 2] = c.b;
+        alphaFogos[i] = brilho;
+      }
+    }
+    attrPosFogos.needsUpdate = true;
+    attrCorFogos.needsUpdate = true;
+    attrAlphaFogos.needsUpdate = true;
+  }
+
   return {
     atualizar,
     atualizarCrescimento,
+    atualizarFestivalFogos,
     dispararSopro,
     dispararOndaCanto,
   };

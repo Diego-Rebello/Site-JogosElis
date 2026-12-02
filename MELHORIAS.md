@@ -330,7 +330,7 @@ Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa
 
 ### J16 — Ilhas dos Dragões
 
-**Status:** Fases A, B e C feitas (`A1–A7`, `B1–B3` e `C1–C7`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovações visuais da Fase B pelo Diego (as da Fase C foram aprovadas em 2026-12-02). O Diego decidiu D1 a D14 em 2026-12-01
+**Status:** Fases A, B, C e D feitas (`A1–A7`, `B1–B3`, `C1–C7` e `D1–D2`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovações visuais das Fases B e D pelo Diego (as da Fase C foram aprovadas em 2026-12-02). O Diego decidiu D1 a D14 em 2026-12-01
 (D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
 pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
 fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
@@ -375,6 +375,15 @@ lua). Inclui barra de poderes selecionáveis no HUD, sons dedicados e folha de v
 jogou as 7 atividades nos 3 níveis e corrigiu o dragão-d’água e os blocos enterrados, a cachoeira, as
 pegadas do Faro, os quadrados das pistas, a Lua que mudava à meia-noite e as falas com a figura da
 Coruja; detalhes e 5 decisões, já confirmadas pelo Diego, no bloco “Revisão da Fase C” do plano.
+
+**J16 — Fase D (2026-12-02):** os 24 segredos, o Santuário e o Festival dos Dragões (`D1–D2`, no ramo
+`j16-ilhas-dos-dragoes`): `segredos.js` e objetos 3D sob demanda dos 24 segredos no arquipélago,
+cadeado no HUD quando falta o poder, Faro guiando até segredos mesmo sem o poder necessário, mudanças
+permanentes no mundo (`ponte-de-lava-fria`, `farol-de-conchas` e `gruta-azul`), Santuário com os 7
+amigos nos poleiros do Ninho, falas extras e brincadeiras, crescimento para adulto (4 amigos + 40
+descobertas), convite da Coruja, Festival dos Dragões de 50 s com câmera em 6 pontos e fogos por
+espécie (pulável com Esc), cartão final e 3 estrelas no passaporte. Aguardando aprovação visual
+das capturas D1 e D2 pelo Diego.
 
 ---
 

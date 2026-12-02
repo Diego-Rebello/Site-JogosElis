@@ -209,9 +209,59 @@ export function criarCamera(camera, canvas) {
     camera.lookAt(alvoAtual);
   }
 
+  const caminhoFestival = [
+    [-2, 16, 36],
+    [34, 18, 12],
+    [22, 24, -30],
+    [-26, 20, -28],
+    [-38, 14, 14],
+    [0, 12, 34],
+  ];
+  const alvosFestival = [
+    [0, 5, 0],
+    [0, 14, 0],
+    [0, 18, 0],
+    [0, 14, 0],
+    [0, 6, 0],
+    [0, 10, 0],
+  ];
+
+  function atualizarFestival(tempo, ninho, { movimentoReduzido = false } = {}) {
+    const nx = ninho?.x ?? -18;
+    const ny = ninho?.y ?? 29;
+    const nz = ninho?.z ?? 262;
+    const prog = Math.max(0, Math.min(0.9999, tempo / 50));
+    const total = caminhoFestival.length;
+    const f = prog * (total - 1);
+    const i0 = Math.floor(f);
+    const i1 = Math.min(total - 1, i0 + 1);
+    const u = f - i0;
+    const s = u * u * (3 - 2 * u);
+    const p0 = caminhoFestival[i0];
+    const p1 = caminhoFestival[i1];
+    const a0 = alvosFestival[i0];
+    const a1 = alvosFestival[i1];
+    const balanco = movimentoReduzido ? 0 : Math.sin(tempo * 0.45) * 0.8;
+    camera.position.set(
+      nx + p0[0] + (p1[0] - p0[0]) * s,
+      ny + p0[1] + (p1[1] - p0[1]) * s + balanco,
+      nz + p0[2] + (p1[2] - p0[2]) * s,
+    );
+    camera.lookAt(
+      nx + a0[0] + (a1[0] - a0[0]) * s,
+      ny + a0[1] + (a1[1] - a0[1]) * s,
+      nz + a0[2] + (a1[2] - a0[2]) * s,
+    );
+    if (Math.abs(camera.fov - 56) > 0.1) {
+      camera.fov = 56;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   return {
     posicionarImediato,
     atualizar,
+    atualizarFestival,
     iniciarPanorama,
     pularPanorama,
     emPanorama: () => Boolean(panorama),

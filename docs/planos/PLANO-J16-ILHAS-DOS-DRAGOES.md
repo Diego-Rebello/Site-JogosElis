@@ -1988,8 +1988,16 @@ O crescimento para adulto (D5), o convite da Coruja, o Festival (1.14) com o cam
 6 pontos e os fogos por espécie, e o cartão final. Ele é pulável com Esc, mas dá a estrela do
 passaporte do mesmo jeito.
 
-**Aceite:** o Festival só começa com os 7 amigos e à noite (teste); `estrelasDoPassaporte` vira 3
-(teste); captura do cartão final e de 3 momentos da festa aprovadas.
+**Aceite:**
+- [x] Crescimento para adulto (4 amigos + 40 descobertas) e `podeIniciarFestival` (só com os 7 amigos e à noite) verificados (`tests/ilhas-dos-dragoes-festival.test.js`, `npm test`: 86 arquivos, 969 testes passando).
+- [x] `iniciarFestival` e `concluirFestival` atualizam `estrelasDoPassaporte` para 3 e o save v1 mantém compatibilidade de volta (`tests/ilhas-dos-dragoes-festival.test.js` e `tests/ilhas-dos-dragoes-salvar.test.js`).
+- [ ] Capturas do cartão final e de 3 momentos do Festival aprovadas pelo Diego (`/tmp/j16-capturas/etapa-D2-festival-{1,2,3}.png` e `/tmp/j16-capturas/etapa-D2-cartao-festival.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Antigravity):**
+- Feito: `jogo.js` (`DURACAO_FESTIVAL = 50`, `todosAmigosFeitos`, `podeIniciarFestival`, `iniciarFestival`, `concluirFestival`, convite único da Coruja e ação E no Ninho à noite com os 7 amigos), `cena/camera.js` (`atualizarFestival` com caminho de câmera em 6 pontos), `cena/efeitos.js` (`atualizarFestivalFogos` com `THREE.Points` próprio de fogos por espécie), `index.html` e `ilhas-dos-dragoes.css` (`#hud-festival-pular` e `#tela-festival` com 3 estrelas e cartão final), `tela.js` (loop de 50 s, crescimento para adulto aos 36 s, Esc para pular, registro de 3 estrelas no passaporte e vistas DEV `?vista=festival` / `?vista=cartao-festival`), `tests/ilhas-dos-dragoes-festival.test.js` (4 testes) e `tests/ilhas-dos-dragoes-salvar.test.js` (7 testes no total).
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 213` (<= 220) e `triangles: 307.162` (<= 450.000); JS do jogo: `118,95 KB` gzip (<= 120 KB); `npm test` (86 arquivos, 969 testes), `typecheck` e `build` passando.
+- Mudou fora do previsto: nenhuma divergência em relação ao especificado.
+- Falta: aprovação visual das capturas da D2 pelo Diego.
 
 > **Prompt para D1 e D2:** “Execute a Etapa D{n} do plano J16. Leia antes as seções 1.11, 1.14 e o
 > Apêndice B.6. Passo de referência primeiro, com o meu ok. Mostre os testes e as capturas, e

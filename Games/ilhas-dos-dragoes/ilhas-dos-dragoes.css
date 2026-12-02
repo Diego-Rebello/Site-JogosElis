@@ -1417,3 +1417,68 @@ canvas#mundo {
   border-style: dashed;
   cursor: default;
 }
+
+/* ================= FESTIVAL DOS DRAGÕES (D2) ================= */
+.hud-festival-pular {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 28;
+  padding: 10px 16px;
+  font-size: 18px;
+  color: var(--tinta);
+}
+
+.hud-festival-pular kbd {
+  font-family: var(--titulo);
+  font-size: 18px;
+  background: white;
+  border: 2px solid #b8c7d3;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  padding: 0 6px;
+}
+
+.cartao-modal--festival {
+  max-width: 620px;
+  width: min(620px, 94vw);
+}
+
+.festival-estrelas {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.festival-estrelas img {
+  width: 48px;
+  height: 48px;
+}
+
+.festival-resumo {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.festival-dado {
+  background: var(--papel-escuro);
+  border: 2px solid #c9b48c;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.festival-dado__rotulo {
+  font-size: 18px;
+  color: #5b6978;
+}
+
+.festival-dado strong {
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--tinta);
+}

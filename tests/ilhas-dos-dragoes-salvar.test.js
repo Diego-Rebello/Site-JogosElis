@@ -137,4 +137,28 @@ describe('Ilhas dos Dragões — jogo salvo, migrações, cópia e :quebrado (Et
     expect(res.estado.poderEscolhido).toBeNull();
     expect(res.estado.lua).toEqual({ fasesAnotadas: [] });
   });
+
+  it('Etapa D2: carrega salvo anterior à Fase D sem segredos/festival e preserva segredos permanentes + festival', () => {
+    const salvoAntesD = JSON.parse(serializar(criarEstado({ etapa: 'jogando' })));
+    delete salvoAntesD.segredos;
+    delete salvoAntesD.festival;
+    delete salvoAntesD.cachoeiraCongelada;
+    const rAntigo = carregar(JSON.stringify(salvoAntesD));
+    expect(rAntigo.ok).toBe(true);
+    expect(rAntigo.estado.segredos).toEqual([]);
+    expect(rAntigo.estado.festival).toBe(false);
+
+    const comFaseD = {
+      ...criarEstadoDemo(),
+      segredos: ['ponte-de-lava-fria', 'farol-de-conchas', 'gruta-azul'],
+      festival: true,
+    };
+    const json = serializar(comFaseD);
+    expect(Buffer.byteLength(json, 'utf8')).toBeLessThan(20 * 1024);
+    const rNovo = carregar(json);
+    expect(rNovo.ok).toBe(true);
+    expect(rNovo.estado.segredos).toEqual(['ponte-de-lava-fria', 'farol-de-conchas', 'gruta-azul']);
+    expect(rNovo.estado.cachoeiraCongelada).toBe(true);
+    expect(rNovo.estado.festival).toBe(true);
+  });
 });

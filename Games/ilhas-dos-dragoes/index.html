@@ -317,6 +317,29 @@
     </div>
   </section>
 
+  <div id="hud-festival-pular" class="hud-festival-pular painel" hidden>Aperte <kbd>Esc</kbd> para pular</div>
+
+  <section id="tela-festival" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-festival" hidden>
+    <div class="cartao-modal cartao-modal--festival">
+      <div class="festival-estrelas" aria-hidden="true">
+        <img src="/figuras/dragoes/estrela.svg" alt="">
+        <img src="/figuras/dragoes/estrela.svg" alt="">
+        <img src="/figuras/dragoes/estrela.svg" alt="">
+      </div>
+      <h2 id="titulo-festival">Festival dos Dragões</h2>
+      <p id="festival-subtitulo"></p>
+      <div class="festival-resumo">
+        <div class="festival-dado"><span class="festival-dado__rotulo">Dias de aventura</span><strong id="festival-dias">1</strong></div>
+        <div class="festival-dado"><span class="festival-dado__rotulo">Descobertas</span><strong id="festival-descobertas">0 de 96</strong></div>
+        <div class="festival-dado"><span class="festival-dado__rotulo">Estrelas do céu</span><strong id="festival-estrelas">0 de 100</strong></div>
+        <div class="festival-dado"><span class="festival-dado__rotulo">Tempo de jogo</span><strong id="festival-tempo">0 min</strong></div>
+      </div>
+      <div class="acoes-modal">
+        <button id="btn-continuar-festival" class="botao-primario" type="button">Continuar explorando</button>
+      </div>
+    </div>
+  </section>
+
   <section id="tela-lembrete" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-lembrete" hidden>
     <div class="cartao-modal">
       <img class="cartao-modal__icone" src="/figuras/dragoes/coruja.svg" alt="">

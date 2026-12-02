@@ -3,9 +3,11 @@ import {
   ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, noChao,
 } from './mundo.js';
 import {
+  DURACAO_FESTIVAL,
   PALETA_CORES,
   acaoPerto,
   atualizarNomeDragao,
+  concluirFestival,
   confirmarNomeECores,
   conversarComCoruja,
   criarEstado,
@@ -17,6 +19,7 @@ import {
   escolherPoder,
   executarAcaoE,
   iniciarAtividadeRelogio,
+  iniciarFestival,
   irParaNivel,
   irParaOvo,
   passo,
@@ -134,7 +137,7 @@ if (import.meta.env.DEV) {
   const diaNum = diaStr !== null && Number.isFinite(Number(diaStr)) ? Number(diaStr) : null;
   const horaFaixa = relogioNum !== null
     ? (relogioNum >= 19 || relogioNum < 5 ? 'noite' : (relogioNum >= 16.5 ? 'tarde' : 'dia'))
-    : (horaStr || (vista === 'noite' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')));
+    : (horaStr || (vista === 'noite' || vista === 'festival' || vista === 'cartao-festival' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')));
   opcoesDev = {
     vista,
     hora: horaFaixa,
@@ -254,6 +257,33 @@ if (!rend) {
   } else if (import.meta.env.DEV && opcoesDev.vista === 'nome') {
     estado = irParaOvo(criarEstado());
     estado = { ...estado, etapa: 'nome', toquesOvo: 3, descobertas: ['faisca'] };
+  } else if (import.meta.env.DEV && (opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival')) {
+    const baseN = LUGARES.find(l => l.id === 'ninho');
+    const amigosTodos = Object.fromEntries(
+      ['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua'].map(id => [id, { etapa: 'amigo', passo: 3, dados: {} }]),
+    );
+    const ehCartao = opcoesDev.vista === 'cartao-festival';
+    estado = criarEstado({
+      etapa: 'jogando',
+      idade: ehCartao || opcoesDev.tempo >= 36 ? 'adulto' : 'jovem',
+      poderes: ['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua'],
+      x: baseN.x,
+      z: baseN.z,
+      direcao: 180,
+      modo: 'chao',
+    });
+    estado = {
+      ...estado,
+      relogio: { dia: 7, hora: 21.5 },
+      amigos: amigosTodos,
+      segredos: ['ovo-dourado'],
+      estrelas: Array.from({ length: ehCartao ? 72 : 45 }, (_, i) => i),
+      descobertas: Array.from({ length: ehCartao ? 64 : 45 }, (_, i) => `e${i}`),
+      tempoDeJogo: ehCartao ? 5400 : 3200,
+      festival: ehCartao,
+      festivalEmCurso: !ehCartao,
+      tempoFestival: ehCartao ? DURACAO_FESTIVAL : opcoesDev.tempo,
+    };
   } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.amigos.length || opcoesDev.nivel || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null)) {
     const poderesDev = [...new Set([
       ...opcoesDev.poderes,
@@ -732,6 +762,14 @@ if (!rend) {
   const armarioInfo = document.getElementById('armario-estrelas-info');
   const armarioEnfeitesEl = document.getElementById('armario-enfeites');
   const btnFecharArmario = document.getElementById('btn-fechar-armario');
+  const hudFestivalPular = document.getElementById('hud-festival-pular');
+  const telaFestival = document.getElementById('tela-festival');
+  const festivalSubtitulo = document.getElementById('festival-subtitulo');
+  const festivalDias = document.getElementById('festival-dias');
+  const festivalDescobertas = document.getElementById('festival-descobertas');
+  const festivalEstrelas = document.getElementById('festival-estrelas');
+  const festivalTempo = document.getElementById('festival-tempo');
+  const btnContinuarFestival = document.getElementById('btn-continuar-festival');
 
   let pausado = false;
   let avisoBreveAberto = false;
@@ -739,6 +777,9 @@ if (!rend) {
   let dormirAberto = false;
   let lembreteAberto = false;
   let armarioAberto = false;
+  let cartaoFestivalAberto = false;
+  let ultimoMarcoFogos = -1;
+  let cresceuNoFestival = false;
   let lembreteMostrado = false;
   let tempoSessaoAtivo = 0;
   let tempoSemSalvar = 0;
@@ -1135,8 +1176,12 @@ if (!rend) {
         idadeAlvoCrescimento = ev.idade;
         tempoCrescimento = 0;
         trocouMalhaCrescimento = false;
-        const textoGrow = formatarFala(PISTAS_TUTORIAL.cresceu, { nome: estado.dragao.nome });
+        const modeloGrow = ev.idade === 'adulto' ? PISTAS_TUTORIAL.cresceuAdulto : PISTAS_TUTORIAL.cresceu;
+        const textoGrow = formatarFala(modeloGrow, { nome: estado.dragao.nome });
         hud.anunciarCrescimento(textoGrow);
+      }
+      if (ev.tipo === 'conviteFestival') {
+        mostrarConversaCoruja(ev.texto, 10);
       }
     }
     if (teveDescoberta) {
@@ -1146,6 +1191,51 @@ if (!rend) {
       salvarAgora();
     }
     return salvarPorEvento;
+  }
+
+  function formatarTempoDeJogo(segundos) {
+    const mins = Math.max(1, Math.round((segundos || 0) / 60));
+    if (mins < 60) return `${mins} min`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h} h ${m} min` : `${h} h`;
+  }
+
+  function abrirCartaoFestival() {
+    cartaoFestivalAberto = true;
+    teclas.clear();
+    if (festivalSubtitulo) {
+      festivalSubtitulo.textContent = formatarFala(FALAS_FESTIVAL.cartaoSubtitulo, {
+        nome: estado.dragao?.nome || 'Faísca',
+        exploradora: nomeDaCrianca(),
+      });
+    }
+    const cnt = contagens(estado);
+    const totalDesc = Math.max(cnt.total, estado.descobertas?.length ?? 0);
+    if (festivalDias) festivalDias.textContent = String(estado.relogio?.dia ?? 1);
+    if (festivalDescobertas) festivalDescobertas.textContent = `${totalDesc} de 96`;
+    if (festivalEstrelas) festivalEstrelas.textContent = `${estado.estrelas?.length ?? 0} de 100`;
+    if (festivalTempo) festivalTempo.textContent = formatarTempoDeJogo(estado.tempoDeJogo);
+    if (telaFestival) telaFestival.hidden = false;
+    btnContinuarFestival?.focus();
+  }
+
+  function finalizarFestival() {
+    if (hudFestivalPular) hudFestivalPular.hidden = true;
+    efeitos.atualizarFestivalFogos(-1);
+    const res = concluirFestival(estado);
+    estado = res.estado;
+    if (res.eventos.some(ev => ev.tipo === 'crescer')) {
+      reconstruirDragaoJogador('adulto');
+      idadeAlvoCrescimento = 'adulto';
+      idadeAnteriorCrescimento = 'adulto';
+      tempoCrescimento = -1;
+    }
+    processarEventosJogo(res.eventos);
+    registrarPassaporteSePreciso(true);
+    salvarAgora();
+    if (controleCamera) controleCamera.posicionarImediato(estado);
+    abrirCartaoFestival();
   }
 
   function acionarE() {
@@ -1158,6 +1248,17 @@ if (!rend) {
     const acao = res.acao;
     if (!acao) return;
     tocar('clique');
+    if (acao.tipo === 'festival') {
+      const resFest = iniciarFestival(estado);
+      estado = resFest.estado;
+      conversaCoruja = '';
+      tempoConversaCoruja = 0;
+      ultimoMarcoFogos = -1;
+      cresceuNoFestival = estado.dragao?.idade === 'adulto';
+      if (hudFestivalPular) hudFestivalPular.hidden = false;
+      tocar('vitoria');
+      return;
+    }
     if (acao.tipo === 'coruja') {
       const resCoruja = conversarComCoruja(estado);
       estado = resCoruja.estado;
@@ -1202,10 +1303,12 @@ if (!rend) {
     dormirAberto = false;
     lembreteAberto = false;
     armarioAberto = false;
+    cartaoFestivalAberto = false;
     fecharConfirmacao();
     cadernoTela.fechar();
     mapaTela.fechar();
     if (telaArmario) telaArmario.hidden = true;
+    if (telaFestival) telaFestival.hidden = true;
     if (telaEmBreve) telaEmBreve.hidden = true;
     if (telaPausa) telaPausa.hidden = true;
     if (telaDormir) telaDormir.hidden = true;
@@ -1698,6 +1801,12 @@ if (!rend) {
 
   document.getElementById('btn-continuar-pausa')?.addEventListener('click', fecharModais);
   document.getElementById('btn-fechar-em-breve')?.addEventListener('click', fecharModais);
+  btnContinuarFestival?.addEventListener('click', () => {
+    tocar('clique');
+    cartaoFestivalAberto = false;
+    if (telaFestival) telaFestival.hidden = true;
+    teclas.clear();
+  });
 
   // Estado inicial de câmera e UI
   if (!vistaFixa && estado.etapa !== 'jogando') {
@@ -1720,7 +1829,7 @@ if (!rend) {
     // o Espaço para subir reabria o mapa). Já num menu ou janela aberta, Espaço e setas no
     // botão/seletor com foco funcionam como de costume (teclado sem mouse).
     const menuAberto = estado.etapa !== 'jogando' || pausado || dormirAberto || lembreteAberto
-      || confirmarAberto || avisoBreveAberto || armarioAberto || cadernoTela.estaAberto() || mapaTela.estaAberto();
+      || confirmarAberto || avisoBreveAberto || armarioAberto || cartaoFestivalAberto || cadernoTela.estaAberto() || mapaTela.estaAberto();
     const emControle = Boolean(document.activeElement?.closest?.('button, select, input, a[href]'));
     if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code) && !(menuAberto && emControle)) {
       e.preventDefault();
@@ -1737,6 +1846,11 @@ if (!rend) {
     if (e.code === 'Escape') {
       if (confirmarAberto) {
         fecharConfirmacao();
+      } else if (cartaoFestivalAberto) {
+        cartaoFestivalAberto = false;
+        if (telaFestival) telaFestival.hidden = true;
+      } else if (estado.festivalEmCurso) {
+        finalizarFestival();
       } else if (armarioAberto) {
         fecharArmario();
       } else if (dormirAberto) {
@@ -1762,7 +1876,7 @@ if (!rend) {
     } else if (estado.etapa === 'jogando') {
       // Com uma janela aberta (pausa, dormir, lembrete, confirmação), M, C e E não fazem nada:
       // antes, M abria o mapa por cima da pausa e E abria o “dormir” com o jogo pausado.
-      const janelaAberta = pausado || dormirAberto || lembreteAberto || confirmarAberto || avisoBreveAberto || armarioAberto;
+      const janelaAberta = pausado || dormirAberto || lembreteAberto || confirmarAberto || avisoBreveAberto || armarioAberto || cartaoFestivalAberto || estado.festivalEmCurso;
       if (e.code === 'KeyP') {
         if (pausado || !janelaAberta) alternarPausa();
       } else if (janelaAberta) {
@@ -1857,6 +1971,8 @@ if (!rend) {
     mapaTela.abrir(estado);
   } else if (import.meta.env.DEV && opcoesDev.vista === 'armario') {
     abrirArmario();
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'cartao-festival') {
+    abrirCartaoFestival();
   }
 
   function dirSolAtual() {
@@ -1932,12 +2048,16 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.em || opcoesDev.olharLua)) {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua)) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
-        aplicarPose(dragaoJogador, estado.posicao.modo === 'chao' ? 'parado' : 'voando', t, { inclinacao: -0.12 });
-        if (opcoesDev.olharLua) {
+        aplicarPose(dragaoJogador, estado.festivalEmCurso ? 'feliz' : (estado.posicao.modo === 'chao' ? 'parado' : 'voando'), t, { inclinacao: -0.12 });
+        if (estado.festivalEmCurso) {
+          controleCamera.atualizarFestival(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'), { movimentoReduzido: true });
+          efeitos.atualizarFestivalFogos(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'));
+          if (hudFestivalPular) hudFestivalPular.hidden = false;
+        } else if (opcoesDev.olharLua) {
           const p = estado.posicao;
           const vL = direcaoDaLua(estado.relogio?.hora ?? 21);
           camera.position.set(p.x - vL.x * 7, p.y + 1.8, p.z - vL.z * 7);
@@ -1963,14 +2083,67 @@ if (!rend) {
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
-          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.hudForcado !== false,
+          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.vista !== 'festival' && opcoesDev.vista !== 'cartao-festival' && opcoesDev.hudForcado !== false,
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
           cadeado: segredoBloqueadoPerto(estado)?.texto || '',
           conversaCoruja,
           quemFala,
         });
-      } else if (!pausado && !avisoBreveAberto && !confirmarAberto && !dormirAberto && !lembreteAberto && !armarioAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
+      } else if (!pausado && !avisoBreveAberto && !confirmarAberto && !dormirAberto && !lembreteAberto && !armarioAberto && !cartaoFestivalAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
+        if (estado.festivalEmCurso) {
+          const tf = (estado.tempoFestival ?? 0) + dt;
+          estado = { ...estado, tempoFestival: tf };
+          const marco = Math.floor(tf / 3.6);
+          if (marco !== ultimoMarcoFogos) {
+            ultimoMarcoFogos = marco;
+            tocar('pop', { fator: 0.9 + (marco % 5) * 0.12 });
+          }
+          if (tf >= 36 && !cresceuNoFestival) {
+            cresceuNoFestival = true;
+            estado = { ...estado, dragao: { ...estado.dragao, idade: 'adulto' } };
+            processarEventosJogo([{ tipo: 'crescer', idade: 'adulto' }]);
+          }
+          sincronizarAmbienteDoTempo(t);
+          const ninhoCentro = aoLadoDe('ninho');
+          const movRed = estado.opcoes?.movimentoReduzido
+            || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          controleCamera.atualizarFestival(tf, ninhoCentro, { movimentoReduzido: movRed });
+          ceu.focarSombra(ninhoCentro.x, ninhoCentro.y, ninhoCentro.z);
+          terreno.atualizar(camera.position);
+          espalhar.atualizar(camera.position);
+          agua.atualizar(t, ninhoCentro.x, ninhoCentro.z);
+          amigosCena.atualizar(t, estado, camera.position);
+          segredosCena.atualizar(t, estado, camera.position);
+          efeitos.atualizar(t, estado, {
+            hora: estado.relogio?.hora ?? 21,
+            poderes: estado.poderes,
+            amigos: estado.amigos,
+            relogioFeito: Boolean(estado.relogioFeito),
+            dragao: dragaoJogador,
+          });
+          efeitos.atualizarFestivalFogos(tf, ninhoCentro);
+          aplicarPose(dragaoJogador, 'feliz', t);
+          if (tempoCrescimento >= 0) {
+            tempoCrescimento += dt;
+            const prog = Math.min(1, tempoCrescimento / 3.0);
+            efeitos.atualizarCrescimento(prog, estado.posicao);
+            if (!trocouMalhaCrescimento && prog >= 0.5) {
+              reconstruirDragaoJogador('adulto');
+              trocouMalhaCrescimento = true;
+            }
+            if (prog >= 1) {
+              tempoCrescimento = -1;
+              efeitos.atualizarCrescimento(0, estado.posicao);
+            }
+          }
+          hud.atualizar(estado, { visivel: false });
+          if (hudFestivalPular) hudFestivalPular.hidden = false;
+          if (tf >= DURACAO_FESTIVAL) {
+            finalizarFestival();
+          }
+          return;
+        }
         tempoSessaoAtivo += dt;
         tempoSemSalvar += dt;
         if (!lembreteMostrado && tempoSessaoAtivo >= 1800) {

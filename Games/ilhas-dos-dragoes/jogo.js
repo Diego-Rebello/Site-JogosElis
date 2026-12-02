@@ -4,7 +4,7 @@ import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import { DADOS_IDADE, criarEstadoDoVoo, passoDoVoo } from './voo.js';
 import { BAU_ARMARIO, obstaculosPerto } from './obstaculos.js';
 import {
-  FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala,
+  FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { ENTRADAS } from './dados.js';
@@ -42,9 +42,11 @@ import {
   verificarMarcoRelogio,
 } from './pistas.js';
 import {
+  AMIGOS_IDS,
   acaoAmigo,
   amigoPertoParaFalar,
   atualizarAmigos,
+  ehNoite,
   estaCarregandoBloco,
 } from './amigos.js';
 import {
@@ -355,8 +357,11 @@ export function acaoPerto(estado, contexto = {}) {
   const soRepete = daLua && acaoAmg.tipo === 'amigo' && estado.amigos?.lua?.etapa === 'atividade';
   if (daLua && !(soRepete && noNinho)) return acaoAmg;
   if (acaoPoder) return acaoPoder;
-  // 4 (de lugar). Descansar no Ninho
+  // 4 (de lugar). Festival (com 7 amigos à noite) ou Descansar no Ninho
   if (noNinho) {
+    if (podeIniciarFestival(estado)) {
+      return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
+    }
     return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   }
   return null;
@@ -366,7 +371,7 @@ export function acaoPerto(estado, contexto = {}) {
 export function executarAcaoE(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return { estado, eventos: [], acao: null };
   const acao = acaoPerto(estado, contexto);
-  if (acao && ['coruja', 'relogio', 'armario', 'dormir'].includes(acao.tipo)) {
+  if (acao && ['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)) {
     return { estado, eventos: [], acao };
   }
   if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {
@@ -469,6 +474,81 @@ export function dormirNoNinho(estado) {
 
 const obstaculosNormal = (x, z) => obstaculosPerto(x, z);
 const obstaculosLeve = (x, z) => obstaculosPerto(x, z, { leve: true });
+
+export const DURACAO_FESTIVAL = 50;
+
+/** Verdadeiro quando os 7 dragões já são amigos (seção 1.14 / D2). */
+export function todosAmigosFeitos(estado) {
+  return AMIGOS_IDS.every(id => estado?.amigos?.[id]?.etapa === 'amigo');
+}
+
+/** O Festival só começa com os 7 amigos, à noite, e antes de já ter acontecido (seção 1.14). */
+export function podeIniciarFestival(estado) {
+  if (estado?.etapa !== 'jogando') return false;
+  if (estado.festival || estado.festivalEmCurso) return false;
+  return todosAmigosFeitos(estado) && ehNoite(estado?.relogio?.hora ?? 9);
+}
+
+/** Inicia a celebração do Festival dos Dragões no Ninho (50 s). */
+export function iniciarFestival(estado) {
+  if (!podeIniciarFestival(estado)) {
+    return { estado, eventos: [] };
+  }
+  const x = NINHO_LUGAR.x;
+  const z = NINHO_LUGAR.z;
+  const y = Math.max(0, alturaDoTerreno(x, z));
+  return {
+    estado: {
+      ...estado,
+      festivalEmCurso: true,
+      tempoFestival: 0,
+      posicao: {
+        ...estado.posicao,
+        x,
+        y,
+        z,
+        modo: 'chao',
+        velocidade: 0,
+        vy: 0,
+      },
+    },
+    eventos: [{ tipo: 'festivalInicio' }],
+  };
+}
+
+/** Conclui o Festival (ao fim dos 50 s ou ao pular com Esc), promove a adulto e dá 3 estrelas (D10 / D2). */
+export function concluirFestival(estado, { faseAtual = FASE_ATIVA } = {}) {
+  const eventos = [];
+  let proximo = {
+    ...estado,
+    festival: true,
+    festivalEmCurso: false,
+    tempoFestival: DURACAO_FESTIVAL,
+  };
+  if (proximo.dragao?.idade !== 'adulto') {
+    proximo = {
+      ...proximo,
+      dragao: {
+        ...proximo.dragao,
+        idade: 'adulto',
+      },
+    };
+    eventos.push({ tipo: 'crescer', idade: 'adulto' });
+  }
+  const novaPistaId = pistaAtual(proximo, faseAtual);
+  const infoNovaPista = textoDaPista(novaPistaId, proximo, proximo.nivel);
+  proximo = {
+    ...proximo,
+    pistaAtual: novaPistaId,
+    pistaTexto: infoNovaPista.texto,
+  };
+  eventos.push(
+    { tipo: 'festival', estrelas: 3 },
+    { tipo: 'partida', estrelas: 3 },
+    { tipo: 'salvar' },
+  );
+  return { estado: proximo, eventos };
+}
 
 /** `contexto.leve`: o modo Leve desenha só metade das árvores e pedras, e só essas seguram. */
 export function passo(estado, entrada, dt, contexto = {}) {
@@ -704,6 +784,16 @@ export function passo(estado, entrada, dt, contexto = {}) {
       },
     };
     eventos.push({ tipo: 'crescer', idade: novaIdade });
+  }
+
+  if (
+    faseAtiva('D', faseAtual)
+    && !proximo.festival
+    && !proximo.conviteFestivalFeito
+    && todosAmigosFeitos(proximo)
+  ) {
+    proximo = { ...proximo, conviteFestivalFeito: true };
+    eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);
