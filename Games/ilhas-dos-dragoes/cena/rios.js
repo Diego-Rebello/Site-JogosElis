@@ -1,4 +1,4 @@
-// rios.js — as fitas que descem a encosta: a geleira e o riacho do Monte Brasa.
+// rios.js — o que desce a encosta: a geleira, o riacho do Monte Brasa e a cachoeira dos Picos.
 //
 // Este arquivo é igual na referência e no jogo (Games/ilhas-dos-dragoes/cena/rios.js): por isso
 // não importa mundo.js. Quem chama passa `alturaDoTerreno` e o caminho (`RIOS`, de mundo.js).
@@ -176,5 +176,122 @@ export function criarRiacho(caminho, alturaDoTerreno) {
     g.add(m);
   }
   g.userData.meio = secoes[meio];
+  return g;
+}
+
+/** Listras verticais de água e espuma, feitas aqui mesmo: correndo, parecem a água caindo. */
+function texturaDaQueda() {
+  const L = 8;
+  const A = 64;
+  const tons = [0x57c1e8, 0x7fd6f2, 0xa9e8fa, 0xf2fcff].map(c => new THREE.Color(c));
+  const dados = new Uint8Array(L * A * 4);
+  for (let y = 0; y < A; y += 1) {
+    for (let x = 0; x < L; x += 1) {
+      const onda = (y + x * 23 + ((x * x * 7) % 11) * 5) % 32;
+      const c = tons[onda < 10 ? 0 : (onda < 19 ? 1 : (onda < 27 ? 2 : 3))].clone().convertLinearToSRGB();
+      dados.set([c.r * 255, c.g * 255, c.b * 255, 255], (y * L + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(dados, L, A);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * A cachoeira: água que cai pelo paredão e, congelada, uma escada de gelo. Devolve o grupo com
+ * `userData.agua` e `userData.escada` (uma de cada vez aparece) e `userData.correr(t)`.
+ */
+export function criarCachoeira(caminho, alturaDoTerreno) {
+  const g = new THREE.Group();
+  const FATIAS = 6;
+  const secoes = secoesDoCaminho(caminho, 0.9);
+  const pos = [];
+  const uv = [];
+  const indices = [];
+  let descida = 0;
+  secoes.forEach((s, i) => {
+    const yMeio = alturaDaMalha(alturaDoTerreno, s.x, s.z);
+    if (i > 0) {
+      const a = secoes[i - 1];
+      descida += Math.hypot(s.x - a.x, s.z - a.z, yMeio - a.y);
+    }
+    s.y = yMeio;
+    const yDe = o => alturaDaMalha(alturaDoTerreno, s.x + s.ladoX * o * s.largura, s.z + s.ladoZ * o * s.largura);
+    const [yEsq, yDir] = [yDe(-1), yDe(1)];
+    for (let k = 0; k <= FATIAS; k += 1) {
+      const o = (k / FATIAS) * 2 - 1;
+      const x = s.x + s.ladoX * o * s.largura;
+      const z = s.z + s.ladoZ * o * s.largura;
+      // o meio fica mais alto que a margem, como um lençol de água grosso
+      // e nunca dobra para dentro de uma fenda da pedra
+      const reto = yEsq + (yDir - yEsq) * (k / FATIAS);
+      const grossura = i === secoes.length - 1 ? 0.1 : 1.15 - 0.9 * o * o;
+      pos.push(x, Math.max(reto, yDe(o)) + grossura, z);
+      uv.push(k / FATIAS, descida / 14);
+    }
+    if (i > 0) {
+      for (let k = 0; k < FATIAS; k += 1) {
+        const a = (i - 1) * (FATIAS + 1) + k;
+        const d = a + FATIAS + 1;
+        indices.push(a, a + 1, d + 1, a, d + 1, d);
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mapa = texturaDaQueda();
+  const agua = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    // o paredão fica na sombra quase o dia todo: a água traz um pouco de luz própria
+    map: mapa, emissiveMap: mapa, emissive: 0xffffff, emissiveIntensity: 0.4, roughness: 0.25, side: THREE.DoubleSide,
+  }));
+  agua.receiveShadow = true;
+
+  const cor = c => new THREE.MeshStandardMaterial({
+    color: c, flatShading: true, roughness: 0.2, emissive: 0x5fa8d4, emissiveIntensity: 0.42,
+  });
+  const geloClaro = cor(0xe2f5ff);
+  const geloAzul = cor(0xa4d9f7);
+  const branco = cor(0xf4fcff);
+  const caixa = new THREE.BoxGeometry(1, 1, 1);
+  const escada = new THREE.Group();
+  const degraus = secoesDoCaminho(caminho, 1.5);
+  for (let i = 0; i < degraus.length - 1; i += 1) {
+    const a = degraus[i];
+    const b = degraus[i + 1];
+    const yA = alturaDaMalha(alturaDoTerreno, a.x, a.z);
+    const yB = alturaDaMalha(alturaDoTerreno, b.x, b.z);
+    const alto = Math.max(0.5, yA - yB) + 1.4;
+    const m = new THREE.Mesh(caixa, i % 2 ? geloAzul : geloClaro);
+    m.scale.set(a.largura * 2.1, alto, Math.hypot(b.x - a.x, b.z - a.z) * 1.35);
+    m.position.set((a.x + b.x) / 2, Math.max(yA, yB) + 0.9 - alto / 2, (a.z + b.z) / 2);
+    m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    escada.add(m);
+  }
+
+  const espuma = new THREE.Group();
+  const fim = secoes[secoes.length - 1];
+  for (const [o, t] of [[-1, 0.8], [-0.55, 1.15], [-0.05, 1.35], [0.45, 1.1], [0.95, 0.85]]) {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), branco);
+    const x = fim.x + fim.ladoX * o * fim.largura;
+    const z = fim.z + fim.ladoZ * o * fim.largura;
+    m.position.set(x, alturaDaMalha(alturaDoTerreno, x, z) + t * 0.2, z);
+    m.scale.set(t * 1.2, t * 0.7, t);
+    m.rotation.set(o, t * 5, 0.2);
+    espuma.add(m);
+  }
+  g.add(agua, escada, espuma);
+  g.userData = {
+    agua,
+    escada,
+    espuma,
+    correr: (t) => { mapa.offset.y = -(t * 0.55) % 1; },
+  };
   return g;
 }

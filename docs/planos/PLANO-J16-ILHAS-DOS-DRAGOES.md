@@ -1875,8 +1875,59 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
 3. A Luz da lua: à noite, o dragão brilha (`emissive` 0,35 no corpo, como as pintas do dragão-lua)
    e aparecem os segredos noturnos.
 
-**Aceite:** só anota uma fase por noite e não repete fase (teste); a busca do sul funciona pela
-direção (teste); captura `noite` com os dois dragões aprovada.
+**Aceite:**
+- [x] Só anota uma fase por noite e não repete fase; busca do sul funciona pela direção (`180° ± 22,5°`, falhando em `23°`) nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`).
+- [x] Salvo anterior à Fase C abre com valores padrão sem perda (`tests/ilhas-dos-dragoes-salvar.test.js`); 4 amigos somam 2 estrelas no passaporte (`tests/ilhas-dos-dragoes-passaporte.test.js`).
+- [ ] Capturas `noite` e `calendario-lua` aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C7-noite.png` comparada com `capturas/noite.png` e `/tmp/j16-capturas/etapa-C7-calendario-lua.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: atividade noturna do dragão-lua nos 3 níveis (`ehNoite`, `olhandoParaSul` ±22,5°, descoberta de `cruzeiro-do-sul`, Calendário da Lua com 1 anotação/noite e sem repetir fase em `amigos.js`); página especial Calendário da Lua na aba Céu de `caderno-tela.js` / `ilhas-dos-dragoes.css` com as 4 fases desenhadas para o hemisfério sul (crescente iluminada à esquerda como "C"); shader `uBrilhoLua` + `definirBrilhoLua` (`0,35` à noite) em `cena/dragao.js` e `tela.js`; testes em `amigos.test.js` e `salvar.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `107,93 KB` gzip (<= 120 KB); `npm test` (83 arquivos, 944 testes), `typecheck` e `build` passando.
+- Falta: aprovação visual do Diego nas capturas `etapa-C7-noite.png` e `etapa-C7-calendario-lua.png`.
+
+**Revisão da Fase C (2026-12-02, Claude):** o C7 e o diff das etapas C1–C6 lidos, e as 7 atividades
+jogadas do começo ao fim só com as teclas e o E, por um robô num Chrome sem janela, nos 3 níveis.
+Os 7 amigos terminam em todos. Defeitos achados e corrigidos:
+- **Coisas fora do alcance ou da vista:** o dragão-d’água estava enterrado no morro da ilhota; os
+  3 blocos, debaixo do gelo da geleira; o anel de vento 3 entrava na grama da `ceu-4` (posições
+  novas na tabela C.5). O clarão da pérola (Passeio) ficava escondido atrás da água. Os blocos guardados
+  sumiam da gruta quando a amizade acabava, logo depois de ele dizer “vão durar!”.
+- **Cachoeira dos Picos:** eram blocos azuis soltos. Agora é uma queda-d’água que corre, com espuma
+  no pé, e vira uma escada de gelo com o Sopro gelado (`criarCachoeira` em `cena/rios.js`, igual na
+  referência; vista `cachoeira`, com `&congelada`).
+- **Pegadas do Faro:** eram discos verde-claros na grama, meio enterrados, que quase não se viam. Agora são
+  pegadas de dragão, creme, deitadas na ladeira e com os dedos apontando para o alvo.
+- **Pistas das atividades:** 4 quadrados estavam errados (davam E1, E4, A1 e C4). Agora todos saem de
+  `quadradoDe`. A figura do marco dos Picos não existia. A fita do Passeio até a Lua ia para baixo
+  do chão. Com duas atividades começadas, a pista podia falar da outra ilha.
+- **Dragão-lua:** a Lua mudava de forma à meia-noite, no meio do céu, e dava para anotar duas fases
+  na mesma noite; agora a madrugada é da noite anterior (`noiteDoRelogio`). Quem já começava virada para o sul
+  ganhava o “Isso!” antes de ler o pedido. A conversa dele, que vale de longe, tirava o E do
+  baú e impedia de dormir no Ninho.
+- **Quartos da Lua:** no céu e no calendário pareciam foices; agora são meio disco, iguais nos dois.
+- **Falas:** os amigos falavam com a figura da Coruja; agora aparecem a figura e o nome de cada
+  dragão. Uma fala comprida sumia antes de dar para ler. No Passeio, o pedido dizia “3 blocos” e
+  “5 pérolas”, e o jogo cobrava 2 e 3.
+- **Sopro gelado:** com outro poder escolhido, o E na cachoeira soltava o poder errado (1.9, regra 3).
+
+Medições depois da revisão: vista `jogo` com 211 chamadas (≤ 220) e 305.218 triângulos (≤ 450 mil);
+JS do jogo 109,8 kB gzip (≤ 120 kB); `npm test`: 84 arquivos e 959 testes passando; `typecheck` e
+`build` limpos. Testes novos em `tests/ilhas-dos-dragoes-revisao-c.test.js` (15). A vista `lagoa`,
+que não tem limite no plano, mede 242 chamadas e 522 mil triângulos: olhar na Etapa E1 (modo leve).
+
+Capturas em 1366×768 refeitas em `/tmp/j16-capturas/`: `etapa-C1-faro`, `etapa-C3-gelo`,
+`etapa-C4-lagoa`, `etapa-C4-mergulho`, `etapa-C6-aneis`, `etapa-C7-noite`, `etapa-C7-calendario-lua`
+e, novas, `revisao-C-blocos`, `revisao-C-gruta` e `revisao-C-fala`. Na referência, `capturas/cachoeira.png` e
+`capturas/cachoeira-congelada.png`. **Todas aguardando ok do Diego.**
+
+Para o Diego confirmar (decisões tomadas na revisão):
+1. As posições novas do dragão-d’água, dos blocos, da cachoeira e do anel 3 (C.5).
+2. As falas de A.4 dizem o número do nível (`{n}`) em vez de 3 ou 5 fixos.
+3. Para achar o sul, ela precisa ficar 0,8 s virada para lá. Se já começou virada, o jogo espera
+   14 s, para dar tempo de ler o pedido.
+4. Cada fala de amigo fica na tela 2 s mais meio segundo por palavra, ou até o “Entendi!”.
+5. Qual pista aparece, com mais de uma atividade começada: a do amigo a até 150 m; senão, de noite,
+   a da Lua, se ainda há uma fase para anotar; senão, a primeira que ela começou.
 
 > **Prompt para C2 a C7:** “Execute a Etapa C{n} do plano J16. Leia antes as seções 1.9, 1.10 e os
 > Apêndices A.4 e C.4. Quando a etapa tem passo de referência, faça (ou peça ao Claude) e espere o
@@ -1886,6 +1937,24 @@ direção (teste); captura `noite` com os dois dragões aprovada.
 **✋ Validação J16-3 com a Elis:** de quais amigos ela mais gosta? Alguma atividade ficou chata
 ou difícil demais? Ela entende os rumos dos braseiros sem ajuda? Ela quer mais amigos? Ela volta
 às ilhas antigas por conta própria quando ganha um poder?
+
+#### Folha de validação J16-3 (pronta para imprimir / preencher com a Elis)
+- **Publicação:** só em **preview** da branch `j16-ilhas-dos-dragoes` (nunca em `main`); primeiros 10 min sem interferir.
+- **O que observar:**
+  - [ ] De quais amigos dragões ela mais gosta?
+  - [ ] Alguma atividade ficou chata ou difícil demais (esconde-esconde, braseiros, blocos de gelo/sombra, pérolas, cristais musicais, anéis de vento, Cruzeiro do Sul/Lua)?
+  - [ ] Ela entende os rumos dos braseiros e das pérolas pela bússola sem ajuda?
+  - [ ] Ela quer mais amigos?
+  - [ ] Ela volta às ilhas antigas por conta própria quando ganha um poder novo (ex.: Faro, Sopro de brasa, Sopro gelado, Mergulho, Canto, Rajada, Luz da lua)?
+- **As 5 perguntas para a Elis:**
+  1. Do que você mais gostou desta parte dos amigos dragões?
+  2. O que foi difícil de entender ou fazer?
+  3. O que você achou chato ou cansativo?
+  4. O que você gostaria que tivesse no jogo?
+  5. Você quer jogar de novo amanhã?
+- **O que ela pediu de novo (anotações do Diego):**
+  - ____________________________________________________________________________________
+  - ____________________________________________________________________________________
 
 ### Fase D — Segredos, Santuário e Festival
 
@@ -2134,13 +2203,13 @@ ilha apareceu! Aperte M para ver.”
 | brasa | erro | “Esse é o braseiro do {rumo dele}! O {pedido} fica {dica}. Olhe a bússola lá em cima.” Dicas: norte “do lado do N vermelho da bússola”; leste “para onde o sol nasce”; oeste “para onde o sol se põe”; sul “do lado contrário ao norte”; colateral “entre o {a} e o {b}” |
 | brasa | acerto | “Isso! Está quentinho de novo.” |
 | brasa | fim | “Todos acesos! Agora você mesma vai soprar fogo: é o Sopro de brasa. Aperte E perto de algo que precisa de fogo.” |
-| gelo | encontro | “Brrr… oi. Eu sou o dragão-gelo. Faço esculturas de gelo, mas elas sempre derretem. Você me ajuda a guardar 3 blocos na gruta fria?” |
+| gelo | encontro | “Brrr… oi. Eu sou o dragão-gelo. Faço esculturas de gelo, mas elas sempre derretem. Você me ajuda a guardar {n} blocos na gruta fria?” ({n} do C.4) |
 | gelo | pedido | “Pegue um bloco na geleira (E) e leve até a gruta fria. Ela fica do lado da montanha onde o sol quase não bate.” |
 | gelo | dica | “Aqui o sol do meio-dia fica ao norte. Então a sombra mora do lado sul da montanha.” |
 | gelo | soltou no sol | “Ih, aqui bate sol! O bloco vai derreter. Lembra: a sombra mora do lado sul.” |
 | gelo | acerto | “Isso! Aqui ele fica geladinho. Faltam {n}.” (com 1: “Falta 1.”) |
 | gelo | fim | “Agora minhas esculturas vão durar! Tome o Sopro gelado: ele congela a água e esfria até a lava.” |
-| agua | encontro | “Olá! Eu sou o dragão-d’água. Deixei cair 5 pérolas na lagoa. Você pega para mim? Eu digo onde cada uma está, olhando daqui da ilhota.” |
+| agua | encontro | “Olá! Eu sou o dragão-d’água. Deixei cair {n} pérolas na lagoa. Você pega para mim? Eu digo onde cada uma está, olhando daqui da ilhota.” ({n} do C.4) |
 | agua | pedido | “A próxima está a {rumo} da ilhota.” Desafio: “A próxima está a {rumo} da ilhota, a uns {metros} metros.” |
 | agua | acerto | “Uma pérola! Faltam {n}.” |
 | agua | fim | “Todas! Agora vou te ensinar a mergulhar. Na água, segure Shift. Vem comigo!” |
@@ -2154,7 +2223,7 @@ ilha apareceu! Aperte M para ver.”
 | lua | encontro | “Psiu… aqui em cima! Eu sou o dragão-lua. Só saio à noite. Quer aprender a ler o céu?” |
 | lua | Cruzeiro | “Está vendo a cruz de estrelas? É o Cruzeiro do Sul. O braço maior aponta para o sul. Vire o seu dragão para o sul! (Segure V para olhar o céu.)” |
 | lua | achou o sul | “Isso! Com o Cruzeiro do Sul, ninguém se perde à noite.” |
-| lua | calendário | “Agora olhe a Lua. A forma dela muda de noite para noite. Anote no caderno em 3 noites diferentes: pouse aqui no Ninho comigo e aperte E.” |
+| lua | calendário | “Agora olhe a Lua. A forma dela muda de noite para noite. Anote no caderno em {n} noites diferentes: pouse aqui no Ninho comigo e aperte E.” ({n} do C.4) |
 | lua | anotou | “Anotado: Lua {fase}! Faltam {n} noites.” |
 | lua | fase repetida | “Esta Lua você já anotou. Durma e volte numa outra noite!” |
 | lua | fim | “Você aprendeu o caminho da Lua! Tome a Luz da lua: à noite, você vai brilhar e ver coisas escondidas.” |
@@ -2409,7 +2478,8 @@ Para todas as idades:
 | Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | **Únicas:** jequitibá (−395, 45), barriguda (−495, −285), orquídea (−89,7, −82,7, y=128, presa no tronco da árvore maior da `ceu-1`), bromélia (−12, −45, y=144,4 na `ceu-2`) · **Espalhadas:** dente-de-leão (Ninho), samambaia (Floresta), líquen e musgo (Monte Brasa), araucária (Picos base, y≤45) e edelvais (Picos alto, y 35–95), alga (Lagoa fundo −6,5 a −1,5), mandacaru (Cânion) | — |
 | 6 esconderijos do dragão-folha (C1) | Floresta: (−355, 145), (−430, 115), (−445, 55), (−380, 15), (−325, 85), (−410, 160) | — |
 | 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
-| 8 anéis de vento (C6, no passo de referência) | (−65, y=134, −75), (−32, y=145, −56), (−22, y=155, −108), (−52, y=166, −152), (−105, y=154, −158), (−154, y=138, −112), (−162, y=118, −55), (−125, y=126, −72) | — |
+| 8 anéis de vento (C6, no passo de referência) | (−65, y=134, −75), (−32, y=145, −56), (−22, y=155, −108), (−52, y=169,5, −152), (−105, y=154, −158), (−154, y=138, −112), (−162, y=118, −55), (−125, y=126, −72) | — |
+| Casas dos amigos da Fase C (revisão) | dragão-d’água boiando na beira oeste da ilhota (383, y=0,2, 258) · 3 blocos de gelo no patamar a oeste da geleira: (456, −297), (456, −302,5), (460, −307) · cachoeira dos Picos: nasce na crista (448, −233,8) e desce até o pé (433, −226), ao lado do Lago Congelado (`CAMINHO_CACHOEIRA` em `amigos.js`) | — |
 | 24 segredos (D1, no passo de referência) | | — |
 
 ### C.6 Figuras (OpenMoji, commit `aeb8bb3a59e2de39c754ac79180c8131c906acea`, `color/svg`)

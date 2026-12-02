@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { ILHAS, LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
 import { RAIO_COLUNA_CHUVA } from '../caderno.js';
-import { direcaoDaLua, direcaoDoSol, faseDaLua, pesosDoCeu } from '../tempo.js';
+import {
+  direcaoDaLua, direcaoDoSol, faseDaLua, noiteDoRelogio, pesosDoCeu,
+} from '../tempo.js';
 import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
 
@@ -172,11 +174,12 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
             lit = 0.08;
           } else if (uFase < 1.5) {
             // Quarto crescente no hemisfério sul: lado ESQUERDO (-x) iluminado formando "C"
-            vec3 lDir = normalize(vec3(-0.92, 0.05, 0.39));
+            // (metade do disco: “quarto” é a Lua com a metade acesa)
+            vec3 lDir = vec3(-1.0, 0.0, 0.0);
             lit = mix(0.08, 1.0, smoothstep(-0.08, 0.14, dot(n, lDir)));
           } else if (uFase > 2.5) {
             // Quarto minguante: lado DIREITO (+x) iluminado
-            vec3 lDir = normalize(vec3(0.92, 0.05, 0.39));
+            vec3 lDir = vec3(1.0, 0.0, 0.0);
             lit = mix(0.08, 1.0, smoothstep(-0.08, 0.14, dot(n, lDir)));
           }
           vec3 corBase = vec3(0.957, 0.945, 0.863);
@@ -517,7 +520,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       }
       const opLua = luaAcima ? Math.min(1, Math.max(fatorNoite, vLua.y * 2)) : 0;
       astroLua.visible = luaAcima && opLua > 0.02;
-      astroLua.material.uniforms.uFase.value = faseDaLua(dia);
+      astroLua.material.uniforms.uFase.value = faseDaLua(noiteDoRelogio({ dia, hora: h }));
       astroLua.material.uniforms.uOpacidade.value = opLua;
       astroLua.position.set(vLua.x, vLua.y, vLua.z).multiplyScalar(2300);
       virarParaOMeio(astroLua);

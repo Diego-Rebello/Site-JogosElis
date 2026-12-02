@@ -14,7 +14,7 @@ import {
 } from './mundo.js';
 import * as P from './pecas.js';
 import * as PB from './pecas-bichos.js';
-import { criarGeleira, criarRiacho } from './rios.js';
+import { criarCachoeira, criarGeleira, criarRiacho } from './rios.js';
 import { LISTA_ENFEITES, anexarEnfeite, criarBau } from './enfeites.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
@@ -331,6 +331,17 @@ for (const lugar of LUGARES) {
 }
 
 cena.add(criarGeleira(RIOS.geleira, alturaDoTerreno), criarRiacho(RIOS.riacho, alturaDoTerreno));
+{
+  // Cachoeira dos Picos (C3); `?congelada` mostra a escada de gelo. No jogo, o caminho está em amigos.js
+  const cachoeira = criarCachoeira({
+    pontos: [[448, -233.8], [441.5, -230], [436.5, -227.5], [432, -225.5]],
+    larguras: [1.6, 2.2, 2.7, 3.3],
+  }, alturaDoTerreno);
+  const congelada = url.has('congelada');
+  cachoeira.userData.agua.visible = !congelada;
+  cachoeira.userData.escada.visible = congelada;
+  cena.add(cachoeira);
+}
 
 // lava na cratera
 {
@@ -608,6 +619,13 @@ switch (VISTA) {
   case 'lago-congelado': {
     const l = aoLadoDe('lago-congelado');
     olhar([l.x + 13, l.y + 9, l.z + 20], [l.x, l.y + 1, l.z], 50);
+    break;
+  }
+  case 'cachoeira': {
+    // do lado do Lago Congelado, com o dragão-gelo no lugar dele (C3); `&congelada` = escada de gelo
+    const l = aoLadoDe('lago-congelado');
+    porDragao({ especie: 'gelo', idade: 0.75, x: l.x + 4, z: l.z + 4, giro: 0.4, pose: 'parado' });
+    olhar([l.x - 20, l.y + 14, l.z + 34], [l.x + 12, l.y + 19, l.z - 7], 66);
     break;
   }
   case 'gruta-fria': {

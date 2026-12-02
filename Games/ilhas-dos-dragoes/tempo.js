@@ -144,6 +144,17 @@ export function faseDaLua(dia) {
 }
 
 /**
+ * A noite a que o relógio pertence, pelo dia em que ela anoiteceu. A madrugada (0h às 12h) ainda é
+ * a noite de ontem: sem isso a Lua trocava de forma à meia-noite, no meio do céu, e dava para
+ * anotar duas fases na mesma noite (1.10.7).
+ */
+export function noiteDoRelogio(relogio) {
+  const dia = Math.max(1, Math.floor(relogio?.dia ?? 1));
+  const hora = Number.isFinite(relogio?.hora) ? ((relogio.hora % 24) + 24) % 24 : HORA_INICIAL;
+  return hora < 12 ? Math.max(1, dia - 1) : dia;
+}
+
+/**
  * Dormir no Ninho (seção 1.13):
  * - de dia (5h <= h < 19h): pula para as 19h do mesmo dia;
  * - de noite (h >= 19h): pula para as 6h do dia seguinte;

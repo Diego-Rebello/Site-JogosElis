@@ -10,10 +10,25 @@ import { alvosFaroProximos } from '../poderes.js';
 import { PEROLAS_LAGOA } from '../amigos.js';
 import { pontaDaAsa } from './enfeites.js';
 import * as P from './pecas.js';
+import { alturaDaMalha } from './rios.js';
 
 const MAX_BRILHOS = 128;
 const MAX_PEGADAS_FARO = 32;
 const PARTICULAS_CRESCER = 36;
+
+/** Pegada de dragão deitada no chão: a almofada e três dedos, que apontam para +z. */
+function geometriaDaPegada() {
+  const bola = (x, z, rx, rz) => {
+    const forma = new THREE.Shape();
+    forma.absellipse(x, z, rx, rz, 0, Math.PI * 2);
+    return forma;
+  };
+  const geo = new THREE.ShapeGeometry([
+    bola(0, -0.14, 0.36, 0.3), bola(-0.36, 0.34, 0.13, 0.2), bola(0, 0.46, 0.14, 0.23), bola(0.36, 0.34, 0.13, 0.2),
+  ], 5);
+  geo.rotateX(Math.PI / 2); // o “para cima” do desenho vira +z
+  return geo;
+}
 
 /**
  * Gerencia efeitos visuais leves da cena:
@@ -223,14 +238,14 @@ export function criarEfeitos(cena) {
   const pontaV = new THREE.Vector3();
 
   // -------- Pegadas brilhantes do Faro (1 InstancedMesh, a cada 2 m até 60 m) --------
-  const geoPegada = new THREE.CircleGeometry(0.48, 8);
-  geoPegada.rotateX(-Math.PI / 2);
+  const geoPegada = geometriaDaPegada();
   const matPegada = new THREE.MeshBasicMaterial({
-    color: 0xa8ff78,
+    color: 0xfff3a0, // creme-dourado: o verde-claro sumia na grama
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.9,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
   });
   const instPegadas = new THREE.InstancedMesh(geoPegada, matPegada, MAX_PEGADAS_FARO);
   instPegadas.name = 'pegadas-faro';
@@ -240,6 +255,11 @@ export function criarEfeitos(cena) {
   const matPegadaInst = new THREE.Matrix4();
   const posPegadaV = new THREE.Vector3();
   const quatPegada = new THREE.Quaternion();
+  const normalPegada = new THREE.Vector3();
+  const frentePegada = new THREE.Vector3();
+  const ladoPegada = new THREE.Vector3();
+  const basePegada = new THREE.Matrix4();
+  const chaoDesenhado = (x, z) => Math.max(0, alturaDaMalha(alturaDoTerreno, x, z));
   const escPegada = new THREE.Vector3();
 
   function atualizarPegadasFaro(t, estado, contexto) {
@@ -261,8 +281,6 @@ export function criarEfeitos(cena) {
     const nz = dz / dist;
     const lx = -nz;
     const lz = nx;
-    const ang = Math.atan2(nx, nz);
-    quatPegada.setFromAxisAngle(eixoY, ang);
 
     const qtd = Math.min(MAX_PEGADAS_FARO, Math.floor((dist - 1) / 2));
     for (let i = 0; i < qtd; i += 1) {
@@ -270,7 +288,16 @@ export function criarEfeitos(cena) {
       const lado = i % 2 === 0 ? 0.36 : -0.36;
       const px = ref.x + nx * passoDist + lx * lado;
       const pz = ref.z + nz * passoDist + lz * lado;
-      const py = Math.max(0.15, alturaDoTerreno(px, pz) + 0.16);
+      const py = chaoDesenhado(px, pz) + 0.14;
+      // deitada na ladeira, com os dedos apontando para o alvo
+      normalPegada.set(
+        chaoDesenhado(px - 0.6, pz) - chaoDesenhado(px + 0.6, pz),
+        1.2,
+        chaoDesenhado(px, pz - 0.6) - chaoDesenhado(px, pz + 0.6),
+      ).normalize();
+      ladoPegada.crossVectors(normalPegada, frentePegada.set(nx, 0, nz)).normalize();
+      frentePegada.crossVectors(ladoPegada, normalPegada);
+      quatPegada.setFromRotationMatrix(basePegada.makeBasis(ladoPegada, normalPegada, frentePegada));
       const pulso = 0.78 + Math.sin(t * 5 - i * 0.7) * 0.25;
       posPegadaV.set(px, py, pz);
       escPegada.setScalar(pulso);
@@ -280,7 +307,7 @@ export function criarEfeitos(cena) {
     instPegadas.count = qtd;
     instPegadas.visible = qtd > 0;
     instPegadas.instanceMatrix.needsUpdate = true;
-    matPegada.opacity = 0.62 + Math.sin(t * 4) * 0.16;
+    matPegada.opacity = 0.84 + Math.sin(t * 4) * 0.12;
   }
 
   // -------- Brasa emprestada flutuando sobre a cabeça do dragão (1.10.2, C2) --------
@@ -412,6 +439,32 @@ export function criarEfeitos(cena) {
   perolaAtiva.visible = false;
   cena.add(perolaAtiva);
 
+  // Clarão da pérola na flor da água: vista de cima, a 4 m de fundo, ela quase sumia no azul
+  const clarao = new THREE.Mesh(
+    new THREE.CircleGeometry(1.7, 24),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uForca: { value: 0.5 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform float uForca;
+        varying vec2 vUv;
+        void main() {
+          float d = length(vUv * 2.0 - 1.0);
+          float miolo = smoothstep(0.34, 0.22, d);
+          float aura = pow(max(0.0, 1.0 - d), 1.4) * 0.75;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.86, 0.5), vec3(1.0, 0.98, 0.9), miolo), min(1.0, (aura + miolo) * uForca));
+        }
+      `,
+    }),
+  );
+  clarao.rotation.x = -Math.PI / 2;
+  clarao.renderOrder = 3; // depois da água, que também é transparente e o cobria
+  clarao.visible = false;
+  cena.add(clarao);
+
   const BOLHAS_MAX = 40;
   const posBolhas = new Float32Array(BOLHAS_MAX * 3);
   const faseBolhas = new Float32Array(BOLHAS_MAX);
@@ -461,6 +514,9 @@ export function criarEfeitos(cena) {
         const brilhaPasseio = estado.nivel === 'passeio' && dist <= 40;
         perolaAtiva.material.emissiveIntensity = brilhaPasseio ? 1.55 + Math.sin(t * 5) * 0.45 : 0.95;
         perolaAtiva.scale.setScalar(brilhaPasseio ? 1.25 : 1.0);
+        clarao.position.set(p.x, 0.55, p.z);
+        clarao.scale.setScalar((brilhaPasseio ? 1.7 : 1) * (1 + Math.sin(t * 3) * 0.08));
+        clarao.material.uniforms.uForca.value = (brilhaPasseio ? 1.1 : 0.75) + Math.sin(t * 3) * 0.12;
       } else {
         perolaAtiva.visible = false;
       }
@@ -469,6 +525,7 @@ export function criarEfeitos(cena) {
     }
 
     const submerso = estado.posicao?.modo === 'mergulho';
+    clarao.visible = perolaAtiva.visible && !submerso;
     pontosBolhas.visible = submerso;
     if (submerso && estado.posicao) {
       matBolhas.uniforms.uTempo.value = t;

@@ -335,8 +335,10 @@ export function acaoPerto(estado, contexto = {}) {
   if (perto(CASA_CORUJA, 12)) {
     return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
   }
+  // O dragão-lua conversa de até 45 m: perto assim do baú ou do meio do Ninho, quem manda é o lugar
   const acaoAmg = amigoPertoParaFalar(estado, contexto);
-  if (acaoAmg) return acaoAmg;
+  const daLua = acaoAmg?.amigo === 'lua';
+  if (acaoAmg && !daLua) return acaoAmg;
   if (!estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && perto(RELOGIO_DE_SOL, 10)) {
     return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
   }
@@ -344,11 +346,15 @@ export function acaoPerto(estado, contexto = {}) {
   if (baixo && perto(BAU_ARMARIO, RAIO_BAU)) {
     return { tipo: 'armario', rotulo: 'E: abrir o Armário' };
   }
+  const noNinho = p.modo === 'chao' && perto(NINHO_LUGAR, 10);
+  // Enquanto ela ainda procura o sul, dá para dormir no Ninho (a conversa já começou)
+  const soRepete = daLua && acaoAmg.tipo === 'amigo' && estado.amigos?.lua?.etapa === 'atividade';
+  if (daLua && !(soRepete && noNinho)) return acaoAmg;
   // 2 & 3. Pegar/soltar ou usar poder no alvo do lugar (C2–C7)
   const acaoPoder = alvoDePoderPerto(estado, contexto);
   if (acaoPoder) return acaoPoder;
   // 4 (de lugar). Descansar no Ninho
-  if (p.modo === 'chao' && perto(NINHO_LUGAR, 10)) {
+  if (noNinho) {
     return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   }
   return null;

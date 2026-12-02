@@ -164,7 +164,7 @@ export const FALAS_AMIGOS = Object.freeze({
     fim: 'Todos acesos! Agora você mesma vai soprar fogo: é o Sopro de brasa. Aperte E perto de algo que precisa de fogo.',
   }),
   gelo: Object.freeze({
-    encontro: 'Brrr… oi. Eu sou o dragão-gelo. Faço esculturas de gelo, mas elas sempre derretem. Você me ajuda a guardar 3 blocos na gruta fria?',
+    encontro: 'Brrr… oi. Eu sou o dragão-gelo. Faço esculturas de gelo, mas elas sempre derretem. Você me ajuda a guardar {n} blocos na gruta fria?',
     pedido: 'Pegue um bloco na geleira (E) e leve até a gruta fria. Ela fica do lado da montanha onde o sol quase não bate.',
     dica: 'Aqui o sol do meio-dia fica ao norte. Então a sombra mora do lado sul da montanha.',
     soltouNoSol: 'Ih, aqui bate sol! O bloco vai derreter. Lembra: a sombra mora do lado sul.',
@@ -173,7 +173,7 @@ export const FALAS_AMIGOS = Object.freeze({
     fim: 'Agora minhas esculturas vão durar! Tome o Sopro gelado: ele congela a água e esfria até a lava.',
   }),
   agua: Object.freeze({
-    encontro: 'Olá! Eu sou o dragão-d’água. Deixei cair 5 pérolas na lagoa. Você pega para mim? Eu digo onde cada uma está, olhando daqui da ilhota.',
+    encontro: 'Olá! Eu sou o dragão-d’água. Deixei cair {n} pérolas na lagoa. Você pega para mim? Eu digo onde cada uma está, olhando daqui da ilhota.',
     pedido: 'A próxima está a {rumo} da ilhota.',
     pedidoDesafio: 'A próxima está a {rumo} da ilhota, a uns {metros} metros.',
     acertoUm: 'Uma pérola! Falta 1.',
@@ -195,7 +195,7 @@ export const FALAS_AMIGOS = Object.freeze({
     encontro: 'Psiu… aqui em cima! Eu sou o dragão-lua. Só saio à noite. Quer aprender a ler o céu?',
     cruzeiro: 'Está vendo a cruz de estrelas? É o Cruzeiro do Sul. O braço maior aponta para o sul. Vire o seu dragão para o sul! (Segure V para olhar o céu.)',
     achouSul: 'Isso! Com o Cruzeiro do Sul, ninguém se perde à noite.',
-    calendario: 'Agora olhe a Lua. A forma dela muda de noite para noite. Anote no caderno em 3 noites diferentes: pouse aqui no Ninho comigo e aperte E.',
+    calendario: 'Agora olhe a Lua. A forma dela muda de noite para noite. Anote no caderno em {n} noites diferentes: pouse aqui no Ninho comigo e aperte E.',
     anotouUm: 'Anotado: Lua {fase}! Falta 1 noite.',
     anotou: 'Anotado: Lua {fase}! Faltam {n} noites.',
     faseRepetida: 'Esta Lua você já anotou. Durma e volte numa outra noite!',

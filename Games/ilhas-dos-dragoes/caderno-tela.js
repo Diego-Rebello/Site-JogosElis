@@ -14,6 +14,93 @@ const ICONE_ILHA = {
   arquipelago: 'bussola',
 };
 
+const NOMES_FASES_LUA = [
+  'Lua nova',
+  'Quarto crescente',
+  'Lua cheia',
+  'Quarto minguante',
+];
+
+function criarSvgFaseLua(fase) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('width', '56');
+  svg.setAttribute('height', '56');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const disco = document.createElementNS(ns, 'circle');
+  disco.setAttribute('cx', '32');
+  disco.setAttribute('cy', '32');
+  disco.setAttribute('r', '26');
+  disco.setAttribute('fill', '#21294b');
+  disco.setAttribute('stroke', '#8da0d8');
+  disco.setAttribute('stroke-width', '2.5');
+  svg.append(disco);
+
+  if (fase === 2) {
+    const cheia = document.createElementNS(ns, 'circle');
+    cheia.setAttribute('cx', '32');
+    cheia.setAttribute('cy', '32');
+    cheia.setAttribute('r', '25');
+    cheia.setAttribute('fill', '#fff0b3');
+    svg.append(cheia);
+  } else if (fase === 1) {
+    // Hemisfério sul: quarto crescente com a metade esquerda acesa (como um "C"), igual à do céu
+    const cres = document.createElementNS(ns, 'path');
+    cres.setAttribute('d', 'M 32 7 A 25 25 0 0 0 32 57 Z');
+    cres.setAttribute('fill', '#fff0b3');
+    svg.append(cres);
+  } else if (fase === 3) {
+    // Hemisfério sul: quarto minguante com a metade direita acesa
+    const ming = document.createElementNS(ns, 'path');
+    ming.setAttribute('d', 'M 32 7 A 25 25 0 0 1 32 57 Z');
+    ming.setAttribute('fill', '#fff0b3');
+    svg.append(ming);
+  }
+  return svg;
+}
+
+function criarCalendarioLuaEl(estado) {
+  const anotadas = new Set(estado?.lua?.fasesAnotadas ?? []);
+  const sec = document.createElement('section');
+  sec.className = 'calendario-lua';
+  sec.setAttribute('aria-label', 'Calendário da Lua');
+
+  const tit = document.createElement('h3');
+  tit.className = 'calendario-lua__titulo';
+  tit.textContent = 'Calendário da Lua';
+  sec.append(tit);
+
+  const grade = document.createElement('div');
+  grade.className = 'calendario-lua__grade';
+  for (let f = 0; f < 4; f += 1) {
+    const tem = anotadas.has(f);
+    const nome = NOMES_FASES_LUA[f];
+    const quadro = document.createElement('div');
+    quadro.className = `calendario-lua__fase${tem ? ' calendario-lua__fase--anotada' : ''}`;
+    quadro.setAttribute('role', 'img');
+    quadro.setAttribute('aria-label', tem ? `${nome}: anotada` : `${nome}: ainda não anotada`);
+
+    if (tem) {
+      quadro.append(criarSvgFaseLua(f));
+    } else {
+      const qm = document.createElement('span');
+      qm.className = 'calendario-lua__vazio';
+      qm.setAttribute('aria-hidden', 'true');
+      qm.textContent = '?';
+      quadro.append(qm);
+    }
+    const rot = document.createElement('span');
+    rot.className = 'calendario-lua__rotulo';
+    rot.textContent = tem ? nome : 'Não anotada';
+    quadro.append(rot);
+    grade.append(quadro);
+  }
+  sec.append(grade);
+  return sec;
+}
+
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
   ['ceu', 'Ilhas do Céu'],
@@ -171,6 +258,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     const entradasAba = ENTRADAS.filter(e => e.aba === abaAtual);
     let btnAtivoRef = null;
     elCartoes.replaceChildren(
+      ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
       ...entradasAba.map((ent) => {
         const reg = descobertasMap[ent.id];
         const ativo = ent.id === selecionadaId;

@@ -11,8 +11,10 @@ import {
   ZONA_SOMBRA_GRUTA,
   atualizarAmigos,
   cristalNaDirecao,
+  ehNoite,
   estaCarregandoBloco,
   obterEstadoAmigo,
+  olhandoParaSul,
   pistaDaAtividade,
   posicaoDoAmigo,
   rumoOposto,
@@ -458,6 +460,87 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
       expect(obterEstadoAmigo(e, 'nuvem').etapa).toBe('amigo');
       expect(e.poderes).toContain('rajada');
       expect(e.caderno['dragao-nuvem']).toBeDefined();
+    }
+  });
+
+  it('Etapa C7: dragão-lua nos 3 níveis, Cruzeiro do Sul (±22,5°), 1 fase/noite sem repetir e Luz da lua', () => {
+    expect(ehNoite(21)).toBe(true);
+    expect(ehNoite(10)).toBe(false);
+    expect(olhandoParaSul(180)).toBe(true);
+    expect(olhandoParaSul(180 + 22.5)).toBe(true);
+    expect(olhandoParaSul(180 - 22.5)).toBe(true);
+    expect(olhandoParaSul(180 + 23)).toBe(false);
+    expect(olhandoParaSul(0)).toBe(false);
+
+    // Filhote ou de dia não inicia com o dragão-lua
+    const diaJovem = {
+      ...criarEstado({ nome: 'Faísca', nivel: 'aventura' }),
+      etapa: 'jogando',
+      dragao: { ...criarEstado().dragao, idade: 'jovem' },
+      relogio: { dia: 1, hora: 10 },
+    };
+    const deDia = executarAcaoE({ ...diaJovem, posicao: { ...diaJovem.posicao, x: 0, z: 250 } }).estado;
+    expect(obterEstadoAmigo(deDia, 'lua').etapa).toBe('escondido');
+    const filhoteDeNoite = executarAcaoE({
+      ...diaJovem,
+      dragao: { ...diaJovem.dragao, idade: 'filhote' },
+      relogio: { dia: 1, hora: 21 },
+      posicao: { ...diaJovem.posicao, x: 0, z: 250 },
+    }).estado;
+    expect(obterEstadoAmigo(filhoteDeNoite, 'lua').etapa).toBe('escondido');
+
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      let e = criarEstado({ nome: 'Faísca', nivel });
+      e = {
+        ...e,
+        etapa: 'jogando',
+        dragao: { ...e.dragao, idade: 'jovem' },
+        relogio: { dia: 1, hora: 21 },
+      };
+
+      // Conversa à noite no Ninho -> etapa 'atividade', subetapa 'cruzeiro'
+      e = executarAcaoE({ ...e, posicao: { ...e.posicao, x: -18, y: 14, z: 262 } }).estado;
+      expect(obterEstadoAmigo(e, 'lua').etapa).toBe('atividade');
+      expect(obterEstadoAmigo(e, 'lua').dados.subetapa).toBe('cruzeiro');
+
+      // 23° do sul NÃO descobre o Cruzeiro do Sul; 22° descobre
+      e = atualizarAmigos({ ...e, posicao: { ...e.posicao, direcao: 203 } }, 0.1).estado;
+      expect(obterEstadoAmigo(e, 'lua').dados.subetapa).toBe('cruzeiro');
+
+      e = atualizarAmigos({ ...e, posicao: { ...e.posicao, direcao: 202 } }, 0.5).estado;
+      expect(obterEstadoAmigo(e, 'lua').dados.subetapa).toBe('cruzeiro'); // precisa ficar no sul
+      e = atualizarAmigos(e, 0.5).estado;
+      expect(obterEstadoAmigo(e, 'lua').dados.subetapa).toBe('calendario');
+      expect(e.caderno['cruzeiro-do-sul']).toBeDefined();
+
+      // Pousado no Ninho no dia 1 (fase cheia=2): anota 1 vez; no dia 2 (também cheia=2) não duplica
+      const pousadoNinho = { ...e.posicao, x: -18, y: 13.7, z: 262, modo: 'chao' };
+      e = executarAcaoE({ ...e, posicao: pousadoNinho }).estado;
+      expect(e.lua.fasesAnotadas).toEqual([2]);
+
+      const rMesmoDia = executarAcaoE({ ...e, posicao: pousadoNinho });
+      expect(rMesmoDia.acao?.tipo).toBe('dormir');
+      expect(rMesmoDia.estado.lua.fasesAnotadas).toEqual([2]);
+
+      const rDia2MesmaFase = executarAcaoE({ ...e, relogio: { dia: 2, hora: 21 }, posicao: pousadoNinho });
+      expect(rDia2MesmaFase.eventos.some(ev => ev.tipo === 'amigoFala' && ev.texto.includes('já anotou'))).toBe(true);
+      expect(rDia2MesmaFase.estado.lua.fasesAnotadas).toEqual([2]);
+
+      // Avança para dias com fases distintas: dia 3 (fase 3), dia 5 (fase 0), dia 7 (fase 1)
+      const total = nivel === 'passeio' ? 2 : (nivel === 'desafio' ? 4 : 3);
+      const diasDistintos = [3, 5, 7];
+      for (let i = 0; i < total - 1; i += 1) {
+        e = executarAcaoE({
+          ...e,
+          relogio: { dia: diasDistintos[i], hora: 21 },
+          posicao: pousadoNinho,
+        }).estado;
+      }
+
+      expect(e.lua.fasesAnotadas).toHaveLength(total);
+      expect(obterEstadoAmigo(e, 'lua').etapa).toBe('amigo');
+      expect(e.poderes).toContain('lua');
+      expect(e.caderno['dragao-lua']).toBeDefined();
     }
   });
 });

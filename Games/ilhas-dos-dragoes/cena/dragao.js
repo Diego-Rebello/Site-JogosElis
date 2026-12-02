@@ -529,20 +529,32 @@ function normaisPlanas(geo) {
 }
 
 function criarMaterialDragao() {
+  const uBrilhoLua = { value: 0 };
   const matCompartilhado = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.62,
     metalness: 0,
   });
+  matCompartilhado.userData.uBrilhoLua = uBrilhoLua;
   matCompartilhado.onBeforeCompile = (shader) => {
+    shader.uniforms.uBrilhoLua = uBrilhoLua;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aEmissive;\nvarying vec3 vEmissive;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmissive = aEmissive;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vEmissive;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmissive;');
+      .replace('#include <common>', '#include <common>\nuniform float uBrilhoLua;\nvarying vec3 vEmissive;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmissive + diffuseColor.rgb * uBrilhoLua;');
   };
   return matCompartilhado;
+}
+
+/** Liga/ajusta o brilho noturno do corpo ("Luz da lua", Etapa C7: 0,35 à noite). */
+export function definirBrilhoLua(dragao, valor = 0) {
+  if (!dragao?.raiz) return;
+  dragao.raiz.traverse((o) => {
+    const u = o.material?.userData?.uBrilhoLua;
+    if (u) u.value = valor;
+  });
 }
 
 /**

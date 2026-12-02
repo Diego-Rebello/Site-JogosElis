@@ -22,12 +22,14 @@ import {
   passo,
   tocarOvo,
 } from './jogo.js';
-import { PODER_DO_AMIGO, estaCarregandoBloco } from './amigos.js';
+import {
+  ENTRADA_DO_AMIGO, PODER_DO_AMIGO, ehNoite, estaCarregandoBloco,
+} from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
 import {
   AVISOS, FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
-import { ABAS_CADERNO } from './dados.js';
+import { ABAS_CADERNO, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
 import { alternarAlfinete } from './mapa.js';
@@ -58,7 +60,12 @@ import { criarLugares } from './cena/lugares.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
 import {
-  aplicarEnfeiteDragao, aplicarPose, atualizarCoresDragao, criarDragao, juntarDragao,
+  aplicarEnfeiteDragao,
+  aplicarPose,
+  atualizarCoresDragao,
+  criarDragao,
+  definirBrilhoLua,
+  juntarDragao,
 } from './cena/dragao.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
@@ -757,9 +764,16 @@ if (!rend) {
   let tempoConversaCoruja = 0;
   let ultimoMarcoRelogio = -1;
 
-  function mostrarConversaCoruja(texto, duracao = 9) {
+  let quemFala = null;
+
+  /** Tempo para uma criança de 9 anos ler com calma: 2 palavras por segundo, mais 2 s de folga. */
+  const tempoDeLeitura = texto => 2 + texto.split(/\s+/).length / 2;
+
+  /** `falante` é a entrada do caderno do amigo dragão que fala; sem ele, quem fala é a Coruja. */
+  function mostrarConversaCoruja(texto, duracao = 9, falante = null) {
     conversaCoruja = texto;
-    tempoConversaCoruja = duracao;
+    quemFala = falante;
+    tempoConversaCoruja = Math.max(duracao, tempoDeLeitura(texto));
   }
 
   // Avisos do voo (Apêndice A.3, “Avisos”): teto, limite, lava e o primeiro respingo.
@@ -830,6 +844,8 @@ if (!rend) {
     if (vistaFixa) return;
     ceu.definirSubmerso(estado.posicao?.modo === 'mergulho');
     const h = estado.relogio?.hora ?? 9;
+    const brilho = estado.poderes?.includes('lua') && ehNoite(h) ? 0.35 : 0;
+    definirBrilhoLua(dragaoJogador, brilho);
     const dia = estado.relogio?.dia ?? 1;
     const fatorNoite = ceu.atualizarTempo(h, dia, { ehVistaFixa: false });
     agua.atualizarNoite(fatorNoite);
@@ -977,7 +993,7 @@ if (!rend) {
         mostrarConversaCoruja(ev.fala, 8);
       }
       if (ev.tipo === 'amigoFala') {
-        mostrarConversaCoruja(ev.texto, 10);
+        mostrarConversaCoruja(ev.texto, 6, ENTRADA_POR_ID[ENTRADA_DO_AMIGO[ev.amigo]]);
       }
       if (ev.tipo === 'amigoVoar') {
         amigosCena.iniciarVoo(ev.amigo, ev.de, ev.para, camera.position, dirCamVec);
@@ -1754,6 +1770,15 @@ if (!rend) {
       aba: 'dragoes',
       id: opcoesDev.estadoDemo ? 'dragao-folha' : 'faisca',
     });
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'calendario-lua') {
+    estado = {
+      ...estado,
+      lua: { ...(estado.lua ?? {}), fasesAnotadas: [1, 2] },
+    };
+    cadernoTela.abrir(estado, {
+      aba: 'ceu',
+      id: 'lua',
+    });
   } else if (import.meta.env.DEV && opcoesDev.vista === 'mapa') {
     mapaTela.abrir(estado);
   } else if (import.meta.env.DEV && opcoesDev.vista === 'armario') {
@@ -1829,7 +1854,7 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.em || opcoesDev.olharLua)) {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.em || opcoesDev.olharLua)) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
@@ -1859,10 +1884,11 @@ if (!rend) {
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
-          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.hudForcado !== false,
+          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.hudForcado !== false,
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
           conversaCoruja,
+          quemFala,
         });
       } else if (!pausado && !avisoBreveAberto && !confirmarAberto && !dormirAberto && !lembreteAberto && !armarioAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
         tempoSessaoAtivo += dt;
@@ -1984,6 +2010,7 @@ if (!rend) {
           mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
           conversaCoruja,
+          quemFala,
         });
       }
     }

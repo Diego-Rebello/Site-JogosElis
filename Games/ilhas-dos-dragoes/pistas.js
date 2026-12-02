@@ -64,21 +64,19 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
   const amigos = estado?.amigos ?? {};
   const hora = estado?.relogio?.hora ?? 9;
   const ehNoite = hora >= 19 || hora < 5;
+  const chamaLua = faseAtiva('C', faseAtual)
+    && (estado?.dragao?.idade ?? 'filhote') !== 'filhote'
+    && ehNoite
+    && !['atividade', 'amigo'].includes(amigos.lua?.etapa);
 
   if (faseAtiva('C', faseAtual) && estado?.etapa === 'jogando') {
     const ativa = pistaDaAtividade(estado, estado?.nivel ?? 'aventura');
-    if (ativa) return ativa.id;
+    // Longe do lugar da atividade, a noite chama para o dragão-lua (regra logo abaixo)
+    if (ativa && (ativa.aqui || !chamaLua)) return ativa.id;
   }
 
   // Lua passa na frente de todas à noite quando o dragão já é jovem e o dragão-lua ainda não é amigo
-  if (
-    faseAtiva('C', faseAtual)
-    && estado?.dragao?.idade !== 'filhote'
-    && ehNoite
-    && amigos.lua?.etapa !== 'amigo'
-  ) {
-    return 'lua';
-  }
+  if (chamaLua) return 'lua';
 
   const mirantes = estado?.mirantes ?? [];
   const cadernoMap = mapaCaderno(estado);

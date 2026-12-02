@@ -5,11 +5,13 @@ import {
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from '../bichos.js';
 import { criarBau } from './enfeites.js';
 import * as P from './pecas.js';
-import { criarGeleira, criarRiacho } from './rios.js';
+import {
+  alturaDaMalha, criarCachoeira, criarGeleira, criarRiacho,
+} from './rios.js';
 import { ENTRADA_POR_ID } from '../dados.js';
 import { marcoQuePisca } from '../pistas.js';
 import {
-  BLOCOS_GELEIRA, CACHOEIRA_PICOS, ZONA_SOMBRA_GRUTA, cristalNaDirecao,
+  BLOCOS_GELEIRA, CACHOEIRA_PICOS, CAMINHO_CACHOEIRA, ZONA_SOMBRA_GRUTA, cristalNaDirecao,
 } from '../amigos.js';
 import {
   BAU_ARMARIO, CRISTAIS_CANTANTES, GIRO_DO_BAU, IPES, PEDRAS_DA_FOCA,
@@ -382,46 +384,19 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   anelSombraGelo.visible = false;
   cena.add(anelSombraGelo);
 
-  // Cachoeira dos Picos (C3): água corrente ou escada de gelo ao receber Sopro gelado
+  // Cachoeira dos Picos (C3): água caindo no paredão ou escada de gelo, com o Sopro gelado
+  const cachoeira = criarCachoeira(CAMINHO_CACHOEIRA, alturaDoTerreno);
+  const aguaCachoeira = cachoeira.userData.agua;
+  const escadaCachoeira = P.juntarComCores(cachoeira.userData.escada);
   const cachoeiraGrupo = new THREE.Group();
-  const cX = CACHOEIRA_PICOS.x;
-  const cZ = CACHOEIRA_PICOS.z;
-  const aguaCachoeiraGrupo = new THREE.Group();
-  const geloCachoeiraGrupo = new THREE.Group();
-  const matAguaQueda = new THREE.MeshStandardMaterial({
-    color: 0x5ed2f7,
-    emissive: 0x165e88,
-    emissiveIntensity: 0.35,
-    transparent: true,
-    opacity: 0.82,
-    roughness: 0.25,
-    flatShading: true,
-  });
-  const matEscadaGelo = new THREE.MeshStandardMaterial({
-    color: 0xcbf2ff,
-    emissive: 0x2b6e9e,
-    emissiveIntensity: 0.28,
-    roughness: 0.15,
-    flatShading: true,
-  });
-  for (let i = 0; i < 6; i += 1) {
-    const f = i / 5;
-    const px = cX + f * 12;
-    const pz = cZ - f * 10;
-    const py = Math.max(0, alturaDoTerreno(px, pz));
-    const gota = new THREE.Mesh(new THREE.BoxGeometry(3.2 - f * 0.4, 2.2, 2.4), matAguaQueda);
-    gota.position.set(px, py + 0.8, pz);
-    aguaCachoeiraGrupo.add(gota);
-    const degrau = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.35, 2.8), matEscadaGelo);
-    degrau.position.set(px, py + 0.55, pz);
-    geloCachoeiraGrupo.add(degrau);
-  }
-  const aguaCachoeira = P.juntarComCores(aguaCachoeiraGrupo, { sombra: false });
-  const escadaCachoeira = P.juntarComCores(geloCachoeiraGrupo, { sombra: false });
+  cachoeiraGrupo.add(
+    aguaCachoeira,
+    escadaCachoeira,
+    P.juntarComCores(cachoeira.userData.espuma, { sombra: false }),
+  );
   escadaCachoeira.visible = false;
-  cachoeiraGrupo.add(aguaCachoeira, escadaCachoeira);
   cena.add(cachoeiraGrupo);
-  gruposPorLocal.push({ x: cX, z: cZ, obj: cachoeiraGrupo });
+  gruposPorLocal.push({ x: CACHOEIRA_PICOS.x, z: CACHOEIRA_PICOS.z, obj: cachoeiraGrupo });
   let fatorCongelamento = 0;
 
   function atualizarEstado(estado, dirSol, t = 0) {
@@ -511,7 +486,9 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
     for (let i = 0; i < blocosGelo.length; i += 1) {
       const m = blocosGelo[i];
       const b = blocosDados[i];
-      if (!emAtividadeGelo || !b || b.estado === 'carregando') {
+      // Os blocos guardados na gruta continuam lá depois da amizade (“vão durar!”)
+      const guardado = infoGelo?.etapa === 'amigo' && b?.estado === 'entregue';
+      if (!b || b.estado === 'carregando' || !(emAtividadeGelo || guardado)) {
         m.visible = false;
         continue;
       }
@@ -519,7 +496,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
       const dx = b.estado === 'entregue' ? (i - 1) * 1.1 : 0;
       const bx = b.x + dx;
       const bz = b.z;
-      const by = Math.max(0, alturaDoTerreno(bx, bz));
+      const by = Math.max(0, alturaDaMalha(alturaDoTerreno, bx, bz));
       const escala = b.estado === 'derretendo'
         ? Math.max(0.22, 1 - (b.tempoDerreter ?? 0) / 6)
         : 1;
@@ -536,8 +513,10 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
     fatorCongelamento += (alvoCong - fatorCongelamento) * 0.14;
     if (Math.abs(alvoCong - fatorCongelamento) < 0.02) fatorCongelamento = alvoCong;
     escadaCachoeira.visible = fatorCongelamento > 0.05;
-    escadaCachoeira.scale.y = Math.max(0.05, fatorCongelamento);
+    // A escada sai de dentro da água, e a água some quando ela a cobre
+    escadaCachoeira.position.y = (fatorCongelamento - 1) * 3;
     aguaCachoeira.visible = fatorCongelamento < 0.95;
+    if (aguaCachoeira.visible && fatorCongelamento < 0.05) cachoeira.userData.correr(t);
 
     // Cristais cantantes do Cânion (C5): brilho quando toca ou está na mira
     const cristaisObj = objetos['cristais-cantantes'];

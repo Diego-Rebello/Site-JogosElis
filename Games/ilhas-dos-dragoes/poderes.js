@@ -76,9 +76,9 @@ export function alvoDePoderPerto(estado, contexto = {}) {
 
   if (estado?.etapa !== 'jogando') return null;
   const p = estado.posicao;
-  const poder = poderDeSoproAtual(estado);
 
-  if (poder === 'gelo' && !estado.cachoeiraCongelada && p) {
+  // O alvo do lugar usa o poder certo, seja qual for o escolhido para o sopro livre (1.9, regra 3)
+  if (estado.poderes?.includes?.('gelo') && !estado.cachoeiraCongelada && p) {
     const d = Math.hypot(p.x - CACHOEIRA_PICOS.x, p.z - CACHOEIRA_PICOS.z);
     if (d <= 12) {
       return {

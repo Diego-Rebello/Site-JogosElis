@@ -53,6 +53,7 @@ export function criarHud({
   const elCrescimento = document.getElementById('hud-crescimento');
   const elCorujaConversa = document.getElementById('hud-coruja-conversa');
   const elCorujaTexto = document.getElementById('hud-coruja-texto');
+  const elCorujaFigura = document.getElementById('hud-coruja-figura');
 
   document.getElementById('btn-mapa')?.addEventListener('click', () => aoAbrirMapa?.());
   document.getElementById('btn-caderno')?.addEventListener('click', () => aoAbrirCaderno?.());
@@ -139,6 +140,7 @@ export function criarHud({
   let ultimasEstrelas = -1;
   let ultimasDescobertas = -1;
   let ultimaPista = '';
+  let ultimaFala = '';
 
   function atualizarBussola(direcao, forcar = false) {
     if (!elBussola) return;
@@ -168,6 +170,7 @@ export function criarHud({
     mostrarTeclas = true,
     acaoE = '',
     conversaCoruja = '',
+    quemFala = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -288,7 +291,17 @@ export function criarHud({
     if (elCorujaConversa && elCorujaTexto) {
       if (conversaCoruja) {
         elCorujaConversa.hidden = false;
-        if (elCorujaTexto.textContent !== conversaCoruja) elCorujaTexto.textContent = conversaCoruja;
+        // Os amigos dragões falam nesta mesma caixa, com a figura e o nome deles
+        const chaveFala = `${quemFala?.nome ?? ''}|${conversaCoruja}`;
+        if (chaveFala !== ultimaFala) {
+          ultimaFala = chaveFala;
+          if (elCorujaFigura) elCorujaFigura.src = `/figuras/dragoes/${quemFala?.figura ?? 'coruja'}.svg`;
+          const partes = [document.createTextNode(conversaCoruja)];
+          if (quemFala) {
+            partes.unshift(Object.assign(document.createElement('strong'), { textContent: `${quemFala.nome}: ` }));
+          }
+          elCorujaTexto.replaceChildren(...partes);
+        }
       } else {
         elCorujaConversa.hidden = true;
       }

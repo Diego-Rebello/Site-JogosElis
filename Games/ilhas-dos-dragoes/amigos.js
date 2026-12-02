@@ -7,6 +7,7 @@ import {
 import { CRISTAIS_CANTANTES } from './obstaculos.js';
 import { FALAS_AMIGOS, formatarFala, rumoPorExtenso } from './falas.js';
 import { FASE_ATIVA, descobrir, faseAtiva } from './caderno.js';
+import { faseDaLua, noiteDoRelogio } from './tempo.js';
 
 export const AMIGOS_IDS = Object.freeze(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);
 
@@ -63,15 +64,25 @@ export const BRASEIROS_ALVOS = Object.freeze(
   }),
 );
 
-/** Zona de sombra na Gruta Fria e os 3 blocos de gelo na geleira (1.10.3 / Apêndice C.5, C3). */
+/**
+ * Zona de sombra na Gruta Fria e os 3 blocos de gelo na beira da geleira (1.10.3 / C.5, C3). Eles
+ * ficam no patamar plano do lado oeste dela: no meio da geleira, o gelo (2,6 m) os cobria.
+ */
 export const ZONA_SOMBRA_GRUTA = Object.freeze({ x: 425, z: -175, raio: 12 });
 export const BLOCOS_GELEIRA = Object.freeze([
-  Object.freeze({ x: 462, z: -296 }),
-  Object.freeze({ x: 468, z: -298 }),
-  Object.freeze({ x: 465, z: -292 }),
+  Object.freeze({ x: 456, z: -297 }),
+  Object.freeze({ x: 456, z: -302.5 }),
+  Object.freeze({ x: 460, z: -307 }),
 ]);
-/** Cachoeira dos Picos que congela com o Sopro gelado (C3 / Apêndice C.5). */
-export const CACHOEIRA_PICOS = Object.freeze({ x: 404, z: -232 });
+/**
+ * Cachoeira dos Picos, que congela com o Sopro gelado (C3 / C.5): desce o paredão a leste do Lago
+ * Congelado. `CACHOEIRA_PICOS` é o pé dela; o caminho vai de cima para baixo, como os `RIOS`.
+ */
+export const CACHOEIRA_PICOS = Object.freeze({ x: 433, z: -226 });
+export const CAMINHO_CACHOEIRA = Object.freeze({
+  pontos: [[448, -233.8], [441.5, -230], [436.5, -227.5], [432, -225.5]],
+  larguras: [1.6, 2.2, 2.7, 3.3],
+});
 
 /** Ilhota central e as 5 pérolas rasas da Lagoa de Cristal (1.10.4 / Apêndice C.5, C4). */
 export const ILHOTA_LAGOA = Object.freeze({ x: 405, z: 255 });
@@ -104,12 +115,32 @@ export const SEQUENCIAS_CRISTAL = Object.freeze({
   desafio: Object.freeze([4, 5, 6, 7]),
 });
 
+const NINHO_LUA = LUGARES.find(l => l.id === 'ninho');
+/** Ele voa em círculos de 40 m sobre o Ninho (C7): dali dá para conversar do chão. */
+const RAIO_CONVERSA_LUA = 45;
+/** Precisa ficar virada para o sul um instante, como nas descobertas por mira (1.6). */
+const TEMPO_OLHANDO_SUL = 0.8;
+/** Se já estava virada para o sul ao começar, espera ela ler o pedido antes do “Isso!”. */
+const TEMPO_LENDO_PEDIDO_SUL = 14;
+
+/** Retorna verdadeiro no período noturno do arquipélago (19h às 5h). */
+export function ehNoite(hora = 9) {
+  const h = ((hora % 24) + 24) % 24;
+  return h >= 19 || h < 5;
+}
+
+/** Verdadeiro quando o dragão aponta para o sul (180° ± 22,5°) para achar o Cruzeiro do Sul (C7). */
+export function olhandoParaSul(direcao = 0) {
+  const diff = ((((direcao - 180) % 360) + 540) % 360) - 180;
+  return Math.abs(diff) <= 22.5;
+}
+
 /** Os 8 anéis de vento entre as 5 Ilhas do Céu (1.10.6 / Apêndice C.5, C6). */
 export const ANEIS_DE_VENTO = Object.freeze([
   Object.freeze({ indice: 0, x: -65, y: 134, z: -75 }),
   Object.freeze({ indice: 1, x: -32, y: 145, z: -56 }),
   Object.freeze({ indice: 2, x: -22, y: 155, z: -108 }),
-  Object.freeze({ indice: 3, x: -52, y: 166, z: -152 }),
+  Object.freeze({ indice: 3, x: -52, y: 169.5, z: -152 }),
   Object.freeze({ indice: 4, x: -105, y: 154, z: -158 }),
   Object.freeze({ indice: 5, x: -154, y: 138, z: -112 }),
   Object.freeze({ indice: 6, x: -162, y: 118, z: -55 }),
@@ -246,10 +277,9 @@ export function posicaoDoAmigo(estado, amigoId) {
       const l = lugarPorId('lago-congelado');
       return noChaoPonto(l.x + 4, l.z + 4);
     }
-    case 'agua': {
-      const l = lugarPorId('ilhota');
-      return noChaoPonto(l.x + 2, l.z + 3);
-    }
+    case 'agua':
+      // Boiando no raso, na beira oeste da ilhota (por onde ela chega voando do Ninho)
+      return { x: 383, y: 0.2, z: 258 };
     case 'cristal': {
       const l = lugarPorId('cristais-cantantes');
       return noChaoPonto(l.x + 5, l.z + 7);
@@ -394,6 +424,26 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
       return { tipo: 'amigo', amigo: 'nuvem', rotulo: 'E: conversar com o dragão-nuvem' };
     }
   }
+
+  const lua = obterEstadoAmigo(estado, 'lua');
+  if (ehNoite(estado.relogio?.hora ?? 9) && (lua.etapa === 'escondido' || lua.etapa === 'atividade')) {
+    const distNinho = Math.hypot(p.x - NINHO_LUA.x, p.z - NINHO_LUA.z);
+    if (distNinho <= RAIO_CONVERSA_LUA) {
+      if (lua.etapa === 'escondido' || lua.dados?.subetapa === 'cruzeiro') {
+        return { tipo: 'amigo', amigo: 'lua', rotulo: 'E: conversar com o dragão-lua' };
+      }
+      if (lua.etapa === 'atividade' && lua.dados?.subetapa === 'calendario' && p.modo === 'chao' && distNinho <= 16) {
+        const noite = noiteDoRelogio(estado.relogio);
+        const fase = faseDaLua(noite);
+        const anotadas = estado.lua?.fasesAnotadas ?? [];
+        const jaNaNoite = lua.dados?.ultimoDiaAnotado === noite;
+        const avisoHoje = lua.dados?.avisoRepetidaDia === noite;
+        if (!jaNaNoite && (!anotadas.includes(fase) || !avisoHoje)) {
+          return { tipo: 'atividade', amigo: 'lua', rotulo: 'E: anotar a fase da Lua' };
+        }
+      }
+    }
+  }
   return null;
 }
 
@@ -407,6 +457,10 @@ function gerarSequenciasCristal(estado, nivel) {
     }
     return seq;
   });
+}
+
+function falaCalendarioLua(total = 3) {
+  return formatarFala(FALAS_AMIGOS.lua.calendario, { n: total });
 }
 
 function pedidoAguaTexto(dados, passo, nivel) {
@@ -448,7 +502,7 @@ export function acaoAtividadePerto(estado, contexto = {}) {
       if (b.estado !== 'geleira' && b.estado !== 'derretendo') return;
       const yB = noChaoPonto(b.x, b.z).y;
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (d <= menorDist && Math.abs(p.y - yB) <= 5) {
+      if (d <= menorDist && Math.abs(p.y - yB) <= 7) {
         menorDist = d;
         maisPerto = idx;
       }
@@ -654,9 +708,10 @@ export function acaoAmigo(estado, contexto = {}) {
           passo: 0,
           dados: { total, carregando: -1, blocos },
         });
+        const encontro = formatarFala(FALAS_AMIGOS.gelo.encontro, { n: total });
         const fala = estado.nivel === 'passeio'
-          ? `${FALAS_AMIGOS.gelo.encontro} ${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`
-          : `${FALAS_AMIGOS.gelo.encontro} ${FALAS_AMIGOS.gelo.pedido}`;
+          ? `${encontro} ${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`
+          : `${encontro} ${FALAS_AMIGOS.gelo.pedido}`;
         return {
           estado: proximo,
           eventos: [
@@ -772,7 +827,7 @@ export function acaoAmigo(estado, contexto = {}) {
           passo: 0,
           dados,
         });
-        const fala = `${FALAS_AMIGOS.agua.encontro} ${pedidoAguaTexto(dados, 0, nivel)}`;
+        const fala = `${formatarFala(FALAS_AMIGOS.agua.encontro, { n: ordem.length })} ${pedidoAguaTexto(dados, 0, nivel)}`;
         return {
           estado: proximo,
           eventos: [
@@ -978,6 +1033,95 @@ export function acaoAmigo(estado, contexto = {}) {
           eventos: [{ tipo: 'amigoFala', amigo: 'nuvem', texto: fala }],
         };
       }
+    }
+  }
+
+  if (acao.amigo === 'lua') {
+    const lua = obterEstadoAmigo(estado, 'lua');
+    const nivel = estado.nivel ?? 'aventura';
+    if (acao.tipo === 'amigo') {
+      if (lua.etapa === 'escondido') {
+        const total = nivel === 'passeio' ? 2 : (nivel === 'desafio' ? 4 : 3);
+        const proximo = atualizarRegistroAmigo(estado, 'lua', {
+          etapa: 'atividade',
+          passo: 0,
+          dados: {
+            subetapa: 'cruzeiro',
+            total,
+            ultimoDiaAnotado: -1,
+            avisoRepetidaDia: -1,
+            faltaOlharSul: olhandoParaSul(estado.posicao?.direcao ?? 0)
+              ? TEMPO_LENDO_PEDIDO_SUL
+              : TEMPO_OLHANDO_SUL,
+          },
+        });
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoPasso', amigo: 'lua', passo: 0 },
+            { tipo: 'amigoFala', amigo: 'lua', texto: `${FALAS_AMIGOS.lua.encontro} ${FALAS_AMIGOS.lua.cruzeiro}` },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+      if (lua.etapa === 'atividade' && lua.dados?.subetapa === 'cruzeiro') {
+        return {
+          estado,
+          eventos: [{ tipo: 'amigoFala', amigo: 'lua', texto: FALAS_AMIGOS.lua.cruzeiro }],
+        };
+      }
+    }
+
+    if (acao.tipo === 'atividade' && lua.etapa === 'atividade' && lua.dados?.subetapa === 'calendario') {
+      const noite = noiteDoRelogio(estado.relogio);
+      const fase = faseDaLua(noite);
+      const anotadas = [...(estado.lua?.fasesAnotadas ?? [])];
+      if (lua.dados?.ultimoDiaAnotado === noite || anotadas.includes(fase)) {
+        const proximo = atualizarRegistroAmigo(estado, 'lua', {
+          etapa: 'atividade',
+          passo: lua.passo,
+          dados: { ...(lua.dados ?? {}), avisoRepetidaDia: noite },
+        });
+        return {
+          estado: proximo,
+          eventos: [{ tipo: 'amigoFala', amigo: 'lua', texto: FALAS_AMIGOS.lua.faseRepetida }],
+        };
+      }
+
+      anotadas.push(fase);
+      const total = lua.dados?.total ?? (nivel === 'passeio' ? 2 : (nivel === 'desafio' ? 4 : 3));
+      let proximo = {
+        ...estado,
+        lua: { ...(estado.lua ?? {}), fasesAnotadas: anotadas },
+      };
+      const eventos = [];
+      if (anotadas.length >= total) {
+        proximo = atualizarRegistroAmigo(proximo, 'lua', {
+          etapa: 'amigo',
+          passo: total,
+          dados: { ...(lua.dados ?? {}), total, ultimoDiaAnotado: noite, avisoRepetidaDia: noite },
+        });
+        proximo = concederAmizade(proximo, 'lua', eventos);
+        eventos.push({ tipo: 'amigoFala', amigo: 'lua', texto: FALAS_AMIGOS.lua.fim });
+        return { estado: proximo, eventos };
+      }
+
+      proximo = atualizarRegistroAmigo(proximo, 'lua', {
+        etapa: 'atividade',
+        passo: anotadas.length,
+        dados: { ...(lua.dados ?? {}), total, ultimoDiaAnotado: noite, avisoRepetidaDia: -1 },
+      });
+      const faltam = total - anotadas.length;
+      const faseNome = FALAS_AMIGOS.fasesLua[fase] ?? 'nova';
+      const fala = faltam === 1
+        ? formatarFala(FALAS_AMIGOS.lua.anotouUm, { fase: faseNome })
+        : formatarFala(FALAS_AMIGOS.lua.anotou, { fase: faseNome, n: faltam });
+      eventos.push(
+        { tipo: 'amigoPasso', amigo: 'lua', passo: anotadas.length },
+        { tipo: 'amigoFala', amigo: 'lua', texto: fala },
+        { tipo: 'salvar' },
+      );
+      return { estado: proximo, eventos };
     }
   }
 
@@ -1233,109 +1377,188 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
     }
   }
 
+  // ---------------- Dragão-lua: Cruzeiro do Sul à noite (1.10.7 / C7) ----------------
+  const lua = obterEstadoAmigo(proximo, 'lua');
+  if (
+    lua.etapa === 'atividade'
+    && lua.dados?.subetapa === 'cruzeiro'
+    && ehNoite(proximo.relogio?.hora ?? 9)
+  ) {
+    const noSul = olhandoParaSul(proximo.posicao?.direcao ?? 0);
+    const falta = noSul ? (lua.dados.faltaOlharSul ?? TEMPO_OLHANDO_SUL) - dtLimpo : TEMPO_OLHANDO_SUL;
+    if (!noSul || falta > 0) {
+      if (falta !== lua.dados.faltaOlharSul) {
+        proximo = atualizarRegistroAmigo(proximo, 'lua', {
+          etapa: 'atividade',
+          passo: lua.passo,
+          dados: { ...lua.dados, faltaOlharSul: falta },
+        });
+      }
+      return { estado: proximo, eventos };
+    }
+    const posL = proximo.posicao ?? { x: NINHO_LUA.x, z: NINHO_LUA.z };
+    const rCruz = descobrir(proximo, 'cruzeiro-do-sul', {
+      dia: proximo.relogio?.dia ?? 1,
+      quadrado: quadradoDe(posL.x, posL.z),
+    });
+    if (rCruz.nova) {
+      proximo = rCruz.estado;
+      eventos.push({ tipo: 'descoberta', id: 'cruzeiro-do-sul', entrada: rCruz.entrada });
+    }
+    proximo = atualizarRegistroAmigo(proximo, 'lua', {
+      etapa: 'atividade',
+      passo: 0,
+      dados: { ...(lua.dados ?? {}), subetapa: 'calendario' },
+    });
+    eventos.push(
+      { tipo: 'amigoPasso', amigo: 'lua', passo: 0 },
+      { tipo: 'amigoFala', amigo: 'lua', texto: `${FALAS_AMIGOS.lua.achouSul} ${falaCalendarioLua(lua.dados?.total)}` },
+      { tipo: 'salvar' },
+    );
+  }
+
   return { estado: proximo, eventos };
 }
 
-/** Se houver uma atividade de amizade em curso, devolve a pista ativa para o HUD e o mapa. */
-export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
-  const nv = ['passeio', 'aventura', 'desafio'].includes(nivel) ? nivel : 'aventura';
-  const folha = obterEstadoAmigo(estado, 'folha');
-  if (folha.etapa === 'atividade') {
+/** Até aqui ela ainda está “na” atividade: a pista fica com este amigo mesmo à noite. */
+const RAIO_DA_ATIVIDADE = 150;
+
+const PISTA_POR_AMIGO = {
+  folha(estado, nv, folha) {
     const idx = Math.max(0, Math.min(ESCONDERIJOS_FOLHA.length - 1, folha.dados?.esconderijoAtual ?? 0));
     const alvo = noChaoPonto(ESCONDERIJOS_FOLHA[idx].x, ESCONDERIJOS_FOLHA[idx].z);
-    const quad = quadradoDe(alvo.x, alvo.z);
-    const marco = escolherMarcoFolha(alvo);
-    const rumo = rumoPorExtenso(rumoEntrePontos(marco, alvo));
     return {
-      id: 'atividade-folha',
       texto: textoNovaRodadaFolha(idx, nv),
-      guia: nv === 'passeio' ? { x: alvo.x, y: alvo.y + 4, z: alvo.z } : null,
-      quadrado: nv === 'desafio' ? null : quad,
-      rumo,
-      marco: nv === 'desafio' ? null : { x: alvo.x, z: alvo.z, figura: 'dragao', rotulo: `${quad} ?` },
+      rumo: rumoPorExtenso(rumoEntrePontos(escolherMarcoFolha(alvo), alvo)),
+      guia: { x: alvo.x, y: alvo.y + 4, z: alvo.z },
+      marco: { x: alvo.x, z: alvo.z, figura: 'dragao' },
     };
-  }
-  const brasa = obterEstadoAmigo(estado, 'brasa');
-  if (brasa.etapa === 'atividade') {
+  },
+  brasa(estado, nv, brasa) {
     const idx = brasa.dados?.ordem?.[brasa.passo ?? 0] ?? 0;
     const alvo = BRASEIROS_ALVOS[idx] ?? BRASEIROS_ALVOS[0];
     return {
-      id: 'atividade-brasa',
       texto: pedidoBrasaTexto(brasa.dados, brasa.passo ?? 0),
-      guia: nv === 'passeio' ? { x: alvo.x, y: alvo.y + 3, z: alvo.z } : null,
-      quadrado: nv === 'desafio' ? null : 'D3',
       rumo: rumoPorExtenso(RUMOS[idx]),
-      marco: nv === 'desafio' ? null : { x: CENTRO_BRASEIROS.x, z: CENTRO_BRASEIROS.z, figura: 'fogo', rotulo: 'D3 ?' },
+      guia: { x: alvo.x, y: alvo.y + 3, z: alvo.z },
+      marco: { x: CENTRO_BRASEIROS.x, z: CENTRO_BRASEIROS.z, figura: 'fogo' },
     };
-  }
-  const gelo = obterEstadoAmigo(estado, 'gelo');
-  if (gelo.etapa === 'atividade') {
+  },
+  gelo(estado, nv, gelo) {
     const carregando = (gelo.dados?.carregando ?? -1) >= 0;
+    // O primeiro bloco que ainda está na geleira (e não sempre o primeiro da lista)
+    const bloco = (gelo.dados?.blocos ?? []).find(b => b.estado === 'geleira' || b.estado === 'derretendo');
     const destino = carregando
       ? noChaoPonto(ZONA_SOMBRA_GRUTA.x, ZONA_SOMBRA_GRUTA.z)
-      : noChaoPonto(BLOCOS_GELEIRA[0].x, BLOCOS_GELEIRA[0].z);
+      : noChaoPonto(bloco?.x ?? BLOCOS_GELEIRA[0].x, bloco?.z ?? BLOCOS_GELEIRA[0].z);
     return {
-      id: 'atividade-gelo',
       texto: `${FALAS_AMIGOS.gelo.pedido} ${FALAS_AMIGOS.gelo.dica}`,
-      guia: nv === 'passeio' ? { x: destino.x, y: destino.y + 3, z: destino.z } : null,
-      quadrado: nv === 'desafio' ? null : 'E1',
       rumo: carregando ? 'sul' : 'norte',
-      marco: nv === 'desafio'
-        ? null
-        : {
-            x: destino.x,
-            z: destino.z,
-            figura: 'montanha',
-            rotulo: carregando ? 'Gruta fria' : 'Geleira',
-          },
+      guia: { x: destino.x, y: destino.y + 3, z: destino.z },
+      marco: {
+        x: destino.x,
+        z: destino.z,
+        figura: 'montanha-neve',
+        rotulo: carregando ? 'Gruta fria' : 'Geleira',
+      },
     };
-  }
-  const agua = obterEstadoAmigo(estado, 'agua');
-  if (agua.etapa === 'atividade') {
+  },
+  agua(estado, nv, agua) {
     const idx = agua.dados?.ordem?.[agua.passo ?? 0] ?? 0;
     const perola = PEROLAS_LAGOA[idx] ?? PEROLAS_LAGOA[0];
     return {
-      id: 'atividade-agua',
       texto: pedidoAguaTexto(agua.dados, agua.passo ?? 0, nv),
-      guia: nv === 'passeio' ? { x: perola.x, y: 0.5, z: perola.z } : null,
-      quadrado: nv === 'desafio' ? null : 'E4',
       rumo: rumoPorExtenso(perola.rumo),
-      marco: nv === 'desafio'
-        ? null
-        : { x: ILHOTA_LAGOA.x, z: ILHOTA_LAGOA.z, figura: 'gota', rotulo: 'E4 ?' },
+      guia: { x: perola.x, y: 0.5, z: perola.z },
+      marco: { x: ILHOTA_LAGOA.x, z: ILHOTA_LAGOA.z, figura: 'gota' },
     };
-  }
-  const cristal = obterEstadoAmigo(estado, 'cristal');
-  if (cristal.etapa === 'atividade') {
+  },
+  cristal() {
+    const { x, z } = CENTRO_CRISTAIS;
     return {
-      id: 'atividade-cristal',
       texto: FALAS_AMIGOS.cristal.encontro,
-      guia: nv === 'passeio' ? { x: CENTRO_CRISTAIS.x, y: Math.max(0, alturaDoTerreno(CENTRO_CRISTAIS.x, CENTRO_CRISTAIS.z)) + 3, z: CENTRO_CRISTAIS.z } : null,
-      quadrado: nv === 'desafio' ? null : 'A1',
       rumo: null,
-      marco: nv === 'desafio'
-        ? null
-        : { x: CENTRO_CRISTAIS.x, z: CENTRO_CRISTAIS.z, figura: 'cristal', rotulo: 'A1 ?' },
+      guia: { x, y: Math.max(0, alturaDoTerreno(x, z)) + 3, z },
+      marco: { x, z, figura: 'cristal' },
     };
-  }
-  const nuvem = obterEstadoAmigo(estado, 'nuvem');
-  if (nuvem.etapa === 'atividade') {
+  },
+  nuvem(estado, nv, nuvem) {
     const anel = ANEIS_DE_VENTO[nuvem.passo ?? 0] ?? ANEIS_DE_VENTO[0];
     const rumo = estado.posicao ? rumoPorExtenso(rumoEntrePontos(estado.posicao, anel)) : null;
     return {
-      id: 'atividade-nuvem',
       texto: nv === 'desafio' && rumo
         ? formatarFala(FALAS_AMIGOS.nuvem.desafio, { rumo })
         : FALAS_AMIGOS.nuvem.encontro,
-      guia: nv === 'passeio' ? { x: anel.x, y: anel.y, z: anel.z } : null,
-      quadrado: nv === 'desafio' ? null : quadradoDe(anel.x, anel.z),
       rumo,
-      marco: nv === 'desafio'
-        ? null
-        : { x: anel.x, z: anel.z, figura: 'vento', rotulo: 'Anel' },
+      guia: { x: anel.x, y: anel.y, z: anel.z },
+      marco: { x: anel.x, z: anel.z, figura: 'vento', rotulo: 'Anel' },
     };
+  },
+  lua(estado, nv, lua) {
+    const ehCruzeiro = lua.dados?.subetapa === 'cruzeiro';
+    const { x, z } = NINHO_LUA;
+    return {
+      texto: ehCruzeiro ? FALAS_AMIGOS.lua.cruzeiro : falaCalendarioLua(lua.dados?.total),
+      rumo: ehCruzeiro ? 'sul' : null,
+      guia: { x, y: Math.max(0, alturaDoTerreno(x, z)) + 4, z },
+      marco: { x, z, figura: 'lua' },
+    };
+  },
+};
+
+/** Se há o que fazer com o dragão-lua agora: só de noite e com uma Lua que ela ainda não anotou. */
+function luaTemOQueFazer(estado, lua) {
+  if (!ehNoite(estado?.relogio?.hora ?? 9)) return false;
+  if (lua.dados?.subetapa !== 'calendario') return true;
+  const noite = noiteDoRelogio(estado.relogio);
+  return lua.dados?.ultimoDiaAnotado !== noite
+    && !(estado.lua?.fasesAnotadas ?? []).includes(faseDaLua(noite));
+}
+
+/**
+ * O amigo da atividade em curso que manda na pista: o mais perto dela, se ela está no lugar dele;
+ * senão a Lua, que à noite passa na frente de todas (A.3); senão a primeira começada da lista.
+ */
+function amigoDaPista(estado) {
+  const p = estado?.posicao;
+  const emCurso = AMIGOS_IDS.filter(id => id !== 'lua' && obterEstadoAmigo(estado, id).etapa === 'atividade');
+  let melhor = null;
+  let menor = RAIO_DA_ATIVIDADE;
+  for (const id of emCurso) {
+    const q = posicaoDoAmigo(estado, id);
+    const d = p ? Math.hypot(p.x - q.x, p.z - q.z) : Infinity;
+    if (d <= menor) {
+      menor = d;
+      melhor = id;
+    }
   }
-  return null;
+  if (melhor) return { id: melhor, aqui: true };
+  const lua = obterEstadoAmigo(estado, 'lua');
+  if (lua.etapa === 'atividade' && luaTemOQueFazer(estado, lua)) return { id: 'lua', aqui: true };
+  return emCurso.length > 0 ? { id: emCurso[0], aqui: false } : null;
+}
+
+/**
+ * Se houver uma atividade de amizade em curso, devolve a pista ativa para o HUD e o mapa. `aqui` diz
+ * se ela está no lugar da atividade (aí nem a chegada da noite troca a pista).
+ */
+export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
+  const nv = ['passeio', 'aventura', 'desafio'].includes(nivel) ? nivel : 'aventura';
+  const escolhido = amigoDaPista(estado);
+  if (!escolhido) return null;
+  const { id, aqui } = escolhido;
+  const pista = PISTA_POR_AMIGO[id](estado, nv, obterEstadoAmigo(estado, id));
+  // O quadrado sai sempre do mapa de verdade: escritos à mão, quatro deles estavam errados.
+  const quadrado = quadradoDe(pista.marco.x, pista.marco.z);
+  return {
+    id: `atividade-${id}`,
+    aqui,
+    texto: pista.texto,
+    guia: nv === 'passeio' ? pista.guia : null,
+    quadrado: nv === 'desafio' ? null : quadrado,
+    rumo: pista.rumo,
+    marco: nv === 'desafio' ? null : { rotulo: `${quadrado} ?`, ...pista.marco },
+  };
 }
 
 /** Retorna verdadeiro quando o dragão está segurando um bloco de gelo (Etapa C3). */

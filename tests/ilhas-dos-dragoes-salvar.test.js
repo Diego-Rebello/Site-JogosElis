@@ -121,4 +121,20 @@ describe('Ilhas dos Dragões — jogo salvo, migrações, cópia e :quebrado (Et
     expect(res.estado.dragao.enfeites).toEqual([]);
     expect(res.estado.dragao.enfeiteUsado).toBeNull();
   });
+
+  it('Etapa C7: carrega salvo anterior à Fase C sem campos de amigos/poderes/lua mantendo tudo intacto', () => {
+    const salvoAntesC = JSON.parse(serializar(criarEstado({ etapa: 'jogando' })));
+    salvoAntesC.dragao.nome = 'Coral';
+    delete salvoAntesC.amigos;
+    delete salvoAntesC.poderes;
+    delete salvoAntesC.poderEscolhido;
+    delete salvoAntesC.lua;
+    const res = carregar(JSON.stringify(salvoAntesC));
+    expect(res.ok).toBe(true);
+    expect(res.estado.dragao.nome).toBe('Coral');
+    expect(res.estado.amigos).toEqual({});
+    expect(res.estado.poderes).toEqual([]);
+    expect(res.estado.poderEscolhido).toBeNull();
+    expect(res.estado.lua).toEqual({ fasesAnotadas: [] });
+  });
 });
