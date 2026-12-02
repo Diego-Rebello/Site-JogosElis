@@ -1,9 +1,19 @@
 import * as THREE from 'three';
-import { criarSorteio } from '../mundo.js';
+import { LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
+import { direcaoDaLua, direcaoDoSol, faseDaLua, pesosDoCeu } from '../tempo.js';
 import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
 
 export const CEU = Object.freeze({
+  amanhecer: {
+    topo: 0x5d82d4,
+    horizonte: 0xffd0b5,
+    baixo: 0xf4c3aa,
+    hemi: [0xffe8d8, 0x9b8868, 1.2],
+    sol: [0xffcfb0, 1.9],
+    solDir: [0.88, 0.35, -0.2],
+    agua: 0x3fa8cc,
+  },
   dia: {
     topo: 0x4f9fea,
     horizonte: 0xcdebff,
@@ -33,8 +43,29 @@ export const CEU = Object.freeze({
   },
 });
 
+const KEYS_PALETA = ['amanhecer', 'dia', 'tarde', 'noite'];
+const PRE_CORES = Object.fromEntries(
+  KEYS_PALETA.map(k => [
+    k,
+    {
+      topo: new THREE.Color(CEU[k].topo),
+      horizonte: new THREE.Color(CEU[k].horizonte),
+      baixo: new THREE.Color(CEU[k].baixo),
+      hemiCeu: new THREE.Color(CEU[k].hemi[0]),
+      hemiChao: new THREE.Color(CEU[k].hemi[1]),
+      hemiInt: CEU[k].hemi[2],
+      solCor: new THREE.Color(CEU[k].sol[0]),
+      solInt: CEU[k].sol[1],
+    },
+  ]),
+);
+
+const COR_NUVEM_DIA = new THREE.Color(0xffffff);
+const COR_NUVEM_NOITE = new THREE.Color(0x3a4a78);
+
 /**
- * Monta o domo do céu em degradê, a luz de hemisfério, o Sol com sombra e a névoa.
+ * Monta o domo do céu em degradê, a luz de hemisfério, o Sol com sombra, a Lua com fases,
+ * as 1.600 estrelas, Cruzeiro do Sul, Três Marias, Vênus, vaga-lumes e a lanterna do ninho.
  */
 export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const faixa = CEU[hora] ? hora : 'dia';
@@ -80,22 +111,76 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   cena.add(sol, sol.target);
 
   const dirSol = new THREE.Vector3(...cfg.solDir).normalize();
+  const dirLua = new THREE.Vector3(...CEU.noite.solDir).normalize();
 
+  // Disco do Sol
   const astro = new THREE.Mesh(
-    new THREE.CircleGeometry(faixa === 'noite' ? 40 : 70, 32),
+    new THREE.CircleGeometry(70, 32),
     new THREE.MeshBasicMaterial({
-      color: faixa === 'noite' ? 0xf4f1dc : 0xfff6d8,
+      color: 0xfff6d8,
       fog: false,
       transparent: true,
-      opacity: faixa === 'noite' ? 1 : 0.9,
+      opacity: faixa === 'noite' ? 0 : 0.9,
     }),
   );
   astro.position.copy(dirSol).multiplyScalar(2300);
   astro.lookAt(0, 0, 0);
+  astro.visible = faixa !== 'noite';
   cena.add(astro);
 
-  // 34 nuvens em 3 InstancedMesh (um por formato)
+  // Disco da Lua com shader de fases (crescente iluminado À ESQUERDA como um "C" no sul)
+  const astroLua = new THREE.Mesh(
+    new THREE.CircleGeometry(40, 32),
+    new THREE.ShaderMaterial({
+      fog: false,
+      transparent: true,
+      uniforms: {
+        uFase: { value: 2 }, // 0=nova, 1=crescente("C"), 2=cheia, 3=minguante
+        uOpacidade: { value: faixa === 'noite' ? 1 : 0 },
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform float uFase;
+        uniform float uOpacidade;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float r2 = dot(p, p);
+          if (r2 > 1.0) discard;
+          float z = sqrt(1.0 - r2);
+          vec3 n = vec3(p.x, p.y, z);
+          float lit = 1.0;
+          if (uFase < 0.5) {
+            lit = 0.08;
+          } else if (uFase < 1.5) {
+            // Quarto crescente no hemisfério sul: lado ESQUERDO (-x) iluminado formando "C"
+            vec3 lDir = normalize(vec3(-0.92, 0.05, 0.39));
+            lit = mix(0.08, 1.0, smoothstep(-0.08, 0.14, dot(n, lDir)));
+          } else if (uFase > 2.5) {
+            // Quarto minguante: lado DIREITO (+x) iluminado
+            vec3 lDir = normalize(vec3(0.92, 0.05, 0.39));
+            lit = mix(0.08, 1.0, smoothstep(-0.08, 0.14, dot(n, lDir)));
+          }
+          vec3 corBase = vec3(0.957, 0.945, 0.863);
+          gl_FragColor = vec4(corBase * lit, uOpacidade);
+        }
+      `,
+    }),
+  );
+  astroLua.position.copy(dirLua).multiplyScalar(2300);
+  astroLua.lookAt(0, 0, 0);
+  astroLua.visible = faixa === 'noite';
+  cena.add(astroLua);
+
+  // 34 nuvens em 3 InstancedMesh (material dedicado para escurecer à noite suavemente)
   const instNuvens = [];
+  const matNuvem = new THREE.MeshStandardMaterial({
+    color: faixa === 'noite' ? 0x3a4a78 : 0xffffff,
+    flatShading: true,
+    roughness: 1,
+    emissive: 0xffffff,
+    emissiveIntensity: faixa === 'noite' ? 0 : 0.12,
+  });
   {
     const sorteio = criarSorteio(4243);
     const matrizesPorFormato = [[], [], []];
@@ -116,18 +201,12 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       );
       matrizesPorFormato[i % 3].push(m);
     }
-    const matNuvemNoite = P.mat(0x3a4a78, { flatShading: true, roughness: 1 });
     for (let f = 0; f < 3; f += 1) {
       const modelo = P.nuvem(f);
-      if (faixa === 'noite') {
-        modelo.traverse((o) => {
-          if (o.isMesh) o.material = matNuvemNoite;
-        });
-      }
       const juntado = P.juntar(modelo);
       const mesh = juntado.children[0];
       const matrizes = matrizesPorFormato[f];
-      const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, matrizes.length);
+      const inst = new THREE.InstancedMesh(mesh.geometry, matNuvem, matrizes.length);
       for (let idx = 0; idx < matrizes.length; idx += 1) {
         inst.setMatrixAt(idx, matrizes[idx]);
       }
@@ -140,6 +219,114 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  // ---------------- Elementos noturnos ----------------
+  const sorteioNoite = criarSorteio(777);
+  const posEstrelas = [];
+  for (let i = 0; i < 1600; i += 1) {
+    const az = sorteioNoite() * Math.PI * 2;
+    const alt = Math.asin(0.08 + sorteioNoite() * 0.92);
+    posEstrelas.push(
+      Math.cos(alt) * Math.sin(az) * 2400,
+      Math.sin(alt) * 2400,
+      Math.cos(alt) * Math.cos(az) * 2400,
+    );
+  }
+  const geoEstrelas = new THREE.BufferGeometry();
+  geoEstrelas.setAttribute('position', new THREE.Float32BufferAttribute(posEstrelas, 3));
+  const matEstrelas = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 2.2,
+    sizeAttenuation: false,
+    fog: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 1 : 0,
+  });
+  const pontosEstrelas = new THREE.Points(geoEstrelas, matEstrelas);
+  pontosEstrelas.visible = faixa === 'noite';
+  cena.add(pontosEstrelas);
+
+  // Cruzeiro do Sul (mesma posição/escala da referência cena.js)
+  const cruz = new THREE.Group();
+  const estrelasDaCruz = [[0, -1.0, 4.2], [0, 1.15, 3.6], [-0.62, 0.2, 3.4], [0.7, 0.32, 3.0], [0.32, -0.42, 2.2]];
+  const matCruz = new THREE.MeshBasicMaterial({
+    color: 0xfff8e0,
+    fog: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 1 : 0,
+  });
+  for (const [x, y, r] of estrelasDaCruz) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(r * 2.4, 12), matCruz);
+    e.position.set(x * 80, y * 80, 0);
+    cruz.add(e);
+  }
+  cruz.position.set(-260, Math.sin(0.44) * 2200, Math.cos(0.44) * 2200);
+  cruz.lookAt(0, 0, 0);
+  cruz.rotateZ(-0.35);
+  cruz.visible = faixa === 'noite';
+  cena.add(cruz);
+  const dirCruzeiro = cruz.position.clone().normalize();
+
+  // Três Marias a leste (+x, 14° de altura)
+  const tresMarias = new THREE.Group();
+  const matMarias = new THREE.MeshBasicMaterial({
+    color: 0xeef6ff,
+    fog: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 1 : 0,
+  });
+  for (const [dx, dy] of [[-1, -0.6], [0, 0], [1, 0.6]]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(8.5, 12), matMarias);
+    e.position.set(dx * 55, dy * 55, 0);
+    tresMarias.add(e);
+  }
+  const rad14 = (14 * Math.PI) / 180;
+  tresMarias.position.set(Math.cos(rad14) * 2200, Math.sin(rad14) * 2200, 0);
+  tresMarias.lookAt(0, 0, 0);
+  tresMarias.visible = faixa === 'noite';
+  cena.add(tresMarias);
+  const dirTresMarias = tresMarias.position.clone().normalize();
+
+  // Estrela-d'alva (Vênus) a oeste (-x, 8° de altura, forte entre 17h30 e 20h)
+  const matVenus = new THREE.MeshBasicMaterial({
+    color: 0xfff8dc,
+    fog: false,
+    transparent: true,
+    opacity: 0,
+  });
+  const venus = new THREE.Mesh(new THREE.CircleGeometry(14, 14), matVenus);
+  const rad8 = (8 * Math.PI) / 180;
+  venus.position.set(-Math.cos(rad8) * 2200, Math.sin(rad8) * 2200, -140);
+  venus.lookAt(0, 0, 0);
+  venus.visible = false;
+  cena.add(venus);
+  const dirVenus = venus.position.clone().normalize();
+
+  // Vaga-lumes na Ilha do Ninho
+  const vlPos = [];
+  for (let i = 0; i < 90; i += 1) {
+    const x = -60 + sorteioNoite() * 130;
+    const z = 200 + sorteioNoite() * 110;
+    vlPos.push(x, alturaDoTerreno(x, z) + 1 + sorteioNoite() * 4, z);
+  }
+  const geoVagalumes = new THREE.BufferGeometry();
+  geoVagalumes.setAttribute('position', new THREE.Float32BufferAttribute(vlPos, 3));
+  const matVagalumes = new THREE.PointsMaterial({
+    color: 0xfff27a,
+    size: 4,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 1 : 0,
+  });
+  const pontosVagalumes = new THREE.Points(geoVagalumes, matVagalumes);
+  pontosVagalumes.visible = faixa === 'noite';
+  cena.add(pontosVagalumes);
+
+  // Lanterninha no Ninho
+  const n = noChao(LUGARES.find(l => l.id === 'ninho'));
+  const luzNinho = new THREE.PointLight(0xffb060, faixa === 'noite' ? 45 : 0, 22, 1.6);
+  luzNinho.position.set(n.x + 3, n.y + 4, n.z + 3);
+  cena.add(luzNinho);
+
   function atualizarContagemNuvens(limiteTotal) {
     let restante = limiteTotal;
     for (let i = 0; i < instNuvens.length; i += 1) {
@@ -151,6 +338,112 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
   atualizarContagemNuvens(q.nuvens);
+
+  const corTmpTopo = new THREE.Color();
+  const corTmpHor = new THREE.Color();
+  const corTmpBaixo = new THREE.Color();
+  const corTmpHemiCeu = new THREE.Color();
+  const corTmpHemiChao = new THREE.Color();
+  const corTmpSol = new THREE.Color();
+
+  function acumularCor(dest, src, peso) {
+    dest.r += src.r * peso;
+    dest.g += src.g * peso;
+    dest.b += src.b * peso;
+  }
+
+  /** Atualiza céu, luzes, Sol, Lua, estrelas, vaga-lumes e nuvens pela hora/dia do jogo. */
+  function atualizarTempo(horaNum, dia = 1, { ehVistaFixa = false } = {}) {
+    const h = ((horaNum % 24) + 24) % 24;
+    const w = pesosDoCeu(h);
+    const fatorNoite = w.noite;
+
+    if (!ehVistaFixa) {
+      corTmpTopo.setRGB(0, 0, 0);
+      corTmpHor.setRGB(0, 0, 0);
+      corTmpBaixo.setRGB(0, 0, 0);
+      corTmpHemiCeu.setRGB(0, 0, 0);
+      corTmpHemiChao.setRGB(0, 0, 0);
+      corTmpSol.setRGB(0, 0, 0);
+      let hemiInt = 0;
+      let solInt = 0;
+
+      for (const k of KEYS_PALETA) {
+        const peso = w[k];
+        if (!peso) continue;
+        const p = PRE_CORES[k];
+        acumularCor(corTmpTopo, p.topo, peso);
+        acumularCor(corTmpHor, p.horizonte, peso);
+        acumularCor(corTmpBaixo, p.baixo, peso);
+        acumularCor(corTmpHemiCeu, p.hemiCeu, peso);
+        acumularCor(corTmpHemiChao, p.hemiChao, peso);
+        acumularCor(corTmpSol, p.solCor, peso);
+        hemiInt += p.hemiInt * peso;
+        solInt += p.solInt * peso;
+      }
+
+      domo.material.uniforms.topo.value.copy(corTmpTopo);
+      domo.material.uniforms.horizonte.value.copy(corTmpHor);
+      domo.material.uniforms.baixo.value.copy(corTmpBaixo);
+      cena.fog.color.copy(corTmpHor);
+      hemi.color.copy(corTmpHemiCeu);
+      hemi.groundColor.copy(corTmpHemiChao);
+      hemi.intensity = hemiInt;
+      sol.color.copy(corTmpSol);
+      sol.intensity = solInt;
+
+      // Posições de Sol e Lua
+      const vSol = direcaoDoSol(h);
+      const solAcima = h >= 6 && h <= 18;
+      if (solAcima) {
+        dirSol.set(vSol.x, Math.max(0.08, vSol.y), vSol.z).normalize();
+      }
+      astro.visible = solAcima;
+      if (solAcima) {
+        astro.material.opacity = Math.min(0.95, Math.max(0, vSol.y * 4));
+        astro.position.set(vSol.x, vSol.y, vSol.z).multiplyScalar(2300);
+        astro.lookAt(0, 0, 0);
+      }
+
+      const vLua = direcaoDaLua(h);
+      const luaAcima = h >= 18 || h <= 6;
+      dirLua.set(vLua.x, Math.max(0.05, vLua.y), vLua.z).normalize();
+      if (!solAcima) {
+        dirSol.copy(dirLua);
+      }
+      const opLua = luaAcima ? Math.min(1, Math.max(fatorNoite, vLua.y * 2)) : 0;
+      astroLua.visible = luaAcima && opLua > 0.02;
+      astroLua.material.uniforms.uFase.value = faseDaLua(dia);
+      astroLua.material.uniforms.uOpacidade.value = opLua;
+      astroLua.position.set(vLua.x, vLua.y, vLua.z).multiplyScalar(2300);
+      astroLua.lookAt(0, 0, 0);
+
+      // Nuvens escurecem à noite
+      matNuvem.color.copy(COR_NUVEM_DIA).lerp(COR_NUVEM_NOITE, fatorNoite);
+      matNuvem.emissiveIntensity = 0.12 * (1 - fatorNoite);
+
+      // Estrelas, Cruzeiro, Três Marias, vaga-lumes e luz do Ninho
+      const opEstrelas = Math.min(1, Math.max(0, (fatorNoite - 0.1) / 0.7));
+      pontosEstrelas.visible = opEstrelas > 0.02;
+      matEstrelas.opacity = opEstrelas;
+      cruz.visible = opEstrelas > 0.02;
+      matCruz.opacity = opEstrelas;
+      tresMarias.visible = opEstrelas > 0.02;
+      matMarias.opacity = opEstrelas;
+      pontosVagalumes.visible = opEstrelas > 0.02;
+      matVagalumes.opacity = opEstrelas;
+      luzNinho.intensity = 45 * fatorNoite;
+
+      // Vênus brilha ao entardecer e início da noite (17h30–20h30)
+      const opVenus = h >= 17.5 && h <= 20.5
+        ? Math.sin(((h - 17.5) / 3.0) * Math.PI)
+        : 0;
+      venus.visible = opVenus > 0.05;
+      matVenus.opacity = opVenus;
+    }
+
+    return fatorNoite;
+  }
 
   function focarSombra(x, y, z) {
     sol.target.position.set(x, y, z);
@@ -195,7 +488,13 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     hemi,
     domo,
     astro,
+    astroLua,
     dirSol,
+    dirLua,
+    dirCruzeiro,
+    dirTresMarias,
+    dirVenus,
+    atualizarTempo,
     focarSombra,
     configurarSombraGeral,
     aplicarNevoa,

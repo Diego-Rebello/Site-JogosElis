@@ -268,6 +268,10 @@
               <label for="velha">⭕ Jogo da Velha</label>
               <select id="velha" class="campo"><option value="PVC">Contra o computador</option><option value="PVP">Com um amigo</option></select>
             </div>
+            <div class="grupo">
+              <label for="ilhas-dos-dragoes">🐉 Ilhas dos Dragões</label>
+              <select id="ilhas-dos-dragoes" class="campo"><option value="passeio">Passeio (mais fácil)</option><option value="aventura">Aventura (padrão)</option><option value="desafio">Desafio</option></select>
+            </div>
           </div>
         </fieldset>
 
@@ -282,7 +286,7 @@
 
   <dialog id="dialogo-zerar" class="dialogo-confirmacao" aria-labelledby="titulo-zerar">
     <h1 id="titulo-zerar">Apagar progresso da Elis?</h1>
-    <p>Isso apaga todas as estrelas, partidas salvas e o cofrinho do Mercadinho neste aparelho. O álbum dos Jogos do Rael continua intacto.</p>
+    <p>Isso apaga todas as estrelas, partidas salvas, o mundo de Ilhas dos Dragões e o cofrinho do Mercadinho neste aparelho. O álbum dos Jogos do Rael continua intacto.</p>
     <form method="dialog" class="dialogo-confirmacao__acoes">
       <button type="submit" value="cancelar" class="botao botao--neutro" autofocus>Cancelar</button>
       <button type="submit" value="apagar" class="botao botao--perigo">Sim, zerar tudo</button>
@@ -296,8 +300,9 @@
     import { obterConfiguracoes, salvarConfiguracoes, zerarProgresso } from './shared/progresso.js';
     import { definirMudo, estaMudo, tocar } from './shared/sons.js';
     import { zerarCofrinho } from './Games/mercadinho/cofrinho.js';
+    import { zerarSalvo as zerarDragoes } from './Games/ilhas-dos-dragoes/salvar.js';
 
-    const ids = ['forca', 'matematica', 'm-ou-n', 'ortografia', 'tabuada', 'caca-palavras', 'forme-palavra', 'horas', 'genius', 'sudoku', 'dinheirinho', 'mercadinho', 'quiz', 'labirinto', 'memoria', 'velha'];
+    const ids = ['forca', 'matematica', 'm-ou-n', 'ortografia', 'tabuada', 'caca-palavras', 'forme-palavra', 'horas', 'genius', 'sudoku', 'dinheirinho', 'mercadinho', 'quiz', 'labirinto', 'memoria', 'velha', 'ilhas-dos-dragoes'];
     const formulario = document.getElementById('formulario');
     const mensagem = document.getElementById('mensagem');
     const dialogoZerar = document.getElementById('dialogo-zerar');
@@ -330,7 +335,8 @@
 
       const apagouProgresso = zerarProgresso();
       const apagouCofrinho = zerarCofrinho();
-      const apagou = apagouProgresso && apagouCofrinho;
+      const apagouDragoes = zerarDragoes(window.localStorage);
+      const apagou = apagouProgresso && apagouCofrinho && apagouDragoes;
       mensagem.textContent = apagou
         ? 'Progresso zerado. As configurações foram mantidas.'
         : 'Não foi possível apagar o progresso neste navegador.';

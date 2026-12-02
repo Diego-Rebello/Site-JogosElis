@@ -1164,3 +1164,82 @@ canvas#mundo {
   height: 100%;
   background: #3fb7b0;
 }
+
+/* ================= PAUSA COMPLETA, DORMIR E LEMBRETE ================= */
+.cartao-modal--pausa {
+  max-width: 720px;
+  width: min(720px, 94vw);
+  text-align: left;
+  justify-items: stretch;
+}
+
+.cartao-modal--pausa h2 {
+  text-align: center;
+}
+
+.opcoes-pausa {
+  display: grid;
+  gap: 12px;
+}
+
+.linha-opcao {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.linha-opcao__rotulo {
+  font-family: var(--titulo);
+  font-size: 19px;
+  color: var(--tinta);
+}
+
+.grupo-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill-opcao {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 2px solid #c9b48c;
+  background: var(--papel-escuro);
+  color: var(--tinta);
+  font-family: var(--corpo);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill-opcao--ativo {
+  background: var(--borda);
+  border-color: #1f556b;
+  color: white;
+}
+
+.aviso-suave {
+  background: #fff3c4;
+  border: 2px solid #e0a92a;
+  border-radius: 12px;
+  padding: 8px 14px;
+  color: var(--tinta) !important;
+  font-weight: 700;
+}
+
+.cortina-dormir {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: #060d1f;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+.cortina-dormir--ativa {
+  opacity: 1;
+  pointer-events: auto;
+}

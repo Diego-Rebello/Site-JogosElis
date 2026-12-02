@@ -2,7 +2,10 @@
 
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import { DADOS_IDADE, criarEstadoDoVoo, passoDoVoo } from './voo.js';
-import { FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala } from './falas.js';
+import {
+  FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala,
+} from './falas.js';
+import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { ENTRADAS } from './dados.js';
 import {
   FASE_ATIVA,
@@ -78,12 +81,15 @@ export function criarEstado({
   const { bits: nevoaInicial } = explorar(criarNevoaVazia(), x, z, yInicial);
   return {
     etapa,
+    criadoEm: new Date().toISOString(),
     nivel,
     toquesOvo: etapa === 'jogando' ? 3 : 0,
     dragao: {
       nome: 'Faísca',
       cores: { ...CORES_PADRAO },
       idade,
+      enfeites: [],
+      enfeiteUsado: null,
     },
     posicao: criarEstadoDoVoo({ x, y: yInicial, z, direcao, modo }),
     relogio: { dia: 1, hora: 9 },
@@ -94,7 +100,11 @@ export function criarEstado({
     mirantes: [],
     alfinete: null,
     poderes: [...poderes],
+    poderEscolhido: null,
     amigos: {},
+    lua: { fasesAnotadas: [] },
+    segredos: [],
+    festival: false,
     relogioFeito: false,
     estadoRelogio: criarEstadoRelogio(),
     ultimaDicaCoruja: -1,
@@ -104,6 +114,13 @@ export function criarEstado({
     avisoDescoberta: null,
     tempoDeJogo: 0,
     tempoNoAr: 0,
+    estrelasDoPassaporte: 0,
+    opcoes: {
+      qualidade: 'auto',
+      movimentoReduzido: false,
+      mostrarTeclas: true,
+      som: true,
+    },
     progressoTutorial: {
       andou: false,
       decolou: false,
@@ -325,6 +342,18 @@ export function iniciarAtividadeRelogio(estado) {
   };
 }
 
+export function dormirNoNinho(estado) {
+  const res = avancarDormir(estado.relogio);
+  return {
+    estado: {
+      ...estado,
+      relogio: { dia: res.dia, hora: res.hora },
+    },
+    ate: res.ate,
+    dia: res.dia,
+  };
+}
+
 export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -358,6 +387,9 @@ export function passo(estado, entrada, dt, contexto = {}) {
   let proximo = {
     ...estado,
     posicao: estadoDoVoo,
+    relogio: estado.estadoRelogio?.etapa === 'animando'
+      ? estado.relogio
+      : avancarTempo(estado.relogio, dt),
     tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
     tempoNoAr,
     progressoTutorial: tutAtual,

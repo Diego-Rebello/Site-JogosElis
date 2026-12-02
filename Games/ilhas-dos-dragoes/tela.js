@@ -8,6 +8,7 @@ import {
   conversarComCoruja,
   criarEstado,
   criarEstadoDemo,
+  dormirNoNinho,
   escolherCores,
   escolherNivel,
   iniciarAtividadeRelogio,
@@ -17,7 +18,7 @@ import {
   tocarOvo,
 } from './jogo.js';
 import {
-  FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
+  AVISOS, FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { ABAS_CADERNO } from './dados.js';
 import { contagens } from './caderno.js';
@@ -25,6 +26,16 @@ import { alternarAlfinete } from './mapa.js';
 import {
   marcoPorPosicao, pistaAtual, textoDaPista,
 } from './pistas.js';
+import { direcaoDaLua, direcaoDoSol } from './tempo.js';
+import {
+  carregar,
+  estrelasDoPassaporte,
+  gravarSalvo,
+  lerSalvo,
+  nomeArquivoCopia,
+  serializar,
+  zerarSalvo,
+} from './salvar.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
@@ -42,8 +53,10 @@ import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
 import { criarCadernoTela } from './caderno-tela.js';
 import { criarMapaTela } from './mapa-tela.js';
-import { tocar } from '../../shared/sons.js';
-import { nomeDaCrianca } from '../../shared/progresso.js';
+import { definirMudo, estaMudo, tocar } from '../../shared/sons.js';
+const somLigado = () => !estaMudo();
+const definirSom = ligado => definirMudo(!ligado);
+import { nomeDaCrianca, obterConfiguracoes, registrarPartida } from '../../shared/progresso.js';
 
 const avisoSem3d = document.getElementById('aviso-sem-3d');
 const avisoCelular = document.getElementById('aviso-celular');
@@ -73,6 +86,10 @@ let opcoesDev = {
   hudForcado: null,
   relogioNum: null,
   relogioPronto: false,
+  pistaForcada: '',
+  semSalvar: false,
+  diaNum: null,
+  olharLua: false,
 };
 
 if (import.meta.env.DEV) {
@@ -89,6 +106,8 @@ if (import.meta.env.DEV) {
   const hudVal = url.get('hud');
   const horaStr = url.get('hora');
   const relogioNum = horaStr !== null && Number.isFinite(Number(horaStr)) ? Number(horaStr) : null;
+  const diaStr = url.get('dia');
+  const diaNum = diaStr !== null && Number.isFinite(Number(diaStr)) ? Number(diaStr) : null;
   const horaFaixa = relogioNum !== null
     ? (relogioNum >= 19 || relogioNum < 5 ? 'noite' : (relogioNum >= 16.5 ? 'tarde' : 'dia'))
     : (horaStr || (vista === 'noite' ? 'noite' : (vista === 'canion' || vista === 'vulcao' ? 'tarde' : 'dia')));
@@ -110,6 +129,9 @@ if (import.meta.env.DEV) {
     relogioNum,
     relogioPronto: url.has('relogio') || (em?.x === 34 && em?.z === 250 && relogioNum === 12),
     pistaForcada: url.get('pista') || '',
+    semSalvar: url.has('semSalvar'),
+    diaNum,
+    olharLua: url.get('olhar') === 'lua',
   };
 }
 
@@ -154,6 +176,17 @@ if (!rend) {
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
+  const nivelPadraoSite = obterConfiguracoes().niveis['ilhas-dos-dragoes'] || 'aventura';
+  const podeSalvar = !(import.meta.env.DEV && opcoesDev.semSalvar);
+  const modoDevEstado = import.meta.env.DEV && (
+    opcoesDev.vista || opcoesDev.estadoDemo || opcoesDev.em
+    || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel
+    || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null
+  );
+  const salvoInicial = (!modoDevEstado && podeSalvar)
+    ? lerSalvo(window.localStorage)
+    : { existe: false, quebrado: false, estado: null };
+
   let estado;
   if (import.meta.env.DEV && opcoesDev.estadoDemo) {
     estado = criarEstadoDemo();
@@ -174,7 +207,7 @@ if (!rend) {
   } else if (import.meta.env.DEV && opcoesDev.vista === 'nome') {
     estado = irParaOvo(criarEstado());
     estado = { ...estado, etapa: 'nome', toquesOvo: 3, descobertas: ['faisca'] };
-  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel)) {
+  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null)) {
     estado = criarEstado({
       etapa: 'jogando',
       idade: opcoesDev.idade || 'filhote',
@@ -186,8 +219,14 @@ if (!rend) {
       direcao: opcoesDev.direcao ?? 0,
       modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
     });
-    if (opcoesDev.relogioNum !== null) {
-      estado = { ...estado, relogio: { ...estado.relogio, hora: opcoesDev.relogioNum } };
+    if (opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null) {
+      estado = {
+        ...estado,
+        relogio: {
+          dia: opcoesDev.diaNum ?? estado.relogio.dia,
+          hora: opcoesDev.relogioNum ?? estado.relogio.hora,
+        },
+      };
     }
     if (opcoesDev.relogioPronto) {
       estado = { ...estado, relogioFeito: true };
@@ -214,7 +253,7 @@ if (!rend) {
   } else {
     estado = criarEstado({
       etapa: 'inicio',
-      nivel: opcoesDev.nivel || 'aventura',
+      nivel: nivelPadraoSite,
     });
   }
 
@@ -505,11 +544,35 @@ if (!rend) {
   const telaNome = document.getElementById('tela-nome');
   const campoNome = document.getElementById('campo-nome-dragao');
   const telaPausa = document.getElementById('tela-pausa');
+  const telaConfirmar = document.getElementById('tela-confirmar');
+  const textoConfirmar = document.getElementById('texto-confirmar');
+  const btnConfirmarSim = document.getElementById('btn-confirmar-sim');
+  const btnConfirmarNao = document.getElementById('btn-confirmar-nao');
+  const telaDormir = document.getElementById('tela-dormir');
+  const btnDormirConfirmar = document.getElementById('btn-dormir-confirmar');
+  const btnDormirCancelar = document.getElementById('btn-dormir-cancelar');
+  const cortinaDormir = document.getElementById('cortina-dormir');
+  const telaLembrete = document.getElementById('tela-lembrete');
+  const avisoMundoQuebrado = document.getElementById('aviso-mundo-quebrado');
+  const btnContinuarInicio = document.getElementById('btn-continuar-inicio');
+  const avisoCopia = document.getElementById('pausa-aviso-copia');
+  const inputAbrirCopia = document.getElementById('input-abrir-copia');
   const telaEmBreve = document.getElementById('tela-em-breve');
   const textoEmBreve = document.getElementById('texto-em-breve');
 
   let pausado = false;
   let avisoBreveAberto = false;
+  let confirmarAberto = false;
+  let dormirAberto = false;
+  let lembreteAberto = false;
+  let lembreteMostrado = false;
+  let tempoSessaoAtivo = 0;
+  let tempoSemSalvar = 0;
+  let registrouPassaporteSessao = false;
+  let estrelasSessaoRegistradas = 0;
+  let acaoConfirmarPendente = null;
+  let salvoDisponivel = salvoInicial.existe ? salvoInicial.estado : null;
+
   let falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
   let tempoFeliz = 0;
   let tempoCrescimento = -1;
@@ -579,7 +642,100 @@ if (!rend) {
     if (rel && !estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && Math.hypot(p.x - rel.x, p.z - rel.z) <= 10) {
       return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
     }
+    const nin = LUGARES.find(l => l.id === 'ninho');
+    if (nin && p.modo === 'chao' && Math.hypot(p.x - nin.x, p.z - nin.z) <= 10) {
+      return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
+    }
     return null;
+  }
+
+  function salvarAgora() {
+    if (!podeSalvar || estado.etapa !== 'jogando') return;
+    gravarSalvo(estado, window.localStorage);
+    tempoSemSalvar = 0;
+  }
+
+  function registrarPassaporteSePreciso(houveEvento = false) {
+    if (!podeSalvar || modoDevEstado) return;
+    const estrelas = estrelasDoPassaporte(estado);
+    if (estrelas <= 0) return;
+    if ((!registrouPassaporteSessao && houveEvento) || estrelas > estrelasSessaoRegistradas) {
+      registrouPassaporteSessao = true;
+      estrelasSessaoRegistradas = estrelas;
+      estado = {
+        ...estado,
+        estrelasDoPassaporte: Math.max(estado.estrelasDoPassaporte || 0, estrelas),
+      };
+      registrarPartida('ilhas-dos-dragoes', { estrelas });
+    }
+  }
+
+  function sincronizarAmbienteDoTempo() {
+    if (vistaFixa) return;
+    const fatorNoite = ceu.atualizarTempo(estado.relogio?.hora ?? 9, estado.relogio?.dia ?? 1, { ehVistaFixa: false });
+    agua.atualizarNoite(fatorNoite);
+  }
+
+  function qualidadeEfetiva(q) {
+    return q === 'auto' ? 'normal' : q;
+  }
+
+  function aplicarOpcoesNoMotor() {
+    const op = estado.opcoes ?? {};
+    const qReal = qualidadeEfetiva(op.qualidade || 'auto');
+    rend.aplicarQualidade(qReal);
+    ceu.aplicarQualidade(qReal);
+    agua.aplicarQualidade(qReal);
+    definirSom(op.som !== false);
+  }
+
+  function atualizarBotoesNivelInicio() {
+    document.querySelectorAll('.cartao-nivel').forEach((outro) => {
+      const ativo = outro.dataset.nivel === estado.nivel;
+      outro.classList.toggle('cartao-nivel--ativo', ativo);
+      outro.setAttribute('aria-checked', ativo ? 'true' : 'false');
+    });
+  }
+
+  function atualizarPausaUI() {
+    document.querySelectorAll('[data-pausa-nivel]').forEach((btn) => {
+      btn.classList.toggle('pill-opcao--ativo', btn.dataset.pausaNivel === estado.nivel);
+    });
+    const qAtual = estado.opcoes?.qualidade || 'auto';
+    document.querySelectorAll('[data-pausa-qualidade]').forEach((btn) => {
+      btn.classList.toggle('pill-opcao--ativo', btn.dataset.pausaQualidade === qAtual);
+    });
+    const btnSom = document.getElementById('btn-pausa-som');
+    if (btnSom) {
+      const ligado = somLigado();
+      btnSom.textContent = ligado ? '🔊 Som: ligado' : '🔇 Som: desligado';
+      btnSom.classList.toggle('pill-opcao--ativo', ligado);
+    }
+    const btnMov = document.getElementById('btn-pausa-mov');
+    if (btnMov) {
+      const mov = Boolean(estado.opcoes?.movimentoReduzido);
+      btnMov.textContent = `Movimento reduzido: ${mov ? 'sim' : 'não'}`;
+      btnMov.classList.toggle('pill-opcao--ativo', mov);
+    }
+    const btnTeclas = document.getElementById('btn-pausa-teclas');
+    if (btnTeclas) {
+      const mostra = estado.opcoes?.mostrarTeclas !== false;
+      btnTeclas.textContent = `Mostrar teclas: ${mostra ? 'sim' : 'não'}`;
+      btnTeclas.classList.toggle('pill-opcao--ativo', mostra);
+    }
+  }
+
+  function abrirConfirmacao(mensagem, aoConfirmar) {
+    confirmarAberto = true;
+    acaoConfirmarPendente = aoConfirmar;
+    if (textoConfirmar) textoConfirmar.textContent = mensagem;
+    if (telaConfirmar) telaConfirmar.hidden = false;
+  }
+
+  function fecharConfirmacao() {
+    confirmarAberto = false;
+    acaoConfirmarPendente = null;
+    if (telaConfirmar) telaConfirmar.hidden = true;
   }
 
   function acionarE() {
@@ -590,22 +746,38 @@ if (!rend) {
       const res = conversarComCoruja(estado);
       estado = res.estado;
       mostrarConversaCoruja(res.fala, 10);
+      salvarAgora();
       return;
     }
     if (acao.tipo === 'relogio') {
       const res = iniciarAtividadeRelogio(estado);
       estado = res.estado;
       mostrarConversaCoruja(res.fala, 8);
+      return;
+    }
+    if (acao.tipo === 'dormir') {
+      dormirAberto = true;
+      const h = estado.relogio?.hora ?? 9;
+      if (btnDormirConfirmar) {
+        btnDormirConfirmar.textContent = h >= 5 && h < 19 ? 'Dormir até a noite' : 'Dormir até de manhã';
+      }
+      if (telaDormir) telaDormir.hidden = false;
     }
   }
 
   function fecharModais() {
     avisoBreveAberto = false;
     pausado = false;
+    dormirAberto = false;
+    lembreteAberto = false;
+    fecharConfirmacao();
     cadernoTela.fechar();
     mapaTela.fechar();
     if (telaEmBreve) telaEmBreve.hidden = true;
     if (telaPausa) telaPausa.hidden = true;
+    if (telaDormir) telaDormir.hidden = true;
+    if (telaLembrete) telaLembrete.hidden = true;
+    if (avisoCopia) avisoCopia.hidden = true;
   }
 
   const hud = criarHud({
@@ -624,6 +796,7 @@ if (!rend) {
     aoAbrirPausa: () => {
       if (cadernoTela.estaAberto() || mapaTela.estaAberto()) return;
       pausado = !pausado;
+      if (pausado) atualizarPausaUI();
       if (telaPausa) telaPausa.hidden = !pausado;
       tocar('clique');
     },
@@ -747,10 +920,57 @@ if (!rend) {
     atualizarTelasComeco();
   }
 
-  document.getElementById('btn-novo-jogo')?.addEventListener('click', () => {
-    estado = irParaNivel(estado);
-    tocar('clique');
+  if (btnContinuarInicio) {
+    btnContinuarInicio.hidden = !salvoDisponivel;
+  }
+  if (avisoMundoQuebrado && salvoInicial.quebrado) {
+    avisoMundoQuebrado.textContent = salvoInicial.aviso;
+    avisoMundoQuebrado.hidden = false;
+  }
+  atualizarBotoesNivelInicio();
+
+  function carregarEstadoJogavel(novoEstado) {
+    estado = novoEstado;
+    const pAtual = pistaAtual(estado);
+    estado = {
+      ...estado,
+      pistaAtual: pAtual,
+      pistaTexto: textoDaPista(pAtual, estado, estado.nivel).texto,
+    };
+    idadeAlvoCrescimento = estado.dragao.idade;
+    idadeAnteriorCrescimento = estado.dragao.idade;
+    reconstruirDragaoJogador(estado.dragao.idade);
+    atualizarCoresDragao(dragaoJogador, estado.dragao.cores);
+    dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+    dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
+    aplicarOpcoesNoMotor();
+    sincronizarAmbienteDoTempo();
+    if (controleCamera) controleCamera.posicionarImediato(estado);
+    atualizarPausaUI();
     atualizarTelasComeco();
+  }
+
+  btnContinuarInicio?.addEventListener('click', () => {
+    if (!salvoDisponivel) return;
+    tocar('clique');
+    carregarEstadoJogavel(salvoDisponivel);
+  });
+
+  document.getElementById('btn-novo-jogo')?.addEventListener('click', () => {
+    tocar('clique');
+    const irNovo = () => {
+      if (podeSalvar) zerarSalvo(window.localStorage);
+      salvoDisponivel = null;
+      if (btnContinuarInicio) btnContinuarInicio.hidden = true;
+      estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
+      atualizarBotoesNivelInicio();
+      atualizarTelasComeco();
+    };
+    if (salvoDisponivel) {
+      abrirConfirmacao('Isso apaga o seu mundo. Quer mesmo?', irNovo);
+    } else {
+      irNovo();
+    }
   });
 
   document.getElementById('btn-voltar-inicio')?.addEventListener('click', () => {
@@ -773,8 +993,160 @@ if (!rend) {
     const res = confirmarNomeECores(estado, { nome: campoNome?.value });
     estado = res.estado;
     tocar('vitoria');
+    registrarPassaporteSePreciso(true);
+    salvarAgora();
     if (controleCamera) controleCamera.posicionarImediato(estado);
     atualizarTelasComeco();
+  });
+
+  // Pausa completa, confirmações, dormir e lembrete (A7)
+  document.querySelectorAll('[data-pausa-nivel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tocar('clique');
+      estado = escolherNivel(estado, btn.dataset.pausaNivel);
+      const pid = pistaAtual(estado);
+      estado = {
+        ...estado,
+        pistaAtual: pid,
+        pistaTexto: textoDaPista(pid, estado, estado.nivel).texto,
+      };
+      atualizarPausaUI();
+      salvarAgora();
+    });
+  });
+
+  document.querySelectorAll('[data-pausa-qualidade]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tocar('clique');
+      const q = btn.dataset.pausaQualidade;
+      estado = { ...estado, opcoes: { ...estado.opcoes, qualidade: q } };
+      aplicarOpcoesNoMotor();
+      atualizarPausaUI();
+      salvarAgora();
+    });
+  });
+
+  document.getElementById('btn-pausa-som')?.addEventListener('click', () => {
+    const novo = !somLigado();
+    definirSom(novo);
+    estado = { ...estado, opcoes: { ...estado.opcoes, som: novo } };
+    if (novo) tocar('clique');
+    atualizarPausaUI();
+    salvarAgora();
+  });
+
+  document.getElementById('btn-pausa-mov')?.addEventListener('click', () => {
+    tocar('clique');
+    const novo = !estado.opcoes?.movimentoReduzido;
+    estado = { ...estado, opcoes: { ...estado.opcoes, movimentoReduzido: novo } };
+    atualizarPausaUI();
+    salvarAgora();
+  });
+
+  document.getElementById('btn-pausa-teclas')?.addEventListener('click', () => {
+    tocar('clique');
+    const novo = estado.opcoes?.mostrarTeclas === false;
+    estado = { ...estado, opcoes: { ...estado.opcoes, mostrarTeclas: novo } };
+    atualizarPausaUI();
+    salvarAgora();
+  });
+
+  document.getElementById('btn-guardar-copia')?.addEventListener('click', () => {
+    tocar('clique');
+    const conteudo = serializar(estado);
+    const blob = new Blob([conteudo], { type: 'application/json' });
+    const urlBlob = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = urlBlob;
+    link.download = nomeArquivoCopia(estado.dragao.nome);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(urlBlob), 1000);
+  });
+
+  document.getElementById('btn-abrir-copia')?.addEventListener('click', () => {
+    tocar('clique');
+    if (avisoCopia) avisoCopia.hidden = true;
+    inputAbrirCopia?.click();
+  });
+
+  inputAbrirCopia?.addEventListener('change', async () => {
+    const arq = inputAbrirCopia.files?.[0];
+    inputAbrirCopia.value = '';
+    if (!arq) return;
+    try {
+      const texto = await arq.text();
+      const res = carregar(texto);
+      if (!res.ok) {
+        if (avisoCopia) {
+          avisoCopia.textContent = res.aviso;
+          avisoCopia.hidden = false;
+        }
+        return;
+      }
+      abrirConfirmacao('Trocar o mundo de agora por este?', () => {
+        fecharModais();
+        carregarEstadoJogavel(res.estado);
+        salvarAgora();
+      });
+    } catch {
+      if (avisoCopia) {
+        avisoCopia.textContent = 'Não consegui ler este arquivo.';
+        avisoCopia.hidden = false;
+      }
+    }
+  });
+
+  btnConfirmarSim?.addEventListener('click', () => {
+    tocar('clique');
+    const fn = acaoConfirmarPendente;
+    fecharConfirmacao();
+    fn?.();
+  });
+
+  btnConfirmarNao?.addEventListener('click', () => {
+    tocar('clique');
+    fecharConfirmacao();
+  });
+
+  btnDormirConfirmar?.addEventListener('click', () => {
+    tocar('clique');
+    dormirAberto = false;
+    if (telaDormir) telaDormir.hidden = true;
+    cortinaDormir?.classList.add('cortina-dormir--ativa');
+    setTimeout(() => {
+      const res = dormirNoNinho(estado);
+      estado = res.estado;
+      sincronizarAmbienteDoTempo();
+      const falaDormir = res.ate === 'noite'
+        ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
+        : formatarFala(AVISOS.dormirManha, { dia: res.dia });
+      mostrarConversaCoruja(falaDormir, 6);
+      salvarAgora();
+      setTimeout(() => {
+        cortinaDormir?.classList.remove('cortina-dormir--ativa');
+      }, 950);
+    }, 900);
+  });
+
+  btnDormirCancelar?.addEventListener('click', () => {
+    tocar('clique');
+    dormirAberto = false;
+    if (telaDormir) telaDormir.hidden = true;
+  });
+
+  document.getElementById('btn-lembrete-pausar')?.addEventListener('click', () => {
+    tocar('clique');
+    lembreteAberto = false;
+    if (telaLembrete) telaLembrete.hidden = true;
+    pausado = true;
+    atualizarPausaUI();
+    if (telaPausa) telaPausa.hidden = false;
+  });
+
+  document.getElementById('btn-lembrete-continuar')?.addEventListener('click', () => {
+    tocar('clique');
+    lembreteAberto = false;
+    if (telaLembrete) telaLembrete.hidden = true;
   });
 
   document.getElementById('btn-continuar-pausa')?.addEventListener('click', fecharModais);
@@ -845,8 +1217,12 @@ if (!rend) {
   });
   window.addEventListener('blur', () => teclas.clear());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) teclas.clear();
+    if (document.hidden) {
+      teclas.clear();
+      salvarAgora();
+    }
   });
+  window.addEventListener('pagehide', salvarAgora);
 
   function lerEntrada() {
     return {
@@ -890,15 +1266,11 @@ if (!rend) {
 
   function dirSolAtual() {
     const h = estado?.relogio?.hora;
-    if (!Number.isFinite(h) || h < 6 || h > 18) return ceu.dirSol;
-    const theta = ((h - 6) / 12) * Math.PI;
-    const rad62 = (62 * Math.PI) / 180;
-    return {
-      x: Math.cos(theta),
-      y: Math.sin(theta) * Math.sin(rad62),
-      z: -Math.sin(theta) * Math.cos(rad62),
-    };
+    if (!Number.isFinite(h)) return ceu.dirSol;
+    return h >= 6 && h <= 18 ? direcaoDoSol(h) : direcaoDaLua(h);
   }
+
+  sincronizarAmbienteDoTempo();
 
   let ultimoSomAsa = -1;
 
@@ -953,11 +1325,21 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'mapa' || opcoesDev.em)) {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'mapa' || opcoesDev.em || opcoesDev.olharLua)) {
+        sincronizarAmbienteDoTempo();
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
         aplicarPose(dragaoJogador, estado.posicao.modo === 'chao' ? 'parado' : 'voando', t, { inclinacao: -0.12 });
-        controleCamera.posicionarImediato(estado);
+        if (opcoesDev.olharLua) {
+          const p = estado.posicao;
+          const vL = direcaoDaLua(estado.relogio?.hora ?? 21);
+          camera.position.set(p.x - vL.x * 7, p.y + 1.8, p.z - vL.z * 7);
+          camera.fov = 42;
+          camera.lookAt(p.x + vL.x * 120, p.y + 1.8 + vL.y * 120, p.z + vL.z * 120);
+          camera.updateProjectionMatrix();
+        } else {
+          controleCamera.posicionarImediato(estado);
+        }
         ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
@@ -965,10 +1347,21 @@ if (!rend) {
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
           visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'mapa' && opcoesDev.hudForcado !== false,
+          mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
           conversaCoruja,
         });
-      } else if (!pausado && !avisoBreveAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
+      } else if (!pausado && !avisoBreveAberto && !confirmarAberto && !dormirAberto && !lembreteAberto && !cadernoTela.estaAberto() && !mapaTela.estaAberto()) {
+        tempoSessaoAtivo += dt;
+        tempoSemSalvar += dt;
+        if (!lembreteMostrado && tempoSessaoAtivo >= 1800) {
+          lembreteMostrado = true;
+          lembreteAberto = true;
+          if (telaLembrete) telaLembrete.hidden = false;
+          salvarAgora();
+          return;
+        }
+
         const entrada = lerEntrada();
         camera.getWorldDirection(dirCamVec);
         const dirSol = dirSolAtual();
@@ -979,15 +1372,25 @@ if (!rend) {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
           temposMira,
-          direcoesCeu: { sol: dirSol },
+          direcoesCeu: {
+            sol: dirSol,
+            lua: ceu.dirLua,
+            'cruzeiro-do-sul': ceu.dirCruzeiro,
+            'tres-marias': ceu.dirTresMarias,
+            venus: ceu.dirVenus,
+          },
           ultimoMarcoRelogio,
         });
         estado = res.estado;
+        sincronizarAmbienteDoTempo();
         hud.avancarAvisos(dt);
 
+        let salvarPorEvento = false;
+        let teveDescoberta = false;
         for (const ev of res.eventos) {
           if (ev.tipo === 'respingo') tocar('respingo');
           if (ev.tipo === 'mirante') {
+            salvarPorEvento = true;
             tocar('descoberta');
             tempoFeliz = 2.0;
             const vs = ev.vistas ?? [];
@@ -1000,7 +1403,8 @@ if (!rend) {
               rumoC: vs[2]?.rumo || 'leste',
             });
             mostrarConversaCoruja(`${txtPan} ${FALAS_MIRANTE.mapa}`, 8);
-            const movRed = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            const movRed = estado.opcoes?.movimentoReduzido
+              || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
             controleCamera.iniciarPanorama({
               x: ev.mirante.x,
               y: Math.max(0, alturaDoTerreno(ev.mirante.x, ev.mirante.z)) + 13,
@@ -1015,12 +1419,15 @@ if (!rend) {
             mostrarConversaCoruja(ev.fala, 8);
           }
           if (ev.tipo === 'relogioConcluido') {
+            salvarPorEvento = true;
             ultimoMarcoRelogio = ev.marcoIndex;
             tocar('acerto');
             tempoFeliz = 2.5;
             mostrarConversaCoruja(ev.fala, 8);
           }
           if (ev.tipo === 'descoberta' && ev.entrada) {
+            salvarPorEvento = true;
+            teveDescoberta = true;
             tocar('descoberta');
             tempoFeliz = 2.0;
             const ent = ev.entrada;
@@ -1035,6 +1442,7 @@ if (!rend) {
             });
           }
           if (ev.tipo === 'crescer') {
+            salvarPorEvento = true;
             tocar('crescer');
             tempoFeliz = 3.0;
             idadeAnteriorCrescimento = idadeAlvoCrescimento;
@@ -1044,6 +1452,13 @@ if (!rend) {
             const textoGrow = formatarFala(PISTAS_TUTORIAL.cresceu, { nome: estado.dragao.nome });
             hud.anunciarCrescimento(textoGrow);
           }
+        }
+
+        if (teveDescoberta) {
+          registrarPassaporteSePreciso(true);
+        }
+        if (salvarPorEvento || tempoSemSalvar >= 15) {
+          salvarAgora();
         }
 
         const p = estado.posicao;
@@ -1081,7 +1496,8 @@ if (!rend) {
         }
 
         if (!controlesLivres) {
-          const movRed = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          const movRed = estado.opcoes?.movimentoReduzido
+            || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed });
         }
         ceu.focarSombra(p.x, p.y, p.z);
@@ -1097,8 +1513,10 @@ if (!rend) {
           guia: infoPista.guia,
         });
         lugares.atualizarEstado(estado, dirSol, t);
+        const mostrarTeclas = estado.opcoes?.mostrarTeclas !== false && estado.tempoDeJogo < 600;
         hud.atualizar(estado, {
           visivel: opcoesDev.hudForcado !== false,
+          mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
           conversaCoruja,
         });

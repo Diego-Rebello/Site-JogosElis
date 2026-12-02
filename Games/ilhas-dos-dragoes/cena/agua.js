@@ -15,6 +15,11 @@ export function criarAgua(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const uOrigem = { value: new THREE.Vector2(0, 0) };
   const uOndas = { value: q.ondas ? 1 : 0 };
 
+  const RASO_DIA = new THREE.Color(0x5fd3df);
+  const FUNDO_DIA = new THREE.Color(0x1f74b8);
+  const RASO_NOITE = new THREE.Color(0x2a6aa0);
+  const FUNDO_NOITE = new THREE.Color(0x0f2f5c);
+
   const raso = new THREE.Color(faixa === 'noite' ? 0x2a6aa0 : 0x5fd3df);
   const fundo = new THREE.Color(faixa === 'noite' ? 0x0f2f5c : 0x1f74b8);
 
@@ -127,6 +132,14 @@ export function criarAgua(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  function atualizarNoite(fatorNoite) {
+    const f = Math.min(1, Math.max(0, fatorNoite));
+    raso.copy(RASO_DIA).lerp(RASO_NOITE, f);
+    fundo.copy(FUNDO_DIA).lerp(FUNDO_NOITE, f);
+    matSaia.color.copy(fundo);
+    materialAgua.color.setHex(0x3bb3d3).lerp(new THREE.Color(0x1d4f84), f);
+  }
+
   function aplicarQualidade(modo) {
     const qNovo = QUALIDADES[modo] ?? QUALIDADES.normal;
     uOndas.value = qNovo.ondas ? 1 : 0;
@@ -138,6 +151,7 @@ export function criarAgua(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     mar,
     saia,
     atualizar,
+    atualizarNoite,
     aplicarQualidade,
   };
 }

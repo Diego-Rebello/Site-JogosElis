@@ -36,6 +36,7 @@ const CONFIGURACOES_PADRAO = Object.freeze({
     labirinto: 'aventureiro',
     memoria: '16',
     velha: 'PVC',
+    'ilhas-dos-dragoes': 'aventura',
   }),
 });
 

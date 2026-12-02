@@ -125,7 +125,9 @@
       <img class="cartao-modal__icone" src="/figuras/dragoes/dragao.svg" alt="">
       <h1 id="titulo-jogo">Ilhas dos Dragões</h1>
       <p>Choque o seu ovo, escolha as cores do seu dragão e explore um arquipélago cheio de segredos e amigos!</p>
+      <p id="aviso-mundo-quebrado" class="aviso-suave" hidden></p>
       <div class="acoes-modal">
+        <button id="btn-continuar-inicio" class="botao-primario" type="button" hidden>Continuar</button>
         <button id="btn-novo-jogo" class="botao-primario" type="button">Novo jogo</button>
         <a href="../../index.html" class="aviso-botao">← Início</a>
       </div>
@@ -205,17 +207,89 @@
     </div>
   </section>
 
-  <!-- ================= PAUSA / AVISO EM BREVE ================= -->
+  <!-- ================= PAUSA / CONFIRMAÇÕES / DORMIR / LEMBRETE ================= -->
   <section id="tela-pausa" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-pausa" hidden>
-    <div class="cartao-modal">
+    <div class="cartao-modal cartao-modal--pausa">
       <h2 id="titulo-pausa">Jogo pausado</h2>
-      <p>Descanse um pouquinho e volte quando quiser voar de novo!</p>
+      <div class="opcoes-pausa">
+        <div class="linha-opcao">
+          <span class="linha-opcao__rotulo">Nível</span>
+          <div class="grupo-pills" role="group" aria-label="Nível do jogo na pausa">
+            <button type="button" class="pill-opcao" data-pausa-nivel="passeio">Passeio</button>
+            <button type="button" class="pill-opcao" data-pausa-nivel="aventura">Aventura</button>
+            <button type="button" class="pill-opcao" data-pausa-nivel="desafio">Desafio</button>
+          </div>
+        </div>
+        <div class="linha-opcao">
+          <span class="linha-opcao__rotulo">Qualidade</span>
+          <div class="grupo-pills" role="group" aria-label="Qualidade gráfica">
+            <button type="button" class="pill-opcao" data-pausa-qualidade="auto">Automática</button>
+            <button type="button" class="pill-opcao" data-pausa-qualidade="leve">Leve</button>
+            <button type="button" class="pill-opcao" data-pausa-qualidade="normal">Normal</button>
+            <button type="button" class="pill-opcao" data-pausa-qualidade="bonito">Bonito</button>
+          </div>
+        </div>
+        <div class="linha-opcao">
+          <span class="linha-opcao__rotulo">Mais opções</span>
+          <div class="grupo-pills">
+            <button id="btn-pausa-som" type="button" class="pill-opcao">🔊 Som: ligado</button>
+            <button id="btn-pausa-mov" type="button" class="pill-opcao">Movimento reduzido: não</button>
+            <button id="btn-pausa-teclas" type="button" class="pill-opcao">Mostrar teclas: sim</button>
+          </div>
+        </div>
+        <div class="linha-opcao">
+          <span class="linha-opcao__rotulo">Seu mundo</span>
+          <div class="grupo-pills">
+            <button id="btn-guardar-copia" type="button" class="pill-opcao">Guardar uma cópia</button>
+            <button id="btn-abrir-copia" type="button" class="pill-opcao">Abrir uma cópia</button>
+            <input id="input-abrir-copia" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </div>
+      <p id="pausa-aviso-copia" class="aviso-suave" hidden></p>
       <div class="acoes-modal">
         <button id="btn-continuar-pausa" class="botao-primario" type="button">Continuar</button>
         <a href="../../index.html" class="aviso-botao">← Início</a>
       </div>
     </div>
   </section>
+
+  <section id="tela-confirmar" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-confirmar" hidden>
+    <div class="cartao-modal">
+      <h2 id="titulo-confirmar">Tem certeza?</h2>
+      <p id="texto-confirmar"></p>
+      <div class="acoes-modal">
+        <button id="btn-confirmar-sim" class="botao-primario" type="button">Sim</button>
+        <button id="btn-confirmar-nao" class="aviso-botao" type="button">Cancelar</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-dormir" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-dormir" hidden>
+    <div class="cartao-modal">
+      <img class="cartao-modal__icone" src="/figuras/dragoes/lua.svg" alt="">
+      <h2 id="titulo-dormir">Descansar no Ninho</h2>
+      <p>Quer tirar um cochilo aqui no Ninho quentinho?</p>
+      <div class="acoes-modal">
+        <button id="btn-dormir-confirmar" class="botao-primario" type="button">Dormir até a noite</button>
+        <button id="btn-dormir-cancelar" class="aviso-botao" type="button">Agora não</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-lembrete" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-lembrete" hidden>
+    <div class="cartao-modal">
+      <img class="cartao-modal__icone" src="/figuras/dragoes/coruja.svg" alt="">
+      <h2 id="titulo-lembrete">Hora de descansar</h2>
+      <p>Você está voando há 30 minutos! Que tal descansar os olhos e beber água? O jogo fica salvo.</p>
+      <div class="acoes-modal">
+        <button id="btn-lembrete-pausar" class="aviso-botao" type="button">Pausar</button>
+        <button id="btn-lembrete-continuar" class="botao-primario" type="button">Continuar</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="cortina-dormir" class="cortina-dormir" aria-hidden="true"></div>
 
   <section id="tela-em-breve" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-em-breve" hidden>
     <div class="cartao-modal">

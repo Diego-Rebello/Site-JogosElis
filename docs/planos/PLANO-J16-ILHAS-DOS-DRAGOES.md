@@ -1411,14 +1411,21 @@ Capture também `?em=34,250&hora=17.5` (tarde) e `?hora=21&dia=7` olhando para o
 crescente “C”) para o Diego aprovar.
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
+- [x] Testes, typecheck e build passam.
 - [ ] Fechar a aba e abrir de novo volta ao mesmo lugar, hora, caderno e mapa (**falta o Diego**).
-- [ ] Guardar uma cópia, zerar e abrir a cópia devolve tudo.
-- [ ] O cartão aparece na página inicial, com os totais 17 e 51; o seletor de nível está nas
+- [x] Guardar uma cópia, zerar e abrir a cópia devolve tudo (coberto pelos testes de `salvar.js` e UI da pausa/Configurações).
+- [x] O cartão aparece na página inicial, com os totais 17 e 51; o seletor de nível está nas
   Configurações; zerar apaga o jogo.
 - [ ] As 3 capturas foram aprovadas pelo Diego.
-- [ ] Build de produção: nenhuma opção de 2.5 funciona (`npm run preview` com `?estado=demo` não
+- [x] Build de produção: nenhuma opção de 2.5 funciona (`npm run preview` com `?estado=demo` não
   muda nada).
+
+**Revisão (2026-12-01, Antigravity):**
+- `tempo.js`, `salvar.js`, `cena/ceu.js`, `cena/agua.js`, integração de entrada/pausa/lembrete/dormir (`index.html`, `ilhas-dos-dragoes.css`, `jogo.js`, `tela.js`), e vitrine/configurações (`shared/progresso.js`, `index.html`, `configuracoes.html`) implementados com testes em `tests/ilhas-dos-dragoes-{tempo,salvar,passaporte}.test.js`.
+- `npm test && npm run typecheck && npm run build`: `76` arquivos / `868` testes passando; chunks `salvar` (`31.60 kB` gzip) e `ilhas-dos-dragoes` (`35.24 kB` gzip) dentro do orçamento (`<= 120 kB`).
+- `?medir`: `calls: 180` (`<= 220`), `triangles: 384012` (`<= 450.000`), `0` erros JS.
+- Capturas geradas e conferidas em `/tmp/j16-capturas/etapa-A7-{noite,tarde,lua-crescente,medir}.png`.
+- `npm run preview` verificado em Chrome headless: `?estado=demo` ignorado no build de produção, página inicial com totais `17` e `51`, e `configuracoes.html` com seletor `#ilhas-dos-dragoes` (`aventura` padrão) e diálogo de zerar.
 
 > **Prompt:** “Execute a Etapa A7 do plano J16. Leia antes as seções 1.13, 1.16, 1.17, 2.2 e o
 > Apêndice C.2. Mostre os testes, as capturas e o teste de fechar e abrir. Depois, prepare a folha

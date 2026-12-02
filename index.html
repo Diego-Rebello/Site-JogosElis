@@ -915,20 +915,20 @@
                     <section class="heroi-passaporte" aria-labelledby="titulo-mural">
                         <div class="heroi-passaporte__topo">
                             <h2 id="titulo-mural">🏆 Meu Passaporte</h2>
-                            <progress id="barra-estrelas" class="so-leitor" max="48" value="0" aria-label="Progresso total de estrelas"></progress>
+                            <progress id="barra-estrelas" class="so-leitor" max="51" value="0" aria-label="Progresso total de estrelas"></progress>
                         </div>
                         <div class="passaporte-centro">
                             <div id="anel-estrelas" class="anel-estrelas" aria-hidden="true">
                                 <div class="anel-estrelas__miolo">
                                     <span>⭐</span>
                                     <strong id="total-estrelas">0</strong>
-                                    <span>de 48</span>
+                                    <span>de 51</span>
                                 </div>
                             </div>
                             <div class="passaporte-metricas">
                                 <div class="metrica-linha">
                                     <span>🎮 Explorados</span>
-                                    <strong><span id="jogos-explorados">0</span> de 16</strong>
+                                    <strong><span id="jogos-explorados">0</span> de 17</strong>
                                 </div>
                                 <div class="metrica-linha">
                                     <span>👑 3 estrelas</span>
@@ -964,11 +964,11 @@
                 <section class="secao-vitrine" aria-label="Todos os jogos">
                     <div class="filtros-cabecalho">
                         <div class="filtros" role="toolbar" aria-label="Filtrar jogos por assunto">
-                            <button type="button" class="filtro-chip" data-filtro="todos" aria-pressed="true">✨ Todos <span class="filtro-chip__qtd">16</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="todos" aria-pressed="true">✨ Todos <span class="filtro-chip__qtd">17</span></button>
                             <button type="button" class="filtro-chip" data-filtro="palavras" aria-pressed="false">📝 Palavras <span class="filtro-chip__qtd">5</span></button>
                             <button type="button" class="filtro-chip" data-filtro="contas" aria-pressed="false">🧮 Contas <span class="filtro-chip__qtd">5</span></button>
                             <button type="button" class="filtro-chip" data-filtro="logica" aria-pressed="false">🧩 Lógica <span class="filtro-chip__qtd">4</span></button>
-                            <button type="button" class="filtro-chip" data-filtro="aventura" aria-pressed="false">🧭 Descobertas <span class="filtro-chip__qtd">2</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="aventura" aria-pressed="false">🧭 Descobertas <span class="filtro-chip__qtd">3</span></button>
                         </div>
                     </div>
                     <p id="status-filtro" class="status-filtro" aria-live="polite"></p>
@@ -1182,6 +1182,19 @@
                                     <span class="game-card__rodape" data-progresso="labirinto"></span>
                                 </a>
                             </li>
+
+                            <li class="games-grid__item" data-categoria="aventura" style="view-transition-name: jogo-ilhas-dos-dragoes">
+                                <a href="Games/ilhas-dos-dragoes/index.html" class="game-card" data-tema="aventura" data-jogo="ilhas-dos-dragoes">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Descobertas</span>
+                                        <span class="game-card__estrelas" data-estrelas-card="ilhas-dos-dragoes" aria-label="0 de 3 estrelas">☆☆☆</span>
+                                        <span class="icone" aria-hidden="true">🐉</span>
+                                    </span>
+                                    <span class="nome">Ilhas dos Dragões</span>
+                                    <span class="game-card__resumo">Choque seu ovo e explore ilhas 3D voando</span>
+                                    <span class="game-card__rodape" data-progresso="ilhas-dos-dragoes"></span>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </section>
@@ -1214,11 +1227,12 @@
         mercadinho: 'Mercadinho',
         quiz: 'Quiz Sabe-Tudo',
         labirinto: 'Labirinto de Aventuras',
+        'ilhas-dos-dragoes': 'Ilhas dos Dragões',
         velha: 'Jogo da Velha',
     };
 
     const rotulosFiltro = {
-        todos: 'Todos os 16 jogos',
+        todos: 'Todos os 17 jogos',
         palavras: 'Palavras',
         contas: 'Contas',
         logica: 'Lógica',
@@ -1272,7 +1286,7 @@
     const totalEstrelas = registros.reduce((total, jogo) => total + jogo.estrelas, 0);
     const totalExplorados = registros.filter(jogo => jogo.partidas > 0).length;
     const totalPerfeitos = registros.filter(jogo => jogo.estrelas === 3).length;
-    const pctEstrelas = Math.round((totalEstrelas / 48) * 100);
+    const pctEstrelas = Math.round((totalEstrelas / 51) * 100);
 
     document.getElementById('total-estrelas').textContent = totalEstrelas;
     document.getElementById('barra-estrelas').value = totalEstrelas;
