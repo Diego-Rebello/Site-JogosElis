@@ -1,7 +1,7 @@
 // caderno.js — regras puras do Caderno da Exploradora e do crescimento (sem three, sem DOM).
 
 import {
-  ILHAS, LUGARES, alturaDoTerreno,
+  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, topoDaIlhaDoCeu,
 } from './mundo.js';
 import { espalharIlha } from './espalhamento.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
@@ -13,6 +13,10 @@ export const ANGULO_MIRA_MUNDO_GRAUS = 30;
 export const ANGULO_MIRA_CEU_GRAUS = 25;
 /** Raio do gramado do Campo de Pouso para as entradas com requisito `pouso`. */
 export const RAIO_POUSO = 22;
+/** Distância até a beira de qualquer Ilha do Céu que já conta como “chegou” (Etapa B3). */
+export const ALCANCE_ILHAS_DO_CEU = 30;
+/** Meia largura da coluna de chuva embaixo da nuvem (a mesma de cena/ceu.js). */
+export const RAIO_COLUNA_CHUVA = 32;
 
 const COS_MIRA_MUNDO = Math.cos((ANGULO_MIRA_MUNDO_GRAUS * Math.PI) / 180);
 const COS_MIRA_CEU = Math.cos((ANGULO_MIRA_CEU_GRAUS * Math.PI) / 180);
@@ -73,6 +77,8 @@ export function pontosDaEntrada(entrada, contexto = null) {
     }
     case 'ponto':
       return [{ x: o.x, y: o.y ?? Math.max(0, alturaDoTerreno(o.x, o.z)) + 1.0, z: o.z }];
+    case 'ilhas-do-ceu':
+      return ILHAS_DO_CEU.map(ic => ({ x: ic.x, y: topoDaIlhaDoCeu(ic, ic.x, ic.z) + 2, z: ic.z }));
     case 'pontos':
       return o.pontos.map(p => ({
         x: p.x,
@@ -105,6 +111,17 @@ export function pontoMaisProximo(entrada, ref, contexto = null) {
   return melhor;
 }
 
+/** Distância de um ponto até a Ilha do Céu mais próxima (a pedra pendurada também conta). */
+export function distanciaAteIlhasDoCeu(pos) {
+  let melhor = Infinity;
+  for (const ic of ILHAS_DO_CEU) {
+    const dh = Math.max(0, Math.hypot(pos.x - ic.x, pos.z - ic.z) - ic.raio);
+    const dv = Math.max(0, pos.y - (ic.y + 1), ic.y - ic.raio * 0.8 - pos.y);
+    melhor = Math.min(melhor, Math.hypot(dh, dv));
+  }
+  return melhor;
+}
+
 /** Confere se os requisitos de hora, poder, idade ou atividade estão cumpridos. */
 export function requisitoCumprido(entrada, contexto = {}) {
   const req = entrada?.requisito;
@@ -115,10 +132,14 @@ export function requisitoCumprido(entrada, contexto = {}) {
   if (req.tipo === 'chocar') return Boolean(contexto.chocou);
   if (req.tipo === 'relogio') return Boolean(contexto.relogioFeito);
   if (req.tipo === 'pouso') return contexto.modo === 'chao';
+  // Dragões do céu: ela já subiu pela corrente (ou tem a Rajada) e está lá no alto.
   if (req.tipo === 'corrente-de-ar') {
     return Boolean(contexto.subiuCorrente || contexto.poderes?.includes?.('rajada') || (contexto.posDragao?.y ?? 0) >= 95);
   }
-  if (req.hora === 'dia' && !(h >= 7 && h < 16.5)) return false;
+  // Corrente de ar: só conta quando ela entra na coluna (o evento 'corrente' do voo marca em jogo.js).
+  if (req.tipo === 'corrente') return Boolean(contexto.naCorrente);
+  // O mesmo horário em que os bichos do dia aparecem na cena (`bichoAtivoNaHora`, Etapa B2).
+  if (req.hora === 'dia' && !(h >= 6 && h < 18)) return false;
   if (req.hora === 'tarde' && !(h >= 16.5 && h < 18.5)) return false;
   if (req.hora === 'noite' && !(h >= 19 || h < 5)) return false;
 
@@ -169,6 +190,11 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
     return Math.hypot(posRef.x - ilha.x, posRef.z - ilha.z) <= raio;
   }
 
+  // Ilhas do Céu: basta chegar a 30 m da beira de qualquer uma das cinco, sem exigir mira.
+  if (o?.tipo === 'ilhas-do-ceu') {
+    return Boolean(posRef) && distanciaAteIlhasDoCeu(posRef) <= ALCANCE_ILHAS_DO_CEU;
+  }
+
   // Campo de Pouso: basta estar no chão dentro do gramado (22 m, o mesmo raio da pista `pousar`).
   // O raio de 45 m da entrada não serve aqui: o Ninho fica a 43 m do campo e o filhote nasce
   // “pousado” ali.
@@ -194,15 +220,14 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
       if (!posChuva || !posRef) return false;
       const dHoriz = Math.hypot(posRef.x - posChuva.x, posRef.z - posChuva.z);
       if (dHoriz > (entrada.raio ?? 60)) return false;
+      // Debaixo da chuva não precisa mirar. De fora, vale olhar para qualquer altura da coluna:
+      // a nuvem fica acima do teto de voo do jovem, e a câmera dela quase nunca olha tão para cima.
+      if (dHoriz <= RAIO_COLUNA_CHUVA) return true;
       const posCam = contexto.posCamera ?? posRef;
-      const vNuvem = normalizarVetor({
-        x: posChuva.x - posCam.x,
-        y: posChuva.y - posCam.y,
-        z: posChuva.z - posCam.z,
-      });
-      if (!vNuvem) return true;
-      const dot = dirCam.x * vNuvem.x + dirCam.y * vNuvem.y + dirCam.z * vNuvem.z;
-      return dot >= COS_MIRA_MUNDO || dirCam.y >= 0.35;
+      const rumo = normalizarVetor({ x: posChuva.x - posCam.x, y: 0, z: posChuva.z - posCam.z });
+      const frente = normalizarVetor({ x: dirCam.x, y: 0, z: dirCam.z });
+      if (!rumo || !frente) return true;
+      return frente.x * rumo.x + frente.z * rumo.z >= COS_MIRA_MUNDO;
     }
     const dirAlvo = normalizarVetor(contexto.direcoesCeu?.[o.alvo]);
     if (!dirAlvo) return false;
@@ -333,7 +358,8 @@ export function entradasComBrilho(estado, contexto = {}) {
     if (descobertasMap[e.id]) return false;
     if (!faseAtiva(e.fase, faseAtual)) return false;
     if (!e.onde || e.onde.tipo === 'ceu' || e.onde.tipo === 'ilha') return false;
-    if (e.requisito && e.requisito.tipo !== 'pouso' && !requisitoCumprido(e, contexto)) return false;
+    const soChegando = e.requisito?.tipo === 'pouso' || e.requisito?.tipo === 'corrente';
+    if (e.requisito && !soChegando && !requisitoCumprido(e, contexto)) return false;
     return true;
   });
 }

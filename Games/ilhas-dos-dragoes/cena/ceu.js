@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ILHAS, LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
+import { RAIO_COLUNA_CHUVA } from '../caderno.js';
 import { direcaoDaLua, direcaoDoSol, faseDaLua, pesosDoCeu } from '../tempo.js';
 import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
@@ -60,6 +61,16 @@ const PRE_CORES = Object.fromEntries(
   ]),
 );
 
+const ORIGEM = new THREE.Vector3(0, 0, 0);
+const PARA_CIMA = new THREE.Vector3(0, 1, 0);
+const matrizOlhar = new THREE.Matrix4();
+
+/** Vira um astro para o meio da abóbada (que anda com a câmera), qualquer que seja o lugar dela. */
+function virarParaOMeio(obj, alvo = ORIGEM) {
+  matrizOlhar.lookAt(alvo, obj.position, PARA_CIMA);
+  obj.quaternion.setFromRotationMatrix(matrizOlhar);
+}
+
 const COR_NUVEM_DIA = new THREE.Color(0xffffff);
 const COR_NUVEM_NOITE = new THREE.Color(0x3a4a78);
 
@@ -73,6 +84,13 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const q = QUALIDADES[qualidade] ?? QUALIDADES.normal;
 
   cena.fog = new THREE.Fog(cfg.horizonte, q.nevoa[0], q.nevoa[1]);
+
+  // Tudo o que fica “no infinito” (domo, Sol, Lua, estrelas, arco-íris) mora neste grupo, que anda
+  // com a câmera: o arquipélago tem 1,5 km, e com o céu parado na origem o Sol, a Lua e o arco-íris
+  // mudavam até 20° de lugar conforme a ilha.
+  const abobada = new THREE.Group();
+  abobada.name = 'abobada';
+  cena.add(abobada);
 
   const domo = new THREE.Mesh(
     new THREE.SphereGeometry(2600, 32, 16),
@@ -91,7 +109,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
         gl_FragColor = vec4(c, 1.0); }`,
     }),
   );
-  cena.add(domo);
+  abobada.add(domo);
 
   const hemi = new THREE.HemisphereLight(...cfg.hemi);
   cena.add(hemi);
@@ -124,9 +142,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }),
   );
   astro.position.copy(dirSol).multiplyScalar(2300);
-  astro.lookAt(0, 0, 0);
+  virarParaOMeio(astro);
   astro.visible = faixa !== 'noite';
-  cena.add(astro);
+  abobada.add(astro);
 
   // Disco da Lua com shader de fases (crescente iluminado À ESQUERDA como um "C" no sul)
   const astroLua = new THREE.Mesh(
@@ -168,9 +186,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }),
   );
   astroLua.position.copy(dirLua).multiplyScalar(2300);
-  astroLua.lookAt(0, 0, 0);
+  virarParaOMeio(astroLua);
   astroLua.visible = faixa === 'noite';
-  cena.add(astroLua);
+  abobada.add(astroLua);
 
   // 34 nuvens em 3 InstancedMesh (material dedicado para escurecer à noite suavemente)
   const instNuvens = [];
@@ -243,7 +261,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   });
   const pontosEstrelas = new THREE.Points(geoEstrelas, matEstrelas);
   pontosEstrelas.visible = faixa === 'noite';
-  cena.add(pontosEstrelas);
+  abobada.add(pontosEstrelas);
 
   // Cruzeiro do Sul (mesma posição/escala da referência cena.js)
   const cruz = new THREE.Group();
@@ -263,7 +281,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   cruz.lookAt(0, 0, 0);
   cruz.rotateZ(-0.35);
   cruz.visible = faixa === 'noite';
-  cena.add(cruz);
+  abobada.add(cruz);
   const dirCruzeiro = cruz.position.clone().normalize();
 
   // Três Marias a leste (+x, 14° de altura)
@@ -283,7 +301,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   tresMarias.position.set(Math.cos(rad14) * 2200, Math.sin(rad14) * 2200, 0);
   tresMarias.lookAt(0, 0, 0);
   tresMarias.visible = faixa === 'noite';
-  cena.add(tresMarias);
+  abobada.add(tresMarias);
   const dirTresMarias = tresMarias.position.clone().normalize();
 
   // Estrela-d'alva (Vênus) a oeste (-x, 8° de altura, forte entre 17h30 e 20h)
@@ -298,7 +316,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   venus.position.set(-Math.cos(rad8) * 2200, Math.sin(rad8) * 2200, -140);
   venus.lookAt(0, 0, 0);
   venus.visible = false;
-  cena.add(venus);
+  abobada.add(venus);
   const dirVenus = venus.position.clone().normalize();
 
   // Vaga-lumes na Ilha do Ninho
@@ -331,31 +349,43 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const grupoChuva = new THREE.Group();
   grupoChuva.name = 'clima-chuva';
   grupoChuva.visible = false;
-  const nuvemChuva = P.nuvem(3.4);
-  nuvemChuva.traverse((o) => {
-    if (o.isMesh) {
-      o.material = new THREE.MeshStandardMaterial({
-        color: 0x6f7c8e, emissive: 0x2c3645, emissiveIntensity: 0.2, roughness: 0.9, flatShading: true,
-      });
-    }
+  const matNuvemChuva = new THREE.MeshStandardMaterial({
+    color: 0x6f7c8e, emissive: 0x2c3645, emissiveIntensity: 0.2, roughness: 0.9, flatShading: true,
   });
-  grupoChuva.add(nuvemChuva);
-
-  const gotasCount = 260;
-  const gotasBase = new Float32Array(gotasCount * 3);
-  const sorteioGota = criarSorteio(8421);
-  for (let i = 0; i < gotasCount; i += 1) {
-    gotasBase[i * 3] = (sorteioGota() - 0.5) * 48;
-    gotasBase[i * 3 + 1] = -sorteioGota() * 44;
-    gotasBase[i * 3 + 2] = (sorteioGota() - 0.5) * 48;
+  const nuvensChuva = new THREE.Group();
+  for (const [x, y, z, esc, semente] of [[0, 2, 0, 4.6, 0], [-20, 0, 9, 3.4, 1], [19, 1, -10, 3.6, 2], [3, -1, 20, 3, 3]]) {
+    const n2 = P.nuvem(semente);
+    n2.position.set(x, y, z);
+    n2.scale.setScalar(esc);
+    n2.traverse((o) => {
+      if (o.isMesh) o.material = matNuvemChuva;
+    });
+    nuvensChuva.add(n2);
   }
+  grupoChuva.add(P.juntar(nuvensChuva));
+
+  // Pingos: risquinhos de 2 m que caem da nuvem até o chão de verdade embaixo de cada um. A conta do
+  // chão é feita uma vez por dia de chuva (`assentarChuva`), e cada quadro só muda a altura.
+  const GOTAS = 420;
+  const VELOCIDADE_GOTA = 34;
+  const gotas = [];
+  const sorteioGota = criarSorteio(8421);
+  for (let i = 0; i < GOTAS; i += 1) {
+    const a = sorteioGota() * Math.PI * 2;
+    const r = Math.sqrt(sorteioGota()) * RAIO_COLUNA_CHUVA;
+    gotas.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, fase: sorteioGota(), queda: 60 });
+  }
+  const posGotas = new Float32Array(GOTAS * 6);
+  const attrGotas = new THREE.BufferAttribute(posGotas, 3);
+  attrGotas.setUsage(THREE.DynamicDrawUsage);
   const geoGotas = new THREE.BufferGeometry();
-  geoGotas.setAttribute('position', new THREE.BufferAttribute(gotasBase.slice(), 3));
-  const pontosChuva = new THREE.Points(
+  geoGotas.setAttribute('position', attrGotas);
+  const riscosChuva = new THREE.LineSegments(
     geoGotas,
-    new THREE.PointsMaterial({ color: 0x9ed8ff, size: 2.8, sizeAttenuation: false, transparent: true, opacity: 0.78 }),
+    new THREE.LineBasicMaterial({ color: 0xc4e8ff, transparent: true, opacity: 0.75, depthWrite: false }),
   );
-  grupoChuva.add(pontosChuva);
+  riscosChuva.frustumCulled = false;
+  grupoChuva.add(riscosChuva);
   cena.add(grupoChuva);
 
   // Arco-íris (7 faixas curvadas, oposto ao Sol)
@@ -376,7 +406,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r - 7.5, r, 48, 1, 0, Math.PI), matFaixa);
     grupoArcoIris.add(ring);
   });
-  cena.add(grupoArcoIris);
+  abobada.add(grupoArcoIris);
 
   // Estrela cadente
   const grupoCadente = new THREE.Group();
@@ -384,18 +414,22 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   grupoCadente.visible = false;
   const matCadente = new THREE.MeshBasicMaterial({ color: 0xfff8c8, transparent: true, opacity: 0.95, fog: false });
   const cabecaCadente = new THREE.Mesh(new THREE.SphereGeometry(6, 8, 8), matCadente);
+  // A cauda afina para trás: a ponta do cone fica do lado de onde a estrela veio.
   const rastroCadente = new THREE.Mesh(
-    new THREE.ConeGeometry(4.5, 160, 6),
+    new THREE.ConeGeometry(4.5, 190, 6),
     new THREE.MeshBasicMaterial({ color: 0xffe885, transparent: true, opacity: 0.55, fog: false }),
   );
-  rastroCadente.position.z = -80;
-  rastroCadente.rotation.x = Math.PI / 2;
+  rastroCadente.position.z = -95;
+  rastroCadente.rotation.x = -Math.PI / 2;
   grupoCadente.add(cabecaCadente, rastroCadente);
-  cena.add(grupoCadente);
+  grupoCadente.scale.setScalar(2); // dura 2,4 s: precisa saltar aos olhos
+  abobada.add(grupoCadente);
 
   const dirArcoIris = new THREE.Vector3(0, 0.3, 1).normalize();
   const dirEstrelaCadente = new THREE.Vector3(0, 0.4, 1).normalize();
   const posChuva = { x: 0, y: 80, z: 0 };
+  const alvoArco = new THREE.Vector3();
+  const alvoCadente = new THREE.Vector3();
 
   function atualizarContagemNuvens(limiteTotal) {
     let restante = limiteTotal;
@@ -472,7 +506,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       if (solAcima) {
         astro.material.opacity = Math.min(0.95, Math.max(0, vSol.y * 4));
         astro.position.set(vSol.x, vSol.y, vSol.z).multiplyScalar(2300);
-        astro.lookAt(0, 0, 0);
+        virarParaOMeio(astro);
       }
 
       const vLua = direcaoDaLua(h);
@@ -486,7 +520,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       astroLua.material.uniforms.uFase.value = faseDaLua(dia);
       astroLua.material.uniforms.uOpacidade.value = opLua;
       astroLua.position.set(vLua.x, vLua.y, vLua.z).multiplyScalar(2300);
-      astroLua.lookAt(0, 0, 0);
+      virarParaOMeio(astroLua);
 
       // Nuvens escurecem à noite
       matNuvem.color.copy(COR_NUVEM_DIA).lerp(COR_NUVEM_NOITE, fatorNoite);
@@ -551,39 +585,54 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  /** Leva a abóbada do céu para cima da câmera (só o jogo chama; as vistas fixas não). */
+  function seguirCamera(pos) {
+    abobada.position.set(pos.x, 0, pos.z);
+  }
+
+  let chuvaAssentadaEm = null;
+  /** Põe a nuvem em cima da ilha sorteada e mede até onde cada pingo cai. */
+  function assentarChuva(ilha) {
+    if (chuvaAssentadaEm === ilha.id) return;
+    chuvaAssentadaEm = ilha.id;
+    posChuva.x = ilha.x;
+    posChuva.y = ilha.altura + 38;
+    posChuva.z = ilha.z;
+    grupoChuva.position.set(posChuva.x, posChuva.y, posChuva.z);
+    for (const g of gotas) {
+      const chao = Math.max(0, alturaDoTerreno(ilha.x + g.x, ilha.z + g.z));
+      g.queda = Math.max(10, posChuva.y - chao);
+    }
+  }
+
   function atualizarClima(clima, estrelaCadente, t = 0) {
-    let ativoChuva = false;
-    if (clima?.chovendo) {
-      const ilha = ILHAS.find(i => i.id === clima.ilhaChuva);
-      if (ilha) {
-        ativoChuva = true;
-        posChuva.x = ilha.x;
-        posChuva.y = ilha.altura + 38;
-        posChuva.z = ilha.z;
-        grupoChuva.position.set(posChuva.x, posChuva.y, posChuva.z);
-        const pos = pontosChuva.geometry.attributes.position;
-        const queda = (t * 28) % 44;
-        for (let i = 0; i < gotasCount; i += 1) {
-          let gy = gotasBase[i * 3 + 1] - queda;
-          if (gy < -44) gy += 44;
-          pos.setY(i, gy);
-        }
-        pos.needsUpdate = true;
+    const ilhaChuva = clima?.chovendo ? ILHAS.find(i => i.id === clima.ilhaChuva) : null;
+    const ativoChuva = Boolean(ilhaChuva);
+    if (ilhaChuva) {
+      assentarChuva(ilhaChuva);
+      for (let i = 0; i < GOTAS; i += 1) {
+        const g = gotas[i];
+        const y = -((t * VELOCIDADE_GOTA + g.fase * g.queda) % g.queda);
+        posGotas.set([g.x, y, g.z, g.x, Math.max(-g.queda, y - 2), g.z], i * 6);
       }
+      attrGotas.needsUpdate = true;
     }
     grupoChuva.visible = ativoChuva;
 
     const ativoArco = Boolean(clima?.arcoIris);
     grupoArcoIris.visible = ativoArco;
     if (ativoArco) {
+      // Sempre do lado contrário ao do Sol, visto de onde ela estiver.
       let ox = -dirSol.x;
       let oz = -dirSol.z;
       const magH = Math.hypot(ox, oz) || 1;
       ox /= magH;
       oz /= magH;
-      grupoArcoIris.position.set(ox * 520, 20, oz * 520);
-      grupoArcoIris.lookAt(0, 20, 0);
-      dirArcoIris.set(ox * 520, 145, oz * 520).normalize();
+      const entra = Math.min(1, (clima.progressoArcoIris ?? 0.5) * 8, (1 - (clima.progressoArcoIris ?? 0.5)) * 8);
+      for (const faixaArco of grupoArcoIris.children) faixaArco.material.opacity = 0.52 * Math.max(0.05, entra);
+      grupoArcoIris.position.set(ox * 520, -30, oz * 520);
+      virarParaOMeio(grupoArcoIris, alvoArco.set(0, -30, 0));
+      dirArcoIris.set(ox * 520, 110, oz * 520).normalize();
     }
 
     const ativaCadente = Boolean(estrelaCadente?.ativa);
@@ -599,11 +648,11 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       grupoCadente.position.set(px, py, pz);
       const azProx = az + 0.08;
       const altProx = Math.max(0.08, alt - 0.05);
-      grupoCadente.lookAt(
+      virarParaOMeio(grupoCadente, alvoCadente.set(
         Math.cos(altProx) * Math.sin(azProx) * distC,
         Math.sin(altProx) * distC,
         Math.cos(altProx) * Math.cos(azProx) * distC,
-      );
+      ));
       dirEstrelaCadente.set(px, py, pz).normalize();
     }
 
@@ -632,6 +681,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     posChuva,
     atualizarTempo,
     atualizarClima,
+    seguirCamera,
     focarSombra,
     configurarSombraGeral,
     aplicarNevoa,

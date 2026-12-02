@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { alturaDoTerreno } from '../mundo.js';
-import { DADOS_IDADE } from '../voo.js';
+import { DADOS_IDADE, alturaDoSuporte } from '../voo.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
@@ -131,10 +131,14 @@ export function criarCamera(camera, canvas) {
     return rapido ? 62 : 55;
   }
 
+  /** A câmera nunca entra no morro nem na grama de uma Ilha do Céu em que o dragão está. */
+  function chaoDaCamera(yDragao) {
+    return Math.max(0, alturaDoSuporte(alturaDoTerreno, posDesejada.x, posDesejada.z, yDragao)) + 2;
+  }
+
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
-    const chaoCam = Math.max(0, alturaDoTerreno(posDesejada.x, posDesejada.z)) + 2;
-    posDesejada.y = Math.max(posDesejada.y, chaoCam);
+    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y));
     posAtual.copy(posDesejada);
     alvoAtual.copy(alvoDesejado);
     camera.position.copy(posAtual);
@@ -175,8 +179,7 @@ export function criarCamera(camera, canvas) {
     olhandoCeu += (alvoCeu - olhandoCeu) * (1 - Math.exp(-8 * dt));
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
-    const chaoCam = Math.max(0, alturaDoTerreno(posDesejada.x, posDesejada.z)) + 2;
-    posDesejada.y = Math.max(posDesejada.y, chaoCam);
+    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y));
 
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 10 : 5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 12 : 8) * dt);

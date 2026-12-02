@@ -35,7 +35,7 @@ describe('Ilhas dos Dragões — 100 estrelas e 10 enfeites (Etapa B3)', () => {
         expect(a.lugar).toBe('lagoa');
         expect(a.y).toBeGreaterThanOrEqual(-8);
         expect(a.y).toBeLessThanOrEqual(-3);
-        expect(a.y).toBeGreaterThanOrEqual(h + 1.2);
+        expect(a.y).toBeGreaterThanOrEqual(h + 1.5);
       } else {
         expect(a.y, `estrela ${a.indice}`).toBeGreaterThanOrEqual(h + 1.5);
         for (const ic of ILHAS_DO_CEU) {

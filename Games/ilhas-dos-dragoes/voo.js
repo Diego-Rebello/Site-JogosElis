@@ -1,7 +1,7 @@
 // voo.js — física arcade de chão, voo, nado e mergulho (PURO: sem three e sem DOM).
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
-import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar } from './mundo.js';
+import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
 
 const NINHO_ILHA = ILHAS.find(i => i.id === 'ninho');
 const VULCAO_ILHA = ILHAS.find(i => i.id === 'vulcao');
@@ -19,6 +19,11 @@ const GRAUS_PARA_RAD = Math.PI / 180;
 export const ALTURA_FREIO_POUSO = 8;
 /** Velocidade a que o Shift perto do chão leva o dragão (menor que os 6 m/s do pouso). */
 export const VELOCIDADE_POUSO = 4;
+
+/** Está na região das Ilhas do Céu, onde o teto de voo é mais alto para quem subiu pela corrente? */
+export function dentroDaZonaDoCeu(x, z) {
+  return Math.hypot(x - ZONA_DO_CEU.x, z - ZONA_DO_CEU.z) <= ZONA_DO_CEU.raio;
+}
 
 export const DADOS_IDADE = Object.freeze({
   filhote: Object.freeze({
@@ -108,12 +113,12 @@ function lerChao(alturaDoChao, x, z) {
   return typeof alturaDoChao === 'function' ? alturaDoChao(x, z) : alturaDoChao;
 }
 
-function alturaDoSuporte(alturaDoChao, x, z, yAtual) {
+/** O chão embaixo do dragão: o terreno ou, para quem está na altura dela, a grama de uma Ilha do Céu. */
+export function alturaDoSuporte(alturaDoChao, x, z, yAtual) {
   let base = lerChao(alturaDoChao, x, z);
   for (const ic of ILHAS_DO_CEU) {
-    if (Math.hypot(x - ic.x, z - ic.z) <= ic.raio * 0.96 && yAtual >= ic.y - 3) {
-      if (ic.y + 0.6 > base) base = ic.y + 0.6;
-    }
+    if (yAtual < ic.y - 3) continue;
+    base = Math.max(base, topoDaIlhaDoCeu(ic, x, z));
   }
   return base;
 }

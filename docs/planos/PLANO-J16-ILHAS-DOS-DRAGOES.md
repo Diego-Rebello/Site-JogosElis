@@ -1659,6 +1659,63 @@ estrela cadente), `cena/efeitos.js` (estrelas), `dados.js` (aba Céu), `jogo.js`
 > precisa do meu ok antes do passo 5. Leia antes as seções 1.3, 1.12 e 3.9. Mostre os testes e as
 > capturas, e espere o meu ok. Depois, prepare a folha da validação J16-2.”
 
+**Revisão da Fase B (2026-12-02, Claude):** diff das etapas B1–B3 lido, jogo jogado por teclado
+(da corrente de ar até pousar na `ceu-1`, Armário, salvar e reabrir) e tudo olhado de perto num
+Chrome sem janela. Defeitos achados e corrigidos:
+- **Chuva e arco-íris (1.13, C.2):** duravam 2 **segundos** e 1 a 2 segundos (os minutos foram
+  divididos pelos segundos de uma hora do jogo), então não dava para descobrir nenhum dos dois.
+  Agora são 2 min de chuva, 1 min de espera e 1 min de arco-íris, medidos andando o relógio.
+  A chuva começa entre 10h e 14h. A nuvem ficou maior, com pingos até o chão de verdade, e vale
+  passar por baixo dela voando reto.
+- **Ilhas do Céu:** o desenho tem um morrinho de até 4 m, mas o chão da física era reto: o dragão
+  pousava enterrado na grama e as estrelas ficavam dentro dela. Agora `topoDaIlhaDoCeu()`
+  (`mundo.js`) é o chão para o voo, a câmera, as estrelas e o caderno. Quem salva lá em cima
+  acorda lá em cima (antes, o teto de 120 m empurrava para baixo). “Ilhas do Céu” é descoberta
+  a 30 m de qualquer uma das 5, e o HUD mostra esse nome em vez de “Mar aberto”.
+- **Armário:** em cima do baú, E sempre descansava no Ninho; agora o baú ganha (`acaoPerto`).
+  Enfeite inválido ou ainda não ganho no jogo salvo é descartado. O foco entra na janela e fica
+  no botão escolhido, e os nomes dos bloqueados ficaram legíveis.
+- **Enfeites:** o jogo tinha uma cópia simplificada dos modelos. Agora `cena/enfeites.js` é igual
+  à referência. Lenço e cachecol dão a volta no pescoço e aparecem por trás, os óculos têm tira,
+  as asas de arco-íris seguem a forma da asa e o rastro sai das pontas das asas.
+- **Descobertas:** gavião e morcego mudavam de altura e o gavião passava do teto do jovem; a
+  corrente de ar entrava no caderno de longe; a pista mandava de dia atrás de bicho da noite.
+- **Bichos:** quem nada ou voa dava meia-volta de repente; a foca e o pinguim estavam longe da
+  beira; a maria-farinha, o gavião, o morcego e o tatu-bola foram refeitos e a salamandra perdeu
+  o chifre. Tudo também na referência.
+- **Lugares:** a geleira era um bloco solto e agora é uma língua de gelo que desce a encosta
+  (`cena/rios.js`); o Monte Brasa ganhou o riacho do Apêndice B.4, com musgo na margem; o recife saiu da
+  grama e foi para o raso da lagoa; a orquídea foi para o tronco da árvore (B.4).
+- **Estrelas:** havia estrelas dentro de árvores, enterradas na malha e fora do eixo da corrente.
+  Agora há uma em cima de cada mirante, as da corrente se pegam subindo e nenhuma baixa fica
+  dentro de nada.
+- **Céu:** o Sol, a Lua e as estrelas acompanham a câmera (antes, voando longe, saíam do lugar);
+  a cauda da estrela cadente apontava para a frente, e ela ficou 2× maior.
+- **Fotos do caderno:** 9 câmeras estavam dentro do morro (Ninho, Relógio, Casa da Coruja, Campo
+  de Pouso, Cristais e céu: defeito que vinha da Fase A) e só mostravam mar. Todas as fotos
+  saíam em cor linear, bem mais escuras que o jogo. As do Sol, da Lua e do Cruzeiro agora apontam
+  para eles.
+- **HUD:** os 7 poderes passavam da borda do cartão (também vinha da Fase A).
+- **Desempenho:** as bolinhas pequenas usavam esferas cheias. Triângulos no Ninho: 433 mil →
+  256 mil; na Floresta: 932 mil → 403 mil (o excesso da Floresta já vinha da Fase A); vista
+  `jogo`: 257 mil e 173 chamadas. Ninho no chão: 254 → 228 chamadas, ainda acima de 220, a 60 fps.
+- Testes novos em `tests/ilhas-dos-dragoes-revisao-b.test.js` (24, um por defeito de regra).
+  `npm test`: 81 arquivos e 915 testes passando; `typecheck` e `build` limpos; JS do jogo 89,7 kB
+  gzip (≤ 120 kB). Um teste do *Passeio na Cidade* (`-bandido`) leva quase 5 s e estoura o limite
+  se o computador estiver ocupado; sozinho leva ~2 s. Não foi mexido.
+
+Para o Diego confirmar (decisões tomadas na revisão):
+1. **O teste ouro foi regravado.** Mudaram as posições das estrelas e entraram 6 musgos na margem
+   do riacho. Como os índices das estrelas vão para o jogo salvo, isto só podia mudar antes de a
+   Elis jogar a Fase B. Um jogo salvo de teste da Fase B continua abrindo, mas as estrelas já
+   pegas podem ter outro lugar.
+2. O recife, o pinguim, a foca, o gavião, o morcego, a orquídea e a bromélia mudaram de posição
+   (tabela C.5).
+3. A chuva começa entre 10h e 14h, para os 2 minutos caberem até 16h e o arco-íris até 18h.
+4. O baú ganha do Ninho quando ela está a até 4,5 m dele; no meio do Ninho, E continua descansando.
+5. As árvores não param o dragão (como na Fase A): ele pode pousar dentro de um tronco. Colisão
+   com árvore não está no plano; fica para o Diego dizer se a Elis estranhar.
+
 **✋ Validação J16-2 com a Elis:** ela explora sozinha? Que ilha ela prefere? Ela acha os bichos
 pelos ✨? Ela sobe nas ilhas do céu? Ela gosta do Armário (que enfeite escolhe)? Ela usa o mapa e o
 alfinete? Quanto tempo ela joga numa sessão?
@@ -2294,9 +2351,9 @@ Para todas as idades:
 
 | O quê | Posição | Altura do bicho a 10 m (px) |
 |---|---|---|
-| Círculo de Cogumelos, Árvore Oca, Cratera, Geleira, Lago Congelado (G3), gruta fria (zona de sombra), Recife, Ilhota | Círculo de Cogumelos (−355, 145) · Árvore Oca (−435, 45) · Cratera (25, −335) · Geleira (465, −300) · Lago Congelado (420, −220, G3) · Gruta Fria (425, −175, encosta sul) · Recife (345, 290) · Ilhota (405, 255) | — |
-| Casa de cada um dos 18 bichos | **Ninho:** beija-flor (8, 245), joaninha (−25, 295), maria-farinha (90, 345) · **Floresta:** bicho-pau (−375, 110), vaga-lume (−410, 120), tucano (−340, 75, y=18) · **Monte Brasa:** salamandra (95, −230), gavião (25, −275, y=82), besouro-bombardeiro (−65, −315) · **Picos:** pinguim (565, −245), raposa-do-ártico (495, −315), foca (575, −225) · **Lagoa:** tartaruga-marinha (465, 235, y=0), peixe-palhaço (375, 225, y=−3), coral (475, 275, y=−1,6) · **Cânion:** morcego (−395, −325, y=26), tatu-bola (−510, −330), calango (−510, −300) | beija-flor 101 · joaninha 87 · maria-farinha 82 · bicho-pau 92 · vaga-lume 71 · tucano 111 · salamandra 88 · gavião 103 · besouro-bombardeiro 91 · pinguim 121 · raposa-do-ártico 110 · foca 101 · tartaruga-marinha 67 · peixe-palhaço 84 · coral 92 · morcego 87 · tatu-bola 107 · calango 95 |
-| Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | **Únicas:** jequitibá (−395, 45), barriguda (−495, −285), orquídea (−92, −88, y=125,5 na `ceu-1`), bromélia (−12, −45, y=144,2 na `ceu-2`) · **Espalhadas:** dente-de-leão (Ninho), samambaia (Floresta), líquen e musgo (Monte Brasa), araucária (Picos base, y≤45) e edelvais (Picos alto, y 35–95), alga (Lagoa fundo −6,5 a −1,5), mandacaru (Cânion) | — |
+| Círculo de Cogumelos, Árvore Oca, Cratera, Geleira, Lago Congelado (G3), gruta fria (zona de sombra), Recife, Ilhota | Círculo de Cogumelos (−355, 145) · Árvore Oca (−435, 45) · Cratera (25, −335) · Geleira (465, −300) · Lago Congelado (420, −220, G3) · Gruta Fria (425, −175, encosta sul) · Recife (376, 282, submerso, no raso da lagoa) · Ilhota (405, 255) · Geleira e riacho do Monte Brasa: traçados em `RIOS` (`mundo.js`) | — |
+| Casa de cada um dos 18 bichos | **Ninho:** beija-flor (8, 245), joaninha (−25, 295), maria-farinha (90, 345) · **Floresta:** bicho-pau (−375, 110), vaga-lume (−410, 120), tucano (−340, 75, y=18) · **Monte Brasa:** salamandra (95, −230), gavião (25, −275, voa a y=108), besouro-bombardeiro (−65, −315) · **Picos:** pinguim (576, −252), raposa-do-ártico (495, −315), foca (588, −226, numa pedra) · **Lagoa:** tartaruga-marinha (465, 235, y=0), peixe-palhaço (375, 225, y=−3), coral (475, 275, y=−1,6) · **Cânion:** morcego (−395, −325, voa a y=60), tatu-bola (−510, −330), calango (−510, −300) | beija-flor 101 · joaninha 87 · maria-farinha 82 · bicho-pau 92 · vaga-lume 71 · tucano 111 · salamandra 88 · gavião 103 · besouro-bombardeiro 91 · pinguim 121 · raposa-do-ártico 110 · foca 101 · tartaruga-marinha 67 · peixe-palhaço 84 · coral 92 · morcego 87 · tatu-bola 107 · calango 95 |
+| Plantas únicas (jequitibá, barriguda) e onde as espalhadas aparecem | **Únicas:** jequitibá (−395, 45), barriguda (−495, −285), orquídea (−89,7, −82,7, y=128, presa no tronco da árvore maior da `ceu-1`), bromélia (−12, −45, y=144,4 na `ceu-2`) · **Espalhadas:** dente-de-leão (Ninho), samambaia (Floresta), líquen e musgo (Monte Brasa), araucária (Picos base, y≤45) e edelvais (Picos alto, y 35–95), alga (Lagoa fundo −6,5 a −1,5), mandacaru (Cânion) | — |
 | 6 esconderijos do dragão-folha (C1) | Floresta: (−355, 145), (−430, 115), (−445, 55), (−380, 15), (−325, 85), (−410, 160) | — |
 | 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
 | 8 anéis de vento (C6, no passo de referência) | | — |

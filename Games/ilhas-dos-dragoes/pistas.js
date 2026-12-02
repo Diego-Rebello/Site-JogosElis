@@ -3,9 +3,8 @@
 import {
   CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe,
 } from './mundo.js';
-import { ENTRADAS } from './dados.js';
 import {
-  FASE_ATIVA, contagens, faseAtiva, mapaCaderno, pontoMaisProximo,
+  FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
 } from './caderno.js';
 import {
   DICAS_CORUJA, FALAS_RELOGIO, PISTAS_HISTORIA, PISTAS_TUTORIAL, formatarFala, rumoPorExtenso,
@@ -180,11 +179,16 @@ function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
       const pos = estado?.posicao ?? { x: 0, z: 250 };
       let melhor = null;
       let melhorD = Infinity;
-      const poderes = estado?.poderes ?? [];
-      for (const e of ENTRADAS) {
-        if (cadernoMap[e.id] || !faseAtiva(e.fase, faseAtual)) continue;
-        if (!e.onde || e.onde.tipo === 'ceu') continue;
-        if (e.requisito?.poder && !poderes.includes(e.requisito.poder)) continue;
+      // Os mesmos ✨ que ela vê agora: sem isso a pista mandava de dia atrás de um bicho da noite.
+      const contexto = {
+        faseAtual,
+        hora: estado?.relogio?.hora ?? 9,
+        idade: estado?.dragao?.idade,
+        poderes: estado?.poderes ?? [],
+        amigos: estado?.amigos,
+        relogioFeito: Boolean(estado?.relogioFeito),
+      };
+      for (const e of entradasComBrilho(estado, contexto)) {
         const pt = pontoMaisProximo(e, pos);
         if (!pt) continue;
         const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);

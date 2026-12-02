@@ -19,6 +19,7 @@ const G = {
   meiaEsfera: () => geo('cb-meia', () => new THREE.SphereGeometry(1, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2)),
   caixa: () => geo('cb-caixa', () => new THREE.BoxGeometry(1, 1, 1)),
   toro: () => geo('cb-toro', () => new THREE.TorusGeometry(1, 0.25, 6, 14)),
+  arco: () => geo('b-arco', () => new THREE.TorusGeometry(1, 0.07, 6, 14, Math.PI)),
 };
 
 const plano = (cor, extra = {}) => P.mat(cor, { flatShading: true, ...extra });
@@ -29,6 +30,30 @@ function parte(g, material, { pos = [0, 0, 0], esc = [1, 1, 1], rot = [0, 0, 0],
   m.scale.set(...esc);
   m.rotation.set(...rot);
   m.castShadow = sombra;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Cilindro fino entre dois pontos (braços, dedos, ossos da asa). */
+function haste(de, ate, raio, material) {
+  const a = new THREE.Vector3(...de);
+  const b = new THREE.Vector3(...ate);
+  const m = parte(G.cil(), material, { esc: [raio, a.distanceTo(b), raio] });
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return m;
+}
+
+/** Asa chata recortada: contorno [x para fora, z para a frente] da asa esquerda; `lado` −1 espelha. */
+function asaRecortada(contorno, lado, material, y = 0) {
+  const pts = contorno.map(([x, z]) => new THREE.Vector2(x * lado, z));
+  const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
+  g.rotateX(Math.PI / 2);
+  const doisLados = material.clone();
+  doisLados.side = THREE.DoubleSide;
+  const m = new THREE.Mesh(g, doisLados);
+  m.position.y = y;
+  m.castShadow = true;
   m.receiveShadow = true;
   return m;
 }
@@ -111,10 +136,14 @@ function bichoMariaFarinha() {
   adicionarOlhos(corpo, 0.16, 0.8, 0.19, 0.095);
   const pincas = [];
   for (const l of [1, -1]) {
+    // braço preso no corpo e, na ponta, a pinça de dois dedos
     const p = new THREE.Group();
-    p.position.set(l * 0.42, 0.38, 0.26);
-    p.add(parte(G.esfera(), coral, { pos: [l * 0.1, 0.16, 0.12], esc: [0.16, 0.14, 0.2] }));
-    p.add(parte(G.cone(), areia, { pos: [l * 0.06, 0.3, 0.18], esc: [0.09, 0.18, 0.09], rot: [0.3, 0, l * -0.4] }));
+    p.position.set(l * 0.34, 0.3, 0.2);
+    p.add(haste([0, 0, 0], [l * 0.2, 0.06, 0.14], 0.055, coral));
+    p.add(haste([l * 0.2, 0.06, 0.14], [l * 0.2, 0.2, 0.26], 0.05, coral));
+    p.add(parte(G.esfera(), coral, { pos: [l * 0.2, 0.25, 0.3], esc: [0.12, 0.11, 0.13] }));
+    p.add(parte(G.cone(), areia, { pos: [l * 0.27, 0.36, 0.37], esc: [0.06, 0.24, 0.06], rot: [0.55, 0, l * -0.35] }));
+    p.add(parte(G.cone(), areia, { pos: [l * 0.13, 0.35, 0.37], esc: [0.045, 0.2, 0.045], rot: [0.55, 0, l * 0.35] }));
     corpo.add(p);
     pincas.push(p);
     for (const pz of [0.14, -0.02, -0.18]) {
@@ -210,7 +239,6 @@ function bichoSalamandra() {
   for (const [x, y, z] of [[0.1, 0.44, 0.15], [-0.11, 0.44, -0.08], [0.08, 0.42, -0.28], [0, 0.68, 0.44]]) {
     corpo.add(parte(G.esfera(), pintaAm, { pos: [x, y, z], esc: [0.07, 0.05, 0.07], sombra: false }));
   }
-  corpo.add(parte(G.cone(), pintaAm, { pos: [0, 0.78, 0.44], esc: [0.09, 0.22, 0.09] }));
   adicionarOlhos(corpo, 0.16, 0.58, 0.58, 0.085);
   const cauda = new THREE.Group();
   cauda.position.set(0, 0.26, -0.45);
@@ -229,6 +257,7 @@ function bichoGaviao() {
   const corpo = new THREE.Group();
   raiz.add(corpo);
   const marrom = plano(0x8e5d3b);
+  const escuro = plano(0x5f3b25);
   const peito = plano(0xf7ebd2);
   const bico = plano(0xffc93c);
   corpo.add(parte(G.esfera(), marrom, { pos: [0, 0.56, 0], esc: [0.3, 0.34, 0.42], rot: [-0.45, 0, 0] }));
@@ -237,17 +266,24 @@ function bichoGaviao() {
   corpo.add(parte(G.cone(), bico, { pos: [0, 0.9, 0.44], esc: [0.09, 0.22, 0.11], rot: [Math.PI / 2 + 0.35, 0, 0] }));
   corpo.add(parte(G.cone(), marrom, { pos: [0, 0.34, -0.52], esc: [0.26, 0.55, 0.06], rot: [-1.15, 0, 0] }));
   adicionarOlhos(corpo, 0.16, 0.96, 0.28, 0.085, { corIris: 0x3b2a1e });
-  const asaE = new THREE.Group();
-  asaE.position.set(0.24, 0.72, 0.02);
-  asaE.add(parte(G.caixa(), marrom, { pos: [0.58, 0.08, -0.05], esc: [1.15, 0.07, 0.45], rot: [0, -0.15, 0.15] }));
-  const asaD = new THREE.Group();
-  asaD.position.set(-0.24, 0.72, 0.02);
-  asaD.add(parte(G.caixa(), marrom, { pos: [-0.58, 0.08, -0.05], esc: [1.15, 0.07, 0.45], rot: [0, 0.15, -0.15] }));
-  corpo.add(asaE, asaD);
+  // Asas largas que terminam em penas abertas, como dedos: é por elas que se reconhece um gavião planando.
+  const contorno = [[0, 0.24], [0.5, 0.32], [1.0, 0.24], [1.5, 0.04], [1.24, 0], [1.42, -0.18], [1.14, -0.14], [1.22, -0.36], [0.92, -0.26], [0.5, -0.38], [0, -0.34]];
+  const pontas = [[0.95, 0.2], [1.5, 0.04], [1.24, 0], [1.42, -0.18], [1.14, -0.14], [1.22, -0.36], [0.92, -0.26]];
+  const asas = [1, -1].map((l) => {
+    const asa = new THREE.Group();
+    asa.position.set(l * 0.22, 0.72, 0.02);
+    const pena = new THREE.Group();
+    pena.rotation.set(0.22, 0, l * 0.14);
+    pena.add(asaRecortada(contorno, l, marrom), asaRecortada(pontas, l, escuro, 0.012), asaRecortada(pontas, l, escuro, -0.012));
+    pena.add(haste([0, 0, 0.2], [l * 1.0, 0.01, 0.19], 0.045, marrom));
+    asa.add(pena);
+    return asa;
+  });
+  corpo.add(...asas);
   for (const l of [1, -1]) {
     corpo.add(parte(G.cil(), bico, { pos: [l * 0.14, 0.16, 0.02], esc: [0.045, 0.32, 0.045] }));
   }
-  return { raiz, partes: { corpo, asaE, asaD } };
+  return { raiz, partes: { corpo, asaE: asas[0], asaD: asas[1] } };
 }
 
 function bichoBesouroBombardeiro() {
@@ -408,23 +444,32 @@ function bichoMorcego() {
   const raiz = new THREE.Group();
   const corpo = new THREE.Group();
   raiz.add(corpo);
-  const roxo = plano(0x523c6e);
-  const orelha = plano(0x7a579e);
-  const asaMat = plano(0x3a2a52, { side: THREE.DoubleSide });
+  const roxo = plano(0x6a4f8c);
+  const orelha = plano(0x9a77c2);
+  const asaMat = plano(0x4d3a6b);
   corpo.add(parte(G.esfera(), roxo, { pos: [0, 0.52, 0], esc: [0.26, 0.32, 0.24] }));
   corpo.add(parte(G.esfera(), roxo, { pos: [0, 0.84, 0.06], esc: [0.22, 0.21, 0.21] }));
   for (const l of [1, -1]) {
     corpo.add(parte(G.cone(), orelha, { pos: [l * 0.15, 1.08, 0.04], esc: [0.09, 0.24, 0.07], rot: [0, 0, l * -0.25] }));
   }
   adicionarOlhos(corpo, 0.11, 0.86, 0.22, 0.085, { corIris: 0xffd24d });
-  const asaE = new THREE.Group();
-  asaE.position.set(0.22, 0.64, 0);
-  asaE.add(parte(G.caixa(), asaMat, { pos: [0.48, 0.06, -0.02], esc: [0.95, 0.05, 0.38], rot: [0.1, 0, 0.18] }));
-  const asaD = new THREE.Group();
-  asaD.position.set(-0.22, 0.64, 0);
-  asaD.add(parte(G.caixa(), asaMat, { pos: [-0.48, 0.06, -0.02], esc: [0.95, 0.05, 0.38], rot: [0.1, 0, -0.18] }));
-  corpo.add(asaE, asaD);
-  return { raiz, partes: { corpo, asaE, asaD } };
+  // A asa é a mão do morcego: uma pele esticada entre os dedos, com a barra em meia-lua.
+  const contorno = [[0, 0.12], [0.42, 0.34], [1.2, 0.08], [0.96, -0.08], [0.86, -0.36], [0.62, -0.17], [0.46, -0.44], [0.28, -0.2], [0, -0.34]];
+  const asas = [1, -1].map((l) => {
+    const asa = new THREE.Group();
+    asa.position.set(l * 0.2, 0.64, 0);
+    const pele = new THREE.Group();
+    pele.rotation.set(0.75, 0, l * 0.18);
+    pele.add(asaRecortada(contorno, l, asaMat));
+    for (const [x, z] of [[1.2, 0.08], [0.86, -0.36], [0.46, -0.44]]) {
+      pele.add(haste([l * 0.42, 0, 0.33], [l * x, 0, z], 0.022, orelha));
+    }
+    pele.add(haste([0, 0, 0.1], [l * 0.42, 0, 0.33], 0.035, orelha));
+    asa.add(pele);
+    return asa;
+  });
+  corpo.add(...asas);
+  return { raiz, partes: { corpo, asaE: asas[0], asaD: asas[1] } };
 }
 
 function bichoTatuBola() {
@@ -434,19 +479,23 @@ function bichoTatuBola() {
   const casco = plano(0xc79558);
   const faixa = plano(0x8e6334);
   const claro = plano(0xefd0a3);
-  corpo.add(parte(G.meiaEsfera(), casco, { pos: [0, 0.24, 0], esc: [0.46, 0.52, 0.54] }));
-  for (const pz of [-0.14, 0, 0.14]) {
-    corpo.add(parte(G.toro(), faixa, { pos: [0, 0.28, pz], esc: [0.45, 0.46, 0.18] }));
+  corpo.add(parte(G.esfera(), claro, { pos: [0, 0.22, 0], esc: [0.4, 0.13, 0.5] }));
+  corpo.add(parte(G.meiaEsfera(), casco, { pos: [0, 0.18, -0.02], esc: [0.47, 0.5, 0.58] }));
+  // As três cintas do meio do casco: meias argolas que acompanham a curva e acabam na barriga.
+  for (const pz of [-0.2, -0.02, 0.16]) {
+    const f = Math.sqrt(1 - ((pz + 0.02) / 0.58) ** 2);
+    corpo.add(parte(G.arco(), faixa, { pos: [0, 0.18, pz], esc: [0.47 * f, 0.5 * f, 0.5] }));
   }
-  corpo.add(parte(G.esfera(), claro, { pos: [0, 0.38, 0.48], esc: [0.22, 0.22, 0.26] }));
-  corpo.add(parte(G.cone(), claro, { pos: [0, 0.34, 0.72], esc: [0.1, 0.22, 0.1], rot: [Math.PI / 2, 0, 0] }));
+  corpo.add(parte(G.esfera(), claro, { pos: [0, 0.38, 0.52], esc: [0.22, 0.22, 0.26] }));
+  corpo.add(parte(G.cone(), claro, { pos: [0, 0.34, 0.8], esc: [0.1, 0.26, 0.1], rot: [Math.PI / 2, 0, 0] }));
+  corpo.add(parte(G.cone(), faixa, { pos: [0, 0.2, -0.68], esc: [0.08, 0.34, 0.08], rot: [-1.75, 0, 0] }));
   for (const l of [1, -1]) {
-    corpo.add(parte(G.cone(), claro, { pos: [l * 0.14, 0.7, 0.44], esc: [0.08, 0.24, 0.06], rot: [0, 0, l * -0.25] }));
-    for (const pz of [0.22, -0.22]) {
-      corpo.add(parte(G.cil(), faixa, { pos: [l * 0.28, 0.12, pz], esc: [0.08, 0.24, 0.08] }));
+    corpo.add(parte(G.cone(), claro, { pos: [l * 0.14, 0.66, 0.48], esc: [0.08, 0.24, 0.06], rot: [0, 0, l * -0.25] }));
+    for (const pz of [0.24, -0.24]) {
+      corpo.add(parte(G.cil(), faixa, { pos: [l * 0.26, 0.1, pz], esc: [0.08, 0.2, 0.08] }));
     }
   }
-  adicionarOlhos(corpo, 0.14, 0.46, 0.62, 0.085);
+  adicionarOlhos(corpo, 0.14, 0.46, 0.67, 0.085);
   return { raiz, partes: { corpo } };
 }
 
@@ -510,14 +559,20 @@ function juntarBicho(bicho) {
       protegidos.add(val);
     }
   }
-  const estatico = new THREE.Group();
-  for (const filho of [...partes.corpo.children]) {
-    if (protegidos.has(filho)) continue;
-    partes.corpo.remove(filho);
-    estatico.add(filho);
-  }
-  if (estatico.children.length > 0) {
-    partes.corpo.add(P.juntar(estatico));
+  // Uma malha só por parte que se mexe (corpo, cada asa, cauda…), com as cores nos vértices: cada
+  // bicho passou de 10–20 chamadas de desenho para 1–4.
+  const juntarFilhos = (no, ficam) => {
+    const grupo = new THREE.Group();
+    for (const filho of [...no.children]) {
+      if (ficam.has(filho)) continue;
+      no.remove(filho);
+      grupo.add(filho);
+    }
+    if (grupo.children.length > 0) no.add(...P.juntarComCores(grupo).children);
+  };
+  juntarFilhos(partes.corpo, protegidos);
+  for (const no of protegidos) {
+    if (!no.isMesh && no.isObject3D) juntarFilhos(no, new Set());
   }
   return bicho;
 }
@@ -650,7 +705,17 @@ export function criarBichos(cena) {
       if (!visivel) continue;
 
       modelo.raiz.position.set(p.x, p.y, p.z);
-      modelo.raiz.rotation.y = p.direcao;
+      // Vira aos poucos: a direção de quem anda muda de repente a cada trecho do passeio.
+      // A maria-farinha corre de lado, e só fica de frente quando para para olhar o dragão.
+      const alvoGiro = p.direcao + (dados.id === 'maria-farinha' && !p.olhandoJogador ? Math.PI / 2 : 0);
+      const dtGiro = t - (modelo.tempoGiro ?? -Infinity);
+      modelo.tempoGiro = t;
+      if (dtGiro >= 0 && dtGiro < 0.5) {
+        const falta = Math.atan2(Math.sin(alvoGiro - modelo.raiz.rotation.y), Math.cos(alvoGiro - modelo.raiz.rotation.y));
+        modelo.raiz.rotation.y += falta * (1 - Math.exp(-5 * dtGiro));
+      } else {
+        modelo.raiz.rotation.y = alvoGiro;
+      }
       if (distCam <= 150) {
         animarBicho(dados.id, modelo, t);
       }

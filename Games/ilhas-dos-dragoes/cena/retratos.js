@@ -29,6 +29,9 @@ export function criarRetratos({
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      samples: 4,
+      // Sem isto a foto sai em cor linear: bem mais escura do que o jogo mostra
+      colorSpace: THREE.SRGBColorSpace,
     });
 
     cenaEstudio = new THREE.Scene();
@@ -156,12 +159,16 @@ export function criarRetratos({
         const mirar = f.alvo ?? [0, 8, 250];
         camMundo.position.set(...pos);
         camMundo.lookAt(...mirar);
+        camMundo.fov = f.fov ?? 50; // `foto.fov` aproxima o que é pequeno no céu
         camMundo.updateProjectionMatrix();
-        if (ceu?.focarSombra) ceu.focarSombra(...mirar);
         // A foto do lugar sai na hora dela (`foto.hora`, padrão meio-dia), não na hora do jogo:
         // senão, quem abre o caderno à noite guarda fotos escuras até recarregar a página.
         const relogioAgora = obterRelogio();
         if (ceu?.atualizarTempo) ceu.atualizarTempo(f.hora ?? 12, 1);
+        // Só depois da hora: a sombra usa a direção do Sol da foto. O Sol, a Lua e as estrelas
+        // acompanham a câmera da foto, e no quadro seguinte o jogo os leva de volta.
+        if (ceu?.focarSombra) ceu.focarSombra(...mirar);
+        if (ceu?.seguirCamera) ceu.seguirCamera(camMundo.position);
         renderer.setRenderTarget(alvo);
         renderer.clear();
         renderer.render(cena, camMundo);

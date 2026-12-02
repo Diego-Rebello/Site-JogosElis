@@ -10,10 +10,11 @@
 
 import * as THREE from 'three';
 import {
-  ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LUGARES, alturaDoTerreno, corDoChao, criarSorteio, inclinacao, ruido, noChao,
+  ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio, inclinacao, ruido, noChao,
 } from './mundo.js';
 import * as P from './pecas.js';
 import * as PB from './pecas-bichos.js';
+import { criarGeleira, criarRiacho } from './rios.js';
 import { LISTA_ENFEITES, anexarEnfeite, criarBau } from './enfeites.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
@@ -312,21 +313,23 @@ const FABRICA_LUGAR = {
   'circulo-cogumelos': () => PB.circuloDeCogumelos(),
   'arvore-oca': () => PB.arvoreOca(),
   cratera: () => new THREE.Group(),
-  geleira: () => PB.geleira(),
+  geleira: () => new THREE.Group(), // a língua de gelo entra logo abaixo, em coordenadas do mundo
   'lago-congelado': () => PB.lagoCongelado(),
   'gruta-fria': () => PB.grutaFria(),
-  recife: () => PB.recifeMarco(),
+  recife: (l) => PB.recifeMarco((dx, dz) => alturaDoTerreno(l.x + dx, l.z + dz) - l.y, -l.y),
   ilhota: () => PB.ilhotaFarol(),
 };
 const objetosDosLugares = {};
 for (const lugar of LUGARES) {
   const l = noChao(lugar);
-  const obj = FABRICA_LUGAR[l.tipo]();
+  const obj = FABRICA_LUGAR[l.tipo](l);
   obj.position.set(l.x, l.y - 0.1, l.z);
   if (l.tipo === 'coruja') obj.rotation.y = Math.PI * 0.95; // porta virada para o norte (para o ninho)
   cena.add(obj);
   objetosDosLugares[l.id] = obj;
 }
+
+cena.add(criarGeleira(RIOS.geleira, alturaDoTerreno), criarRiacho(RIOS.riacho, alturaDoTerreno));
 
 // lava na cratera
 {
@@ -598,7 +601,7 @@ switch (VISTA) {
   }
   case 'geleira': {
     const l = aoLadoDe('geleira');
-    olhar([l.x + 12, l.y + 7, l.z + 17], [l.x, l.y + 2.5, l.z], 50);
+    olhar([l.x + 55, l.y + 18, l.z + 38], [l.x + 3, l.y + 8, l.z + 8], 50);
     break;
   }
   case 'lago-congelado': {
@@ -613,7 +616,13 @@ switch (VISTA) {
   }
   case 'recife': {
     const l = aoLadoDe('recife');
-    olhar([l.x + 10, l.y + 7, l.z + 14], [l.x + 6, l.y, l.z - 6], 52);
+    olhar([l.x + 13, 9, l.z + 15], [l.x, -2, l.z], 52);
+    break;
+  }
+  case 'riacho': {
+    const [x, z] = RIOS.riacho.pontos[4];
+    const y = alturaDoTerreno(x, z);
+    olhar([x + 20, y + 9, z + 16], [x - 6, y + 4, z - 4], 50);
     break;
   }
   case 'ilhota': {

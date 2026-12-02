@@ -55,7 +55,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   function obterFotoUrl(entrada, estado) {
     if (!retratos || !entrada) return { url: `/figuras/dragoes/${entrada?.figura || 'brilho'}.svg`, ehSvg: true, estudio: false };
     const pronta = retratos.obter(entrada, estado) ?? retratos.gerar(entrada, estado);
-    const estudio = entrada.foto?.tipo === 'dragao' || entrada.foto?.tipo === 'planta';
+    const estudio = ['dragao', 'planta', 'bicho'].includes(entrada.foto?.tipo);
     if (pronta) return { url: pronta, ehSvg: false, estudio };
     return { url: `/figuras/dragoes/${entrada.figura || 'brilho'}.svg`, ehSvg: true, estudio: false };
   }

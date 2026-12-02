@@ -304,6 +304,35 @@ export function atualizarNomeDragao(estado, nome) {
   };
 }
 
+/** Onde fica o baú do Armário, ao lado do Ninho (Etapa B3). */
+export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
+/** Perto assim do baú, o Armário ganha do “descansar no Ninho” (o baú fica a 7 m do meio dele). */
+export const RAIO_BAU = 4.5;
+
+const CASA_CORUJA = LUGARES.find(l => l.id === 'casa-da-coruja');
+const RELOGIO_DE_SOL = LUGARES.find(l => l.id === 'relogio-de-sol');
+
+/** A ação da tecla E onde o dragão está: `{ tipo, rotulo }` ou null. */
+export function acaoPerto(estado) {
+  if (estado?.etapa !== 'jogando') return null;
+  const p = estado.posicao;
+  const perto = (lugar, raio) => Math.hypot(p.x - lugar.x, p.z - lugar.z) <= raio;
+  if (perto(CASA_CORUJA, 12)) {
+    return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
+  }
+  if (!estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && perto(RELOGIO_DE_SOL, 10)) {
+    return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
+  }
+  const baixo = p.modo === 'chao' || p.y - alturaDoTerreno(BAU_ARMARIO.x, BAU_ARMARIO.z) <= 5;
+  if (baixo && perto(BAU_ARMARIO, RAIO_BAU)) {
+    return { tipo: 'armario', rotulo: 'E: abrir o Armário' };
+  }
+  if (p.modo === 'chao' && perto(NINHO_LUGAR, 10)) {
+    return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
+  }
+  return null;
+}
+
 export function escolherEnfeite(estado, id) {
   const desbloqueados = new Set([
     ...(estado.dragao?.enfeites ?? []),
@@ -561,7 +590,9 @@ export function passo(estado, entrada, dt, contexto = {}) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
 
-      const imediato = ent.onde?.tipo === 'ilha' || ent.requisito?.tipo === 'pouso';
+      const imediato = ent.onde?.tipo === 'ilha'
+        || ent.onde?.tipo === 'ilhas-do-ceu'
+        || ent.requisito?.tipo === 'pouso';
       if (imediato) {
         if (podeDescobrir(ent, ctxDescoberta, 0.8)) {
           const res = descobrir(proximo, ent.id, { dia: diaAtual, quadrado: quadAtual });

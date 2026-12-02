@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ILHAS } from '../Games/ilhas-dos-dragoes/mundo.js';
 import {
+  DURACAO_HORA_DIA,
   climaDoDia,
   estadoClima,
   estrelaCadenteNoInstante,
@@ -16,7 +17,7 @@ describe('Ilhas dos Dragões — clima determinístico, arco-íris e estrelas ca
     expect(ILHAS.map(i => i.id)).toContain(c1.ilhaChuva);
     expect(c1.inicioChuva).toBeGreaterThanOrEqual(10);
     expect(c1.fimChuva).toBeLessThanOrEqual(16);
-    expect(c1.inicioArcoIris).toBeCloseTo(c1.fimChuva + 1 / 60, 6);
+    expect(c1.inicioArcoIris).toBeCloseTo(c1.fimChuva + 60 / DURACAO_HORA_DIA, 6);
 
     const duranteChuva = estadoClima({ dia: 1, hora: c1.inicioChuva + 0.01 });
     expect(duranteChuva.chovendo).toBe(true);

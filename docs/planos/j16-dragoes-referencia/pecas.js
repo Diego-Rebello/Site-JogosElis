@@ -420,8 +420,12 @@ export function ilhaFlutuante(raio = 20) {
   ];
   for (const [obj, fx, fz, e] of coisas) {
     const d = Math.hypot(fx, fz);
-    obj.position.set(fx * raio, raio * 0.12 * Math.sqrt(Math.max(0, 1 - d * d)) + 0.1, fz * raio);
-    obj.scale.setScalar(e * Math.max(0.6, k));
+    const escala = e * Math.max(0.6, k);
+    // O pé entra um pouco na grama: o morrinho é inclinado e os arbustos ficavam no ar
+    const ladeira = (0.12 * d) / Math.sqrt(1 - d * d);
+    const afunda = (0.3 + 1.6 * ladeira) * escala;
+    obj.position.set(fx * raio, raio * 0.12 * Math.sqrt(1 - d * d) + 0.1 - afunda, fz * raio);
+    obj.scale.setScalar(escala);
     g.add(obj);
   }
   // cachoeirinha que cai da borda e vira névoa

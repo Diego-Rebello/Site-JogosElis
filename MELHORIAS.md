@@ -359,7 +359,10 @@ referência e implementação dos 18 bichos, 12 plantas novas, 7 lugares novos e
 Braseiros apagado (`bichos.js`, `espalhamento.js`, `mundo.js`), 100 estrelas douradas determinísticas
 congeladas no teste de ouro (`estrelas.js`), corrente de ar levando às Ilhas do Céu com teto de
 185 m (`voo.js`), chuva diária, arco-íris oposto ao Sol e estrelas cadentes noturnas (`tempo.js`,
-`cena/ceu.js`), mais o baú do Armário com troca de nome/cores e 10 enfeites no dragão.
+`cena/ceu.js`), mais o baú do Armário com troca de nome/cores e 10 enfeites no dragão. A revisão corrigiu a chuva e
+o arco-íris que duravam segundos, o chão das Ilhas do Céu, o E do baú, as fotos do caderno, estrelas
+enterradas, a geleira, o recife e os enfeites, e regravou o teste ouro; detalhes e 5 decisões para
+confirmar no bloco “Revisão da Fase B” do plano.
 
 ---
 

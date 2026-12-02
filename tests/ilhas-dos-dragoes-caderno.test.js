@@ -184,7 +184,7 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
       expect(qtd, `${tipo} em ${ilhaId}`).toBeGreaterThanOrEqual(8);
     }
 
-    const aquaticas = new Set(['tartaruga-marinha', 'coral']);
+    const aquaticas = new Set(['tartaruga-marinha', 'coral', 'recife']);
     for (const ent of ativasAB) {
       if (!ent.onde || ent.onde.tipo === 'ceu' || ent.onde.tipo === 'ilha') continue;
       const pts = pontosDaEntrada(ent);

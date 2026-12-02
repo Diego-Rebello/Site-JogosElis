@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LIMITE_DO_MUNDO, alturaDoTerreno, criarSorteio,
+  topoDaIlhaDoCeu,
 } from '../Games/ilhas-dos-dragoes/mundo.js';
 import {
   DADOS_IDADE, criarEstadoDoVoo, passoDoVoo,
@@ -208,6 +209,6 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
       { alturaDoChao: -14, idade: 'jovem' },
     );
     expect(pouso.estadoDoVoo.modo).toBe('chao');
-    expect(pouso.estadoDoVoo.y).toBeCloseTo(ilhCeu.y + 0.6, 1);
+    expect(pouso.estadoDoVoo.y).toBeCloseTo(topoDaIlhaDoCeu(ilhCeu, ilhCeu.x, ilhCeu.z), 1);
   });
 });

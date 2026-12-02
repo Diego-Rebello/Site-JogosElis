@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import {
-  CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, noChao,
+  CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, noChao,
 } from '../mundo.js';
+import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from '../bichos.js';
+import { criarBau } from './enfeites.js';
 import * as P from './pecas.js';
+import { criarGeleira, criarRiacho } from './rios.js';
+import { ENTRADA_POR_ID } from '../dados.js';
+import { BAU_ARMARIO } from '../jogo.js';
 import { marcoQuePisca } from '../pistas.js';
-
-export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
 
 function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
@@ -115,6 +118,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
       }
       case 'campo':
       case 'cratera':
+      case 'geleira': // a língua de gelo entra abaixo, em coordenadas do mundo
         obj = new THREE.Group();
         break;
       case 'relogio':
@@ -151,9 +155,6 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
       case 'arvore-oca':
         obj = P.juntar(P.arvoreOca());
         break;
-      case 'geleira':
-        obj = P.juntar(P.geleira());
-        break;
       case 'lago-congelado':
         obj = P.juntar(P.lagoCongelado());
         break;
@@ -161,7 +162,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
         obj = P.juntar(P.grutaFria());
         break;
       case 'recife':
-        obj = P.juntar(P.recifeMarco());
+        obj = P.juntar(P.recifeMarco((dx, dz) => alturaDoTerreno(l.x + dx, l.z + dz) - l.y, -l.y));
         break;
       case 'ilhota':
         obj = P.juntar(P.ilhotaFarol());
@@ -175,6 +176,25 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
     objetos[l.id] = obj;
     gruposPorLocal.push({ x: l.x, z: l.z, obj });
   }
+
+  // Geleira dos Picos e riacho do Monte Brasa (fitas que seguem o relevo)
+  const geleira = P.juntarComCores(criarGeleira(RIOS.geleira, alturaDoTerreno));
+  const riacho = P.juntarComCores(criarRiacho(RIOS.riacho, alturaDoTerreno));
+  cena.add(geleira, riacho);
+  gruposPorLocal.push({ x: 475, z: -290, obj: geleira }, { x: 95, z: -230, obj: riacho });
+
+  // Pedras chatas da costa dos Picos, onde a foca dorme
+  const foca = BICHO_POR_ID.foca;
+  const pedrasFoca = new THREE.Group();
+  for (const [dx, dz, r] of [[0, 0, 2.1], [-2.6, 1.5, 1.2], [2.2, 2.2, 1], [1.1, -2.7, 1.1]]) {
+    const p = P.rochaChata(r, r === 2.1 ? ALTURA_PEDRA_DA_FOCA : 0.5);
+    p.position.set(foca.x + dx, alturaDoTerreno(foca.x + dx, foca.z + dz), foca.z + dz);
+    p.rotation.y = dx;
+    pedrasFoca.add(p);
+  }
+  const pedrasDaFoca = P.juntar(pedrasFoca);
+  cena.add(pedrasDaFoca);
+  gruposPorLocal.push({ x: foca.x, z: foca.z, obj: pedrasDaFoca });
 
   // Lava na cratera do Monte Brasa
   const vulcao = ILHAS.find(i => i.id === 'vulcao');
@@ -244,7 +264,7 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   gruposPorLocal.push({ x: 35, z: 286, obj: ipes });
 
   // Baú do Armário ao lado do Ninho (B3)
-  const bauObj = P.juntar(P.bau());
+  const bauObj = P.juntarComCores(criarBau());
   bauObj.name = 'bau-armario';
   bauObj.position.set(BAU_ARMARIO.x, Math.max(0, alturaDoTerreno(BAU_ARMARIO.x, BAU_ARMARIO.z)) - 0.05, BAU_ARMARIO.z);
   bauObj.rotation.y = 0.55;
@@ -262,15 +282,20 @@ export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   cena.add(barrigudaObj);
   gruposPorLocal.push({ x: -495, z: -285, obj: barrigudaObj });
 
+  // A orquídea vive agarrada no tronco da árvore maior da `ceu-1`, virada para a corrente de ar
+  const ondeOrquidea = ENTRADA_POR_ID.orquidea.onde;
   const orquideaObj = P.juntar(P.orquidea());
-  orquideaObj.position.set(-92, 125.5, -88);
+  orquideaObj.position.set(ondeOrquidea.x, ondeOrquidea.y, ondeOrquidea.z);
+  orquideaObj.rotation.y = Math.atan2(CORRENTE_DE_AR.x - ondeOrquidea.x, CORRENTE_DE_AR.z - ondeOrquidea.z);
+  orquideaObj.scale.setScalar(1.6);
   cena.add(orquideaObj);
-  gruposPorLocal.push({ x: -92, z: -88, obj: orquideaObj });
+  gruposPorLocal.push({ x: ondeOrquidea.x, z: ondeOrquidea.z, obj: orquideaObj });
 
   const bromeliaObj = P.juntar(P.bromelia());
-  bromeliaObj.position.set(-12, 144.2, -45);
+  const ondeBromelia = ENTRADA_POR_ID.bromelia.onde;
+  bromeliaObj.position.set(ondeBromelia.x, ondeBromelia.y, ondeBromelia.z);
   cena.add(bromeliaObj);
-  gruposPorLocal.push({ x: -12, z: -45, obj: bromeliaObj });
+  gruposPorLocal.push({ x: ondeBromelia.x, z: ondeBromelia.z, obj: bromeliaObj });
 
   function atualizarEstado(estado, dirSol, t = 0) {
     // Atualiza faróis dos mirantes

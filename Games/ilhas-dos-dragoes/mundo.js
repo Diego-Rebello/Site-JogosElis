@@ -98,6 +98,16 @@ export const ILHAS_DO_CEU = Object.freeze([
   { id: 'ceu-5', x: -150, z: -150, y: 140, raio: 14 },
 ]);
 
+/**
+ * Altura da grama de uma Ilha do Céu em (x, z), ou −Infinity fora dela. O topo é um morrinho baixo
+ * (12% do raio no meio), o mesmo que `ilhaFlutuante()` desenha em pecas.js.
+ */
+export function topoDaIlhaDoCeu(ic, x, z) {
+  const d = Math.hypot(x - ic.x, z - ic.z) / ic.raio;
+  if (d > 0.98) return -Infinity;
+  return ic.y + 0.1 + ic.raio * 0.12 * Math.sqrt(Math.max(0, 1 - (d / 0.99) ** 2));
+}
+
 /** Corrente de ar que sobe do mar até a primeira Ilha do Céu. */
 export const CORRENTE_DE_AR = Object.freeze({ x: -55, z: -70, altura: 135 });
 
@@ -312,11 +322,29 @@ export const LUGARES = Object.freeze([
   { id: 'geleira', tipo: 'geleira', ilha: 'gelo', x: 465, z: -300, plano: 11, nome: 'Geleira' },
   { id: 'lago-congelado', tipo: 'lago-congelado', ilha: 'gelo', x: 420, z: -220, plano: 13, nome: 'Lago Congelado' },
   { id: 'gruta-fria', tipo: 'gruta-fria', ilha: 'gelo', x: 425, z: -175, plano: 9, nome: 'Gruta Fria' },
-  { id: 'recife', tipo: 'recife', ilha: 'lagoa', x: 345, z: 290, plano: 8, nome: 'Recife de Coral' },
+  // O recife fica dentro da água rasa da lagoa (uns 3 m de fundo): coral não vive no seco.
+  { id: 'recife', tipo: 'recife', ilha: 'lagoa', x: 376, z: 282, submerso: true, nome: 'Recife de Coral' },
   { id: 'ilhota', tipo: 'ilhota', ilha: 'lagoa', x: 405, z: 255, plano: 9, nome: 'Ilhota da Lagoa' },
 ]);
 
-/** Posição com y no chão (ou 0 se estiver no mar). */
+/**
+ * Fitas que descem a encosta seguindo o relevo: a geleira (um rio de gelo) e o riacho do Monte
+ * Brasa, onde ficam a salamandra e o musgo. Pontos de cima para baixo; `larguras` é a meia
+ * largura em cada ponto.
+ */
+export const RIOS = Object.freeze({
+  geleira: Object.freeze({
+    pontos: [[447, -262], [456, -272], [464, -285], [466, -300], [480, -303], [492, -301], [503, -295]],
+    larguras: [3.2, 4.5, 6, 7.5, 7, 6.5, 5],
+  }),
+  riacho: Object.freeze({
+    pontos: [[70, -257], [79, -241], [86, -235], [92, -229], [99, -223], [107, -220], [115, -216], [120, -211]],
+    larguras: [0.7, 0.9, 1.1, 1.3, 1.4, 1.6, 2, 2.6],
+  }),
+});
+
+/** Posição com y no chão (ou 0 se estiver no mar; lugar `submerso` fica no fundo). */
 export function noChao(lugar) {
-  return { ...lugar, y: Math.max(0, alturaDoTerreno(lugar.x, lugar.z)) };
+  const h = alturaDoTerreno(lugar.x, lugar.z);
+  return { ...lugar, y: lugar.submerso ? h : Math.max(0, h) };
 }

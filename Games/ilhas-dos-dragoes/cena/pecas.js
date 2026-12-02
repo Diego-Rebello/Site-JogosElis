@@ -36,12 +36,15 @@ export function mat(cor, extra = {}) {
   return mats.get(chave);
 }
 
-function parte(g, material, { pos = [0, 0, 0], esc = [1, 1, 1], rot = [0, 0, 0] } = {}) {
-  const m = new THREE.Mesh(g, material);
+function parte(g, material, { pos = [0, 0, 0], esc = [1, 1, 1], rot = [0, 0, 0], sombra = true } = {}) {
+  // Bolinhas pequenas (pintas de cogumelo, flores) repetem centenas de vezes: com a esfera cheia elas
+  // eram metade dos triângulos da Floresta. De perto a diferença não aparece.
+  const pequena = g === G.esfera() && Math.max(...esc) <= 0.35;
+  const m = new THREE.Mesh(pequena ? G.esferaBaixa() : g, material);
   m.position.set(...pos);
   m.scale.set(...esc);
   m.rotation.set(...rot);
-  m.castShadow = true;
+  m.castShadow = sombra && !pequena;
   m.receiveShadow = true;
   return m;
 }
@@ -56,6 +59,7 @@ const G = {
   cone6: () => geo('cone6', () => new THREE.ConeGeometry(1, 1, 6)),
   octa: () => geo('octa', () => new THREE.OctahedronGeometry(1, 0)),
   esfera: () => geo('esfera', () => new THREE.SphereGeometry(1, 16, 12)),
+  esferaBaixa: () => geo('esferaBaixa', () => new THREE.SphereGeometry(1, 9, 6)),
   meiaEsfera: () => geo('meiaEsfera', () => new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
   toro: () => geo('toro', () => new THREE.TorusGeometry(1, 0.32, 8, 20)),
   caixa: () => geo('caixa', () => new THREE.BoxGeometry(1, 1, 1)),
@@ -419,8 +423,12 @@ export function ilhaFlutuante(raio = 20) {
   ];
   for (const [obj, fx, fz, e] of coisas) {
     const d = Math.hypot(fx, fz);
-    obj.position.set(fx * raio, raio * 0.12 * Math.sqrt(Math.max(0, 1 - d * d)) + 0.1, fz * raio);
-    obj.scale.setScalar(e * Math.max(0.6, k));
+    const escala = e * Math.max(0.6, k);
+    // O pé entra um pouco na grama: o morrinho é inclinado e os arbustos ficavam no ar
+    const ladeira = (0.12 * d) / Math.sqrt(1 - d * d);
+    const afunda = (0.3 + 1.6 * ladeira) * escala;
+    obj.position.set(fx * raio, raio * 0.12 * Math.sqrt(1 - d * d) + 0.1 - afunda, fz * raio);
+    obj.scale.setScalar(escala);
     g.add(obj);
   }
   const agua = mat(0xdff6ff, { emissive: 0xbfefff, emissiveIntensity: 0.35, transparent: true, opacity: 0.85 });
@@ -645,23 +653,6 @@ export function arvoreOca() {
   return g;
 }
 
-export function geleira() {
-  const g = new THREE.Group();
-  const geloClaro = mat(0xcfefff, { roughness: 0.18, flatShading: true, emissive: 0x6ec3f5, emissiveIntensity: 0.15 });
-  const geloFundo = mat(0x88c9f2, { roughness: 0.25, flatShading: true });
-  for (const [x, y, z, sx, sy, sz, rot] of [
-    [0, 2.4, 0, 5.5, 4.8, 4.2, [0.1, 0.2, 0.05]],
-    [-3.2, 1.6, 2.0, 3.6, 3.2, 3.2, [0.15, 0.7, -0.1]],
-    [3.4, 1.9, -1.5, 3.8, 3.8, 3.0, [-0.1, -0.4, 0.12]],
-  ]) {
-    g.add(parte(G.dodeca(), geloFundo, { pos: [x, y, z], esc: [sx, sy, sz], rot }));
-  }
-  for (const [x, z, h] of [[0.8, 3.0, 4.2], [-1.8, 3.6, 3.4], [2.4, 2.2, 3.0]]) {
-    g.add(parte(G.cone6(), geloClaro, { pos: [x, h * 0.5, z], esc: [0.75, h, 0.75], rot: [0.12, 0.2, -0.08] }));
-  }
-  return g;
-}
-
 export function lagoCongelado() {
   const g = new THREE.Group();
   const gelo = mat(0xbce8ff, { roughness: 0.12, metalness: 0.1, flatShading: true, emissive: 0x7bc8f5, emissiveIntensity: 0.18 });
@@ -691,15 +682,45 @@ export function grutaFria() {
   return g;
 }
 
-export function recifeMarco() {
+/**
+ * Jardim de corais no fundo raso da lagoa. `alturaLocal(x, z)` dá a altura do fundo em relação ao
+ * centro do recife, para cada coral nascer do chão e não flutuar; `mar` é a altura da superfície
+ * nessa mesma medida. O miolo sobe num morrinho de pedra e as pontas saem um palmo da água, como
+ * um recife na maré baixa: é assim que as cores aparecem de longe.
+ */
+export function recifeMarco(alturaLocal = () => 0, mar = 2.9) {
   const g = new THREE.Group();
-  const pedra = plano(0xded5c2);
-  const coral1 = plano(COR.coral1);
-  const coral2 = plano(COR.coral2);
-  g.add(parte(G.dodeca(), pedra, { pos: [0, 0.65, 0], esc: [2.2, 1.1, 1.8], rot: [0.1, 0.4, 0] }));
-  g.add(parte(G.ico1(), coral1, { pos: [0.9, 1.1, 0.4], esc: [0.65, 0.5, 0.65] }));
-  g.add(parte(G.cil(), coral2, { pos: [-0.8, 1.25, -0.2], esc: [0.25, 1.1, 0.25] }));
-  g.add(parte(G.cil(), coral2, { pos: [-0.4, 1.1, -0.4], esc: [0.2, 0.85, 0.2] }));
+  const pedra = plano(0xcdbfa6);
+  const cores = [COR.coral1, COR.coral2, COR.coral3, 0xffd84d, 0xff5fa8];
+  const por = (obj, x, z, esc, giro) => {
+    obj.position.set(x, Math.max(alturaLocal(x, z), morrinho(Math.hypot(x, z))), z);
+    obj.scale.setScalar(esc);
+    obj.rotation.y = giro;
+    g.add(obj);
+  };
+  /** Altura do morrinho de pedra acima do fundo, para o coral nascer em cima dele. */
+  const morrinho = raio => Math.max(0, (mar - 0.5) * Math.sqrt(Math.max(0, 1 - (raio / 5.5) ** 2)) - 0.15);
+  for (const [x, z, r] of [[-7.6, 3.4, 1.3], [7.2, -4.2, 1.5], [2.6, 8.2, 1.1]]) {
+    g.add(parte(G.dodeca(), pedra, { pos: [x, alturaLocal(x, z) + 0.15, z], esc: [r * 1.3, r * 0.5, r], rot: [0.1, x, 0.05] }));
+  }
+  g.add(parte(G.ico1(), pedra, { pos: [0, -0.4, 0], esc: [5.6, mar - 0.5, 5.4] }));
+  let i = 0;
+  for (const [raio, n, desvio] of [[1.7, 4, 0.4], [4.4, 7, 0.1], [7.2, 9, 0.6]]) {
+    for (let k = 0; k < n; k += 1) {
+      const a = (k / n) * Math.PI * 2 + desvio;
+      const tipo = i % 3;
+      const esc = [1.45, 1.7, 1.35][tipo] * (0.85 + ((i * 5) % 4) * 0.09);
+      const c = coral(cores[i % cores.length], tipo);
+      // a água clara lava as cores: um brilho próprio devolve o rosa, o laranja e o amarelo
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        const cor = o.material.color.getHex();
+        o.material = plano(cor, { side: o.material.side, emissive: cor, emissiveIntensity: 0.75 });
+      });
+      por(c, Math.cos(a) * raio, Math.sin(a) * raio, esc * 1.15, a * 2.1);
+      i += 1;
+    }
+  }
   return g;
 }
 
@@ -714,22 +735,6 @@ export function ilhotaFarol() {
   g.add(parte(G.cil(), faixa, { pos: [0, 2.6, 0], esc: [1.18, 0.65, 1.18] }));
   g.add(parte(G.cil(), lanterna, { pos: [0, 4.5, 0], esc: [0.75, 0.85, 0.75] }));
   g.add(parte(G.cone(), concha, { pos: [0, 5.45, 0], esc: [1.2, 1.1, 1.2] }));
-  return g;
-}
-
-export function bau() {
-  const g = new THREE.Group();
-  const madeira = plano(0x8e5630);
-  const madeiraEsc = plano(0x6b3e20);
-  const ouro = mat(0xf5c445, { metalness: 0.35, roughness: 0.35, emissive: 0x7a5410, emissiveIntensity: 0.2, flatShading: true });
-  g.add(parte(G.caixa(), madeira, { pos: [0, 0.45, 0], esc: [1.8, 0.9, 1.15] }));
-  g.add(parte(G.cil(), madeiraEsc, { pos: [0, 0.9, 0], esc: [0.57, 1.82, 0.57], rot: [0, 0, Math.PI / 2] }));
-  for (const fx of [-0.72, 0.72]) {
-    g.add(parte(G.caixa(), ouro, { pos: [fx, 0.46, 0], esc: [0.12, 0.94, 1.2] }));
-    g.add(parte(G.cil(), ouro, { pos: [fx, 0.9, 0], esc: [0.6, 0.13, 0.6], rot: [0, 0, Math.PI / 2] }));
-  }
-  g.add(parte(G.caixa(), ouro, { pos: [0, 0.82, 0.6], esc: [0.34, 0.36, 0.1] }));
-  g.add(parte(G.octa(), ouro, { pos: [0, 1.25, 0.56], esc: [0.18, 0.18, 0.08] }));
   return g;
 }
 
@@ -803,6 +808,95 @@ export function juntar(grupo) {
     saida.add(mesh);
   }
   return saida;
+}
+
+/**
+ * Junta tudo o que for opaco numa malha só, levando a cor (e o brilho próprio) de cada material
+ * para os vértices. Para peças pequenas com muitas cores: bichos, enfeites, riacho. Materiais
+ * transparentes, ou com `userData.separado`, continuam separados.
+ */
+export function juntarComCores(grupo, { sombra = true } = {}) {
+  grupo.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(grupo.matrixWorld).invert();
+  const geometrias = [];
+  const saida = new THREE.Group();
+  grupo.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const local = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (o.material.transparent || o.material.userData?.separado) {
+      const m = new THREE.Mesh(o.geometry, o.material);
+      local.decompose(m.position, m.quaternion, m.scale);
+      saida.add(m);
+      return;
+    }
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const n = g.attributes.position.count;
+    const corMat = o.material.color ?? new THREE.Color(1, 1, 1);
+    const cores = new Float32Array(n * 3);
+    const base = o.material.vertexColors ? g.attributes.color : null;
+    for (let i = 0; i < n; i += 1) {
+      cores[i * 3] = corMat.r * (base ? base.getX(i) : 1);
+      cores[i * 3 + 1] = corMat.g * (base ? base.getY(i) : 1);
+      cores[i * 3 + 2] = corMat.b * (base ? base.getZ(i) : 1);
+    }
+    // MeshBasicMaterial (olhinhos, brilhos) não depende da luz: vira brilho próprio.
+    const em = new Float32Array(n * 3);
+    const emCor = o.material.isMeshBasicMaterial ? corMat : o.material.emissive;
+    const emInt = o.material.isMeshBasicMaterial ? 0.55 : (o.material.emissiveIntensity ?? 0);
+    if (emCor && emInt) {
+      for (let i = 0; i < n; i += 1) {
+        em[i * 3] = emCor.r * emInt;
+        em[i * 3 + 1] = emCor.g * emInt;
+        em[i * 3 + 2] = emCor.b * emInt;
+      }
+    }
+    for (const nome of Object.keys(g.attributes)) {
+      if (nome !== 'position' && nome !== 'normal') g.deleteAttribute(nome);
+    }
+    g.applyMatrix4(local);
+    if (local.determinant() < 0) inverterWinding(g);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+    g.setAttribute('aBrilho', new THREE.BufferAttribute(em, 3));
+    if (o.material.flatShading) {
+      // a malha junta usa o material liso: as facetas passam a vir da normal de cada triângulo
+      g.computeVertexNormals();
+    }
+    geometrias.push(g);
+  });
+  if (geometrias.length > 0) {
+    const mesclada = mergeGeometries(geometrias, false);
+    for (const g of geometrias) g.dispose();
+    mesclada.computeBoundingSphere();
+    const mesh = new THREE.Mesh(mesclada, materialColorido());
+    mesh.castShadow = sombra;
+    mesh.receiveShadow = true;
+    saida.add(mesh);
+  }
+  return saida;
+}
+
+let matColorido = null;
+function materialColorido() {
+  if (matColorido) return matColorido;
+  matColorido = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
+  matColorido.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aBrilho;\nvarying vec3 vBrilho;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrilho = aBrilho;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBrilho;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vBrilho;');
+  };
+  return matColorido;
+}
+
+/** Pedra chata de costa: o topo fica em `altura`. */
+export function rochaChata(raio = 1.5, altura = 0.7) {
+  const g = new THREE.Group();
+  const alto = altura + 2.4; // o pé entra na encosta
+  g.add(parte(G.tronco(), plano(0x8793a1), { pos: [0, altura - alto / 2, 0], esc: [raio * 1.25, alto, raio] }));
+  return g;
 }
 
 export function instanciar(modelo, matrizes) {

@@ -55,7 +55,7 @@ canvas#mundo {
   position: absolute;
   top: 16px;
   left: 16px;
-  width: 300px;
+  width: 344px; /* 7 poderes de 44 px (com a borda) + 6 vãos de 6 px */
   padding: 12px 14px;
   display: grid;
   gap: 10px;
@@ -846,9 +846,8 @@ canvas#mundo {
 .retrato img.retrato__estudio,
 .entrada__foto img.entrada__estudio {
   object-fit: contain;
-  /* O creme do estúdio como ele sai na foto (0xfdf4de passa pela gestão de cor e vira #fae7ba):
-     assim as sobras do `contain` não ficam como faixas de outra cor. */
-  background: #fae7ba;
+  /* O mesmo creme do estúdio (retratos.js): assim as sobras do `contain` não viram faixas. */
+  background: #fdf4de;
 }
 
 .entrada__foto {
@@ -1330,7 +1329,7 @@ canvas#mundo {
 }
 
 .armario-enfeite--bloqueado {
-  opacity: 0.65;
+  background: #efe9dc;
+  border-style: dashed;
   cursor: default;
-  background: #efe7d6;
 }

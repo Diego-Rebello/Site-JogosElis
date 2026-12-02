@@ -3,6 +3,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { anexarEnfeite } from './enfeites.js';
+import { juntarComCores } from './pecas.js';
 
 export const ESPECIES = Object.freeze({
   elis: {
@@ -408,7 +410,7 @@ function criarAsa(ombro, S, forma, M) {
       antebraco.add(malha(GEO.esferaBaixa, M.asa, { pos: p, esc: [0.2 * S / 1.6, 0.14 * S / 1.6, 0.2 * S / 1.6] }));
     }
   }
-  return { antebraco, punho };
+  return { antebraco, punho, externa, interna };
 }
 
 function criarPontaDaCauda(tipo, M) {
@@ -813,172 +815,26 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0 } = {}
  */
 export function aplicarEnfeiteDragao(dragao, enfeiteId) {
   if (!dragao?.partes) return;
-  const { cabeca, pescocoBase, corpoG, asas } = dragao.partes;
-  for (const pai of [cabeca, pescocoBase, corpoG, ...(asas || []).map(a => a.antebraco)]) {
-    if (!pai) continue;
-    for (const f of [...pai.children]) {
-      if (f.name === 'enfeite-dragao') pai.remove(f);
-    }
+  const antigos = [];
+  dragao.raiz.traverse((o) => {
+    if (o.name === 'enfeite-dragao') antigos.push(o);
+  });
+  for (const g of antigos) {
+    g.parent.remove(g);
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      if (o.material.userData?.separado) o.material.dispose();
+    });
   }
   if (!enfeiteId) return;
-
-  const { P } = dragao.parametros;
-  const Rc = P.cabeca;
-  const W = P.corpoLarg;
-  const H = P.corpoAlt;
-  const L = P.corpoComp;
-  const S = P.asa;
-
-  const matE = (cor, extra = {}) => new THREE.MeshStandardMaterial({
-    color: cor, roughness: 0.55, flatShading: true, ...extra,
-  });
-  const prender = (pai, grupo) => {
-    if (!pai) return;
-    grupo.name = 'enfeite-dragao';
-    pai.add(grupo);
-  };
-
-  switch (enfeiteId) {
-    case 'lenco': {
-      const g = new THREE.Group();
-      const vermelho = matE(0xe64b3c);
-      const borda = matE(0xffd24d);
-      g.add(malha(GEO.toro, vermelho, { pos: [0, 0.05, 0.02], esc: [0.33, 0.33, 0.42], rot: [Math.PI / 2 - 0.35, 0, 0] }));
-      g.add(malha(GEO.cone, vermelho, { pos: [0, -0.2, 0.26], esc: [0.22, 0.38, 0.09], rot: [Math.PI - 0.45, 0, 0] }));
-      g.add(malha(GEO.esferaBaixa, borda, { pos: [0, -0.02, 0.34], esc: [0.09, 0.08, 0.09] }));
-      g.add(malha(GEO.cone, vermelho, { pos: [0, -0.22, -0.26], esc: [0.22, 0.42, 0.08], rot: [1.85, 0, 0] }));
-      prender(pescocoBase, g);
-      break;
-    }
-    case 'chapeu': {
-      const g = new THREE.Group();
-      const palha = matE(0xdec07a);
-      const fita = matE(0x3f9142);
-      g.position.set(0, Rc * 0.88, Rc * 0.05);
-      g.rotation.x = -0.12;
-      g.add(malha(GEO.cilindro, palha, { esc: [Rc * 1.18, Rc * 0.1, Rc * 1.18] }));
-      g.add(malha(GEO.cilindro, palha, { pos: [0, Rc * 0.24, 0], esc: [Rc * 0.68, Rc * 0.45, Rc * 0.68] }));
-      g.add(malha(GEO.cilindro, fita, { pos: [0, Rc * 0.08, 0], esc: [Rc * 0.71, Rc * 0.12, Rc * 0.71] }));
-      prender(cabeca, g);
-      break;
-    }
-    case 'oculos': {
-      const g = new THREE.Group();
-      const aro = matE(0xdba23b, { metalness: 0.35, roughness: 0.35 });
-      const lente = matE(0x7fe3ff, { emissive: 0x3ba8d8, emissiveIntensity: 0.25, roughness: 0.18 });
-      const tira = matE(0x6b472d);
-      g.position.set(0, Rc * 0.42, Rc * 0.68);
-      g.rotation.x = -0.45;
-      g.add(malha(GEO.toro, tira, { pos: [0, -0.02, -Rc * 0.62], esc: [Rc * 0.86, Rc * 0.86, 0.22], rot: [Math.PI / 2, 0, 0] }));
-      for (const l of [1, -1]) {
-        g.add(malha(GEO.toro, aro, { pos: [l * Rc * 0.34, 0, 0.08], esc: [Rc * 0.26, Rc * 0.26, 0.22] }));
-        g.add(malha(GEO.cilindro, lente, { pos: [l * Rc * 0.34, 0, 0.09], esc: [Rc * 0.21, 0.06, Rc * 0.21], rot: [Math.PI / 2, 0, 0], sombra: false }));
-      }
-      g.add(malha(GEO.caixa, aro, { pos: [0, 0, 0.09], esc: [Rc * 0.22, 0.05, 0.05] }));
-      prender(cabeca, g);
-      break;
-    }
-    case 'mochila': {
-      const g = new THREE.Group();
-      const azul = matE(0x4b8fe2);
-      const tampa = matE(0xffa947);
-      const bolso = matE(0xffe082);
-      g.position.set(0, H * 0.84, -L * 0.12);
-      g.rotation.x = -0.15;
-      g.add(malha(GEO.caixa, azul, { esc: [W * 0.92, 0.42, 0.38] }));
-      g.add(malha(GEO.caixa, tampa, { pos: [0, 0.18, 0.02], esc: [W * 0.98, 0.14, 0.42] }));
-      g.add(malha(GEO.caixa, bolso, { pos: [0, -0.05, -0.19], esc: [W * 0.6, 0.22, 0.12] }));
-      prender(corpoG, g);
-      break;
-    }
-    case 'cachecol': {
-      const g = new THREE.Group();
-      const c1 = matE(0x28998e);
-      const c2 = matE(0xffcf4d);
-      g.add(malha(GEO.toro, c1, { pos: [0, 0.02, 0.04], esc: [0.35, 0.35, 0.46], rot: [Math.PI / 2 - 0.3, 0, 0] }));
-      g.add(malha(GEO.toro, c2, { pos: [0, 0.09, 0.03], esc: [0.32, 0.32, 0.38], rot: [Math.PI / 2 - 0.3, 0, 0] }));
-      g.add(malha(GEO.caixa, c1, { pos: [0.2, -0.16, -0.24], esc: [0.14, 0.46, 0.06], rot: [1.3, 0.25, -0.3] }));
-      g.add(malha(GEO.caixa, c2, { pos: [0.25, -0.28, -0.4], esc: [0.13, 0.18, 0.06], rot: [1.3, 0.25, -0.3] }));
-      prender(pescocoBase, g);
-      break;
-    }
-    case 'coroa-flores': {
-      const g = new THREE.Group();
-      const caule = matE(0x4ca64a);
-      const cores = [0xff7eb6, 0xffd84d, 0x72c8ff, 0xff8566, 0xd48cff];
-      g.position.set(0, Rc * 0.8, Rc * 0.08);
-      g.rotation.x = -0.18;
-      g.add(malha(GEO.toro, caule, { esc: [Rc * 0.68, Rc * 0.68, 0.2], rot: [Math.PI / 2, 0, 0] }));
-      for (let i = 0; i < 7; i += 1) {
-        const a = (i / 7) * Math.PI * 2;
-        const fx = Math.cos(a) * Rc * 0.68;
-        const fz = Math.sin(a) * Rc * 0.68;
-        g.add(malha(GEO.esferaBaixa, matE(cores[i % cores.length]), { pos: [fx, 0.07, fz], esc: [0.11, 0.08, 0.11], sombra: false }));
-        g.add(malha(GEO.esferaBaixa, matE(0xfff1a8), { pos: [fx, 0.12, fz], esc: [0.05, 0.04, 0.05], sombra: false }));
-      }
-      prender(cabeca, g);
-      break;
-    }
-    case 'rastro-asas': {
-      const ouro = matE(0xffdc5e, { emissive: 0xffb830, emissiveIntensity: 0.7 });
-      const brilho = matE(0x9ff2ff, { emissive: 0x5ce1ff, emissiveIntensity: 0.8 });
-      for (const a of asas || []) {
-        const g = new THREE.Group();
-        g.add(malha(GEO.octa, ouro, { pos: [S * 0.56, 0.04, -S * 0.06], esc: [0.1, 0.1, 0.1], sombra: false }));
-        g.add(malha(GEO.octa, brilho, { pos: [S * 0.48, 0.05, -S * 0.24], esc: [0.075, 0.075, 0.075], sombra: false }));
-        g.add(malha(GEO.esferaBaixa, ouro, { pos: [S * 0.36, 0.04, -S * 0.38], esc: [0.065, 0.065, 0.065], sombra: false }));
-        prender(a.antebraco, g);
-      }
-      break;
-    }
-    case 'pintas-brilho': {
-      const g = new THREE.Group();
-      const lum = matE(0xfff49c, { emissive: 0xffe45c, emissiveIntensity: 1.1 });
-      for (const [x, y, z, r] of [
-        [0.34, 0.3, 0.12, 0.09], [-0.34, 0.32, -0.1, 0.085],
-        [0.2, 0.42, -0.35, 0.075], [-0.18, 0.4, 0.3, 0.075],
-        [0.42, 0.1, -0.28, 0.07], [-0.4, 0.14, 0.26, 0.065],
-      ]) {
-        g.add(malha(GEO.esferaBaixa, lum, { pos: [(x * W) / 0.5, (y * H) / 0.5, (z * L) / 0.8], esc: [r, r, r], sombra: false }));
-      }
-      prender(corpoG, g);
-      break;
-    }
-    case 'asas-arco-iris': {
-      const faixas = [0xff5e5e, 0xffa63d, 0xffe047, 0x62cf5e, 0x4fb4f5, 0x9b72f2];
-      for (const a of asas || []) {
-        const g = new THREE.Group();
-        faixas.forEach((cor, i) => {
-          const matF = matE(cor, { side: THREE.DoubleSide, emissive: cor, emissiveIntensity: 0.18 });
-          g.add(malha(GEO.caixa, matF, {
-            pos: [S * (0.08 + i * 0.075), 0.02, -S * 0.2],
-            esc: [S * 0.072, 0.018, S * 0.36],
-            rot: [0, -0.15 + i * 0.05, 0],
-            sombra: false,
-          }));
-        });
-        prender(a.antebraco, g);
-      }
-      break;
-    }
-    case 'coroa-estrelas': {
-      const g = new THREE.Group();
-      const ouro = matE(0xffd247, { emissive: 0xffb324, emissiveIntensity: 0.45, metalness: 0.3, roughness: 0.3 });
-      g.position.set(0, Rc * 0.86, Rc * 0.05);
-      g.rotation.x = -0.1;
-      g.add(malha(GEO.cilindro, ouro, { esc: [Rc * 0.58, Rc * 0.14, Rc * 0.58] }));
-      for (let i = 0; i < 5; i += 1) {
-        const a = (i / 5) * Math.PI * 2;
-        g.add(malha(GEO.octa, ouro, {
-          pos: [Math.cos(a) * Rc * 0.54, Rc * 0.2, Math.sin(a) * Rc * 0.54],
-          esc: [0.09, 0.14, 0.09],
-          sombra: false,
-        }));
-      }
-      prender(cabeca, g);
-      break;
-    }
-    default:
-      break;
+  for (const g of anexarEnfeite(dragao, enfeiteId)) {
+    const pai = g.parent;
+    pai.remove(g);
+    const posto = juntarComCores(g);
+    posto.position.copy(g.position);
+    posto.quaternion.copy(g.quaternion);
+    posto.name = 'enfeite-dragao';
+    pai.add(posto);
   }
 }

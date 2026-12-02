@@ -5,6 +5,7 @@ import {
   pontoMaisProximo,
 } from '../caderno.js';
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
+import { pontaDaAsa } from './enfeites.js';
 import * as P from './pecas.js';
 
 const MAX_BRILHOS = 128;
@@ -169,23 +170,72 @@ export function criarEfeitos(cena) {
   const ESCALA_ZERO = new THREE.Vector3(0, 0, 0);
 
   // -------- Rastro de brilho nas asas (enfeite 'rastro-asas') --------
-  const RASTRO_COUNT = 16;
-  const posRastro = new Float32Array(RASTRO_COUNT * 3);
+  // Cada ponta de asa vai soltando brilhos que ficam parados no ar e somem em 1,6 s.
+  const RASTRO_MAX = 96;
+  const RASTRO_VIDA = 1.6;
+  const posRastro = new Float32Array(RASTRO_MAX * 3);
+  const nasceuRastro = new Float32Array(RASTRO_MAX).fill(-100);
   const geoRastro = new THREE.BufferGeometry();
-  const attrRastro = new THREE.BufferAttribute(posRastro, 3);
-  attrRastro.setUsage(THREE.DynamicDrawUsage);
+  const attrRastro = new THREE.BufferAttribute(posRastro, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrNasceu = new THREE.BufferAttribute(nasceuRastro, 1).setUsage(THREE.DynamicDrawUsage);
   geoRastro.setAttribute('position', attrRastro);
-  const matRastro = new THREE.PointsMaterial({
-    color: 0xffe97d,
-    size: 5,
-    sizeAttenuation: false,
+  geoRastro.setAttribute('aNasceu', attrNasceu);
+  const matRastro = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTempo: { value: 0 }, uVida: { value: RASTRO_VIDA } },
+    vertexShader: `
+      attribute float aNasceu;
+      uniform float uTempo;
+      uniform float uVida;
+      varying float vResta;
+      varying float vLado;
+      void main() {
+        vResta = clamp(1.0 - (uTempo - aNasceu) / uVida, 0.0, 1.0);
+        vLado = mod(float(gl_VertexID), 4.0) < 2.0 ? 0.0 : 1.0;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = vResta <= 0.0 ? 0.0 : clamp(300.0 / max(3.0, -mv.z), 6.0, 34.0) * (0.35 + 0.65 * vResta);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying float vResta;
+      varying float vLado;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5 || vResta <= 0.0) discard;
+        vec3 cor = mix(vec3(1.0, 0.82, 0.32), vec3(0.45, 0.93, 1.0), vLado);
+        gl_FragColor = vec4(cor, smoothstep(0.5, 0.0, d) * vResta);
+      }
+    `,
   });
   const pontosRastro = new THREE.Points(geoRastro, matRastro);
   pontosRastro.visible = false;
   pontosRastro.frustumCulled = false;
   cena.add(pontosRastro);
+  let proximoRastro = 0;
+  let ultimoRastro = -1;
+  const pontaV = new THREE.Vector3();
+
+  function atualizarRastro(t, estado, dragao) {
+    const usa = estado.dragao?.enfeiteUsado === 'rastro-asas' && Boolean(dragao);
+    pontosRastro.visible = usa;
+    if (!usa) return;
+    matRastro.uniforms.uTempo.value = t;
+    const anda = Math.abs(estado.posicao?.velocidade ?? 0) > 2 && estado.posicao?.modo === 'voo';
+    if (!anda || t - ultimoRastro < 0.035) return;
+    ultimoRastro = t;
+    const ponta = pontaDaAsa(dragao.parametros.P.asa);
+    for (const asa of dragao.partes.asas) {
+      asa.antebraco.localToWorld(pontaV.set(...ponta));
+      posRastro.set([pontaV.x, pontaV.y, pontaV.z], proximoRastro * 3);
+      nasceuRastro[proximoRastro] = t;
+      proximoRastro = (proximoRastro + 1) % RASTRO_MAX;
+    }
+    attrRastro.needsUpdate = true;
+    attrNasceu.needsUpdate = true;
+  }
 
   function atualizar(t, estado, contexto = {}) {
     matBrilhos.uniforms.uTempo.value = t;
@@ -207,28 +257,8 @@ export function criarEfeitos(cena) {
     }
     instEstrelas.instanceMatrix.needsUpdate = true;
 
-    // Rastro de brilho nas asas quando equipado
     const ref = estado.posicao;
-    if (estado.dragao?.enfeiteUsado === 'rastro-asas') {
-      pontosRastro.visible = true;
-      const radDir = ((estado.posicao?.direcao ?? 0) * Math.PI) / 180;
-      const fx = Math.sin(radDir);
-      const fz = -Math.cos(radDir);
-      const rx = Math.cos(radDir);
-      const rz = Math.sin(radDir);
-      for (let i = 0; i < RASTRO_COUNT; i += 1) {
-        const lado = i % 2 === 0 ? 1 : -1;
-        const passo = Math.floor(i / 2);
-        const atras = 0.6 + passo * 0.55;
-        const lateral = lado * (1.25 + Math.sin(t * 6 + passo) * 0.25);
-        posRastro[i * 3] = ref.x - fx * atras + rx * lateral;
-        posRastro[i * 3 + 1] = ref.y + 0.5 + Math.cos(t * 5 + i) * 0.28;
-        posRastro[i * 3 + 2] = ref.z - fz * atras + rz * lateral;
-      }
-      attrRastro.needsUpdate = true;
-    } else {
-      pontosRastro.visible = false;
-    }
+    atualizarRastro(t, estado, contexto.dragao);
 
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);

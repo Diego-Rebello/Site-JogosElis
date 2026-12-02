@@ -1,7 +1,9 @@
 // salvar.js — esquema do mundo salvo, normalização, migrações, cópia e passaporte (PURO).
 
-import { alturaDoTerreno } from './mundo.js';
+import { ILHAS_DO_CEU, alturaDoTerreno } from './mundo.js';
 import { ENTRADA_POR_ID } from './dados.js';
+import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
+import { dentroDaZonaDoCeu } from './voo.js';
 import { criarNevoaVazia, deBase64, paraBase64 } from './mapa.js';
 import {
   CORES_PADRAO, PALETA_CORES, criarEstado, normalizarNome,
@@ -15,6 +17,7 @@ const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nu
 const PODERES_VALIDOS = new Set(['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua']);
 const ILHAS_VALIDAS = new Set(['ninho', 'floresta', 'vulcao', 'gelo', 'lagoa', 'canion']);
 const QUALIDADES_VALIDAS = new Set(['auto', 'leve', 'normal', 'bonito']);
+const ENFEITES_VALIDOS = new Set(ENFEITES.map(e => e.id));
 const IDADES_VALIDAS = new Set(['filhote', 'jovem', 'adulto']);
 const NIVEIS_VALIDOS = new Set(['passeio', 'aventura', 'desafio']);
 
@@ -31,6 +34,9 @@ function limparNumero(v, min, max, fallback) {
   return Math.min(max, Math.max(min, v));
 }
 
+/** Altura a partir da qual só se chega pela corrente de ar (o topo da ilha do céu mais baixa). */
+const ALTURA_SO_PELA_CORRENTE = Math.min(...ILHAS_DO_CEU.map(ic => ic.y)) - 2;
+
 function normalizarPosicao(pos) {
   const base = criarEstado({ etapa: 'jogando' }).posicao;
   if (!pos || typeof pos !== 'object') return base;
@@ -40,11 +46,15 @@ function normalizarPosicao(pos) {
   if (![x, y, z].every(v => typeof v === 'number' && Number.isFinite(v))) return base;
   if (Math.hypot(x, z) > 785) return base;
   const yMin = Math.max(-14, alturaDoTerreno(x, z));
+  const yFinal = Math.min(260, Math.max(yMin, y));
   return {
     ...base,
     x,
-    y: Math.min(260, Math.max(yMin, y)),
+    y: yFinal,
     z,
+    // Salvou lá em cima, nas Ilhas do Céu: o teto alto continua valendo ao recarregar. Sem isto o
+    // jovem acordava a 160 m com o teto de 120 e era empurrado para baixo.
+    naZonaDoCeu: yFinal >= ALTURA_SO_PELA_CORRENTE && dentroDaZonaDoCeu(x, z),
     direcao: limparNumero(pos.direcao, 0, 360, 0),
     modo: ['chao', 'voo', 'nadando', 'mergulho'].includes(pos.modo) ? pos.modo : 'chao',
   };
@@ -85,6 +95,11 @@ export function normalizar(dados) {
       }
     }
   }
+
+  const enfeites = [...new Set([
+    ...(Array.isArray(src.dragao?.enfeites) ? src.dragao.enfeites.filter(e => ENFEITES_VALIDOS.has(e)) : []),
+    ...enfeitesDesbloqueados(estrelasSet.size),
+  ])];
 
   const mirantes = Array.isArray(src.mirantes)
     ? [...new Set(src.mirantes.filter(id => ILHAS_VALIDAS.has(id)))]
@@ -136,8 +151,8 @@ export function normalizar(dados) {
       nome: normalizarNome(src.dragao?.nome),
       cores,
       idade: IDADES_VALIDAS.has(src.dragao?.idade) ? src.dragao.idade : 'filhote',
-      enfeites: Array.isArray(src.dragao?.enfeites) ? src.dragao.enfeites.filter(e => typeof e === 'string') : [],
-      enfeiteUsado: typeof src.dragao?.enfeiteUsado === 'string' ? src.dragao.enfeiteUsado : null,
+      enfeites,
+      enfeiteUsado: enfeites.includes(src.dragao?.enfeiteUsado) ? src.dragao.enfeiteUsado : null,
     },
     posicao: normalizarPosicao(src.posicao),
     relogio: {

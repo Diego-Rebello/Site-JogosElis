@@ -1,7 +1,7 @@
 // espalhamento.js — posições determinísticas de árvores, pedras, plantas e corais (PURO).
 
 import {
-  ILHAS, LUGARES, alturaDoTerreno, criarSorteio, inclinacao, ruido,
+  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido,
 } from './mundo.js';
 
 export const REGRAS = Object.freeze({
@@ -130,6 +130,26 @@ export function espalharPlantasNovas(ilha) {
       }
       escolha -= chance;
     }
+  }
+  if (ilha.bioma === 'vulcao') lista.push(...musgoDoRiacho());
+  return lista;
+}
+
+/** Um tapetinho de musgo de cada lado do riacho (B.4: “Monte Brasa, no riacho”). */
+function musgoDoRiacho() {
+  const { pontos, larguras } = RIOS.riacho;
+  const lista = [];
+  for (let i = 1; i < pontos.length - 1; i += 1) {
+    const [x0, z0] = pontos[i - 1];
+    const [x1, z1] = pontos[i + 1];
+    const comp = Math.hypot(x1 - x0, z1 - z0);
+    const lado = i % 2 === 0 ? 1 : -1;
+    const afasta = lado * (larguras[i] + 1);
+    const x = pontos[i][0] + (-(z1 - z0) / comp) * afasta;
+    const z = pontos[i][1] + ((x1 - x0) / comp) * afasta;
+    const y = alturaDoTerreno(x, z);
+    if (y < 1) continue;
+    lista.push({ tipo: 'musgo', x, y: y - 0.1, z, giro: i * 1.7, escala: 1 + (i % 3) * 0.2 });
   }
   return lista;
 }

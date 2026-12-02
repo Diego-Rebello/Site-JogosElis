@@ -28,8 +28,15 @@ describe('Ilhas dos Dragões — mundo.js (Etapa A1, seção 1.2 e 0.3)', () => 
     expect(rumoDe(359)).toBe('N');
   });
 
-  it('mantém todos os LUGARES em terra firme (y > 0)', () => {
+  it('mantém todos os LUGARES em terra firme (y > 0), menos o recife, que fica na água rasa', () => {
+    expect(LUGARES.filter(l => l.submerso).map(l => l.id)).toEqual(['recife']);
     for (const lugar of LUGARES) {
+      if (lugar.submerso) {
+        const fundo = alturaDoTerreno(lugar.x, lugar.z);
+        expect(fundo).toBeLessThan(-1.5);
+        expect(fundo).toBeGreaterThan(-5);
+        continue;
+      }
       expect(alturaDoTerreno(lugar.x, lugar.z), lugar.id).toBeGreaterThan(0);
     }
   });

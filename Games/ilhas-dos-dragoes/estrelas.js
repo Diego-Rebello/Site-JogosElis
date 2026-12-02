@@ -1,7 +1,11 @@
 // estrelas.js — as 100 estrelas douradas e os 10 enfeites do Armário (PURO: sem three, sem DOM).
 // Posições determinísticas (congeladas no teste de ouro). Regra de 1.12 e Etapa B3 do plano J16.
 
-import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, alturaDoTerreno, criarSorteio } from './mundo.js';
+import {
+  CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, criarSorteio, inclinacao,
+  topoDaIlhaDoCeu,
+} from './mundo.js';
+import { espalharIlha } from './espalhamento.js';
 
 export const RAIO_COLETA_ESTRELA = 2.5;
 export const DISTANCIA_MINIMA_ESTRELAS = 25;
@@ -33,6 +37,56 @@ export function enfeitesDesbloqueados(qtdEstrelas = 0) {
   return ENFEITES.filter(e => qtdEstrelas >= e.estrelas).map(e => e.id);
 }
 
+const arred2 = v => Math.round(v * 100) / 100;
+
+/** O maior chão num raio de 4 m: o terreno desenhado tem malha de 4 m e pode passar por cima da
+ *  altura exata de um ponto em encosta (duas estrelas da B3 ficavam meio enterradas). */
+function chaoEmVolta(x, z) {
+  let maior = alturaDoTerreno(x, z);
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k / 8) * Math.PI * 2;
+    maior = Math.max(maior, alturaDoTerreno(x + Math.cos(a) * 4, z + Math.sin(a) * 4));
+  }
+  return maior;
+}
+
+/** Árvores, cogumelos, pedras e cristais que esconderiam uma estrela baixinha. */
+const PLANTAS_BAIXAS = new Set(['denteLeao', 'samambaia', 'liquen', 'musgo', 'edelvais', 'arbusto', 'arbusto2', 'arbusto3', 'arbustoR']);
+
+/**
+ * Os morros da ilha, do mais destacado para o menos: pontos da grade que ficam acima do chão em
+ * volta (18 m), abaixo do teto de voo e longe dos mirantes, que já têm a estrela deles.
+ */
+function morrosDaIlha(ilha, yMax, obstaculos) {
+  const mirante = LUGARES.find(l => l.tipo === 'mirante' && l.ilha === ilha.id);
+  const candidatos = [];
+  for (let dx = -ilha.raio; dx <= ilha.raio; dx += 8) {
+    for (let dz = -ilha.raio; dz <= ilha.raio; dz += 8) {
+      const x = arred2(ilha.x + dx);
+      const z = arred2(ilha.z + dz);
+      if (Math.hypot(dx, dz) > ilha.raio * 0.9) continue;
+      const h = alturaDoTerreno(x, z);
+      if (h < 5 || h > yMax) continue;
+      if (mirante && Math.hypot(x - mirante.x, z - mirante.z) < 35) continue;
+      let media = 0;
+      for (let k = 0; k < 8; k += 1) {
+        const a = (k / 8) * Math.PI * 2;
+        media += alturaDoTerreno(x + Math.cos(a) * 18, z + Math.sin(a) * 18) / 8;
+      }
+      candidatos.push({ x, z, h, destaque: h - media });
+    }
+  }
+  candidatos.sort((p, q) => q.destaque - p.destaque || p.x - q.x || p.z - q.z);
+  const escolhidos = [];
+  for (const c of candidatos) {
+    const livre = escolhidos.every(e => Math.hypot(e.x - c.x, e.z - c.z) >= 45)
+      && obstaculos.every(o => Math.hypot(o.x - c.x, o.z - c.z) >= 5);
+    if (livre) escolhidos.push(c);
+    if (escolhidos.length >= 14) break;
+  }
+  return escolhidos;
+}
+
 function longeDeTodas(estrelas, x, y, z, minDist = DISTANCIA_MINIMA_ESTRELAS) {
   for (const e of estrelas) {
     if (Math.hypot(x - e.x, y - e.y, z - e.z) < minDist) return false;
@@ -49,15 +103,25 @@ function tentarAdicionar(estrelas, item) {
 function alturaDoCeuEm(x, z) {
   let topo = -Infinity;
   for (const ic of ILHAS_DO_CEU) {
-    if (Math.hypot(x - ic.x, z - ic.z) <= ic.raio * 0.92) {
-      if (ic.y + 0.6 > topo) topo = ic.y + 0.6;
-    }
+    topo = Math.max(topo, topoDaIlhaDoCeu(ic, x, z));
   }
   return topo;
 }
 
 function gerarEstrelasDaIlha(estrelas, ilha, spec, sorteio) {
   const { chao = 0, alto = 0, submersas = 0, trilhas = 0 } = spec;
+  const obstaculos = espalharIlha(ilha).filter(it => !PLANTAS_BAIXAS.has(it.tipo));
+
+  // 0. Uma em cima do telhado do mirante; vem primeiro para uma trilha não ocupar o lugar dela
+  const yMax = ilha.id === 'ninho' ? 48 : 114;
+  let postasAlto = 0;
+  const mirante = LUGARES.find(l => l.tipo === 'mirante' && l.ilha === ilha.id);
+  if (mirante && alto > 0) {
+    const y = arred2(Math.min(yMax, alturaDoTerreno(mirante.x, mirante.z) + 19));
+    if (tentarAdicionar(estrelas, { x: mirante.x, y, z: mirante.z, lugar: ilha.id, tipo: 'alto', submersa: false })) {
+      postasAlto += 1;
+    }
+  }
 
   // 1. Submersas (apenas Lagoa, entre -8 e -3 m)
   let postasSub = 0;
@@ -87,9 +151,9 @@ function gerarEstrelasDaIlha(estrelas, ilha, spec, sorteio) {
       const px = Math.round((ilha.x + Math.cos(a0) * r0 + Math.cos(dir) * k * step) * 100) / 100;
       const pz = Math.round((ilha.z + Math.sin(a0) * r0 + Math.sin(dir) * k * step) * 100) / 100;
       const h = alturaDoTerreno(px, pz);
-      const yMax = ilha.id === 'ninho' ? 46 : 112;
-      const py = Math.round(Math.min(yMax, Math.max(14, h + 11 + k * 2.5)) * 100) / 100;
-      if (py < h + 1.8 || !longeDeTodas(estrelas, px, py, pz)) {
+      const yTrilha = ilha.id === 'ninho' ? 46 : 112;
+      const py = Math.round(Math.min(yTrilha, Math.max(14, h + 11 + k * 2.5)) * 100) / 100;
+      if (py < chaoEmVolta(px, pz) + 1.8 || !longeDeTodas(estrelas, px, py, pz)) {
         valida = false;
         break;
       }
@@ -101,27 +165,18 @@ function gerarEstrelasDaIlha(estrelas, ilha, spec, sorteio) {
     }
   }
 
-  // 3. No alto de morros e mirantes
-  let postasAlto = 0;
-  for (let t = 0; t < 600 && postasAlto < alto; t += 1) {
-    const a = sorteio() * Math.PI * 2;
-    const r = Math.sqrt(sorteio()) * ilha.raio * 0.85;
-    const x = Math.round((ilha.x + Math.cos(a) * r) * 100) / 100;
-    const z = Math.round((ilha.z + Math.sin(a) * r) * 100) / 100;
-    const h = alturaDoTerreno(x, z);
-    if (h < 4) continue;
-    const yMax = ilha.id === 'ninho' ? 48 : 114;
-    if (h > yMax - 3) continue;
-    const elev = 7 + sorteio() * 9;
-    const y = Math.round(Math.min(yMax, h + elev) * 100) / 100;
-    if (tentarAdicionar(estrelas, { x, y, z, lugar: ilha.id, tipo: 'alto', submersa: false })) {
+  // 3. O resto das estrelas do alto, nos morros da ilha (B3, passo 1.2)
+  for (const m of morrosDaIlha(ilha, yMax - 9, obstaculos)) {
+    if (postasAlto >= alto) break;
+    const y = arred2(Math.min(yMax, m.h + 9));
+    if (tentarAdicionar(estrelas, { x: m.x, y, z: m.z, lugar: ilha.id, tipo: 'alto', submersa: false })) {
       postasAlto += 1;
     }
   }
 
   // 4. Perto do chão (1,5 m ou mais acima do terreno)
   let postasChao = 0;
-  for (let t = 0; t < 700 && postasChao < chao; t += 1) {
+  for (let t = 0; t < 900 && postasChao < chao; t += 1) {
     const a = sorteio() * Math.PI * 2;
     const r = Math.sqrt(sorteio()) * ilha.raio * 0.92;
     const x = Math.round((ilha.x + Math.cos(a) * r) * 100) / 100;
@@ -129,7 +184,11 @@ function gerarEstrelasDaIlha(estrelas, ilha, spec, sorteio) {
     const h = alturaDoTerreno(x, z);
     if (h < 1.8) continue;
     if (ilha.id !== 'ninho' && h > 110) continue;
-    const y = Math.round((h + 2.1 + sorteio() * 1.4) * 100) / 100;
+    const folga = 2.1 + sorteio() * 1.4;
+    if (inclinacao(x, z) > 0.7) continue;
+    if (obstaculos.some(o => Math.hypot(o.x - x, o.z - z) < 4)) continue;
+    if (LUGARES.some(l => l.plano && Math.hypot(l.x - x, l.z - z) < l.plano + 2)) continue;
+    const y = arred2(Math.max(h + folga, chaoEmVolta(x, z) + 0.9));
     if (tentarAdicionar(estrelas, { x, y, z, lugar: ilha.id, tipo: 'chao', submersa: false })) {
       postasChao += 1;
     }
@@ -154,13 +213,12 @@ export function estrelasDoMundo() {
   }
 
   // 18 estrelas do Céu: 6 nas plataformas das ilhas do céu, 6 altas acima delas, 6 em 2 trilhas (inclusive na corrente de ar)
-  // Trilha 1: subindo ao redor da Corrente de Ar (-55, -70)
-  for (let k = 0; k < 3; k += 1) {
-    const a = k * 1.1;
-    const x = Math.round((CORRENTE_DE_AR.x + Math.cos(a) * 11) * 100) / 100;
-    const z = Math.round((CORRENTE_DE_AR.z + Math.sin(a) * 11) * 100) / 100;
-    const y = 38 + k * 34; // 38, 72, 106 (34+ m entre si)
-    tentarAdicionar(estrelas, { x, y, z, lugar: 'ceu', tipo: 'trilha', submersa: false });
+  // Trilha 1: bem no meio da corrente de ar, uma em cima da outra. A corrente leva o dragão a
+  // 12 m/s para cima: fora do eixo (estavam a 11 m dele) era quase impossível encostar nelas.
+  for (const y of [45, 80, 115]) {
+    tentarAdicionar(estrelas, {
+      x: CORRENTE_DE_AR.x, y, z: CORRENTE_DE_AR.z, lugar: 'ceu', tipo: 'trilha', submersa: false,
+    });
   }
   // Trilha 2: ponte aérea entre ceu-1 (-95, -95) e ceu-4 (-45, -165)
   for (let k = 0; k < 3; k += 1) {
@@ -179,7 +237,7 @@ export function estrelasDoMundo() {
     const r = sorteio() * ic.raio * 0.72;
     const x = Math.round((ic.x + Math.cos(a) * r) * 100) / 100;
     const z = Math.round((ic.z + Math.sin(a) * r) * 100) / 100;
-    const y = Math.round((ic.y + 3.2) * 100) / 100;
+    const y = arred2(topoDaIlhaDoCeu(ic, x, z) + 2.4);
     if (y > alturaDoTerreno(x, z) + 2 && tentarAdicionar(estrelas, { x, y, z, lugar: 'ceu', tipo: 'chao', submersa: false })) {
       ceuChao += 1;
     }

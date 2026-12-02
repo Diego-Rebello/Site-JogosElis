@@ -4,6 +4,7 @@ import {
 } from './mundo.js';
 import {
   PALETA_CORES,
+  acaoPerto,
   atualizarNomeDragao,
   confirmarNomeECores,
   conversarComCoruja,
@@ -48,7 +49,7 @@ import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
 import { criarBichos } from './cena/bichos.js';
-import { BAU_ARMARIO, criarLugares } from './cena/lugares.js';
+import { criarLugares } from './cena/lugares.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
 import {
@@ -551,6 +552,7 @@ if (!rend) {
       idade: dadosIdade.idadeNum,
     }));
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
+    dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
     controleCamera = criarCamera(camera, canvas);
 
@@ -629,6 +631,7 @@ if (!rend) {
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
     dragaoJogador.raiz.position.copy(pos);
     dragaoJogador.raiz.rotation.y = rotY;
+    dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
   }
 
@@ -702,24 +705,7 @@ if (!rend) {
   }
 
   function calcularAcaoE() {
-    if (estado.etapa !== 'jogando') return null;
-    const p = estado.posicao;
-    const casa = LUGARES.find(l => l.id === 'casa-da-coruja');
-    if (casa && Math.hypot(p.x - casa.x, p.z - casa.z) <= 12) {
-      return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
-    }
-    const rel = LUGARES.find(l => l.id === 'relogio-de-sol');
-    if (rel && !estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && Math.hypot(p.x - rel.x, p.z - rel.z) <= 10) {
-      return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
-    }
-    const nin = LUGARES.find(l => l.id === 'ninho');
-    if (nin && p.modo === 'chao' && Math.hypot(p.x - nin.x, p.z - nin.z) <= 10) {
-      return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
-    }
-    if (Math.hypot(p.x - BAU_ARMARIO.x, p.z - BAU_ARMARIO.z) <= 8) {
-      return { tipo: 'armario', rotulo: 'E: abrir o Armário' };
-    }
-    return null;
+    return acaoPerto(estado);
   }
 
   function salvarAgora() {
@@ -981,6 +967,7 @@ if (!rend) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'armario-enfeite';
+      btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
       if (ativo) btn.classList.add('armario-enfeite--ativo');
       if (bloqueado) {
         btn.classList.add('armario-enfeite--bloqueado');
@@ -997,6 +984,8 @@ if (!rend) {
           estado = escolherEnfeite(estado, id);
           if (dragaoJogador) aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
           renderizarEnfeitesArmario();
+          // A lista foi refeita: devolve o foco ao botão escolhido, para quem usa só o teclado.
+          armarioEnfeitesEl.querySelector('.armario-enfeite--ativo')?.focus();
           salvarAgora();
         });
       }
@@ -1017,7 +1006,9 @@ if (!rend) {
       armarioEnfeitesEl.append(criarBotao({
         id: enf.id,
         titulo: enf.nome,
-        sub: liberado ? (usado === enf.id ? 'Usando agora' : 'Liberado!') : `Faltam ${faltam} estrelas`,
+        sub: liberado
+          ? (usado === enf.id ? 'Usando agora' : 'Liberado!')
+          : (faltam === 1 ? 'Falta 1 estrela' : `Faltam ${faltam} estrelas`),
         ativo: usado === enf.id,
         bloqueado: !liberado,
       }));
@@ -1031,11 +1022,13 @@ if (!rend) {
     atualizarSwatchesAtivos();
     renderizarEnfeitesArmario();
     if (telaArmario) telaArmario.hidden = false;
+    btnFecharArmario?.focus();
   }
 
   function fecharArmario() {
     armarioAberto = false;
     if (telaArmario) telaArmario.hidden = true;
+    document.activeElement?.blur?.();
     teclas.clear();
     salvarAgora();
   }
@@ -1442,7 +1435,7 @@ if (!rend) {
       // antes, M abria o mapa por cima da pausa e E abria o “dormir” com o jogo pausado.
       const janelaAberta = pausado || dormirAberto || lembreteAberto || confirmarAberto || avisoBreveAberto || armarioAberto;
       if (e.code === 'KeyP') {
-        if (!dormirAberto && !lembreteAberto && !confirmarAberto) alternarPausa();
+        if (pausado || !janelaAberta) alternarPausa();
       } else if (janelaAberta) {
         // nada
       } else if (e.code === 'KeyM') {
@@ -1795,6 +1788,7 @@ if (!rend) {
           relogioFeito: Boolean(estado.relogioFeito),
           guia: infoPista.guia,
           posicoesBichos,
+          dragao: dragaoJogador,
         });
         lugares.atualizarEstado(estado, dirSol, t);
         const mostrarTeclas = estado.opcoes?.mostrarTeclas !== false && estado.tempoDeJogo < 600;
@@ -1807,6 +1801,7 @@ if (!rend) {
       }
     }
 
+    if (!vistaFixa) ceu.seguirCamera(camera.position);
     lugares.atualizar(t, camera.position, { mostrarTudo });
   });
 }

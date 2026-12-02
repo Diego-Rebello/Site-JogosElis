@@ -431,7 +431,7 @@ function criarAsa(ombro, S, forma, M) {
       antebraco.add(malha(GEO.esferaBaixa, M.asa, { pos: p, esc: [0.2 * S / 1.6, 0.14 * S / 1.6, 0.2 * S / 1.6] }));
     }
   }
-  return { antebraco, punho };
+  return { antebraco, punho, externa, interna };
 }
 
 function criarPontaDaCauda(tipo, M, C) {

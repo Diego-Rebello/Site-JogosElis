@@ -1,3 +1,4 @@
+import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 
 const NOMES_IDADE = {
@@ -229,7 +230,8 @@ export function criarHud({
 
     const quad = quadradoDe(posicao.x, posicao.z);
     const prox = ilhaMaisProxima(posicao.x, posicao.z);
-    const localTexto = prox.d <= 1.15 ? prox.ilha.nome : 'Mar aberto';
+    let localTexto = prox.d <= 1.15 ? prox.ilha.nome : 'Mar aberto';
+    if (distanciaAteIlhasDoCeu(posicao) <= 8) localTexto = 'Ilhas do Céu';
     if (quad !== ultimoQuadrado || localTexto !== ultimaIlha) {
       ultimoQuadrado = quad;
       ultimaIlha = localTexto;

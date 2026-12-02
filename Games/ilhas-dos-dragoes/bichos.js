@@ -2,6 +2,9 @@
 
 import { alturaDoTerreno, criarSorteio } from './mundo.js';
 
+/** Altura da pedra chata onde a foca dorme, na costa dos Picos Gelados (desenhada em cena/lugares.js). */
+export const ALTURA_PEDRA_DA_FOCA = 0.75;
+
 export const BICHOS_DADOS = Object.freeze([
   // Ilha do Ninho
   { id: 'beija-flor', ilha: 'ninho', x: 8, z: 245, jeito: 'voar', horario: 'dia', raio: 7, alturaVoo: 2.2, semente: 1101 },
@@ -15,13 +18,13 @@ export const BICHOS_DADOS = Object.freeze([
 
   // Monte Brasa
   { id: 'salamandra', ilha: 'vulcao', x: 95, z: -230, jeito: 'andar', horario: 'sempre', raio: 8, semente: 1301 },
-  { id: 'gaviao', ilha: 'vulcao', x: 25, z: -275, jeito: 'voar', horario: 'dia', raio: 32, alturaVoo: 60, semente: 1302 },
+  { id: 'gaviao', ilha: 'vulcao', x: 25, z: -275, jeito: 'voar', horario: 'dia', raio: 32, yVoo: 108, semente: 1302 },
   { id: 'besouro-bombardeiro', ilha: 'vulcao', x: -65, z: -315, jeito: 'andar', horario: 'sempre', raio: 8, semente: 1303 },
 
   // Picos Gelados
-  { id: 'pinguim', ilha: 'gelo', x: 565, z: -245, jeito: 'andar', horario: 'sempre', raio: 8, semente: 1401 },
+  { id: 'pinguim', ilha: 'gelo', x: 576, z: -252, jeito: 'andar', horario: 'sempre', raio: 6, semente: 1401 },
   { id: 'raposa-do-artico', ilha: 'gelo', x: 495, z: -315, jeito: 'andar', horario: 'sempre', raio: 10, semente: 1402 },
-  { id: 'foca', ilha: 'gelo', x: 575, z: -225, jeito: 'andar', horario: 'sempre', raio: 5, semente: 1403 },
+  { id: 'foca', ilha: 'gelo', x: 588, z: -226, jeito: 'parado', horario: 'sempre', raio: 0, acimaDoChao: ALTURA_PEDRA_DA_FOCA, direcao: 1.9, semente: 1403 },
 
   // Lagoa de Cristal
   { id: 'tartaruga-marinha', ilha: 'lagoa', x: 465, z: 235, jeito: 'nadar', horario: 'sempre', raio: 12, yNado: -0.1, semente: 1501 },
@@ -29,7 +32,7 @@ export const BICHOS_DADOS = Object.freeze([
   { id: 'coral', ilha: 'lagoa', x: 475, z: 275, jeito: 'parado', horario: 'sempre', raio: 0, yFixo: -1.6, semente: 1503 },
 
   // Cânion Cantante
-  { id: 'morcego', ilha: 'canion', x: -395, z: -325, jeito: 'voar', horario: 'noite', raio: 15, alturaVoo: 14, semente: 1601 },
+  { id: 'morcego', ilha: 'canion', x: -395, z: -325, jeito: 'voar', horario: 'noite', raio: 15, yVoo: 60, semente: 1601 },
   { id: 'tatu-bola', ilha: 'canion', x: -510, z: -330, jeito: 'andar', horario: 'sempre', raio: 11, semente: 1602 },
   { id: 'calango', ilha: 'canion', x: -510, z: -300, jeito: 'andar', horario: 'dia', raio: 9, semente: 1603 },
 ]);
@@ -93,7 +96,7 @@ export function posicaoDoBicho(bicho, tempo = 0, { posDragao = null } = {}) {
   const t = Math.max(0, Number.isFinite(tempo) ? tempo : 0);
   let x = bicho.x;
   let z = bicho.z;
-  let direcao = (bicho.semente % 628) / 100;
+  let direcao = bicho.direcao ?? (bicho.semente % 628) / 100;
 
   if (bicho.jeito === 'andar') {
     const pts = obterWaypoints(bicho);
@@ -115,25 +118,28 @@ export function posicaoDoBicho(bicho, tempo = 0, { posDragao = null } = {}) {
     const vel = bicho.id === 'tartaruga-marinha' ? 0.24 : 0.45;
     const ang = t * vel + (bicho.semente % 100);
     const xCand = bicho.x + Math.cos(ang) * bicho.raio;
-    const zCand = bicho.z + Math.sin(ang * 0.85) * bicho.raio * 0.85;
+    const zCand = bicho.z + Math.sin(ang) * bicho.raio * 0.85;
     ({ x, z } = ajustarParaMeio(bicho, xCand, zCand));
-    direcao = Math.atan2(-Math.sin(ang), Math.cos(ang * 0.85));
+    direcao = Math.atan2(-Math.sin(ang), Math.cos(ang) * 0.85);
   } else if (bicho.jeito === 'voar') {
     const vel = bicho.id === 'beija-flor' ? 0.7 : (bicho.id === 'gaviao' ? 0.28 : 0.48);
     const ang = t * vel + (bicho.semente % 100);
     x = bicho.x + Math.cos(ang) * bicho.raio;
     z = bicho.z + Math.sin(ang) * bicho.raio * 0.85;
-    direcao = Math.atan2(-Math.sin(ang), Math.cos(ang));
+    direcao = Math.atan2(-Math.sin(ang), Math.cos(ang) * 0.85);
   }
 
   let y;
   if (bicho.jeito === 'parado') {
-    y = bicho.yFixo ?? Math.max(0, alturaDoTerreno(x, z));
+    y = bicho.yFixo ?? Math.max(0, alturaDoTerreno(x, z)) + (bicho.acimaDoChao ?? 0);
   } else if (bicho.jeito === 'nadar') {
     const fundo = alturaDoTerreno(x, z);
     y = Math.max(fundo + 0.6, (bicho.yNado ?? -0.1) + Math.sin(t * 1.8 + bicho.semente) * 0.12);
   } else if (bicho.jeito === 'voar') {
-    y = Math.max(0, alturaDoTerreno(x, z)) + (bicho.alturaVoo ?? 3) + Math.sin(t * 1.5 + bicho.semente) * 0.55;
+    // Quem plana alto (gavião, morcego) fica numa altura só: seguindo o relevo, eles pulavam nos
+    // degraus do cânion e o gavião passava do teto de voo do jovem (120 m).
+    const base = bicho.yVoo ?? Math.max(0, alturaDoTerreno(x, z)) + (bicho.alturaVoo ?? 3);
+    y = base + Math.sin(t * 1.5 + bicho.semente) * 0.55;
   } else {
     y = Math.max(0.4, alturaDoTerreno(x, z));
   }

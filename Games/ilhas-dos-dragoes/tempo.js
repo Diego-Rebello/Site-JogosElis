@@ -166,16 +166,18 @@ export function dormir(relogio) {
 // Clima (chuva e arco-íris) e estrelas cadentes determinísticos (Etapa B3)
 // ---------------------------------------------------------------------------------------------
 
-const DURACAO_CHUVA_HORAS = 2 / DURACAO_HORA_DIA;     // 2 min reais entre 10h e 16h
-const ESPERA_ARCO_IRIS_HORAS = 1 / DURACAO_HORA_DIA;  // 1 min após a chuva
-const DURACAO_ARCO_IRIS_HORAS = 2 / DURACAO_HORA_DIA; // 2 min visível
+// Durações reais (Apêndice C.2) em segundos, divididas pelos segundos de uma hora do jogo. Dividir
+// minutos por esses 60 s dava uma chuva de 2 segundos e um arco-íris de 1 segundo.
+const DURACAO_CHUVA_HORAS = (2 * 60) / DURACAO_HORA_DIA;     // 2 min reais, entre 10h e 16h
+const ESPERA_ARCO_IRIS_HORAS = (1 * 60) / DURACAO_HORA_DIA;  // 1 min após a chuva
+const DURACAO_ARCO_IRIS_HORAS = (1 * 60) / DURACAO_HORA_DIA; // 1 min visível
 
 /** Sorteio determinístico da ilha e horário de chuva (10h–16h) e arco-íris do dia. */
 export function climaDoDia(dia = 1) {
   const d = Math.max(1, Math.floor(dia));
   const sorteio = criarSorteio(d * 9137 + 521);
   const ilha = ILHAS[Math.floor(sorteio() * ILHAS.length)];
-  const inicioChuva = 10 + sorteio() * 5.5;
+  const inicioChuva = 10 + sorteio() * (6 - DURACAO_CHUVA_HORAS);
   const fimChuva = inicioChuva + DURACAO_CHUVA_HORAS;
   const inicioArcoIris = fimChuva + ESPERA_ARCO_IRIS_HORAS;
   const fimArcoIris = inicioArcoIris + DURACAO_ARCO_IRIS_HORAS;
