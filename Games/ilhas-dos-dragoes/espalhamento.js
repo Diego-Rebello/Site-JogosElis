@@ -62,8 +62,76 @@ export const REGRAS = Object.freeze({
   },
 });
 
+export const REGRAS_PLANTAS_NOVAS = Object.freeze({
+  campo: {
+    tentativas: 140,
+    itens: [['denteLeao', 0.4]],
+  },
+  floresta: {
+    tentativas: 160,
+    itens: [['samambaia', 0.45]],
+  },
+  vulcao: {
+    tentativas: 650,
+    itens: [
+      ['liquen', 0.36],
+      ['musgo', 0.36],
+    ],
+  },
+  gelo: {
+    tentativas: 750,
+    itens: [
+      ['araucaria', 0.35],
+      ['edelvais', 0.42],
+    ],
+  },
+  canion: {
+    tentativas: 160,
+    itens: [['mandacaru', 0.3]],
+  },
+});
+
 export function pertoDeLugar(x, z, raio = 12) {
   return LUGARES.some(l => Math.hypot(l.x - x, l.z - z) < raio);
+}
+
+/** Gera as plantas novas da Etapa B2 com semente própria para não mexer nas posições antigas. */
+export function espalharPlantasNovas(ilha) {
+  const regra = REGRAS_PLANTAS_NOVAS[ilha.bioma];
+  if (!regra) return [];
+  const sorteio = criarSorteio(ilha.semente * 13 + 733);
+  const lista = [];
+
+  for (let k = 0; k < regra.tentativas; k += 1) {
+    const ang = sorteio() * Math.PI * 2;
+    const r = Math.sqrt(sorteio()) * ilha.raio * 0.96;
+    const x = ilha.x + Math.cos(ang) * r;
+    const z = ilha.z + Math.sin(ang) * r;
+    const y = alturaDoTerreno(x, z);
+    const s = inclinacao(x, z);
+    let escolha = sorteio();
+    if (y < 2.6 || s > 0.75 || pertoDeLugar(x, z, 12)) continue;
+    if (ilha.bioma === 'vulcao' && y > 70) continue;
+
+    for (const [tipo, chance] of regra.itens) {
+      if (escolha < chance) {
+        if (tipo === 'araucaria' && y > 45) break;
+        if (tipo === 'edelvais' && (y < 32 || y > 105)) break;
+        if (tipo === 'musgo' && y > 32) break;
+        lista.push({
+          tipo,
+          x,
+          y: y - 0.15,
+          z,
+          giro: sorteio() * Math.PI * 2,
+          escala: 0.85 + sorteio() * 0.4,
+        });
+        break;
+      }
+      escolha -= chance;
+    }
+  }
+  return lista;
 }
 
 /** Gera a lista determinística `{ tipo, x, y, z, giro, escala }` para uma ilha. */
@@ -100,7 +168,7 @@ export function espalharIlha(ilha) {
       escolha -= chance;
     }
   }
-  return lista;
+  return [...lista, ...espalharPlantasNovas(ilha)];
 }
 
 /** Gera a lista determinística de corais na Lagoa de Cristal (debaixo d'água). */
@@ -129,12 +197,37 @@ export function espalharCorais() {
   return lista;
 }
 
-/** Espalhamento completo do arquipélago: `{ porIlha, corais }`. */
+/** Gera a lista determinística de algas submersas na Lagoa de Cristal (Etapa B2). */
+export function espalharAlgas() {
+  const lagoa = ILHAS.find(i => i.id === 'lagoa');
+  const sorteio = criarSorteio(90017);
+  const lista = [];
+  for (let k = 0; k < 220; k += 1) {
+    const ang = sorteio() * Math.PI * 2;
+    const r = Math.sqrt(sorteio()) * lagoa.raio * 1.05;
+    const x = lagoa.x + Math.cos(ang) * r;
+    const z = lagoa.z + Math.sin(ang) * r;
+    const y = alturaDoTerreno(x, z);
+    if (y > -1.5 || y < -6.5) continue;
+    lista.push({
+      tipo: 'alga',
+      x,
+      y,
+      z,
+      giro: sorteio() * 6.28,
+      escala: 0.8 + sorteio() * 0.6,
+    });
+  }
+  return lista;
+}
+
+/** Espalhamento completo do arquipélago: `{ porIlha, corais, algas }`. */
 export function espalharMundo() {
   const porIlha = {};
   for (const ilha of ILHAS) {
     porIlha[ilha.id] = espalharIlha(ilha);
   }
   const corais = espalharCorais();
-  return { porIlha, corais };
+  const algas = espalharAlgas();
+  return { porIlha, corais, algas };
 }

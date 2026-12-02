@@ -5,13 +5,17 @@ import {
 import * as P from './pecas.js';
 import { marcoQuePisca } from '../pistas.js';
 
-function criarBraseirosRef() {
+function criarBraseiros(acesosIniciais = 0) {
   const g = new THREE.Group();
   const base = LUGARES.find(l => l.id === 'braseiros');
   const yBase = alturaDoTerreno(base.x, base.z);
-  [[-7, -7], [7, -7], [7, 7], [-7, 7]].forEach(([x, z], i) => {
-    const b = P.juntar(P.braseiro(i < 2));
-    if (i < 2) {
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = Math.sin(a) * 10;
+    const z = -Math.cos(a) * 10;
+    const aceso = i < acesosIniciais;
+    const b = P.juntar(P.braseiro(aceso));
+    if (aceso) {
       const luz = new THREE.PointLight(0xff8a2a, 60, 18, 1.6);
       luz.position.y = 4;
       b.add(luz);
@@ -19,7 +23,7 @@ function criarBraseirosRef() {
     const yLocal = alturaDoTerreno(base.x + x, base.z + z) - yBase;
     b.position.set(x, yLocal, z);
     g.add(b);
-  });
+  }
   return g;
 }
 
@@ -84,8 +88,9 @@ function criarRelogioDinamico() {
 /**
  * Cria todos os lugares fixos do arquipélago, a lava do vulcão, as 5 ilhas do céu e a corrente de ar.
  */
-export function criarLugares(cena) {
+export function criarLugares(cena, { braseirosAcesos = 0 } = {}) {
   const objetos = {};
+  const gruposPorLocal = [];
   const mirantesPorIlha = {};
   let relogioObj = null;
 
@@ -107,6 +112,7 @@ export function criarLugares(cena) {
         break;
       }
       case 'campo':
+      case 'cratera':
         obj = new THREE.Group();
         break;
       case 'relogio':
@@ -132,10 +138,31 @@ export function criarLugares(cena) {
         break;
       }
       case 'braseiros':
-        obj = criarBraseirosRef();
+        obj = criarBraseiros(braseirosAcesos);
         break;
       case 'cristais':
         obj = criarCristaisCantantes();
+        break;
+      case 'circulo-cogumelos':
+        obj = P.juntar(P.circuloDeCogumelos());
+        break;
+      case 'arvore-oca':
+        obj = P.juntar(P.arvoreOca());
+        break;
+      case 'geleira':
+        obj = P.juntar(P.geleira());
+        break;
+      case 'lago-congelado':
+        obj = P.juntar(P.lagoCongelado());
+        break;
+      case 'gruta-fria':
+        obj = P.juntar(P.grutaFria());
+        break;
+      case 'recife':
+        obj = P.juntar(P.recifeMarco());
+        break;
+      case 'ilhota':
+        obj = P.juntar(P.ilhotaFarol());
         break;
       default:
         obj = new THREE.Group();
@@ -144,6 +171,7 @@ export function criarLugares(cena) {
     obj.position.set(l.x, l.y - 0.1, l.z);
     cena.add(obj);
     objetos[l.id] = obj;
+    gruposPorLocal.push({ x: l.x, z: l.z, obj });
   }
 
   // Lava na cratera do Monte Brasa
@@ -211,6 +239,28 @@ export function criarLugares(cena) {
   }
   const ipes = P.juntar(grupoIpes);
   cena.add(ipes);
+  gruposPorLocal.push({ x: 35, z: 286, obj: ipes });
+
+  // Plantas únicas e das Ilhas do Céu (Etapa B2, C.5)
+  const jequitibaObj = P.juntar(P.jequitiba());
+  jequitibaObj.position.set(-395, Math.max(0, alturaDoTerreno(-395, 45)) - 0.15, 45);
+  cena.add(jequitibaObj);
+  gruposPorLocal.push({ x: -395, z: 45, obj: jequitibaObj });
+
+  const barrigudaObj = P.juntar(P.barriguda());
+  barrigudaObj.position.set(-495, Math.max(0, alturaDoTerreno(-495, -285)) - 0.15, -285);
+  cena.add(barrigudaObj);
+  gruposPorLocal.push({ x: -495, z: -285, obj: barrigudaObj });
+
+  const orquideaObj = P.juntar(P.orquidea());
+  orquideaObj.position.set(-92, 125.5, -88);
+  cena.add(orquideaObj);
+  gruposPorLocal.push({ x: -92, z: -88, obj: orquideaObj });
+
+  const bromeliaObj = P.juntar(P.bromelia());
+  bromeliaObj.position.set(-12, 144.2, -45);
+  cena.add(bromeliaObj);
+  gruposPorLocal.push({ x: -12, z: -45, obj: bromeliaObj });
 
   function atualizarEstado(estado, dirSol, t = 0) {
     // Atualiza faróis dos mirantes
@@ -254,8 +304,17 @@ export function criarLugares(cena) {
     }
   }
 
-  function atualizar(t) {
+  function atualizar(t, posCam = null, { mostrarTudo = false } = {}) {
     corrente.rotation.y = t * 0.6;
+    if (posCam) {
+      for (const item of gruposPorLocal) {
+        if (mostrarTudo) {
+          item.obj.visible = true;
+        } else {
+          item.obj.visible = Math.hypot(item.x - posCam.x, item.z - posCam.z) <= 1050;
+        }
+      }
+    }
   }
 
   return {

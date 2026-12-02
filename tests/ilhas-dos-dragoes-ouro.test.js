@@ -30,16 +30,17 @@ function resumir(lista) {
   return out;
 }
 
-describe('Ilhas dos Dragões — teste de ouro (Etapa A2, seção 3.9)', () => {
-  it('mantém congeladas as contagens e posições do espalhamento e corais', () => {
+describe('Ilhas dos Dragões — teste de ouro (Etapa A2 / B2, seção 3.9)', () => {
+  it('mantém congeladas as contagens e posições do espalhamento, corais e algas', () => {
     const ouro = JSON.parse(readFileSync(resolve(RAIZ, 'tests/fixtures/ilhas-dos-dragoes-ouro.json'), 'utf8'));
-    const { porIlha, corais } = espalharMundo();
+    const { porIlha, corais, algas } = espalharMundo();
 
     const atual = {
       espalhamento: Object.fromEntries(
         Object.entries(porIlha).map(([id, lista]) => [id, resumir(lista)]),
       ),
       corais: resumir(corais),
+      algas: resumir(algas),
     };
 
     expect(atual).toEqual(ouro);

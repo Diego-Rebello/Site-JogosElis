@@ -6,7 +6,7 @@ import {
 import { espalharIlha } from './espalhamento.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 
-export const FASE_ATIVA = 'A';
+export const FASE_ATIVA = 'B';
 export const ORDEM_FASES = Object.freeze(['A', 'B', 'C', 'D']);
 export const TEMPO_MIRA_DESCOBERTA = 0.8;
 export const ANGULO_MIRA_MUNDO_GRAUS = 30;
@@ -52,9 +52,13 @@ export function alcanceBrilho(nivel) {
 }
 
 /** Devolve todos os pontos 3D no mundo associados a uma entrada (`[]` para entradas do céu). */
-export function pontosDaEntrada(entrada) {
+export function pontosDaEntrada(entrada, contexto = null) {
   if (!entrada?.onde) return [];
   const o = entrada.onde;
+  if (entrada.aba === 'bichos' && contexto?.posicoesBichos?.[entrada.id]) {
+    const p = contexto.posicoesBichos[entrada.id];
+    return [{ x: p.x, y: p.y + 0.5, z: p.z }];
+  }
   switch (o.tipo) {
     case 'lugar': {
       const l = LUGARES.find(item => item.id === o.id);
@@ -82,8 +86,8 @@ export function pontosDaEntrada(entrada) {
 }
 
 /** Encontra o ponto da entrada mais próximo de `(x, y, z)`. */
-export function pontoMaisProximo(entrada, ref) {
-  const pts = pontosDaEntrada(entrada);
+export function pontoMaisProximo(entrada, ref, contexto = null) {
+  const pts = pontosDaEntrada(entrada, contexto);
   if (pts.length === 0) return null;
   let melhor = pts[0];
   let melhorD2 = Infinity;
@@ -169,7 +173,7 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
   // “pousado” ali.
   if (entrada.requisito?.tipo === 'pouso') {
     if (!posRef) return false;
-    const alvo = pontoMaisProximo(entrada, posRef);
+    const alvo = pontoMaisProximo(entrada, posRef, contexto);
     if (!alvo) return false;
     return Math.hypot(posRef.x - alvo.x, posRef.z - alvo.z) <= RAIO_POUSO;
   }
@@ -191,7 +195,7 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
   }
 
   if (!posRef) return false;
-  const alvo = pontoMaisProximo(entrada, posRef);
+  const alvo = pontoMaisProximo(entrada, posRef, contexto);
   if (!alvo) return false;
 
   const raio = entrada.raio ?? 20;

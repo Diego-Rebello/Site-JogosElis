@@ -155,7 +155,7 @@ export function criarEfeitos(cena) {
     let n = 0;
     for (const ent of candidatas) {
       if (n >= MAX_BRILHOS) break;
-      const p = pontoMaisProximo(ent, ref);
+      const p = pontoMaisProximo(ent, ref, contexto);
       if (!p) continue;
       if (Math.hypot(p.x - ref.x, p.z - ref.z) > raio) continue;
       posBrilhos[n * 3] = p.x;

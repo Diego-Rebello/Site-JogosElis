@@ -38,6 +38,14 @@ const FABRICAS = {
   'coral2-0': () => P.coral(P.COR.coral3, 0),
   'coral2-1': () => P.coral(P.COR.coral3, 1),
   'coral2-2': () => P.coral(P.COR.coral3, 2),
+  denteLeao: () => P.denteDeLeao(),
+  samambaia: () => P.samambaia(),
+  liquen: () => P.liquen(),
+  musgo: () => P.musgo(),
+  araucaria: () => P.araucaria(),
+  edelvais: () => P.edelvais(),
+  mandacaru: () => P.mandacaru(),
+  alga: () => P.alga(),
 };
 
 const eixoY = new THREE.Vector3(0, 1, 0);
@@ -49,12 +57,15 @@ function matrizDe(item) {
   );
 }
 
+const TIPOS_PEQUENOS = new Set(['denteLeao', 'samambaia', 'liquen', 'musgo', 'edelvais', 'alga']);
+
 /**
  * Instancia árvores, pedras, plantas e corais por ilha.
  * Ilhas a mais de 1000 m da câmera são escondidas (exceto quando mostrarTudo = true).
+ * Plantas rasteiras pequenas (< 1,5 m) somem além de 450 m para economizar chamadas de desenho.
  */
 export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
-  const { porIlha, corais } = espalharMundo();
+  const { porIlha, corais, algas } = espalharMundo();
   const gruposPorIlha = [];
   const instancias = [];
 
@@ -63,8 +74,12 @@ export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
     grupo.name = `espalhamento-${ilha.id}`;
     cena.add(grupo);
 
+    const pequenas = new THREE.Group();
+    pequenas.name = `espalhamento-pequenas-${ilha.id}`;
+    grupo.add(pequenas);
+
     const itens = [...(porIlha[ilha.id] || [])];
-    if (ilha.id === 'lagoa') itens.push(...corais);
+    if (ilha.id === 'lagoa') itens.push(...corais, ...algas);
 
     const porTipo = new Map();
     for (const item of itens) {
@@ -81,10 +96,14 @@ export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
           instancias.push(child);
         }
       }
-      grupo.add(instGrupo);
+      if (TIPOS_PEQUENOS.has(tipo)) {
+        pequenas.add(instGrupo);
+      } else {
+        grupo.add(instGrupo);
+      }
     }
 
-    gruposPorIlha.push({ ilha, grupo });
+    gruposPorIlha.push({ ilha, grupo, pequenas });
   }
 
   function aplicarQualidade(modo) {
@@ -96,13 +115,15 @@ export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
   }
 
   function atualizar(posCam, { mostrarTudo = false } = {}) {
-    for (const { ilha, grupo } of gruposPorIlha) {
+    for (const { ilha, grupo, pequenas } of gruposPorIlha) {
       if (mostrarTudo) {
         grupo.visible = true;
+        pequenas.visible = true;
         continue;
       }
       const dist = Math.hypot(ilha.x - posCam.x, ilha.z - posCam.z);
       grupo.visible = dist <= 1000;
+      pequenas.visible = dist <= 450;
     }
   }
 

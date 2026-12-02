@@ -9,9 +9,12 @@ import {
   contagens,
   descobrir,
   deveCrescer,
+  faseAtiva,
   pontoMaisProximo,
   podeDescobrir,
+  pontosDaEntrada,
 } from '../Games/ilhas-dos-dragoes/caderno.js';
+import { espalharMundo } from '../Games/ilhas-dos-dragoes/espalhamento.js';
 import { criarEstado } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { alturaDoTerreno } from '../Games/ilhas-dos-dragoes/mundo.js';
 
@@ -161,5 +164,39 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
     // Depois de já ser jovem, não dispara de novo sem 4 amigos + 40 descobertas
     const jaJovem = { ...e, dragao: { ...e.dragao, idade: 'jovem' } };
     expect(deveCrescer(jaJovem)).toBeNull();
+  });
+
+  it('ativa todas as 62 entradas das Fases A+B e garante posições alcançáveis (Etapa B2)', () => {
+    const ativasAB = ENTRADAS.filter(e => faseAtiva(e.fase, 'B'));
+    expect(ativasAB).toHaveLength(62);
+
+    const { porIlha } = espalharMundo();
+    for (const [tipo, ilhaId] of [
+      ['denteLeao', 'ninho'],
+      ['samambaia', 'floresta'],
+      ['liquen', 'vulcao'],
+      ['musgo', 'vulcao'],
+      ['araucaria', 'gelo'],
+      ['edelvais', 'gelo'],
+      ['mandacaru', 'canion'],
+    ]) {
+      const qtd = porIlha[ilhaId].filter(it => it.tipo === tipo).length;
+      expect(qtd, `${tipo} em ${ilhaId}`).toBeGreaterThanOrEqual(8);
+    }
+
+    const aquaticas = new Set(['tartaruga-marinha', 'coral']);
+    for (const ent of ativasAB) {
+      if (!ent.onde || ent.onde.tipo === 'ceu' || ent.onde.tipo === 'ilha') continue;
+      const pts = pontosDaEntrada(ent);
+      expect(pts.length, ent.id).toBeGreaterThan(0);
+      const p = pts[0];
+      if (ent.ilha === 'ceu' || (ent.onde.y ?? 0) > 20) {
+        expect(p.y, ent.id).toBeGreaterThan(20);
+      } else if (aquaticas.has(ent.id)) {
+        expect(alturaDoTerreno(p.x, p.z), ent.id).toBeLessThan(0);
+      } else {
+        expect(alturaDoTerreno(p.x, p.z), ent.id).toBeGreaterThan(0);
+      }
+    }
   });
 });

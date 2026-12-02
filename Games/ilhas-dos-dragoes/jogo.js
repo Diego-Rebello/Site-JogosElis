@@ -479,6 +479,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
       relogioFeito: Boolean(proximo.relogioFeito),
       faseAtual,
       direcoesCeu: contexto.direcoesCeu,
+      posicoesBichos: contexto.posicoesBichos,
     };
 
     for (const ent of ENTRADAS) {

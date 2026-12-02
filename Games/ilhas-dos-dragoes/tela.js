@@ -42,6 +42,7 @@ import { criarCeu } from './cena/ceu.js';
 import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
+import { criarBichos } from './cena/bichos.js';
 import { criarLugares } from './cena/lugares.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
@@ -324,7 +325,10 @@ if (!rend) {
   const terreno = criarTerreno(cena, focoInicial, { detalheFixo });
   const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
-  const lugares = criarLugares(cena);
+  const bichos = criarBichos(cena);
+  const lugares = criarLugares(cena, {
+    braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
+  });
   const efeitos = criarEfeitos(cena);
   const objetoNinho = lugares.objetos.ninho;
   const objetoOvo = objetoNinho?.userData?.ovo ?? null;
@@ -1358,6 +1362,8 @@ if (!rend) {
   const mostrarTudo = import.meta.env.DEV && opcoesDev.vista === 'geral';
   terreno.atualizar(camera.position);
   espalhar.atualizar(camera.position, { mostrarTudo });
+  lugares.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, camera.position, { mostrarTudo });
+  bichos.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
 
   if (import.meta.env.DEV && opcoesDev.vista === 'caderno') {
@@ -1448,6 +1454,7 @@ if (!rend) {
         ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
+        bichos.atualizar(t, estado, camera.position);
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
@@ -1474,10 +1481,12 @@ if (!rend) {
           ultimoMarcoRelogio = -1;
         }
         medirQualidadeAutomatica(dt);
+        const posicoesBichos = bichos.atualizar(t, estado, camera.position);
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
           temposMira,
+          posicoesBichos,
           direcoesCeu: {
             sol: dirSol,
             lua: ceu.dirLua,
@@ -1618,6 +1627,7 @@ if (!rend) {
           amigos: estado.amigos,
           relogioFeito: Boolean(estado.relogioFeito),
           guia: infoPista.guia,
+          posicoesBichos,
         });
         lugares.atualizarEstado(estado, dirSol, t);
         const mostrarTeclas = estado.opcoes?.mostrarTeclas !== false && estado.tempoDeJogo < 600;
@@ -1630,7 +1640,7 @@ if (!rend) {
       }
     }
 
-    lugares.atualizar(t);
+    lugares.atualizar(t, camera.position, { mostrarTudo });
     for (let i = 0; i < estrelasDemo.length; i += 1) {
       estrelasDemo[i].rotation.y = t * 1.6 + i;
     }

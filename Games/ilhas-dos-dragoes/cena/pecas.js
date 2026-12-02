@@ -58,9 +58,10 @@ const G = {
   esfera: () => geo('esfera', () => new THREE.SphereGeometry(1, 16, 12)),
   meiaEsfera: () => geo('meiaEsfera', () => new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
   toro: () => geo('toro', () => new THREE.TorusGeometry(1, 0.32, 8, 20)),
+  caixa: () => geo('caixa', () => new THREE.BoxGeometry(1, 1, 1)),
 };
 
-const plano = cor => mat(cor, { flatShading: true });
+const plano = (cor, extra = {}) => mat(cor, { flatShading: true, ...extra });
 
 // ---------------------------------------------------------------------------------------------
 // Vegetação
@@ -426,6 +427,293 @@ export function ilhaFlutuante(raio = 20) {
   const cach = parte(new THREE.PlaneGeometry(2.6, raio * 1.9), agua, { pos: [raio * 1.0, -raio * 0.85, 0], rot: [0, Math.PI / 2, 0] });
   cach.castShadow = false;
   g.add(cach);
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plantas novas e lugares novos (Etapa B2, copiados da referência B1)
+// ---------------------------------------------------------------------------------------------
+
+export function denteDeLeao() {
+  const g = new THREE.Group();
+  const folha = plano(COR.copa1);
+  const fofo = plano(0xfffdf5);
+  const flor = plano(0xffd83b);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    g.add(parte(G.cone6(), folha, { pos: [Math.cos(a) * 0.3, 0.14, Math.sin(a) * 0.3], esc: [0.16, 0.48, 0.06], rot: [Math.sin(a) * 1.1, -a, -Math.cos(a) * 1.1], sombra: false }));
+  }
+  g.add(parte(G.cil(), plano(0x6bb84f), { pos: [0, 0.52, 0], esc: [0.04, 1.0, 0.04], sombra: false }));
+  g.add(parte(G.ico1(), fofo, { pos: [0, 1.08, 0], esc: [0.36, 0.36, 0.36], sombra: false }));
+  g.add(parte(G.cil(), plano(0x6bb84f), { pos: [0.3, 0.35, 0.15], esc: [0.035, 0.7, 0.035], rot: [0.1, 0, -0.2], sombra: false }));
+  g.add(parte(G.ico(), flor, { pos: [0.36, 0.72, 0.18], esc: [0.2, 0.12, 0.2], sombra: false }));
+  return g;
+}
+
+export function samambaia() {
+  const g = new THREE.Group();
+  const verde = plano(0x369e4a);
+  const claro = plano(0x52bd5c);
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    const fr = new THREE.Group();
+    fr.rotation.y = a;
+    fr.add(parte(G.cone6(), i % 2 ? verde : claro, { pos: [0, 0.48, 0.55], esc: [0.24, 1.35, 0.05], rot: [0.95, 0, 0], sombra: false }));
+    g.add(fr);
+  }
+  return g;
+}
+
+export function jequitiba() {
+  const g = new THREE.Group();
+  const tronco = plano(0x7c5338);
+  const copa1 = plano(0x3a8f49);
+  const copa2 = plano(0x55aa56);
+  const flor = plano(0xf49ac1);
+  g.add(parte(G.tronco(), tronco, { pos: [0, 5.2, 0], esc: [1.15, 10.4, 1.15] }));
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2;
+    g.add(parte(G.cone6(), tronco, { pos: [Math.cos(a) * 1.1, 1.4, Math.sin(a) * 1.1], esc: [0.45, 2.8, 0.9], rot: [0, -a, 0] }));
+  }
+  for (const [x, y, z, r, c] of [[0, 11.4, 0, 4.6, copa1], [2.4, 10.4, 1.5, 3.0, copa2], [-2.5, 10.8, -1.2, 3.1, copa2], [0.5, 12.8, -1.4, 2.8, copa1]]) {
+    g.add(parte(G.ico(), c, { pos: [x, y, z], esc: [r, r * 0.72, r] }));
+  }
+  for (const [x, y, z] of [[1.8, 12.2, 1.4], [-1.9, 12.4, 0.8], [0.2, 13.8, -0.8]]) {
+    g.add(parte(G.ico(), flor, { pos: [x, y, z], esc: [0.55, 0.4, 0.55], sombra: false }));
+  }
+  return g;
+}
+
+export function liquen() {
+  const g = new THREE.Group();
+  const pedra = plano(COR.basalto);
+  const verdeLimao = plano(0xa6cf46);
+  const laranja = plano(0xe89438);
+  g.add(parte(G.dodeca(), pedra, { pos: [0, 0.45, 0], esc: [1.1, 0.65, 0.95], rot: [0.2, 0.5, 0.1], sombra: false }));
+  for (const [x, y, z, matCor] of [[0.2, 0.95, 0.15, verdeLimao], [-0.35, 0.88, -0.1, laranja], [0.48, 0.72, -0.22, verdeLimao], [-0.1, 0.92, 0.42, laranja]]) {
+    g.add(parte(G.cil(), matCor, { pos: [x, y, z], esc: [0.26, 0.08, 0.24], rot: [0.2, 0.4, 0.1], sombra: false }));
+  }
+  return g;
+}
+
+export function musgo() {
+  const g = new THREE.Group();
+  const verde1 = plano(0x479e43);
+  const verde2 = plano(0x6cc24a);
+  const pedra = plano(0x6e7872);
+  g.add(parte(G.dodeca(), pedra, { pos: [0.4, 0.2, -0.1], esc: [0.6, 0.35, 0.5], sombra: false }));
+  for (const [x, y, z, r, c] of [[0, 0.18, 0, 0.72, verde1], [-0.45, 0.14, 0.32, 0.45, verde2], [0.35, 0.34, -0.08, 0.42, verde2], [-0.2, 0.14, -0.38, 0.4, verde1]]) {
+    g.add(parte(G.ico(), c, { pos: [x, y, z], esc: [r, r * 0.45, r], sombra: false }));
+  }
+  return g;
+}
+
+export function araucaria() {
+  const g = new THREE.Group();
+  const tronco = plano(0x7c5035);
+  const copa = plano(0x286e48);
+  g.add(parte(G.tronco(), tronco, { pos: [0, 3.8, 0], esc: [0.42, 7.6, 0.42] }));
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    const gx = Math.cos(a) * 2.1;
+    const gz = Math.sin(a) * 2.1;
+    g.add(parte(G.cil(), tronco, { pos: [gx * 0.55, 6.7, gz * 0.55], esc: [0.1, 2.3, 0.1], rot: [Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0] }));
+    g.add(parte(G.cil(), copa, { pos: [gx, 7.4, gz], esc: [1.05, 0.32, 1.05] }));
+  }
+  g.add(parte(G.cil(), copa, { pos: [0, 7.9, 0], esc: [1.45, 0.36, 1.45] }));
+  return g;
+}
+
+export function edelvais() {
+  const g = new THREE.Group();
+  const neve = plano(0xdbe8f5);
+  const petala = plano(0xfbfcff);
+  const miolo = plano(0xffcf4d);
+  g.add(parte(G.dodeca(), neve, { pos: [0, 0.22, 0], esc: [0.65, 0.32, 0.6], sombra: false }));
+  for (const [fx, fy, fz, sc] of [[0, 0.58, 0, 1], [-0.26, 0.48, 0.18, 0.75], [0.24, 0.48, -0.14, 0.75]]) {
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      g.add(parte(G.cone6(), petala, { pos: [fx + Math.cos(a) * 0.16 * sc, fy, fz + Math.sin(a) * 0.16 * sc], esc: [0.09 * sc, 0.26 * sc, 0.04 * sc], rot: [Math.sin(a) * 1.4, -a, -Math.cos(a) * 1.4], sombra: false }));
+    }
+    g.add(parte(G.ico(), miolo, { pos: [fx, fy + 0.04, fz], esc: [0.09 * sc, 0.07 * sc, 0.09 * sc], sombra: false }));
+  }
+  return g;
+}
+
+export function alga() {
+  const g = new THREE.Group();
+  const verde = plano(0x36b575, { side: THREE.DoubleSide });
+  const claro = plano(0x63d68a, { side: THREE.DoubleSide });
+  const pedra = plano(0xb8af9f);
+  g.add(parte(G.dodeca(), pedra, { pos: [0, 0.15, 0], esc: [0.5, 0.22, 0.45], sombra: false }));
+  for (const [x, z, h, rz, m] of [[0, 0, 2.2, 0.12, verde], [0.22, 0.12, 1.7, -0.18, claro], [-0.2, -0.1, 1.9, 0.2, claro], [0.1, -0.22, 1.4, -0.1, verde]]) {
+    g.add(parte(G.caixa(), m, { pos: [x, h * 0.5, z], esc: [0.24, h, 0.05], rot: [0.1, x * 2, rz], sombra: false }));
+  }
+  return g;
+}
+
+export function mandacaru() {
+  const g = new THREE.Group();
+  const cacto = plano(0x4ea346);
+  const flor = plano(0xfffaf0);
+  g.add(parte(G.cil(), cacto, { pos: [0, 2.2, 0], esc: [0.34, 4.4, 0.34] }));
+  g.add(parte(G.ico(), cacto, { pos: [0, 4.4, 0], esc: [0.34, 0.3, 0.34] }));
+  g.add(parte(G.cil(), cacto, { pos: [0.45, 2.4, 0], esc: [0.24, 0.9, 0.24], rot: [0, 0, Math.PI / 2] }));
+  g.add(parte(G.cil(), cacto, { pos: [0.78, 3.1, 0], esc: [0.24, 1.5, 0.24] }));
+  g.add(parte(G.cil(), cacto, { pos: [-0.4, 1.9, 0.1], esc: [0.22, 0.8, 0.22], rot: [0, 0, Math.PI / 2] }));
+  g.add(parte(G.cil(), cacto, { pos: [-0.7, 2.5, 0.1], esc: [0.22, 1.2, 0.22] }));
+  g.add(parte(G.ico(), flor, { pos: [0, 4.72, 0], esc: [0.18, 0.16, 0.18], sombra: false }));
+  return g;
+}
+
+export function barriguda() {
+  const g = new THREE.Group();
+  const tronco = plano(0x9a7b58);
+  const copa = plano(0x63ae4b);
+  const flor = plano(0xff8ec2);
+  g.add(parte(G.tronco(), tronco, { pos: [0, 1.2, 0], esc: [0.65, 2.4, 0.65] }));
+  g.add(parte(G.esfera(), tronco, { pos: [0, 2.8, 0], esc: [1.35, 1.75, 1.35] }));
+  g.add(parte(G.cil(), tronco, { pos: [0, 4.8, 0], esc: [0.55, 1.8, 0.55] }));
+  for (const [x, y, z, r] of [[0, 6.2, 0, 2.4], [1.4, 5.7, 0.9, 1.5], [-1.3, 5.8, -0.8, 1.6]]) {
+    g.add(parte(G.ico(), copa, { pos: [x, y, z], esc: [r, r * 0.72, r] }));
+  }
+  for (const [x, y, z] of [[1.0, 6.7, 0.9], [-0.9, 6.8, -0.5], [0.2, 7.2, 0.2]]) {
+    g.add(parte(G.esfera(), flor, { pos: [x, y, z], esc: [0.35, 0.28, 0.35] }));
+  }
+  return g;
+}
+
+export function orquidea() {
+  const g = new THREE.Group();
+  const folha = plano(0x459e48);
+  const flor = plano(0xd86ce6);
+  const miolo = plano(0xffd24d);
+  g.add(parte(G.cil(), plano(0x7c5338), { pos: [0, 0.18, 0], esc: [0.24, 0.36, 0.24], rot: [0.2, 0, 0.2] }));
+  for (const l of [1, -1]) {
+    g.add(parte(G.caixa(), folha, { pos: [l * 0.22, 0.38, 0.08], esc: [0.38, 0.06, 0.18], rot: [0.2, 0, l * 0.4] }));
+  }
+  g.add(parte(G.cil(), plano(0x52ad50), { pos: [0, 0.68, 0], esc: [0.035, 0.72, 0.035], rot: [0.25, 0, 0] }));
+  for (const [fx, fy, fz] of [[0, 0.98, 0.12], [0.16, 0.84, 0.16], [-0.14, 0.74, 0.14]]) {
+    g.add(parte(G.ico(), flor, { pos: [fx, fy, fz], esc: [0.17, 0.17, 0.1] }));
+    g.add(parte(G.esfera(), miolo, { pos: [fx, fy, fz + 0.06], esc: [0.06, 0.06, 0.06] }));
+  }
+  return g;
+}
+
+export function bromelia() {
+  const g = new THREE.Group();
+  const folha = plano(0x55b84f);
+  const centro = plano(0xf0483a);
+  const agua = mat(0x7fd8ff, { roughness: 0.15 });
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    g.add(parte(G.cone(), folha, { pos: [Math.cos(a) * 0.35, 0.32, Math.sin(a) * 0.35], esc: [0.18, 0.72, 0.06], rot: [Math.sin(a) * 0.85, -a, -Math.cos(a) * 0.85] }));
+  }
+  g.add(parte(G.cone(), centro, { pos: [0, 0.42, 0], esc: [0.22, 0.48, 0.22] }));
+  g.add(parte(G.cil(), agua, { pos: [0, 0.38, 0], esc: [0.18, 0.05, 0.18] }));
+  return g;
+}
+
+export function circuloDeCogumelos() {
+  const g = new THREE.Group();
+  const cores = [COR.cogumeloChapeu1, COR.cogumeloChapeu2, COR.cogumeloChapeu3];
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * Math.PI * 2;
+    const c = cogumeloGigante(cores[i % 3], 3.8 + (i % 2) * 1.1);
+    c.position.set(Math.cos(a) * 7.2, 0, Math.sin(a) * 7.2);
+    c.rotation.y = a;
+    g.add(c);
+  }
+  g.add(parte(G.cil(), plano(0x56a34a), { pos: [0, 0.05, 0], esc: [4.8, 0.1, 4.8] }));
+  return g;
+}
+
+export function arvoreOca() {
+  const g = new THREE.Group();
+  const tronco = plano(0x7a4e32);
+  const escuro = plano(0x281c16);
+  const copa1 = plano(COR.copaFloresta);
+  const copa2 = plano(COR.copaFloresta2);
+  g.add(parte(G.tronco(), tronco, { pos: [-1.15, 2.5, 0], esc: [0.75, 5.0, 1.4] }));
+  g.add(parte(G.tronco(), tronco, { pos: [1.15, 2.5, 0], esc: [0.75, 5.0, 1.4] }));
+  g.add(parte(G.tronco(), tronco, { pos: [0, 2.5, -1.1], esc: [1.5, 5.0, 0.7] }));
+  g.add(parte(G.cil(), tronco, { pos: [0, 5.3, 0], esc: [1.6, 2.2, 1.6] }));
+  g.add(parte(G.caixa(), escuro, { pos: [0, 1.8, -0.35], esc: [1.4, 3.6, 0.8] }));
+  for (const [x, y, z, r, c] of [[0, 8.2, 0, 4.2, copa1], [2.2, 7.3, 1.2, 2.6, copa2], [-2.1, 7.6, -1.0, 2.8, copa2]]) {
+    g.add(parte(G.ico(), c, { pos: [x, y, z], esc: [r, r * 0.78, r] }));
+  }
+  return g;
+}
+
+export function geleira() {
+  const g = new THREE.Group();
+  const geloClaro = mat(0xcfefff, { roughness: 0.18, flatShading: true, emissive: 0x6ec3f5, emissiveIntensity: 0.15 });
+  const geloFundo = mat(0x88c9f2, { roughness: 0.25, flatShading: true });
+  for (const [x, y, z, sx, sy, sz, rot] of [
+    [0, 2.4, 0, 5.5, 4.8, 4.2, [0.1, 0.2, 0.05]],
+    [-3.2, 1.6, 2.0, 3.6, 3.2, 3.2, [0.15, 0.7, -0.1]],
+    [3.4, 1.9, -1.5, 3.8, 3.8, 3.0, [-0.1, -0.4, 0.12]],
+  ]) {
+    g.add(parte(G.dodeca(), geloFundo, { pos: [x, y, z], esc: [sx, sy, sz], rot }));
+  }
+  for (const [x, z, h] of [[0.8, 3.0, 4.2], [-1.8, 3.6, 3.4], [2.4, 2.2, 3.0]]) {
+    g.add(parte(G.cone6(), geloClaro, { pos: [x, h * 0.5, z], esc: [0.75, h, 0.75], rot: [0.12, 0.2, -0.08] }));
+  }
+  return g;
+}
+
+export function lagoCongelado() {
+  const g = new THREE.Group();
+  const gelo = mat(0xbce8ff, { roughness: 0.12, metalness: 0.1, flatShading: true, emissive: 0x7bc8f5, emissiveIntensity: 0.18 });
+  const neve = plano(0xf5f9ff);
+  const rocha = plano(0x7f8c9c);
+  g.add(parte(G.cil(), gelo, { pos: [0, 0.18, 0], esc: [9.5, 0.35, 9.5] }));
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2;
+    const r = 9.8;
+    g.add(parte(G.dodeca(), i % 3 ? neve : rocha, { pos: [Math.cos(a) * r, 0.45, Math.sin(a) * r], esc: [1.5, 0.75, 1.3], rot: [0.2, a, 0.1] }));
+  }
+  return g;
+}
+
+export function grutaFria() {
+  const g = new THREE.Group();
+  const rocha = plano(0x6e7d8f);
+  const sombra = plano(0x2d3a4b);
+  const gelo = mat(0xbce8ff, { roughness: 0.18, flatShading: true });
+  g.add(parte(G.dodeca(), rocha, { pos: [-2.8, 1.8, 0], esc: [1.8, 2.4, 2.6], rot: [0.1, 0.2, 0.15] }));
+  g.add(parte(G.dodeca(), rocha, { pos: [2.8, 1.8, 0], esc: [1.8, 2.4, 2.6], rot: [-0.1, -0.2, -0.15] }));
+  g.add(parte(G.dodeca(), rocha, { pos: [0, 3.8, -0.4], esc: [3.8, 1.5, 2.8], rot: [0.05, 0.1, 0] }));
+  g.add(parte(G.caixa(), sombra, { pos: [0, 1.6, -1.6], esc: [4.2, 3.2, 1.2] }));
+  for (const px of [-1.4, -0.4, 0.7, 1.6]) {
+    g.add(parte(G.cone6(), gelo, { pos: [px, 2.75, 1.1], esc: [0.24, 0.95, 0.24], rot: [Math.PI, 0, 0] }));
+  }
+  return g;
+}
+
+export function recifeMarco() {
+  const g = new THREE.Group();
+  const pedra = plano(0xded5c2);
+  const coral1 = plano(COR.coral1);
+  const coral2 = plano(COR.coral2);
+  g.add(parte(G.dodeca(), pedra, { pos: [0, 0.65, 0], esc: [2.2, 1.1, 1.8], rot: [0.1, 0.4, 0] }));
+  g.add(parte(G.ico1(), coral1, { pos: [0.9, 1.1, 0.4], esc: [0.65, 0.5, 0.65] }));
+  g.add(parte(G.cil(), coral2, { pos: [-0.8, 1.25, -0.2], esc: [0.25, 1.1, 0.25] }));
+  g.add(parte(G.cil(), coral2, { pos: [-0.4, 1.1, -0.4], esc: [0.2, 0.85, 0.2] }));
+  return g;
+}
+
+export function ilhotaFarol() {
+  const g = new THREE.Group();
+  const pedra = plano(0xf5ecd8);
+  const faixa = plano(0x4f7fd9);
+  const concha = plano(0xff9eb5);
+  const lanterna = mat(0xd8e8f5, { roughness: 0.2, flatShading: true });
+  g.add(parte(G.cil(), pedra, { pos: [0, 0.5, 0], esc: [1.8, 1.0, 1.8] }));
+  g.add(parte(new THREE.CylinderGeometry(0.95, 1.35, 3.2, 8), pedra, { pos: [0, 2.5, 0] }));
+  g.add(parte(G.cil(), faixa, { pos: [0, 2.6, 0], esc: [1.18, 0.65, 1.18] }));
+  g.add(parte(G.cil(), lanterna, { pos: [0, 4.5, 0], esc: [0.75, 0.85, 0.75] }));
+  g.add(parte(G.cone(), concha, { pos: [0, 5.45, 0], esc: [1.2, 1.1, 1.2] }));
   return g;
 }
 

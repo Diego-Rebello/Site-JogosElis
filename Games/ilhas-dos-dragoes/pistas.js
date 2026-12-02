@@ -131,7 +131,16 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
   return 'explorar';
 }
 
-function alvoDaPista(pistaId, estado) {
+const ID_ENTRADA_ILHA = {
+  ninho: 'ilha-do-ninho',
+  floresta: 'floresta-dos-cogumelos',
+  vulcao: 'monte-brasa',
+  gelo: 'picos-gelados',
+  lagoa: 'lagoa-de-cristal',
+  canion: 'canion-cantante',
+};
+
+function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
   const cadernoMap = mapaCaderno(estado);
   const mirantes = estado?.mirantes ?? [];
   switch (pistaId) {
@@ -144,13 +153,13 @@ function alvoDaPista(pistaId, estado) {
     case 'mirante-ninho':
       return lugarPorId('mirante-ninho');
     case 'folha':
-      return { x: -355, z: 145, nome: 'Círculo de Cogumelos' };
+      return lugarPorId('circulo-de-cogumelos') ?? { x: -355, z: 145, nome: 'Círculo de Cogumelos' };
     case 'brasa':
       return lugarPorId('braseiros');
     case 'agua':
-      return { x: 405, z: 255, nome: 'Ilhota da Lagoa' };
+      return lugarPorId('ilhota') ?? { x: 405, z: 255, nome: 'Ilhota da Lagoa' };
     case 'gelo':
-      return { x: 400, z: -215, nome: 'Lago Congelado' };
+      return lugarPorId('lago-congelado') ?? { x: 420, z: -220, nome: 'Lago Congelado' };
     case 'cristal':
       return lugarPorId('cristais-cantantes');
     case 'corrente':
@@ -161,11 +170,30 @@ function alvoDaPista(pistaId, estado) {
     case 'festival':
       return lugarPorId('ninho');
     case 'explorar': {
+      const ilhaNaoVisitada = ILHAS.find(
+        i => !cadernoMap[ID_ENTRADA_ILHA[i.id]] && !mirantes.includes(i.id),
+      );
+      if (ilhaNaoVisitada) return { x: ilhaNaoVisitada.x, z: ilhaNaoVisitada.z, nome: ilhaNaoVisitada.nome };
       const proximaIlha = ILHAS.find(i => !mirantes.includes(i.id));
       if (proximaIlha) return { x: proximaIlha.x, z: proximaIlha.z, nome: proximaIlha.nome };
-      const proxEntrada = ENTRADAS.find(e => !cadernoMap[e.id] && e.onde && e.onde.tipo !== 'ceu');
-      const pt = proxEntrada ? pontoMaisProximo(proxEntrada, estado.posicao) : null;
-      return pt ? { x: pt.x, z: pt.z, nome: proxEntrada.nome } : lugarPorId('ninho');
+
+      const pos = estado?.posicao ?? { x: 0, z: 250 };
+      let melhor = null;
+      let melhorD = Infinity;
+      const poderes = estado?.poderes ?? [];
+      for (const e of ENTRADAS) {
+        if (cadernoMap[e.id] || !faseAtiva(e.fase, faseAtual)) continue;
+        if (!e.onde || e.onde.tipo === 'ceu') continue;
+        if (e.requisito?.poder && !poderes.includes(e.requisito.poder)) continue;
+        const pt = pontoMaisProximo(e, pos);
+        if (!pt) continue;
+        const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
+        if (d < melhorD) {
+          melhorD = d;
+          melhor = { x: pt.x, z: pt.z, nome: e.nome };
+        }
+      }
+      return melhor ?? lugarPorId('ninho');
     }
     default:
       return null;
