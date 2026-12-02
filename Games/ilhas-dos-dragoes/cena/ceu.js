@@ -489,7 +489,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       domo.material.uniforms.topo.value.copy(corTmpTopo);
       domo.material.uniforms.horizonte.value.copy(corTmpHor);
       domo.material.uniforms.baixo.value.copy(corTmpBaixo);
-      cena.fog.color.copy(corTmpHor);
+      if (!submersoAtual) cena.fog.color.copy(corTmpHor);
       hemi.color.copy(corTmpHemiCeu);
       hemi.groundColor.copy(corTmpHemiChao);
       hemi.intensity = hemiInt;
@@ -565,15 +565,44 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     sol.target.position.set(0, 0, 0);
   }
 
+  let submersoAtual = false;
+  let nevoaNormal = [q.nevoa[0], q.nevoa[1]];
+  const corSubmersa = new THREE.Color(0x1d6f93);
+
+  function definirSubmerso(submerso) {
+    const ativo = Boolean(submerso);
+    if (ativo === submersoAtual) return;
+    submersoAtual = ativo;
+    if (ativo) {
+      abobada.visible = false;
+      cena.background = corSubmersa;
+      cena.fog.color.copy(corSubmersa);
+      cena.fog.near = 5;
+      cena.fog.far = 60;
+    } else {
+      abobada.visible = true;
+      cena.background = null;
+      cena.fog.color.copy(domo.material.uniforms.horizonte.value);
+      cena.fog.near = nevoaNormal[0];
+      cena.fog.far = nevoaNormal[1];
+    }
+  }
+
   function aplicarNevoa(near, far) {
-    cena.fog.near = near;
-    cena.fog.far = far;
+    nevoaNormal = [near, far];
+    if (!submersoAtual) {
+      cena.fog.near = near;
+      cena.fog.far = far;
+    }
   }
 
   function aplicarQualidade(modo) {
     const qNovo = QUALIDADES[modo] ?? QUALIDADES.normal;
-    cena.fog.near = qNovo.nevoa[0];
-    cena.fog.far = qNovo.nevoa[1];
+    nevoaNormal = [qNovo.nevoa[0], qNovo.nevoa[1]];
+    if (!submersoAtual) {
+      cena.fog.near = qNovo.nevoa[0];
+      cena.fog.far = qNovo.nevoa[1];
+    }
     sol.castShadow = qNovo.sombra;
     atualizarContagemNuvens(qNovo.nuvens);
     if (qNovo.mapaSombra) {
@@ -685,6 +714,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     focarSombra,
     configurarSombraGeral,
     aplicarNevoa,
+    definirSubmerso,
     aplicarQualidade,
   };
 }

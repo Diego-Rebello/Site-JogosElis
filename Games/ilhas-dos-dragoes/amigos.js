@@ -72,6 +72,16 @@ export const BLOCOS_GELEIRA = Object.freeze([
 /** Cachoeira dos Picos que congela com o Sopro gelado (C3 / Apêndice C.5). */
 export const CACHOEIRA_PICOS = Object.freeze({ x: 404, z: -232 });
 
+/** Ilhota central e as 5 pérolas rasas da Lagoa de Cristal (1.10.4 / Apêndice C.5, C4). */
+export const ILHOTA_LAGOA = Object.freeze({ x: 405, z: 255 });
+export const PEROLAS_LAGOA = Object.freeze([
+  Object.freeze({ rumo: 'NE', x: 445, z: 215 }),
+  Object.freeze({ rumo: 'SE', x: 455, z: 285 }),
+  Object.freeze({ rumo: 'S', x: 415, z: 305 }),
+  Object.freeze({ rumo: 'O', x: 365, z: 245 }),
+  Object.freeze({ rumo: 'N', x: 395, z: 195 }),
+]);
+
 /** Índice do rumo oposto na rosa de 8 rumos (C2). */
 export function rumoOposto(indice) {
   return ((indice % 8) + 8 + 4) % 8;
@@ -305,7 +315,28 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
       return { tipo: 'amigo', amigo: 'gelo', rotulo: 'E: conversar com o dragão-gelo' };
     }
   }
+
+  const agua = obterEstadoAmigo(estado, 'agua');
+  if (agua.etapa === 'escondido' || agua.etapa === 'atividade') {
+    const posA = posicaoDoAmigo(estado, 'agua');
+    if (Math.hypot(p.x - posA.x, p.z - posA.z) <= 8 && Math.abs(p.y - posA.y) <= 7) {
+      return { tipo: 'amigo', amigo: 'agua', rotulo: 'E: conversar com o dragão-d’água' };
+    }
+  }
   return null;
+}
+
+function pedidoAguaTexto(dados, passo, nivel) {
+  const ordem = dados?.ordem ?? [0, 1, 2];
+  const idx = ordem[passo] ?? 0;
+  const perola = PEROLAS_LAGOA[idx] ?? PEROLAS_LAGOA[0];
+  const rumo = rumoPorExtenso(perola.rumo);
+  if (nivel === 'desafio') {
+    const dist = Math.hypot(perola.x - ILHOTA_LAGOA.x, perola.z - ILHOTA_LAGOA.z);
+    const metros = Math.max(10, Math.round(dist / 5) * 5);
+    return formatarFala(FALAS_AMIGOS.agua.pedidoDesafio, { rumo, metros });
+  }
+  return formatarFala(FALAS_AMIGOS.agua.pedido, { rumo });
 }
 
 /** Verifica se há uma ação de atividade de amizade perto do dragão (prioridade 2/3 do E). */
@@ -367,6 +398,21 @@ export function acaoAtividadePerto(estado, contexto = {}) {
         amigo: 'brasa',
         alvoIdx: maisPerto.indice,
         rotulo: 'E: acender este braseiro',
+      };
+    }
+  }
+
+  const agua = obterEstadoAmigo(estado, 'agua');
+  if (agua.etapa === 'atividade') {
+    const ordem = agua.dados?.ordem ?? [0, 1, 2];
+    const perolaIdx = ordem[agua.passo ?? 0];
+    const perola = PEROLAS_LAGOA[perolaIdx];
+    if (perola && Math.hypot(p.x - perola.x, p.z - perola.z) <= 4 && p.y <= 5) {
+      return {
+        tipo: 'atividade',
+        amigo: 'agua',
+        perolaIdx,
+        rotulo: 'E: pegar a pérola',
       };
     }
   }
@@ -615,6 +661,75 @@ export function acaoAmigo(estado, contexto = {}) {
     }
   }
 
+  if (acao.amigo === 'agua') {
+    const agua = obterEstadoAmigo(estado, 'agua');
+    const nivel = estado.nivel ?? 'aventura';
+    if (acao.tipo === 'amigo') {
+      if (agua.etapa === 'escondido') {
+        const semente = sementeDoEstado(estado, 4109);
+        const ordem = nivel === 'passeio'
+          ? [0, 1, 2]
+          : embaralharDeterministico([0, 1, 2, 3, 4], semente);
+        const dados = { ordem, coletadas: [] };
+        const proximo = atualizarRegistroAmigo(estado, 'agua', {
+          etapa: 'atividade',
+          passo: 0,
+          dados,
+        });
+        const fala = `${FALAS_AMIGOS.agua.encontro} ${pedidoAguaTexto(dados, 0, nivel)}`;
+        return {
+          estado: proximo,
+          eventos: [
+            { tipo: 'amigoPasso', amigo: 'agua', passo: 0 },
+            { tipo: 'amigoFala', amigo: 'agua', texto: fala },
+            { tipo: 'salvar' },
+          ],
+        };
+      }
+      if (agua.etapa === 'atividade') {
+        const fala = pedidoAguaTexto(agua.dados, agua.passo, nivel);
+        return {
+          estado,
+          eventos: [{ tipo: 'amigoFala', amigo: 'agua', texto: fala }],
+        };
+      }
+    }
+
+    if (acao.tipo === 'atividade' && agua.etapa === 'atividade') {
+      const ordem = agua.dados?.ordem ?? [0, 1, 2];
+      const novoPasso = (agua.passo ?? 0) + 1;
+      const coletadas = [...(agua.dados?.coletadas ?? []), acao.perolaIdx];
+      const eventos = [];
+      if (novoPasso >= ordem.length) {
+        let proximo = atualizarRegistroAmigo(estado, 'agua', {
+          etapa: 'amigo',
+          passo: ordem.length,
+          dados: { ordem, coletadas },
+        });
+        proximo = concederAmizade(proximo, 'agua', eventos);
+        eventos.push({ tipo: 'amigoFala', amigo: 'agua', texto: FALAS_AMIGOS.agua.fim });
+        return { estado: proximo, eventos };
+      }
+      const novosDados = { ordem, coletadas };
+      const proximo = atualizarRegistroAmigo(estado, 'agua', {
+        etapa: 'atividade',
+        passo: novoPasso,
+        dados: novosDados,
+      });
+      const faltam = ordem.length - novoPasso;
+      const prefixo = faltam === 1
+        ? FALAS_AMIGOS.agua.acertoUm
+        : formatarFala(FALAS_AMIGOS.agua.acerto, { n: faltam });
+      const fala = `${prefixo} ${pedidoAguaTexto(novosDados, novoPasso, nivel)}`;
+      eventos.push(
+        { tipo: 'amigoPasso', amigo: 'agua', passo: novoPasso },
+        { tipo: 'amigoFala', amigo: 'agua', texto: fala },
+        { tipo: 'salvar' },
+      );
+      return { estado: proximo, eventos };
+    }
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -831,6 +946,21 @@ export function pistaDaAtividade(estado, nivel = estado?.nivel ?? 'aventura') {
             figura: 'montanha',
             rotulo: carregando ? 'Gruta fria' : 'Geleira',
           },
+    };
+  }
+  const agua = obterEstadoAmigo(estado, 'agua');
+  if (agua.etapa === 'atividade') {
+    const idx = agua.dados?.ordem?.[agua.passo ?? 0] ?? 0;
+    const perola = PEROLAS_LAGOA[idx] ?? PEROLAS_LAGOA[0];
+    return {
+      id: 'atividade-agua',
+      texto: pedidoAguaTexto(agua.dados, agua.passo ?? 0, nv),
+      guia: nv === 'passeio' ? { x: perola.x, y: 0.5, z: perola.z } : null,
+      quadrado: nv === 'desafio' ? null : 'E4',
+      rumo: rumoPorExtenso(perola.rumo),
+      marco: nv === 'desafio'
+        ? null
+        : { x: ILHOTA_LAGOA.x, z: ILHOTA_LAGOA.z, figura: 'gota', rotulo: 'E4 ?' },
     };
   }
   return null;

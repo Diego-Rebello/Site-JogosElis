@@ -7,6 +7,7 @@ import {
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { alvosFaroProximos } from '../poderes.js';
+import { PEROLAS_LAGOA } from '../amigos.js';
 import { pontaDaAsa } from './enfeites.js';
 import * as P from './pecas.js';
 
@@ -398,6 +399,94 @@ export function criarEfeitos(cena) {
     }
   }
 
+  // -------- Pérola ativa (C4) e bolhas debaixo d'água (C4) --------
+  const perolaAtiva = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 16, 12),
+    new THREE.MeshStandardMaterial({
+      color: 0xfff7e6,
+      emissive: 0xffe4a8,
+      emissiveIntensity: 1.0,
+      roughness: 0.15,
+    }),
+  );
+  perolaAtiva.visible = false;
+  cena.add(perolaAtiva);
+
+  const BOLHAS_MAX = 40;
+  const posBolhas = new Float32Array(BOLHAS_MAX * 3);
+  const faseBolhas = new Float32Array(BOLHAS_MAX);
+  for (let i = 0; i < BOLHAS_MAX; i += 1) faseBolhas[i] = i * 0.73;
+  const geoBolhas = new THREE.BufferGeometry();
+  const attrBolhas = new THREE.BufferAttribute(posBolhas, 3).setUsage(THREE.DynamicDrawUsage);
+  geoBolhas.setAttribute('position', attrBolhas);
+  geoBolhas.setAttribute('aFase', new THREE.BufferAttribute(faseBolhas, 1));
+  const matBolhas = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTempo: { value: 0 } },
+    vertexShader: `
+      attribute float aFase;
+      uniform float uTempo;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp((180.0 + 40.0 * sin(uTempo * 2.0 + aFase)) / max(3.0, -mv.z), 5.0, 18.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float aro = smoothstep(0.18, 0.45, d) * (1.0 - smoothstep(0.45, 0.5, d));
+        gl_FragColor = vec4(vec3(0.88, 0.98, 1.0), 0.25 + aro * 0.65);
+      }
+    `,
+  });
+  const pontosBolhas = new THREE.Points(geoBolhas, matBolhas);
+  pontosBolhas.visible = false;
+  pontosBolhas.frustumCulled = false;
+  cena.add(pontosBolhas);
+
+  function atualizarAguaEfeitos(t, estado) {
+    const infoAgua = estado.amigos?.agua;
+    if (infoAgua?.etapa === 'atividade') {
+      const ordem = infoAgua.dados?.ordem ?? [0, 1, 2];
+      const idx = ordem[infoAgua.passo ?? 0];
+      const p = PEROLAS_LAGOA[idx];
+      if (p) {
+        perolaAtiva.visible = true;
+        const chao = alturaDoTerreno(p.x, p.z);
+        perolaAtiva.position.set(p.x, Math.min(-0.5, chao + 0.6) + Math.sin(t * 2.6) * 0.16, p.z);
+        const dist = estado.posicao ? Math.hypot(estado.posicao.x - p.x, estado.posicao.z - p.z) : 999;
+        const brilhaPasseio = estado.nivel === 'passeio' && dist <= 40;
+        perolaAtiva.material.emissiveIntensity = brilhaPasseio ? 1.55 + Math.sin(t * 5) * 0.45 : 0.95;
+        perolaAtiva.scale.setScalar(brilhaPasseio ? 1.25 : 1.0);
+      } else {
+        perolaAtiva.visible = false;
+      }
+    } else {
+      perolaAtiva.visible = false;
+    }
+
+    const submerso = estado.posicao?.modo === 'mergulho';
+    pontosBolhas.visible = submerso;
+    if (submerso && estado.posicao) {
+      matBolhas.uniforms.uTempo.value = t;
+      const p = estado.posicao;
+      for (let i = 0; i < BOLHAS_MAX; i += 1) {
+        const ciclo = (t * 0.42 + i * 0.17) % 1;
+        const a = i * 2.4 + t * 0.6;
+        const r = 1.2 + (i % 5) * 1.1;
+        const yMax = -0.15;
+        const yMin = Math.min(-1.0, p.y - 2.5);
+        posBolhas[i * 3] = p.x + Math.cos(a) * r;
+        posBolhas[i * 3 + 1] = yMin + (yMax - yMin) * ciclo;
+        posBolhas[i * 3 + 2] = p.z + Math.sin(a) * r;
+      }
+      attrBolhas.needsUpdate = true;
+    }
+  }
+
   function atualizarRastro(t, estado, dragao) {
     const usa = estado.dragao?.enfeiteUsado === 'rastro-asas' && Boolean(dragao);
     pontosRastro.visible = usa;
@@ -441,6 +530,7 @@ export function criarEfeitos(cena) {
     atualizarRastro(t, estado, contexto.dragao);
     atualizarPegadasFaro(t, estado, contexto);
     atualizarSopro(t, estado, contexto);
+    atualizarAguaEfeitos(t, estado);
 
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);

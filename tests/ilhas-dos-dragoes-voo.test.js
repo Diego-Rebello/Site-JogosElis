@@ -221,4 +221,41 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
     }
     expect(carregando.velocidade).toBeCloseTo(normal.velocidade * 0.85, 2);
   });
+
+  it('Etapa C4: mergulho respeita fundo + 1,5 m e Espaço sempre sai da água', () => {
+    let s = criarEstadoDoVoo({ x: 445, y: 0.2, z: 215, direcao: 0, modo: 'nadando' });
+    // Inicia mergulho com Shift
+    const inicio = passoDoVoo(s, { descer: true }, 0.05, {
+      alturaDoChao: -4.9,
+      idade: 'jovem',
+      poderes: ['mergulho'],
+    });
+    s = inicio.estadoDoVoo;
+    expect(s.modo).toBe('mergulho');
+
+    for (let i = 0; i < 80; i += 1) {
+      s = passoDoVoo(s, { descer: true }, 0.05, {
+        alturaDoChao: -4.9,
+        idade: 'jovem',
+        poderes: ['mergulho'],
+      }).estadoDoVoo;
+      expect(s.y).toBeGreaterThanOrEqual(-4.9 + 1.5 - 1e-6);
+    }
+
+    // Segurar Espaço sobe até a superfície e volta a nadando / voo
+    for (let i = 0; i < 60 && s.modo === 'mergulho'; i += 1) {
+      s = passoDoVoo(s, { subir: true }, 0.05, {
+        alturaDoChao: -4.9,
+        idade: 'jovem',
+        poderes: ['mergulho'],
+      }).estadoDoVoo;
+    }
+    expect(s.modo).toBe('nadando');
+    s = passoDoVoo(s, { subir: true }, 0.05, {
+      alturaDoChao: -4.9,
+      idade: 'jovem',
+      poderes: ['mergulho'],
+    }).estadoDoVoo;
+    expect(s.modo).toBe('voo');
+  });
 });

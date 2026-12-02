@@ -190,7 +190,7 @@ if (!rend) {
 
   const VISTAS_FIXAS = new Set([
     'geral', 'dragoes', 'especies', 'ninho', 'chao',
-    'floresta', 'vulcao', 'gelo', 'lagoa', 'canion', 'ceu', 'noite',
+    'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'noite',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -351,6 +351,9 @@ if (!rend) {
         focoInicial = { x: l.x - 60, z: l.z + 40 };
         break;
       }
+      case 'mergulho':
+        focoInicial = { x: 445, z: 215 };
+        break;
       case 'canion': {
         const c = aoLadoDe('cristais-cantantes');
         focoInicial = { x: c.x, z: c.z };
@@ -552,6 +555,23 @@ if (!rend) {
         porDragao({ especie: 'agua', idade: 0.85, x, z, y: 0.2, giro: -0.8, pose: 'planando', opcoes: { inclinacao: 0.15 } });
         olhar([x + 12, 9, z + 16], [x - 2, 0.5, z - 2], 52);
         alvoControle = [x - 2, 0.5, z - 2];
+        break;
+      }
+      case 'mergulho': {
+        const cx = 445;
+        const cz = 215;
+        const chaoPerola = alturaDoTerreno(cx - 1.5, cz + 2.2);
+        ceu.definirSubmerso(true);
+        porDragao({ especie: 'agua', idade: 0.85, x: cx + 1.8, z: cz - 1.2, y: -2.2, giro: -0.65, pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        const perola = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 16, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfff7e6, emissive: 0xffe4a8, emissiveIntensity: 1.1, roughness: 0.12 }),
+        );
+        perola.position.set(cx - 1.5, chaoPerola + 0.5, cz + 2.2);
+        cena.add(perola);
+        olhar([cx - 1.6, -2.0, cz + 7.8], [cx + 0.6, -2.0, cz - 1.0], 56);
+        alvoControle = [cx + 0.6, -2.0, cz - 1.0];
+        focoAgua = { x: cx, z: cz };
         break;
       }
       case 'canion': {
@@ -787,6 +807,7 @@ if (!rend) {
   let ultimoClimaCena = { posChuva: null, dirArcoIris: null, dirEstrelaCadente: null };
   function sincronizarAmbienteDoTempo(t = 0) {
     if (vistaFixa) return;
+    ceu.definirSubmerso(estado.posicao?.modo === 'mergulho');
     const h = estado.relogio?.hora ?? 9;
     const dia = estado.relogio?.dia ?? 1;
     const fatorNoite = ceu.atualizarTempo(h, dia, { ehVistaFixa: false });

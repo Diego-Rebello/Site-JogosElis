@@ -1828,8 +1828,14 @@ Faro até o bicho-pau.
    baixo (mesmo shader com `side: DoubleSide`) e bolhas.
 3. Ativar `peixe-palhaco`, `alga` e as 4 estrelas debaixo d’água.
 
-**Aceite:** nunca abaixo do fundo + 1,5 m (teste do `voo`); sair da água com Espaço sempre
-funciona; capturas `lagoa` e `mergulho` aprovadas.
+**Aceite:**
+- [x] Nunca abaixo do fundo + 1,5 m e Espaço sempre sai da água (`tests/ilhas-dos-dragoes-voo.test.js`); atividade de pérolas nos 3 níveis + travas de `mergulho` em `peixe-palhaco`, `alga` e 4 estrelas submersas (`tests/ilhas-dos-dragoes-amigos.test.js`).
+- [ ] Capturas `mergulho` (referência e jogo) e `lagoa` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/mergulho.png`, `/tmp/j16-capturas/etapa-C4-mergulho.png` e `/tmp/j16-capturas/etapa-C4-lagoa.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: vista `mergulho` com `DoubleSide` na água, névoa `#1d6f93` (5–60 m), corais, algas, `peixe-palhaco`, pérola e dragão-d'água criada na referência (`j16-dragoes-referencia/cena.js`, captura `capturas/mergulho.png`); atividade de pérolas do dragão-d'água nos 3 níveis (`ILHOTA_LAGOA`, `PEROLAS_LAGOA`, distância em metros no Desafio) em `amigos.js`; `side: THREE.DoubleSide` em `cena/agua.js`; câmera submersa em `cena/camera.js`; `definirSubmerso` em `cena/ceu.js`; pérola ativa brilhante + bolhas em `cena/efeitos.js`; vista `mergulho` em `tela.js`; testes em `amigos.test.js` e `voo.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 209` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `103,70 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 124 testes), `typecheck` e `build` passando.
+- Falta: aprovação visual do Diego nas capturas `mergulho.png`, `etapa-C4-lagoa.png` e `etapa-C4-mergulho.png`.
 
 #### Etapa C5 — O dragão-cristal e o Canto ⟶ portão
 

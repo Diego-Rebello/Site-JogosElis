@@ -169,6 +169,7 @@ cena.add(fundo);
 const tempoAgua = { value: 0 };
 const materialAgua = new THREE.MeshStandardMaterial({
   color: CEU.agua, transparent: true, opacity: 1, roughness: 0.38, metalness: 0, flatShading: true,
+  side: THREE.DoubleSide,
 });
 // Cor e transparência pela profundidade: raso = turquesa e transparente; fundo = azul opaco.
 const RASO = new THREE.Color(HORA === 'noite' ? 0x2a6aa0 : 0x5fd3df);
@@ -684,6 +685,31 @@ switch (VISTA) {
     const x = l.x - 60; const z = l.z + 40;
     porDragao({ especie: 'agua', idade: 0.85, x, z, y: 0.2, giro: -0.8, pose: 'planando', opcoes: { inclinacao: 0.15 } });
     olhar([x + 12, 9, z + 16], [x - 2, 0.5, z - 2], 52);
+    break;
+  }
+  case 'mergulho': {
+    const cx = 445;
+    const cz = 215;
+    const chaoPerola = alturaDoTerreno(cx - 1.5, cz + 2.2);
+    cena.background = new THREE.Color(0x1d6f93);
+    cena.fog = new THREE.Fog(0x1d6f93, 10, 75);
+    domo.visible = false;
+    astro.visible = false;
+    porDragao({ especie: 'agua', idade: 0.85, x: cx + 1.8, z: cz - 1.2, y: -2.2, giro: -0.65, pose: 'planando', opcoes: { inclinacao: 0.12 } });
+    porBicho('peixe-palhaco', cx - 2.6, cz + 1.4, -2.5, 0.95);
+    for (const [ax, az, sc] of [[cx + 4.4, cz + 0.8, 1.3], [cx - 4.4, cz - 1.5, 1.2], [cx + 0.5, cz - 4.5, 1.4]]) {
+      const alg = PB.alga();
+      alg.position.set(ax, alturaDoTerreno(ax, az), az);
+      alg.scale.setScalar(sc);
+      cena.add(alg);
+    }
+    const perola = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 16, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfff7e6, emissive: 0xffe4a8, emissiveIntensity: 1.1, roughness: 0.12 }),
+    );
+    perola.position.set(cx - 1.5, chaoPerola + 0.5, cz + 2.2);
+    cena.add(perola);
+    olhar([cx - 1.6, -2.0, cz + 7.8], [cx + 0.6, -2.0, cz - 1.0], 56);
     break;
   }
   case 'canion': {

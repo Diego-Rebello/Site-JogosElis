@@ -115,6 +115,16 @@ export function criarCamera(camera, canvas) {
     const rBaseX = Math.cos(dir);
     const rBaseZ = Math.sin(dir);
 
+    if (modo === 'mergulho') {
+      const offsetSub = new THREE.Vector3(rBaseX * 1.4 * k - fBaseX * 9.5 * k, 1.8 * k, rBaseZ * 1.4 * k - fBaseZ * 9.5 * k);
+      if (anguloOrbita !== 0) {
+        offsetSub.applyAxisAngle(new THREE.Vector3(0, 1, 0), anguloOrbita);
+      }
+      posDesejada.set(x + offsetSub.x, Math.min(-0.6, y + offsetSub.y), z + offsetSub.z);
+      alvoDesejado.set(x + fx * 10 * k, Math.min(-0.4, y + 1.2 * k), z + fz * 10 * k);
+      return 55;
+    }
+
     // Base da referência (1.8 para a direita, 4.4 acima, 11 atrás; mira 12 à frente e 2.2 acima)
     const offsetBase = new THREE.Vector3(rBaseX * 1.8 * k - fBaseX * 11 * k, 4.4 * k, rBaseZ * 1.8 * k - fBaseZ * 11 * k);
     if (anguloOrbita !== 0) {
@@ -131,14 +141,17 @@ export function criarCamera(camera, canvas) {
     return rapido ? 62 : 55;
   }
 
-  /** A câmera nunca entra no morro nem na grama de uma Ilha do Céu em que o dragão está. */
-  function chaoDaCamera(yDragao) {
+  /** A câmera nunca entra no morro nem na grama de uma Ilha do Céu (ou no fundo submerso). */
+  function chaoDaCamera(yDragao, modo) {
+    if (modo === 'mergulho') {
+      return alturaDoTerreno(posDesejada.x, posDesejada.z) + 0.8;
+    }
     return Math.max(0, alturaDoSuporte(alturaDoTerreno, posDesejada.x, posDesejada.z, yDragao)) + 2;
   }
 
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y));
+    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
     posAtual.copy(posDesejada);
     alvoAtual.copy(alvoDesejado);
     camera.position.copy(posAtual);
@@ -179,7 +192,7 @@ export function criarCamera(camera, canvas) {
     olhandoCeu += (alvoCeu - olhandoCeu) * (1 - Math.exp(-8 * dt));
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y));
+    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
 
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 10 : 5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 12 : 8) * dt);

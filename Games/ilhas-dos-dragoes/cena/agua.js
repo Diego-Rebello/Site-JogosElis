@@ -30,6 +30,7 @@ export function criarAgua(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     roughness: 0.38,
     metalness: 0,
     flatShading: true,
+    side: THREE.DoubleSide,
   });
 
   materialAgua.onBeforeCompile = (shader) => {
@@ -82,6 +83,7 @@ export function criarAgua(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     transparent: true,
     opacity: 0.97,
     flatShading: true,
+    side: THREE.DoubleSide,
   });
   const sA = 700;
   const sB = 2500;

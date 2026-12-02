@@ -4,6 +4,7 @@ import {
   BRASEIROS_ALVOS,
   CACHOEIRA_PICOS,
   ESCONDERIJOS_FOLHA,
+  PEROLAS_LAGOA,
   ZONA_SOMBRA_GRUTA,
   atualizarAmigos,
   estaCarregandoBloco,
@@ -17,7 +18,9 @@ import {
   alvosFaroProximos,
   escolherPoder,
 } from '../Games/ilhas-dos-dragoes/poderes.js';
-import { descobrir } from '../Games/ilhas-dos-dragoes/caderno.js';
+import { ENTRADA_POR_ID } from '../Games/ilhas-dos-dragoes/dados.js';
+import { ESTRELAS_DO_MUNDO, estrelasProximasParaColetar } from '../Games/ilhas-dos-dragoes/estrelas.js';
+import { descobrir, podeDescobrir } from '../Games/ilhas-dos-dragoes/caderno.js';
 import { criarEstado, executarAcaoE } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { ILHAS, alturaDoTerreno, quadradoDe } from '../Games/ilhas-dos-dragoes/mundo.js';
 
@@ -282,5 +285,68 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
       e = atualizarAmigos({ ...e, posicao: { ...e.posicao, x: CACHOEIRA_PICOS.x + 110, z: CACHOEIRA_PICOS.z } }, 0.1).estado;
       expect(e.cachoeiraCongelada).toBe(false);
     }
+  });
+
+  it('Etapa C4: atividade das pérolas do dragão-d’água nos 3 níveis e travas de Mergulho', () => {
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      let e = criarEstado({ nome: 'Faísca', nivel });
+      e = { ...e, etapa: 'jogando', dragao: { ...e.dragao, idade: 'jovem' } };
+
+      const posA = posicaoDoAmigo(e, 'agua');
+      const rIni = executarAcaoE({ ...e, posicao: { ...e.posicao, x: posA.x, y: posA.y, z: posA.z } });
+      e = rIni.estado;
+      expect(obterEstadoAmigo(e, 'agua').etapa).toBe('atividade');
+
+      const ordem = obterEstadoAmigo(e, 'agua').dados.ordem;
+      expect(ordem).toHaveLength(nivel === 'passeio' ? 3 : 5);
+      if (nivel === 'desafio') {
+        expect(rIni.eventos.find(ev => ev.tipo === 'amigoFala').texto).toContain('metros');
+      }
+
+      for (const idx of ordem) {
+        const perola = PEROLAS_LAGOA[idx];
+        const pista = pistaDaAtividade(e, nivel);
+        expect(pista.id).toBe('atividade-agua');
+        e = executarAcaoE({
+          ...e,
+          posicao: { ...e.posicao, x: perola.x, y: 0.2, z: perola.z, modo: 'nadando' },
+        }).estado;
+      }
+
+      expect(obterEstadoAmigo(e, 'agua').etapa).toBe('amigo');
+      expect(e.poderes).toContain('mergulho');
+      expect(e.caderno['dragao-agua']).toBeDefined();
+    }
+
+    // peixe-palhaco, alga e as 4 estrelas submersas só contam depois de aprender o Mergulho
+    const peixe = ENTRADA_POR_ID['peixe-palhaco'];
+    const alga = ENTRADA_POR_ID.alga;
+    expect(podeDescobrir(peixe, {
+      posDragao: { x: 375, y: -3, z: 225 },
+      dirCamera: { x: 0, y: 0, z: -1 },
+      posCamera: { x: 375, y: -3, z: 230 },
+      poderes: [],
+      faseAtual: 'C',
+    }, 0.9)).toBe(false);
+    expect(podeDescobrir(peixe, {
+      posDragao: { x: 375, y: -3, z: 225 },
+      dirCamera: { x: 0, y: 0, z: -1 },
+      posCamera: { x: 375, y: -3, z: 230 },
+      poderes: ['mergulho'],
+      faseAtual: 'C',
+    }, 0.9)).toBe(true);
+    expect(podeDescobrir(alga, {
+      posDragao: { x: 440, y: -4, z: 245 },
+      dirCamera: { x: 0, y: 0, z: -1 },
+      posCamera: { x: 440, y: -4, z: 250 },
+      poderes: ['mergulho'],
+      faseAtual: 'C',
+    }, 0.9)).toBe(true);
+
+    const submersas = ESTRELAS_DO_MUNDO.filter(est => est.submersa);
+    expect(submersas).toHaveLength(4);
+    const est0 = submersas[0];
+    expect(estrelasProximasParaColetar(est0, [], [])).not.toContain(est0.indice);
+    expect(estrelasProximasParaColetar(est0, [], ['mergulho'])).toContain(est0.indice);
   });
 });
