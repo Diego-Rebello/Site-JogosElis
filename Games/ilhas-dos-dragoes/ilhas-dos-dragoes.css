@@ -653,3 +653,254 @@ canvas#mundo {
   color: var(--tinta);
   font-weight: 700;
 }
+
+.hud-crescimento {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px 24px;
+  background: #fff3c4;
+  border-color: #e0a92a;
+  font-family: var(--titulo);
+  font-size: 22px;
+  color: var(--tinta);
+  text-align: center;
+  max-width: min(620px, 88vw);
+  z-index: 20;
+}
+
+/* ================= TELAS CHEIAS (CADERNO / MAPA) ================= */
+.tela {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 35, 55, 0.45);
+  font-family: var(--corpo);
+  color: var(--texto);
+}
+
+.folha {
+  background: var(--papel);
+  border: 4px solid #8a5a2b;
+  border-radius: 26px;
+  box-shadow: var(--sombra);
+}
+
+.tela h2 {
+  font-family: var(--titulo);
+  font-weight: 400;
+  color: var(--tinta);
+  margin: 0;
+  font-size: 32px;
+}
+
+.fechar {
+  position: absolute;
+  top: -18px;
+  right: -18px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #e8504a;
+  color: white;
+  border: 4px solid white;
+  font-family: var(--titulo);
+  font-size: 26px;
+  box-shadow: var(--sombra);
+  cursor: pointer;
+}
+
+.tela--caderno .folha {
+  position: relative;
+  width: min(1200px, 95vw);
+  height: min(700px, 92vh);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  box-sizing: border-box;
+  background: linear-gradient(90deg, var(--papel) 49.6%, #d9c7a3 50%, var(--papel) 50.4%);
+}
+
+.tela--caderno .pagina {
+  min-height: 0;
+  padding: 22px 28px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: transparent;
+  font-family: var(--corpo);
+  color: var(--texto);
+}
+
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aba {
+  font-family: var(--titulo);
+  font-size: 18px;
+  padding: 6px 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 2px solid #c9b48c;
+  background: var(--papel-escuro);
+  color: #6b5232;
+  cursor: pointer;
+}
+
+.aba--ativa {
+  background: var(--borda);
+  color: white;
+  border-color: var(--borda);
+}
+
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.cartao {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  border: 3px solid #c9b48c;
+  background: white;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  font-family: var(--titulo);
+  font-size: 18px;
+  line-height: 1.1;
+  color: var(--tinta);
+  text-align: center;
+  padding: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.cartao--ativo {
+  border-color: #e0a92a;
+  box-shadow: 0 0 0 4px #ffe59a;
+}
+
+.cartao--vazio {
+  background: #efe6d4;
+  color: #a08a66;
+  font-size: 40px;
+}
+
+.cartao--vazio small {
+  font-family: var(--corpo);
+  font-size: 18px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #8f7a58;
+}
+
+.retrato {
+  width: 100%;
+  height: 72px;
+  border-radius: 10px;
+  background: #fdf4de;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.retrato img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.retrato img.retrato__svg {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.retrato img.retrato__estudio,
+.entrada__foto img.entrada__estudio {
+  object-fit: contain;
+}
+
+.entrada__foto {
+  height: 220px;
+  border-radius: 18px;
+  border: 3px solid #c9b48c;
+  background: #fdf4de;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.entrada__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.entrada__foto img.entrada__svg {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
+.entrada h3 {
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 30px;
+  color: var(--tinta);
+  margin: 0;
+}
+
+.entrada p {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.curiosidade {
+  border-radius: 14px;
+  background: #e3f4f2;
+  border: 2px dashed #3fb7b0;
+  padding: 10px 14px;
+}
+
+.curiosidade b {
+  font-family: var(--titulo);
+  font-weight: 400;
+  color: #23807a;
+}
+
+.onde-achei {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.selo {
+  font-size: 18px;
+  font-weight: 700;
+  background: var(--papel-escuro);
+  border-radius: 12px;
+  padding: 4px 10px;
+  color: #6b5232;
+}
+
+.selo img {
+  width: 22px;
+  height: 22px;
+  vertical-align: -5px;
+}

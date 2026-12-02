@@ -65,7 +65,22 @@
       <kbd>W</kbd><kbd>S</kbd> frente e freio · <kbd>A</kbd><kbd>D</kbd> virar<br>
       <kbd>Espaço</kbd> subir · <kbd>Shift</kbd> descer · <kbd>E</kbd> poder
     </div>
+
+    <div id="hud-crescimento" class="hud-crescimento painel" role="status" hidden></div>
   </div>
+
+  <!-- ================= CADERNO DA EXPLORADORA ================= -->
+  <section id="tela-caderno" class="tela tela--caderno" role="dialog" aria-modal="true" aria-label="Caderno da Exploradora" hidden>
+    <div class="folha">
+      <button id="btn-fechar-caderno" class="fechar" type="button" aria-label="Fechar o caderno">✕</button>
+      <section class="pagina pagina--esquerda">
+        <h2>Caderno da Exploradora</h2>
+        <div id="caderno-abas" class="abas" role="tablist" aria-label="Abas do caderno"></div>
+        <div id="caderno-cartoes" class="cartoes"></div>
+      </section>
+      <section id="caderno-detalhe" class="pagina entrada"></section>
+    </div>
+  </section>
 
   <!-- ================= TELA INICIAL ================= -->
   <section id="tela-inicio" class="sobreposicao" aria-labelledby="titulo-jogo" hidden>

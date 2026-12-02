@@ -52,10 +52,48 @@ export function criarHud({
   const elDescobertaNome = document.getElementById('hud-descoberta-nome');
   const elDescobertaConta = document.getElementById('hud-descoberta-conta');
   const elTeclas = document.getElementById('hud-teclas');
+  const elCrescimento = document.getElementById('hud-crescimento');
 
   document.getElementById('btn-mapa')?.addEventListener('click', () => aoAbrirMapa?.());
   document.getElementById('btn-caderno')?.addEventListener('click', () => aoAbrirCaderno?.());
   document.getElementById('btn-pausa')?.addEventListener('click', () => aoAbrirPausa?.());
+
+  const filaAvisos = [];
+  let avisoAtual = null;
+  let tempoRestanteAviso = 0;
+  let crescimentoTexto = '';
+  let tempoRestanteCrescimento = 0;
+
+  function enfileirarDescoberta(aviso) {
+    if (!aviso) return;
+    filaAvisos.push(aviso);
+    if (!avisoAtual) {
+      avisoAtual = filaAvisos.shift();
+      tempoRestanteAviso = 4;
+    }
+  }
+
+  function anunciarCrescimento(texto) {
+    crescimentoTexto = texto;
+    tempoRestanteCrescimento = 6;
+  }
+
+  function avancarAvisos(dt) {
+    if (avisoAtual) {
+      tempoRestanteAviso -= dt;
+      if (tempoRestanteAviso <= 0) {
+        avisoAtual = filaAvisos.shift() ?? null;
+        tempoRestanteAviso = avisoAtual ? 4 : 0;
+      }
+    }
+    if (tempoRestanteCrescimento > 0) {
+      tempoRestanteCrescimento -= dt;
+      if (tempoRestanteCrescimento <= 0) {
+        crescimentoTexto = '';
+        tempoRestanteCrescimento = 0;
+      }
+    }
+  }
 
   // Bússola: cria os 24 marcadores uma única vez e só reposiciona quando mudar >= 0,5°
   const faixa = elBussola?.querySelector('.bussola__faixa');
@@ -184,15 +222,25 @@ export function criarHud({
       elPistaTexto.replaceChildren(strong, document.createTextNode(pistaTexto || 'Explore as ilhas!'));
     }
 
+    const avisoVisivel = avisoAtual ?? avisoDescoberta;
     if (elDescoberta) {
-      if (avisoDescoberta) {
+      if (avisoVisivel) {
         elDescoberta.hidden = false;
-        elDescobertaImg.src = `/figuras/dragoes/${avisoDescoberta.figura || 'brilho'}.svg`;
-        elDescobertaTitulo.textContent = avisoDescoberta.titulo || 'Nova descoberta!';
-        elDescobertaNome.textContent = avisoDescoberta.nome || '';
-        elDescobertaConta.textContent = avisoDescoberta.conta || '';
+        elDescobertaImg.src = `/figuras/dragoes/${avisoVisivel.figura || 'brilho'}.svg`;
+        elDescobertaTitulo.textContent = avisoVisivel.titulo || 'Nova descoberta!';
+        elDescobertaNome.textContent = avisoVisivel.nome || '';
+        elDescobertaConta.textContent = avisoVisivel.conta || '';
       } else {
         elDescoberta.hidden = true;
+      }
+    }
+
+    if (elCrescimento) {
+      if (crescimentoTexto) {
+        elCrescimento.hidden = false;
+        elCrescimento.textContent = crescimentoTexto;
+      } else {
+        elCrescimento.hidden = true;
       }
     }
 
@@ -204,5 +252,8 @@ export function criarHud({
   return {
     atualizar,
     atualizarBussola,
+    enfileirarDescoberta,
+    anunciarCrescimento,
+    avancarAvisos,
   };
 }

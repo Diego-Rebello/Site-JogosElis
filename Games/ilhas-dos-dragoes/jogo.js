@@ -1,8 +1,17 @@
 // jogo.js — estado e regras centrais do jogo (PURO: sem three, sem DOM e sem armazenamento direto).
 
-import { LUGARES, alturaDoTerreno } from './mundo.js';
+import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import { DADOS_IDADE, criarEstadoDoVoo, passoDoVoo } from './voo.js';
 import { FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala } from './falas.js';
+import { ENTRADAS } from './dados.js';
+import {
+  FASE_ATIVA,
+  descobrir,
+  deveCrescer,
+  faseAtiva,
+  mapaCaderno,
+  podeDescobrir,
+} from './caderno.js';
 
 const CAMPO_POUSO = LUGARES.find(l => l.id === 'campo-de-pouso');
 const NINHO_LUGAR = LUGARES.find(l => l.id === 'ninho');
@@ -58,19 +67,56 @@ export function criarEstado({
     posicao: criarEstadoDoVoo({ x, y: yInicial, z, direcao, modo }),
     relogio: { dia: 1, hora: 9 },
     estrelas: [],
+    caderno: etapa === 'jogando' ? { faisca: { dia: 1, quadrado: quadradoDe(x, z) } } : {},
     descobertas: etapa === 'jogando' ? ['faisca'] : [],
     poderes: [...poderes],
+    amigos: {},
+    relogioFeito: false,
     pistaAtual: etapa === 'jogando' ? 'andar' : null,
     pistaTexto: etapa === 'jogando' ? PISTAS_TUTORIAL.andar : '',
     avisoDescoberta: null,
     tempoDeJogo: 0,
+    progressoTutorial: {
+      andou: false,
+      decolou: false,
+      voou: false,
+      pousouNoCampo: false,
+      falouCoruja: false,
+    },
   };
 }
+
+const DEMO_ENTRADAS = Object.freeze([
+  ['faisca', 1, 'D6'],
+  ['dragao-folha', 3, 'C5'],
+  ['dragao-brasa', 3, 'D3'],
+  ['ilha-do-ninho', 1, 'D6'],
+  ['o-ninho', 1, 'D6'],
+  ['relogio-de-sol', 1, 'E6'],
+  ['casa-da-coruja', 1, 'E6'],
+  ['campo-de-pouso', 1, 'D6'],
+  ['floresta-dos-cogumelos', 2, 'C5'],
+  ['circulo-de-cogumelos', 2, 'C5'],
+  ['arvore-oca', 2, 'B5'],
+  ['lagoa-de-cristal', 3, 'G6'],
+  ['beija-flor', 1, 'E6'],
+  ['joaninha', 1, 'D6'],
+  ['maria-farinha', 1, 'E6'],
+  ['tucano', 2, 'C5'],
+  ['tartaruga-marinha', 3, 'G6'],
+  ['ipe-amarelo', 1, 'E6'],
+  ['hibisco', 1, 'D6'],
+  ['dente-de-leao', 1, 'D6'],
+  ['cogumelo-gigante', 2, 'C5'],
+  ['sol', 1, 'E6'],
+  ['corrente-de-ar', 2, 'D4'],
+]);
 
 export function criarEstadoDemo() {
   const x = -6;
   const z = 175;
   const y = alturaDoTerreno(x, z) + 24;
+  const caderno = Object.fromEntries(DEMO_ENTRADAS.map(([id, dia, quadrado]) => [id, { dia, quadrado }]));
   return {
     etapa: 'jogando',
     nivel: 'aventura',
@@ -83,8 +129,14 @@ export function criarEstadoDemo() {
     posicao: criarEstadoDoVoo({ x, y, z, direcao: 0, modo: 'voo' }),
     relogio: { dia: 3, hora: 9.5 },
     estrelas: Array.from({ length: 12 }, (_, i) => i),
-    descobertas: Array.from({ length: 23 }, (_, i) => `demo-${i}`),
+    caderno,
+    descobertas: DEMO_ENTRADAS.map(([id]) => id),
     poderes: ['faro', 'brasa'],
+    amigos: {
+      folha: { etapa: 'amigo' },
+      brasa: { etapa: 'amigo' },
+    },
+    relogioFeito: true,
     pistaAtual: 'folha',
     pistaTexto: 'o dragão-folha gosta de sombra fresquinha. Procure entre os cogumelos gigantes, no quadrado C5.',
     avisoDescoberta: {
@@ -94,6 +146,13 @@ export function criarEstadoDemo() {
       figura: 'brilho',
     },
     tempoDeJogo: 5230,
+    progressoTutorial: {
+      andou: true,
+      decolou: true,
+      voou: true,
+      pousouNoCampo: true,
+      falouCoruja: true,
+    },
   };
 }
 
@@ -139,15 +198,15 @@ export function tocarOvo(estado) {
       rachou: true,
     };
   }
-  const descobertas = estado.descobertas.includes('faisca')
-    ? estado.descobertas
-    : [...estado.descobertas, 'faisca'];
+  const { estado: comFaisca } = descobrir(estado, 'faisca', {
+    dia: estado.relogio?.dia ?? 1,
+    quadrado: quadradoDe(estado.posicao.x, estado.posicao.z),
+  });
   return {
     estado: {
-      ...estado,
+      ...comFaisca,
       etapa: 'nome',
       toquesOvo: 3,
-      descobertas,
     },
     fala: FALAS_COMECAR.toque3,
     chocou: true,
@@ -191,7 +250,7 @@ export function confirmarNomeECores(estado, { nome, cores } = {}) {
   };
 }
 
-export function passo(estado, entrada, dt, _contexto = {}) {
+export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
   }
@@ -203,12 +262,83 @@ export function passo(estado, entrada, dt, _contexto = {}) {
     carregando: false,
   });
 
+  let proximo = {
+    ...estado,
+    posicao: estadoDoVoo,
+    tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
+  };
+
+  // Verifica descobertas do Caderno quando o contexto traz câmera e acumulador de mira
+  const mira = contexto.temposMira;
+  if (contexto.dirCamera) {
+    const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
+    const mapAtual = mapaCaderno(proximo);
+    const quadAtual = quadradoDe(estadoDoVoo.x, estadoDoVoo.z);
+    const diaAtual = proximo.relogio?.dia ?? 1;
+    const ctxDescoberta = {
+      posCamera: contexto.posCamera ?? estadoDoVoo,
+      dirCamera: contexto.dirCamera,
+      posDragao: estadoDoVoo,
+      hora: proximo.relogio?.hora ?? 9,
+      dia: diaAtual,
+      modo: estadoDoVoo.modo,
+      idade: proximo.dragao.idade,
+      poderes: proximo.poderes,
+      amigos: proximo.amigos,
+      relogioFeito: Boolean(proximo.relogioFeito),
+      faseAtual,
+      direcoesCeu: contexto.direcoesCeu,
+    };
+
+    for (const ent of ENTRADAS) {
+      if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
+      if (ent.requisito?.tipo === 'chocar') continue;
+
+      const imediato = ent.onde?.tipo === 'ilha' || ent.requisito?.tipo === 'pouso';
+      if (imediato) {
+        if (podeDescobrir(ent, ctxDescoberta, 0.8)) {
+          const res = descobrir(proximo, ent.id, { dia: diaAtual, quadrado: quadAtual });
+          if (res.nova) {
+            proximo = res.estado;
+            eventos.push({ tipo: 'descoberta', id: ent.id, entrada: ent });
+          }
+        }
+        continue;
+      }
+
+      const naMiraAgora = podeDescobrir(ent, ctxDescoberta, 0.8);
+      if (naMiraAgora) {
+        const prev = mira?.get(ent.id) ?? 0;
+        const proxTempo = prev + Math.max(0, dt);
+        if (mira) mira.set(ent.id, proxTempo);
+        if (proxTempo >= 0.8) {
+          const res = descobrir(proximo, ent.id, { dia: diaAtual, quadrado: quadAtual });
+          if (res.nova) {
+            proximo = res.estado;
+            if (mira) mira.delete(ent.id);
+            eventos.push({ tipo: 'descoberta', id: ent.id, entrada: ent });
+          }
+        }
+      } else if (mira?.has(ent.id)) {
+        mira.delete(ent.id);
+      }
+    }
+  }
+
+  const novaIdade = deveCrescer(proximo);
+  if (novaIdade) {
+    proximo = {
+      ...proximo,
+      dragao: {
+        ...proximo.dragao,
+        idade: novaIdade,
+      },
+    };
+    eventos.push({ tipo: 'crescer', idade: novaIdade });
+  }
+
   return {
-    estado: {
-      ...estado,
-      posicao: estadoDoVoo,
-      tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
-    },
+    estado: proximo,
     eventos,
   };
 }

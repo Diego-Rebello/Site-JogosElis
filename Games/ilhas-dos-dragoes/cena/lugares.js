@@ -154,6 +154,17 @@ export function criarLugares(cena) {
   corrente.position.set(CORRENTE_DE_AR.x, 0, CORRENTE_DE_AR.z);
   cena.add(corrente);
 
+  // Os 3 ipês-amarelos da Ilha do Ninho (A5), juntados em uma malha por material
+  const grupoIpes = new THREE.Group();
+  for (const [ix, iz] of [[12, 306], [58, 284], [50, 268]]) {
+    const ipe = P.arvoreRedonda(0xf2c12e);
+    ipe.position.set(ix, Math.max(0, alturaDoTerreno(ix, iz)) - 0.15, iz);
+    ipe.rotation.y = (ix + iz) * 0.1;
+    grupoIpes.add(ipe);
+  }
+  const ipes = P.juntar(grupoIpes);
+  cena.add(ipes);
+
   function atualizar(t) {
     corrente.rotation.y = t * 0.6;
   }
@@ -162,6 +173,7 @@ export function criarLugares(cena) {
     objetos,
     ilhasDoCeu,
     corrente,
+    ipes,
     atualizar,
   };
 }

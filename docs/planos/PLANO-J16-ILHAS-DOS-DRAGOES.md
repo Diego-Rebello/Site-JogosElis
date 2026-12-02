@@ -1252,11 +1252,29 @@ aprova pela captura).
 recortes); o resto bate ±4 px.
 
 **Aceite:**
-- [ ] Testes, typecheck e build passam.
+- [x] Testes, typecheck e build passam.
 - [ ] Numa partida nova (sem `?estado`), dá para descobrir as 8 primeiras e crescer na Ilha do
   Ninho em uns 15 minutos (**falta o Diego** jogar).
-- [ ] Captura `caderno` aprovada pelo Diego.
-- [ ] Os textos das entradas da Fase A foram mostrados na revisão.
+- [ ] Captura `caderno` aprovada pelo Diego (`aguardando ok do Diego`).
+- [x] Os textos das entradas da Fase A foram mostrados na revisão.
+
+**Revisão (2026-12-01, Antigravity):**
+- Feito: `dados.js` com todas as 96 entradas do Apêndice B (8/20/18/16/10/24; 12 ativas na Fase A e `deVerdade` preservado sem alteração); `caderno.js` (puro: `podeDescobrir` por raio + cone 30°/25° + 0,8 s + requisitos, `descobrir`, `contagens`, `deveCrescer`); `cena/lugares.js` com os 3 ipês-amarelos em (12, 306), (58, 284) e (50, 268); `cena/efeitos.js` com `THREE.Points` único para brilhos ✨ e partículas de crescimento (3 s); `cena/retratos.js` com fotos 512×320 em memória; `caderno-tela.js` com navegação por teclado (setas, Tab, Esc); `hud.js` com fila de avisos de 4 s e banner de crescimento; `shared/sons.js` com `descoberta` e `crescer`; `tests/ilhas-dos-dragoes-caderno.test.js` passando. Medição em `?vista=jogo&parado&estado=demo&qualidade=normal&medir`: `calls: 182` (<= 220) e `triangles: 384312` (<= 450 mil).
+- Textos da Fase A (para conferência do Diego):
+  - `faisca` (Faísca): É o seu próprio dragão, que acabou de sair do ovo bem quentinho no Ninho! Ainda filhote, adora correr pela grama, bater as asas e aprender a voar com você.
+  - `ilha-do-ninho` (Ilha do Ninho): É uma ilha verde e cheia de flores onde os filhotes de dragão começam a vida. Tem praias calmas, o Ninho no alto do morro e a Casa da Coruja por perto.
+  - `o-ninho` (O Ninho): Construído no alto do morro com gravetos trançados e palha bem macia. Foi aqui que o seu ovo esquentou até rachar! Você sempre pode voltar para descansar.
+  - `relogio-de-sol` (Relógio de Sol): Um grande disco de pedra com uma vareta no centro chamada gnômon e oito marcos em volta. Olhando para a sombra da vareta, dá para descobrir onde fica o norte sem precisar olhar a bússola!
+  - `casa-da-coruja` (Casa da Coruja): Fica no tronco de uma grande árvore na Ilha do Ninho, com portinha redonda e varanda lá no alto. É lá que a Coruja guardiã observa o arquipélago e dá pistas sempre que você precisa.
+  - `campo-de-pouso` (Campo de Pouso): Um gramado plano e largo, perfeito para correr antes de abrir as asas e treinar descidas suaves. Pousar devagarinho aqui fica bem mais fácil!
+  - `ipe-amarelo` (Ipê-amarelo): Na Ilha do Ninho, três árvores brilham como ouro no meio da grama verde. Suas copas cheias de flores amarelas chamam atenção de qualquer dragão que passa voando!
+  - `hibisco` (Hibisco): Cresce em arbustos verdes espalhados pela Ilha do Ninho, enfeitados com flores rosa grandes e abertas. Sempre tem bichinhos querendo beber seu néctar doce.
+  - `sol` (Sol): Brilha forte bem no alto do céu e ilumina todo o arquipélago, aquecendo a areia, a água e os dragões. No Relógio de Sol você descobre que ao meio-dia ele fica do lado norte!
+  - `por-do-sol` (Pôr do sol): No fim da tarde, quando você olha para o oeste, o céu inteiro se pinta de laranja, dourado e rosa suave. É o aviso bonito de que a noite já vai chegar.
+  - `lua` (Lua): Quando o céu escurece, ela aparece prateada entre as estrelas, mudando de desenho ao longo dos dias. Segure V para olhar para cima e admirar a Lua!
+  - `cruzeiro-do-sul` (Cruzeiro do Sul): Cinco estrelas brilhantes que desenham uma cruz elegante no céu noturno lá para o lado sul. Ela funciona como uma bússola natural para não se perder à noite!
+- Fora do previsto: escopo `.tela--caderno .pagina` no CSS para evitar colisão com a classe `.pagina` de `shared/base.css`.
+- Falta: teste manual de 15 min numa partida nova e aprovação da captura `/tmp/j16-capturas/etapa-A5-caderno.png` pelo Diego.
 
 > **Prompt:** “Execute a Etapa A5 do plano J16. Leia antes as seções 1.5, 1.6 e o Apêndice B. Não
 > invente entradas nem mude o ‘De verdade’; escreva os textos a partir do Apêndice B e mostre

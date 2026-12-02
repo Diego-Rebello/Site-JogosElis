@@ -1,0 +1,172 @@
+import * as THREE from 'three';
+import { criarDragao, juntarDragao, aplicarPose } from './dragao.js';
+import * as P from './pecas.js';
+
+const LARGURA = 512;
+const ALTURA = 320;
+
+/**
+ * Gera fotos 512x320 do caderno sob demanda e guarda só em memória.
+ * Dragões/plantas/bichos vão para um pequeno estúdio creme; lugares/céu/segredos
+ * são fotografados do mundo real com uma câmera fixa.
+ */
+export function criarRetratos({ renderer, cena, dragaoJogador, ceu }) {
+  const cache = new Map();
+  let alvo = null;
+  let cenaEstudio = null;
+  let camEstudio = null;
+  let camMundo = null;
+  let canvasTemp = null;
+  let ctxTemp = null;
+  let bufferPixels = null;
+
+  function garantirRecursos() {
+    if (alvo) return;
+    alvo = new THREE.WebGLRenderTarget(LARGURA, ALTURA, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
+
+    cenaEstudio = new THREE.Scene();
+    cenaEstudio.background = new THREE.Color(0xfdf4de);
+    cenaEstudio.add(new THREE.HemisphereLight(0xfff8eb, 0xd8c6a8, 1.55));
+    const dir = new THREE.DirectionalLight(0xfff1dc, 1.85);
+    dir.position.set(4, 7, 5);
+    cenaEstudio.add(dir);
+
+    camEstudio = new THREE.PerspectiveCamera(36, LARGURA / ALTURA, 0.2, 80);
+    camMundo = new THREE.PerspectiveCamera(50, LARGURA / ALTURA, 0.5, 4000);
+
+    canvasTemp = document.createElement('canvas');
+    canvasTemp.width = LARGURA;
+    canvasTemp.height = ALTURA;
+    ctxTemp = canvasTemp.getContext('2d');
+    bufferPixels = new Uint8Array(LARGURA * ALTURA * 4);
+  }
+
+  function exportarAlvoParaDataUrl() {
+    renderer.readRenderTargetPixels(alvo, 0, 0, LARGURA, ALTURA, bufferPixels);
+    const imgData = ctxTemp.createImageData(LARGURA, ALTURA);
+    const dest = imgData.data;
+    const linhaBytes = LARGURA * 4;
+    for (let y = 0; y < ALTURA; y += 1) {
+      const origemY = (ALTURA - 1 - y) * linhaBytes;
+      const destY = y * linhaBytes;
+      dest.set(bufferPixels.subarray(origemY, origemY + linhaBytes), destY);
+    }
+    ctxTemp.putImageData(imgData, 0, 0);
+    return canvasTemp.toDataURL('image/png');
+  }
+
+  function chaveDaEntrada(entrada, estado) {
+    if (entrada.id === 'faisca') {
+      const c = estado?.dragao?.cores ?? {};
+      const id = estado?.dragao?.idade ?? 'filhote';
+      return `${entrada.id}:${id}:${c.corpo}:${c.barriga}:${c.asa}`;
+    }
+    return entrada.id;
+  }
+
+  function montarModeloEstudio(entrada, estado) {
+    const f = entrada.foto;
+    if (!f) return null;
+    if (f.tipo === 'dragao') {
+      const ehElis = f.especie === 'elis';
+      const idadeNum = ehElis
+        ? (estado?.dragao?.idade === 'adulto' ? 1 : (estado?.dragao?.idade === 'jovem' ? 0.5 : 0))
+        : (f.idade ?? 0.8);
+      const d = juntarDragao(criarDragao({
+        especie: f.especie || 'elis',
+        idade: idadeNum,
+        cores: ehElis ? estado?.dragao?.cores : undefined,
+      }));
+      aplicarPose(d, 'parado', 0.97);
+      d.raiz.rotation.y = 0.32;
+      return d.raiz;
+    }
+    if (f.tipo === 'planta') {
+      if (f.peca === 'arvoreRedonda') return P.juntar(P.arvoreRedonda(f.cor ?? 0xf2c12e));
+      if (f.peca === 'arbustoComFlores') return P.juntar(P.arbustoComFlores(f.cor ?? P.COR.flor1));
+      if (f.peca === 'palmeira') return P.juntar(P.palmeira());
+      if (f.peca === 'cogumeloGigante') return P.juntar(P.cogumeloGigante(f.cor ?? P.COR.cogumeloChapeu1, 5));
+    }
+    return null;
+  }
+
+  function enquadrarNoEstudio(objeto, { ehDragao = false } = {}) {
+    objeto.updateMatrixWorld(true);
+    const caixa = new THREE.Box3().setFromObject(objeto);
+    const centro = caixa.getCenter(new THREE.Vector3());
+    const tamanho = caixa.getSize(new THREE.Vector3());
+    const tanHalf = Math.tan((camEstudio.fov * Math.PI) / 360);
+    const alturaAlvo = Math.max(tamanho.y, 0.8);
+    const larguraAlvo = Math.max(tamanho.x / (LARGURA / ALTURA), 0.8);
+    const span = ehDragao ? alturaAlvo : Math.max(alturaAlvo, larguraAlvo);
+    const dist = (span * 0.88) / tanHalf;
+    const focoY = ehDragao ? centro.y + tamanho.y * 0.04 : centro.y;
+    camEstudio.position.set(centro.x + dist * 0.16, focoY + tamanho.y * 0.08, centro.z + dist);
+    camEstudio.lookAt(centro.x, focoY, centro.z);
+    camEstudio.updateProjectionMatrix();
+  }
+
+  function gerar(entrada, estado) {
+    if (!renderer || !entrada) return null;
+    const chave = chaveDaEntrada(entrada, estado);
+    if (cache.has(chave)) return cache.get(chave);
+
+    const f = entrada.foto;
+    if (!f || f.tipo === 'figura') return null;
+
+    garantirRecursos();
+    const alvoAnterior = renderer.getRenderTarget();
+    let url = null;
+
+    try {
+      if (f.tipo === 'dragao' || f.tipo === 'planta') {
+        const modelo = montarModeloEstudio(entrada, estado);
+        if (!modelo) return null;
+        cenaEstudio.add(modelo);
+        enquadrarNoEstudio(modelo, { ehDragao: f.tipo === 'dragao' });
+        renderer.setRenderTarget(alvo);
+        renderer.clear();
+        renderer.render(cenaEstudio, camEstudio);
+        url = exportarAlvoParaDataUrl();
+        cenaEstudio.remove(modelo);
+      } else if (f.tipo === 'cena' && cena) {
+        const visJogador = dragaoJogador?.raiz?.visible;
+        if (dragaoJogador?.raiz) dragaoJogador.raiz.visible = false;
+        const pos = f.pos ?? [34, 24, 270];
+        const mirar = f.alvo ?? [0, 8, 250];
+        camMundo.position.set(...pos);
+        camMundo.lookAt(...mirar);
+        camMundo.updateProjectionMatrix();
+        if (ceu?.focarSombra) ceu.focarSombra(...mirar);
+        renderer.setRenderTarget(alvo);
+        renderer.clear();
+        renderer.render(cena, camMundo);
+        url = exportarAlvoParaDataUrl();
+        if (dragaoJogador?.raiz && visJogador !== undefined) {
+          dragaoJogador.raiz.visible = visJogador;
+        }
+      }
+    } catch {
+      url = null;
+    } finally {
+      renderer.setRenderTarget(alvoAnterior);
+    }
+
+    if (url) cache.set(chave, url);
+    return url;
+  }
+
+  function obter(entrada, estado) {
+    if (!entrada) return null;
+    return cache.get(chaveDaEntrada(entrada, estado)) ?? null;
+  }
+
+  return {
+    gerar,
+    obter,
+  };
+}

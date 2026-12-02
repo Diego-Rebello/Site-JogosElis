@@ -344,6 +344,22 @@ const RECEITAS = {
     fonte.stop(t0 + duracao + 0.02);
     glissando(ctx, { de: 280, para: 130, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0 });
   },
+
+  // Nova descoberta no Caderno da Exploradora (J16): arpejo cristalino curto (~0,45 s).
+  descoberta: ctx => {
+    const notas = [523.25, 659.25, 783.99, 1046.5];
+    notas.forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.18, tipo: 'triangle', volume: 0.13, inicio: i * 0.08 });
+    });
+  },
+
+  // Dragão cresceu (J16): acorde ascendente festivo (~1,05 s).
+  crescer: ctx => {
+    const notas = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66];
+    notas.forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.34, tipo: 'triangle', volume: 0.14, inicio: i * 0.11 });
+    });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

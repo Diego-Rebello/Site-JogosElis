@@ -14,7 +14,9 @@ import {
   passo,
   tocarOvo,
 } from './jogo.js';
-import { FALAS_COMECAR, formatarFala } from './falas.js';
+import { FALAS_COMECAR, PISTAS_TUTORIAL, formatarFala } from './falas.js';
+import { ABAS_CADERNO } from './dados.js';
+import { contagens } from './caderno.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
@@ -22,12 +24,15 @@ import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
 import { criarLugares } from './cena/lugares.js';
+import { criarEfeitos } from './cena/efeitos.js';
+import { criarRetratos } from './cena/retratos.js';
 import {
   aplicarPose, atualizarCoresDragao, criarDragao, juntarDragao,
 } from './cena/dragao.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
+import { criarCadernoTela } from './caderno-tela.js';
 import { tocar } from '../../shared/sons.js';
 import { nomeDaCrianca } from '../../shared/progresso.js';
 
@@ -226,6 +231,7 @@ if (!rend) {
   const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
   const lugares = criarLugares(cena);
+  const efeitos = criarEfeitos(cena);
   const objetoNinho = lugares.objetos.ninho;
   const objetoOvo = objetoNinho?.userData?.ovo ?? null;
 
@@ -450,6 +456,29 @@ if (!rend) {
   let pausado = false;
   let avisoBreveAberto = false;
   let falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
+  let tempoFeliz = 0;
+  let tempoCrescimento = -1;
+  let idadeAnteriorCrescimento = estado.dragao.idade;
+  let idadeAlvoCrescimento = estado.dragao.idade;
+  let trocouMalhaCrescimento = false;
+  const temposMira = new Map();
+  const dirCamVec = new THREE.Vector3();
+
+  function reconstruirDragaoJogador(novaIdade) {
+    if (!dragaoJogador) return;
+    const pos = dragaoJogador.raiz.position.clone();
+    const rotY = dragaoJogador.raiz.rotation.y;
+    cena.remove(dragaoJogador.raiz);
+    const dadosIdade = DADOS_IDADE[novaIdade] ?? DADOS_IDADE.filhote;
+    dragaoJogador = juntarDragao(criarDragao({
+      especie: 'elis',
+      cores: estado.dragao.cores,
+      idade: dadosIdade.idadeNum,
+    }));
+    dragaoJogador.raiz.position.copy(pos);
+    dragaoJogador.raiz.rotation.y = rotY;
+    cena.add(dragaoJogador.raiz);
+  }
 
   function abrirEmBreve(mensagem) {
     avisoBreveAberto = true;
@@ -458,17 +487,31 @@ if (!rend) {
     tocar('clique');
   }
 
+  const retratos = criarRetratos({ renderer: rend.renderer, cena, dragaoJogador, ceu });
+  const cadernoTela = criarCadernoTela({
+    retratos,
+    aoFechar: () => {
+      teclas.clear();
+    },
+  });
+
   function fecharModais() {
     avisoBreveAberto = false;
     pausado = false;
+    cadernoTela.fechar();
     if (telaEmBreve) telaEmBreve.hidden = true;
     if (telaPausa) telaPausa.hidden = true;
   }
 
   const hud = criarHud({
     aoAbrirMapa: () => abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!'),
-    aoAbrirCaderno: () => abrirEmBreve('O Caderno da Exploradora chega na Etapa A5!'),
+    aoAbrirCaderno: () => {
+      teclas.clear();
+      tocar('clique');
+      cadernoTela.abrir(estado);
+    },
     aoAbrirPausa: () => {
+      if (cadernoTela.estaAberto()) return;
       pausado = !pausado;
       if (telaPausa) telaPausa.hidden = !pausado;
       tocar('clique');
@@ -642,6 +685,8 @@ if (!rend) {
     teclas.add(e.code);
 
     if (e.repeat) return;
+    if (cadernoTela.tratarTecla(e)) return;
+
     if (e.code === 'Escape') {
       if (avisoBreveAberto) {
         fecharModais();
@@ -662,7 +707,9 @@ if (!rend) {
       } else if (e.code === 'KeyM') {
         abrirEmBreve('O Mapa do Arquipélago chega na Etapa A6!');
       } else if (e.code === 'KeyC') {
-        abrirEmBreve('O Caderno da Exploradora chega na Etapa A5!');
+        teclas.clear();
+        tocar('clique');
+        cadernoTela.abrir(estado);
       }
     }
   });
@@ -701,13 +748,22 @@ if (!rend) {
   }
 
   const mostrarTudo = import.meta.env.DEV && opcoesDev.vista === 'geral';
+  terreno.atualizar(camera.position);
   espalhar.atualizar(camera.position, { mostrarTudo });
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
+
+  if (import.meta.env.DEV && opcoesDev.vista === 'caderno') {
+    cadernoTela.abrir(estado, {
+      aba: 'dragoes',
+      id: opcoesDev.estadoDemo ? 'dragao-folha' : 'faisca',
+    });
+  }
 
   let ultimoSomAsa = -1;
 
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
+    if (tempoFeliz > 0) tempoFeliz = Math.max(0, tempoFeliz - dt);
 
     // Balanço do ovo e pedaços de casca
     if (objetoOvo && tempoBalancoOvo > 0) {
@@ -750,7 +806,7 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-      } else if (opcoesDev.parado && import.meta.env.DEV && opcoesDev.vista === 'jogo') {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno')) {
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
         aplicarPose(dragaoJogador, 'voando', t, { inclinacao: -0.12 });
@@ -759,20 +815,76 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
-        hud.atualizar(estado, { visivel: opcoesDev.hudForcado !== false });
-      } else if (!pausado && !avisoBreveAberto) {
+        hud.atualizar(estado, {
+          visivel: opcoesDev.vista !== 'caderno' && opcoesDev.hudForcado !== false,
+        });
+      } else if (!pausado && !avisoBreveAberto && !cadernoTela.estaAberto()) {
         const entrada = lerEntrada();
-        const res = passo(estado, entrada, dt);
+        camera.getWorldDirection(dirCamVec);
+        const res = passo(estado, entrada, dt, {
+          posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+          dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
+          temposMira,
+          direcoesCeu: { sol: ceu.dirSol },
+        });
         estado = res.estado;
+        hud.avancarAvisos(dt);
+
         for (const ev of res.eventos) {
           if (ev.tipo === 'respingo') tocar('respingo');
+          if (ev.tipo === 'descoberta' && ev.entrada) {
+            tocar('descoberta');
+            tempoFeliz = 2.0;
+            const ent = ev.entrada;
+            const abaMeta = ABAS_CADERNO.find(a => a.id === ent.aba);
+            const cnt = contagens(estado);
+            const nAba = cnt.porAba[ent.aba]?.tem ?? 1;
+            hud.enfileirarDescoberta({
+              titulo: 'Nova descoberta!',
+              nome: ent.id === 'faisca' ? estado.dragao.nome : ent.nome,
+              conta: `${abaMeta?.rotuloConta ?? ent.aba} · ${nAba} de ${abaMeta?.total ?? 0}`,
+              figura: ent.figura || 'brilho',
+            });
+          }
+          if (ev.tipo === 'crescer') {
+            tocar('crescer');
+            tempoFeliz = 3.0;
+            idadeAnteriorCrescimento = idadeAlvoCrescimento;
+            idadeAlvoCrescimento = ev.idade;
+            tempoCrescimento = 0;
+            trocouMalhaCrescimento = false;
+            const textoGrow = formatarFala(PISTAS_TUTORIAL.cresceu, { nome: estado.dragao.nome });
+            hud.anunciarCrescimento(textoGrow);
+          }
         }
 
         const p = estado.posicao;
         dragaoJogador.raiz.position.set(p.x, p.y, p.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (p.direcao * Math.PI) / 180;
 
-        const pose = poseDoVoo(p, estado.dragao.idade);
+        if (tempoCrescimento >= 0) {
+          tempoCrescimento += dt;
+          const prog = Math.min(1, tempoCrescimento / 3.0);
+          efeitos.atualizarCrescimento(prog, p);
+          const escDe = (DADOS_IDADE[idadeAnteriorCrescimento] ?? DADOS_IDADE.filhote).escala;
+          const escPara = (DADOS_IDADE[idadeAlvoCrescimento] ?? DADOS_IDADE.jovem).escala;
+          const escAtual = escDe + (escPara - escDe) * prog;
+          if (!trocouMalhaCrescimento && prog >= 0.5) {
+            reconstruirDragaoJogador(idadeAlvoCrescimento);
+            trocouMalhaCrescimento = true;
+          }
+          const escBase = (DADOS_IDADE[trocouMalhaCrescimento ? idadeAlvoCrescimento : idadeAnteriorCrescimento] ?? DADOS_IDADE.filhote).escala;
+          dragaoJogador.raiz.scale.setScalar(escAtual / escBase);
+          if (prog >= 1) {
+            dragaoJogador.raiz.scale.setScalar(1);
+            tempoCrescimento = -1;
+            efeitos.atualizarCrescimento(0, p);
+          }
+        }
+
+        const pose = tempoFeliz > 0 && p.modo === 'chao'
+          ? 'feliz'
+          : poseDoVoo(p, estado.dragao.idade);
         aplicarPose(dragaoJogador, pose, t, { inclinacao: p.inclinacao, subida: p.subida });
 
         if (pose === 'voando' && dt > 0 && t - ultimoSomAsa >= 0.55) {
@@ -787,6 +899,12 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
+        efeitos.atualizar(t, estado, {
+          hora: estado.relogio?.hora ?? 9,
+          poderes: estado.poderes,
+          amigos: estado.amigos,
+          relogioFeito: Boolean(estado.relogioFeito),
+        });
         hud.atualizar(estado, { visivel: opcoesDev.hudForcado !== false });
       }
     }
