@@ -108,7 +108,7 @@ describe('Passeio na Cidade — polícia e guaxinim (Etapa B3, seção 1.3)', ()
     expect(estado.ajudaVisivel).toBe(true);
   });
 
-  it('perseguição em 100 sementes nunca deixa o guaxinim fugir longe demais, pega e devolve o bolo na casa certa', () => {
+  it('perseguição em 100 sementes nunca deixa o guaxinim fugir longe demais, pega e devolve o bolo na casa certa', { timeout: 30000 }, () => {
     for (let s = 1; s <= 100; s += 1) {
       let estado = criarEstadoInicial({
         nivel: s % 3 === 0 ? 'longo' : s % 2 === 0 ? 'medio' : 'curto',

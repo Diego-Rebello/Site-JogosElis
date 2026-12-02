@@ -40,7 +40,8 @@ function pousarEm(x, z, idade, direcao = 0, y = alturaDoTerreno(x, z) + 14) {
   return s;
 }
 
-describe('Ilhas dos Dragões — árvores, pedras, cristais e construções seguram o dragão', () => {
+// São milhares de pousos simulados: no Netlify, mais lento, passam dos 5 s padrão
+describe('Ilhas dos Dragões — árvores, pedras, cristais e construções seguram o dragão', { timeout: 30000 }, () => {
   it('pousar em cima de qualquer obstáculo termina no chão e fora dele', () => {
     const ruins = [];
     for (const idade of IDADES) {
