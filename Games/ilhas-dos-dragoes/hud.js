@@ -1,5 +1,6 @@
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
+import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
 const NOMES_IDADE = {
   filhote: 'Filhote',
@@ -7,15 +8,7 @@ const NOMES_IDADE = {
   adulto: 'Dragão adulto',
 };
 
-const SLOTS_PODERES = [
-  { id: 'faro', nome: 'Faro (do dragão-folha)', figura: 'pinheiro' },
-  { id: 'brasa', nome: 'Sopro de fogo (do dragão-brasa)', figura: 'fogo' },
-  { id: 'gelo', nome: 'Sopro gelado (do dragão-gelo)', figura: 'floco' },
-  { id: 'mergulho', nome: 'Mergulho (do dragão-d’água)', figura: 'gota' },
-  { id: 'canto', nome: 'Canto (do dragão-cristal)', figura: 'cristal' },
-  { id: 'rajada', nome: 'Rajada (do dragão-nuvem)', figura: 'vento' },
-  { id: 'lua', nome: 'Luz da lua (do dragão-lua)', figura: 'lua' },
-];
+const SLOTS_PODERES = PODERES_INFO;
 
 const RUMOS_EXTENSO = {
   N: 'norte',
@@ -37,6 +30,7 @@ export function criarHud({
   aoAbrirCaderno,
   aoAbrirPausa,
   aoFecharCoruja,
+  aoEscolherPoder,
 } = {}) {
   const raiz = document.getElementById('hud');
   const elRetrato = document.getElementById('hud-retrato');
@@ -141,6 +135,7 @@ export function criarHud({
   let ultimaIdade = '';
   let ultimaCor = -1;
   let ultimosPoderes = '';
+  let ultimoPoderEscolhido = '';
   let ultimasEstrelas = -1;
   let ultimasDescobertas = -1;
   let ultimaPista = '';
@@ -194,24 +189,34 @@ export function criarHud({
     }
 
     const chavePoderes = poderes.join(',');
-    if (chavePoderes !== ultimosPoderes && elPoderes) {
+    const escolhido = poderDeSoproAtual(estado) ?? '';
+    if ((chavePoderes !== ultimosPoderes || escolhido !== ultimoPoderEscolhido) && elPoderes) {
       ultimosPoderes = chavePoderes;
+      ultimoPoderEscolhido = escolhido;
       const tem = new Set(poderes);
       elPoderes.setAttribute('aria-label', `Poderes: ${tem.size} de 7`);
       elPoderes.replaceChildren(
         ...SLOTS_PODERES.map((slot) => {
-          const span = document.createElement('span');
           if (tem.has(slot.id)) {
-            span.className = 'poder poder--tem';
-            span.title = slot.nome;
+            const ativo = slot.escolhivel && escolhido === slot.id;
+            const el = document.createElement(slot.escolhivel ? 'button' : 'span');
+            if (slot.escolhivel) {
+              el.type = 'button';
+              el.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+              el.setAttribute('aria-label', slot.nome);
+              el.addEventListener('click', () => aoEscolherPoder?.(slot.id));
+            }
+            el.className = `poder poder--tem${slot.escolhivel ? ' poder--escolhivel' : ''}${ativo ? ' poder--escolhido' : ''}`;
+            el.title = slot.nome;
             const img = document.createElement('img');
             img.src = `/figuras/dragoes/${slot.figura}.svg`;
-            img.alt = slot.nome;
-            span.append(img);
-          } else {
-            span.className = 'poder';
-            span.textContent = '?';
+            img.alt = slot.escolhivel ? '' : slot.nome;
+            el.append(img);
+            return el;
           }
+          const span = document.createElement('span');
+          span.className = 'poder';
+          span.textContent = '?';
           return span;
         }),
       );

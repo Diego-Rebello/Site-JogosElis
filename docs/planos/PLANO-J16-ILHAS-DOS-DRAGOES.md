@@ -1763,8 +1763,16 @@ e `tests/ilhas-dos-dragoes-amigos.test.js`.
 **⟶ Portão:** a vista `floresta` com o amigo, igual à referência, e uma captura das pegadas do
 Faro até o bicho-pau.
 
-**Aceite:** testes nos 3 níveis; capturas aprovadas; atividade inteira em 5 a 10 minutos na
-Aventura (**falta o Diego**).
+**Aceite:**
+- [x] Testes nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`: Passeio 2 rodadas + brilho aos 60 s, Aventura 3 rodadas + quadrado, Desafio 3 rodadas só pelo marco; Faro <= 60 m; prioridade do E).
+- [ ] Capturas aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C1-floresta.png` comparada com `capturas/floresta.png`, e `/tmp/j16-capturas/etapa-C1-faro.png`; **aguardando ok do Diego**).
+- [ ] Atividade inteira em 5 a 10 minutos na Aventura (**falta o Diego**).
+
+**Revisão (2026-12-02, Gemini):**
+- Feito: `amigos.js` (puro) e `poderes.js` (puro) criados e incluídos na verificação de módulos puros; `FALAS_AMIGOS` (Apêndice A.4) em `falas.js`; `FASE_ATIVA = 'C'` em `caderno.js`; `requisito.amigo` nas 7 entradas `dragao-*` em `dados.js`; pistas de atividade em `pistas.js`; prioridade do E e `executarAcaoE` em `jogo.js`; slots clicáveis com `aria-pressed` e destaque em `hud.js` / `ilhas-dos-dragoes.css`; `cena/amigos.js` (culling 300 m, voo pela frente da câmera, `parado` quase sem respirar); pegadas luminosas do Faro em `cena/efeitos.js`; teclas `1`–`7` e `?amigos=` em `tela.js`; som `amizade` em `shared/sons.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` deu `calls: 214` (<= 220) e `triangles: 265.434` (<= 450.000); JS do jogo: `97,86 KB` gzip (<= 120 KB); `npm test` (21 arquivos J16, 118 testes), `typecheck` e `build` sem erro.
+- Mudou fora do previsto: nada.
+- Falta: aprovação visual do Diego nas capturas `etapa-C1-floresta.png` e `etapa-C1-faro.png` e teste manual da atividade.
 
 > **Prompt:** “Execute a Etapa C1 do plano J16. Leia antes as seções 1.9, 1.10 e os Apêndices A.4 e
 > C.4. A atividade é uma máquina de estados pura, com teste nos 3 níveis. Mostre tudo e espere o

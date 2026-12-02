@@ -132,6 +132,77 @@ export const RUMOS_EXTENSO = Object.freeze({
   NO: 'noroeste',
 });
 
+export const FALAS_AMIGOS = Object.freeze({
+  fasesLua: Object.freeze(['nova', 'quarto crescente', 'cheia', 'quarto minguante']),
+  dicasRumoBrasa: Object.freeze({
+    N: 'do lado do N vermelho da bússola',
+    L: 'para onde o sol nasce',
+    O: 'para onde o sol se põe',
+    S: 'do lado contrário ao norte',
+    NE: 'entre o norte e o leste',
+    SE: 'entre o sul e o leste',
+    SO: 'entre o sul e o oeste',
+    NO: 'entre o norte e o oeste',
+  }),
+  folha: Object.freeze({
+    encontro: 'Ih, você me achou! Eu sou o dragão-folha. Ninguém me vê quando fico paradinho na sombra. Brinca de esconde-esconde comigo?',
+    novaRodada: Object.freeze({
+      passeio: 'Agora fui para o {rumo} do {marco}! Siga a fita.',
+      aventura: 'Agora fui para o {rumo} do {marco}, no quadrado {quadrado}!',
+      desafio: 'Agora fui para o {rumo} do {marco}!',
+    }),
+    achadoDeNovo: 'Achou de novo! Você é boa nisso.',
+    fim: 'Você é a melhor exploradora que eu já vi! Vou te ensinar o Faro: quando tiver um segredo por perto, você vai ver pegadas brilhantes.',
+  }),
+  brasa: Object.freeze({
+    encontro: 'Oi… eu sou o dragão-brasa. A chuva apagou os meus braseiros, e sem eles eu fico triste e frio. Você me ajuda?',
+    brasaEmprestada: 'Leve esta brasa. Eu digo qual braseiro acender: use a bússola lá em cima!',
+    pedido: 'Acenda o braseiro do {RUMO}!',
+    pedidoOposto: 'Acenda o braseiro do lado oposto ao {rumo}!',
+    erro: 'Esse é o braseiro do {rumoEle}! O {pedido} fica {dica}. Olhe a bússola lá em cima.',
+    acerto: 'Isso! Está quentinho de novo.',
+    fim: 'Todos acesos! Agora você mesma vai soprar fogo: é o Sopro de brasa. Aperte E perto de algo que precisa de fogo.',
+  }),
+  gelo: Object.freeze({
+    encontro: 'Brrr… oi. Eu sou o dragão-gelo. Faço esculturas de gelo, mas elas sempre derretem. Você me ajuda a guardar 3 blocos na gruta fria?',
+    pedido: 'Pegue um bloco na geleira (E) e leve até a gruta fria. Ela fica do lado da montanha onde o sol quase não bate.',
+    dica: 'Aqui o sol do meio-dia fica ao norte. Então a sombra mora do lado sul da montanha.',
+    soltouNoSol: 'Ih, aqui bate sol! O bloco vai derreter. Lembra: a sombra mora do lado sul.',
+    acertoUm: 'Isso! Aqui ele fica geladinho. Falta 1.',
+    acerto: 'Isso! Aqui ele fica geladinho. Faltam {n}.',
+    fim: 'Agora minhas esculturas vão durar! Tome o Sopro gelado: ele congela a água e esfria até a lava.',
+  }),
+  agua: Object.freeze({
+    encontro: 'Olá! Eu sou o dragão-d’água. Deixei cair 5 pérolas na lagoa. Você pega para mim? Eu digo onde cada uma está, olhando daqui da ilhota.',
+    pedido: 'A próxima está a {rumo} da ilhota.',
+    pedidoDesafio: 'A próxima está a {rumo} da ilhota, a uns {metros} metros.',
+    acertoUm: 'Uma pérola! Falta 1.',
+    acerto: 'Uma pérola! Faltam {n}.',
+    fim: 'Todas! Agora vou te ensinar a mergulhar. Na água, segure Shift. Vem comigo!',
+  }),
+  cristal: Object.freeze({
+    encontro: 'Plim! Eu sou o dragão-cristal. Estes cristais cantam. Escute a música e cante igual: vire para o cristal e aperte E.',
+    erro: 'Quase! Escute de novo, mais devagar.',
+    rodada: 'Lindo! Agora uma música maior.',
+    fim: 'Você canta como um cristal! Fique com o Canto: algumas pedras deste mundo respondem à música.',
+  }),
+  nuvem: Object.freeze({
+    encontro: 'Fuuu! Que bom que você subiu! Eu sou o dragão-nuvem. Vamos voar pelos anéis de vento? Cada um dá um empurrão!',
+    desafio: 'O próximo anel fica a {rumo}.',
+    fim: 'Uau, você voou como o vento! Tome a Rajada: segure R para voar bem rápido.',
+  }),
+  lua: Object.freeze({
+    encontro: 'Psiu… aqui em cima! Eu sou o dragão-lua. Só saio à noite. Quer aprender a ler o céu?',
+    cruzeiro: 'Está vendo a cruz de estrelas? É o Cruzeiro do Sul. O braço maior aponta para o sul. Vire o seu dragão para o sul! (Segure V para olhar o céu.)',
+    achouSul: 'Isso! Com o Cruzeiro do Sul, ninguém se perde à noite.',
+    calendario: 'Agora olhe a Lua. A forma dela muda de noite para noite. Anote no caderno em 3 noites diferentes: pouse aqui no Ninho comigo e aperte E.',
+    anotouUm: 'Anotado: Lua {fase}! Falta 1 noite.',
+    anotou: 'Anotado: Lua {fase}! Faltam {n} noites.',
+    faseRepetida: 'Esta Lua você já anotou. Durma e volte numa outra noite!',
+    fim: 'Você aprendeu o caminho da Lua! Tome a Luz da lua: à noite, você vai brilhar e ver coisas escondidas.',
+  }),
+});
+
 export function rumoPorExtenso(rumo) {
   return RUMOS_EXTENSO[rumo] ?? 'norte';
 }

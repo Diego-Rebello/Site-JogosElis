@@ -102,8 +102,10 @@ canvas#mundo {
 }
 
 .poder {
+  box-sizing: content-box;
   width: 40px;
   height: 40px;
+  padding: 0;
   border-radius: 12px;
   display: grid;
   place-items: center;
@@ -122,6 +124,21 @@ canvas#mundo {
 .poder--tem {
   background: #fff3c4;
   border-color: #e0a92a;
+}
+
+.poder--escolhivel {
+  cursor: pointer;
+}
+
+.poder--escolhido {
+  background: #ffe48a;
+  border-color: #b5651d;
+  box-shadow: 0 0 0 3px #ffd04d;
+}
+
+.poder--escolhivel:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
 }
 
 .contadores {

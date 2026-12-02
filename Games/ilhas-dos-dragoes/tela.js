@@ -14,12 +14,16 @@ import {
   escolherCores,
   escolherEnfeite,
   escolherNivel,
+  escolherPoder,
+  executarAcaoE,
   iniciarAtividadeRelogio,
   irParaNivel,
   irParaOvo,
   passo,
   tocarOvo,
 } from './jogo.js';
+import { PODER_DO_AMIGO } from './amigos.js';
+import { PODERES_INFO } from './poderes.js';
 import {
   AVISOS, FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
@@ -49,6 +53,7 @@ import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
 import { criarBichos } from './cena/bichos.js';
+import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
@@ -88,6 +93,7 @@ let opcoesDev = {
   direcao: null,
   idade: '',
   poderes: [],
+  amigos: [],
   nivel: '',
   estadoDemo: false,
   hudForcado: null,
@@ -132,6 +138,7 @@ if (import.meta.env.DEV) {
     direcao: url.has('direcao') ? Number(url.get('direcao')) : null,
     idade: url.get('idade') || '',
     poderes: url.get('poderes') ? url.get('poderes').split(',').filter(Boolean) : [],
+    amigos: url.get('amigos') ? url.get('amigos').split(',').filter(Boolean) : [],
     nivel: url.get('nivel') || '',
     estadoDemo: url.get('estado') === 'demo',
     hudForcado: url.has('hud') ? hudVal !== '0' : null,
@@ -191,7 +198,7 @@ if (!rend) {
   const podeSalvar = !(import.meta.env.DEV && opcoesDev.semSalvar);
   const modoDevEstado = import.meta.env.DEV && (
     opcoesDev.vista || opcoesDev.estadoDemo || opcoesDev.em
-    || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel
+    || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.amigos.length || opcoesDev.nivel
     || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null
   );
   const salvoInicial = (!modoDevEstado && podeSalvar)
@@ -237,11 +244,15 @@ if (!rend) {
   } else if (import.meta.env.DEV && opcoesDev.vista === 'nome') {
     estado = irParaOvo(criarEstado());
     estado = { ...estado, etapa: 'nome', toquesOvo: 3, descobertas: ['faisca'] };
-  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.nivel || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null)) {
+  } else if (import.meta.env.DEV && (opcoesDev.em || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.amigos.length || opcoesDev.nivel || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null)) {
+    const poderesDev = [...new Set([
+      ...opcoesDev.poderes,
+      ...opcoesDev.amigos.map(a => PODER_DO_AMIGO[a]).filter(Boolean),
+    ])];
     estado = criarEstado({
       etapa: 'jogando',
-      idade: opcoesDev.idade || 'filhote',
-      poderes: opcoesDev.poderes,
+      idade: opcoesDev.idade || (opcoesDev.amigos.length ? 'jovem' : 'filhote'),
+      poderes: poderesDev,
       nivel: opcoesDev.nivel || 'aventura',
       x: opcoesDev.em?.x,
       z: opcoesDev.em?.z,
@@ -249,6 +260,13 @@ if (!rend) {
       direcao: opcoesDev.direcao ?? 0,
       modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
     });
+    if (opcoesDev.amigos.length) {
+      const amigosDev = { ...estado.amigos };
+      for (const a of opcoesDev.amigos) {
+        amigosDev[a] = { etapa: 'amigo', passo: 0, dados: {} };
+      }
+      estado = { ...estado, amigos: amigosDev };
+    }
     if (opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null) {
       estado = {
         ...estado,
@@ -355,6 +373,7 @@ if (!rend) {
   const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
+  const amigosCena = criarAmigosCena(cena);
   const lugares = criarLugares(cena, {
     braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
   });
@@ -704,8 +723,16 @@ if (!rend) {
     }
   }
 
+  function contextoInteracao() {
+    camera.getWorldDirection(dirCamVec);
+    return {
+      posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
+    };
+  }
+
   function calcularAcaoE() {
-    return acaoPerto(estado);
+    return acaoPerto(estado, contextoInteracao());
   }
 
   function salvarAgora() {
@@ -830,21 +857,132 @@ if (!rend) {
     if (telaConfirmar) telaConfirmar.hidden = true;
   }
 
+  function processarEventosJogo(eventos) {
+    let salvarPorEvento = false;
+    let teveDescoberta = false;
+    for (const ev of eventos) {
+      if (ev.tipo === 'respingo') tocar('respingo');
+      if (ev.tipo === 'estrela') {
+        salvarPorEvento = true;
+        tocar('estrela');
+        if (ev.novoEnfeite) {
+          mostrarAviso('enfeite', `Novo enfeite no Armário: ${ev.novoEnfeite.nome}!`, 6);
+        }
+      }
+      tratarAvisoDoVoo(ev);
+      if (ev.tipo === 'mirante') {
+        salvarPorEvento = true;
+        tocar('descoberta');
+        tempoFeliz = 2.0;
+        const vs = ev.vistas ?? [];
+        const txtPan = formatarFala(FALAS_MIRANTE.panorama, {
+          a: vs[0]?.nome || 'o mar',
+          rumoA: vs[0]?.rumo || 'norte',
+          b: vs[1]?.nome || 'o Ninho',
+          rumoB: vs[1]?.rumo || 'sul',
+          c: vs[2]?.nome || 'outras ilhas',
+          rumoC: vs[2]?.rumo || 'leste',
+        });
+        mostrarConversaCoruja(`${txtPan} ${FALAS_MIRANTE.mapa}`, 8);
+        const movRed = estado.opcoes?.movimentoReduzido
+          || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        controleCamera.iniciarPanorama({
+          x: ev.mirante.x,
+          y: Math.max(0, alturaDoTerreno(ev.mirante.x, ev.mirante.z)) + 13,
+          z: ev.mirante.z,
+        }, { duracao: 6, movimentoReduzido: movRed, direcao: estado.posicao.direcao });
+      }
+      if (ev.tipo === 'relogioFala') {
+        mostrarConversaCoruja(ev.fala, 12);
+      }
+      if (ev.tipo === 'relogioErro') {
+        ultimoMarcoRelogio = ev.marcoIndex;
+        mostrarConversaCoruja(ev.fala, 8);
+      }
+      if (ev.tipo === 'relogioConcluido') {
+        salvarPorEvento = true;
+        ultimoMarcoRelogio = ev.marcoIndex;
+        tocar('acerto');
+        tempoFeliz = 2.5;
+        mostrarConversaCoruja(ev.fala, 8);
+      }
+      if (ev.tipo === 'amigoFala') {
+        mostrarConversaCoruja(ev.texto, 10);
+      }
+      if (ev.tipo === 'amigoVoar') {
+        amigosCena.iniciarVoo(ev.amigo, ev.de, ev.para, camera.position, dirCamVec);
+      }
+      if (ev.tipo === 'amigoPasso') {
+        tocar('acerto');
+        salvarPorEvento = true;
+      }
+      if (ev.tipo === 'amigo') {
+        tocar('amizade');
+        tempoFeliz = 2.5;
+        teveDescoberta = true;
+        salvarPorEvento = true;
+      }
+      if (ev.tipo === 'poder' || ev.tipo === 'salvar') {
+        salvarPorEvento = true;
+      }
+      if (ev.tipo === 'descoberta' && ev.entrada) {
+        salvarPorEvento = true;
+        teveDescoberta = true;
+        tocar('descoberta');
+        tempoFeliz = 2.0;
+        const ent = ev.entrada;
+        const abaMeta = ABAS_CADERNO.find(a => a.id === ent.aba);
+        const cnt = contagens(estado);
+        const nAba = cnt.porAba[ent.aba]?.tem ?? 1;
+        hud.enfileirarDescoberta({
+          titulo: 'Nova descoberta!',
+          nome: ent.id === 'faisca' ? estado.dragao.nome : ent.nome,
+          conta: `${abaMeta?.rotuloConta ?? ent.aba} · ${nAba} de ${abaMeta?.total ?? 0}`,
+          figura: ent.figura || 'brilho',
+        });
+      }
+      if (ev.tipo === 'crescer') {
+        salvarPorEvento = true;
+        tocar('crescer');
+        tempoFeliz = 3.0;
+        idadeAnteriorCrescimento = idadeAlvoCrescimento;
+        idadeAlvoCrescimento = ev.idade;
+        tempoCrescimento = 0;
+        trocouMalhaCrescimento = false;
+        const textoGrow = formatarFala(PISTAS_TUTORIAL.cresceu, { nome: estado.dragao.nome });
+        hud.anunciarCrescimento(textoGrow);
+      }
+    }
+    if (teveDescoberta) {
+      registrarPassaporteSePreciso(true);
+    }
+    if (salvarPorEvento) {
+      salvarAgora();
+    }
+    return salvarPorEvento;
+  }
+
   function acionarE() {
-    const acao = calcularAcaoE();
+    const ctx = contextoInteracao();
+    const res = executarAcaoE(estado, ctx);
+    estado = res.estado;
+    if (res.eventos.length > 0) {
+      processarEventosJogo(res.eventos);
+    }
+    const acao = res.acao;
     if (!acao) return;
     tocar('clique');
     if (acao.tipo === 'coruja') {
-      const res = conversarComCoruja(estado);
-      estado = res.estado;
-      mostrarConversaCoruja(res.fala, 10);
+      const resCoruja = conversarComCoruja(estado);
+      estado = resCoruja.estado;
+      mostrarConversaCoruja(resCoruja.fala, 10);
       salvarAgora();
       return;
     }
     if (acao.tipo === 'relogio') {
-      const res = iniciarAtividadeRelogio(estado);
-      estado = res.estado;
-      mostrarConversaCoruja(res.fala, 8);
+      const resRel = iniciarAtividadeRelogio(estado);
+      estado = resRel.estado;
+      mostrarConversaCoruja(resRel.fala, 8);
       return;
     }
     if (acao.tipo === 'armario') {
@@ -911,6 +1049,11 @@ if (!rend) {
       conversaCoruja = '';
       tempoConversaCoruja = 0;
       tocar('clique');
+    },
+    aoEscolherPoder: (poderId) => {
+      estado = escolherPoder(estado, poderId);
+      tocar('clique');
+      salvarAgora();
     },
   });
 
@@ -1448,6 +1591,13 @@ if (!rend) {
         cadernoTela.abrir(estado);
       } else if (e.code === 'KeyE') {
         acionarE();
+      } else if (/^Digit[1-7]$/.test(e.code)) {
+        const slot = PODERES_INFO[Number(e.code.slice(5)) - 1];
+        if (slot?.escolhivel && estado.poderes?.includes(slot.id)) {
+          estado = escolherPoder(estado, slot.id);
+          tocar('clique');
+          salvarAgora();
+        }
       }
     }
   });
@@ -1500,6 +1650,7 @@ if (!rend) {
   espalhar.atualizar(camera.position, { mostrarTudo });
   lugares.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, camera.position, { mostrarTudo });
   bichos.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
+  amigosCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
 
   if (import.meta.env.DEV && opcoesDev.vista === 'caderno') {
@@ -1598,12 +1749,14 @@ if (!rend) {
         ceu.focarSombra(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
-        bichos.atualizar(t, estado, camera.position);
+        const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
+        amigosCena.atualizar(t, estado, camera.position);
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
           poderes: estado.poderes,
           amigos: estado.amigos,
           relogioFeito: Boolean(estado.relogioFeito),
+          posicoesBichos: posicoesBichosParado,
         });
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
         lugares.atualizarEstado(estado, dirSolAtual(), t);
@@ -1654,89 +1807,11 @@ if (!rend) {
         sincronizarAmbienteDoTempo(t);
         hud.avancarAvisos(dt);
 
-        let salvarPorEvento = false;
-        let teveDescoberta = false;
-        for (const ev of res.eventos) {
-          if (ev.tipo === 'respingo') tocar('respingo');
-          if (ev.tipo === 'estrela') {
-            salvarPorEvento = true;
-            tocar('estrela');
-            if (ev.novoEnfeite) {
-              mostrarAviso('enfeite', `Novo enfeite no Armário: ${ev.novoEnfeite.nome}!`, 6);
-            }
-          }
-          tratarAvisoDoVoo(ev);
-          if (ev.tipo === 'mirante') {
-            salvarPorEvento = true;
-            tocar('descoberta');
-            tempoFeliz = 2.0;
-            const vs = ev.vistas ?? [];
-            const txtPan = formatarFala(FALAS_MIRANTE.panorama, {
-              a: vs[0]?.nome || 'o mar',
-              rumoA: vs[0]?.rumo || 'norte',
-              b: vs[1]?.nome || 'o Ninho',
-              rumoB: vs[1]?.rumo || 'sul',
-              c: vs[2]?.nome || 'outras ilhas',
-              rumoC: vs[2]?.rumo || 'leste',
-            });
-            mostrarConversaCoruja(`${txtPan} ${FALAS_MIRANTE.mapa}`, 8);
-            const movRed = estado.opcoes?.movimentoReduzido
-              || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            controleCamera.iniciarPanorama({
-              x: ev.mirante.x,
-              y: Math.max(0, alturaDoTerreno(ev.mirante.x, ev.mirante.z)) + 13,
-              z: ev.mirante.z,
-            }, { duracao: 6, movimentoReduzido: movRed, direcao: estado.posicao.direcao });
-          }
-          if (ev.tipo === 'relogioFala') {
-            mostrarConversaCoruja(ev.fala, 12);
-          }
-          if (ev.tipo === 'relogioErro') {
-            ultimoMarcoRelogio = ev.marcoIndex;
-            mostrarConversaCoruja(ev.fala, 8);
-          }
-          if (ev.tipo === 'relogioConcluido') {
-            salvarPorEvento = true;
-            ultimoMarcoRelogio = ev.marcoIndex;
-            tocar('acerto');
-            tempoFeliz = 2.5;
-            mostrarConversaCoruja(ev.fala, 8);
-          }
-          if (ev.tipo === 'descoberta' && ev.entrada) {
-            salvarPorEvento = true;
-            teveDescoberta = true;
-            tocar('descoberta');
-            tempoFeliz = 2.0;
-            const ent = ev.entrada;
-            const abaMeta = ABAS_CADERNO.find(a => a.id === ent.aba);
-            const cnt = contagens(estado);
-            const nAba = cnt.porAba[ent.aba]?.tem ?? 1;
-            hud.enfileirarDescoberta({
-              titulo: 'Nova descoberta!',
-              nome: ent.id === 'faisca' ? estado.dragao.nome : ent.nome,
-              conta: `${abaMeta?.rotuloConta ?? ent.aba} · ${nAba} de ${abaMeta?.total ?? 0}`,
-              figura: ent.figura || 'brilho',
-            });
-          }
-          if (ev.tipo === 'crescer') {
-            salvarPorEvento = true;
-            tocar('crescer');
-            tempoFeliz = 3.0;
-            idadeAnteriorCrescimento = idadeAlvoCrescimento;
-            idadeAlvoCrescimento = ev.idade;
-            tempoCrescimento = 0;
-            trocouMalhaCrescimento = false;
-            const textoGrow = formatarFala(PISTAS_TUTORIAL.cresceu, { nome: estado.dragao.nome });
-            hud.anunciarCrescimento(textoGrow);
-          }
-        }
-
-        if (teveDescoberta) {
-          registrarPassaporteSePreciso(true);
-        }
-        if (salvarPorEvento || tempoSemSalvar >= 15) {
+        const salvouNoPasso = processarEventosJogo(res.eventos);
+        if (!salvouNoPasso && tempoSemSalvar >= 15) {
           salvarAgora();
         }
+        amigosCena.atualizar(t, estado, camera.position);
 
         const p = estado.posicao;
         dragaoJogador.raiz.position.set(p.x, p.y, p.z);

@@ -366,6 +366,12 @@ const RECEITAS = {
     nota(ctx, { frequencia: 987.77, duracao: 0.12, tipo: 'sine', volume: 0.13, inicio: 0 });
     nota(ctx, { frequencia: 1318.51, duracao: 0.24, tipo: 'triangle', volume: 0.14, inicio: 0.06 });
   },
+
+  // Novo amigo dragão (J16): 2 notas alegres (2.6).
+  amizade: ctx => {
+    nota(ctx, { frequencia: 587.33, duracao: 0.16, tipo: 'triangle', volume: 0.15, inicio: 0 });
+    nota(ctx, { frequencia: 880.0, duracao: 0.28, tipo: 'triangle', volume: 0.16, inicio: 0.13 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

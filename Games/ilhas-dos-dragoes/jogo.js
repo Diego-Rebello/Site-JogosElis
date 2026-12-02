@@ -41,6 +41,19 @@ import {
   textoDaPista,
   verificarMarcoRelogio,
 } from './pistas.js';
+import {
+  acaoAmigo,
+  amigoPertoParaFalar,
+  atualizarAmigos,
+  estaCarregandoBloco,
+} from './amigos.js';
+import {
+  alvoDePoderPerto,
+  escolherPoder,
+  usarSoproLivre,
+} from './poderes.js';
+
+export { escolherPoder };
 
 const CAMPO_POUSO = LUGARES.find(l => l.id === 'campo-de-pouso');
 const NINHO_LUGAR = LUGARES.find(l => l.id === 'ninho');
@@ -312,14 +325,17 @@ export const RAIO_BAU = 4.5;
 const CASA_CORUJA = LUGARES.find(l => l.id === 'casa-da-coruja');
 const RELOGIO_DE_SOL = LUGARES.find(l => l.id === 'relogio-de-sol');
 
-/** A ação da tecla E onde o dragão está: `{ tipo, rotulo }` ou null. */
-export function acaoPerto(estado) {
+/** A ação da tecla E onde o dragão está (prioridade da seção 1.9): `{ tipo, rotulo }` ou null. */
+export function acaoPerto(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return null;
   const p = estado.posicao;
   const perto = (lugar, raio) => Math.hypot(p.x - lugar.x, p.z - lugar.z) <= raio;
+  // 1. Falar (Coruja a 12 m, amigo a 8 m, Relógio, Armário)
   if (perto(CASA_CORUJA, 12)) {
     return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
   }
+  const acaoAmg = amigoPertoParaFalar(estado, contexto);
+  if (acaoAmg) return acaoAmg;
   if (!estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && perto(RELOGIO_DE_SOL, 10)) {
     return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
   }
@@ -327,10 +343,29 @@ export function acaoPerto(estado) {
   if (baixo && perto(BAU_ARMARIO, RAIO_BAU)) {
     return { tipo: 'armario', rotulo: 'E: abrir o Armário' };
   }
+  // 2 & 3. Pegar/soltar ou usar poder no alvo do lugar (C2–C7)
+  const acaoPoder = alvoDePoderPerto(estado, contexto);
+  if (acaoPoder) return acaoPoder;
+  // 4 (de lugar). Descansar no Ninho
   if (p.modo === 'chao' && perto(NINHO_LUGAR, 10)) {
     return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   }
   return null;
+}
+
+/** Executa a ação do botão E ligada a amigos/poderes ou dispara o sopro livre (seção 1.9). */
+export function executarAcaoE(estado, contexto = {}) {
+  if (estado?.etapa !== 'jogando') return { estado, eventos: [], acao: null };
+  const acao = acaoPerto(estado, contexto);
+  if (acao && ['coruja', 'relogio', 'armario', 'dormir'].includes(acao.tipo)) {
+    return { estado, eventos: [], acao };
+  }
+  if (acao && ['amigo', 'bloco', 'atividade'].includes(acao.tipo)) {
+    const res = acaoAmigo(estado, { ...contexto, acao });
+    return { estado: res.estado, eventos: res.eventos, acao };
+  }
+  const resLivre = usarSoproLivre(estado);
+  return { estado: resLivre.estado, eventos: resLivre.eventos, acao: null };
 }
 
 export function escolherEnfeite(estado, id) {
@@ -432,7 +467,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     idade: estado.dragao.idade,
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: false,
+    carregando: estaCarregandoBloco(estado),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
   });
 
@@ -626,6 +661,14 @@ export function passo(estado, entrada, dt, contexto = {}) {
         mira.delete(ent.id);
       }
     }
+  }
+
+  // Atualiza máquinas de estado dos amigos dragões (Fase C)
+  const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
+  const resAmigos = atualizarAmigos(proximo, dt, { ...contexto, faseAtual });
+  proximo = resAmigos.estado;
+  if (resAmigos.eventos.length > 0) {
+    eventos.push(...resAmigos.eventos);
   }
 
   const novaIdade = deveCrescer(proximo);

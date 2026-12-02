@@ -5,10 +5,13 @@ import {
   pontoMaisProximo,
 } from '../caderno.js';
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
+import { alturaDoTerreno } from '../mundo.js';
+import { alvosFaroProximos } from '../poderes.js';
 import { pontaDaAsa } from './enfeites.js';
 import * as P from './pecas.js';
 
 const MAX_BRILHOS = 128;
+const MAX_PEGADAS_FARO = 32;
 const PARTICULAS_CRESCER = 36;
 
 /**
@@ -218,6 +221,66 @@ export function criarEfeitos(cena) {
   let ultimoRastro = -1;
   const pontaV = new THREE.Vector3();
 
+  // -------- Pegadas brilhantes do Faro (1 InstancedMesh, a cada 2 m até 60 m) --------
+  const geoPegada = new THREE.CircleGeometry(0.48, 8);
+  geoPegada.rotateX(-Math.PI / 2);
+  const matPegada = new THREE.MeshBasicMaterial({
+    color: 0xa8ff78,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const instPegadas = new THREE.InstancedMesh(geoPegada, matPegada, MAX_PEGADAS_FARO);
+  instPegadas.name = 'pegadas-faro';
+  instPegadas.count = 0;
+  instPegadas.frustumCulled = false;
+  cena.add(instPegadas);
+  const matPegadaInst = new THREE.Matrix4();
+  const posPegadaV = new THREE.Vector3();
+  const quatPegada = new THREE.Quaternion();
+  const escPegada = new THREE.Vector3();
+
+  function atualizarPegadasFaro(t, estado, contexto) {
+    const alvos = alvosFaroProximos(estado, estado.posicao, contexto);
+    if (alvos.length === 0) {
+      instPegadas.count = 0;
+      return;
+    }
+    const alvo = alvos[0];
+    const ref = estado.posicao;
+    const dx = alvo.x - ref.x;
+    const dz = alvo.z - ref.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 2.2) {
+      instPegadas.count = 0;
+      return;
+    }
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const lx = -nz;
+    const lz = nx;
+    const ang = Math.atan2(nx, nz);
+    quatPegada.setFromAxisAngle(eixoY, ang);
+
+    const qtd = Math.min(MAX_PEGADAS_FARO, Math.floor((dist - 1) / 2));
+    for (let i = 0; i < qtd; i += 1) {
+      const passoDist = 2 + i * 2;
+      const lado = i % 2 === 0 ? 0.36 : -0.36;
+      const px = ref.x + nx * passoDist + lx * lado;
+      const pz = ref.z + nz * passoDist + lz * lado;
+      const py = Math.max(0.15, alturaDoTerreno(px, pz) + 0.16);
+      const pulso = 0.78 + Math.sin(t * 5 - i * 0.7) * 0.25;
+      posPegadaV.set(px, py, pz);
+      escPegada.setScalar(pulso);
+      matPegadaInst.compose(posPegadaV, quatPegada, escPegada);
+      instPegadas.setMatrixAt(i, matPegadaInst);
+    }
+    instPegadas.count = qtd;
+    instPegadas.instanceMatrix.needsUpdate = true;
+    matPegada.opacity = 0.62 + Math.sin(t * 4) * 0.16;
+  }
+
   function atualizarRastro(t, estado, dragao) {
     const usa = estado.dragao?.enfeiteUsado === 'rastro-asas' && Boolean(dragao);
     pontosRastro.visible = usa;
@@ -259,6 +322,7 @@ export function criarEfeitos(cena) {
 
     const ref = estado.posicao;
     atualizarRastro(t, estado, contexto.dragao);
+    atualizarPegadasFaro(t, estado, contexto);
 
     const candidatas = entradasComBrilho(estado, contexto);
     const raio = alcanceBrilho(estado.nivel);

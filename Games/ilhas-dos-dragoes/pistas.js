@@ -9,6 +9,7 @@ import {
 import {
   DICAS_CORUJA, FALAS_RELOGIO, PISTAS_HISTORIA, PISTAS_TUTORIAL, formatarFala, rumoPorExtenso,
 } from './falas.js';
+import { pistaDaAtividade } from './amigos.js';
 
 export const ORDEM_PISTAS = Object.freeze([
   'andar',
@@ -63,6 +64,11 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
   const amigos = estado?.amigos ?? {};
   const hora = estado?.relogio?.hora ?? 9;
   const ehNoite = hora >= 19 || hora < 5;
+
+  if (faseAtiva('C', faseAtual) && estado?.etapa === 'jogando') {
+    const ativa = pistaDaAtividade(estado, estado?.nivel ?? 'aventura');
+    if (ativa) return ativa.id;
+  }
 
   // Lua passa na frente de todas à noite quando o dragão já é jovem e o dragão-lua ainda não é amigo
   if (
@@ -226,6 +232,10 @@ function referenciaDesafio(pistaId, estado) {
 /** Formata a pista para o HUD e marca do mapa segundo o nível (seção 1.8 e Apêndice A.3). */
 export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura') {
   const nivelValido = ['passeio', 'aventura', 'desafio'].includes(nivel) ? nivel : 'aventura';
+  const ativa = pistaDaAtividade(estado, nivelValido);
+  if (ativa && (pistaId === ativa.id || `atividade-${pistaId}` === ativa.id)) {
+    return ativa;
+  }
   const pos = estado?.posicao ?? { x: -48, y: 8, z: 238 };
   const alvo = alvoDaPista(pistaId, estado);
   const nomeDragao = estado?.dragao?.nome || 'Faísca';

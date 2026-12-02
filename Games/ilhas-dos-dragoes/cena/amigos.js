@@ -1,0 +1,183 @@
+// cena/amigos.js — modelos 3D dos 7 amigos dragões, poses, voos de transição e culling (300 m).
+
+import * as THREE from 'three';
+import {
+  AMIGOS_IDS,
+  obterEstadoAmigo,
+  posicaoDoAmigo,
+} from '../amigos.js';
+import { FASE_ATIVA, faseAtiva } from '../caderno.js';
+import { aplicarPose, criarDragao, juntarDragao } from './dragao.js';
+
+const DISTANCIA_VISIVEL = 300;
+const DURACAO_VOO_FOLHA = 2.6;
+
+/**
+ * Gerencia a representação 3D dos 7 amigos dragões (criados sob demanda ao chegar a <= 350 m
+ * e ocultados além de 300 m para manter o orçamento de chamadas da seção 2.4).
+ */
+export function criarAmigosCena(cena) {
+  const modelos = new Map();
+  const voos = new Map();
+  const posTmp = new THREE.Vector3();
+  const meioTmp = new THREE.Vector3();
+
+  // Aro dourado para destacar um amigo quando a dica do Passeio brilha
+  const haloDica = new THREE.Mesh(
+    new THREE.RingGeometry(1.4, 2.2, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe46b,
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  haloDica.rotation.x = -Math.PI / 2;
+  haloDica.visible = false;
+  cena.add(haloDica);
+
+  function obterModelo(especie) {
+    if (!modelos.has(especie)) {
+      const d = juntarDragao(criarDragao({ especie, idade: 0.75 }));
+      d.raiz.name = `amigo-${especie}`;
+      d.raiz.visible = false;
+      cena.add(d.raiz);
+      modelos.set(especie, d);
+    }
+    return modelos.get(especie);
+  }
+
+  function iniciarVoo(especie, de, para, posCam, dirCam) {
+    if (!de || !para) return;
+    if (posCam && dirCam) {
+      meioTmp.set(
+        posCam.x + dirCam.x * 8,
+        Math.max(de.y, para.y) + 5.5,
+        posCam.z + dirCam.z * 8,
+      );
+    } else {
+      meioTmp.set(
+        (de.x + para.x) * 0.5,
+        Math.max(de.y, para.y) + 7,
+        (de.z + para.z) * 0.5,
+      );
+    }
+    voos.set(especie, {
+      de: { ...de },
+      meio: { x: meioTmp.x, y: meioTmp.y, z: meioTmp.z },
+      para: { ...para },
+    });
+  }
+
+  function atualizar(t, estado, posCam, { faseAtual = FASE_ATIVA } = {}) {
+    if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') {
+      for (const m of modelos.values()) m.raiz.visible = false;
+      haloDica.visible = false;
+      return;
+    }
+
+    const idadeJogador = estado?.dragao?.idade ?? 'filhote';
+    const hora = estado?.relogio?.hora ?? 9;
+    const ehNoite = hora >= 19 || hora < 5;
+    let mostrouHalo = false;
+
+    for (const id of AMIGOS_IDS) {
+      if (id === 'lua' && (!ehNoite || idadeJogador === 'filhote')) {
+        const m = modelos.get(id);
+        if (m) m.raiz.visible = false;
+        continue;
+      }
+
+      const info = obterEstadoAmigo(estado, id);
+      const posBase = posicaoDoAmigo(estado, id);
+      let px = posBase.x;
+      let py = posBase.y;
+      let pz = posBase.z;
+      let rotY = 0.4;
+      let pose = 'parado';
+      let tempoPose = t;
+      let opcoesPose = {};
+
+      if (id === 'folha') {
+        const tempoVoo = info.dados?.tempoVoo ?? 0;
+        if (tempoVoo > 0 && info.dados?.vooDe && info.dados?.vooPara) {
+          const voo = voos.get('folha');
+          const de = voo?.de ?? info.dados.vooDe;
+          const para = voo?.para ?? info.dados.vooPara;
+          const meio = voo?.meio ?? {
+            x: (de.x + para.x) * 0.5,
+            y: Math.max(de.y, para.y) + 7,
+            z: (de.z + para.z) * 0.5,
+          };
+          const u = Math.max(0, Math.min(1, 1 - tempoVoo / DURACAO_VOO_FOLHA));
+          const inv = 1 - u;
+          px = inv * inv * de.x + 2 * inv * u * meio.x + u * u * para.x;
+          py = inv * inv * de.y + 2 * inv * u * meio.y + u * u * para.y;
+          pz = inv * inv * de.z + 2 * inv * u * meio.z + u * u * para.z;
+          const tx = 2 * inv * (meio.x - de.x) + 2 * u * (para.x - meio.x);
+          const tz = 2 * inv * (meio.z - de.z) + 2 * u * (para.z - meio.z);
+          rotY = Math.atan2(tx, tz);
+          pose = 'voando';
+        } else {
+          voos.delete('folha');
+          if (info.etapa === 'escondido' || info.etapa === 'atividade') {
+            pose = 'parado';
+            // Quase sem respirar enquanto camuflado (C1 / 1.10.1)
+            tempoPose = t * 0.1;
+          }
+          if (info.dados?.brilharDica) {
+            haloDica.visible = true;
+            haloDica.position.set(px, py + 0.35, pz);
+            haloDica.scale.setScalar(1 + Math.sin(t * 4) * 0.15);
+            mostrouHalo = true;
+          }
+        }
+      } else if (id === 'agua') {
+        pose = 'planando';
+        py = 0.2;
+        opcoesPose = { inclinacao: 0.12 };
+      } else if (id === 'lua') {
+        pose = 'planando';
+        const ang = t * 0.35;
+        const cx = -18;
+        const cz = 262;
+        px = cx + Math.cos(ang) * 40;
+        pz = cz + Math.sin(ang) * 40;
+        rotY = Math.atan2(-Math.sin(ang), Math.cos(ang));
+        opcoesPose = { inclinacao: 0.25 };
+      }
+
+      if (posCam) {
+        const dist = posTmp.set(px, py, pz).distanceTo(posCam);
+        if (dist > DISTANCIA_VISIVEL) {
+          const existente = modelos.get(id);
+          if (existente) existente.raiz.visible = false;
+          continue;
+        }
+      }
+
+      const d = obterModelo(id);
+      d.raiz.visible = true;
+      d.raiz.position.set(px, py, pz);
+      if (id !== 'folha' || info.dados?.tempoVoo > 0) {
+        d.raiz.rotation.y = rotY;
+      } else {
+        // Olha em direção aproximada ao jogador ou fica estático camuflado
+        d.raiz.rotation.y = 0.4;
+      }
+      aplicarPose(d, pose, tempoPose, opcoesPose);
+    }
+
+    if (!mostrouHalo) {
+      haloDica.visible = false;
+    }
+  }
+
+  return {
+    atualizar,
+    iniciarVoo,
+    obterModelo,
+  };
+}
