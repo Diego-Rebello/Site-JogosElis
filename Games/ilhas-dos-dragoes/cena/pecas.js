@@ -889,7 +889,8 @@ export function juntarComCores(grupo, { sombra = true } = {}) {
       cores[i * 3 + 2] = corMat.b * (base ? base.getZ(i) : 1);
     }
     // MeshBasicMaterial (olhinhos, brilhos) não depende da luz: vira brilho próprio.
-    const em = new Float32Array(n * 3);
+    // Dragão já junto traz o brilho por vértice.
+    const em = new Float32Array(g.attributes.aEmissive?.array ?? n * 3);
     const emCor = o.material.isMeshBasicMaterial ? corMat : o.material.emissive;
     const emInt = o.material.isMeshBasicMaterial ? 0.55 : (o.material.emissiveIntensity ?? 0);
     if (emCor && emInt) {

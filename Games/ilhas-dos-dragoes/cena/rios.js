@@ -1,4 +1,5 @@
-// rios.js — o que desce a encosta: a geleira, o riacho do Monte Brasa e a cachoeira dos Picos.
+// rios.js — o que desce a encosta: a geleira, o riacho e o rio de lava do Monte Brasa e a cachoeira
+// dos Picos.
 //
 // Este arquivo é igual na referência e no jogo (Games/ilhas-dos-dragoes/cena/rios.js): por isso
 // não importa mundo.js. Quem chama passa `alturaDoTerreno` e o caminho (`RIOS`, de mundo.js).
@@ -177,6 +178,31 @@ export function criarRiacho(caminho, alturaDoTerreno) {
   }
   g.userData.meio = secoes[meio];
   return g;
+}
+
+/**
+ * O rio de lava do Monte Brasa (D1). Com `ponte`, faz só o trecho esfriado: rocha escura e grossa,
+ * mais larga que a lava, de margem a margem.
+ */
+export function criarRioDeLava(caminho, alturaDoTerreno, { ponte = false } = {}) {
+  const tons = (ponte ? [0x4a434a, 0x5f575e, 0x3a343a] : [0xff5a10, 0xff8a1f, 0xffc23d]).map(c => new THREE.Color(c));
+  const { malha } = montarFita(caminho, alturaDoTerreno, {
+    passo: 1.5,
+    fatias: 6,
+    material: ponte
+      ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 })
+      : new THREE.MeshBasicMaterial({ vertexColors: true }),
+    perfil: (o, i) => {
+      if (Math.abs(o) > 0.99) return -0.6;
+      return ponte ? 0.75 + ((i * 7 + Math.round(o * 3)) % 3) * 0.12 : 0.35 - o * o * 0.2;
+    },
+    corDe: (o, i) => {
+      if (ponte) return tons[(i * 2 + Math.round(o * 3) + 6) % 3];
+      // a lava é mais clara no meio e escurece na margem, onde já começa a esfriar
+      return Math.abs(o) > 0.8 ? new THREE.Color(0x8c2a0c) : tons[(i * 2 + Math.round(o * 4) + 8) % 5 === 0 ? 2 : (i + Math.round(o * 2) + 4) % 2];
+    },
+  });
+  return malha;
 }
 
 /** Listras verticais de água e espuma, feitas aqui mesmo: correndo, parecem a água caindo. */

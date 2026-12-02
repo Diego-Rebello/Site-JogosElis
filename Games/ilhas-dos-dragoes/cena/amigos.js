@@ -14,6 +14,8 @@ import { anelDeVento, juntarComCores } from './pecas.js';
 
 const DISTANCIA_VISIVEL = 300;
 const DURACAO_VOO_FOLHA = 2.6;
+/** Sentado no poleiro e a mais de 16 m da câmera, o amigo vira uma malha só (eram 27, e outras 27 na sombra). */
+const DISTANCIA_ESTATUA = 16;
 
 /**
  * Gerencia a representação 3D dos 7 amigos dragões (criados sob demanda ao chegar a <= 350 m
@@ -21,6 +23,7 @@ const DURACAO_VOO_FOLHA = 2.6;
  */
 export function criarAmigosCena(cena) {
   const modelos = new Map();
+  const estatuas = new Map();
   const voos = new Map();
   const brincadeiras = new Map();
   let ultimoTempo = -1;
@@ -76,6 +79,17 @@ export function criarAmigosCena(cena) {
     return modelos.get(especie);
   }
 
+  function obterEstatua(id, d) {
+    if (!estatuas.has(id)) {
+      aplicarPose(d, 'sentado', 2); // de olhos abertos
+      const e = juntarComCores(d.raiz);
+      for (const m of e.children) m.receiveShadow = false;
+      cena.add(e);
+      estatuas.set(id, e);
+    }
+    return estatuas.get(id);
+  }
+
   function iniciarVoo(especie, de, para, posCam, dirCam) {
     if (!de || !para) return;
     if (posCam && dirCam) {
@@ -100,12 +114,13 @@ export function criarAmigosCena(cena) {
 
   function dispararBrincadeira(amigoId) {
     if (!amigoId) return;
-    brincadeiras.set(amigoId, 2.2);
+    brincadeiras.set(amigoId, 1.3);
   }
 
   function atualizar(t, estado, posCam, { faseAtual = FASE_ATIVA } = {}) {
     if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') {
       for (const m of modelos.values()) m.raiz.visible = false;
+      for (const e of estatuas.values()) e.visible = false;
       haloDica.visible = false;
       return;
     }
@@ -123,6 +138,7 @@ export function criarAmigosCena(cena) {
     const ehNoite = hora >= 19 || hora < 5;
     let mostrouHalo = false;
 
+    for (const e of estatuas.values()) e.visible = false;
     for (const id of AMIGOS_IDS) {
       if (id === 'lua' && !estado?.festivalEmCurso && (!ehNoite || idadeJogador === 'filhote')) {
         const m = modelos.get(id);
@@ -144,13 +160,10 @@ export function criarAmigosCena(cena) {
       if (noSantuario) {
         py = posBase.y + 0.48;
         rotY = Math.atan2(-18 - px, 262 - pz);
-        if (estado?.festivalEmCurso) {
-          pose = 'feliz';
-        } else if (brincadeiras.has(id)) {
-          pose = ['brasa', 'gelo', 'cristal'].includes(id) ? 'soprando' : 'feliz';
-        } else {
-          pose = 'sentado';
-        }
+        // cada um dança no seu tempo
+        tempoPose = t + AMIGOS_IDS.indexOf(id) * 0.37;
+        if (brincadeiras.has(id)) pose = 'soprando';
+        else pose = estado?.festivalEmCurso ? 'feliz' : 'sentado';
       } else if (id === 'folha') {
         const tempoVoo = info.dados?.tempoVoo ?? 0;
         if (tempoVoo > 0 && info.dados?.vooDe && info.dados?.vooPara) {
@@ -211,7 +224,17 @@ export function criarAmigosCena(cena) {
       }
 
       const d = obterModelo(id);
-      d.raiz.visible = true;
+      d.raiz.visible = pose !== 'sentado' || distCam <= DISTANCIA_ESTATUA;
+      if (!d.raiz.visible) {
+        const e = obterEstatua(id, d);
+        e.visible = true;
+        for (const m of e.children) m.castShadow = distCam <= 32;
+        e.position.set(px, py, pz);
+        e.rotation.y = rotY;
+        // continua respirando
+        e.scale.y = 1 + Math.sin(tempoPose * 2) * 0.012;
+        continue;
+      }
       const comSombra = distCam <= 55;
       if (d.raiz.userData.castShadow !== comSombra) {
         d.raiz.userData.castShadow = comSombra;

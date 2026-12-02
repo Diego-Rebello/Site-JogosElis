@@ -4,6 +4,7 @@
 
 import { ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno } from './mundo.js';
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
+import { ENTRADA_POR_ID } from './dados.js';
 import { espalharMundo } from './espalhamento.js';
 
 /**
@@ -63,6 +64,14 @@ export const PERFIS = Object.freeze({
   grutaTeto: [[2.2, 0], [2.6, 2.6], [4.2, 2.6], [5.3, 0]],
   pedraDaFoca: pedraChata(2.1, ALTURA_PEDRA_DA_FOCA),
   pedraDaFocaMenor: pedraChata(1.1, 0.5),
+  // Objetos dos segredos (D1), medidos em cena/pecas-segredos.js
+  grutaDeSegredo: [[0, 2.9], [2.6, 2.6], [4.2, 1.6], [5, 0]],
+  bonecoDeNeve: [[0, 1], [2.4, 0.75], [4.2, 0]],
+  cristalGigante: [[0, 2.2], [3, 1.9], [5, 1], [7.4, 0]],
+  fumarola: [[0, 1.6], [1.6, 1.2], [1.9, 0]],
+  geodo: [[0, 1.6], [1.6, 1.4], [2.3, 0]],
+  cogumeloCantor: [[0, 0.4], [1.2, 0.45], [1.8, 1], [2.5, 0]],
+  ossos: [[0, 1.9], [4.8, 1.8], [5.6, 0]],
 });
 
 /** A pedra menor que vem encostada em cada rocha: `[tipo, x, z]` na medida da peça. */
@@ -78,6 +87,18 @@ export const CRISTAIS_CANTANTES = Object.freeze([[0, 0, 1.6], [6, 3, 1.2], [-5, 
 /** Onde fica o baú do Armário, ao lado do Ninho (Etapa B3), e o giro dele. */
 export const BAU_ARMARIO = Object.freeze({ x: -11, z: 264 });
 export const GIRO_DO_BAU = 0.55;
+
+/** Os segredos que são pedra, cristal ou tronco. O resto é baixinho, fica na água ou já tem perfil. */
+const SEGREDOS_QUE_SEGURAM = Object.freeze({
+  'toca-sob-o-ninho': 'grutaDeSegredo',
+  'gruta-de-obsidiana': 'grutaDeSegredo',
+  'pinturas-na-pedra': 'grutaDeSegredo',
+  'boneco-de-neve-antigo': 'bonecoDeNeve',
+  'cristal-de-gelo-gigante': 'cristalGigante',
+  'fumarola-que-assobia': 'fumarola',
+  geodo: 'geodo',
+  'cogumelo-cantor': 'cogumeloCantor',
+});
 
 /** Os 3 ipês-amarelos da Ilha do Ninho. */
 export const IPES = Object.freeze([[12, 306], [58, 284], [50, 268]]);
@@ -138,6 +159,16 @@ function obstaculosDosLugares() {
   }
   for (const lado of [-0.45, 0.45]) {
     por('bau', BAU_ARMARIO.x + Math.cos(GIRO_DO_BAU) * lado, BAU_ARMARIO.z - Math.sin(GIRO_DO_BAU) * lado);
+  }
+  for (const [id, tipo] of Object.entries(SEGREDOS_QUE_SEGURAM)) {
+    const { x, z } = ENTRADA_POR_ID[id].onde;
+    por(tipo, x, z);
+  }
+  // o paredão com o dragão de pedra é comprido: três círculos lado a lado, atrás dos ossos
+  const ossos = ENTRADA_POR_ID['ossos-de-pedra'].onde;
+  const g = (ossos.giro * Math.PI) / 180;
+  for (const lado of [-3, 0, 3]) {
+    por('ossos', ossos.x + Math.cos(g) * lado - Math.sin(g) * 1.6, ossos.z - Math.sin(g) * lado - Math.cos(g) * 1.6, { y: naTerra(ossos.x, ossos.z) });
   }
   const { foca } = BICHO_POR_ID;
   for (const [i, [dx, dz]] of PEDRAS_DA_FOCA.entries()) {

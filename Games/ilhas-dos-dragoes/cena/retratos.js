@@ -102,7 +102,11 @@ export function criarRetratos({
       const m = criarModeloSegredoEstudio(f.id);
       if (!m) return null;
       m.rotation.y = 0.32;
-      return m;
+      // O que é baixinho (trevo, ninho, laje) é fotografado um pouco de cima
+      const t = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+      const g = new THREE.Group().add(m);
+      if (t.y < t.x * 0.5) g.rotation.x = 0.75;
+      return g;
     }
     if (f.tipo === 'planta') {
       if (f.peca === 'arvoreRedonda') return P.juntar(P.arvoreRedonda(f.cor ?? 0xf2c12e));

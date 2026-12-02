@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { criarEspalhamento } from '../Games/ilhas-dos-dragoes/cena/espalhar.js';
 import { criarLugares } from '../Games/ilhas-dos-dragoes/cena/lugares.js';
+import { criarSegredo } from '../Games/ilhas-dos-dragoes/cena/pecas-segredos.js';
 import { ESTRELAS_DO_MUNDO, RAIO_COLETA_ESTRELA } from '../Games/ilhas-dos-dragoes/estrelas.js';
 import { BAU_ARMARIO, acaoPerto, criarEstado, passo } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { podeAtivarMirante } from '../Games/ilhas-dos-dragoes/mapa.js';
 import { marcoPorPosicao } from '../Games/ilhas-dos-dragoes/pistas.js';
 import { ILHAS, LUGARES, alturaDoTerreno } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { circuloNaFaixa, criarObstaculos, obstaculosPerto } from '../Games/ilhas-dos-dragoes/obstaculos.js';
+import { SEGREDOS_DADOS, posicaoDoSegredo } from '../Games/ilhas-dos-dragoes/segredos.js';
 import {
   CORPO_DO_DRAGAO, DADOS_IDADE, alturaDoSuporte, contatoComCirculo, criarEstadoDoVoo, faixaDoCorpo, passoDoVoo,
 } from '../Games/ilhas-dos-dragoes/voo.js';
@@ -273,6 +275,13 @@ describe('Ilhas dos Dragões — árvores, pedras, cristais e construções segu
     const cena = new THREE.Scene();
     criarEspalhamento(cena, { qualidade: 'normal' });
     criarLugares(cena);
+    for (const s of SEGREDOS_DADOS) {
+      const { x, y, z } = posicaoDoSegredo(s);
+      const g = criarSegredo(s.id, false);
+      g.position.set(x, y - 0.1, z);
+      g.rotation.y = (s.giro * Math.PI) / 180;
+      cena.add(g);
+    }
     cena.updateMatrixWorld(true);
     const raio = new THREE.Raycaster();
     const tipos = new Map();

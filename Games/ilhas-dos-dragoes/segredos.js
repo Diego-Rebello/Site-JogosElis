@@ -1,9 +1,11 @@
 // segredos.js — os 24 segredos do arquipélago, ativação por poder e aviso com cadeado (PURO).
 // Segue as seções 1.11, Apêndice B.6 e Etapa D1 do plano J16.
+// Lugar, poder e hora de cada um vêm de dados.js (a mesma entrada que o Caderno usa).
 
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
 import { FASE_ATIVA, descobrir, faseAtiva } from './caderno.js';
-import { ehNoite } from './amigos.js';
+import { ENTRADAS } from './dados.js';
+import { CACHOEIRA_PICOS, ehNoite } from './amigos.js';
 import { AVISOS, formatarFala } from './falas.js';
 
 export const NOMES_PODER_SEGREDO = Object.freeze({
@@ -15,124 +17,41 @@ export const NOMES_PODER_SEGREDO = Object.freeze({
   lua: 'A Luz da lua',
 });
 
-const REGRA_SEGREDO = (
-  id,
-  ilha,
-  x,
-  z,
-  poder,
-  {
-    y = null,
-    raio = 25,
-    hora = null,
-    modo = 'passivo',
-    permanente = false,
-    verbo = '',
-    notaEco = false,
-  } = {},
-) => Object.freeze({
-  id,
-  ilha,
-  x,
-  z,
-  y,
-  raio,
-  poder,
-  hora,
-  modo, // 'passivo' (Faro / Mergulho / Lua) | 'ativo' (Brasa / Gelo / Canto com E)
-  permanente,
-  verbo,
-  notaEco,
+/** Os segredos que pedem E (Sopro de brasa, Sopro gelado e Canto); os outros são achados ao chegar perto. */
+const VERBOS = Object.freeze({
+  'toca-sob-o-ninho': 'iluminar a Toca sob o Ninho',
+  'cogumelo-cantor': 'cantar para o Cogumelo cantor',
+  'colmeia-da-arvore-oca': 'acalmar as abelhas',
+  'ponte-de-lava-fria': 'esfriar a lava',
+  'gruta-de-obsidiana': 'iluminar a Gruta de Obsidiana',
+  'fumarola-que-assobia': 'cantar para a fumarola',
+  'gruta-azul': 'congelar a cachoeira',
+  'cristal-de-gelo-gigante': 'cantar para o cristal de gelo',
+  'farol-de-conchas': 'acender o Farol de conchas',
+  geodo: 'cantar para o geodo',
+  'pinturas-na-pedra': 'iluminar as pinturas na pedra',
+  'eco-que-responde': 'cantar no cânion',
 });
 
-export const SEGREDOS_DADOS = Object.freeze([
-  // Ilha do Ninho (4)
-  REGRA_SEGREDO('ovo-dourado', 'ninho', -58, 248, 'faro'),
-  REGRA_SEGREDO('trevo-de-quatro-folhas', 'ninho', -30, 225, 'faro'),
-  REGRA_SEGREDO('toca-sob-o-ninho', 'ninho', -18, 274, 'brasa', {
-    modo: 'ativo',
-    verbo: 'iluminar a Toca sob o Ninho',
-  }),
-  REGRA_SEGREDO('garrafa-com-mensagem', 'ninho', 115, 355, 'mergulho', { y: -3.0 }),
-
-  // Floresta dos Cogumelos (4)
-  REGRA_SEGREDO('cogumelos-que-brilham', 'floresta', -440, 122, 'lua', { hora: 'noite' }),
-  REGRA_SEGREDO('cogumelo-cantor', 'floresta', -355, 145, 'canto', {
-    modo: 'ativo',
-    verbo: 'cantar para o Cogumelo cantor',
-  }),
-  REGRA_SEGREDO('ninho-do-dragao-folha', 'floresta', -335, 55, 'faro'),
-  REGRA_SEGREDO('colmeia-da-arvore-oca', 'floresta', -435, 45, 'brasa', {
-    modo: 'ativo',
-    verbo: 'acalmar as abelhas',
-  }),
-
-  // Monte Brasa (4)
-  REGRA_SEGREDO('ponte-de-lava-fria', 'vulcao', 10, -300, 'gelo', {
-    modo: 'ativo',
-    permanente: true,
-    verbo: 'esfriar a lava',
-  }),
-  REGRA_SEGREDO('gruta-de-obsidiana', 'vulcao', 20, -315, 'brasa', {
-    modo: 'ativo',
-    verbo: 'iluminar a Gruta de Obsidiana',
-  }),
-  REGRA_SEGREDO('fumarola-que-assobia', 'vulcao', 80, -325, 'canto', {
-    modo: 'ativo',
-    verbo: 'cantar para a fumarola',
-  }),
-  REGRA_SEGREDO('pegadas-de-pedra', 'vulcao', -30, -270, 'faro'),
-
-  // Picos Gelados (4)
-  REGRA_SEGREDO('gruta-azul', 'gelo', 446, -232.5, 'gelo', {
-    modo: 'ativo',
-    permanente: true,
-    verbo: 'abrir a Gruta Azul',
-  }),
-  REGRA_SEGREDO('aurora-austral', 'gelo', 425, -255, 'lua', {
-    y: 126,
-    raio: 45,
-    hora: 'noite',
-  }),
-  REGRA_SEGREDO('boneco-de-neve-antigo', 'gelo', 380, -205, 'faro'),
-  REGRA_SEGREDO('cristal-de-gelo-gigante', 'gelo', 469, -299, 'canto', {
-    modo: 'ativo',
-    verbo: 'cantar para o cristal de gelo',
-  }),
-
-  // Lagoa de Cristal (4)
-  REGRA_SEGREDO('navio-afundado', 'lagoa', 540, 355, 'mergulho', { y: -7.0 }),
-  REGRA_SEGREDO('perola-gigante', 'lagoa', 425, 220, 'mergulho', { y: -3.3 }),
-  REGRA_SEGREDO('pedra-pomes', 'lagoa', 347, 209, 'faro', { y: 0.05 }),
-  REGRA_SEGREDO('farol-de-conchas', 'lagoa', 405, 255, 'brasa', {
-    modo: 'ativo',
-    permanente: true,
-    verbo: 'acender o Farol de conchas',
-  }),
-
-  // Cânion Cantante (4)
-  REGRA_SEGREDO('geodo', 'canion', -385, -290, 'canto', {
-    modo: 'ativo',
-    verbo: 'cantar para o geodo',
-  }),
-  REGRA_SEGREDO('pinturas-na-pedra', 'canion', -455, -330, 'brasa', {
-    modo: 'ativo',
-    verbo: 'iluminar as pinturas na pedra',
-  }),
-  REGRA_SEGREDO('eco-que-responde', 'canion', -405, -335, 'canto', {
-    modo: 'ativo',
-    notaEco: true,
-    verbo: 'cantar no cânion',
-  }),
-  REGRA_SEGREDO('ossos-de-pedra', 'canion', -415, -355, 'faro'),
-]);
+export const SEGREDOS_DADOS = Object.freeze(ENTRADAS.filter(e => e.aba === 'segredos').map(e => Object.freeze({
+  id: e.id,
+  ilha: e.ilha,
+  x: e.onde.x,
+  z: e.onde.z,
+  y: e.onde.y ?? null,
+  /** Para onde a frente do objeto olha, em graus: 0 é o sul (+z) e 90 é o leste (+x). */
+  giro: e.onde.giro ?? 0,
+  poder: e.requisito.poder,
+  hora: e.requisito.hora ?? null,
+  modo: VERBOS[e.id] ? 'ativo' : 'passivo',
+  verbo: VERBOS[e.id] ?? '',
+})));
 
 export const SEGREDO_POR_ID = Object.freeze(
   Object.fromEntries(SEGREDOS_DADOS.map(s => [s.id, s])),
 );
 
 export const RAIO_ACAO_SEGREDO = 12;
-export const RAIO_CADEADO_SEGREDO = 18;
 
 /** Posição 3D do segredo no mundo (calculando a altura do chão quando não é fixa). */
 export function posicaoDoSegredo(s) {
@@ -153,101 +72,80 @@ export function segredoCumpreRequisito(s, estado) {
 }
 
 /**
- * Segredo ativo (Brasa / Gelo / Canto) pronto para acionar com E a até 12 m (prioridade 3 do E).
+ * Distância até o ponto onde o segredo aceita o poder. Na Gruta Azul ele é o pé da cachoeira, que
+ * congela em escada e mostra a gruta lá em cima (B.6), ou a própria gruta.
  */
-export function segredoPertoParaAcao(estado, contexto = {}) {
-  const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
-  if (!faseAtiva('D', faseAtual) || estado?.etapa !== 'jogando') return null;
-  const p = estado.posicao;
-  if (!p) return null;
-  const feitos = new Set(estado.segredos ?? []);
+function distanciaAteAgir(s, p) {
+  const ate = pos => (Math.abs(p.y - pos.y) <= 12 ? Math.hypot(p.x - pos.x, p.z - pos.z) : Infinity);
+  const d = ate(posicaoDoSegredo(s));
+  if (s.id !== 'gruta-azul') return d;
+  return Math.min(d, ate({ ...CACHOEIRA_PICOS, y: alturaDoTerreno(CACHOEIRA_PICOS.x, CACHOEIRA_PICOS.z) }));
+}
 
+/** O segredo ainda não achado mais perto do dragão (até 12 m) que passa no `filtro`. */
+function segredoPerto(estado, contexto, filtro) {
+  if (!faseAtiva('D', contexto.faseAtual ?? FASE_ATIVA) || estado?.etapa !== 'jogando' || !estado.posicao) return null;
   let melhor = null;
-  let menorDist = RAIO_ACAO_SEGREDO;
+  let menor = RAIO_ACAO_SEGREDO;
   for (const s of SEGREDOS_DADOS) {
-    if (s.modo !== 'ativo' || feitos.has(s.id)) continue;
-    if (!segredoCumpreRequisito(s, estado)) continue;
-    const pos = posicaoDoSegredo(s);
-    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-    if (d <= menorDist && Math.abs(p.y - pos.y) <= 12) {
-      menorDist = d;
+    if (estado.segredos?.includes(s.id) || !filtro(s)) continue;
+    const d = distanciaAteAgir(s, estado.posicao);
+    if (d <= menor) {
+      menor = d;
       melhor = s;
     }
   }
-  if (!melhor) return null;
-  return {
-    tipo: 'segredo',
-    segredoId: melhor.id,
-    poder: melhor.poder,
-    rotulo: `E: ${melhor.verbo}`,
-  };
+  return melhor;
+}
+
+/** Segredo ativo (Brasa / Gelo / Canto) pronto para acionar com E a até 12 m (prioridade 3 do E). */
+export function segredoPertoParaAcao(estado, contexto = {}) {
+  const s = segredoPerto(estado, contexto, q => q.modo === 'ativo' && segredoCumpreRequisito(q, estado));
+  return s && { tipo: 'segredo', segredoId: s.id, poder: s.poder, rotulo: `E: ${s.verbo}` };
 }
 
 /**
- * Aviso de cadeado quando o dragão está perto (<= 18 m) de um segredo cujo poder ainda falta
- * (seção 1.11 e Apêndice A.3).
+ * Aviso perto de um segredo que ainda não dá para abrir (seção 1.11 e Apêndice A.3): falta o poder
+ * (cadeado) ou falta anoitecer. O filhote não vê: ele ainda nem conheceu os amigos que ensinam.
  */
 export function segredoBloqueadoPerto(estado, contexto = {}) {
-  const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
-  if (!faseAtiva('D', faseAtual) || estado?.etapa !== 'jogando') return null;
-  const p = estado.posicao;
-  if (!p) return null;
-  const feitos = new Set(estado.segredos ?? []);
-
-  let melhor = null;
-  let menorDist = RAIO_CADEADO_SEGREDO;
-  for (const s of SEGREDOS_DADOS) {
-    if (feitos.has(s.id)) continue;
-    if (estado.poderes?.includes?.(s.poder)) continue;
-    const pos = posicaoDoSegredo(s);
-    const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-    if (d <= menorDist && Math.abs(p.y - pos.y) <= 12) {
-      menorDist = d;
-      melhor = s;
-    }
-  }
-  if (!melhor) return null;
-  const poderNome = NOMES_PODER_SEGREDO[melhor.poder] ?? melhor.poder;
+  if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
+  const segredo = segredoPerto(estado, contexto, q => !segredoCumpreRequisito(q, estado));
+  if (!segredo) return null;
+  const { poder } = segredo;
+  const temPoder = Boolean(estado.poderes?.includes?.(poder));
   return {
-    segredo: melhor,
-    poder: melhor.poder,
-    texto: formatarFala(AVISOS.segredoSemPoder, { poder: poderNome }),
+    segredo,
+    poder,
+    icone: temPoder ? '🌙' : '🔒',
+    texto: temPoder ? AVISOS.segredoDeNoite : formatarFala(AVISOS.segredoSemPoder, { poder: NOMES_PODER_SEGREDO[poder] }),
   };
 }
 
-/** Ativa um segredo com E, registra no caderno e aplica os efeitos permanentes no mundo. */
+/** Ativa um segredo com E, registra no caderno e deixa a mudança no mundo para sempre. */
 export function ativarSegredo(estado, id) {
   const s = SEGREDO_POR_ID[id];
-  if (!s || !segredoCumpreRequisito(s, estado)) {
+  if (!segredoCumpreRequisito(s, estado) || estado.segredos?.includes(id)) {
     return { estado, eventos: [] };
   }
-  const feitos = new Set(estado.segredos ?? []);
-  if (feitos.has(id)) {
-    return { estado, eventos: [] };
-  }
-  feitos.add(id);
-
+  const pos = posicaoDoSegredo(s);
+  const p = estado.posicao;
+  // O dragão vira para o segredo: o sopro vai para lá e a câmera mostra o que mudou
+  const longe = p && Math.hypot(pos.x - p.x, pos.z - p.z) > 2;
   let proximo = {
     ...estado,
-    segredos: [...feitos],
+    segredos: [...(estado.segredos ?? []), id],
     cachoeiraCongelada: id === 'gruta-azul' ? true : estado.cachoeiraCongelada,
+    posicao: longe
+      ? { ...p, direcao: ((Math.atan2(pos.x - p.x, p.z - pos.z) * 180) / Math.PI + 360) % 360 }
+      : p,
   };
-
-  const pos = posicaoDoSegredo(s);
-  const quad = quadradoDe(pos.x, pos.z);
-  const dia = proximo.relogio?.dia ?? 1;
   const eventos = [{ tipo: 'sopro', poder: s.poder, alvo: pos }];
-  if (s.notaEco) {
-    eventos.push({ tipo: 'cantoNota', nota: 2, pos, eco: true });
+  const r = descobrir(proximo, id, { dia: proximo.relogio?.dia ?? 1, quadrado: quadradoDe(pos.x, pos.z) });
+  if (r.nova) {
+    proximo = r.estado;
+    eventos.push({ tipo: 'descoberta', id, entrada: r.entrada });
   }
-
-  const rDesc = descobrir(proximo, id, { dia, quadrado: quad });
-  if (rDesc.nova) {
-    proximo = rDesc.estado;
-    eventos.push({ tipo: 'descoberta', id, entrada: rDesc.entrada });
-  }
-
-  eventos.push({ tipo: 'segredo', id, segredo: s });
-  eventos.push({ tipo: 'salvar' });
+  eventos.push({ tipo: 'segredo', id, segredo: s }, { tipo: 'salvar' });
   return { estado: proximo, eventos };
 }

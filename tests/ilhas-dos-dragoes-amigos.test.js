@@ -279,11 +279,12 @@ describe('Ilhas dos Dragões — Fase C1: amigos, poderes, dragão-folha e Faro'
       expect(e.caderno['dragao-gelo']).toBeDefined();
 
       // Sopro gelado congela a cachoeira até 12 m e descongela após > 100 m
+      // (na Fase D o mesmo sopro abre a Gruta Azul e a escada fica para sempre: ver revisao-d.test.js)
       e = escolherPoder(e, 'gelo');
       const rFreeze = executarAcaoE({
         ...e,
         posicao: { ...e.posicao, x: CACHOEIRA_PICOS.x + 4, y: Math.max(0, alturaDoTerreno(CACHOEIRA_PICOS.x, CACHOEIRA_PICOS.z)), z: CACHOEIRA_PICOS.z },
-      });
+      }, { faseAtual: 'C' });
       e = rFreeze.estado;
       expect(rFreeze.eventos.some(ev => ev.tipo === 'sopro' && ev.poder === 'gelo')).toBe(true);
       expect(e.cachoeiraCongelada).toBe(true);

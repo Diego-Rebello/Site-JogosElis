@@ -330,7 +330,7 @@ Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa
 
 ### J16 — Ilhas dos Dragões
 
-**Status:** Fases A, B, C e D feitas (`A1–A7`, `B1–B3`, `C1–C7` e `D1–D2`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovações visuais das Fases B e D pelo Diego (as da Fase C foram aprovadas em 2026-12-02). O Diego decidiu D1 a D14 em 2026-12-01
+**Status:** Fases A, B, C e D feitas (`A1–A7`, `B1–B3`, `C1–C7` e `D1–D2`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovação visual da Fase B pelo Diego (as das Fases C e D foram aprovadas em 2026-12-02). O Diego decidiu D1 a D14 em 2026-12-01
 (D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
 pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
 fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
@@ -381,9 +381,12 @@ Coruja; detalhes e 5 decisões, já confirmadas pelo Diego, no bloco “Revisão
 cadeado no HUD quando falta o poder, Faro guiando até segredos mesmo sem o poder necessário, mudanças
 permanentes no mundo (`ponte-de-lava-fria`, `farol-de-conchas` e `gruta-azul`), Santuário com os 7
 amigos nos poleiros do Ninho, falas extras e brincadeiras, crescimento para adulto (4 amigos + 40
-descobertas), convite da Coruja, Festival dos Dragões de 50 s com câmera em 6 pontos e fogos por
-espécie (pulável com Esc), cartão final e 3 estrelas no passaporte. Aguardando aprovação visual
-das capturas D1 e D2 pelo Diego.
+descobertas), convite da Coruja, Festival dos Dragões de 50 s com fogos por
+espécie (pulável com Esc), cartão final e 3 estrelas no passaporte. A revisão abriu os 24 segredos um por um
+e refez os objetos e vários lugares (rio de lava com ponte, aurora no céu, eco no fundo do cânion, Gruta Azul
+no alto da escada de gelo), corrigiu as regras do cadeado e do mergulho e refez o Festival, com a vez de
+cada amigo. O JS do jogo ficou em 122,4 kB gzip (o Diego subiu o limite de 120 para 130). Detalhes e 8 decisões,
+já confirmadas pelo Diego, no bloco “Revisão da Fase D” do plano. Capturas D1 e D2 aprovadas em 2026-12-02.
 
 ---
 

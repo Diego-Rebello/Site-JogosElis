@@ -87,6 +87,7 @@ describe('Ilhas dos Dragões — 24 segredos e Santuário (Etapa D1, seções 1.
         expect(r.estado.caderno[s.id]).toBeDefined();
       } else {
         const e = jovemComTodosPoderes({ x: pos.x, y: pos.y + 1, z: pos.z, hora: 22 });
+        if (s.poder === 'mergulho') e.posicao = { ...e.posicao, y: pos.y, modo: 'mergulho' };
         const temposMira = new Map();
         const ctx = {
           posCamera: { x: pos.x, y: pos.y + 1, z: pos.z + 6 },

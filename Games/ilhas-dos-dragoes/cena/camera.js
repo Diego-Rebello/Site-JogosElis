@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { AMIGOS_IDS, POLEIROS_SANTUARIO } from '../amigos.js';
+import { DURACAO_FESTIVAL, momentoDoFestival } from '../jogo.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { DADOS_IDADE, alturaDoSuporte } from '../voo.js';
 
@@ -209,49 +211,44 @@ export function criarCamera(camera, canvas) {
     camera.lookAt(alvoAtual);
   }
 
-  const caminhoFestival = [
-    [-2, 16, 36],
-    [34, 18, 12],
-    [22, 24, -30],
-    [-26, 20, -28],
-    [-38, 14, 14],
-    [0, 12, 34],
-  ];
-  const alvosFestival = [
-    [0, 5, 0],
-    [0, 14, 0],
-    [0, 18, 0],
-    [0, 14, 0],
-    [0, 6, 0],
-    [0, 10, 0],
+  // Câmera do Festival (1.14): abre de longe e entra na roda. De perto do Ninho ela olha de frente para
+  // cada amigo, na vez dele, com os fogos por trás; vira para o dragão que cresce e se afasta no final.
+  // `[tempo, ângulo, raio, altura, raio da mira, ângulo da mira, altura da mira]`, em volta do Ninho.
+  // O desvio de cada amigo passa a câmera ao lado das árvores da roda.
+  const DESVIO_FESTIVAL = { folha: -20, brasa: 20, gelo: -16, agua: -16, cristal: 8, nuvem: 0, lua: 15 };
+  const PASSEIO_FESTIVAL = [
+    [0, -75, 46, 22, 0, 0, 7],
+    [3, -55, 38, 16, 0, 0, 7],
+    ...AMIGOS_IDS.flatMap((id, i) => {
+      const angulo = POLEIROS_SANTUARIO[id].angulo - (id === 'folha' ? 360 : 0);
+      const a = angulo + DESVIO_FESTIVAL[id];
+      const y = alturaDoTerreno(POLEIROS_SANTUARIO[id].x, POLEIROS_SANTUARIO[id].z) - alturaDoTerreno(-18, 262);
+      // a câmera para um pouco na frente de cada um antes de ir para o próximo
+      return [[7.2 + i * 4, a, 13, y + 3.5, 25, angulo, y + 4.4], [9.4 + i * 4, a, 13.6, y + 3.5, 25, angulo, y + 4.4]];
+    }),
+    [36.2, 385, 12, 5, 0, 310, 2.4],
+    [41.5, 400, 11, 4.5, 0, 310, 2.8],
+    [46, 440, 42, 15, 0, 310, 15],
+    [DURACAO_FESTIVAL, 455, 45, 17, 0, 310, 15],
   ];
 
   function atualizarFestival(tempo, ninho, { movimentoReduzido = false } = {}) {
-    const nx = ninho?.x ?? -18;
-    const ny = ninho?.y ?? 29;
-    const nz = ninho?.z ?? 262;
-    const prog = Math.max(0, Math.min(0.9999, tempo / 50));
-    const total = caminhoFestival.length;
-    const f = prog * (total - 1);
-    const i0 = Math.floor(f);
-    const i1 = Math.min(total - 1, i0 + 1);
-    const u = f - i0;
+    let i = PASSEIO_FESTIVAL.findIndex(q => q[0] > tempo) - 1;
+    if (i < 0) i = PASSEIO_FESTIVAL.length - 2;
+    const [de, ate] = [PASSEIO_FESTIVAL[i], PASSEIO_FESTIVAL[i + 1]];
+    const u = Math.min(1, Math.max(0, (tempo - de[0]) / (ate[0] - de[0])));
+    // Com movimento reduzido não há passeio: um quadro parado para cada ato
+    const { ato, amigo } = momentoDoFestival(tempo);
+    const parado = { abertura: 0, crescer: 16, final: 18 }[ato] ?? 2 + AMIGOS_IDS.indexOf(amigo) * 2;
     const s = u * u * (3 - 2 * u);
-    const p0 = caminhoFestival[i0];
-    const p1 = caminhoFestival[i1];
-    const a0 = alvosFestival[i0];
-    const a1 = alvosFestival[i1];
-    const balanco = movimentoReduzido ? 0 : Math.sin(tempo * 0.45) * 0.8;
-    camera.position.set(
-      nx + p0[0] + (p1[0] - p0[0]) * s,
-      ny + p0[1] + (p1[1] - p0[1]) * s + balanco,
-      nz + p0[2] + (p1[2] - p0[2]) * s,
-    );
-    camera.lookAt(
-      nx + a0[0] + (a1[0] - a0[0]) * s,
-      ny + a0[1] + (a1[1] - a0[1]) * s,
-      nz + a0[2] + (a1[2] - a0[2]) * s,
-    );
+    const [, ang, raio, alto, miraR, miraA, miraY] = movimentoReduzido
+      ? PASSEIO_FESTIVAL[parado]
+      : de.map((v, k) => v + (ate[k] - v) * s);
+    const em = (graus, r) => [ninho.x + Math.cos(graus * GRAUS_PARA_RAD) * r, ninho.z + Math.sin(graus * GRAUS_PARA_RAD) * r];
+    const [x, z] = em(ang, raio);
+    camera.position.set(x, Math.max(ninho.y + alto, alturaDoTerreno(x, z) + 3), z);
+    const [mx, mz] = em(miraA, miraR);
+    camera.lookAt(mx, ninho.y + miraY, mz);
     if (Math.abs(camera.fov - 56) > 0.1) {
       camera.fov = 56;
       camera.updateProjectionMatrix();

@@ -16,7 +16,7 @@ import * as P from './pecas.js';
 import * as PB from './pecas-bichos.js';
 import { criarCachoeira, criarGeleira, criarRiacho } from './rios.js';
 import { LISTA_ENFEITES, anexarEnfeite, criarBau } from './enfeites.js';
-import { MODELOS_SEGREDOS, criarSegredo } from './segredos.js';
+import { MODELOS_SEGREDOS, criarSegredo } from './pecas-segredos.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
 const url = new URLSearchParams(location.search);
@@ -683,15 +683,15 @@ switch (VISTA) {
       const lin = Math.floor(i / 6);
       const px = b.x - 15 + col * 6.0;
       const pz = b.z - 9.5 + lin * 6.2;
-      const m = criarSegredo(id, { ativado: true });
-      m.scale.setScalar(0.85);
+      const m = criarSegredo(id, true);
+      m.scale.setScalar(0.55);
       m.position.set(px, y0, pz);
       cena.add(m);
       const pl = PB.placaNome(id.replace(/-/g, ' '));
       pl.position.set(px, y0, pz + 2.3);
       cena.add(pl);
     });
-    olhar([b.x, y0 + 18, b.z + 30], [b.x, y0 + 1.2, b.z - 0.5], 50);
+    olhar([b.x, y0 + 16, b.z + 25], [b.x, y0 + 1.2, b.z - 0.5], 50);
     break;
   }
   case 'gelo': {

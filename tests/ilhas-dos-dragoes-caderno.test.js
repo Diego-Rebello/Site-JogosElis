@@ -129,8 +129,8 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
     // Segredo exige poder e fase D ativa
     const gruta = ENTRADA_POR_ID['toca-sob-o-ninho'];
     const ctxGruta = {
-      posDragao: { x: -18, y: alturaDoTerreno(-18, 274) + 1, z: 274 },
-      posCamera: { x: -18, y: alturaDoTerreno(-18, 274) + 1, z: 284 },
+      posDragao: { x: gruta.onde.x, y: alturaDoTerreno(gruta.onde.x, gruta.onde.z) + 1, z: gruta.onde.z },
+      posCamera: { x: gruta.onde.x, y: alturaDoTerreno(gruta.onde.x, gruta.onde.z) + 1, z: gruta.onde.z + 10 },
       dirCamera: { x: 0, y: 0, z: -1 },
       poderes: [],
       faseAtual: 'D',

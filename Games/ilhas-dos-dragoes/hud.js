@@ -291,12 +291,9 @@ export function criarHud({
     }
 
     if (elCadeado) {
-      if (cadeado) {
-        elCadeado.hidden = false;
-        elCadeado.textContent = `🔒 ${cadeado}`;
-      } else {
-        elCadeado.hidden = true;
-      }
+      elCadeado.hidden = !cadeado;
+      // só mexe no texto quando muda: escrito a cada quadro, o leitor de tela não para de falar
+      if (cadeado && elCadeado.textContent !== cadeado) elCadeado.textContent = cadeado;
     }
 
     if (elCorujaConversa && elCorujaTexto) {

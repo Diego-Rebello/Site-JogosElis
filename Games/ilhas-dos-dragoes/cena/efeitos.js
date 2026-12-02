@@ -7,7 +7,8 @@ import {
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { alvosFaroProximos } from '../poderes.js';
-import { PEROLAS_LAGOA } from '../amigos.js';
+import { PEROLAS_LAGOA, POLEIROS_SANTUARIO } from '../amigos.js';
+import { momentoDoFestival } from '../jogo.js';
 import { pontaDaAsa } from './enfeites.js';
 import * as P from './pecas.js';
 import { alturaDaMalha } from './rios.js';
@@ -317,6 +318,16 @@ export function criarEfeitos(cena) {
   cena.add(grupoBrasaEmprestada);
 
   // -------- Partículas de sopro (brasa / gelo) em 1 único THREE.Points --------
+  /** A baforada de cada poder; as que não são sopro aparecem nas brincadeiras e no Festival (1.14). */
+  const CORES_SOPRO = {
+    faro: [0x2f9e3a, 0xc9f58a],
+    brasa: [0xff5a10, 0xffe169],
+    gelo: [0x4bc8ff, 0xf0fbff],
+    mergulho: [0x0f7fd6, 0xa8f4ff],
+    canto: [0xd05cff, 0xffd9ff],
+    rajada: [0x9fc4dc, 0xffffff],
+    lua: [0x7a5cff, 0xf3eaff],
+  };
   const SOPRO_MAX = 48;
   const SOPRO_DURACAO = 0.65;
   const posSopro = new Float32Array(SOPRO_MAX * 3);
@@ -362,13 +373,9 @@ export function criarEfeitos(cena) {
 
   function dispararSopro(poder, origem, dir) {
     if (!origem || !dir) return;
-    if (poder === 'gelo') {
-      matSopro.uniforms.uCorA.value.setHex(0x4bc8ff);
-      matSopro.uniforms.uCorB.value.setHex(0xf0fbff);
-    } else {
-      matSopro.uniforms.uCorA.value.setHex(0xff5a10);
-      matSopro.uniforms.uCorB.value.setHex(0xffe169);
-    }
+    const [corA, corB] = CORES_SOPRO[poder] ?? CORES_SOPRO.brasa;
+    matSopro.uniforms.uCorA.value.setHex(corA);
+    matSopro.uniforms.uCorB.value.setHex(corB);
     const mag = Math.hypot(dir.x, dir.y, dir.z) || 1;
     const dx = dir.x / mag;
     const dy = dir.y / mag;
@@ -746,16 +753,18 @@ export function criarEfeitos(cena) {
   }
 
   // -------- Fogos de artifício do Festival por espécie (1 único THREE.Points, visível só na festa) --------
-  const MAX_FOGOS = 180;
-  const CORES_FOGOS = [
-    new THREE.Color(0x60c965), // folha
-    new THREE.Color(0xff6e2e), // brasa
-    new THREE.Color(0x7fdfff), // gelo
-    new THREE.Color(0x38d9c0), // água
-    new THREE.Color(0xe57cff), // cristal
-    new THREE.Color(0xe8f4ff), // nuvem
-    new THREE.Color(0xb89eff), // lua
-  ];
+  const MAX_FOGOS = 270;
+  const CORES_FOGOS = {
+    folha: new THREE.Color(0x6fe06a),
+    brasa: new THREE.Color(0xff6e2e),
+    gelo: new THREE.Color(0x7fdfff),
+    agua: new THREE.Color(0x2fa8ff),
+    cristal: new THREE.Color(0xe57cff),
+    nuvem: new THREE.Color(0xf4fbff),
+    lua: new THREE.Color(0xa98aff),
+  };
+  const DOURADO = new THREE.Color(0xffd24d);
+  const LISTA_FOGOS = Object.values(CORES_FOGOS);
   const posFogos = new Float32Array(MAX_FOGOS * 3);
   const corFogos = new Float32Array(MAX_FOGOS * 3);
   const alphaFogos = new Float32Array(MAX_FOGOS);
@@ -810,22 +819,24 @@ export function criarEfeitos(cena) {
     const nz = centroNinho?.z ?? 262;
     const rajadas = 3;
     const porRajada = MAX_FOGOS / rajadas;
-    const finalJunto = tempoFestival >= 42;
+    const ciclo = 2.4;
 
     for (let r = 0; r < rajadas; r += 1) {
-      const ciclo = (tempoFestival + r * 1.35) % 3.6;
-      const idxFesta = Math.floor((tempoFestival + r * 1.35) / 3.6);
-      const especieIdx = (idxFesta + r * 2) % CORES_FOGOS.length;
-      const cor = CORES_FOGOS[especieIdx];
-      const ang = (idxFesta * 1.7 + r * 2.1);
-      const dist = 12 + (idxFesta % 3) * 6;
+      // Cada rajada é de quem estava na vez quando ela estourou: a cor é a da espécie dele e ela
+      // abre no céu, atrás do poleiro. Na abertura e enquanto o dragão dela cresce, são douradas.
+      const fase = tempoFestival + (r * ciclo) / rajadas;
+      const numero = Math.floor(fase / ciclo);
+      const { ato, amigo } = momentoDoFestival(tempoFestival - (fase % ciclo));
+      const prog = (fase % ciclo) / ciclo;
+      const ang = amigo ? (POLEIROS_SANTUARIO[amigo].angulo * Math.PI) / 180 + (r - 1) * 0.28 : numero * 2.4 + r * 2.1;
+      const dist = amigo ? 46 + (numero % 2) * 8 : 8 + (numero % 3) * 6;
       const cx = nx + Math.cos(ang) * dist;
-      const cy = ny + 18 + (r * 4.5) + (idxFesta % 2) * 3;
+      const poleiro = POLEIROS_SANTUARIO[amigo];
+      const cy = (poleiro ? alturaDoTerreno(poleiro.x, poleiro.z) + 13 : ny + 17) + r * 3.5 + (numero % 2) * 3;
       const cz = nz + Math.sin(ang) * dist;
-      const prog = Math.min(1, ciclo / 3.2);
-      const raio = 1.2 + Math.pow(prog, 0.55) * 11.5;
+      const raio = 1 + Math.pow(prog, 0.5) * (ato === 'final' ? 11 : 8.5);
       const queda = prog * prog * 4.5;
-      const brilho = prog < 0.12 ? prog / 0.12 : Math.max(0, 1 - (prog - 0.12) / 0.88);
+      const brilho = prog < 0.08 ? prog / 0.08 : Math.pow(1 - (prog - 0.08) / 0.92, 0.7);
 
       for (let k = 0; k < porRajada; k += 1) {
         const i = r * porRajada + k;
@@ -835,7 +846,7 @@ export function criarEfeitos(cena) {
         posFogos[i * 3] = cx + Math.cos(phi) * sinT * raio;
         posFogos[i * 3 + 1] = cy + cosT * raio - queda;
         posFogos[i * 3 + 2] = cz + Math.sin(phi) * sinT * raio;
-        const c = finalJunto ? CORES_FOGOS[k % CORES_FOGOS.length] : cor;
+        const c = ato === 'final' ? LISTA_FOGOS[(numero + k) % LISTA_FOGOS.length] : (CORES_FOGOS[amigo] ?? DOURADO);
         corFogos[i * 3] = c.r;
         corFogos[i * 3 + 1] = c.g;
         corFogos[i * 3 + 2] = c.b;

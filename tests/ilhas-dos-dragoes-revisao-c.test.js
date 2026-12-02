@@ -169,7 +169,7 @@ describe('Revisão da Fase C — lugares, poderes e falas', () => {
       poderEscolhido: 'brasa',
       amigos: { gelo: { etapa: 'amigo', passo: 3, dados: {} } },
     };
-    const r = executarAcaoE(e);
+    const r = executarAcaoE(e, { faseAtual: 'C' });
     expect(r.acao.alvoId).toBe('cachoeira-picos');
     expect(r.estado.cachoeiraCongelada).toBe(true);
     expect(r.estado.poderEscolhido).toBe('brasa');

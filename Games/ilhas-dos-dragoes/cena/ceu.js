@@ -345,8 +345,18 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   // Lanterninha no Ninho
   const n = noChao(LUGARES.find(l => l.id === 'ninho'));
   const luzNinho = new THREE.PointLight(0xffb060, faixa === 'noite' ? 45 : 0, 22, 1.6);
-  luzNinho.position.set(n.x + 3, n.y + 4, n.z + 3);
   cena.add(luzNinho);
+  /** Na festa a lanterninha vai para perto do amigo da vez (`angulo` em volta do Ninho). */
+  function iluminarFesta(angulo = null) {
+    const a = ((angulo ?? 45) * Math.PI) / 180;
+    const r = angulo === null ? 4.2 : 18;
+    const x = n.x + Math.cos(a) * r;
+    const z = n.z + Math.sin(a) * r;
+    luzNinho.position.set(x, alturaDoTerreno(x, z) + (angulo === null ? 4 : 7), z);
+    luzNinho.color.set(angulo === null ? 0xffb060 : 0xfff0dc);
+    if (angulo !== null) luzNinho.intensity = 170;
+  }
+  iluminarFesta();
 
   // ---------------- Clima (chuva e arco-íris) e estrela cadente (Etapa B3) ----------------
   const grupoChuva = new THREE.Group();
@@ -715,6 +725,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     atualizarClima,
     seguirCamera,
     focarSombra,
+    iluminarFesta,
     configurarSombraGeral,
     aplicarNevoa,
     definirSubmerso,

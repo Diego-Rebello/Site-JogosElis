@@ -530,7 +530,11 @@ B.6: 7 pedem Faro, 5 Sopro de brasa, 2 Sopro gelado, 3 Mergulho, 5 Canto e 2 Luz
 O Faro é a ponte entre todos eles. Com ele, um segredo a até 60 m mostra pegadas brilhantes
 levando até o lugar, mesmo que o poder necessário ainda não tenha sido aprendido. Nesse caso,
 o segredo mostra um ícone com cadeado e o nome do poder: “Aqui tem algo… Um sopro de fogo
-ajudaria.”
+ajudaria.” (a até 12 m; o filhote não vê). Se ela já tem o poder e só falta anoitecer, o ícone é
+uma lua: “Aqui tem algo… Volte quando escurecer.”
+
+Os segredos de Brasa, Gelo e Canto só abrem com o E. Os que ficam no fundo da água só são achados
+mergulhando. O Sopro gelado no pé da cachoeira dos Picos faz a escada e abre a Gruta Azul de uma vez.
 
 ### 1.12 Estrelas do céu e o Armário (B3)
 
@@ -579,7 +583,10 @@ ajudaria.”
   - A Coruja convida: “Hoje à noite tem Festival dos Dragões no Ninho!”. À noite, E no ninho
     começa a festa.
   - A festa dura 50 s, com câmera passeando: cada amigo faz o seu efeito, com fogos da cor da
-    espécie dele, e o dragão dela vira adulto, se ainda não for.
+    espécie dele, e o dragão dela vira adulto, se ainda não for. O roteiro está em
+    `momentoDoFestival` (`jogo.js`): abertura de 0 a 6 s; 4 s para cada amigo, de 6 a 34 s;
+    o dragão dela cresce de 34 a 42 s; todos os fogos de 42 a 50 s. A câmera entra na roda e
+    olha cada amigo de frente. Com movimento reduzido, é um quadro parado para cada momento.
   - No fim aparece o cartão “Festival dos Dragões”, com dias, descobertas, estrelas e tempo de
     jogo, e o botão “Continuar explorando”. O mundo continua; o que falta continua lá.
   - Dá a 3.ª estrela do passaporte (D10).
@@ -678,7 +685,7 @@ Games/ilhas-dos-dragoes/
   bichos.js                caminhos e horários dos bichos (B2)
   amigos.js                as 7 atividades, como máquinas de estado (1.10)
   poderes.js               onde cada poder age (alvos) e o que muda
-  segredos.js              os 24 segredos (1.11)
+  segredos.js              os 24 segredos (1.11); o desenho de cada um fica em cena/pecas-segredos.js
   salvar.js                esquema, versão, migrações, cópia (2.2)
   ── cena: three.js ──
   cena/renderizador.js     renderer, qualidade (2.4), tamanho, laço, sinal de “pronto”
@@ -777,7 +784,7 @@ de sombra:
 | Triângulos | **≤ 450 mil** | ~570 mil |
 | Quadros por segundo no Mac do Diego | **≥ 55** (média de 10 s de voo) | — |
 | Quadros por segundo no modo Leve, no aparelho mais fraco da casa | **≥ 30** | — |
-| JS do jogo, sem o three, minificado e com gzip | **≤ 120 KB** | — |
+| JS do jogo, sem o three, minificado e com gzip | **≤ 130 KB** (era 120; o Diego subiu em 2026-12-02, na revisão da Fase D) | — |
 | Primeiro quadro depois de abrir (Mac, com cache) | **≤ 4 s** | — |
 
 **Como chegar lá:**
@@ -1974,7 +1981,7 @@ ou difícil demais? Ela entende os rumos dos braseiros sem ajuda? Ela quer mais 
 - [x] Todos os 24 segredos alcançáveis com os 7 poderes e posições verificadas no relevo (`tests/ilhas-dos-dragoes-segredos.test.js`, `npm test`: 85 arquivos, 969 testes passando).
 - [x] Ícone de cadeado aparece sem o poder (`#hud-cadeado` em `/tmp/j16-capturas/etapa-D1-cadeado.png`) e o Faro mostra pegadas mesmo sem o poder necessário (`tests/ilhas-dos-dragoes-segredos.test.js`).
 - [x] Efeitos permanentes (`ponte-de-lava-fria`, `farol-de-conchas`, `gruta-azul`) e Santuário (`POLEIROS_SANTUARIO`, 3 falas por amigo, brincadeiras) testados e passando.
-- [ ] Capturas dos 24 segredos, Santuário e cadeado aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/segredos.png`, `/tmp/j16-capturas/etapa-D1-{segredos,santuario,cadeado}.png`; **aguardando ok do Diego**).
+- [x] Capturas dos 24 segredos, Santuário e cadeado aprovadas pelo Diego em 2026-12-02, depois da revisão da Fase D (`docs/planos/j16-dragoes-referencia/capturas/segredos.png`, `/tmp/j16-capturas/etapa-D1-{segredos,santuario,cadeado}.png`).
 
 **Revisão (2026-12-02, Antigravity):**
 - Feito: referência `j16-dragoes-referencia/segredos.js` + vista `segredos` em `cena.js` (`capturas/segredos.png`, 0 erros); `segredos.js` (puro, incluído em `terreno.test.js`), `dados.js` (posições verificadas e `foto: { tipo: 'segredo' }`), `caderno.js` (`FASE_ATIVA = 'D'`), `poderes.js` (Faro para segredos mesmo sem poder + ações ativas), `falas.js` (`FALAS_SANTUARIO`, `FALAS_FESTIVAL`, `cresceuAdulto`), `amigos.js` (`POLEIROS_SANTUARIO`, `estaNoSantuario`, falas sem repetir e brincadeiras), `jogo.js`, `salvar.js`, `cena/segredos.js` (sob demanda <= 130 m, 0 chamadas extras em `demo`), `cena/amigos.js`, `cena/retratos.js`, `index.html` (`#hud-cadeado`), `ilhas-dos-dragoes.css`, `hud.js`, `tela.js` e `tests/ilhas-dos-dragoes-segredos.test.js`.
@@ -1991,13 +1998,64 @@ passaporte do mesmo jeito.
 **Aceite:**
 - [x] Crescimento para adulto (4 amigos + 40 descobertas) e `podeIniciarFestival` (só com os 7 amigos e à noite) verificados (`tests/ilhas-dos-dragoes-festival.test.js`, `npm test`: 86 arquivos, 969 testes passando).
 - [x] `iniciarFestival` e `concluirFestival` atualizam `estrelasDoPassaporte` para 3 e o save v1 mantém compatibilidade de volta (`tests/ilhas-dos-dragoes-festival.test.js` e `tests/ilhas-dos-dragoes-salvar.test.js`).
-- [ ] Capturas do cartão final e de 3 momentos do Festival aprovadas pelo Diego (`/tmp/j16-capturas/etapa-D2-festival-{1,2,3}.png` e `/tmp/j16-capturas/etapa-D2-cartao-festival.png`; **aguardando ok do Diego**).
+- [x] Capturas do cartão final e de 3 momentos do Festival aprovadas pelo Diego em 2026-12-02, depois da revisão da Fase D (`/tmp/j16-capturas/etapa-D2-festival-{1,2,3}.png` e `/tmp/j16-capturas/etapa-D2-cartao-festival.png`).
 
 **Revisão (2026-12-02, Antigravity):**
 - Feito: `jogo.js` (`DURACAO_FESTIVAL = 50`, `todosAmigosFeitos`, `podeIniciarFestival`, `iniciarFestival`, `concluirFestival`, convite único da Coruja e ação E no Ninho à noite com os 7 amigos), `cena/camera.js` (`atualizarFestival` com caminho de câmera em 6 pontos), `cena/efeitos.js` (`atualizarFestivalFogos` com `THREE.Points` próprio de fogos por espécie), `index.html` e `ilhas-dos-dragoes.css` (`#hud-festival-pular` e `#tela-festival` com 3 estrelas e cartão final), `tela.js` (loop de 50 s, crescimento para adulto aos 36 s, Esc para pular, registro de 3 estrelas no passaporte e vistas DEV `?vista=festival` / `?vista=cartao-festival`), `tests/ilhas-dos-dragoes-festival.test.js` (4 testes) e `tests/ilhas-dos-dragoes-salvar.test.js` (7 testes no total).
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 213` (<= 220) e `triangles: 307.162` (<= 450.000); JS do jogo: `118,95 KB` gzip (<= 120 KB); `npm test` (86 arquivos, 969 testes), `typecheck` e `build` passando.
 - Mudou fora do previsto: nenhuma divergência em relação ao especificado.
 - Falta: aprovação visual das capturas da D2 pelo Diego.
+
+#### Revisão da Fase D (2026-12-02, Claude)
+
+Diff de D1 e D2 lido, os 24 segredos abertos no jogo um por um, o Santuário e o Festival inteiro
+jogados num Chrome sem janela. Defeitos achados e corrigidos:
+
+- **Segredos fora do lugar ou sem sentido:**
+  - a ponte de lava fria não tinha rio de lava: era uma laje solta na ladeira. Agora desce lava da
+    cratera, e o Sopro gelado faz um trecho dela virar ponte;
+  - a aurora eram 4 placas coladas no pico. Agora são cortinas de luz no céu, e a descoberta
+    acontece quando ela olha para elas;
+  - o eco ficava no topo plano do cânion, e agora mora no fundo, entre paredões. Os ossos eram uma
+    placa num lugar plano, e agora estão no paredão;
+  - a Gruta Azul flutuava, virada para o lado errado. Agora fica atrás do último degrau da escada;
+  - o cogumelo cantor nascia dentro do esconderijo do dragão-folha; o cristal “gigante” estava
+    enterrado na geleira; o navio era menor que um barco; nas grutas não dava para ver os desenhos.
+  Os modelos foram refeitos em `cena/pecas-segredos.js`, um arquivo só, igual no jogo e na referência.
+- **Regras:** os segredos do fundo da água eram achados da superfície; o cadeado aparecia para o
+  filhote no tutorial; nada avisava quando só faltava anoitecer; a cachoeira e a Gruta Azul pediam
+  dois E; o ovo dourado ficava nos dois lugares; o dragão atravessava as pedras dos segredos; o
+  facho do farol ficava aceso de dia.
+- **Santuário:** o dragão-folha e o dragão-lua ficavam a 6,6 m um do outro; 4 dos 7 amigos não tinham efeito
+  na brincadeira. Perto do Ninho, a cena passava de 490 chamadas: amigo sentado e longe da câmera
+  agora é uma malha só.
+- **Festival:** os amigos não faziam o efeito deles e os fogos não seguiam a vez de ninguém; o
+  dragão dela ficava fora do Ninho; só dava para pular com Esc, sem botão para clicar; o convite
+  apagava a última fala do 7.º amigo; a contagem do cartão usava um remendo.
+- **Caderno:** os nomes compridos eram cortados no cartão; o que é baixinho (trevo, ninho, laje)
+  aparecia de perfil na foto e sumia.
+
+Medições: vista `jogo` com 217 chamadas (≤ 220) e 313.634 triângulos (≤ 450 mil). Ninho de dia com 6
+amigos no Santuário: 316 chamadas (eram 490) e 556 mil triângulos; essa vista não tem limite no plano,
+e fica para a E1 (modo Leve). `npm test`: 87 arquivos e 980 testes; `typecheck` e `build` limpos.
+Com a máquina ocupada, `passeio-na-cidade` às vezes passa dos 5 s; sozinho, ele passa.
+Testes novos em `tests/ilhas-dos-dragoes-revisao-d.test.js`.
+
+O JS do jogo está com **122,4 kB** gzip. A D2 tinha entregado com 118,95, e os modelos novos dos
+segredos pesam uns 5 kB. Passava do limite de 120, que o Diego subiu para 130 (decisão 8).
+
+Capturas refeitas em 1366×768: `capturas/segredos.png` na referência e, em `/tmp/j16-capturas/`,
+`etapa-D1-{segredos,santuario,cadeado}` e `etapa-D2-{festival-1,festival-2,festival-3,cartao-festival}`. **Aprovadas pelo Diego em 2026-12-02.**
+
+Decisões tomadas na revisão (**confirmadas pelo Diego em 2026-12-02**):
+1. As posições novas dos segredos e dos poleiros (C.5).
+2. O cadeado só aparece a até 12 m e não aparece para o filhote.
+3. O aviso novo “Aqui tem algo… Volte quando escurecer.” (A.3).
+4. O que está no fundo da água só é achado mergulhando.
+5. Um E só, no pé da cachoeira, congela a água e abre a Gruta Azul para sempre.
+6. A aurora só aparece no céu para quem já tem a Luz da lua.
+7. A câmera do Festival para na frente de cada amigo, em vez de passar por 6 pontos fixos.
+8. O limite do JS sobe de 120 para 130 kB, já contando com os controles de toque da E1.
 
 > **Prompt para D1 e D2:** “Execute a Etapa D{n} do plano J16. Leia antes as seções 1.11, 1.14 e o
 > Apêndice B.6. Passo de referência primeiro, com o meu ok. Mostre os testes e as capturas, e
@@ -2205,6 +2263,7 @@ ilha apareceu! Aperte M para ver.”
 | Lembrete (D7) | “Você está voando há 30 minutos! Que tal descansar os olhos e beber água? O jogo fica salvo.” |
 | Modo leve | “Deixei o jogo mais leve para rodar melhor.” |
 | Segredo sem o poder | “Aqui tem algo… {poder} ajudaria.” |
+| Segredo da noite, de dia, já com o poder | “Aqui tem algo… Volte quando escurecer.” |
 
 ### A.4 Os amigos
 
@@ -2497,7 +2556,7 @@ Para todas as idades:
 | 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
 | 8 anéis de vento (C6, no passo de referência) | (−65, y=134, −75), (−32, y=145, −56), (−22, y=155, −108), (−52, y=169,5, −152), (−105, y=154, −158), (−154, y=138, −112), (−162, y=118, −55), (−125, y=126, −72) | — |
 | Casas dos amigos da Fase C (revisão) | dragão-d’água boiando na beira oeste da ilhota (383, y=0,2, 258) · 3 blocos de gelo no patamar a oeste da geleira: (456, −297), (456, −302,5), (460, −307) · cachoeira dos Picos: nasce na crista (448, −233,8) e desce até o pé (433, −226), ao lado do Lago Congelado (`CAMINHO_CACHOEIRA` em `amigos.js`) | — |
-| 24 segredos (D1, no passo de referência) | **Ninho:** ovo-dourado (−58, 248), trevo-de-quatro-folhas (−30, 225), toca-sob-o-ninho (−18, 274), garrafa-com-mensagem (115, 355, y=−3) · **Floresta:** cogumelos-que-brilham (−440, 122), cogumelo-cantor (−355, 145), ninho-do-dragao-folha (−335, 55), colmeia-da-arvore-oca (−435, 45) · **Monte Brasa:** ponte-de-lava-fria (10, −300), gruta-de-obsidiana (20, −315), fumarola-que-assobia (80, −325), pegadas-de-pedra (−30, −270) · **Picos:** gruta-azul (446, −232,5), aurora-austral (425, −255, y=126), boneco-de-neve-antigo (380, −205), cristal-de-gelo-gigante (469, −299) · **Lagoa:** navio-afundado (540, 355, y=−7), perola-gigante (425, 220, y=−3,3), pedra-pomes (347, 209, y=0,05), farol-de-conchas (405, 255) · **Cânion:** geodo (−385, −290), pinturas-na-pedra (−455, −330), eco-que-responde (−405, −335), ossos-de-pedra (−415, −355) · **Santuário (poleiros a 25 m do Ninho):** folha (7, 262), brasa (−0,3, 279,7), gelo (−24,5, 286,1), agua (−42,1, 268,5), cristal (−35,7, 244,3), nuvem (−11,5, 237,9), lua (6,1, 255,5) | — |
+| 24 segredos (D1; posições da revisão da Fase D). O giro diz para onde a frente olha: 0° é o sul, 90° é o leste | **Ninho:** ovo-dourado (−58, 248), trevo-de-quatro-folhas (−30, 225), toca-sob-o-ninho (−34, 257, giro 240°), garrafa-com-mensagem (115, 355, y=−3) · **Floresta:** cogumelos-que-brilham (−440, 122), cogumelo-cantor (−358, 149, giro 143°), ninho-do-dragao-folha (−335, 55), colmeia-da-arvore-oca (−435, 45) · **Monte Brasa:** ponte-de-lava-fria (10, −300), gruta-de-obsidiana (25, −313), fumarola-que-assobia (80, −325), pegadas-de-pedra (−24, −270) · **Picos:** gruta-azul (450, −234,9, y=136,1, giro 298°), aurora-austral (425, −255, y=175, raio 170), boneco-de-neve-antigo (380, −205), cristal-de-gelo-gigante (469, −299) · **Lagoa:** navio-afundado (540, 355, y=−7), perola-gigante (425, 220, y=−3,3), pedra-pomes (347, 209, y=0,05), farol-de-conchas (405, 255) · **Cânion:** geodo (−385, −290), pinturas-na-pedra (−419,5, −267,4, giro 330°), eco-que-responde (−470, −356), ossos-de-pedra (−370, −380, giro 150°) · **Santuário (poleiros a 25 m do Ninho, em graus a partir do leste, no sentido horário):** folha 350, brasa 35, gelo 95, agua 150, cristal 225, nuvem 280, lua 310 | — |
 
 ### C.6 Figuras (OpenMoji, commit `aeb8bb3a59e2de39c754ac79180c8131c906acea`, `color/svg`)
 

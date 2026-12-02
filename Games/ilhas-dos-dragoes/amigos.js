@@ -41,16 +41,16 @@ export const NOME_AMIGO = Object.freeze({
   lua: 'dragão-lua',
 });
 
-/** Os 7 poleiros do Santuário em volta do Ninho (-18, 262) a ~25 m, livres de obstáculos (1.14 / D1). */
-export const POLEIROS_SANTUARIO = Object.freeze({
-  folha: Object.freeze({ x: 7, z: 262 }),
-  brasa: Object.freeze({ x: -0.3, z: 279.7 }),
-  gelo: Object.freeze({ x: -24.5, z: 286.1 }),
-  agua: Object.freeze({ x: -42.1, z: 268.5 }),
-  cristal: Object.freeze({ x: -35.7, z: 244.3 }),
-  nuvem: Object.freeze({ x: -11.5, z: 237.9 }),
-  lua: Object.freeze({ x: 6.1, z: 255.5 }),
-});
+/**
+ * Os 7 poleiros do Santuário, a 25 m do Ninho e longe das árvores (1.14 / D1). `angulo` em graus, do
+ * leste para o sul, na ordem em que a câmera do Festival passa; no Festival os 7 estão juntos.
+ */
+export const POLEIROS_SANTUARIO = Object.freeze(Object.fromEntries(Object.entries({
+  folha: 350, brasa: 35, gelo: 95, agua: 150, cristal: 225, nuvem: 280, lua: 310,
+}).map(([id, angulo]) => {
+  const a = (angulo * Math.PI) / 180;
+  return [id, Object.freeze({ x: -18 + Math.cos(a) * 25, z: 262 + Math.sin(a) * 25, angulo })];
+})));
 
 /** Os 6 esconderijos do dragão-folha na Floresta (Apêndice C.5). */
 export const ESCONDERIJOS_FOLHA = Object.freeze([
@@ -528,17 +528,6 @@ export function acaoAtividadePerto(estado, contexto = {}) {
   if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') return null;
   if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
   const p = estado.posicao;
-
-  // No Santuário, os amigos já conquistados ficam nos poleiros em volta do Ninho (1.14 / D1).
-  if (faseAtiva('D', faseAtual)) {
-    for (const id of AMIGOS_IDS) {
-      if (!estaNoSantuario(estado, id, faseAtual)) continue;
-      const posS = posicaoDoAmigo(estado, id);
-      if (Math.hypot(p.x - posS.x, p.z - posS.z) <= 8 && Math.abs(p.y - posS.y) <= 7) {
-        return { tipo: 'santuario', amigo: id, rotulo: `E: brincar com o ${NOME_AMIGO[id]}` };
-      }
-    }
-  }
 
   const gelo = obterEstadoAmigo(estado, 'gelo');
   if (gelo.etapa === 'atividade') {

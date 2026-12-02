@@ -352,18 +352,15 @@ export function acaoPerto(estado, contexto = {}) {
   const noNinho = p.modo === 'chao' && perto(NINHO_LUGAR, 10);
   // 2 & 3. Pegar/soltar ou usar poder no alvo do lugar (C2–C7, D1)
   const acaoPoder = alvoDePoderPerto(estado, contexto);
-  if (acaoPoder?.tipo === 'segredo') return acaoPoder;
+  const festa = noNinho && podeIniciarFestival(estado);
+  if (acaoPoder?.tipo === 'segredo' && !festa) return acaoPoder;
   // Enquanto ela ainda procura o sul, dá para dormir no Ninho (a conversa já começou)
   const soRepete = daLua && acaoAmg.tipo === 'amigo' && estado.amigos?.lua?.etapa === 'atividade';
   if (daLua && !(soRepete && noNinho)) return acaoAmg;
-  if (acaoPoder) return acaoPoder;
   // 4 (de lugar). Festival (com 7 amigos à noite) ou Descansar no Ninho
-  if (noNinho) {
-    if (podeIniciarFestival(estado)) {
-      return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
-    }
-    return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
-  }
+  if (festa) return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
+  if (acaoPoder) return acaoPoder;
+  if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   return null;
 }
 
@@ -476,6 +473,25 @@ const obstaculosNormal = (x, z) => obstaculosPerto(x, z);
 const obstaculosLeve = (x, z) => obstaculosPerto(x, z, { leve: true });
 
 export const DURACAO_FESTIVAL = 50;
+const FESTA_ABERTURA = 6;
+const FESTA_POR_AMIGO = 4;
+const FESTA_CRESCER = FESTA_ABERTURA + FESTA_POR_AMIGO * AMIGOS_IDS.length;
+const FESTA_FINAL = 42;
+
+/**
+ * O roteiro do Festival (1.14): abertura, a vez de cada um dos 7 amigos, o dragão dela crescendo e o
+ * final com todos. Devolve `{ ato, amigo, u }`, com `u` de 0 a 1 dentro do ato.
+ */
+export function momentoDoFestival(tempo) {
+  const t = Math.max(0, tempo);
+  if (t < FESTA_ABERTURA) return { ato: 'abertura', amigo: null, u: t / FESTA_ABERTURA };
+  if (t < FESTA_CRESCER) {
+    const vez = (t - FESTA_ABERTURA) / FESTA_POR_AMIGO;
+    return { ato: 'amigo', amigo: AMIGOS_IDS[Math.floor(vez)], u: vez % 1 };
+  }
+  if (t < FESTA_FINAL) return { ato: 'crescer', amigo: null, u: (t - FESTA_CRESCER) / (FESTA_FINAL - FESTA_CRESCER) };
+  return { ato: 'final', amigo: null, u: Math.min(1, (t - FESTA_FINAL) / (DURACAO_FESTIVAL - FESTA_FINAL)) };
+}
 
 /** Verdadeiro quando os 7 dragões já são amigos (seção 1.14 / D2). */
 export function todosAmigosFeitos(estado) {
@@ -724,7 +740,9 @@ export function passo(estado, entrada, dt, contexto = {}) {
       if (ent.requisito?.tipo === 'chocar') continue;
       const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
       // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
-      if (segInfo && segInfo.modo === 'ativo' && !proximo.segredos?.includes?.(ent.id)) continue;
+      if (segInfo?.modo === 'ativo') continue;
+      // Os do fundo do mar, só mergulhando (B.6): da superfície, ou voando por cima, não valem.
+      if (segInfo?.poder === 'mergulho' && estadoDoVoo.modo !== 'mergulho') continue;
 
       const imediato = ent.onde?.tipo === 'ilha'
         || ent.onde?.tipo === 'ilhas-do-ceu'

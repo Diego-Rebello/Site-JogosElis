@@ -120,6 +120,7 @@ export const AVISOS = Object.freeze({
   lembrete: 'Você está voando há 30 minutos! Que tal descansar os olhos e beber água? O jogo fica salvo.',
   modoLeve: 'Deixei o jogo mais leve para rodar melhor.',
   segredoSemPoder: 'Aqui tem algo… {poder} ajudaria.',
+  segredoDeNoite: 'Aqui tem algo… Volte quando escurecer.',
 });
 
 export const RUMOS_EXTENSO = Object.freeze({

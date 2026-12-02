@@ -22,11 +22,12 @@ import {
   iniciarFestival,
   irParaNivel,
   irParaOvo,
+  momentoDoFestival,
   passo,
   tocarOvo,
 } from './jogo.js';
 import {
-  ENTRADA_DO_AMIGO, PODER_DO_AMIGO, ehNoite, estaCarregandoBloco,
+  ENTRADA_DO_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
 } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
 import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
@@ -278,7 +279,7 @@ if (!rend) {
       amigos: amigosTodos,
       segredos: ['ovo-dourado'],
       estrelas: Array.from({ length: ehCartao ? 72 : 45 }, (_, i) => i),
-      descobertas: Array.from({ length: ehCartao ? 64 : 45 }, (_, i) => `e${i}`),
+      caderno: Object.fromEntries(Object.keys(ENTRADA_POR_ID).slice(0, ehCartao ? 64 : 45).map(id => [id, { dia: 2, quadrado: 'D6' }])),
       tempoDeJogo: ehCartao ? 5400 : 3200,
       festival: ehCartao,
       festivalEmCurso: !ehCartao,
@@ -671,11 +672,11 @@ if (!rend) {
           const px = b.x - 15 + col * 6.0;
           const pz = b.z - 9.5 + lin * 6.2;
           const m = criarModeloSegredoEstudio(s.id);
-          m.scale.setScalar(0.85);
+          m.scale.setScalar(0.55);
           m.position.set(px, y0, pz);
           cena.add(m);
         });
-        olhar([b.x, y0 + 18, b.z + 30], [b.x, y0 + 1.2, b.z - 0.5], 50);
+        olhar([b.x, y0 + 16, b.z + 25], [b.x, y0 + 1.2, b.z - 0.5], 50);
         alvoControle = [b.x, y0 + 1.2, b.z - 0.5];
         break;
       }
@@ -780,6 +781,7 @@ if (!rend) {
   let cartaoFestivalAberto = false;
   let ultimoMarcoFogos = -1;
   let cresceuNoFestival = false;
+  let convitePendente = '';
   let lembreteMostrado = false;
   let tempoSessaoAtivo = 0;
   let tempoSemSalvar = 0;
@@ -900,6 +902,11 @@ if (!rend) {
       posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
     };
+  }
+
+  function avisoDeSegredo() {
+    const b = segredoBloqueadoPerto(estado);
+    return b ? `${b.icone} ${b.texto}` : '';
   }
 
   function calcularAcaoE() {
@@ -1106,25 +1113,16 @@ if (!rend) {
         if (ev.id === 'garrafa-com-mensagem') {
           mostrarConversaCoruja(FALAS_FESTIVAL.cartaGarrafa, 10);
         }
-        if (ev.segredo?.notaEco) {
-          setTimeout(() => tocar('canto', { nota: 2 }), 420);
-        }
+        // o cânion canta de volta, cada vez mais baixinho e mais grave
+        if (ev.id === 'eco-que-responde') [2, 1, 0].forEach((nota, i) => setTimeout(() => tocar('canto', { nota }), 600 * (i + 1)));
       }
       if (ev.tipo === 'brincadeiraSantuario') {
         amigosCena.dispararBrincadeira(ev.amigo);
-        const posBrinc = ev.pos ?? estado.posicao;
-        if (ev.poder === 'brasa' || ev.poder === 'gelo') {
-          tocar(ev.poder === 'brasa' ? 'soproFogo' : 'soproGelo');
-          const dx = -18 - posBrinc.x;
-          const dz = 262 - posBrinc.z;
-          const mag = Math.hypot(dx, dz) || 1;
-          efeitos.dispararSopro(ev.poder, { x: posBrinc.x, y: posBrinc.y + 1.5, z: posBrinc.z }, { x: dx / mag, y: 0.12, z: dz / mag });
-        } else if (ev.poder === 'canto') {
-          tocar('cantoLivre');
-          efeitos.dispararOndaCanto(posBrinc);
-        } else {
-          tocar('amizade');
-        }
+        // Uma baforada do poder dele para o alto, na direção do Ninho
+        const { x, y, z } = ev.pos;
+        efeitos.dispararSopro(ev.poder, { x, y: y + 3, z }, { x: (-18 - x) / 25, y: 0.9, z: (262 - z) / 25 });
+        if (ev.poder === 'canto') efeitos.dispararOndaCanto(ev.pos);
+        tocar({ brasa: 'soproFogo', gelo: 'soproGelo', canto: 'cantoLivre', mergulho: 'respingo', rajada: 'rajada' }[ev.poder] ?? 'amizade');
       }
       if (ev.tipo === 'cantoNota') {
         tocar('canto', { nota: ev.nota ?? 0 });
@@ -1140,6 +1138,10 @@ if (!rend) {
         }
         const rad = (estado.posicao.direcao * Math.PI) / 180;
         const dirSopro = { x: Math.sin(rad), y: -0.08, z: -Math.cos(rad) };
+        if (ev.alvo) {
+          const dist = Math.hypot(ev.alvo.x - estado.posicao.x, ev.alvo.z - estado.posicao.z);
+          dirSopro.y = Math.max(-1, Math.min(1, (ev.alvo.y ?? estado.posicao.y) - estado.posicao.y) / Math.max(4, dist));
+        }
         const posBoca = new THREE.Vector3(
           estado.posicao.x + dirSopro.x * 1.4,
           estado.posicao.y + 1.4,
@@ -1180,9 +1182,8 @@ if (!rend) {
         const textoGrow = formatarFala(modeloGrow, { nome: estado.dragao.nome });
         hud.anunciarCrescimento(textoGrow);
       }
-      if (ev.tipo === 'conviteFestival') {
-        mostrarConversaCoruja(ev.texto, 10);
-      }
+      // O convite espera o 7.º amigo acabar de falar
+      if (ev.tipo === 'conviteFestival') convitePendente = ev.texto;
     }
     if (teveDescoberta) {
       registrarPassaporteSePreciso(true);
@@ -1210,10 +1211,8 @@ if (!rend) {
         exploradora: nomeDaCrianca(),
       });
     }
-    const cnt = contagens(estado);
-    const totalDesc = Math.max(cnt.total, estado.descobertas?.length ?? 0);
     if (festivalDias) festivalDias.textContent = String(estado.relogio?.dia ?? 1);
-    if (festivalDescobertas) festivalDescobertas.textContent = `${totalDesc} de 96`;
+    if (festivalDescobertas) festivalDescobertas.textContent = `${contagens(estado).total} de 96`;
     if (festivalEstrelas) festivalEstrelas.textContent = `${estado.estrelas?.length ?? 0} de 100`;
     if (festivalTempo) festivalTempo.textContent = formatarTempoDeJogo(estado.tempoDeJogo);
     if (telaFestival) telaFestival.hidden = false;
@@ -1223,6 +1222,7 @@ if (!rend) {
   function finalizarFestival() {
     if (hudFestivalPular) hudFestivalPular.hidden = true;
     efeitos.atualizarFestivalFogos(-1);
+    ceu.iluminarFesta();
     const res = concluirFestival(estado);
     estado = res.estado;
     if (res.eventos.some(ev => ev.tipo === 'crescer')) {
@@ -1801,6 +1801,9 @@ if (!rend) {
 
   document.getElementById('btn-continuar-pausa')?.addEventListener('click', fecharModais);
   document.getElementById('btn-fechar-em-breve')?.addEventListener('click', fecharModais);
+  hudFestivalPular?.addEventListener('click', () => {
+    if (estado.festivalEmCurso) finalizarFestival();
+  });
   btnContinuarFestival?.addEventListener('click', () => {
     tocar('clique');
     cartaoFestivalAberto = false;
@@ -1996,6 +1999,10 @@ if (!rend) {
         conversaCoruja = '';
       }
     }
+    if (convitePendente && !conversaCoruja && estado.estadoRelogio?.etapa !== 'animando') {
+      mostrarConversaCoruja(convitePendente, 10);
+      convitePendente = '';
+    }
 
     // Balanço do ovo e pedaços de casca
     if (objetoOvo && tempoBalancoOvo > 0) {
@@ -2056,6 +2063,8 @@ if (!rend) {
         if (estado.festivalEmCurso) {
           controleCamera.atualizarFestival(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'), { movimentoReduzido: true });
           efeitos.atualizarFestivalFogos(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'));
+          ceu.iluminarFesta(POLEIROS_SANTUARIO[momentoDoFestival(estado.tempoFestival ?? opcoesDev.tempo).amigo]?.angulo);
+          dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
           if (hudFestivalPular) hudFestivalPular.hidden = false;
         } else if (opcoesDev.olharLua) {
           const p = estado.posicao;
@@ -2086,7 +2095,7 @@ if (!rend) {
           visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.vista !== 'festival' && opcoesDev.vista !== 'cartao-festival' && opcoesDev.hudForcado !== false,
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
-          cadeado: segredoBloqueadoPerto(estado)?.texto || '',
+          cadeado: avisoDeSegredo(),
           conversaCoruja,
           quemFala,
         });
@@ -2094,10 +2103,15 @@ if (!rend) {
         if (estado.festivalEmCurso) {
           const tf = (estado.tempoFestival ?? 0) + dt;
           estado = { ...estado, tempoFestival: tf };
-          const marco = Math.floor(tf / 3.6);
+          const marco = Math.floor(tf / 0.8);
           if (marco !== ultimoMarcoFogos) {
             ultimoMarcoFogos = marco;
-            tocar('pop', { fator: 0.9 + (marco % 5) * 0.12 });
+            tocar('pop', { fator: 0.8 + (marco % 5) * 0.12 });
+            // na vez de cada amigo, ele mostra o poder dele (três baforadas)
+            const { amigo, u } = momentoDoFestival(tf);
+            if (amigo && u < 0.75 && marco % 2 === 0) {
+              processarEventosJogo([{ tipo: 'brincadeiraSantuario', amigo, poder: PODER_DO_AMIGO[amigo], pos: posicaoDoAmigo(estado, amigo) }]);
+            }
           }
           if (tf >= 36 && !cresceuNoFestival) {
             cresceuNoFestival = true;
@@ -2123,6 +2137,10 @@ if (!rend) {
             dragao: dragaoJogador,
           });
           efeitos.atualizarFestivalFogos(tf, ninhoCentro);
+          ceu.iluminarFesta(POLEIROS_SANTUARIO[momentoDoFestival(tf).amigo]?.angulo);
+          // Ela fica no meio do Ninho, olhando para a câmera
+          dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+          dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
           aplicarPose(dragaoJogador, 'feliz', t);
           if (tempoCrescimento >= 0) {
             tempoCrescimento += dt;
@@ -2263,7 +2281,7 @@ if (!rend) {
           visivel: opcoesDev.hudForcado !== false,
           mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
-          cadeado: segredoBloqueadoPerto(estado)?.texto || '',
+          cadeado: avisoDeSegredo(),
           conversaCoruja,
           quemFala,
         });
