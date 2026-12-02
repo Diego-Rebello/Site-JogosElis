@@ -1882,7 +1882,7 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: atividade noturna do dragão-lua nos 3 níveis (`ehNoite`, `olhandoParaSul` ±22,5°, descoberta de `cruzeiro-do-sul`, Calendário da Lua com 1 anotação/noite e sem repetir fase em `amigos.js`); página especial Calendário da Lua na aba Céu de `caderno-tela.js` / `ilhas-dos-dragoes.css` com as 4 fases desenhadas para o hemisfério sul (crescente iluminada à esquerda como "C"); shader `uBrilhoLua` + `definirBrilhoLua` (`0,35` à noite) em `cena/dragao.js` e `tela.js`; testes em `amigos.test.js` e `salvar.test.js`.
-- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `107,93 KB` gzip (<= 120 KB); `npm test` (83 arquivos, 944 testes), `typecheck` e `build` passando.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `109,81 KB` gzip (<= 120 KB); `npm test` (84 arquivos, 959 testes), `typecheck` e `build` passando.
 - Capturas aprovadas pelo Diego em 2026-12-02.
 
 **Revisão da Fase C (2026-12-02, Claude):** o C7 e o diff das etapas C1–C6 lidos, e as 7 atividades
