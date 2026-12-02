@@ -330,7 +330,7 @@ Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa
 
 ### J16 — Ilhas dos Dragões
 
-**Status:** Fases A, B e C feitas (`A1–A7`, `B1–B3` e `C1–C7`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovações visuais das Fases B e C pelo Diego. O Diego decidiu D1 a D14 em 2026-12-01
+**Status:** Fases A, B e C feitas (`A1–A7`, `B1–B3` e `C1–C7`, no ramo `j16-ilhas-dos-dragoes`); aguardando validações J16-1 / J16-2 / J16-3 com a Elis e aprovações visuais da Fase B pelo Diego (as da Fase C foram aprovadas em 2026-12-02). O Diego decidiu D1 a D14 em 2026-12-01
 (D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
 pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
 fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
@@ -374,7 +374,7 @@ Rajada com rastro; Cruzeiro do Sul ±22,5°, Calendário da Lua na aba Céu e br
 lua). Inclui barra de poderes selecionáveis no HUD, sons dedicados e folha de validação J16-3. A revisão
 jogou as 7 atividades nos 3 níveis e corrigiu o dragão-d’água e os blocos enterrados, a cachoeira, as
 pegadas do Faro, os quadrados das pistas, a Lua que mudava à meia-noite e as falas com a figura da
-Coruja; detalhes e 5 decisões para confirmar no bloco “Revisão da Fase C” do plano.
+Coruja; detalhes e 5 decisões, já confirmadas pelo Diego, no bloco “Revisão da Fase C” do plano.
 
 ---
 

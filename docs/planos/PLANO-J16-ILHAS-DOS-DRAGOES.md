@@ -1765,14 +1765,14 @@ Faro até o bicho-pau.
 
 **Aceite:**
 - [x] Testes nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`: Passeio 2 rodadas + brilho aos 60 s, Aventura 3 rodadas + quadrado, Desafio 3 rodadas só pelo marco; Faro <= 60 m; prioridade do E).
-- [ ] Capturas aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C1-floresta.png` comparada com `capturas/floresta.png`, e `/tmp/j16-capturas/etapa-C1-faro.png`; **aguardando ok do Diego**).
+- [x] Capturas aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C1-floresta.png` comparada com `capturas/floresta.png`, e `/tmp/j16-capturas/etapa-C1-faro.png`; ok do Diego em 2026-12-02).
 - [ ] Atividade inteira em 5 a 10 minutos na Aventura (**falta o Diego**).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: `amigos.js` (puro) e `poderes.js` (puro) criados e incluídos na verificação de módulos puros; `FALAS_AMIGOS` (Apêndice A.4) em `falas.js`; `FASE_ATIVA = 'C'` em `caderno.js`; `requisito.amigo` nas 7 entradas `dragao-*` em `dados.js`; pistas de atividade em `pistas.js`; prioridade do E e `executarAcaoE` em `jogo.js`; slots clicáveis com `aria-pressed` e destaque em `hud.js` / `ilhas-dos-dragoes.css`; `cena/amigos.js` (culling 300 m, voo pela frente da câmera, `parado` quase sem respirar); pegadas luminosas do Faro em `cena/efeitos.js`; teclas `1`–`7` e `?amigos=` em `tela.js`; som `amizade` em `shared/sons.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` deu `calls: 214` (<= 220) e `triangles: 265.434` (<= 450.000); JS do jogo: `97,86 KB` gzip (<= 120 KB); `npm test` (21 arquivos J16, 118 testes), `typecheck` e `build` sem erro.
 - Mudou fora do previsto: nada.
-- Falta: aprovação visual do Diego nas capturas `etapa-C1-floresta.png` e `etapa-C1-faro.png` e teste manual da atividade.
+- Capturas aprovadas pelo Diego em 2026-12-02. Falta: teste manual da atividade.
 
 > **Prompt:** “Execute a Etapa C1 do plano J16. Leia antes as seções 1.9, 1.10 e os Apêndices A.4 e
 > C.4. A atividade é uma máquina de estados pura, com teste nos 3 níveis. Mostre tudo e espere o
@@ -1791,13 +1791,13 @@ Faro até o bicho-pau.
 
 **Aceite:**
 - [x] Braseiro errado nunca acende nem tira passo (`tests/ilhas-dos-dragoes-amigos.test.js`); no Desafio, “o oposto de” está certo nos 8 rumos (`rumoOposto`).
-- [ ] Captura `vulcao` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C2-vulcao.png` comparada com `capturas/vulcao.png`; **aguardando ok do Diego**).
+- [x] Captura `vulcao` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C2-vulcao.png` comparada com `capturas/vulcao.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: pose `soprando` adicionada em `j16-dragoes-referencia/dragao.js` e `cena/dragao.js`; atividade do dragão-brasa nos 3 níveis (`BRASEIROS_ALVOS`, `rumoOposto`, dicas pedagógicas de rumo em `falas.js`) em `amigos.js`; `ALVOS_FOGO` em `poderes.js`; 8 braseiros dinâmicos juntados com `juntarComCores` + anel de dica no Passeio em `cena/lugares.js`; brasa emprestada flutuante + partículas de sopro em `cena/efeitos.js`; som `soproFogo` em `shared/sons.js`; câmera da vista `vulcao` alinhada à referência em `tela.js` e culling de sombra além de 80 m em `cena/amigos.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 207` (<= 220) e `triangles: 266.010` (<= 450.000); JS do jogo: `100,22 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 119 testes), `typecheck` e `build` passando.
 - Mudou fora do previsto: bases dos 8 braseiros juntadas com `juntarComCores` em `cena/lugares.js` e `castShadow` desligado além de 80 m em `cena/amigos.js` para manter folga no orçamento de chamadas.
-- Falta: aprovação visual do Diego na captura `etapa-C2-vulcao.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 #### Etapa C3 — O dragão-gelo e o Sopro gelado ⟶ portão
 
@@ -1813,12 +1813,12 @@ Faro até o bicho-pau.
 
 **Aceite:**
 - [x] Bloco solto na zona certa conta e fora dela derrete em 6 s sem tirar passo (`tests/ilhas-dos-dragoes-amigos.test.js`); zona de sombra fica na encosta sul (`ZONA_SOMBRA_GRUTA.z > pico.z`); carregar bloco reduz velocidade em 15 % (`tests/ilhas-dos-dragoes-voo.test.js`).
-- [ ] Capturas `carregando` e `gelo` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/carregando.png` e `/tmp/j16-capturas/etapa-C3-gelo.png` comparada com `capturas/gelo.png`; **aguardando ok do Diego**).
+- [x] Capturas `carregando` e `gelo` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/carregando.png` e `/tmp/j16-capturas/etapa-C3-gelo.png` comparada com `capturas/gelo.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: pose `carregando` com bloco translúcido entre as patas dianteiras criada na referência (`j16-dragoes-referencia/dragao.js` + `cena.js`, captura `capturas/carregando.png`) e portada para `cena/dragao.js` (no chão e no ar); máquina de estados do dragão-gelo nos 3 níveis em `amigos.js` (`ZONA_SOMBRA_GRUTA`, `BLOCOS_GELEIRA`, pegar a 3 m, derretimento no sol em 6 s, entrega na gruta); `CACHOEIRA_PICOS` e `usarPoderNoAlvo` em `poderes.js`/`jogo.js` (congela até 12 m e descongela acima de 100 m); 3 blocos + anel da sombra no Passeio + cachoeira/escada de gelo em `cena/lugares.js`; bloco carregado no dragão em `tela.js`; som `soproGelo` em `shared/sons.js`; testes em `amigos.test.js`, `voo.test.js` e `dragao.test.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 207` (<= 220) e `triangles: 266.010` (<= 450.000); JS do jogo: `102,34 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 122 testes), `typecheck` e `build` passando.
-- Falta: aprovação visual do Diego nas capturas `carregando.png` e `etapa-C3-gelo.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 #### Etapa C4 — O dragão-d’água e o Mergulho ⟶ portão
 
@@ -1830,12 +1830,12 @@ Faro até o bicho-pau.
 
 **Aceite:**
 - [x] Nunca abaixo do fundo + 1,5 m e Espaço sempre sai da água (`tests/ilhas-dos-dragoes-voo.test.js`); atividade de pérolas nos 3 níveis + travas de `mergulho` em `peixe-palhaco`, `alga` e 4 estrelas submersas (`tests/ilhas-dos-dragoes-amigos.test.js`).
-- [ ] Capturas `mergulho` (referência e jogo) e `lagoa` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/mergulho.png`, `/tmp/j16-capturas/etapa-C4-mergulho.png` e `/tmp/j16-capturas/etapa-C4-lagoa.png`; **aguardando ok do Diego**).
+- [x] Capturas `mergulho` (referência e jogo) e `lagoa` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/mergulho.png`, `/tmp/j16-capturas/etapa-C4-mergulho.png` e `/tmp/j16-capturas/etapa-C4-lagoa.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: vista `mergulho` com `DoubleSide` na água, névoa `#1d6f93` (5–60 m), corais, algas, `peixe-palhaco`, pérola e dragão-d'água criada na referência (`j16-dragoes-referencia/cena.js`, captura `capturas/mergulho.png`); atividade de pérolas do dragão-d'água nos 3 níveis (`ILHOTA_LAGOA`, `PEROLAS_LAGOA`, distância em metros no Desafio) em `amigos.js`; `side: THREE.DoubleSide` em `cena/agua.js`; câmera submersa em `cena/camera.js`; `definirSubmerso` em `cena/ceu.js`; pérola ativa brilhante + bolhas em `cena/efeitos.js`; vista `mergulho` em `tela.js`; testes em `amigos.test.js` e `voo.test.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 209` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `103,70 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 124 testes), `typecheck` e `build` passando.
-- Falta: aprovação visual do Diego nas capturas `mergulho.png`, `etapa-C4-lagoa.png` e `etapa-C4-mergulho.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 #### Etapa C5 — O dragão-cristal e o Canto ⟶ portão
 
@@ -1844,12 +1844,12 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
 
 **Aceite:**
 - [x] Sequências de C.4 por nível (`[2,3,3]`, `[3,4,5]`, `[4,5,6,7]`) e erro repetindo mais devagar sem tirar passo (`tests/ilhas-dos-dragoes-amigos.test.js`); Canto livre emite 3 notas.
-- [ ] Captura `canion` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C5-canion.png` comparada com `capturas/canion.png`; **aguardando ok do Diego**).
+- [x] Captura `canion` aprovada pelo Diego (`/tmp/j16-capturas/etapa-C5-canion.png` comparada com `capturas/canion.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: atividade musical dos 5 Cristais Cantantes nos 3 níveis (`CRISTAIS_MUNDO`, `SEQUENCIAS_CRISTAL`, `cristalNaDirecao`, repetição mais lenta no erro) e Canto livre em `amigos.js`/`poderes.js`; sons `canto` (`FREQUENCIAS_NOTAS`) e `cantoLivre` em `shared/sons.js`; 5 grupos de cristais com brilho independente para reprodução e mira em `cena/lugares.js`; onda musical expansiva em `cena/efeitos.js`; eventos `cantoNota` e `sopro` (`'canto'`) ligados em `tela.js`; testes em `amigos.test.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `105,14 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 125 testes), `typecheck` e `build` passando.
-- Falta: aprovação visual do Diego na captura `etapa-C5-canion.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 #### Etapa C6 — O dragão-nuvem e a Rajada ⟶ portão
 
@@ -1859,12 +1859,12 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
 
 **Aceite:**
 - [x] Passar pelo anel a até 6 m do centro conta (`6.5 m` não conta) nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`); Rajada atinge 48 m/s no adulto e nunca atravessa o chão (`tests/ilhas-dos-dragoes-voo.test.js`).
-- [ ] Capturas `aneis` (referência e jogo) e `ceu` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/aneis.png`, `/tmp/j16-capturas/etapa-C6-aneis.png` e `/tmp/j16-capturas/etapa-C6-ceu.png`; **aguardando ok do Diego**).
+- [x] Capturas `aneis` (referência e jogo) e `ceu` aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/aneis.png`, `/tmp/j16-capturas/etapa-C6-aneis.png` e `/tmp/j16-capturas/etapa-C6-ceu.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: peça `anelDeVento` e vista `aneis` adicionadas na referência (`j16-dragoes-referencia/pecas.js`, `cena.js`, captura `capturas/aneis.png`) com os 8 anéis anotados no Apêndice C.5; atividade de voo pelos 8 anéis de vento do dragão-nuvem nos 3 níveis (`ANEIS_DE_VENTO`, raio 6 m, impulso >= 28 m/s, rumos no Desafio) em `amigos.js`; `anelDeVento` copiado para `cena/pecas.js`; anéis sob demanda (0 chamadas quando inativos) em `cena/amigos.js`; rastro de vento da Rajada em `cena/efeitos.js`; som `rajada` em `shared/sons.js`; vista `aneis` + evento `anelPassado` em `tela.js`; testes em `amigos.test.js` e `voo.test.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `106,48 KB` gzip (<= 120 KB); `npm test` (21 arquivos, 127 testes), `typecheck` e `build` passando.
-- Falta: aprovação visual do Diego nas capturas `aneis.png`, `etapa-C6-aneis.png` e `etapa-C6-ceu.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 #### Etapa C7 — O dragão-lua, o Calendário da Lua e a Luz da lua ⟶ portão → **J16-3**
 
@@ -1878,12 +1878,12 @@ do dragão (o cristal escolhido brilha antes do E) e o Canto livre (3 notas aleg
 **Aceite:**
 - [x] Só anota uma fase por noite e não repete fase; busca do sul funciona pela direção (`180° ± 22,5°`, falhando em `23°`) nos 3 níveis (`tests/ilhas-dos-dragoes-amigos.test.js`).
 - [x] Salvo anterior à Fase C abre com valores padrão sem perda (`tests/ilhas-dos-dragoes-salvar.test.js`); 4 amigos somam 2 estrelas no passaporte (`tests/ilhas-dos-dragoes-passaporte.test.js`).
-- [ ] Capturas `noite` e `calendario-lua` aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C7-noite.png` comparada com `capturas/noite.png` e `/tmp/j16-capturas/etapa-C7-calendario-lua.png`; **aguardando ok do Diego**).
+- [x] Capturas `noite` e `calendario-lua` aprovadas pelo Diego (`/tmp/j16-capturas/etapa-C7-noite.png` comparada com `capturas/noite.png` e `/tmp/j16-capturas/etapa-C7-calendario-lua.png`; ok do Diego em 2026-12-02).
 
 **Revisão (2026-12-02, Gemini):**
 - Feito: atividade noturna do dragão-lua nos 3 níveis (`ehNoite`, `olhandoParaSul` ±22,5°, descoberta de `cruzeiro-do-sul`, Calendário da Lua com 1 anotação/noite e sem repetir fase em `amigos.js`); página especial Calendário da Lua na aba Céu de `caderno-tela.js` / `ilhas-dos-dragoes.css` com as 4 fases desenhadas para o hemisfério sul (crescente iluminada à esquerda como "C"); shader `uBrilhoLua` + `definirBrilhoLua` (`0,35` à noite) em `cena/dragao.js` e `tela.js`; testes em `amigos.test.js` e `salvar.test.js`.
 - Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 211` (<= 220) e `triangles: 305.218` (<= 450.000); JS do jogo: `107,93 KB` gzip (<= 120 KB); `npm test` (83 arquivos, 944 testes), `typecheck` e `build` passando.
-- Falta: aprovação visual do Diego nas capturas `etapa-C7-noite.png` e `etapa-C7-calendario-lua.png`.
+- Capturas aprovadas pelo Diego em 2026-12-02.
 
 **Revisão da Fase C (2026-12-02, Claude):** o C7 e o diff das etapas C1–C6 lidos, e as 7 atividades
 jogadas do começo ao fim só com as teclas e o E, por um robô num Chrome sem janela, nos 3 níveis.
@@ -1918,9 +1918,9 @@ que não tem limite no plano, mede 242 chamadas e 522 mil triângulos: olhar na 
 Capturas em 1366×768 refeitas em `/tmp/j16-capturas/`: `etapa-C1-faro`, `etapa-C3-gelo`,
 `etapa-C4-lagoa`, `etapa-C4-mergulho`, `etapa-C6-aneis`, `etapa-C7-noite`, `etapa-C7-calendario-lua`
 e, novas, `revisao-C-blocos`, `revisao-C-gruta` e `revisao-C-fala`. Na referência, `capturas/cachoeira.png` e
-`capturas/cachoeira-congelada.png`. **Todas aguardando ok do Diego.**
+`capturas/cachoeira-congelada.png`. **Aprovadas pelo Diego em 2026-12-02.**
 
-Para o Diego confirmar (decisões tomadas na revisão):
+Decisões tomadas na revisão (**confirmadas pelo Diego em 2026-12-02**):
 1. As posições novas do dragão-d’água, dos blocos, da cachoeira e do anel 3 (C.5).
 2. As falas de A.4 dizem o número do nível (`{n}`) em vez de 3 ou 5 fixos.
 3. Para achar o sul, ela precisa ficar 0,8 s virada para lá. Se já começou virada, o jogo espera
