@@ -3,6 +3,7 @@ import {
   CORRENTE_DE_AR, ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, noChao,
 } from '../mundo.js';
 import * as P from './pecas.js';
+import { marcoQuePisca } from '../pistas.js';
 
 function criarBraseirosRef() {
   const g = new THREE.Group();
@@ -226,7 +227,13 @@ export function criarLugares(cena) {
     if (relogioObj) {
       const marcoN = relogioObj.userData.marcos?.[0];
       if (marcoN) {
-        marcoN.material.color.setHex(estado?.relogioFeito ? 0xe8504a : 0x8f8676);
+        // No Passeio, depois de 2 erros, o marco do norte pisca em dourado (Apêndice C.4).
+        const pisca = marcoQuePisca(estado?.estadoRelogio, estado?.nivel) === 0
+          && Math.sin(t * 7) > 0;
+        let cor = estado?.relogioFeito ? 0xe8504a : 0x8f8676;
+        if (pisca) cor = 0xffcf4d;
+        marcoN.material.color.setHex(cor);
+        marcoN.material.emissive?.setHex(pisca ? 0x8a5a00 : 0x000000);
       }
       const linha = relogioObj.userData.linhaSombra;
       if (linha && dirSol && dirSol.y > 0.05) {

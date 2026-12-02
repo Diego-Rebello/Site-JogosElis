@@ -6,10 +6,10 @@ import { criarNevoaVazia, deBase64, paraBase64 } from './mapa.js';
 import {
   CORES_PADRAO, PALETA_CORES, criarEstado, normalizarNome,
 } from './jogo.js';
+import { CHAVE_QUEBRADO, CHAVE_SALVO, zerarSalvo } from './chaves.js';
 
+export { CHAVE_QUEBRADO, CHAVE_SALVO, zerarSalvo };
 export const VERSAO_ATUAL = 1;
-export const CHAVE_SALVO = 'jogos-elis:ilhas-dos-dragoes';
-export const CHAVE_QUEBRADO = 'jogos-elis:ilhas-dos-dragoes:quebrado';
 
 const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);
 const PODERES_VALIDOS = new Set(['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua']);
@@ -46,7 +46,7 @@ function normalizarPosicao(pos) {
     y: Math.min(260, Math.max(yMin, y)),
     z,
     direcao: limparNumero(pos.direcao, 0, 360, 0),
-    modo: ['chao', 'voo', 'agua', 'mergulho'].includes(pos.modo) ? pos.modo : 'chao',
+    modo: ['chao', 'voo', 'nadando', 'mergulho'].includes(pos.modo) ? pos.modo : 'chao',
   };
 }
 
@@ -292,17 +292,6 @@ export function gravarSalvo(estado, armazenamento) {
   if (!armazenamento) return false;
   try {
     armazenamento.setItem(CHAVE_SALVO, serializar(estado));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function zerarSalvo(armazenamento) {
-  if (!armazenamento) return false;
-  try {
-    armazenamento.removeItem(CHAVE_SALVO);
-    armazenamento.removeItem(CHAVE_QUEBRADO);
     return true;
   } catch {
     return false;

@@ -260,8 +260,10 @@ export function proximaDicaCoruja(estado) {
   const ultimaIdx = estado?.ultimaDicaCoruja ?? -1;
   const diaAtual = estado?.relogio?.dia ?? 1;
   const ultimoDiaCopia = estado?.ultimoDiaAvisoCopia ?? -10;
-  const indicesValidos = DICAS_CORUJA
-    .map((_d, i) => i)
+  // Roda pelas dicas em ordem a partir da última dita, para ela ouvir todas (e não só as 2
+  // primeiras); a da cópia (índice 5) só vale a cada 5 dias de jogo.
+  const total = DICAS_CORUJA.length;
+  const indicesValidos = Array.from({ length: total }, (_d, k) => (ultimaIdx + 1 + k + total) % total)
     .filter((i) => {
       if (i === ultimaIdx) return false;
       if (i === 5 && diaAtual - ultimoDiaCopia < 5) return false;
@@ -283,7 +285,15 @@ export function criarEstadoRelogio() {
     progressoAnimacao: 0,
     horaInicial: 9,
     fala: '',
+    erros: 0,
   };
+}
+
+/** No Passeio, depois de 2 erros, o marco certo pisca (Apêndice C.4). */
+export function marcoQuePisca(estadoRelogio, nivel = 'aventura') {
+  if (nivel !== 'passeio') return -1;
+  if (estadoRelogio?.etapa !== 'esperando_pouso') return -1;
+  return (estadoRelogio.erros ?? 0) >= 2 ? 0 : -1;
 }
 
 export function iniciarRelogioDeSol(relogioAtual, horaJogo = 9) {
@@ -295,6 +305,7 @@ export function iniciarRelogioDeSol(relogioAtual, horaJogo = 9) {
     progressoAnimacao: 0,
     horaInicial: horaJogo,
     fala: FALAS_RELOGIO.inicio,
+    erros: 0,
   };
 }
 
@@ -368,6 +379,8 @@ export function verificarMarcoRelogio(estadoRelogio, idxMarco, nivel = 'aventura
     estadoRelogio: {
       ...estadoRelogio,
       fala,
+      // No Passeio, o marco certo pisca depois de 2 erros (Apêndice C.4).
+      erros: (estadoRelogio.erros ?? 0) + 1,
     },
     acertou: false,
     concluir: false,

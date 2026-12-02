@@ -656,7 +656,7 @@ canvas#mundo {
 
 .hud-crescimento {
   position: absolute;
-  top: 96px;
+  top: 118px;
   left: 50%;
   transform: translateX(-50%);
   padding: 14px 24px;
@@ -666,8 +666,20 @@ canvas#mundo {
   font-size: 22px;
   color: var(--tinta);
   text-align: center;
-  max-width: min(620px, 88vw);
+  /* 560 px com a borda: a 1366 px de tela a faixa começa em x≈403 e não cobre o 7º quadradinho
+     do cartão do dragão (que termina em x≈348). */
+  box-sizing: border-box;
+  max-width: 560px;
+  width: max-content;
   z-index: 20;
+}
+
+/* Telas estreitas: a faixa centrada encostaria no cartão; desce para baixo dele. */
+@media (max-width: 1279px) {
+  .hud-crescimento {
+    top: 222px;
+    max-width: min(560px, 88vw);
+  }
 }
 
 /* ================= TELAS CHEIAS (CADERNO / MAPA) ================= */
@@ -832,6 +844,9 @@ canvas#mundo {
 .retrato img.retrato__estudio,
 .entrada__foto img.entrada__estudio {
   object-fit: contain;
+  /* O creme do estúdio como ele sai na foto (0xfdf4de passa pela gestão de cor e vira #fae7ba):
+     assim as sobras do `contain` não ficam como faixas de outra cor. */
+  background: #fae7ba;
 }
 
 .entrada__foto {
@@ -841,6 +856,9 @@ canvas#mundo {
   background: #fdf4de;
   overflow: hidden;
   display: grid;
+  /* Faixa fixa: sem ela o `height: 100%` da foto não vale e a foto 512x320 sai com 334 px
+     de altura, cortada pela caixa de 220 px (o dragão perdia os pés). */
+  grid-template: 100% / 100%;
   place-items: center;
 }
 
@@ -918,13 +936,14 @@ canvas#mundo {
   border-color: #e0a92a;
 }
 
+/* A conversa da Coruja ocupa o lugar da pista (embaixo à esquerda) enquanto está aberta, para não
+   cobrir a pista nem as dicas de teclas (A6, passo 7: nada se sobrepõe). */
 .hud-coruja-conversa {
   position: absolute;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  width: min(640px, 90vw);
-  padding: 16px 20px;
+  left: 16px;
+  bottom: 16px;
+  width: 560px;
+  padding: 14px 18px;
   display: flex;
   gap: 14px;
   align-items: center;
@@ -940,8 +959,9 @@ canvas#mundo {
 
 .hud-coruja-conversa__corpo {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
   flex: 1;
 }
 

@@ -1431,6 +1431,64 @@ crescente “C”) para o Diego aprovar.
 > Apêndice C.2. Mostre os testes, as capturas e o teste de fechar e abrir. Depois, prepare a folha
 > da validação J16-1 (seção 6), e espere o meu ok.”
 
+**Revisão da Fase A (2026-12-01, Claude):** diff das etapas A1–A7 lido e o jogo jogado do ovo ao
+crescimento num Chrome sem janela (piloto por teclado). Defeitos achados e corrigidos:
+- **Pousar (1.3):** Shift sozinho nunca pousava (o dragão ficava a 10 m/s e deslizava no ar).
+  Agora, a até 8 m do chão e sem W, Shift freia até 4 m/s e pousa (`voo.js`).
+- **Campo de Pouso:** era descoberto no primeiro quadro, porque o Ninho fica a 43 m dele e o raio
+  da entrada é 45 m. Agora precisa pousar no gramado (22 m, o mesmo da pista `pousar`).
+- **Relógio de Sol (A6, C.4):** passar andando por um marco contava como erro; agora só conta
+  quando ela para em cima. Os erros são contados e, no Passeio, o N pisca em dourado depois do
+  2.º erro (não existia).
+- **Dicas da Coruja:** alternavam só entre as 2 primeiras; agora passam por todas.
+- **Jogo salvo:** o modo “nadando” virava “chao” ao abrir (a lista tinha “agua”).
+- **Configurações:** para zerar o mundo, a página carregava o jogo inteiro. As chaves e o
+  `zerarSalvo` foram para `chaves.js` (puro, 0,2 kB). O chunk `salvar` deixou de existir:
+  `ilhas-dos-dragoes` tem agora 67,2 kB gzip (antes 35,2 + 31,6), dentro dos 120 kB.
+- **Câmera:** voltar depois de arrastar levava ~10 s (agora ~1,5 s); V olhava só 15° para cima
+  (agora 35°); o panorama do mirante encarava a torre (agora olha para fora e varre 180°).
+- **Efeitos:** as faíscas do crescimento eram quadrados brancos (agora redondas e macias); a fita
+  do Passeio saía de dentro do dragão e clareava a cabeça, e no chão ficava debaixo da terra
+  (agora sai 2,5 m à frente, abaixo da barriga no voo e acima da grama no chão).
+- **Fotos do caderno:** a foto do dragão saía cortada (a caixa esticava a imagem para 334 px de
+  altura numa caixa de 220) e com uma faixa de outra cor dos lados; o enquadramento ficou mais
+  perto. As fotos de lugares saíam na hora do jogo (escuras à noite): agora saem na hora da foto
+  (meio-dia, se não disser). Depois de crescer, a foto de lugar escondia o dragão antigo e
+  mostrava o novo: agora pega sempre o atual.
+- **HUD:** a conversa da Coruja cobria a pista e as teclas (agora ocupa o lugar da pista, que
+  some enquanto ela está aberta). A faixa “cresceu!” ficava por cima do aviso de descoberta, da
+  linha do quadrado e do cartão do dragão: agora espera na fila, fica abaixo da linha e tem
+  560 px (em telas com menos de 1280 px, desce para baixo do cartão).
+- **Mirante (1.7):** as vistas citavam lugares ainda não descobertos; agora só os descobertos,
+  completando com ilhas. “O Ninho” no meio da frase virou “o Ninho”.
+- **`tela.js`:**
+  - a fala do 3.º E (“Um dragãozinho!…”) nunca aparecia; agora fica 2,5 s antes do nome;
+  - os avisos do voo (teto, lava, limite do filhote, limite do mundo, primeiro respingo)
+    agora aparecem, com intervalo e nunca durante o relógio;
+  - M, C e E abriam por cima da pausa e das janelas; agora esperam. A ordem do Esc é
+    confirmação → dormir → lembrete → aviso → conversa → pausa;
+  - a qualidade “Automática” não fazia nada: agora, se a média passar de 22 ms em 5 s de voo,
+    passa para Leve com o aviso de C.2;
+  - Espaço e setas não acionavam botões nem seletores nos menus. No voo continuam bloqueados,
+    para o Espaço não reabrir o mapa depois de um clique no M.
+- **DEV:** `window.__cena` ganhou `obterEstado`/`trocarEstado` (só no `npm run dev`).
+- Testes novos em `tests/ilhas-dos-dragoes-revisao-a.test.js`: 9 testes, um por defeito de
+  regra. `npm test`: 77 arquivos e 877 testes passando; `typecheck` e `build` limpos. `mundo.js`,
+  o teste ouro e os Apêndices A/B não foram mexidos.
+
+Para o Diego confirmar (decisões tomadas na revisão):
+1. Freio do pouso: Shift a até 8 m do chão freia para 4 m/s. Acima disso, Shift só desce.
+2. O marco do relógio só conta quando ela para em cima.
+3. A conversa da Coruja fica no canto de baixo à esquerda, no lugar da pista.
+4. A qualidade automática passa para Leve com mais de 22 ms por quadro em média (abaixo de
+   ~45 fps), medido uma vez, nos primeiros 5 s de voo.
+5. **O passo do relógio não é salvo** (1.1 pede “guardar o passo”). O formato v1 não tem esse
+   campo e mudar o formato pede versão nova com migração; perder o passo só repete 4 s de
+   animação. Fica para a Fase C, quando os amigos ganharem `etapa`/`passo` no jogo salvo.
+6. O Cruzeiro do Sul está a ~25° de altura em `cena/ceu.js`, copiado da cena de referência
+   conferida (cujo comentário diz ~32°), e 1.13 e C pedem 16°. Ficou como a referência; baixar
+   para 16° é trocar `0.44` por `0.28` na posição, se o Diego preferir.
+
 **✋ Validação J16-1 com a Elis** (seção 6). Observar:
 - quanto tempo ela leva para voar sem ajuda;
 - se ela lê a pista e entende o quadrado;

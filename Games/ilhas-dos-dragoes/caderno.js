@@ -11,6 +11,8 @@ export const ORDEM_FASES = Object.freeze(['A', 'B', 'C', 'D']);
 export const TEMPO_MIRA_DESCOBERTA = 0.8;
 export const ANGULO_MIRA_MUNDO_GRAUS = 30;
 export const ANGULO_MIRA_CEU_GRAUS = 25;
+/** Raio do gramado do Campo de Pouso para as entradas com requisito `pouso`. */
+export const RAIO_POUSO = 22;
 
 const COS_MIRA_MUNDO = Math.cos((ANGULO_MIRA_MUNDO_GRAUS * Math.PI) / 180);
 const COS_MIRA_CEU = Math.cos((ANGULO_MIRA_CEU_GRAUS * Math.PI) / 180);
@@ -162,12 +164,14 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
     return Math.hypot(posRef.x - ilha.x, posRef.z - ilha.z) <= raio;
   }
 
-  // Campo de Pouso: basta pousar nele (ou mirar de perto já pousado)
+  // Campo de Pouso: basta estar no chão dentro do gramado (22 m, o mesmo raio da pista `pousar`).
+  // O raio de 45 m da entrada não serve aqui: o Ninho fica a 43 m do campo e o filhote nasce
+  // “pousado” ali.
   if (entrada.requisito?.tipo === 'pouso') {
     if (!posRef) return false;
     const alvo = pontoMaisProximo(entrada, posRef);
     if (!alvo) return false;
-    return Math.hypot(posRef.x - alvo.x, posRef.z - alvo.z) <= (entrada.raio ?? 22);
+    return Math.hypot(posRef.x - alvo.x, posRef.z - alvo.z) <= RAIO_POUSO;
   }
 
   if (tempoNaMira < TEMPO_MIRA_DESCOBERTA) return false;

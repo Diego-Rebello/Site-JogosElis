@@ -330,7 +330,8 @@ Testes em `tests/mercadinho.test.js` (inclui o cofrinho), `tests/mercadinho-mapa
 
 ### J16 — Ilhas dos Dragões
 
-**Status:** planejado em 2026-12-01; nada implementado. O Diego decidiu D1 a D14 em 2026-12-01
+**Status:** Fase A feita (A1–A7, no ramo `j16-ilhas-dos-dragoes`) e revisada pelo Claude em
+2026-12-01; falta a validação J16-1 com a Elis. O Diego decidiu D1 a D14 em 2026-12-01
 (D7: lembrete aos 30 minutos; D14: só texto, sem voz; o resto como recomendado) · **Prioridade:** Alta · **Esforço:** G (22 etapas) · **Objetivo
 pedagógico:** pontos cardeais e colaterais, mapa quadriculado, sombra e posição do Sol (gnômon),
 fases da Lua e calendário, estados da água, bichos e plantas de verdade (BNCC do 4.º ano: EF04GE09,
@@ -347,6 +348,12 @@ nem relógio, e o jogo salva sozinho. São umas 8 a 12 horas de conteúdo.
 entradas do caderno, está em `docs/planos/PLANO-J16-ILHAS-DOS-DRAGOES.md`.** A referência de
 arte, uma cena 3D conferida com 19 capturas, está em `docs/planos/j16-dragoes-referencia/`.
 O mundo (`mundo.js`) é copiado de lá sem mudança.
+
+**J16 — Fase A (2026-12-01):** o ovo, o nome e as cores, o voo, o Caderno, o crescimento, o mapa
+com mirantes, a Coruja, o Relógio de Sol, dia e noite e o jogo salvo. A revisão corrigiu o pouso
+com Shift, o Campo de Pouso descoberto sozinho, os erros do relógio, a câmera do mirante, as
+fotos do caderno e a sobreposição de avisos no HUD; detalhes e 6 decisões para confirmar no bloco
+“Revisão da Fase A” do plano.
 
 ---
 

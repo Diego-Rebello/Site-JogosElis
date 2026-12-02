@@ -574,6 +574,7 @@ if (!rend) {
   let salvoDisponivel = salvoInicial.existe ? salvoInicial.estado : null;
 
   let falaOvoAtual = formatarFala(FALAS_COMECAR.ovo, { exploradora: nomeDaCrianca() });
+  let mostrandoNascimento = false;
   let tempoFeliz = 0;
   let tempoCrescimento = -1;
   let idadeAnteriorCrescimento = estado.dragao.idade;
@@ -605,7 +606,13 @@ if (!rend) {
     tocar('clique');
   }
 
-  const retratos = criarRetratos({ renderer: rend.renderer, cena, dragaoJogador, ceu });
+  const retratos = criarRetratos({
+    renderer: rend.renderer,
+    cena,
+    obterDragaoJogador: () => dragaoJogador,
+    ceu,
+    obterRelogio: () => (vistaFixa ? null : estado.relogio),
+  });
   const cadernoTela = criarCadernoTela({
     retratos,
     aoFechar: () => {
@@ -629,6 +636,36 @@ if (!rend) {
   function mostrarConversaCoruja(texto, duracao = 9) {
     conversaCoruja = texto;
     tempoConversaCoruja = duracao;
+  }
+
+  // Avisos do voo (Apêndice A.3, “Avisos”): teto, limite, lava e o primeiro respingo.
+  // Cada um aparece no máximo a cada `intervalo` segundos e nunca por cima do Relógio de Sol.
+  const ultimoAviso = new Map();
+  let jaRespingou = false;
+  function mostrarAviso(chave, texto, intervalo = 10) {
+    const etapaRelogio = estado.estadoRelogio?.etapa;
+    if (etapaRelogio === 'animando' || etapaRelogio === 'esperando_pouso') return;
+    const agora = estado.tempoDeJogo ?? 0;
+    const ultimo = ultimoAviso.get(chave);
+    if (ultimo !== undefined && agora - ultimo < intervalo) return;
+    ultimoAviso.set(chave, agora);
+    mostrarConversaCoruja(texto, 5);
+  }
+
+  function tratarAvisoDoVoo(ev) {
+    if (ev.tipo === 'teto') {
+      mostrarAviso('teto', AVISOS.teto);
+    } else if (ev.tipo === 'lava') {
+      mostrarAviso('lava', AVISOS.lava, 60);
+    } else if (ev.tipo === 'limite' && ev.motivo === 'filhote') {
+      const faltam = Math.max(1, 8 - contagens(estado).total);
+      mostrarAviso('filhote', formatarFala(AVISOS.longeNinho, { n: faltam }), 12);
+    } else if (ev.tipo === 'limite') {
+      mostrarAviso('mundo', AVISOS.limite, 12);
+    } else if (ev.tipo === 'respingo' && !jaRespingou && !estado.poderes?.includes('mergulho')) {
+      jaRespingou = true;
+      mostrarAviso('respingo', formatarFala(AVISOS.respingo, { nome: estado.dragao.nome }), 0);
+    }
   }
 
   function calcularAcaoE() {
@@ -676,8 +713,16 @@ if (!rend) {
     agua.atualizarNoite(fatorNoite);
   }
 
+  // Modo Automático (2.4): começa no Normal; se a média dos quadros nos primeiros 5 s de voo
+  // passar de 22 ms, troca para o Leve e avisa. Vale para a sessão (no próximo acesso mede de novo).
+  let autoFicouLeve = false;
+  let autoDecidido = false;
+  let autoSegundosDeVoo = 0;
+  let autoQuadrosDeVoo = 0;
+
   function qualidadeEfetiva(q) {
-    return q === 'auto' ? 'normal' : q;
+    if (q === 'auto') return autoFicouLeve ? 'leve' : 'normal';
+    return q;
   }
 
   function aplicarOpcoesNoMotor() {
@@ -686,7 +731,23 @@ if (!rend) {
     rend.aplicarQualidade(qReal);
     ceu.aplicarQualidade(qReal);
     agua.aplicarQualidade(qReal);
+    espalhar.aplicarQualidade(qReal);
     definirSom(op.som !== false);
+  }
+
+  function medirQualidadeAutomatica(dt) {
+    if (autoDecidido || (estado.opcoes?.qualidade ?? 'auto') !== 'auto') return;
+    if (estado.posicao.modo !== 'voo' || dt <= 0) return;
+    autoSegundosDeVoo += dt;
+    autoQuadrosDeVoo += 1;
+    if (autoSegundosDeVoo < 5) return;
+    autoDecidido = true;
+    const msMedio = (autoSegundosDeVoo / autoQuadrosDeVoo) * 1000;
+    if (msMedio > 22) {
+      autoFicouLeve = true;
+      aplicarOpcoesNoMotor();
+      mostrarConversaCoruja(AVISOS.modoLeve, 5);
+    }
   }
 
   function atualizarBotoesNivelInicio() {
@@ -765,6 +826,17 @@ if (!rend) {
     }
   }
 
+  function alternarPausa() {
+    pausado = !pausado;
+    if (pausado) {
+      teclas.clear();
+      atualizarPausaUI();
+      salvarAgora();
+    }
+    if (telaPausa) telaPausa.hidden = !pausado;
+    if (avisoCopia && !pausado) avisoCopia.hidden = true;
+  }
+
   function fecharModais() {
     avisoBreveAberto = false;
     pausado = false;
@@ -795,9 +867,7 @@ if (!rend) {
     },
     aoAbrirPausa: () => {
       if (cadernoTela.estaAberto() || mapaTela.estaAberto()) return;
-      pausado = !pausado;
-      if (pausado) atualizarPausaUI();
-      if (telaPausa) telaPausa.hidden = !pausado;
+      alternarPausa();
       tocar('clique');
     },
     aoFecharCoruja: () => {
@@ -869,10 +939,12 @@ if (!rend) {
 
     if (telaInicio) telaInicio.hidden = vistaFixa || estado.etapa !== 'inicio';
     if (telaNivel) telaNivel.hidden = vistaFixa || estado.etapa !== 'nivel';
-    if (telaOvo) telaOvo.hidden = vistaFixa || estado.etapa !== 'ovo';
-    if (telaNome) telaNome.hidden = vistaFixa || estado.etapa !== 'nome';
+    if (telaOvo) telaOvo.hidden = vistaFixa || !(estado.etapa === 'ovo' || mostrandoNascimento);
+    if (telaNome) telaNome.hidden = vistaFixa || estado.etapa !== 'nome' || mostrandoNascimento;
+    const btnAjudarOvo = document.getElementById('btn-ajudar-ovo');
+    if (btnAjudarOvo) btnAjudarOvo.hidden = mostrandoNascimento;
 
-    if (elOvoFala && estado.etapa === 'ovo') {
+    if (elOvoFala && (estado.etapa === 'ovo' || mostrandoNascimento)) {
       const strong = document.createElement('strong');
       strong.textContent = 'Coruja: ';
       elOvoFala.replaceChildren(strong, document.createTextNode(falaOvoAtual));
@@ -915,7 +987,15 @@ if (!rend) {
         dragaoJogador.raiz.rotation.y = -0.6;
       }
       atualizarSwatchesAtivos();
-      posicionarCameraNinho();
+      // A fala do 3.º E (“Um dragãozinho!…”, A.1) fica 2,5 s na tela, com a casca voando,
+      // antes do painel de nome e cores. Antes o painel cobria a fala na mesma hora.
+      mostrandoNascimento = true;
+      setTimeout(() => {
+        mostrandoNascimento = false;
+        posicionarCameraNinho();
+        atualizarTelasComeco();
+        campoNome?.focus();
+      }, 2500);
     }
     atualizarTelasComeco();
   }
@@ -1169,7 +1249,15 @@ if (!rend) {
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
     const emCampoTexto = document.activeElement === campoNome;
-    if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code)) e.preventDefault();
+    // Em voo o Espaço/setas nunca acionam o botão com foco (senão, depois de clicar no M,
+    // o Espaço para subir reabria o mapa). Já num menu ou janela aberta, Espaço e setas no
+    // botão/seletor com foco funcionam como de costume (teclado sem mouse).
+    const menuAberto = estado.etapa !== 'jogando' || pausado || dormirAberto || lembreteAberto
+      || confirmarAberto || avisoBreveAberto || cadernoTela.estaAberto() || mapaTela.estaAberto();
+    const emControle = Boolean(document.activeElement?.closest?.('button, select, input, a[href]'));
+    if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code) && !(menuAberto && emControle)) {
+      e.preventDefault();
+    }
     teclas.add(e.code);
 
     if (e.repeat) return;
@@ -1180,14 +1268,21 @@ if (!rend) {
     if (mapaTela.tratarTecla(e)) return;
 
     if (e.code === 'Escape') {
-      if (conversaCoruja) {
-        conversaCoruja = '';
-        tempoConversaCoruja = 0;
+      if (confirmarAberto) {
+        fecharConfirmacao();
+      } else if (dormirAberto) {
+        dormirAberto = false;
+        if (telaDormir) telaDormir.hidden = true;
+      } else if (lembreteAberto) {
+        lembreteAberto = false;
+        if (telaLembrete) telaLembrete.hidden = true;
       } else if (avisoBreveAberto) {
         fecharModais();
+      } else if (conversaCoruja && !pausado) {
+        conversaCoruja = '';
+        tempoConversaCoruja = 0;
       } else if (estado.etapa === 'jogando') {
-        pausado = !pausado;
-        if (telaPausa) telaPausa.hidden = !pausado;
+        alternarPausa();
       }
       return;
     }
@@ -1196,9 +1291,13 @@ if (!rend) {
     if (e.code === 'KeyE' && estado.etapa === 'ovo') {
       acionarOvo();
     } else if (estado.etapa === 'jogando') {
+      // Com uma janela aberta (pausa, dormir, lembrete, confirmação), M, C e E não fazem nada:
+      // antes, M abria o mapa por cima da pausa e E abria o “dormir” com o jogo pausado.
+      const janelaAberta = pausado || dormirAberto || lembreteAberto || confirmarAberto || avisoBreveAberto;
       if (e.code === 'KeyP') {
-        pausado = !pausado;
-        if (telaPausa) telaPausa.hidden = !pausado;
+        if (!dormirAberto && !lembreteAberto && !confirmarAberto) alternarPausa();
+      } else if (janelaAberta) {
+        // nada
       } else if (e.code === 'KeyM') {
         teclas.clear();
         tocar('clique');
@@ -1247,7 +1346,13 @@ if (!rend) {
   }
 
   if (import.meta.env.DEV) {
-    window.__cena = { renderer: rend.renderer, cena, camera };
+    window.__cena = {
+      renderer: rend.renderer,
+      cena,
+      camera,
+      obterEstado: () => estado,
+      trocarEstado: (fn) => { estado = fn(estado); },
+    };
   }
 
   const mostrarTudo = import.meta.env.DEV && opcoesDev.vista === 'geral';
@@ -1368,6 +1473,7 @@ if (!rend) {
         if (estado.posicao.modo !== 'chao' || marcoPorPosicao(estado.posicao.x, estado.posicao.z) < 0) {
           ultimoMarcoRelogio = -1;
         }
+        medirQualidadeAutomatica(dt);
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
@@ -1389,6 +1495,7 @@ if (!rend) {
         let teveDescoberta = false;
         for (const ev of res.eventos) {
           if (ev.tipo === 'respingo') tocar('respingo');
+          tratarAvisoDoVoo(ev);
           if (ev.tipo === 'mirante') {
             salvarPorEvento = true;
             tocar('descoberta');
@@ -1409,7 +1516,7 @@ if (!rend) {
               x: ev.mirante.x,
               y: Math.max(0, alturaDoTerreno(ev.mirante.x, ev.mirante.z)) + 13,
               z: ev.mirante.z,
-            }, { duracao: 6, movimentoReduzido: movRed });
+            }, { duracao: 6, movimentoReduzido: movRed, direcao: estado.posicao.direcao });
           }
           if (ev.tipo === 'relogioFala') {
             mostrarConversaCoruja(ev.fala, 12);

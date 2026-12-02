@@ -10,6 +10,10 @@ const ALCANCE_FILHOTE = 200;
 const RAIO_VENTO_LIMITE = 720;
 const RAD_PARA_GRAUS = 180 / Math.PI;
 const GRAUS_PARA_RAD = Math.PI / 180;
+/** Abaixo desta altura sobre o chão, Shift freia até a velocidade de pouso. */
+export const ALTURA_FREIO_POUSO = 8;
+/** Velocidade a que o Shift perto do chão leva o dragão (menor que os 6 m/s do pouso). */
+export const VELOCIDADE_POUSO = 4;
 
 export const DADOS_IDADE = Object.freeze({
   filhote: Object.freeze({
@@ -236,10 +240,17 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
 
       let velAlvo = dados.cruzeiro * fatorCarga;
       let fatorVel = 1 - Math.exp(-2.5 * h);
+      // Shift perto do chão (até 8 m) também freia até a velocidade de pouso, para que a pista
+      // “chegue devagar perto do chão e segure Shift” funcione só com o Shift (1.3, regra 1).
+      const chaoAqui = lerChao(alturaDoChao, s.x, s.z);
+      const pertoDoChao = chaoAqui > 0 && s.y - chaoAqui <= ALTURA_FREIO_POUSO;
       if (querRajada) {
         velAlvo = dados.rajada * fatorCarga;
       } else if (querFreio) {
         velAlvo = 0;
+        fatorVel = 1 - Math.exp(-3 * h);
+      } else if (querDescer && pertoDoChao && !querFrente) {
+        velAlvo = VELOCIDADE_POUSO;
         fatorVel = 1 - Math.exp(-3 * h);
       } else if (querFrente) {
         const razao = impulso > 0.1 ? impulso : 1;

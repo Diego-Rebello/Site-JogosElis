@@ -79,14 +79,30 @@ export function criarEfeitos(cena) {
   attrCrescer.setUsage(THREE.DynamicDrawUsage);
   geoCrescer.setAttribute('position', attrCrescer);
 
-  const matCrescer = new THREE.PointsMaterial({
-    color: 0xffe47a,
-    size: 14,
-    sizeAttenuation: false,
+  // Pontinhos redondos e macios (o PointsMaterial puro desenhava quadrados brancos).
+  const matCrescer = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.9,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    uniforms: {
+      opacity: { value: 0.9 },
+    },
+    vertexShader: `
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(260.0 / max(4.0, -mv.z), 8.0, 30.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float opacity;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float a = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.82, 0.3), vec3(1.0, 0.98, 0.85), a), a * opacity);
+      }
+    `,
   });
 
   const pontosCrescer = new THREE.Points(geoCrescer, matCrescer);
@@ -166,7 +182,15 @@ export function criarEfeitos(cena) {
       const distAlvo = Math.hypot(guia.x - ref.x, guia.z - ref.z);
       if (distAlvo >= 30) {
         fitaGuia.visible = true;
-        vOrigemFita.set(ref.x, ref.y + 1.8, ref.z);
+        // A fita sai de baixo da barriga, 2,5 m à frente na direção do alvo. Saindo do meio do
+        // dragão, ela clareava a cabeça (mistura aditiva) sempre que o alvo ficava para trás.
+        const hx = guia.x - ref.x;
+        const hz = guia.z - ref.z;
+        const h = Math.hypot(hx, hz) || 1;
+        // No chão a posição já é a altura da grama: ali a fita flutua um pouco acima dela, para o
+        // morro não a engolir (com os -0,9 m do voo ela sumia debaixo da terra).
+        const origemY = ref.modo === 'chao' ? ref.y + 0.8 : ref.y - 0.9;
+        vOrigemFita.set(ref.x + (hx / h) * 2.5, origemY, ref.z + (hz / h) * 2.5);
         vAlvoFita.set(guia.x, (guia.y ?? ref.y + 4) + 1.5, guia.z);
         fitaGuia.position.copy(vOrigemFita);
         // Alinha o eixo -Z local da fita em direção ao alvo
@@ -175,8 +199,8 @@ export function criarEfeitos(cena) {
         const dz = vAlvoFita.z - vOrigemFita.z;
         const compHoriz = Math.hypot(dx, dz) || 1;
         fitaGuia.rotation.set(0, Math.atan2(-dx, -dz), 0);
-        fitaGuia.rotateX(Math.atan2(dy, compHoriz));
-        matFita.opacity = 0.65 + Math.sin(t * 4) * 0.18;
+        fitaGuia.rotateX(Math.max(-0.6, Math.min(0.6, Math.atan2(dy, compHoriz))));
+        matFita.opacity = 0.5 + Math.sin(t * 4) * 0.15;
       } else {
         fitaGuia.visible = false;
       }
@@ -191,7 +215,7 @@ export function criarEfeitos(cena) {
       return;
     }
     pontosCrescer.visible = true;
-    matCrescer.opacity = Math.sin(progresso * Math.PI) * 0.95;
+    matCrescer.uniforms.opacity.value = Math.sin(progresso * Math.PI) * 0.95;
     for (let i = 0; i < PARTICULAS_CRESCER; i += 1) {
       const a = (i / PARTICULAS_CRESCER) * Math.PI * 4 + progresso * 10;
       const r = 1.4 + Math.sin(progresso * Math.PI) * 2.2 + (i % 3) * 0.45;

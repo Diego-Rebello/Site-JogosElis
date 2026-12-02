@@ -10,7 +10,9 @@ const ALTURA = 320;
  * Dragões/plantas/bichos vão para um pequeno estúdio creme; lugares/céu/segredos
  * são fotografados do mundo real com uma câmera fixa.
  */
-export function criarRetratos({ renderer, cena, dragaoJogador, ceu }) {
+export function criarRetratos({
+  renderer, cena, obterDragaoJogador = () => null, ceu, obterRelogio = () => null,
+}) {
   const cache = new Map();
   let alvo = null;
   let cenaEstudio = null;
@@ -103,9 +105,13 @@ export function criarRetratos({ renderer, cena, dragaoJogador, ceu }) {
     const alturaAlvo = Math.max(tamanho.y, 0.8);
     const larguraAlvo = Math.max(tamanho.x / (LARGURA / ALTURA), 0.8);
     const span = ehDragao ? alturaAlvo : Math.max(alturaAlvo, larguraAlvo);
-    const dist = (span * 0.88) / tanHalf;
+    // Dragão: a distância conta a partir da frente da caixa, não do centro: ele tem a cauda longa
+    // para trás (caixa de 4,8 m de fundo no jovem), e medindo do centro a cabeça ficava perto
+    // demais da câmera. Por isso o fator é menor (0,56): o corpo enche ~2/3 da altura da foto.
+    const dist = (span * (ehDragao ? 0.56 : 0.88)) / tanHalf;
     const focoY = ehDragao ? centro.y + tamanho.y * 0.04 : centro.y;
-    camEstudio.position.set(centro.x + dist * 0.16, focoY + tamanho.y * 0.08, centro.z + dist);
+    const frenteZ = ehDragao ? caixa.max.z - centro.z : 0;
+    camEstudio.position.set(centro.x + dist * 0.16, focoY + tamanho.y * 0.08, centro.z + frenteZ + dist);
     camEstudio.lookAt(centro.x, focoY, centro.z);
     camEstudio.updateProjectionMatrix();
   }
@@ -134,6 +140,8 @@ export function criarRetratos({ renderer, cena, dragaoJogador, ceu }) {
         url = exportarAlvoParaDataUrl();
         cenaEstudio.remove(modelo);
       } else if (f.tipo === 'cena' && cena) {
+        // O dragão dela é refeito ao crescer e ao carregar o jogo: pega sempre o atual.
+        const dragaoJogador = obterDragaoJogador();
         const visJogador = dragaoJogador?.raiz?.visible;
         if (dragaoJogador?.raiz) dragaoJogador.raiz.visible = false;
         const pos = f.pos ?? [34, 24, 270];
@@ -142,10 +150,17 @@ export function criarRetratos({ renderer, cena, dragaoJogador, ceu }) {
         camMundo.lookAt(...mirar);
         camMundo.updateProjectionMatrix();
         if (ceu?.focarSombra) ceu.focarSombra(...mirar);
+        // A foto do lugar sai na hora dela (`foto.hora`, padrão meio-dia), não na hora do jogo:
+        // senão, quem abre o caderno à noite guarda fotos escuras até recarregar a página.
+        const relogioAgora = obterRelogio();
+        if (ceu?.atualizarTempo) ceu.atualizarTempo(f.hora ?? 12, 1);
         renderer.setRenderTarget(alvo);
         renderer.clear();
         renderer.render(cena, camMundo);
         url = exportarAlvoParaDataUrl();
+        if (ceu?.atualizarTempo && relogioAgora) {
+          ceu.atualizarTempo(relogioAgora.hora, relogioAgora.dia);
+        }
         if (dragaoJogador?.raiz && visJogador !== undefined) {
           dragaoJogador.raiz.visible = visJogador;
         }

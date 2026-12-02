@@ -48,6 +48,7 @@ export function criarHud({
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
   const elPistaTexto = document.getElementById('hud-pista-texto');
+  const elPista = document.getElementById('hud-pista');
   const elDescoberta = document.getElementById('hud-descoberta');
   const elDescobertaImg = document.getElementById('hud-descoberta-img');
   const elDescobertaTitulo = document.getElementById('hud-descoberta-titulo');
@@ -69,26 +70,39 @@ export function criarHud({
   let crescimentoTexto = '';
   let tempoRestanteCrescimento = 0;
 
-  function enfileirarDescoberta(aviso) {
-    if (!aviso) return;
-    filaAvisos.push(aviso);
-    if (!avisoAtual) {
+  // Uma coisa por vez (1.1): o aviso de crescer entra na mesma fila dos avisos de descoberta.
+  // Ele nasce junto da 8.ª descoberta; antes os dois apareciam um por cima do outro.
+  let crescimentoPendente = '';
+
+  function puxarProximo() {
+    if (avisoAtual || crescimentoTexto) return;
+    if (filaAvisos.length > 0) {
       avisoAtual = filaAvisos.shift();
       tempoRestanteAviso = 4;
+    } else if (crescimentoPendente) {
+      crescimentoTexto = crescimentoPendente;
+      crescimentoPendente = '';
+      tempoRestanteCrescimento = 6;
     }
   }
 
+  function enfileirarDescoberta(aviso) {
+    if (!aviso) return;
+    filaAvisos.push(aviso);
+    puxarProximo();
+  }
+
   function anunciarCrescimento(texto) {
-    crescimentoTexto = texto;
-    tempoRestanteCrescimento = 6;
+    crescimentoPendente = texto;
+    puxarProximo();
   }
 
   function avancarAvisos(dt) {
     if (avisoAtual) {
       tempoRestanteAviso -= dt;
       if (tempoRestanteAviso <= 0) {
-        avisoAtual = filaAvisos.shift() ?? null;
-        tempoRestanteAviso = avisoAtual ? 4 : 0;
+        avisoAtual = null;
+        tempoRestanteAviso = 0;
       }
     }
     if (tempoRestanteCrescimento > 0) {
@@ -98,6 +112,7 @@ export function criarHud({
         tempoRestanteCrescimento = 0;
       }
     }
+    puxarProximo();
   }
 
   // Bússola: cria os 24 marcadores uma única vez e só reposiciona quando mudar >= 0,5°
@@ -266,10 +281,20 @@ export function criarHud({
     if (elCorujaConversa && elCorujaTexto) {
       if (conversaCoruja) {
         elCorujaConversa.hidden = false;
-        elCorujaTexto.textContent = conversaCoruja;
+        if (elCorujaTexto.textContent !== conversaCoruja) elCorujaTexto.textContent = conversaCoruja;
       } else {
         elCorujaConversa.hidden = true;
       }
+      // A conversa fica no lugar da pista: uma coisa por vez (1.1).
+      if (elPista) elPista.hidden = Boolean(conversaCoruja);
+    }
+
+    // A dica do E fica logo acima da caixa de baixo (pista ou conversa), seja qual for a altura dela.
+    if (elAcaoE && acaoE) {
+      const caixa = conversaCoruja ? elCorujaConversa : elPista;
+      const altura = caixa?.offsetHeight || 80;
+      const bottom = `${16 + altura + 10}px`;
+      if (elAcaoE.style.bottom !== bottom) elAcaoE.style.bottom = bottom;
     }
 
     if (elTeclas) {

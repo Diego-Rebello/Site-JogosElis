@@ -9,6 +9,7 @@ import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { ENTRADAS } from './dados.js';
 import {
   FASE_ATIVA,
+  RAIO_POUSO,
   descobrir,
   deveCrescer,
   faseAtiva,
@@ -379,7 +380,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     }
   }
   if (estadoDoVoo.modo === 'chao' && CAMPO_POUSO) {
-    if (Math.hypot(estadoDoVoo.x - CAMPO_POUSO.x, estadoDoVoo.z - CAMPO_POUSO.z) <= 22) {
+    if (Math.hypot(estadoDoVoo.x - CAMPO_POUSO.x, estadoDoVoo.z - CAMPO_POUSO.z) <= RAIO_POUSO) {
       tutAtual.pousouNoCampo = true;
     }
   }
@@ -429,7 +430,13 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (av.estadoRelogio.etapa === 'esperando_pouso') {
       eventos.push({ tipo: 'relogioFala', fala: av.estadoRelogio.fala });
     }
-  } else if (proximo.estadoRelogio?.etapa === 'esperando_pouso' && estadoDoVoo.modo === 'chao') {
+  } else if (
+    proximo.estadoRelogio?.etapa === 'esperando_pouso'
+    && estadoDoVoo.modo === 'chao'
+    // Conta só quando ela para em cima do marco (pousou ou parou de andar), para não acusar
+    // erro nos marcos por onde ela só passa andando (A6, passo 6.3).
+    && Math.abs(estadoDoVoo.velocidade) < 0.25
+  ) {
     const idx = marcoPorPosicao(estadoDoVoo.x, estadoDoVoo.z);
     if (idx >= 0 && idx !== contexto.ultimoMarcoRelogio) {
       const resRel = verificarMarcoRelogio(proximo.estadoRelogio, idx, proximo.nivel);

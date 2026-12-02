@@ -4,6 +4,7 @@ import { DADOS_IDADE } from '../voo.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
+const ANGULO_CEU = (35 * Math.PI) / 180;
 
 /**
  * Câmera que segue o dragão no voo e no chão (seção 1.4), com arraste do mouse e tecla V.
@@ -20,7 +21,7 @@ export function criarCamera(camera, canvas) {
   let olhandoCeu = 0;
   let panorama = null;
 
-  function iniciarPanorama(centro, { duracao = 6, movimentoReduzido = false } = {}) {
+  function iniciarPanorama(centro, { duracao = 6, movimentoReduzido = false, direcao = 0 } = {}) {
     if (movimentoReduzido || !centro) {
       panorama = null;
       return false;
@@ -29,6 +30,8 @@ export function criarCamera(camera, canvas) {
       x: centro.x,
       y: centro.y,
       z: centro.z,
+      // começa 90° à esquerda de para onde o dragão olhava e gira 180° no sentido horário
+      angulo0: (direcao - 90) * GRAUS_PARA_RAD,
       tempo: 0,
       duracao,
     };
@@ -61,6 +64,27 @@ export function criarCamera(camera, canvas) {
     });
   }
 
+  /**
+   * Tecla V (1.4): gira a mira para cima, em volta da própria câmera, até o centro da tela ficar
+   * 35° acima do horizonte. Assim a Lua (até 62° de altura) e o Cruzeiro do Sul cabem na mira de
+   * 25° do caderno (1.6). Antes, a mira só subia uns 15°.
+   */
+  function inclinarParaCeu() {
+    if (olhandoCeu <= 0.001) return;
+    const dx = alvoDesejado.x - posDesejada.x;
+    const dy = alvoDesejado.y - posDesejada.y;
+    const dz = alvoDesejado.z - posDesejada.z;
+    const horiz = Math.hypot(dx, dz) || 1;
+    const dist = Math.hypot(horiz, dy);
+    const anguloAtual = Math.atan2(dy, horiz);
+    const angulo = anguloAtual + (ANGULO_CEU - anguloAtual) * olhandoCeu;
+    alvoDesejado.set(
+      posDesejada.x + (dx / horiz) * Math.cos(angulo) * dist,
+      posDesejada.y + Math.sin(angulo) * dist,
+      posDesejada.z + (dz / horiz) * Math.cos(angulo) * dist,
+    );
+  }
+
   function calcularAlvos(estado, { olhandoParaCeu = false } = {}) {
     const { x, y, z, direcao, modo, velocidade } = estado.posicao;
     const idade = estado.dragao.idade;
@@ -80,7 +104,8 @@ export function criarCamera(camera, canvas) {
       const distFrente = 6 * k;
       const altAlvo = 1.4 * k;
       posDesejada.set(x - fx * distAtras, y + altCam, z - fz * distAtras);
-      alvoDesejado.set(x + fx * distFrente, y + altAlvo + olhandoCeu * 8, z + fz * distFrente);
+      alvoDesejado.set(x + fx * distFrente, y + altAlvo, z + fz * distFrente);
+      inclinarParaCeu();
       return 50;
     }
 
@@ -99,8 +124,8 @@ export function criarCamera(camera, canvas) {
 
     const miraX = x + fx * 12 * k;
     const miraZ = z + fz * 12 * k;
-    const inclCeu = olhandoCeu * Math.tan((35 * Math.PI) / 180) * 12 * k;
-    alvoDesejado.set(miraX, y + 2.2 * k + inclCeu, miraZ);
+    alvoDesejado.set(miraX, y + 2.2 * k, miraZ);
+    inclinarParaCeu();
 
     const rapido = velocidade >= dados.rapida * 0.9;
     return rapido ? 62 : 55;
@@ -122,19 +147,14 @@ export function criarCamera(camera, canvas) {
     if (panorama) {
       panorama.tempo += Math.max(0, dt);
       const prog = Math.min(1, panorama.tempo / panorama.duracao);
-      const ang = -Math.PI * 0.5 + prog * Math.PI;
-      const raio = 22;
-      const camX = panorama.x + Math.sin(ang) * raio;
-      const camZ = panorama.z + Math.cos(ang) * raio;
-      const camY = panorama.y + 6;
-      // Câmera gira devagar mostrando o arquipélago ao redor da torre
-      const olharDist = 90;
-      camera.position.set(camX, camY, camZ);
-      camera.lookAt(
-        panorama.x - Math.sin(ang) * olharDist,
-        panorama.y - 4,
-        panorama.z - Math.cos(ang) * olharDist,
-      );
+      // Meia volta em torno da torre (1.7), olhando PARA FORA: a câmera fica um pouco atrás e
+      // acima do topo, e o topo da torre aparece embaixo da tela. Antes ela olhava através da
+      // torre, que tampava o meio da tela o tempo todo.
+      const ang = panorama.angulo0 + prog * Math.PI;
+      const fx = Math.sin(ang);
+      const fz = -Math.cos(ang);
+      camera.position.set(panorama.x - fx * 9, panorama.y + 9, panorama.z - fz * 9);
+      camera.lookAt(panorama.x + fx * 120, panorama.y - 14, panorama.z + fz * 120);
       if (Math.abs(camera.fov - 58) > 0.1) {
         camera.fov = 58;
         camera.updateProjectionMatrix();
@@ -147,8 +167,8 @@ export function criarCamera(camera, canvas) {
     }
 
     if (!arrastando && Math.abs(anguloOrbita) > 0.001) {
-      const retorno = 1 - Math.exp(-(dt / 0.35));
-      anguloOrbita *= Math.max(0, 1 - retorno * 0.25);
+      // Volta para trás do dragão em ~1,5 s ao soltar o mouse (1.4): e^(−3·1,5) ≈ 1 %.
+      anguloOrbita *= Math.exp(-3 * dt);
       if (Math.abs(anguloOrbita) < 0.002) anguloOrbita = 0;
     }
     const alvoCeu = olharCeu ? 1 : 0;

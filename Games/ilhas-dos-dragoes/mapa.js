@@ -175,10 +175,14 @@ export function vistasDoMirante(estado, ilhaId) {
   const mirante = LUGARES.find(l => l.tipo === 'mirante' && l.ilha === ilhaId);
   const origem = mirante ?? ILHAS.find(i => i.id === ilhaId) ?? { x: 0, z: 0 };
 
+  // Só os lugares que ela já descobriu (1.7: “as 3 coisas mais próximas já conhecidas”).
+  const caderno = estado?.caderno ?? {};
+  const conhecido = l => Boolean(caderno[l.id] || caderno[`o-${l.id}`]);
   const lugaresConhecidos = LUGARES
-    .filter(l => l.ilha === ilhaId && l.id !== mirante?.id)
+    .filter(l => l.ilha === ilhaId && l.id !== mirante?.id && conhecido(l))
     .map(l => ({
-      nome: l.nome,
+      // “O Ninho” vira “o Ninho” no meio da frase do panorama
+      nome: l.nome.replace(/^O /, 'o '),
       dist: Math.hypot(l.x - origem.x, l.z - origem.z),
       rumo: rumoExtensoEntre(origem, l),
     }))
