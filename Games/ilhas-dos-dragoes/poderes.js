@@ -5,6 +5,9 @@ import { ENTRADA_POR_ID } from './dados.js';
 import { FASE_ATIVA, faseAtiva, mapaCaderno } from './caderno.js';
 import { acaoAtividadePerto, BRASEIROS_ALVOS, CACHOEIRA_PICOS } from './amigos.js';
 import { alturaDoTerreno } from './mundo.js';
+import {
+  SEGREDOS_DADOS, ativarSegredo, posicaoDoSegredo, segredoPertoParaAcao,
+} from './segredos.js';
 
 export const ALVOS_FOGO = BRASEIROS_ALVOS;
 export { CACHOEIRA_PICOS };
@@ -65,6 +68,20 @@ export function alvosFaroProximos(estado, pos, contexto = {}) {
     }
   }
 
+  // Na Fase D, o Faro também mostra pegadas até qualquer segredo não descoberto a <= 60 m,
+  // mesmo quando o jogador ainda não aprendeu o poder necessário (seção 1.11).
+  if (faseAtiva('D', faseAtual)) {
+    const feitos = new Set(estado.segredos ?? []);
+    for (const s of SEGREDOS_DADOS) {
+      if (caderno[s.id] || feitos.has(s.id)) continue;
+      const p = posicaoDoSegredo(s);
+      const dist = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (dist <= RAIO_FARO) {
+        alvos.push({ id: s.id, x: p.x, y: p.y, z: p.z, dist });
+      }
+    }
+  }
+
   alvos.sort((a, b) => a.dist - b.dist);
   return alvos;
 }
@@ -76,6 +93,9 @@ export function alvoDePoderPerto(estado, contexto = {}) {
 
   if (estado?.etapa !== 'jogando') return null;
   const p = estado.posicao;
+
+  const segredo = segredoPertoParaAcao(estado, contexto);
+  if (segredo) return segredo;
 
   // O alvo do lugar usa o poder certo, seja qual for o escolhido para o sopro livre (1.9, regra 3)
   if (estado.poderes?.includes?.('gelo') && !estado.cachoeiraCongelada && p) {
@@ -94,7 +114,11 @@ export function alvoDePoderPerto(estado, contexto = {}) {
 
 /** Executa um poder escolhido no alvo do mundo (prioridade 3 do botão E). */
 export function usarPoderNoAlvo(estado, acao) {
-  if (!acao || acao.tipo !== 'poder') return { estado, eventos: [] };
+  if (!acao) return { estado, eventos: [] };
+  if (acao.tipo === 'segredo') {
+    return ativarSegredo(estado, acao.segredoId);
+  }
+  if (acao.tipo !== 'poder') return { estado, eventos: [] };
   if (acao.alvoId === 'cachoeira-picos' && acao.poder === 'gelo') {
     return {
       estado: {

@@ -6,7 +6,7 @@ import {
 import { espalharIlha } from './espalhamento.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 
-export const FASE_ATIVA = 'C';
+export const FASE_ATIVA = 'D';
 export const ORDEM_FASES = Object.freeze(['A', 'B', 'C', 'D']);
 export const TEMPO_MIRA_DESCOBERTA = 0.8;
 export const ANGULO_MIRA_MUNDO_GRAUS = 30;

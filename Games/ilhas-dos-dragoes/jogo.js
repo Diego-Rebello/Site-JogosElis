@@ -53,6 +53,7 @@ import {
   usarPoderNoAlvo,
   usarSoproLivre,
 } from './poderes.js';
+import { SEGREDO_POR_ID } from './segredos.js';
 
 export { escolherPoder };
 
@@ -347,11 +348,12 @@ export function acaoPerto(estado, contexto = {}) {
     return { tipo: 'armario', rotulo: 'E: abrir o Armário' };
   }
   const noNinho = p.modo === 'chao' && perto(NINHO_LUGAR, 10);
+  // 2 & 3. Pegar/soltar ou usar poder no alvo do lugar (C2–C7, D1)
+  const acaoPoder = alvoDePoderPerto(estado, contexto);
+  if (acaoPoder?.tipo === 'segredo') return acaoPoder;
   // Enquanto ela ainda procura o sul, dá para dormir no Ninho (a conversa já começou)
   const soRepete = daLua && acaoAmg.tipo === 'amigo' && estado.amigos?.lua?.etapa === 'atividade';
   if (daLua && !(soRepete && noNinho)) return acaoAmg;
-  // 2 & 3. Pegar/soltar ou usar poder no alvo do lugar (C2–C7)
-  const acaoPoder = alvoDePoderPerto(estado, contexto);
   if (acaoPoder) return acaoPoder;
   // 4 (de lugar). Descansar no Ninho
   if (noNinho) {
@@ -367,11 +369,11 @@ export function executarAcaoE(estado, contexto = {}) {
   if (acao && ['coruja', 'relogio', 'armario', 'dormir'].includes(acao.tipo)) {
     return { estado, eventos: [], acao };
   }
-  if (acao && ['amigo', 'bloco', 'atividade'].includes(acao.tipo)) {
+  if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {
     const res = acaoAmigo(estado, { ...contexto, acao });
     return { estado: res.estado, eventos: res.eventos, acao };
   }
-  if (acao && acao.tipo === 'poder') {
+  if (acao && (acao.tipo === 'poder' || acao.tipo === 'segredo')) {
     const res = usarPoderNoAlvo(estado, acao);
     return { estado: res.estado, eventos: res.eventos, acao };
   }
@@ -640,6 +642,9 @@ export function passo(estado, entrada, dt, contexto = {}) {
     for (const ent of ENTRADAS) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
+      const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
+      // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
+      if (segInfo && segInfo.modo === 'ativo' && !proximo.segredos?.includes?.(ent.id)) continue;
 
       const imediato = ent.onde?.tipo === 'ilha'
         || ent.onde?.tipo === 'ilhas-do-ceu'
@@ -665,6 +670,13 @@ export function passo(estado, entrada, dt, contexto = {}) {
           if (res.nova) {
             proximo = res.estado;
             if (mira) mira.delete(ent.id);
+            if (segInfo && !proximo.segredos?.includes?.(ent.id)) {
+              proximo = {
+                ...proximo,
+                segredos: [...(proximo.segredos ?? []), ent.id],
+              };
+              eventos.push({ tipo: 'segredo', id: ent.id, segredo: segInfo });
+            }
             eventos.push({ tipo: 'descoberta', id: ent.id, entrada: ent });
           }
         }

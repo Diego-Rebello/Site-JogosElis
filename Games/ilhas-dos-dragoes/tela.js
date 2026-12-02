@@ -26,8 +26,9 @@ import {
   ENTRADA_DO_AMIGO, PODER_DO_AMIGO, ehNoite, estaCarregandoBloco,
 } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
+import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
 import {
-  AVISOS, FALAS_COMECAR, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
+  AVISOS, FALAS_COMECAR, FALAS_FESTIVAL, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { ABAS_CADERNO, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
@@ -57,6 +58,7 @@ import { criarEspalhamento } from './cena/espalhar.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
+import { criarModeloSegredoEstudio, criarSegredosCena } from './cena/segredos.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
 import {
@@ -198,6 +200,7 @@ if (!rend) {
   const VISTAS_FIXAS = new Set([
     'geral', 'dragoes', 'especies', 'ninho', 'chao',
     'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'aneis', 'noite',
+    'segredos', 'santuario',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -322,13 +325,15 @@ if (!rend) {
         detalheFixo = 4;
         break;
       case 'dragoes':
-      case 'especies': {
+      case 'especies':
+      case 'segredos': {
         const b = aoLadoDe('campo-de-pouso');
         focoInicial = { x: b.x, z: b.z };
         break;
       }
       case 'ninho':
-      case 'noite': {
+      case 'noite':
+      case 'santuario': {
         const n = aoLadoDe('ninho');
         focoInicial = { x: n.x, z: n.z };
         break;
@@ -390,6 +395,7 @@ if (!rend) {
   const lugares = criarLugares(cena, {
     braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
   });
+  const segredosCena = criarSegredosCena(cena);
   const efeitos = criarEfeitos(cena);
   const objetoNinho = lugares.objetos.ninho;
   const objetoOvo = objetoNinho?.userData?.ovo ?? null;
@@ -623,6 +629,47 @@ if (!rend) {
         porDragao({ idade: 0.5, x: n.x + 2, z: n.z + 9, giro: 0.35, pose: 'sentado' });
         olhar([n.x - 2, n.y + 5, n.z - 9], [n.x + 4, n.y + 11, n.z + 30], 60);
         alvoControle = [n.x + 4, n.y + 11, n.z + 30];
+        break;
+      }
+      case 'segredos': {
+        const b = aoLadoDe('campo-de-pouso');
+        const y0 = b.y;
+        const modelos = SEGREDOS_DADOS.filter(s => s.id !== 'eco-que-responde');
+        modelos.forEach((s, i) => {
+          const col = i % 6;
+          const lin = Math.floor(i / 6);
+          const px = b.x - 15 + col * 6.0;
+          const pz = b.z - 9.5 + lin * 6.2;
+          const m = criarModeloSegredoEstudio(s.id);
+          m.scale.setScalar(0.85);
+          m.position.set(px, y0, pz);
+          cena.add(m);
+        });
+        olhar([b.x, y0 + 18, b.z + 30], [b.x, y0 + 1.2, b.z - 0.5], 50);
+        alvoControle = [b.x, y0 + 1.2, b.z - 0.5];
+        break;
+      }
+      case 'santuario': {
+        const n = aoLadoDe('ninho');
+        estado = {
+          ...estado,
+          etapa: 'jogando',
+          dragao: { ...estado.dragao, idade: 'jovem' },
+          amigos: {
+            folha: { etapa: 'amigo' },
+            brasa: { etapa: 'amigo' },
+            gelo: { etapa: 'amigo' },
+            agua: { etapa: 'amigo' },
+            cristal: { etapa: 'amigo' },
+            nuvem: { etapa: 'amigo' },
+            lua: { etapa: 'amigo' },
+          },
+          poderes: ['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua'],
+          segredos: ['ovo-dourado'],
+        };
+        porDragao({ idade: 0.5, x: n.x + 3, z: n.z + 4, giro: -0.4, pose: 'feliz' });
+        olhar([n.x + 4, n.y + 22, n.z + 42], [n.x, n.y + 2, n.z], 55);
+        alvoControle = [n.x, n.y + 2, n.z];
         break;
       }
       default:
@@ -1010,6 +1057,33 @@ if (!rend) {
       }
       if (ev.tipo === 'poder' || ev.tipo === 'salvar') {
         salvarPorEvento = true;
+      }
+      if (ev.tipo === 'segredo') {
+        salvarPorEvento = true;
+        teveDescoberta = true;
+        tempoFeliz = 2.0;
+        if (ev.id === 'garrafa-com-mensagem') {
+          mostrarConversaCoruja(FALAS_FESTIVAL.cartaGarrafa, 10);
+        }
+        if (ev.segredo?.notaEco) {
+          setTimeout(() => tocar('canto', { nota: 2 }), 420);
+        }
+      }
+      if (ev.tipo === 'brincadeiraSantuario') {
+        amigosCena.dispararBrincadeira(ev.amigo);
+        const posBrinc = ev.pos ?? estado.posicao;
+        if (ev.poder === 'brasa' || ev.poder === 'gelo') {
+          tocar(ev.poder === 'brasa' ? 'soproFogo' : 'soproGelo');
+          const dx = -18 - posBrinc.x;
+          const dz = 262 - posBrinc.z;
+          const mag = Math.hypot(dx, dz) || 1;
+          efeitos.dispararSopro(ev.poder, { x: posBrinc.x, y: posBrinc.y + 1.5, z: posBrinc.z }, { x: dx / mag, y: 0.12, z: dz / mag });
+        } else if (ev.poder === 'canto') {
+          tocar('cantoLivre');
+          efeitos.dispararOndaCanto(posBrinc);
+        } else {
+          tocar('amizade');
+        }
       }
       if (ev.tipo === 'cantoNota') {
         tocar('canto', { nota: ev.nota ?? 0 });
@@ -1839,6 +1913,10 @@ if (!rend) {
       }
       terreno.atualizar(camera.position);
       espalhar.atualizar(camera.position, { mostrarTudo });
+      if (opcoesDev.vista === 'santuario') {
+        amigosCena.atualizar(t, estado, camera.position);
+        segredosCena.atualizar(t, estado, camera.position);
+      }
       efeitos.atualizar(t, estado, {
         hora: estado.relogio?.hora ?? 9,
         poderes: estado.poderes,
@@ -1874,6 +1952,7 @@ if (!rend) {
         espalhar.atualizar(camera.position);
         const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
         amigosCena.atualizar(t, estado, camera.position);
+        segredosCena.atualizar(t, estado, camera.position);
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
           poderes: estado.poderes,
@@ -1887,6 +1966,7 @@ if (!rend) {
           visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.hudForcado !== false,
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
+          cadeado: segredoBloqueadoPerto(estado)?.texto || '',
           conversaCoruja,
           quemFala,
         });
@@ -1936,6 +2016,7 @@ if (!rend) {
           salvarAgora();
         }
         amigosCena.atualizar(t, estado, camera.position);
+        segredosCena.atualizar(t, estado, camera.position);
 
         const p = estado.posicao;
         dragaoJogador.raiz.position.set(p.x, p.y, p.z);
@@ -2009,6 +2090,7 @@ if (!rend) {
           visivel: opcoesDev.hudForcado !== false,
           mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
+          cadeado: segredoBloqueadoPerto(estado)?.texto || '',
           conversaCoruja,
           quemFala,
         });

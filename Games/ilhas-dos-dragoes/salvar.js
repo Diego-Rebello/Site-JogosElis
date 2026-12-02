@@ -170,6 +170,7 @@ export function normalizar(dados) {
     poderEscolhido: PODERES_VALIDOS.has(src.poderEscolhido) ? src.poderEscolhido : null,
     lua: { fasesAnotadas: fasesLua },
     segredos,
+    cachoeiraCongelada: segredos.includes('gruta-azul') || src.cachoeiraCongelada === true,
     festival: src.festival === true,
     relogioFeito: src.relogioFeito === true,
     tempoDeJogo: limparNumero(src.tempoDeJogo ?? 0, 0, 1e9, 0),

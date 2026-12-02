@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { criarDragao, juntarDragao, aplicarPose } from './dragao.js';
 import { criarBicho } from './bichos.js';
+import { criarModeloSegredoEstudio } from './segredos.js';
 import * as P from './pecas.js';
 
 const LARGURA = 512;
@@ -97,6 +98,12 @@ export function criarRetratos({
       b.raiz.rotation.y = 0.38;
       return b.raiz;
     }
+    if (f.tipo === 'segredo') {
+      const m = criarModeloSegredoEstudio(f.id);
+      if (!m) return null;
+      m.rotation.y = 0.32;
+      return m;
+    }
     if (f.tipo === 'planta') {
       if (f.peca === 'arvoreRedonda') return P.juntar(P.arvoreRedonda(f.cor ?? 0xf2c12e));
       if (f.peca === 'arbustoComFlores') return P.juntar(P.arbustoComFlores(f.cor ?? P.COR.flor1));
@@ -140,7 +147,7 @@ export function criarRetratos({
     let url = null;
 
     try {
-      if (f.tipo === 'dragao' || f.tipo === 'planta' || f.tipo === 'bicho') {
+      if (f.tipo === 'dragao' || f.tipo === 'planta' || f.tipo === 'bicho' || f.tipo === 'segredo') {
         const modelo = montarModeloEstudio(entrada, estado);
         if (!modelo) return null;
         cenaEstudio.add(modelo);

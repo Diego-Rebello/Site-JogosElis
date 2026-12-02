@@ -19,6 +19,7 @@ export const PISTAS_TUTORIAL = Object.freeze({
   coruja: 'Venha me visitar! Minha casa fica a {rumo}. Aperte E perto de mim.',
   crescer: 'Descubra 8 coisas na Ilha do Ninho para {nome} crescer. Procure os brilhos ✨! ({n} de 8)',
   cresceu: '{nome} cresceu! Agora é um dragão jovem e pode voar pelo mar. Aperte M e veja o mapa: há mais 5 ilhas para descobrir!',
+  cresceuAdulto: '{nome} cresceu! Agora é um dragão adulto com asas gigantes para voar ainda mais alto!',
 });
 
 export const PISTAS_HISTORIA = Object.freeze({
@@ -201,6 +202,50 @@ export const FALAS_AMIGOS = Object.freeze({
     faseRepetida: 'Esta Lua você já anotou. Durma e volte numa outra noite!',
     fim: 'Você aprendeu o caminho da Lua! Tome a Luz da lua: à noite, você vai brilhar e ver coisas escondidas.',
   }),
+});
+
+export const FALAS_SANTUARIO = Object.freeze({
+  folha: Object.freeze([
+    'Achei um lugar ótimo para me esconder aqui!',
+    'Shhh, estou camuflado.',
+    'O Ninho tem uma sombra boa.',
+  ]),
+  brasa: Object.freeze([
+    'Hoje está quentinho!',
+    'Quer ver uma baforada?',
+    'Os braseiros continuam acesos, graças a você.',
+  ]),
+  gelo: Object.freeze([
+    'Fiz uma escultura nova!',
+    'Brrr, que delícia de vento.',
+    'A sombra está do lado sul, viu?',
+  ]),
+  agua: Object.freeze([
+    'Vamos nadar?',
+    'Achei uma concha bonita.',
+    'A lagoa manda um oi.',
+  ]),
+  cristal: Object.freeze([
+    'Plim, plim!',
+    'Escuta esta nota.',
+    'Cantei para o sol hoje.',
+  ]),
+  nuvem: Object.freeze([
+    'Fuuu! Que vento bom.',
+    'Vi o arquipélago todo lá de cima.',
+    'Quer apostar quem chega ao céu primeiro?',
+  ]),
+  lua: Object.freeze([
+    'A Lua está linda hoje.',
+    'Achou o Cruzeiro do Sul?',
+    'Boa noite, exploradora.',
+  ]),
+});
+
+export const FALAS_FESTIVAL = Object.freeze({
+  convite: 'Os 7 dragões são seus amigos! Hoje à noite tem Festival dos Dragões no Ninho. Venha quando escurecer!',
+  cartaoSubtitulo: 'Festival dos Dragões — {nome} e {exploradora} uniram as ilhas!',
+  cartaGarrafa: 'Achamos uma carta antiga na garrafa: “Quando os sete dragões forem amigos, haverá um grande Festival sob as estrelas no Ninho!”',
 });
 
 export function rumoPorExtenso(rumo) {

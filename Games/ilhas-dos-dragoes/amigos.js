@@ -5,7 +5,7 @@ import {
   LUGARES, RUMOS, alturaDoTerreno, criarSorteio, quadradoDe, rumoDe,
 } from './mundo.js';
 import { CRISTAIS_CANTANTES } from './obstaculos.js';
-import { FALAS_AMIGOS, formatarFala, rumoPorExtenso } from './falas.js';
+import { FALAS_AMIGOS, FALAS_SANTUARIO, formatarFala, rumoPorExtenso } from './falas.js';
 import { FASE_ATIVA, descobrir, faseAtiva } from './caderno.js';
 import { faseDaLua, noiteDoRelogio } from './tempo.js';
 
@@ -29,6 +29,27 @@ export const ENTRADA_DO_AMIGO = Object.freeze({
   cristal: 'dragao-cristal',
   nuvem: 'dragao-nuvem',
   lua: 'dragao-lua',
+});
+
+export const NOME_AMIGO = Object.freeze({
+  folha: 'dragão-folha',
+  brasa: 'dragão-brasa',
+  gelo: 'dragão-gelo',
+  agua: 'dragão-d’água',
+  cristal: 'dragão-cristal',
+  nuvem: 'dragão-nuvem',
+  lua: 'dragão-lua',
+});
+
+/** Os 7 poleiros do Santuário em volta do Ninho (-18, 262) a ~25 m, livres de obstáculos (1.14 / D1). */
+export const POLEIROS_SANTUARIO = Object.freeze({
+  folha: Object.freeze({ x: 7, z: 262 }),
+  brasa: Object.freeze({ x: -0.3, z: 279.7 }),
+  gelo: Object.freeze({ x: -24.5, z: 286.1 }),
+  agua: Object.freeze({ x: -42.1, z: 268.5 }),
+  cristal: Object.freeze({ x: -35.7, z: 244.3 }),
+  nuvem: Object.freeze({ x: -11.5, z: 237.9 }),
+  lua: Object.freeze({ x: 6.1, z: 255.5 }),
 });
 
 /** Os 6 esconderijos do dragão-folha na Floresta (Apêndice C.5). */
@@ -260,8 +281,22 @@ function concederAmizade(estado, amigoId, eventos) {
   return proximo;
 }
 
+/** Verdadeiro quando o amigo já está no Santuário do Ninho (1.14 / D1). */
+export function estaNoSantuario(estado, amigoId, faseAtual = FASE_ATIVA) {
+  if (!faseAtiva('D', faseAtual)) return false;
+  const info = obterEstadoAmigo(estado, amigoId);
+  if (info.etapa !== 'amigo') return false;
+  if (estado?.festivalEmCurso) return true;
+  const noite = ehNoite(estado?.relogio?.hora ?? 9);
+  return amigoId === 'lua' ? noite : !noite;
+}
+
 /** Posição 3D atual de um amigo dragão no mundo. */
 export function posicaoDoAmigo(estado, amigoId) {
+  if (estaNoSantuario(estado, amigoId)) {
+    const poleiro = POLEIROS_SANTUARIO[amigoId];
+    if (poleiro) return noChaoPonto(poleiro.x, poleiro.z);
+  }
   const info = obterEstadoAmigo(estado, amigoId);
   switch (amigoId) {
     case 'folha': {
@@ -383,6 +418,17 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
   if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
   const p = estado.posicao;
 
+  // No Santuário, os amigos já conquistados ficam nos poleiros em volta do Ninho (1.14 / D1).
+  if (faseAtiva('D', faseAtual)) {
+    for (const id of AMIGOS_IDS) {
+      if (!estaNoSantuario(estado, id, faseAtual)) continue;
+      const posS = posicaoDoAmigo(estado, id);
+      if (Math.hypot(p.x - posS.x, p.z - posS.z) <= 8 && Math.abs(p.y - posS.y) <= 7) {
+        return { tipo: 'santuario', amigo: id, rotulo: `E: brincar com o ${NOME_AMIGO[id]}` };
+      }
+    }
+  }
+
   const brasa = obterEstadoAmigo(estado, 'brasa');
   if (brasa.etapa === 'escondido' || brasa.etapa === 'atividade') {
     const posB = posicaoDoAmigo(estado, 'brasa');
@@ -483,6 +529,17 @@ export function acaoAtividadePerto(estado, contexto = {}) {
   if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
   const p = estado.posicao;
 
+  // No Santuário, os amigos já conquistados ficam nos poleiros em volta do Ninho (1.14 / D1).
+  if (faseAtiva('D', faseAtual)) {
+    for (const id of AMIGOS_IDS) {
+      if (!estaNoSantuario(estado, id, faseAtual)) continue;
+      const posS = posicaoDoAmigo(estado, id);
+      if (Math.hypot(p.x - posS.x, p.z - posS.z) <= 8 && Math.abs(p.y - posS.y) <= 7) {
+        return { tipo: 'santuario', amigo: id, rotulo: `E: brincar com o ${NOME_AMIGO[id]}` };
+      }
+    }
+  }
+
   const gelo = obterEstadoAmigo(estado, 'gelo');
   if (gelo.etapa === 'atividade') {
     const carregando = gelo.dados?.carregando ?? -1;
@@ -574,6 +631,34 @@ export function acaoAtividadePerto(estado, contexto = {}) {
 export function acaoAmigo(estado, contexto = {}) {
   const acao = contexto.acao;
   if (!acao) return { estado, eventos: [] };
+
+  if (acao.tipo === 'santuario' && AMIGOS_IDS.includes(acao.amigo)) {
+    const info = obterEstadoAmigo(estado, acao.amigo);
+    if (info.etapa !== 'amigo') return { estado, eventos: [] };
+    const falas = FALAS_SANTUARIO[acao.amigo] ?? [];
+    const anterior = Number.isInteger(info.dados?.ultimaFalaSantuario) ? info.dados.ultimaFalaSantuario : -1;
+    const candidatos = falas.map((_, i) => i).filter(i => i !== anterior);
+    const semente = (Math.floor((estado.tempoDeJogo ?? 0) * 10) + (estado.relogio?.dia ?? 1) * 7 + acao.amigo.length) >>> 0;
+    const escolha = candidatos[semente % candidatos.length] ?? 0;
+    const texto = falas[escolha] ?? '';
+    const proximo = atualizarRegistroAmigo(estado, acao.amigo, {
+      etapa: 'amigo',
+      passo: info.passo,
+      dados: { ...(info.dados ?? {}), ultimaFalaSantuario: escolha },
+    });
+    return {
+      estado: proximo,
+      eventos: [
+        { tipo: 'amigoFala', amigo: acao.amigo, texto },
+        {
+          tipo: 'brincadeiraSantuario',
+          amigo: acao.amigo,
+          poder: PODER_DO_AMIGO[acao.amigo],
+          pos: posicaoDoAmigo(proximo, acao.amigo),
+        },
+      ],
+    };
+  }
 
   if (acao.amigo === 'brasa') {
     const brasa = obterEstadoAmigo(estado, 'brasa');
@@ -1278,8 +1363,8 @@ export function atualizarAmigos(estado, dt = 0, contexto = {}) {
     }
   }
 
-  // ---------------- Cachoeira congelada: descongela ao se afastar mais de 100 m ----------------
-  if (proximo.cachoeiraCongelada && proximo.posicao) {
+  // ---------------- Cachoeira congelada: descongela ao se afastar > 100 m (exceto quando Gruta Azul já foi aberta na D1) ----------------
+  if (proximo.cachoeiraCongelada && proximo.posicao && !proximo.segredos?.includes?.('gruta-azul')) {
     const distC = Math.hypot(proximo.posicao.x - CACHOEIRA_PICOS.x, proximo.posicao.z - CACHOEIRA_PICOS.z);
     if (distC > 100) {
       proximo = { ...proximo, cachoeiraCongelada: false };

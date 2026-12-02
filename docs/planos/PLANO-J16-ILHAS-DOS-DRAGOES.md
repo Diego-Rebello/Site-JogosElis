@@ -1970,8 +1970,17 @@ ou difícil demais? Ela entende os rumos dos braseiros sem ajuda? Ela quer mais 
    O Faro mostra o caminho mesmo sem o poder (1.11).
 3. O Santuário (1.14): os poleiros, as falas e as brincadeiras.
 
-**Aceite:** todos os 24 alcançáveis com os 7 poderes (teste com as posições); o ícone de cadeado
-aparece sem o poder (teste); as capturas dos 24 estão aprovadas.
+**Aceite:**
+- [x] Todos os 24 segredos alcançáveis com os 7 poderes e posições verificadas no relevo (`tests/ilhas-dos-dragoes-segredos.test.js`, `npm test`: 85 arquivos, 969 testes passando).
+- [x] Ícone de cadeado aparece sem o poder (`#hud-cadeado` em `/tmp/j16-capturas/etapa-D1-cadeado.png`) e o Faro mostra pegadas mesmo sem o poder necessário (`tests/ilhas-dos-dragoes-segredos.test.js`).
+- [x] Efeitos permanentes (`ponte-de-lava-fria`, `farol-de-conchas`, `gruta-azul`) e Santuário (`POLEIROS_SANTUARIO`, 3 falas por amigo, brincadeiras) testados e passando.
+- [ ] Capturas dos 24 segredos, Santuário e cadeado aprovadas pelo Diego (`docs/planos/j16-dragoes-referencia/capturas/segredos.png`, `/tmp/j16-capturas/etapa-D1-{segredos,santuario,cadeado}.png`; **aguardando ok do Diego**).
+
+**Revisão (2026-12-02, Antigravity):**
+- Feito: referência `j16-dragoes-referencia/segredos.js` + vista `segredos` em `cena.js` (`capturas/segredos.png`, 0 erros); `segredos.js` (puro, incluído em `terreno.test.js`), `dados.js` (posições verificadas e `foto: { tipo: 'segredo' }`), `caderno.js` (`FASE_ATIVA = 'D'`), `poderes.js` (Faro para segredos mesmo sem poder + ações ativas), `falas.js` (`FALAS_SANTUARIO`, `FALAS_FESTIVAL`, `cresceuAdulto`), `amigos.js` (`POLEIROS_SANTUARIO`, `estaNoSantuario`, falas sem repetir e brincadeiras), `jogo.js`, `salvar.js`, `cena/segredos.js` (sob demanda <= 130 m, 0 chamadas extras em `demo`), `cena/amigos.js`, `cena/retratos.js`, `index.html` (`#hud-cadeado`), `ilhas-dos-dragoes.css`, `hud.js`, `tela.js` e `tests/ilhas-dos-dragoes-segredos.test.js`.
+- Medições: `?vista=jogo&estado=demo&parado&qualidade=normal&medir` = `calls: 213` (<= 220) e `triangles: 307.162` (<= 450.000); JS do jogo: `116,93 KB` gzip (<= 120 KB); `npm test` (85 arquivos, 969 testes), `typecheck` e `build` passando.
+- Mudou fora do previsto: `gruta-azul` posicionada no patamar superior da cachoeira `(446, -232.5)` para manter `CACHOEIRA_PICOS` `(433, -226)` intacta nos testes da C3/Revisão C; distância de sombra de `cena/amigos.js` ajustada para `<= 55 m` para manter `calls <= 220` na vista `jogo`.
+- Falta: aprovação visual das capturas da D1 pelo Diego.
 
 #### Etapa D2 — Adulto e Festival dos Dragões ⟶ portão
 
@@ -2480,7 +2489,7 @@ Para todas as idades:
 | 5 pérolas (C4) | Lagoa (em volta da ilhota): NE (445, 215), SE (455, 285), S (415, 305), O (365, 245), N (395, 195) | — |
 | 8 anéis de vento (C6, no passo de referência) | (−65, y=134, −75), (−32, y=145, −56), (−22, y=155, −108), (−52, y=169,5, −152), (−105, y=154, −158), (−154, y=138, −112), (−162, y=118, −55), (−125, y=126, −72) | — |
 | Casas dos amigos da Fase C (revisão) | dragão-d’água boiando na beira oeste da ilhota (383, y=0,2, 258) · 3 blocos de gelo no patamar a oeste da geleira: (456, −297), (456, −302,5), (460, −307) · cachoeira dos Picos: nasce na crista (448, −233,8) e desce até o pé (433, −226), ao lado do Lago Congelado (`CAMINHO_CACHOEIRA` em `amigos.js`) | — |
-| 24 segredos (D1, no passo de referência) | | — |
+| 24 segredos (D1, no passo de referência) | **Ninho:** ovo-dourado (−58, 248), trevo-de-quatro-folhas (−30, 225), toca-sob-o-ninho (−18, 274), garrafa-com-mensagem (115, 355, y=−3) · **Floresta:** cogumelos-que-brilham (−440, 122), cogumelo-cantor (−355, 145), ninho-do-dragao-folha (−335, 55), colmeia-da-arvore-oca (−435, 45) · **Monte Brasa:** ponte-de-lava-fria (10, −300), gruta-de-obsidiana (20, −315), fumarola-que-assobia (80, −325), pegadas-de-pedra (−30, −270) · **Picos:** gruta-azul (446, −232,5), aurora-austral (425, −255, y=126), boneco-de-neve-antigo (380, −205), cristal-de-gelo-gigante (469, −299) · **Lagoa:** navio-afundado (540, 355, y=−7), perola-gigante (425, 220, y=−3,3), pedra-pomes (347, 209, y=0,05), farol-de-conchas (405, 255) · **Cânion:** geodo (−385, −290), pinturas-na-pedra (−455, −330), eco-que-responde (−405, −335), ossos-de-pedra (−415, −355) · **Santuário (poleiros a 25 m do Ninho):** folha (7, 262), brasa (−0,3, 279,7), gelo (−24,5, 286,1), agua (−42,1, 268,5), cristal (−35,7, 244,3), nuvem (−11,5, 237,9), lua (6,1, 255,5) | — |
 
 ### C.6 Figuras (OpenMoji, commit `aeb8bb3a59e2de39c754ac79180c8131c906acea`, `color/svg`)
 

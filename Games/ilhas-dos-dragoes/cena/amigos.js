@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   AMIGOS_IDS,
   ANEIS_DE_VENTO,
+  estaNoSantuario,
   obterEstadoAmigo,
   posicaoDoAmigo,
 } from '../amigos.js';
@@ -21,6 +22,8 @@ const DURACAO_VOO_FOLHA = 2.6;
 export function criarAmigosCena(cena) {
   const modelos = new Map();
   const voos = new Map();
+  const brincadeiras = new Map();
+  let ultimoTempo = -1;
   const posTmp = new THREE.Vector3();
   const meioTmp = new THREE.Vector3();
 
@@ -95,11 +98,24 @@ export function criarAmigosCena(cena) {
     });
   }
 
+  function dispararBrincadeira(amigoId) {
+    if (!amigoId) return;
+    brincadeiras.set(amigoId, 2.2);
+  }
+
   function atualizar(t, estado, posCam, { faseAtual = FASE_ATIVA } = {}) {
     if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') {
       for (const m of modelos.values()) m.raiz.visible = false;
       haloDica.visible = false;
       return;
+    }
+
+    const dt = ultimoTempo < 0 ? 0 : Math.min(0.1, Math.max(0, t - ultimoTempo));
+    ultimoTempo = t;
+    for (const [aid, rest] of brincadeiras.entries()) {
+      const novo = rest - dt;
+      if (novo <= 0) brincadeiras.delete(aid);
+      else brincadeiras.set(aid, novo);
     }
 
     const idadeJogador = estado?.dragao?.idade ?? 'filhote';
@@ -108,13 +124,14 @@ export function criarAmigosCena(cena) {
     let mostrouHalo = false;
 
     for (const id of AMIGOS_IDS) {
-      if (id === 'lua' && (!ehNoite || idadeJogador === 'filhote')) {
+      if (id === 'lua' && !estado?.festivalEmCurso && (!ehNoite || idadeJogador === 'filhote')) {
         const m = modelos.get(id);
         if (m) m.raiz.visible = false;
         continue;
       }
 
       const info = obterEstadoAmigo(estado, id);
+      const noSantuario = estaNoSantuario(estado, id, faseAtual);
       const posBase = posicaoDoAmigo(estado, id);
       let px = posBase.x;
       let py = posBase.y;
@@ -124,7 +141,17 @@ export function criarAmigosCena(cena) {
       let tempoPose = t;
       let opcoesPose = {};
 
-      if (id === 'folha') {
+      if (noSantuario) {
+        py = posBase.y + 0.48;
+        rotY = Math.atan2(-18 - px, 262 - pz);
+        if (estado?.festivalEmCurso) {
+          pose = 'feliz';
+        } else if (brincadeiras.has(id)) {
+          pose = ['brasa', 'gelo', 'cristal'].includes(id) ? 'soprando' : 'feliz';
+        } else {
+          pose = 'sentado';
+        }
+      } else if (id === 'folha') {
         const tempoVoo = info.dados?.tempoVoo ?? 0;
         if (tempoVoo > 0 && info.dados?.vooDe && info.dados?.vooPara) {
           const voo = voos.get('folha');
@@ -185,7 +212,7 @@ export function criarAmigosCena(cena) {
 
       const d = obterModelo(id);
       d.raiz.visible = true;
-      const comSombra = distCam <= 80;
+      const comSombra = distCam <= 55;
       if (d.raiz.userData.castShadow !== comSombra) {
         d.raiz.userData.castShadow = comSombra;
         d.raiz.traverse((o) => {
@@ -193,7 +220,7 @@ export function criarAmigosCena(cena) {
         });
       }
       d.raiz.position.set(px, py, pz);
-      if (id !== 'folha' || info.dados?.tempoVoo > 0) {
+      if (noSantuario || id !== 'folha' || info.dados?.tempoVoo > 0) {
         d.raiz.rotation.y = rotY;
       } else {
         // Olha em direção aproximada ao jogador ou fica estático camuflado
@@ -236,6 +263,7 @@ export function criarAmigosCena(cena) {
   return {
     atualizar,
     iniciarVoo,
+    dispararBrincadeira,
     obterModelo,
   };
 }

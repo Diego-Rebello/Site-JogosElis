@@ -16,6 +16,7 @@ import * as P from './pecas.js';
 import * as PB from './pecas-bichos.js';
 import { criarCachoeira, criarGeleira, criarRiacho } from './rios.js';
 import { LISTA_ENFEITES, anexarEnfeite, criarBau } from './enfeites.js';
+import { MODELOS_SEGREDOS, criarSegredo } from './segredos.js';
 import { criarDragao, aplicarPose } from './dragao.js';
 
 const url = new URLSearchParams(location.search);
@@ -672,6 +673,25 @@ switch (VISTA) {
     plBau.position.set(b.x + 14.5, y0, b.z + 1.5);
     cena.add(plBau);
     olhar([b.x + 1.8, y0 + 10.2, b.z + 21.5], [b.x + 1.2, y0 + 1.4, b.z - 0.3], 48);
+    break;
+  }
+  case 'segredos': {
+    const b = aoLadoDe('campo-de-pouso');
+    const y0 = b.y;
+    MODELOS_SEGREDOS.forEach((id, i) => {
+      const col = i % 6;
+      const lin = Math.floor(i / 6);
+      const px = b.x - 15 + col * 6.0;
+      const pz = b.z - 9.5 + lin * 6.2;
+      const m = criarSegredo(id, { ativado: true });
+      m.scale.setScalar(0.85);
+      m.position.set(px, y0, pz);
+      cena.add(m);
+      const pl = PB.placaNome(id.replace(/-/g, ' '));
+      pl.position.set(px, y0, pz + 2.3);
+      cena.add(pl);
+    });
+    olhar([b.x, y0 + 18, b.z + 30], [b.x, y0 + 1.2, b.z - 0.5], 50);
     break;
   }
   case 'gelo': {

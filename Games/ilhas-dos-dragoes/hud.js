@@ -42,6 +42,7 @@ export function criarHud({
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
+  const elCadeado = document.getElementById('hud-cadeado');
   const elPistaTexto = document.getElementById('hud-pista-texto');
   const elPista = document.getElementById('hud-pista');
   const elDescoberta = document.getElementById('hud-descoberta');
@@ -169,6 +170,7 @@ export function criarHud({
     visivel = true,
     mostrarTeclas = true,
     acaoE = '',
+    cadeado = '',
     conversaCoruja = '',
     quemFala = null,
   } = {}) {
@@ -288,6 +290,15 @@ export function criarHud({
       }
     }
 
+    if (elCadeado) {
+      if (cadeado) {
+        elCadeado.hidden = false;
+        elCadeado.textContent = `🔒 ${cadeado}`;
+      } else {
+        elCadeado.hidden = true;
+      }
+    }
+
     if (elCorujaConversa && elCorujaTexto) {
       if (conversaCoruja) {
         elCorujaConversa.hidden = false;
@@ -309,12 +320,20 @@ export function criarHud({
       if (elPista) elPista.hidden = Boolean(conversaCoruja);
     }
 
-    // A dica do E fica logo acima da caixa de baixo (pista ou conversa), seja qual for a altura dela.
-    if (elAcaoE && acaoE) {
+    // A dica do E e o aviso de cadeado ficam logo acima da caixa de baixo, sem se sobrepor.
+    if ((elAcaoE && acaoE) || (elCadeado && cadeado)) {
       const caixa = conversaCoruja ? elCorujaConversa : elPista;
       const altura = caixa?.offsetHeight || 80;
-      const bottom = `${16 + altura + 10}px`;
-      if (elAcaoE.style.bottom !== bottom) elAcaoE.style.bottom = bottom;
+      const baseBottom = 16 + altura + 10;
+      if (elAcaoE && acaoE) {
+        const bottomE = `${baseBottom}px`;
+        if (elAcaoE.style.bottom !== bottomE) elAcaoE.style.bottom = bottomE;
+      }
+      if (elCadeado && cadeado) {
+        const extraE = acaoE ? (elAcaoE?.offsetHeight || 42) + 8 : 0;
+        const bottomCad = `${baseBottom + extraE}px`;
+        if (elCadeado.style.bottom !== bottomCad) elCadeado.style.bottom = bottomCad;
+      }
     }
 
     if (elTeclas) {
