@@ -424,7 +424,7 @@ if (!rend) {
     focoInicial = { x: n.x, z: n.z };
   }
 
-  const terreno = criarTerreno(cena, focoInicial, { detalheFixo });
+  const terreno = criarTerreno(cena, focoInicial, { detalheFixo, qualidade: opcoesDev.qualidade });
   const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
@@ -997,6 +997,7 @@ if (!rend) {
     ceu.aplicarQualidade(qReal);
     agua.aplicarQualidade(qReal);
     espalhar.aplicarQualidade(qReal);
+    terreno.aplicarQualidade(qReal);
   }
 
   function medirQualidadeAutomatica(dt) {

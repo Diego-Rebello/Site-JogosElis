@@ -1,4 +1,4 @@
-// O que já entrou no jogo (Etapa A1: céu, nuvens e copas) aparece também no `?antes`; o visual antigo fica nas capturas.
+// O que já entrou no jogo (A1: céu, nuvens e copas; A2: chão) aparece também no `?antes`; o visual antigo fica nas capturas.
 // cena.js — monta a mesma vista com o visual de hoje (?antes) ou com o proposto, usando os módulos do jogo.
 
 import * as THREE from 'three';
@@ -10,7 +10,6 @@ import { criarEspalhamento } from '../../../Games/ilhas-dos-dragoes/cena/espalha
 import { criarLugares } from '../../../Games/ilhas-dos-dragoes/cena/lugares.js';
 import { criarTerreno } from '../../../Games/ilhas-dos-dragoes/cena/terreno.js';
 import { criarAguaViva } from './agua-viva.js';
-import { criarChaoSuave } from './chao-suave.js';
 import { acabarDragao, vestirDragao } from './dragao-pele.js';
 import { criarRelva } from './relva.js';
 
@@ -54,13 +53,12 @@ const foco = new THREE.Vector3(p0.x, y0, p0.z);
 
 const espalhar = criarEspalhamento(cena);
 const lugares = criarLugares(cena);
+criarTerreno(cena, foco);
 let agua;
 let relva = null;
 if (antes) {
-  criarTerreno(cena, foco);
   agua = criarAgua(cena);
 } else {
-  criarChaoSuave(cena, foco);
   agua = criarAguaViva(cena);
   relva = criarRelva(cena);
 }

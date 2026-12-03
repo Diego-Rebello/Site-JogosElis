@@ -29,21 +29,26 @@ export function gradeDoPedaco(passo) {
   return pontos;
 }
 
+/** Distância em que se mede a inclinação na beira do pedaço, igual em todos os níveis de detalhe. */
+const PASSO_DA_BEIRA = 4;
+
 /**
- * Gera posições e cores lineares (Float32Array) de um pedaço 100x100 m do terreno,
- * com a mesma regra da referência e uma saia de 3 m nas 4 bordas para esconder frestas de LOD.
- * Devolve null no mar fundo (max < -9.5).
+ * Posições, normais e cores lineares por ponto, com índices, de um pedaço de 100×100 m do terreno, e uma
+ * saia de 3 m nas 4 bordas para esconder frestas entre níveis de detalhe. Devolve null no mar fundo
+ * (max < -9.5).
+ *
+ * A inclinação sai das alturas vizinhas da própria grade, sem novas contas de terreno. Na beira ela usa
+ * sempre ±4 m: dois pedaços vizinhos, mesmo de detalhes diferentes, dão a mesma luz e a mesma cor no
+ * ponto que dividem.
  */
 export function dadosDoPedaco(x0, z0, passo = 4) {
   const offs = gradeDoPedaco(passo);
   const m = offs.length;
   const alt = new Float32Array(m * m);
   let max = -Infinity;
-
   for (let i = 0; i < m; i += 1) {
-    const z = z0 + offs[i];
     for (let j = 0; j < m; j += 1) {
-      const h = alturaDoTerreno(x0 + offs[j], z);
+      const h = alturaDoTerreno(x0 + offs[j], z0 + offs[i]);
       alt[i * m + j] = h;
       if (h > max) max = h;
     }
@@ -51,146 +56,98 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
   if (max < -9.5) return null;
 
   const celulas = (m - 1) * (m - 1);
+  const pontosDaSaia = (m - 1) * 4 + 1;
+  const pontos = m * m + pontosDaSaia;
+  const posicoes = new Float32Array(pontos * 3);
+  const normais = new Float32Array(pontos * 3);
+  const cores = new Float32Array(pontos * 3);
   const triangulosTopo = celulas * 2;
   const triangulosSaia = (m - 1) * 4 * 2;
-  const totalTriangulos = triangulosTopo + triangulosSaia;
-  const posicoes = new Float32Array(totalTriangulos * 9);
-  const cores = new Float32Array(totalTriangulos * 9);
+  const indices = new Uint32Array((triangulosTopo + triangulosSaia) * 3);
 
-  let cursor = 0;
-  const v = (i, j) => [x0 + offs[j], alt[i * m + j], z0 + offs[i]];
+  const D = PASSO_DA_BEIRA;
+  const gradeFina = passo === D;
+  let p = 0;
+  for (let i = 0; i < m; i += 1) {
+    const z = z0 + offs[i];
+    for (let j = 0; j < m; j += 1) {
+      const x = x0 + offs[j];
+      const k = i * m + j;
+      const y = alt[k];
+      const naBeira = i === 0 || j === 0 || i === m - 1 || j === m - 1;
+      let dx;
+      let dz;
+      if (naBeira) {
+        const oeste = gradeFina && j > 0 ? alt[k - 1] : alturaDoTerreno(x - D, z);
+        const leste = gradeFina && j < m - 1 ? alt[k + 1] : alturaDoTerreno(x + D, z);
+        const norte = gradeFina && i > 0 ? alt[k - m] : alturaDoTerreno(x, z - D);
+        const sul = gradeFina && i < m - 1 ? alt[k + m] : alturaDoTerreno(x, z + D);
+        dx = (leste - oeste) / (2 * D);
+        dz = (sul - norte) / (2 * D);
+      } else {
+        dx = (alt[k + 1] - alt[k - 1]) / (offs[j + 1] - offs[j - 1]);
+        dz = (alt[k + m] - alt[k - m]) / (offs[i + 1] - offs[i - 1]);
+      }
+      const ny = 1 / Math.hypot(dx, 1, dz);
+      posicoes[p] = x;
+      posicoes[p + 1] = y;
+      posicoes[p + 2] = z;
+      normais[p] = -dx * ny;
+      normais[p + 1] = ny;
+      normais[p + 2] = -dz * ny;
 
-  const emitirTri = (p1, p2, p3, cr, cg, cb) => {
-    posicoes[cursor] = p1[0];
-    posicoes[cursor + 1] = p1[1];
-    posicoes[cursor + 2] = p1[2];
-    posicoes[cursor + 3] = p2[0];
-    posicoes[cursor + 4] = p2[1];
-    posicoes[cursor + 5] = p2[2];
-    posicoes[cursor + 6] = p3[0];
-    posicoes[cursor + 7] = p3[1];
-    posicoes[cursor + 8] = p3[2];
-
-    cores[cursor] = cr;
-    cores[cursor + 1] = cg;
-    cores[cursor + 2] = cb;
-    cores[cursor + 3] = cr;
-    cores[cursor + 4] = cg;
-    cores[cursor + 5] = cb;
-    cores[cursor + 6] = cr;
-    cores[cursor + 7] = cg;
-    cores[cursor + 8] = cb;
-    cursor += 9;
-  };
-
-  const corTri = (p1, p2, p3) => {
-    const ux = p3[0] - p2[0];
-    const uy = p3[1] - p2[1];
-    const uz = p3[2] - p2[2];
-    const vx = p1[0] - p2[0];
-    const vy = p1[1] - p2[1];
-    const vz = p1[2] - p2[2];
-
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len;
-    ny /= len;
-    nz /= len;
-    if (ny < 0) ny = -ny;
-
-    const cx = (p1[0] + p2[0] + p3[0]) / 3;
-    const cy = (p1[1] + p2[1] + p3[1]) / 3;
-    const cz = (p1[2] + p2[2] + p3[2]) / 3;
-    const s = Math.sqrt(Math.max(0, 1 - ny * ny)) / Math.max(0.05, ny);
-    const ru = ruido(cx / 9, cz / 9, 5);
-
-    let [r, g, b] = hexParaLinear(corDoChao(cx, cy, cz, s, ru));
-    if (cy < -0.6) {
-      const t = Math.min(1, (-cy - 0.6) / 9);
-      r += (COR_FUNDO_LINEAR[0] - r) * t;
-      g += (COR_FUNDO_LINEAR[1] - g) * t;
-      b += (COR_FUNDO_LINEAR[2] - b) * t;
+      const cor = hexParaLinear(corDoChao(x, y, z, Math.hypot(dx, dz), ruido(x / 9, z / 9, 5)));
+      const t = y < -0.6 ? Math.min(1, (-y - 0.6) / 9) : 0;
+      for (let c = 0; c < 3; c += 1) cores[p + c] = cor[c] + (COR_FUNDO_LINEAR[c] - cor[c]) * t;
+      p += 3;
     }
-    const brilho = 0.96 + ruido(cx * 0.7, cz * 0.7, 17) * 0.05;
-    return [r * brilho, g * brilho, b * brilho];
+  }
+
+  let q = 0;
+  const triangulo = (a, b, c) => {
+    indices[q] = a;
+    indices[q + 1] = b;
+    indices[q + 2] = c;
+    q += 3;
   };
-
-  // Cores das bordas para a saia acompanhar a cor da célula vizinha
-  const corNorte = new Array(m - 1);
-  const corSul = new Array(m - 1);
-  const corOeste = new Array(m - 1);
-  const corLeste = new Array(m - 1);
-
   for (let i = 0; i < m - 1; i += 1) {
     for (let j = 0; j < m - 1; j += 1) {
-      const p00 = v(i, j);
-      const p01 = v(i, j + 1);
-      const p10 = v(i + 1, j);
-      const p11 = v(i + 1, j + 1);
+      const p00 = i * m + j;
+      const p01 = p00 + 1;
+      const p10 = p00 + m;
+      const p11 = p10 + 1;
+      // A diagonal alterna; `alturaDaMalha` (rios, marcas no chão) fica sempre com a mais alta das duas.
       if ((i + j) % 2) {
-        const c1 = corTri(p00, p10, p11);
-        const c2 = corTri(p00, p11, p01);
-        emitirTri(p00, p10, p11, c1[0], c1[1], c1[2]);
-        emitirTri(p00, p11, p01, c2[0], c2[1], c2[2]);
-        if (i === 0) corNorte[j] = c2;
-        if (i === m - 2) corSul[j] = c1;
-        if (j === 0) corOeste[i] = c1;
-        if (j === m - 2) corLeste[i] = c2;
+        triangulo(p00, p10, p11);
+        triangulo(p00, p11, p01);
       } else {
-        const c1 = corTri(p00, p10, p01);
-        const c2 = corTri(p01, p10, p11);
-        emitirTri(p00, p10, p01, c1[0], c1[1], c1[2]);
-        emitirTri(p01, p10, p11, c2[0], c2[1], c2[2]);
-        if (i === 0) corNorte[j] = c1;
-        if (i === m - 2) corSul[j] = c2;
-        if (j === 0) corOeste[i] = c1;
-        if (j === m - 2) corLeste[i] = c2;
+        triangulo(p00, p10, p01);
+        triangulo(p01, p10, p11);
       }
     }
   }
 
-  // Saia de 3 m nas 4 bordas
-  for (let j = 0; j < m - 1; j += 1) {
-    // Norte (i = 0)
-    const nA = v(0, j);
-    const nB = v(0, j + 1);
-    const nAb = [nA[0], nA[1] - ALTURA_SAIA, nA[2]];
-    const nBb = [nB[0], nB[1] - ALTURA_SAIA, nB[2]];
-    const cn = corNorte[j];
-    emitirTri(nA, nB, nAb, cn[0], cn[1], cn[2]);
-    emitirTri(nB, nBb, nAb, cn[0], cn[1], cn[2]);
-
-    // Sul (i = m - 1)
-    const sA = v(m - 1, j);
-    const sB = v(m - 1, j + 1);
-    const sAb = [sA[0], sA[1] - ALTURA_SAIA, sA[2]];
-    const sBb = [sB[0], sB[1] - ALTURA_SAIA, sB[2]];
-    const cs = corSul[j];
-    emitirTri(sA, sAb, sB, cs[0], cs[1], cs[2]);
-    emitirTri(sB, sAb, sBb, cs[0], cs[1], cs[2]);
+  // Saia: uma volta pela beira (norte, leste, sul, oeste), com cada ponto repetido 3 m abaixo
+  let anterior = 0;
+  for (let n = 0; n < pontosDaSaia; n += 1) {
+    const lado = Math.floor(n / (m - 1)) % 4;
+    const r = n % (m - 1);
+    const ultimo = m - 1;
+    const [i, j] = [[0, r], [r, ultimo], [ultimo, ultimo - r], [ultimo - r, 0]][lado];
+    const topo = i * m + j;
+    const baixo = m * m + n;
+    for (let c = 0; c < 3; c += 1) {
+      posicoes[baixo * 3 + c] = posicoes[topo * 3 + c];
+      normais[baixo * 3 + c] = normais[topo * 3 + c];
+      cores[baixo * 3 + c] = cores[topo * 3 + c];
+    }
+    posicoes[baixo * 3 + 1] -= ALTURA_SAIA;
+    if (n > 0) {
+      triangulo(anterior, topo, baixo - 1);
+      triangulo(topo, baixo, baixo - 1);
+    }
+    anterior = topo;
   }
 
-  for (let i = 0; i < m - 1; i += 1) {
-    // Oeste (j = 0)
-    const oA = v(i, 0);
-    const oB = v(i + 1, 0);
-    const oAb = [oA[0], oA[1] - ALTURA_SAIA, oA[2]];
-    const oBb = [oB[0], oB[1] - ALTURA_SAIA, oB[2]];
-    const co = corOeste[i];
-    emitirTri(oA, oAb, oB, co[0], co[1], co[2]);
-    emitirTri(oB, oAb, oBb, co[0], co[1], co[2]);
-
-    // Leste (j = m - 1)
-    const lA = v(i, m - 1);
-    const lB = v(i + 1, m - 1);
-    const lAb = [lA[0], lA[1] - ALTURA_SAIA, lA[2]];
-    const lBb = [lB[0], lB[1] - ALTURA_SAIA, lB[2]];
-    const cl = corLeste[i];
-    emitirTri(lA, lB, lAb, cl[0], cl[1], cl[2]);
-    emitirTri(lB, lBb, lAb, cl[0], cl[1], cl[2]);
-  }
-
-  return { posicoes, cores, triangulosTopo, triangulosSaia };
+  return { posicoes, normais, cores, indices, triangulosTopo, triangulosSaia };
 }

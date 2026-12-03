@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { COR_CHAO, ILHAS, alturaDoTerreno } from '../Games/ilhas-dos-dragoes/mundo.js';
+import { alturaDaMalha } from '../Games/ilhas-dos-dragoes/cena/rios.js';
 import {
   dadosDoPedaco, gradeDoPedaco, hexParaLinear,
 } from '../Games/ilhas-dos-dragoes/cena/terreno-dados.js';
@@ -41,8 +42,48 @@ describe('Ilhas dos Dragões — terreno-dados.js e módulos puros (Etapa A1, se
     expect(dados).not.toBeNull();
     expect(dados.triangulosTopo).toBe(25 * 25 * 2);
     expect(dados.triangulosSaia).toBe(25 * 4 * 2);
-    expect(dados.posicoes.length).toBe((dados.triangulosTopo + dados.triangulosSaia) * 9);
+    expect(dados.indices.length).toBe((dados.triangulosTopo + dados.triangulosSaia) * 3);
+    expect(Math.max(...dados.indices)).toBe(dados.posicoes.length / 3 - 1);
     expect(dados.cores.length).toBe(dados.posicoes.length);
+    expect(dados.normais.length).toBe(dados.posicoes.length);
+  });
+
+  it('desenha o topo virado para cima e nunca acima de alturaDaMalha (rios e marcas não afundam)', () => {
+    const { posicoes: p, indices: ix, triangulosTopo } = dadosDoPedaco(0, 200, 4);
+    for (let t = 0; t < triangulosTopo; t += 1) {
+      const [a, b, c] = [ix[t * 3] * 3, ix[t * 3 + 1] * 3, ix[t * 3 + 2] * 3];
+      const giro = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]);
+      expect(giro).toBeGreaterThan(0);
+      const [x, z] = [(p[a] + p[b] + p[c]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3];
+      const sobra = alturaDaMalha(alturaDoTerreno, x, z) - (p[a + 1] + p[b + 1] + p[c + 1]) / 3;
+      expect(sobra).toBeGreaterThan(-1e-3);
+      expect(sobra).toBeLessThan(1);
+    }
+  });
+
+  it('dá a mesma luz e a mesma cor nos pontos divididos por vizinhos, em qualquer nível de detalhe', () => {
+    const naDivisa = (dados) => {
+      const mapa = new Map();
+      for (let k = 0; k < 3 * Math.sqrt(dados.triangulosTopo / 2 + 1) ** 2; k += 3) {
+        if (dados.posicoes[k] !== 0) continue;
+        const z = dados.posicoes[k + 2];
+        if (mapa.has(z)) continue; // a saia repete o ponto
+        mapa.set(z, [...dados.normais.slice(k, k + 3), ...dados.cores.slice(k, k + 3)]);
+      }
+      return mapa;
+    };
+    for (const [passoA, passoB] of [[4, 4], [4, 8], [8, 16], [16, 16]]) {
+      const a = naDivisa(dadosDoPedaco(-100, 200, passoA));
+      const b = naDivisa(dadosDoPedaco(0, 200, passoB));
+      let iguais = 0;
+      for (const [z, va] of a) {
+        const vb = b.get(z);
+        if (!vb) continue;
+        va.forEach((v, i) => expect(v).toBeCloseTo(vb[i], 4));
+        iguais += 1;
+      }
+      expect(iguais).toBeGreaterThan(5);
+    }
   });
 
   it('devolve null para pedaço de mar fundo', () => {

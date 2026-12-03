@@ -15,15 +15,50 @@ function passoAlvo(dist, passoAtual, detalheFixo) {
 }
 
 /**
+ * Cor e luz macias, com manchas miúdas e areia molhada; só a rocha inclinada continua facetada.
+ * No Leve saem as manchas (`uManchas` 0), que são a parte cara.
+ */
+function criarMaterialDoChao(uManchas) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uManchas = uManchas;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vMundo;
+        uniform float uManchas;
+        float acaso(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float manchas(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(acaso(i), acaso(i + vec2(1, 0)), f.x), mix(acaso(i + vec2(0, 1)), acaso(i + vec2(1, 1)), f.x), f.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float margem = 0.2;
+        if (uManchas > 0.5) {
+          float fino = manchas(vMundo.xz * 1.9) * (1.0 - smoothstep(25.0, 90.0, length(vViewPosition)));
+          float medio = manchas(vMundo.xz * 0.23) + 0.5 * manchas(vMundo.xz * 0.61);
+          diffuseColor.rgb *= 0.86 + 0.17 * medio + 0.12 * (fino - 0.5);
+          margem = 0.4 * manchas(vMundo.xz * 0.4);
+        }
+        // areia molhada: mais escura rente ao mar (o fundo do mar não muda)
+        diffuseColor.rgb *= mix(0.74, 1.0, min(1.0, smoothstep(0.15, 0.95, vMundo.y + margem) + step(vMundo.y, -0.6)));`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        vec3 faceta = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        float ladeira = 1.0 - abs(dot(faceta, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
+        normal = normalize(mix(normal, faceta, smoothstep(0.14, 0.34, ladeira)));`);
+  };
+  return m;
+}
+
+/**
  * Monta o terreno de -800 a 800 m em pedaços de 100 m com 3 níveis de detalhe (4, 8 e 16 m),
  * agrupados por setor de 400x400 m para manter poucas chamadas de desenho.
  */
-export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo = 0 } = {}) {
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-    roughness: 0.95,
-  });
+export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo = 0, qualidade = 'normal' } = {}) {
+  const uManchas = { value: qualidade === 'leve' ? 0 : 1 };
+  const material = criarMaterialDoChao(uManchas);
 
   const grupo = new THREE.Group();
   cena.add(grupo);
@@ -54,22 +89,31 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
   }
 
   function reconstruirSetor(setor) {
-    let totalFloats = 0;
-    for (const p of setor.pedacos) {
-      totalFloats += p.dados.posicoes.length;
+    let totalPontos = 0;
+    let totalIndices = 0;
+    for (const { dados } of setor.pedacos) {
+      totalPontos += dados.posicoes.length / 3;
+      totalIndices += dados.indices.length;
     }
-    const pos = new Float32Array(totalFloats);
-    const cor = new Float32Array(totalFloats);
-    let offset = 0;
-    for (const p of setor.pedacos) {
-      pos.set(p.dados.posicoes, offset);
-      cor.set(p.dados.cores, offset);
-      offset += p.dados.posicoes.length;
+    const pos = new Float32Array(totalPontos * 3);
+    const nrm = new Float32Array(totalPontos * 3);
+    const cor = new Float32Array(totalPontos * 3);
+    const idx = new Uint32Array(totalIndices);
+    let ponto = 0;
+    let q = 0;
+    for (const { dados } of setor.pedacos) {
+      pos.set(dados.posicoes, ponto * 3);
+      nrm.set(dados.normais, ponto * 3);
+      cor.set(dados.cores, ponto * 3);
+      for (let k = 0; k < dados.indices.length; k += 1) idx[q + k] = dados.indices[k] + ponto;
+      q += dados.indices.length;
+      ponto += dados.posicoes.length / 3;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
-    geo.computeVertexNormals();
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
 
     if (setor.mesh) {
@@ -119,10 +163,7 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
   }
 
   function aplicarQualidade(modo) {
-    const receber = modo !== 'leve';
-    for (const setor of setores.values()) {
-      if (setor.mesh) setor.mesh.receiveShadow = receber;
-    }
+    uManchas.value = modo === 'leve' ? 0 : 1;
   }
 
   return {
