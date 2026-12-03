@@ -628,8 +628,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
     }
   }
 
-  // Coleta estrelas próximas (<= 2,5 m) e desbloqueia enfeites a cada 10 (1.12 / B3)
-  const achadas = estrelasProximasParaColetar(estadoDoVoo, proximo.estrelas, proximo.poderes);
+  // Coleta estrelas ao alcance das asas e desbloqueia enfeites a cada 10 (1.12 / B3)
+  const achadas = estrelasProximasParaColetar(estadoDoVoo, proximo.estrelas, proximo.poderes, proximo.dragao.idade);
   if (achadas.length > 0) {
     const atuais = new Set(proximo.estrelas ?? []);
     const enfeitesAntes = new Set(proximo.dragao?.enfeites ?? enfeitesDesbloqueados(atuais.size));

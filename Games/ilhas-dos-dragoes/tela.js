@@ -73,6 +73,7 @@ import {
   criarDragao,
   definirBrilhoLua,
   juntarDragao,
+  suavizarTrocaDePose,
 } from './cena/dragao.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
@@ -1065,6 +1066,7 @@ if (!rend) {
       if (ev.tipo === 'respingo') tocar('respingo');
       if (ev.tipo === 'estrela') {
         salvarPorEvento = true;
+        efeitos.puxarEstrela(ev.indice);
         tocar('estrela');
         if (ev.novoEnfeite) {
           mostrarAviso('enfeite', `Novo enfeite no Armário: ${ev.novoEnfeite.nome}!`, 6);
@@ -1157,7 +1159,10 @@ if (!rend) {
           efeitos.dispararOndaCanto(estado.posicao);
         }
         const rad = (estado.posicao.direcao * Math.PI) / 180;
-        const dirSopro = { x: Math.sin(rad), y: -0.08, z: -Math.cos(rad) };
+        const { modo, velocidade, vy } = estado.posicao;
+        // No voo livre o jato sobe e desce junto com ele
+        const ladeira = modo === 'voo' ? Math.max(-0.4, Math.min(0.4, vy / Math.max(8, velocidade))) : 0;
+        const dirSopro = { x: Math.sin(rad), y: (modo === 'voo' ? 0.02 : -0.08) + ladeira, z: -Math.cos(rad) };
         if (ev.alvo) {
           const dist = Math.hypot(ev.alvo.x - estado.posicao.x, ev.alvo.z - estado.posicao.z);
           dirSopro.y = Math.max(-1, Math.min(1, (ev.alvo.y ?? estado.posicao.y) - estado.posicao.y) / Math.max(4, dist));
@@ -1171,7 +1176,7 @@ if (!rend) {
           dragaoJogador.partes.boca.getWorldPosition(posBoca);
         }
         if (ev.poder === 'brasa' || ev.poder === 'gelo') {
-          efeitos.dispararSopro(ev.poder, posBoca, dirSopro);
+          efeitos.dispararSopro(ev.poder, posBoca, dirSopro, { doJogador: true });
         }
       }
       if (ev.tipo === 'descoberta' && ev.entrada) {
@@ -2265,17 +2270,20 @@ if (!rend) {
 
         const carregandoBloco = estaCarregandoBloco(estado);
         if (blocoCarregado) blocoCarregado.visible = carregandoBloco;
+        const poseBase = poseDoVoo(p, estado.dragao.idade);
         const pose = tempoSoprando > 0
           ? 'soprando'
           : (tempoFeliz > 0 && p.modo === 'chao'
             ? 'feliz'
-            : (carregandoBloco ? 'carregando' : poseDoVoo(p, estado.dragao.idade)));
+            : (carregandoBloco ? 'carregando' : poseBase));
         aplicarPose(dragaoJogador, pose, t, {
           inclinacao: p.inclinacao,
           subida: p.subida,
           noAr: p.modo === 'voo',
           andando: p.modo === 'chao' && Math.abs(p.velocidade ?? 0) > 0.3,
+          planando: poseBase === 'planando',
         });
+        suavizarTrocaDePose(dragaoJogador, `${pose} ${p.modo} ${poseBase === 'planando'}`, dt);
 
         if (pose === 'voando' && dt > 0 && t - ultimoSomAsa >= 0.55) {
           tocar('asa');

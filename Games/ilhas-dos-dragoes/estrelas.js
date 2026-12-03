@@ -7,7 +7,16 @@ import {
 } from './mundo.js';
 import { espalharIlha } from './espalhamento.js';
 
-export const RAIO_COLETA_ESTRELA = 2.5;
+/**
+ * A que distância do meio do corpo (`centro` m acima do pé) ele pega uma estrela: a asa aberta, mais
+ * a própria estrela (1 m) e uma folga. Com isso, raspar a ponta da asa já pega. Só vale para as
+ * estrelas: quem segura o dragão nas árvores e pedras é `CORPO_DO_DRAGAO`, em voo.js.
+ */
+export const ALCANCE_DA_ESTRELA = Object.freeze({
+  filhote: Object.freeze({ raio: 3.2, centro: 0.5 }),
+  jovem: Object.freeze({ raio: 4.5, centro: 0.8 }),
+  adulto: Object.freeze({ raio: 6, centro: 1.15 }),
+});
 export const DISTANCIA_MINIMA_ESTRELAS = 25;
 
 export const ENFEITES = Object.freeze([
@@ -264,16 +273,18 @@ export function estrelasDoMundo() {
 export const ESTRELAS_DO_MUNDO = estrelasDoMundo();
 
 /** Devolve os índices das estrelas ainda não coletadas ao alcance do dragão. */
-export function estrelasProximasParaColetar(pos, jaColetadas = [], poderes = []) {
+export function estrelasProximasParaColetar(pos, jaColetadas = [], poderes = [], idade = 'filhote') {
   if (!pos) return [];
+  const { raio, centro } = ALCANCE_DA_ESTRELA[idade] ?? ALCANCE_DA_ESTRELA.filhote;
   const coletadas = jaColetadas instanceof Set ? jaColetadas : new Set(jaColetadas);
   const temMergulho = Array.isArray(poderes) && poderes.includes('mergulho');
   const achadas = [];
   for (const estrela of ESTRELAS_DO_MUNDO) {
     if (coletadas.has(estrela.indice)) continue;
-    if (estrela.submersa && !temMergulho) continue;
-    const d = Math.hypot(pos.x - estrela.x, pos.y - estrela.y, pos.z - estrela.z);
-    if (d <= RAIO_COLETA_ESTRELA) {
+    // As do fundo são só de quem mergulha: nadando por cima o alcance maior não vale
+    if (estrela.submersa && (!temMergulho || pos.y >= 0)) continue;
+    const d = Math.hypot(pos.x - estrela.x, pos.y + centro - estrela.y, pos.z - estrela.z);
+    if (d <= raio) {
       achadas.push(estrela.indice);
     }
   }

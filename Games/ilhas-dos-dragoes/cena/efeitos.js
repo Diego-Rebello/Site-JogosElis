@@ -184,10 +184,20 @@ export function criarEfeitos(cena) {
 
   const matrizEstrela = new THREE.Matrix4();
   const posEstrelaV = new THREE.Vector3();
+  const peitoV = new THREE.Vector3();
   const quatEstrela = new THREE.Quaternion();
   const eixoY = new THREE.Vector3(0, 1, 0);
   const escEstrela = new THREE.Vector3();
   const ESCALA_ZERO = new THREE.Vector3(0, 0, 0);
+
+  // A estrela pega voa até o dragão e some nele, em vez de sumir no lugar: com o alcance das asas,
+  // ela pode estar a uns metros dele.
+  const TEMPO_DA_ESTRELA = 0.35;
+  const estrelasVoando = new Map();
+
+  function puxarEstrela(indice) {
+    estrelasVoando.set(indice, 0);
+  }
 
   // -------- Rastro de brilho nas asas (enfeite 'rastro-asas') --------
   // Cada ponta de asa vai soltando brilhos que ficam parados no ar e somem em 1,6 s.
@@ -328,71 +338,117 @@ export function criarEfeitos(cena) {
     rajada: [0x9fc4dc, 0xffffff],
     lua: [0x7a5cff, 0xf3eaff],
   };
-  const SOPRO_MAX = 48;
-  const SOPRO_DURACAO = 0.65;
+  // É um jato: as chamas vão saindo da boca por SOPRO_JATO segundos e cada uma vive SOPRO_VIDA. No
+  // sopro dela, todas andam junto com o dragão: antes elas saíam a 8–18 m/s e ele, a 20–48 m/s,
+  // passava na frente do próprio fogo.
+  const SOPRO_MAX = 110;
+  const SOPRO_JATO = 0.5;
+  const SOPRO_VIDA = 0.5;
   const posSopro = new Float32Array(SOPRO_MAX * 3);
+  const idadeSopro = new Float32Array(SOPRO_MAX).fill(1);
   const velSopro = Array.from({ length: SOPRO_MAX }, () => new THREE.Vector3());
   const geoSopro = new THREE.BufferGeometry();
   const attrSopro = new THREE.BufferAttribute(posSopro, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrIdadeSopro = new THREE.BufferAttribute(idadeSopro, 1).setUsage(THREE.DynamicDrawUsage);
   geoSopro.setAttribute('position', attrSopro);
+  geoSopro.setAttribute('aIdade', attrIdadeSopro);
   const matSopro = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    // soma a luz mas também cobre um pouco o fundo: só somando, o fogo sumia contra o céu claro
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: {
       uCorA: { value: new THREE.Color(0xff5a10) },
       uCorB: { value: new THREE.Color(0xffe169) },
-      uOpacidade: { value: 0 },
+      uAltura: { value: 768 },
+      uTamanho: { value: 1 },
     },
     vertexShader: `
+      attribute float aIdade;
+      uniform float uAltura;
+      uniform float uTamanho;
+      varying float vIdade;
       void main() {
+        vIdade = aIdade;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(320.0 / max(3.0, -mv.z), 8.0, 38.0);
-        gl_Position = projectionMatrix * mv;
+        float metros = uTamanho * mix(0.5, 2.7, aIdade);
+        gl_PointSize = aIdade >= 1.0 ? 0.0 : clamp(metros * uAltura * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z), 3.0, 130.0);
+        gl_Position = aIdade >= 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }
     `,
     fragmentShader: `
       uniform vec3 uCorA;
       uniform vec3 uCorB;
-      uniform float uOpacidade;
+      varying float vIdade;
       void main() {
-        float d = length(gl_PointCoord - vec2(0.5));
-        if (d > 0.5) discard;
-        float a = smoothstep(0.5, 0.0, d);
-        gl_FragColor = vec4(mix(uCorA, uCorB, a), a * uOpacidade);
+        float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+        if (d > 1.0) discard;
+        float miolo = smoothstep(1.0, 0.0, d);
+        float a = miolo * (1.0 - vIdade) * 0.8;
+        vec3 cor = mix(uCorA, uCorB, clamp(miolo * 1.1 - vIdade * 0.8, 0.0, 1.0));
+        gl_FragColor = vec4(linearToOutputTexel(vec4(cor, 1.0)).rgb * a, a * 0.6);
       }
     `,
   });
   const pontosSopro = new THREE.Points(geoSopro, matSopro);
+  pontosSopro.name = 'sopro';
   pontosSopro.visible = false;
   pontosSopro.frustumCulled = false;
+  const tamanhoDaTela = new THREE.Vector2();
+  pontosSopro.onBeforeRender = (renderer) => {
+    matSopro.uniforms.uAltura.value = renderer.getDrawingBufferSize(tamanhoDaTela).y;
+  };
   cena.add(pontosSopro);
 
-  let tempoSoproRestante = 0;
+  const jato = {
+    resta: 0, sobra: 0, proxima: 0, doJogador: false, origem: new THREE.Vector3(), dir: new THREE.Vector3(),
+  };
+  const ultimaPosSopro = new THREE.Vector3();
+  let temUltimaPosSopro = false;
+  const bocaV = new THREE.Vector3();
 
-  function dispararSopro(poder, origem, dir) {
+  /** Com `doJogador`, o jato sai da boca do dragão dela e acompanha o voo até o fim. */
+  function dispararSopro(poder, origem, dir, { doJogador = false } = {}) {
     if (!origem || !dir) return;
     const [corA, corB] = CORES_SOPRO[poder] ?? CORES_SOPRO.brasa;
     matSopro.uniforms.uCorA.value.setHex(corA);
     matSopro.uniforms.uCorB.value.setHex(corB);
-    const mag = Math.hypot(dir.x, dir.y, dir.z) || 1;
-    const dx = dir.x / mag;
-    const dy = dir.y / mag;
-    const dz = dir.z / mag;
-    for (let i = 0; i < SOPRO_MAX; i += 1) {
-      posSopro[i * 3] = origem.x;
-      posSopro[i * 3 + 1] = origem.y;
-      posSopro[i * 3 + 2] = origem.z;
-      const esp = 0.35;
-      const sx = (((i * 73) % 100) / 50 - 1) * esp;
-      const sy = (((i * 37) % 100) / 50 - 1) * esp * 0.6;
-      const sz = (((i * 97) % 100) / 50 - 1) * esp;
-      const vel = 8 + (i % 7) * 1.6;
-      velSopro[i].set((dx + sx) * vel, (dy + sy + 0.08) * vel, (dz + sz) * vel);
-    }
-    attrSopro.needsUpdate = true;
-    tempoSoproRestante = SOPRO_DURACAO;
+    jato.resta = SOPRO_JATO;
+    jato.doJogador = doJogador;
+    jato.origem.copy(origem);
+    jato.dir.copy(dir).normalize();
     pontosSopro.visible = true;
+  }
+
+  function soltarChama(velocidade, atraso) {
+    const i = jato.proxima;
+    jato.proxima = (i + 1) % SOPRO_MAX;
+    // quanto mais rápido ele voa, mais comprido e fino é o jato
+    const rapido = Math.min(1, velocidade / 48);
+    const abre = 0.3 * (1 - 0.4 * rapido);
+    const vel = (17 + ((i * 7) % 11) * 1.1) * (1 + 0.4 * rapido);
+    const v = velSopro[i].set(
+      jato.dir.x + (((i * 73) % 100) / 50 - 1) * abre,
+      jato.dir.y + (((i * 37) % 100) / 50 - 1) * abre * 0.7,
+      jato.dir.z + (((i * 97) % 100) / 50 - 1) * abre,
+    ).multiplyScalar(vel);
+    posSopro[i * 3] = jato.origem.x + v.x * atraso;
+    posSopro[i * 3 + 1] = jato.origem.y + v.y * atraso;
+    posSopro[i * 3 + 2] = jato.origem.z + v.z * atraso;
+    idadeSopro[i] = atraso / SOPRO_VIDA;
+  }
+
+  /** Aponta o jato para onde o dragão olha agora, saindo da boca dele. */
+  function mirarJato(p, dragao) {
+    const rad = ((p.direcao ?? 0) * Math.PI) / 180;
+    const { y } = jato.dir;
+    jato.dir.set(Math.sin(rad), 0, -Math.cos(rad)).multiplyScalar(Math.sqrt(1 - y * y));
+    jato.dir.y = y;
+    const boca = dragao?.partes?.boca;
+    if (boca) jato.origem.copy(boca.getWorldPosition(bocaV));
+    else jato.origem.set(p.x + jato.dir.x * 1.4, p.y + 1.4, p.z + jato.dir.z * 1.4);
   }
 
   function atualizarSopro(t, dt, estado, contexto) {
@@ -411,22 +467,46 @@ export function criarEfeitos(cena) {
       grupoBrasaEmprestada.visible = false;
     }
 
-    if (tempoSoproRestante <= 0) {
-      pontosSopro.visible = false;
-      return;
-    }
-    tempoSoproRestante = Math.max(0, tempoSoproRestante - dt);
-    const prog = tempoSoproRestante / SOPRO_DURACAO;
-    matSopro.uniforms.uOpacidade.value = prog * 0.95;
+    const p = estado.posicao;
+    const andouX = temUltimaPosSopro ? p.x - ultimaPosSopro.x : 0;
+    const andouY = temUltimaPosSopro ? p.y - ultimaPosSopro.y : 0;
+    const andouZ = temUltimaPosSopro ? p.z - ultimaPosSopro.z : 0;
+    ultimaPosSopro.set(p.x, p.y, p.z);
+    temUltimaPosSopro = true;
+    if (!pontosSopro.visible) return;
+
+    // um salto grande é troca de lugar (dormir, carregar o mundo), não é voo
+    const junto = jato.doJogador && Math.hypot(andouX, andouY, andouZ) < 12;
+    const freio = Math.exp(-1.6 * dt);
+    let vivas = 0;
     for (let i = 0; i < SOPRO_MAX; i += 1) {
-      posSopro[i * 3] += velSopro[i].x * dt;
-      posSopro[i * 3 + 1] += velSopro[i].y * dt;
-      posSopro[i * 3 + 2] += velSopro[i].z * dt;
+      if (idadeSopro[i] >= 1) continue;
+      idadeSopro[i] = Math.min(1, idadeSopro[i] + dt / SOPRO_VIDA);
+      if (idadeSopro[i] >= 1) continue;
+      vivas += 1;
+      velSopro[i].multiplyScalar(freio);
+      posSopro[i * 3] += velSopro[i].x * dt + (junto ? andouX : 0);
+      posSopro[i * 3 + 1] += (velSopro[i].y + idadeSopro[i] * 1.6) * dt + (junto ? andouY : 0);
+      posSopro[i * 3 + 2] += velSopro[i].z * dt + (junto ? andouZ : 0);
+    }
+    if (jato.resta > 0) {
+      if (jato.doJogador) {
+        mirarJato(p, contexto.dragao);
+        matSopro.uniforms.uTamanho.value = contexto.dragao?.parametros?.P?.escala ?? 1;
+      } else {
+        matSopro.uniforms.uTamanho.value = 1;
+      }
+      const passo = Math.min(dt, jato.resta);
+      jato.resta -= dt;
+      jato.sobra += (passo * SOPRO_MAX) / (SOPRO_JATO + SOPRO_VIDA);
+      const quantas = Math.floor(jato.sobra);
+      jato.sobra -= quantas;
+      for (let k = 0; k < quantas; k += 1) soltarChama(jato.doJogador ? Math.abs(p.velocidade ?? 0) : 0, (k / quantas) * passo);
+      vivas += quantas;
     }
     attrSopro.needsUpdate = true;
-    if (tempoSoproRestante <= 0) {
-      pontosSopro.visible = false;
-    }
+    attrIdadeSopro.needsUpdate = true;
+    pontosSopro.visible = vivas > 0 || jato.resta > 0;
   }
 
   // -------- Pérola ativa (C4) e bolhas debaixo d'água (C4) --------
@@ -572,49 +652,61 @@ export function criarEfeitos(cena) {
     tempoOndaCanto = 0.65;
   }
 
-  // -------- Rastro de vento da Rajada (C6) --------
-  const RAJADA_MAX = 36;
-  const posRajada = new Float32Array(RAJADA_MAX * 3);
-  const geoRajada = new THREE.BufferGeometry();
-  const attrRajada = new THREE.BufferAttribute(posRajada, 3).setUsage(THREE.DynamicDrawUsage);
-  geoRajada.setAttribute('position', attrRajada);
-  const pontosRajada = new THREE.Points(
-    geoRajada,
-    new THREE.PointsMaterial({
-      color: 0xe6f8ff,
-      size: 0.45,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  pontosRajada.visible = false;
-  pontosRajada.frustumCulled = false;
-  cena.add(pontosRajada);
+  // -------- Riscos de vento da Rajada (C6) --------
+  // Fitas finas e compridas que passam pelo dragão para trás; as pontas são transparentes.
+  const RISCOS = 26;
+  const posRiscos = new Float32Array(RISCOS * 6 * 3);
+  const corRiscos = new Float32Array(RISCOS * 6 * 4).fill(1);
+  const indiceRiscos = [];
+  for (let i = 0; i < RISCOS; i += 1) {
+    const k = i * 6; // [frente, meio, trás] × [lado, outro lado]
+    indiceRiscos.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5);
+  }
+  const geoRiscos = new THREE.BufferGeometry();
+  const attrRiscos = new THREE.BufferAttribute(posRiscos, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCorRiscos = new THREE.BufferAttribute(corRiscos, 4).setUsage(THREE.DynamicDrawUsage);
+  geoRiscos.setAttribute('position', attrRiscos);
+  geoRiscos.setAttribute('color', attrCorRiscos);
+  geoRiscos.setIndex(indiceRiscos);
+  const malhaRiscos = new THREE.Mesh(geoRiscos, new THREE.MeshBasicMaterial({
+    color: 0xf2fbff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  }));
+  malhaRiscos.visible = false;
+  malhaRiscos.frustumCulled = false;
+  cena.add(malhaRiscos);
 
   function atualizarRajada(t, estado) {
     const p = estado.posicao;
-    const emRajada = Boolean(
-      p && p.modo === 'voo' && estado.poderes?.includes?.('rajada') && (p.velocidade ?? 0) >= 34,
-    );
-    pontosRajada.visible = emRajada;
-    if (!emRajada) return;
+    const voando = Boolean(p && p.modo === 'voo' && estado.poderes?.includes?.('rajada'));
+    // aparecem e somem com a velocidade, sem ligar e desligar de uma vez
+    const forca = voando ? Math.min(1, Math.max(0, ((p.velocidade ?? 0) - 31) / 7)) : 0;
+    malhaRiscos.visible = forca > 0;
+    if (!forca) return;
     const rad = ((p.direcao ?? 0) * Math.PI) / 180;
     const fx = Math.sin(rad);
     const fz = -Math.cos(rad);
-    const rx = Math.cos(rad);
-    const rz = Math.sin(rad);
-    for (let i = 0; i < RAJADA_MAX; i += 1) {
-      const ciclo = (t * 2.8 + i * 0.13) % 1;
-      const atras = -2 - ciclo * 14;
-      const lado = (((i % 7) - 3) * 0.75);
-      const alto = (((i % 5) - 2) * 0.45);
-      posRajada[i * 3] = p.x + fx * atras + rx * lado;
-      posRajada[i * 3 + 1] = p.y + 1.1 + alto;
-      posRajada[i * 3 + 2] = p.z + fz * atras + rz * lado;
+    for (let i = 0; i < RISCOS; i += 1) {
+      const ciclo = (t * (1.5 + (i % 5) * 0.16) + i * 0.381) % 1;
+      const meio = 9 - ciclo * 26;
+      const angulo = i * 2.39996;
+      const longe = 2.6 + ((i * 7) % 10) * 0.55;
+      const lado = Math.cos(angulo) * longe;
+      const alto = 1.2 + Math.sin(angulo) * longe * 0.62;
+      const comprido = 2.6 + (i % 4) * 0.8;
+      const alfa = Math.sin(ciclo * Math.PI) * 0.6 * forca;
+      for (let v = 0; v < 6; v += 1) {
+        const ponta = 1 - Math.floor(v / 2);
+        const largura = (v % 2 ? 1 : -1) * 0.045;
+        const frente = meio + ponta * comprido;
+        const k = i * 6 + v;
+        posRiscos[k * 3] = p.x + fx * frente - fz * (lado + largura);
+        posRiscos[k * 3 + 1] = p.y + alto + largura;
+        posRiscos[k * 3 + 2] = p.z + fz * frente + fx * (lado + largura);
+        corRiscos[k * 4 + 3] = ponta === 0 ? alfa : 0;
+      }
     }
-    attrRajada.needsUpdate = true;
+    attrRiscos.needsUpdate = true;
+    attrCorRiscos.needsUpdate = true;
   }
 
   function atualizarRastro(t, estado, dragao) {
@@ -647,7 +739,17 @@ export function criarEfeitos(cena) {
     const coletadas = new Set(estado.estrelas ?? []);
     for (let i = 0; i < ESTRELAS_DO_MUNDO.length; i += 1) {
       const est = ESTRELAS_DO_MUNDO[i];
-      if (coletadas.has(est.indice)) {
+      const voando = estrelasVoando.get(est.indice);
+      if (voando !== undefined) {
+        const u = Math.min(1, (voando + dt) / TEMPO_DA_ESTRELA);
+        if (u >= 1) estrelasVoando.delete(est.indice);
+        else estrelasVoando.set(est.indice, voando + dt);
+        const p = estado.posicao;
+        const peito = contexto.dragao?.parametros?.P?.escala ?? 1;
+        posEstrelaV.set(est.x, est.y, est.z).lerp(peitoV.set(p.x, p.y + peito, p.z), u * u);
+        quatEstrela.setFromAxisAngle(eixoY, t * 14);
+        matrizEstrela.compose(posEstrelaV, quatEstrela, escEstrela.setScalar(1.05 * (1 - u * u * 0.85) * (u < 1 ? 1 : 0)));
+      } else if (coletadas.has(est.indice)) {
         matrizEstrela.compose(posEstrelaV.set(est.x, est.y, est.z), quatEstrela, ESCALA_ZERO);
       } else {
         const flutua = est.y + Math.sin(t * 2.1 + est.indice * 0.7) * 0.25;
@@ -863,6 +965,7 @@ export function criarEfeitos(cena) {
     atualizarCrescimento,
     atualizarFestivalFogos,
     dispararSopro,
+    puxarEstrela,
     dispararOndaCanto,
   };
 }

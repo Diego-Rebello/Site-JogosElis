@@ -320,6 +320,9 @@ Regras:
    - O empurrão é só para o lado, nunca para cima ou para baixo: Espaço sempre sobe e Shift sempre
      chega no chão, então nada prende a criança.
    - Num vão estreito demais, a pé ele para quieto; voando, vira sozinho até achar saída.
+   - **A rocha das Ilhas do Céu também segura** (2026-12-02). Voando contra ela, ele vira e segue rente;
+     subindo por baixo, escorrega pela encosta até a beirada; chegando até 3,5 m abaixo da grama, sobe na
+     beirada sozinho (menos com Shift).
    - **Ficam abertos:** o Ninho (ele descansa dentro), o piso e os marcos do Relógio de Sol (a
      atividade pede para pousar neles; só a vara segura), o gelo do Lago Congelado, a geleira, os
      arbustos, as plantas baixas e tudo que fica debaixo d’água.
@@ -538,8 +541,9 @@ mergulhando. O Sopro gelado no pé da cachoeira dos Picos faz a escada e abre a 
 
 ### 1.12 Estrelas do céu e o Armário (B3)
 
-- **100 estrelas douradas** (`pecas.estrelaDoCeu`) giram no ar. Pega-se encostando nelas, a até
-  2,5 m: som `estrela`, mais 1 no contador. Por lugar: Ninho 12, Floresta 14, Brasa 14, Gelo 14,
+- **100 estrelas douradas** (`pecas.estrelaDoCeu`) giram no ar. Pega-se encostando nelas, e **raspar a
+  ponta da asa já vale** (`ALCANCE_DA_ESTRELA`: 3,2 / 4,5 / 6 m do meio do corpo, por idade). A estrela voa
+  até o dragão: som `estrela`, mais 1 no contador. Por lugar: Ninho 12, Floresta 14, Brasa 14, Gelo 14,
   Lagoa 14 (4 debaixo d’água, com Mergulho), Cânion 14 e Céu 18.
 - As posições vêm de `estrelas.js`, deterministicamente, e ficam **congeladas no teste de ouro**.
   O jogo salvo guarda os **índices** das estrelas pegas, então mudar as posições depois quebraria
@@ -2080,6 +2084,27 @@ O jogo inteiro foi relido. Nove defeitos achados e corrigidos:
 Testes novos em `tests/ilhas-dos-dragoes-revisao-geral.test.js`. O JS do jogo está com 122,9 kB gzip
 (limite de 130).
 
+#### Depois do primeiro uso com a Elis (2026-12-02, Claude)
+
+O jogo fez sucesso. O Diego pediu cinco coisas:
+
+- **Curvas:** o giro entrava e saía inteiro num quadro, e o corpo também. Agora o toque curto vira pouco
+  (para mirar numa estrela), segurar fecha a curva, e soltar endireita quase na hora (C.1).
+- **Estrelas:** o alcance era de 2,5 m a partir do pé, e a asa do adulto vai a 4 m. Agora cobre a ponta da
+  asa, por idade, e a estrela voa até ele. As colisões do corpo não mudaram. As 4 do fundo do mar continuam
+  só para quem mergulha.
+- **Sopro voando:** as chamas saíam a 8–18 m/s e a Rajada voa a 48. Agora é um jato contínuo que sai da
+  boca, anda junto com o dragão e fica mais comprido e fino com a velocidade. Planando, ele sopra de asas
+  firmes. As trocas de pose levam 0,25 s (`suavizarTrocaDePose`), e o rastro da Rajada, que eram
+  quadradinhos, virou riscos de vento.
+- **Ilhas do Céu:** a rocha não segurava, e quem chegava até 3 m abaixo da grama aparecia em cima dela de
+  repente (1.3-6).
+- **Visual geral:** plano próprio em [`PLANO-J16-VISUAL.md`](PLANO-J16-VISUAL.md), com referência e capturas
+  de antes e depois.
+
+Testes novos em `tests/ilhas-dos-dragoes-voo-suave.test.js`. O JS do jogo está com 125,0 kB gzip (limite
+de 130).
+
 > **Prompt para D1 e D2:** “Execute a Etapa D{n} do plano J16. Leia antes as seções 1.11, 1.14 e o
 > Apêndice B.6. Passo de referência primeiro, com o meu ok. Mostre os testes e as capturas, e
 > espere o meu ok.”
@@ -2487,7 +2512,7 @@ Conferência: são 7 de Faro, 5 de Sopro de brasa, 2 de Sopro gelado, 3 de Mergu
 | Velocidade rápida (W) | 15 m/s | 24 m/s | 30 m/s |
 | Rajada (R, com o poder) | — | 38 m/s | 48 m/s |
 | Subir (Espaço) / descer (Shift) | 5 / 8 m/s | 7 / 11 m/s | 9 / 13 m/s |
-| Giro no ar / no chão | 1,7 / 2,6 rad/s | 1,5 / 2,6 rad/s | 1,3 / 2,6 rad/s |
+| Giro no ar / no chão (× a curva, abaixo) | 1,7 / 2,6 rad/s | 1,5 / 2,6 rad/s | 1,3 / 2,6 rad/s |
 | Andar | 3 m/s | 4 m/s | 4,5 m/s |
 | Teto (acima do mar) | 55 m | 120 m (185 m na zona do céu) | 180 m (185 m na zona do céu) |
 | Alcance | 200 m do centro do Ninho | mundo todo | mundo todo |
@@ -2495,7 +2520,9 @@ Conferência: são 7 de Faro, 5 de Sopro de brasa, 2 de Sopro gelado, 3 de Mergu
 Para todas as idades:
 - **Aceleração:** a velocidade vai ao alvo com o fator `1 − e^(−2,5·dt)`. A freada até pairar
   usa `1 − e^(−3·dt)`.
-- **Inclinação visual:** `−0,45 × (giro / giroMáximo)`, até 0,5 rad. A subida visual vai até
+- **Curva** (`CURVA`, em `voo.js`): um toque na seta começa em 0,6 × o giro da tabela; segurando, chega em
+  0,7 s a 1,35 × no ar (1 × no chão). O giro entra com `1 − e^(−7·dt)` e sai com `1 − e^(−16·dt)`.
+- **Inclinação visual:** `−0,45 × (giro / giro da tabela)`, até 0,5 rad, com `1 − e^(−5·dt)`. A subida visual vai até
   0,25 rad.
 - **Folga do chão:** 1,2 × escala.
 - **Pousar:** abaixo de 6 m/s. **Decolar:** pulo de 3 m/s e voo a 6 m/s.

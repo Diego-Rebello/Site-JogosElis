@@ -72,7 +72,14 @@ export const PERFIS = Object.freeze({
   geodo: [[0, 1.6], [1.6, 1.4], [2.3, 0]],
   cogumeloCantor: [[0, 0.4], [1.2, 0.45], [1.8, 1], [2.5, 0]],
   ossos: [[0, 1.9], [4.8, 1.8], [5.6, 0]],
+  // A rocha pendurada embaixo da grama de cada Ilha do Céu, em × o raio dela. A altura 0 é a beirada:
+  // daí para cima quem segura é a grama (`topoDaIlhaDoCeu`). Sobe sempre abrindo, então quem voa para
+  // cima por baixo dela escorrega pela encosta até sair na beirada.
+  ilhaDoCeu: [[-1.45, 0], [-1.38, 0.1], [-1.12, 0.32], [-0.95, 0.5], [-0.75, 0.66], [-0.5, 0.8], [-0.22, 0.94], [0, 1]],
 });
+
+/** Metros a mais em volta da rocha das Ilhas do Céu, para a asa não entrar nela. */
+const FOLGA_DA_ASA = 2;
 
 /** A pedra menor que vem encostada em cada rocha: `[tipo, x, z]` na medida da peça. */
 const ENCOSTADA = ['rochaMenor', 1.2, 0.6];
@@ -176,6 +183,7 @@ function obstaculosDosLugares() {
   }
 
   for (const ic of ILHAS_DO_CEU) {
+    lista.push({ tipo: 'ilhaDoCeu', x: ic.x, y: ic.y, z: ic.z, giro: 0, escala: ic.raio, folga: FOLGA_DA_ASA });
     const giro = ic.x * 0.05;
     const c = Math.cos(giro);
     const s = Math.sin(giro);
@@ -205,7 +213,8 @@ export function criarObstaculos() {
   const lista = [];
   const por = (item, noLeve) => {
     const perfil = PERFIS[item.tipo];
-    const alcance = Math.max(...perfil.map(([, raio, desvio = 0]) => raio + desvio)) * item.escala;
+    const folga = item.folga ?? 0;
+    const alcance = Math.max(...perfil.map(([, raio, desvio = 0]) => raio + desvio)) * item.escala + folga;
     lista.push(Object.freeze({
       tipo: item.tipo,
       x: item.x,
@@ -215,6 +224,7 @@ export function criarObstaculos() {
       cos: Math.cos(item.giro),
       sen: Math.sin(item.giro),
       perfil,
+      folga,
       alcance,
       topo: item.y + perfil[perfil.length - 1][0] * item.escala,
       noLeve,
@@ -279,7 +289,8 @@ export function obstaculosPerto(x, z, { leve = false } = {}) {
 /**
  * O círculo `{ x, z, raio }` mais largo entre as alturas `yBaixo` e `yAlto` do mundo, ou null se o
  * obstáculo não passa por ali. `fator` (0 a 1) encolhe a folga do corpo nos últimos `BEIRADA`
- * metros do topo, para ele passar rente a uma pedra baixa sem tranco.
+ * metros do topo, para ele passar rente a uma pedra baixa sem tranco. `paredao` avisa que a coisa é
+ * grande demais para só escorregar em volta: voando, ele também vira para o lado dela.
  */
 export function circuloNaFaixa(o, yBaixo, yAlto) {
   const baixo = (yBaixo - o.y) / o.escala;
@@ -303,10 +314,12 @@ export function circuloNaFaixa(o, yBaixo, yAlto) {
     }
   }
   if (raio <= 0) return null;
+  const fator = Math.min(1, (o.topo - yBaixo) / BEIRADA);
   return {
     x: o.x + o.cos * desvio * o.escala,
     z: o.z - o.sen * desvio * o.escala,
-    raio: raio * o.escala,
-    fator: Math.min(1, (o.topo - yBaixo) / BEIRADA),
+    raio: raio * o.escala + o.folga * fator,
+    fator,
+    paredao: o.tipo === 'ilhaDoCeu',
   };
 }

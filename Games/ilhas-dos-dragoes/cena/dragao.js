@@ -752,7 +752,9 @@ const Q_PARA_FORA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,
 const Q_ERGUE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.38);
 const Q_ASA_DOBRADA = Q_ERGUE.clone().multiply(Q_PARA_FORA).multiply(Q_DOBRA);
 
-export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr: noArOpt = false, andando = false } = {}) {
+export function aplicarPose(dragao, pose, t, {
+  inclinacao = 0, subida = 0, noAr: noArOpt = false, andando = false, planando = false,
+} = {}) {
   const { corpoG, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas } = dragao.partes;
   const { alturaDoCorpo, P } = dragao.parametros;
   const carregando = pose === 'carregando';
@@ -812,11 +814,12 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr:
   }
 
   for (const a of asas) {
-    if (pose === 'voando' || (noAr && (soprando || carregando))) {
+    // Na Rajada ele sopra com as asas abertas e firmes, sem parar de planar para bater asa
+    if (pose === 'voando' || (noAr && !planando && (soprando || carregando))) {
       const bate = Math.sin(t * 6.5);
       a.ombro.rotation.set(0, 0.12, 0.15 + bate * 0.62);
       a.antebraco.rotation.set(0, 0, Math.sin(t * 6.5 - 0.9) * 0.4);
-    } else if (pose === 'planando') {
+    } else if (pose === 'planando' || (noAr && planando)) {
       a.ombro.rotation.set(0, 0.08, 0.12 + Math.sin(t * 1.4) * 0.05);
       a.antebraco.rotation.set(0, 0, -0.06);
     } else if (pose === 'feliz') {
@@ -830,6 +833,35 @@ export function aplicarPose(dragao, pose, t, { inclinacao = 0, subida = 0, noAr:
       a.ombro.quaternion.copy(Q_ASA_DOBRADA);
       a.antebraco.rotation.set(0, -0.1, Math.PI - 0.18 + resp * 0.02);
     }
+  }
+}
+
+const TEMPO_DA_TROCA = 0.25;
+
+/**
+ * Chame logo depois de `aplicarPose`. Quando a pose muda (planar, bater asa, soprar, pousar), leva as
+ * juntas da posição em que estavam até a nova em 0,25 s, em vez de saltar num quadro só.
+ */
+export function suavizarTrocaDePose(dragao, pose, dt) {
+  const { corpoG, elosDoPescoco, cabeca, pernas, asas } = dragao.partes;
+  const troca = dragao.troca ??= {
+    pose,
+    resta: 0,
+    juntas: [
+      corpoG, cabeca, ...elosDoPescoco, ...pernas.flatMap(p => [p.quadril, p.canela]), ...asas.flatMap(a => [a.ombro, a.antebraco]),
+    ].map(no => ({ no, de: no.quaternion.clone(), atual: no.quaternion.clone() })),
+  };
+  if (troca.pose !== pose) {
+    troca.pose = pose;
+    troca.resta = TEMPO_DA_TROCA;
+    for (const j of troca.juntas) j.de.copy(j.atual);
+  }
+  troca.resta = Math.max(0, troca.resta - dt);
+  const u = 1 - troca.resta / TEMPO_DA_TROCA;
+  const k = u * u * (3 - 2 * u);
+  for (const j of troca.juntas) {
+    if (k < 1) j.no.quaternion.slerpQuaternions(j.de, j.atual.copy(j.no.quaternion), k);
+    j.atual.copy(j.no.quaternion);
   }
 }
 

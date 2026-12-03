@@ -86,6 +86,8 @@ export function criarEstadoDoVoo({
     modo,
     velocidade: 0,
     vy: 0,
+    giro: 0,
+    tempoGirando: 0,
     inclinacao: 0,
     subida: 0,
     tempoSemSubir: 0,
@@ -108,6 +110,37 @@ function virarEmDirecao(atualGraus, alvoGraus, maxPassoGraus) {
   const delta = deltaAngular(atualGraus, alvoGraus);
   if (Math.abs(delta) <= maxPassoGraus) return normalizarAngulo(alvoGraus);
   return normalizarAngulo(atualGraus + Math.sign(delta) * maxPassoGraus);
+}
+
+/**
+ * A curva em três tempos. Um toque rápido na seta vira só um pouco (para acertar a mira numa
+ * estrela), segurar vai fechando a curva, e soltar endireita quase na hora (devagar ele passaria do
+ * ponto). `entra` e `sai` em 1/s; `toque` e `segurando` em × o giro da idade.
+ */
+const CURVA = Object.freeze({
+  chao: Object.freeze({ toque: 0.6, segurando: 1, entra: 12, sai: 22 }),
+  ar: Object.freeze({ toque: 0.6, segurando: 1.35, entra: 7, sai: 16 }),
+});
+/** Segundos segurando a seta até a curva mais fechada. */
+const TEMPO_PARA_FECHAR = 0.7;
+/** O corpo deita na curva mais devagar do que ela: é só o desenho, não muda para onde ele vai. */
+const RAPIDEZ_DA_INCLINACAO = 5;
+
+/** Leva `s.giro` (× o giro da idade) até o que a tecla pede e vira o dragão. */
+function virarSuave(s, giroEntrada, giroDaIdade, curva, h) {
+  const giro = s.giro ?? 0;
+  const mesmoLado = giroEntrada !== 0 && giroEntrada * giro >= 0;
+  s.tempoGirando = mesmoLado ? (s.tempoGirando ?? 0) + h : 0;
+  const fechou = Math.min(1, s.tempoGirando / TEMPO_PARA_FECHAR);
+  const alvo = giroEntrada * (curva.toque + (curva.segurando - curva.toque) * fechou);
+  s.giro = giro + (alvo - giro) * (1 - Math.exp(-(mesmoLado ? curva.entra : curva.sai) * h));
+  if (giroEntrada === 0 && Math.abs(s.giro) < 1e-3) s.giro = 0;
+  s.direcao = normalizarAngulo(s.direcao + s.giro * giroDaIdade * RAD_PARA_GRAUS * h);
+}
+
+function inclinarNaCurva(s, h) {
+  const alvo = limitar(-0.45 * s.giro, -0.5, 0.5);
+  s.inclinacao += (alvo - s.inclinacao) * (1 - Math.exp(-RAPIDEZ_DA_INCLINACAO * h));
 }
 
 function lerChao(alturaDoChao, x, z) {
@@ -164,6 +197,8 @@ const ENTALO = 0.08;
 const VELOCIDADE_DO_ENTALO = 5;
 /** Graus por segundo que ele vira sozinho quando voa para dentro de um vão sem saída. */
 const GIRO_NO_VAO = 120;
+/** Graus por segundo que ele vira sozinho para voar ao longo de um paredão. */
+const GIRO_NO_PAREDAO = 80;
 
 function maisEnfiado(p, corpo, fx, fz, circulos) {
   return circulos.reduce((m, c) => Math.max(m, contatoComCirculo(p, corpo, fx, fz, c).dentro), 0);
@@ -202,9 +237,10 @@ export function faixaDoCorpo(s, escala) {
  * Tira o dragão de dentro das árvores, pedras e construções, só para o lado. Quem vem de frente
  * escorrega em volta em vez de ficar parado; num vão estreito demais ele para quieto (a pé) ou vira
  * sozinho (voando). `(x0, z0)` é onde ele estava antes de andar neste passo. Muda `s.x`, `s.z` e,
- * só no vão, `s.direcao`.
+ * voando num vão ou contra um paredão, `s.direcao`. `giroEntrada` é para onde ela está virando: ele
+ * nunca vira sozinho para o lado contrário.
  */
-function contornarObstaculos(s, idade, escala, obstaculos, h, x0, z0) {
+function contornarObstaculos(s, idade, escala, obstaculos, h, x0, z0, giroEntrada = 0) {
   const perto = obstaculos(s.x, s.z);
   if (!perto.length) return;
   const corpo = CORPO_DO_DRAGAO[idade] ?? CORPO_DO_DRAGAO.filhote;
@@ -219,14 +255,18 @@ function contornarObstaculos(s, idade, escala, obstaculos, h, x0, z0) {
   }
   if (!circulos.length) return;
   const { x, z } = s;
+  const paredao = circulos.find(c => c.paredao && contatoComCirculo(s, corpo, fx, fz, c).dentro > 0);
   empurrar(s, corpo, fx, fz, circulos);
+  if (paredao && giroEntrada === 0 && s.modo === 'voo' && s.velocidade > 2) virarAoLongo(s, paredao, fx, fz, h);
   // Escorregar em volta de uma coisa nunca leva para trás: parado ou de volta é um vão sem saída
   const passo = Math.abs(s.velocidade) * h;
   const avanco = ((s.x - x0) * fx + (s.z - z0) * fz) * Math.sign(s.velocidade);
   const semSaida = Math.hypot(s.x - x0, s.z - z0) < 0.15 * passo || avanco < -0.02 * passo;
   if (semSaida || maisEnfiado(s, corpo, fx, fz, circulos) > ENTALO) {
     // Voando ele não pode ficar parado no vão: vira sozinho, sempre para o mesmo lado, até achar saída
-    if (s.modo === 'voo' && s.velocidade > 2) s.direcao = normalizarAngulo(s.direcao + GIRO_NO_VAO * h);
+    if (s.modo === 'voo' && s.velocidade > 2 && !paredao) {
+      s.direcao = normalizarAngulo(s.direcao + (Math.sign(giroEntrada) || 1) * GIRO_NO_VAO * h);
+    }
     if (maisEnfiado({ x: x0, z: z0 }, corpo, fx, fz, circulos) <= ENTALO) {
       s.x = x0;
       s.z = z0;
@@ -240,6 +280,37 @@ function contornarObstaculos(s, idade, escala, obstaculos, h, x0, z0) {
     s.x = x + ((s.x - x) * maximo) / andou;
     s.z = z + ((s.z - z) * maximo) / andou;
   }
+}
+
+/** De frente para um paredão, vira para o lado mais perto até voar rente a ele. */
+function virarAoLongo(s, c, fx, fz, h) {
+  const dist = Math.hypot(s.x - c.x, s.z - c.z) || 1;
+  const nx = (s.x - c.x) / dist;
+  const nz = (s.z - c.z) / dist;
+  if (nx * fx + nz * fz >= 0) return;
+  const lado = nx * -fz + nz * fx >= 0 ? 1 : -1;
+  s.direcao = normalizarAngulo(s.direcao + lado * GIRO_NO_PAREDAO * h);
+}
+
+/**
+ * Quem chega numa Ilha do Céu um pouco mais baixo que a grama sobe na beirada sozinho, em vez de
+ * bater na rocha: era o que fazia errar o pouso por um palmo.
+ */
+const DEGRAU_DA_ILHA = 3.5;
+const SUBIDA_NA_BEIRADA = 11;
+
+function vaiSubirNaBeirada(s, folga, teto) {
+  if (s.velocidade < 3) return false;
+  const rad = s.direcao * GRAUS_PARA_RAD;
+  return ILHAS_DO_CEU.some((ic) => {
+    const acima = s.y - ic.y;
+    if (acima < -DEGRAU_DA_ILHA || acima > folga + 0.2 || ic.y + folga > teto) return false;
+    const dx = ic.x - s.x;
+    const dz = ic.z - s.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < ic.raio * 0.98 || dist > ic.raio + 4 + s.velocidade * 0.45) return false;
+    return dx * Math.sin(rad) - dz * Math.cos(rad) > 0.5 * dist;
+  });
 }
 
 function empurrar(s, corpo, fx, fz, circulos) {
@@ -311,7 +382,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     const querRajada = Boolean(entrada.rajada) && poderes.includes('rajada') && idade !== 'filhote';
 
     if (s.modo === 'chao') {
-      s.direcao = normalizarAngulo(s.direcao + giroEntrada * dados.giroChao * RAD_PARA_GRAUS * h);
+      virarSuave(s, giroEntrada, dados.giroChao, CURVA.chao, h);
       if (querFrente) {
         const fator = impulso > 0.1 ? impulso : 1;
         s.velocidade = dados.andar * fator * fatorCarga;
@@ -357,7 +428,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         }
       }
     } else if (s.modo === 'nadando') {
-      s.direcao = normalizarAngulo(s.direcao + giroEntrada * dados.giroAr * RAD_PARA_GRAUS * h);
+      virarSuave(s, giroEntrada, dados.giroAr, CURVA.ar, h);
       const alvo = querFrente ? 3 * fatorCarga : 0;
       s.velocidade += (alvo - s.velocidade) * (1 - Math.exp(-3 * h));
 
@@ -394,7 +465,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.y = Math.max(chao + 1.5, -0.5);
       }
     } else if (s.modo === 'mergulho') {
-      s.direcao = normalizarAngulo(s.direcao + giroEntrada * dados.giroAr * RAD_PARA_GRAUS * h);
+      virarSuave(s, giroEntrada, dados.giroAr, CURVA.ar, h);
       const alvo = querFreio ? 0 : 6 * fatorCarga;
       s.velocidade += (alvo - s.velocidade) * (1 - Math.exp(-2.5 * h));
       const vyAlvo = querSubir ? 4.5 : (querDescer ? -4.5 : 0);
@@ -415,11 +486,11 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.y = 0.2;
         s.vy = 0;
       }
-      s.inclinacao = limitar(-0.45 * giroEntrada, -0.5, 0.5);
+      inclinarNaCurva(s, h);
       s.subida = limitar(s.vy / 6, -1, 1) * 0.25;
     } else {
       // modo === 'voo'
-      s.direcao = normalizarAngulo(s.direcao + giroEntrada * dados.giroAr * RAD_PARA_GRAUS * h);
+      virarSuave(s, giroEntrada, dados.giroAr, CURVA.ar, h);
 
       let velAlvo = dados.cruzeiro * fatorCarga;
       let fatorVel = 1 - Math.exp(-2.5 * h);
@@ -480,12 +551,14 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.avisoTetoFeito = false;
       }
 
+      if (!querDescer && vaiSubirNaBeirada(s, folga, teto)) s.vy = Math.max(s.vy, SUBIDA_NA_BEIRADA);
+
       const rad = s.direcao * GRAUS_PARA_RAD;
       const { x: x0, z: z0 } = s;
       s.x += Math.sin(rad) * s.velocidade * h;
       s.z -= Math.cos(rad) * s.velocidade * h;
       s.y += s.vy * h;
-      if (obstaculos) contornarObstaculos(s, idade, dados.escala, obstaculos, h, x0, z0);
+      if (obstaculos) contornarObstaculos(s, idade, dados.escala, obstaculos, h, x0, z0, giroEntrada);
 
       const chao = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
 
@@ -520,7 +593,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         }
       }
 
-      s.inclinacao = limitar(-0.45 * giroEntrada, -0.5, 0.5);
+      inclinarNaCurva(s, h);
       s.subida = limitar(s.vy / dados.subir, -1, 1) * 0.25;
     }
 

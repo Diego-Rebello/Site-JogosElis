@@ -388,6 +388,12 @@ no alto da escada de gelo), corrigiu as regras do cadeado e do mergulho e refez 
 cada amigo. O JS do jogo ficou em 122,4 kB gzip (o Diego subiu o limite de 120 para 130). Detalhes e 8 decisões,
 já confirmadas pelo Diego, no bloco “Revisão da Fase D” do plano. Capturas D1 e D2 aprovadas em 2026-12-02.
 
+**J16 — Depois do primeiro uso (2026-12-02):** a Elis adorou. Curvas suaves, estrelas pegas com a ponta da
+asa, sopro que acompanha a Rajada e Ilhas do Céu que seguram o dragão; detalhes no bloco “Depois do primeiro
+uso com a Elis” do plano. A melhoria visual do dragão e das ilhas tem plano próprio,
+`docs/planos/PLANO-J16-VISUAL.md`, com referência em `docs/planos/j16-visual-referencia/`; aprovada
+pelo Diego em 2026-12-02, ilhas primeiro e dragão depois.
+
 ---
 
 ### 4.1 Outras ideias para depois (sem especificação ainda)

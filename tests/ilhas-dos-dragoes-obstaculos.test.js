@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { criarEspalhamento } from '../Games/ilhas-dos-dragoes/cena/espalhar.js';
 import { criarLugares } from '../Games/ilhas-dos-dragoes/cena/lugares.js';
 import { criarSegredo } from '../Games/ilhas-dos-dragoes/cena/pecas-segredos.js';
-import { ESTRELAS_DO_MUNDO, RAIO_COLETA_ESTRELA } from '../Games/ilhas-dos-dragoes/estrelas.js';
+import { ESTRELAS_DO_MUNDO } from '../Games/ilhas-dos-dragoes/estrelas.js';
 import { BAU_ARMARIO, acaoPerto, criarEstado, passo } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { podeAtivarMirante } from '../Games/ilhas-dos-dragoes/mapa.js';
 import { marcoPorPosicao } from '../Games/ilhas-dos-dragoes/pistas.js';
@@ -190,7 +190,8 @@ describe('Ilhas dos Dragões — árvores, pedras, cristais e construções segu
           }
           melhor = Math.min(melhor, Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z));
         }
-        if (melhor > RAIO_COLETA_ESTRELA - 0.3) presas.push([e.indice, idade, melhor.toFixed(2)]);
+        // quase em cima dela, bem mais perto do que o alcance das asas pede
+        if (melhor > 2.2) presas.push([e.indice, idade, melhor.toFixed(2)]);
       }
     }
     expect(presas).toEqual([]);
@@ -286,6 +287,7 @@ describe('Ilhas dos Dragões — árvores, pedras, cristais e construções segu
     const raio = new THREE.Raycaster();
     const tipos = new Map();
     for (const o of OBSTACULOS) {
+      if (o.tipo === 'ilhaDoCeu') continue; // pendurada para baixo: tem teste próprio
       const nome = o.y > 95 && o.escala !== 1 && o.tipo !== 'pinheiroN' ? `${o.tipo}-alto` : o.tipo;
       if (!tipos.has(nome)) tipos.set(nome, []);
       if (tipos.get(nome).length < 2) tipos.get(nome).push(o);
