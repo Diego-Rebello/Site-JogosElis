@@ -166,6 +166,10 @@ if (import.meta.env.DEV) {
     enfeite: url.get('enfeite') || '',
     arcoIris: url.has('arcoiris'),
   };
+} else if (new URLSearchParams(window.location.search).has('medir')) {
+  // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
+  // Serve para medir no computador da Elis e sai na Etapa C1 do PLANO-J16-VISUAL.md.
+  opcoesDev.medir = true;
 }
 
 const canvas = document.getElementById('mundo');

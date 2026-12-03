@@ -94,6 +94,20 @@ export function criarRenderizador(canvas, {
   let acumMs = 0;
   let contagemMedir = 0;
   let ultimoLogMedir = 0;
+  let quadrosLentos = 0;
+  let quadroAnterior = 0;
+  let painelMedir = null;
+
+  /** `?medir`: os números também aparecem na tela, para medir sem abrir o console. */
+  function mostrarMedida(texto) {
+    if (!painelMedir) {
+      painelMedir = document.createElement('output');
+      painelMedir.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;padding:6px 10px;border-radius:8px;'
+        + 'background:#000b;color:#fff;font:14px/1.4 monospace;white-space:pre;pointer-events:none';
+      document.body.append(painelMedir);
+    }
+    painelMedir.textContent = texto;
+  }
 
   function iniciar(camera, cena, aoQuadro) {
     redimensionar(camera);
@@ -124,6 +138,8 @@ export function criarRenderizador(canvas, {
       if (medir && !parado) {
         acumMs += performance.now() - inicioMs;
         contagemMedir += 1;
+        if (quadroAnterior && inicioMs - quadroAnterior > 22) quadrosLentos += 1;
+        quadroAnterior = inicioMs;
         const agora = performance.now();
         if (agora - ultimoLogMedir >= 5000 && contagemMedir > 0) {
           const msMedia = Number((acumMs / contagemMedir).toFixed(2));
@@ -132,6 +148,11 @@ export function criarRenderizador(canvas, {
             triangles: renderer.info.render.triangles,
             msMedia,
           }));
+          const intervalo = (agora - ultimoLogMedir) / contagemMedir;
+          mostrarMedida(`modo ${modoAtual} · ${(1000 / intervalo).toFixed(0)} quadros por segundo (${intervalo.toFixed(1)} ms)\n`
+            + `contas ${msMedia} ms · lentos ${Math.round((quadrosLentos / contagemMedir) * 100)}%\n`
+            + `${renderer.info.render.calls} chamadas · ${Math.round(renderer.info.render.triangles / 1000)} mil triângulos`);
+          quadrosLentos = 0;
           acumMs = 0;
           contagemMedir = 0;
           ultimoLogMedir = agora;
