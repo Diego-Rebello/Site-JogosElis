@@ -17,7 +17,6 @@ export const CEU = Object.freeze({
     hemi: [0xffe8d8, 0x9b8868, 1.2],
     sol: [0xffcfb0, 1.9],
     solDir: [0.88, 0.35, -0.2],
-    agua: 0x3fa8cc,
   },
   dia: {
     topo: 0x1a72e6,
@@ -26,7 +25,6 @@ export const CEU = Object.freeze({
     hemi: [0xe4f3ff, 0xb5a07e, 1.5],
     sol: [0xfff1dc, 2.7],
     solDir: [0.45, 0.82, -0.42],
-    agua: 0x3bb3d3,
   },
   tarde: {
     topo: 0x4a70ca,
@@ -35,7 +33,6 @@ export const CEU = Object.freeze({
     hemi: [0xffe6d0, 0x8a7a5a, 1.35],
     sol: [0xffd2a0, 2.5],
     solDir: [-0.75, 0.42, -0.2],
-    agua: 0x3fa6c8,
   },
   noite: {
     topo: 0x050b22,
@@ -44,7 +41,6 @@ export const CEU = Object.freeze({
     hemi: [0x5a74c8, 0x1a2238, 0.55],
     sol: [0xbcd0ff, 0.75],
     solDir: [-0.3, 0.75, 0.55],
-    agua: 0x1d4f84,
   },
 });
 

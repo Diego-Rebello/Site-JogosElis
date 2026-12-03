@@ -1,4 +1,4 @@
-// O que já entrou no jogo (A1: céu, nuvens e copas; A2: chão) aparece também no `?antes`; o visual antigo fica nas capturas.
+// O que já entrou no jogo (A1: céu, nuvens e copas; A2: chão; A3: mar) aparece também no `?antes`; o visual antigo fica nas capturas.
 // cena.js — monta a mesma vista com o visual de hoje (?antes) ou com o proposto, usando os módulos do jogo.
 
 import * as THREE from 'three';
@@ -9,7 +9,6 @@ import { aplicarPose, criarDragao, juntarDragao } from '../../../Games/ilhas-dos
 import { criarEspalhamento } from '../../../Games/ilhas-dos-dragoes/cena/espalhar.js';
 import { criarLugares } from '../../../Games/ilhas-dos-dragoes/cena/lugares.js';
 import { criarTerreno } from '../../../Games/ilhas-dos-dragoes/cena/terreno.js';
-import { criarAguaViva } from './agua-viva.js';
 import { acabarDragao, vestirDragao } from './dragao-pele.js';
 import { criarRelva } from './relva.js';
 
@@ -54,14 +53,9 @@ const foco = new THREE.Vector3(p0.x, y0, p0.z);
 const espalhar = criarEspalhamento(cena);
 const lugares = criarLugares(cena);
 criarTerreno(cena, foco);
-let agua;
+const agua = criarAgua(cena, { foco, imediato: true });
 let relva = null;
-if (antes) {
-  agua = criarAgua(cena);
-} else {
-  agua = criarAguaViva(cena);
-  relva = criarRelva(cena);
-}
+if (!antes) relva = criarRelva(cena);
 
 const dragoes = V.d.map((d) => {
   const base = criarDragao({ especie: d.especie ?? 'elis', idade: d.idade });

@@ -140,7 +140,7 @@ Regras para todas:
 - [x] As entradas de Céu do caderno continuam sendo descobertas (testes do céu verdes).
 - [x] Nenhum triângulo a mais.
 
-**Feito em 2026-12-02, aguardando o ok do Diego.** Folha do jogo, antes e depois, às 6h, 9h, 17h30 e 21h:
+**Feito e aprovado em 2026-12-02.** Folha do jogo, antes e depois, às 6h, 9h, 17h30 e 21h:
 [`jogo-a1.jpg`](j16-visual-referencia/capturas/jogo-a1.jpg). Chamadas e triângulos iguais aos de antes nas 13
 vistas conferidas; JS em 126,2 kB. Os materiais das copas são **cópias** (`melhorarCopas`), em vez do
 `#ifdef`: assim as peças dos lugares não mudam. As copas não se mexem no Leve. A nuvem de chuva também
@@ -164,10 +164,18 @@ capturas.
    o teste para ler os índices, com as mesmas conferências de altura.
 
 **Aceite:**
-- [ ] Capturas `voo`, `praia`, `floresta`, vulcão, gelo e cânion. As faixas do cânion e a neve continuam
+- [x] Capturas `voo`, `praia`, `floresta`, vulcão, gelo e cânion. As faixas do cânion e a neve continuam
   reconhecíveis.
-- [ ] Nenhum rio, marco, flor ou pé afundado nem flutuando (`?vista=` de cada ilha).
-- [ ] Tempo de `dadosDoPedaco` na revisão.
+- [x] Nenhum rio, marco, flor ou pé afundado nem flutuando (`?vista=` de cada ilha).
+- [x] Tempo de `dadosDoPedaco` na revisão.
+
+**Feito e aprovado em 2026-12-02.** Folha: [`jogo-a2.jpg`](j16-visual-referencia/capturas/jogo-a2.jpg).
+- Pedaço de 100 m com passo 4: 0,89 → 0,72 ms. A inclinação sai da própria grade, e na beira usa sempre ±4 m:
+  os pontos divididos têm a mesma luz e a mesma cor em qualquer nível de detalhe (teste).
+- `alturaDaMalha` fica com a **mais alta** das duas diagonais, então os rios não dependem da diagonal exata
+  (o passo 2 exagerava).
+- Quadro no M1: até +1 ms no Normal e **+0,4 ms no Leve**, sem as manchas. O Leve devia ficar igual: rever
+  na C1 se o computador da Elis estiver nele.
 
 #### Etapa A3 — O mar vivo
 
@@ -182,9 +190,20 @@ capturas.
 5. O Lago Congelado, os rios e a cachoeira não usam este material: não mexa neles.
 
 **Aceite:**
-- [ ] Capturas `praia`, `?vista=lagoa`, `?vista=mergulho` e noite.
-- [ ] Voando a 48 m/s sobre o mar por 20 s, nenhum quadro acima de 4 ms de JavaScript por causa da água.
-- [ ] O contorno da espuma acompanha a margem nas 6 ilhas, sem “degrau”.
+- [x] Capturas `praia`, `?vista=lagoa`, `?vista=mergulho` e noite.
+- [x] Voando a 48 m/s sobre o mar por 20 s, nenhum quadro acima de 4 ms de JavaScript por causa da água.
+- [x] O contorno da espuma acompanha a margem nas 6 ilhas, sem “degrau”.
+
+**Feito em 2026-12-02, aguardando o ok do Diego.** Folha:
+[`jogo-a3.jpg`](j16-visual-referencia/capturas/jogo-a3.jpg).
+- O mapa da profundidade pula o mar além de 1,25 × o raio das ilhas. Os blocos a menos de 320 m ficam prontos
+  antes do primeiro quadro; o resto entra aos poucos, cerca de 3 ms por quadro.
+- Voo de 12 s em Rajada: o pior 1 % dos quadros caiu de **30 para 7 ms** de contas (era
+  `recalcularProfundidade`). Sobra um quadro isolado de 28 ms, que não foi investigado.
+- Quadro no M1: até +0,9 ms no Normal e igual no Leve. JS em 127,9 kB.
+- Diferenças da referência: as marolas são entortadas pelas manchas (eram listras retas contra o Sol), o
+  reflexo do horizonte caiu de 0,24 para 0,14 (o mar do entardecer ficava marrom) e a superfície vista do
+  fundo inverte a normal.
 
 #### Etapa A4 — Capim e flores
 

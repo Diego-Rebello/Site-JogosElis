@@ -425,7 +425,9 @@ if (!rend) {
   }
 
   const terreno = criarTerreno(cena, focoInicial, { detalheFixo, qualidade: opcoesDev.qualidade });
-  const agua = criarAgua(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
+  const agua = criarAgua(cena, {
+    hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
+  });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
   const amigosCena = criarAmigosCena(cena);
