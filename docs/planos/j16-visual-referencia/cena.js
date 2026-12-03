@@ -1,3 +1,4 @@
+// O que já entrou no jogo (Etapa A1: céu, nuvens e copas) aparece também no `?antes`; o visual antigo fica nas capturas.
 // cena.js — monta a mesma vista com o visual de hoje (?antes) ou com o proposto, usando os módulos do jogo.
 
 import * as THREE from 'three';
@@ -9,7 +10,6 @@ import { criarEspalhamento } from '../../../Games/ilhas-dos-dragoes/cena/espalha
 import { criarLugares } from '../../../Games/ilhas-dos-dragoes/cena/lugares.js';
 import { criarTerreno } from '../../../Games/ilhas-dos-dragoes/cena/terreno.js';
 import { criarAguaViva } from './agua-viva.js';
-import { melhorarCeu, melhorarCopas, melhorarNuvens } from './ceu-e-copas.js';
 import { criarChaoSuave } from './chao-suave.js';
 import { acabarDragao, vestirDragao } from './dragao-pele.js';
 import { criarRelva } from './relva.js';
@@ -56,7 +56,6 @@ const espalhar = criarEspalhamento(cena);
 const lugares = criarLugares(cena);
 let agua;
 let relva = null;
-let copas = null;
 if (antes) {
   criarTerreno(cena, foco);
   agua = criarAgua(cena);
@@ -64,9 +63,6 @@ if (antes) {
   criarChaoSuave(cena, foco);
   agua = criarAguaViva(cena);
   relva = criarRelva(cena);
-  copas = melhorarCopas(espalhar.instancias);
-  melhorarCeu(ceu);
-  melhorarNuvens(cena);
 }
 
 const dragoes = V.d.map((d) => {
@@ -101,7 +97,7 @@ renderer.setAnimationLoop((ms) => {
   lugares.atualizar(t, camera.position);
   agua.atualizar(t, foco.x, foco.z);
   relva?.atualizar(t, foco);
-  copas?.atualizar(t);
+  espalhar.balancar(t);
   renderer.render(cena, camera);
   quadros += 1;
   if (parado && quadros === 4) {

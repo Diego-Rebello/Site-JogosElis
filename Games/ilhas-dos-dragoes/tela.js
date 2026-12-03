@@ -2331,6 +2331,9 @@ if (!rend) {
     }
 
     if (!vistaFixa) ceu.seguirCamera(camera.position);
+    if (!estado.opcoes?.movimentoReduzido && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      espalhar.balancar(t);
+    }
     lugares.atualizar(t, camera.position, { mostrarTudo });
   });
 }

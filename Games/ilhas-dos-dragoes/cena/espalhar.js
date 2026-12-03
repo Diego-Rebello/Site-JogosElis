@@ -48,6 +48,56 @@ const FABRICAS = {
   alga: () => P.alga(),
 };
 
+const FOLHAS = new Set([
+  P.COR.copa1, P.COR.copa2, P.COR.copa3, P.COR.copaFloresta, P.COR.copaFloresta2, P.COR.pinho, P.COR.palmeira,
+]);
+
+/**
+ * Copas com luz de bola (não de faceta), mais escuras embaixo e balançando com o vento, sem nenhum
+ * triângulo a mais. O material é uma cópia: o original é dividido com as peças dos lugares.
+ */
+function melhorarCopas(instancias, uTempo) {
+  const materiais = new Map();
+  const [v, n, meio] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const inst of instancias) {
+    const original = inst.material;
+    if (!FOLHAS.has(original.color.getHex())) continue;
+
+    const g = inst.geometry;
+    g.computeBoundingBox();
+    g.boundingBox.getCenter(meio);
+    meio.y = THREE.MathUtils.lerp(g.boundingBox.min.y, g.boundingBox.max.y, 0.3);
+    const [pos, nrm] = [g.attributes.position, g.attributes.normal];
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i).sub(meio).normalize();
+      n.fromBufferAttribute(nrm, i).multiplyScalar(0.45).addScaledVector(v, 0.75).normalize();
+      nrm.setXYZ(i, n.x, n.y, n.z);
+    }
+
+    if (!materiais.has(original)) {
+      const m = original.clone();
+      m.flatShading = false;
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uTempo = uTempo;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTempo;\nvarying float vCima;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vCima = normal.y * 0.5 + 0.5;
+          vec3 pe = instanceMatrix[3].xyz;
+          float forca = 0.035 * max(0.0, position.y - 1.0);
+          transformed.x += forca * (sin(uTempo * 1.5 + pe.x * 0.11 + pe.z * 0.07) + 0.4 * sin(uTempo * 3.7 + pe.z + position.x));
+          transformed.z += forca * 0.6 * sin(uTempo * 1.2 + pe.z * 0.13);`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vCima;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb *= mix(vec3(0.62, 0.72, 0.78), vec3(1.2, 1.16, 0.94), smoothstep(0.05, 0.95, vCima));`);
+      };
+      materiais.set(original, m);
+    }
+    inst.material = materiais.get(original);
+  }
+}
+
 const eixoY = new THREE.Vector3(0, 1, 0);
 function matrizDe(item) {
   return new THREE.Matrix4().compose(
@@ -106,7 +156,17 @@ export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
     gruposPorIlha.push({ ilha, grupo, pequenas });
   }
 
+  const uTempo = { value: 0 };
+  let comVento = true;
+  melhorarCopas(instancias, uTempo);
+
+  /** O vento nas copas. No Leve elas ficam paradas; com movimento reduzido, quem chama não chama. */
+  function balancar(t) {
+    if (comVento) uTempo.value = t;
+  }
+
   function aplicarQualidade(modo) {
+    comVento = modo !== 'leve';
     const fator = modo === 'leve' ? 0.5 : 1;
     for (const inst of instancias) {
       const total = inst.userData.totalInstancias ?? inst.count;
@@ -133,6 +193,7 @@ export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
     gruposPorIlha,
     instancias,
     atualizar,
+    balancar,
     aplicarQualidade,
   };
 }

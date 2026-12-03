@@ -111,6 +111,8 @@ Regras para todas:
 3. Anotar a média de ms em 1 minuto de voo na Ilha do Ninho, na Floresta e na Lagoa.
 
 **Aceite:**
+- [x] `?medir` vale no jogo publicado: números na tela a cada 5 s (quadros por segundo, contas, % de quadros
+  acima de 22 ms, modo). É a única opção lida fora do DEV, e o teste garante.
 - [ ] Números do i3 anotados aqui (falta o Diego).
 - [ ] Se a média já passar de 14 ms no Normal, a ordem muda: o capim (A4) entra só no Bonito.
 
@@ -118,12 +120,13 @@ Regras para todas:
 
 #### Etapa A1 — Céu, nuvens e copas
 
-1. **Céu** (`cena/ceu.js`): o domo escreve a cor linear direto na tela. A névoa passa pelo tom e pelo sRGB,
-   e por isso o mesmo `0xcdebff` aparece azul no céu e quase branco no mar. Use o fragment shader da
-   referência, com `tonemapping_fragment` e `colorspace_fragment`.
+1. **Céu** (`cena/ceu.js`): o domo escreve a cor linear direto na tela. A névoa passa pelo sRGB, e por isso o
+   mesmo `0xcdebff` aparece azul no céu e quase branco no mar. Use o fragment shader da referência, com
+   `colorspace_fragment` e **sem** `tonemapping_fragment`: o three aplica a névoa depois do tom. (A
+   referência tinha o tom, e sobrava um degrau fraco.)
 2. Com a conversão certa, **todas as faixas do dia clareiam**. Ajuste `topo`, `horizonte` e `baixo` das 4
    entradas de `CEU`, não só do dia. `atualizarTempo()` reescreve os três uniforms a cada quadro, então
-   mudar o uniform não adianta: mude a tabela. Dia: topo `0x1f7fee`, horizonte `0xc6e9ff`. A noite tem de
+   mudar o uniform não adianta: mude a tabela. Dia: topo `0x1a72e6`, horizonte `0xc6e9ff`. A noite tem de
    continuar escura o bastante para as 1.600 estrelas, o Cruzeiro do Sul e a Lua.
 3. `uSol` acompanha `dirSol`. O brilho em volta do sol some à noite, com o peso que já apaga `astro`.
 4. **Nuvens:** `mergeVertices`, normais suaves e o brilho novo. `atualizarTempo()` também muda a cor e o
@@ -133,9 +136,16 @@ Regras para todas:
 6. No Leve e com **movimento reduzido**, `uTempo` fica parado.
 
 **Aceite:**
-- [ ] Capturas às 6h, 9h, 17h e 21h, hoje e depois. Sem faixa no horizonte em nenhuma.
-- [ ] As entradas de Céu do caderno continuam sendo descobertas (testes do céu verdes).
-- [ ] Nenhum triângulo a mais.
+- [x] Capturas às 6h, 9h, 17h e 21h, hoje e depois. Sem faixa no horizonte em nenhuma.
+- [x] As entradas de Céu do caderno continuam sendo descobertas (testes do céu verdes).
+- [x] Nenhum triângulo a mais.
+
+**Feito em 2026-12-02, aguardando o ok do Diego.** Folha do jogo, antes e depois, às 6h, 9h, 17h30 e 21h:
+[`jogo-a1.jpg`](j16-visual-referencia/capturas/jogo-a1.jpg). Chamadas e triângulos iguais aos de antes nas 13
+vistas conferidas; JS em 126,2 kB. Os materiais das copas são **cópias** (`melhorarCopas`), em vez do
+`#ifdef`: assim as peças dos lugares não mudam. As copas não se mexem no Leve. A nuvem de chuva também
+ficou macia e mais clara. Na referência, `?antes` já mostra o céu e as copas novas: o visual antigo fica nas
+capturas.
 
 #### Etapa A2 — O chão macio
 

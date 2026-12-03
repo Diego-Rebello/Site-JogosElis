@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ILHAS, LUGARES, alturaDoTerreno, criarSorteio, noChao } from '../mundo.js';
 import { RAIO_COLUNA_CHUVA } from '../caderno.js';
 import {
@@ -7,38 +8,39 @@ import {
 import * as P from './pecas.js';
 import { QUALIDADES } from './renderizador.js';
 
+// `horizonte` também é a cor da névoa: é ela que faz o mar e as ilhas sumirem no céu sem degrau.
 export const CEU = Object.freeze({
   amanhecer: {
-    topo: 0x5d82d4,
-    horizonte: 0xffd0b5,
-    baixo: 0xf4c3aa,
+    topo: 0x4264c4,
+    horizonte: 0xffb795,
+    baixo: 0xffb795,
     hemi: [0xffe8d8, 0x9b8868, 1.2],
     sol: [0xffcfb0, 1.9],
     solDir: [0.88, 0.35, -0.2],
     agua: 0x3fa8cc,
   },
   dia: {
-    topo: 0x4f9fea,
-    horizonte: 0xcdebff,
-    baixo: 0xb8e2f5,
+    topo: 0x1a72e6,
+    horizonte: 0xc6e9ff,
+    baixo: 0xc6e9ff,
     hemi: [0xe4f3ff, 0xb5a07e, 1.5],
     sol: [0xfff1dc, 2.7],
     solDir: [0.45, 0.82, -0.42],
     agua: 0x3bb3d3,
   },
   tarde: {
-    topo: 0x6a8fd8,
-    horizonte: 0xffd2a8,
-    baixo: 0xf3c9a6,
+    topo: 0x4a70ca,
+    horizonte: 0xffbb84,
+    baixo: 0xffbb84,
     hemi: [0xffe6d0, 0x8a7a5a, 1.35],
     sol: [0xffd2a0, 2.5],
     solDir: [-0.75, 0.42, -0.2],
     agua: 0x3fa6c8,
   },
   noite: {
-    topo: 0x081433,
-    horizonte: 0x1f3768,
-    baixo: 0x16284f,
+    topo: 0x050b22,
+    horizonte: 0x14264e,
+    baixo: 0x14264e,
     hemi: [0x5a74c8, 0x1a2238, 0.55],
     sol: [0xbcd0ff, 0.75],
     solDir: [-0.3, 0.75, 0.55],
@@ -73,6 +75,15 @@ function virarParaOMeio(obj, alvo = ORIGEM) {
   obj.quaternion.setFromRotationMatrix(matrizOlhar);
 }
 
+/** Junta os pontos repetidos e refaz as normais: a mesma bola de facetas fica fofa, sem triângulo a mais. */
+function amaciar(geometria) {
+  geometria.deleteAttribute('normal');
+  const macia = mergeVertices(geometria, 0.01);
+  macia.computeVertexNormals();
+  return macia;
+}
+
+const BRILHO_NUVEM = 0.42;
 const COR_NUVEM_DIA = new THREE.Color(0xffffff);
 const COR_NUVEM_NOITE = new THREE.Color(0x3a4a78);
 
@@ -104,11 +115,23 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
         topo: { value: new THREE.Color(cfg.topo) },
         horizonte: { value: new THREE.Color(cfg.horizonte) },
         baixo: { value: new THREE.Color(cfg.baixo) },
+        uSol: { value: new THREE.Vector3(...cfg.solDir) },
+        uCorSol: { value: new THREE.Color(cfg.sol[0]) },
+        uForcaSol: { value: faixa === 'noite' ? 0 : 1 },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 topo; uniform vec3 horizonte; uniform vec3 baixo; varying vec3 vDir;
-        void main(){ float h = vDir.y; vec3 c = h > 0.0 ? mix(horizonte, topo, pow(smoothstep(0.0, 0.55, h), 0.8)) : mix(horizonte, baixo, smoothstep(0.0, -0.2, h));
-        gl_FragColor = vec4(c, 1.0); }`,
+      // Só o sRGB no final, sem o tom: é assim que o three pinta a névoa, e as duas cores têm de ser iguais
+      // no horizonte (antes o céu saía sem conversão nenhuma, e aparecia uma faixa dura).
+      fragmentShader: `uniform vec3 topo; uniform vec3 horizonte; uniform vec3 baixo;
+        uniform vec3 uSol; uniform vec3 uCorSol; uniform float uForcaSol; varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          vec3 c = d.y > 0.0 ? mix(horizonte, topo, pow(smoothstep(0.0, 0.58, d.y), 0.62)) : mix(horizonte, baixo, 1.0 - smoothstep(-0.2, 0.0, d.y));
+          float s = max(0.0, dot(d, normalize(uSol)));
+          c += uForcaSol * uCorSol * (pow(s, 700.0) * 0.9 + pow(s, 24.0) * 0.16 + pow(s, 5.0) * 0.07);
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
     }),
   );
   abobada.add(domo);
@@ -146,6 +169,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   astro.position.copy(dirSol).multiplyScalar(2300);
   virarParaOMeio(astro);
   astro.visible = faixa !== 'noite';
+  // O brilho em volta do Sol segue o disco, e não `dirSol`, que à noite vira a direção da Lua.
+  domo.material.uniforms.uSol.value = astro.position;
   abobada.add(astro);
 
   // Disco da Lua com shader de fases (crescente iluminado À ESQUERDA como um "C" no sul)
@@ -197,10 +222,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const instNuvens = [];
   const matNuvem = new THREE.MeshStandardMaterial({
     color: faixa === 'noite' ? 0x3a4a78 : 0xffffff,
-    flatShading: true,
     roughness: 1,
-    emissive: 0xffffff,
-    emissiveIntensity: faixa === 'noite' ? 0 : 0.12,
+    emissive: cfg.horizonte,
+    emissiveIntensity: BRILHO_NUVEM + (faixa === 'noite' ? 0.5 : 0),
   });
   {
     const sorteio = criarSorteio(4243);
@@ -227,7 +251,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       const juntado = P.juntar(modelo);
       const mesh = juntado.children[0];
       const matrizes = matrizesPorFormato[f];
-      const inst = new THREE.InstancedMesh(mesh.geometry, matNuvem, matrizes.length);
+      const inst = new THREE.InstancedMesh(amaciar(mesh.geometry), matNuvem, matrizes.length);
       for (let idx = 0; idx < matrizes.length; idx += 1) {
         inst.setMatrixAt(idx, matrizes[idx]);
       }
@@ -363,7 +387,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   grupoChuva.name = 'clima-chuva';
   grupoChuva.visible = false;
   const matNuvemChuva = new THREE.MeshStandardMaterial({
-    color: 0x6f7c8e, emissive: 0x2c3645, emissiveIntensity: 0.2, roughness: 0.9, flatShading: true,
+    color: 0x8592a5, emissive: 0x7688a3, emissiveIntensity: 0.6, roughness: 1,
   });
   const nuvensChuva = new THREE.Group();
   for (const [x, y, z, esc, semente] of [[0, 2, 0, 4.6, 0], [-20, 0, 9, 3.4, 1], [19, 1, -10, 3.6, 2], [3, -1, 20, 3, 3]]) {
@@ -375,7 +399,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     });
     nuvensChuva.add(n2);
   }
-  grupoChuva.add(P.juntar(nuvensChuva));
+  const nuvensJuntas = P.juntar(nuvensChuva);
+  for (const o of nuvensJuntas.children) o.geometry = amaciar(o.geometry);
+  grupoChuva.add(nuvensJuntas);
 
   // Pingos: risquinhos de 2 m que caem da nuvem até o chão de verdade embaixo de cada um. A conta do
   // chão é feita uma vez por dia de chuva (`assentarChuva`), e cada quadro só muda a altura.
@@ -516,6 +542,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
         dirSol.set(vSol.x, Math.max(0.08, vSol.y), vSol.z).normalize();
       }
       astro.visible = solAcima;
+      domo.material.uniforms.uForcaSol.value = solAcima ? Math.min(1, Math.max(0, vSol.y * 4)) : 0;
+      domo.material.uniforms.uCorSol.value.copy(corTmpSol);
       if (solAcima) {
         astro.material.opacity = Math.min(0.95, Math.max(0, vSol.y * 4));
         astro.position.set(vSol.x, vSol.y, vSol.z).multiplyScalar(2300);
@@ -537,7 +565,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
 
       // Nuvens escurecem à noite
       matNuvem.color.copy(COR_NUVEM_DIA).lerp(COR_NUVEM_NOITE, fatorNoite);
-      matNuvem.emissiveIntensity = 0.12 * (1 - fatorNoite);
+      matNuvem.emissive.copy(corTmpHor);
+      matNuvem.emissiveIntensity = BRILHO_NUVEM + 0.5 * fatorNoite;
 
       // Estrelas, Cruzeiro, Três Marias, vaga-lumes e luz do Ninho
       const opEstrelas = Math.min(1, Math.max(0, (fatorNoite - 0.1) / 0.7));
