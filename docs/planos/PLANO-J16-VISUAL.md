@@ -1,0 +1,275 @@
+# Plano de Implementação — J16: visual novo do dragão e das ilhas
+
+> Pedido do Diego (2026-12-02): o jogo é um sucesso com a Elis e roda muito bem no computador dela
+> (i3 com 8 GB). Dá para gastar um pouco desse desempenho numa **melhoria visual geral no dragão e na
+> ilha**.
+>
+> **Este é o documento de execução.** Ele complementa o
+> [plano J16](PLANO-J16-ILHAS-DOS-DRAGOES.md): o protocolo do executor (seção 3 de lá) e os critérios
+> comuns (seção 5 de lá) valem aqui inteiros.
+>
+> **A direção de arte não está só em texto.** Ela está pronta, rodando com os módulos do próprio jogo, em
+> [`j16-visual-referencia/`](j16-visual-referencia/). Comece pela folha
+> [`antes-e-depois.jpg`](j16-visual-referencia/capturas/antes-e-depois.jpg).
+>
+> **Aprovado pelo Diego em 2026-12-02** (V1 a V4, na seção 1). Antes da Fase B, falta a Elis ver o dragão novo.
+
+---
+
+## 1. Resumo para o Diego
+
+| O que incomoda hoje | O que muda | Etapa |
+|---|---|---|
+| O dragão é feito de bolas empilhadas. Na câmera do jogo, por trás, a cabeça é uma bola lisa | Uma pele só, com escamas, barriga em placas, crista nas costas, chifres em V, franja na bochecha, asa com curva de vela e olho redondo | B1, B2 |
+| O chão é vazio, com triângulos enormes | Capim e florzinhas em volta dela, que balançam no vento e abrem quando o dragão pisa | A4 |
+| A beira da grama e da areia é em zigue-zague | Cores que se misturam; só a rocha inclinada continua facetada | A2 |
+| O mar é liso | Espuma que vai e volta na margem, ondinhas e brilho do sol | A3 |
+| Há uma faixa branca dura no horizonte, as nuvens são cinza por baixo e as árvores ficam paradas | O céu encontra o mar, as nuvens ficam fofas, as copas têm luz de bola e balançam | A1 |
+
+**O que não muda:** o relevo, os lugares, as estrelas, os bichos, as poses, os nomes, as cores que ela
+escolheu, os enfeites ganhos, as colisões e o jogo salvo. O dragão dela tem de continuar sendo **o dragão
+dela**: mesma cara, mesmas cores, mesmo tamanho.
+
+### Decisões do Diego
+
+| # | Pergunta | Recomendação | Decisão |
+|---|---|---|---|
+| V1 | O estilo das capturas está aprovado? | Olhar `antes-e-depois.jpg`, `perto`, `idades` e `especies` | Sim, 2026-12-02 |
+| V2 | A Elis vê o dragão novo antes? | Sim, mostrar a captura `idades-depois.jpg` a ela. O dragão é dela, e a mudança de aparência pode estranhar. Se ela preferir o de hoje, a Fase A (ilhas) segue sozinha | Sim: ela vê `idades-depois.jpg` antes da Fase B (falta mostrar) |
+| V3 | O JS do jogo pode passar de 130 para 140 kB gzip? | Sim. Hoje são 125,0; a referência inteira soma 11 kB e parte do código velho sai. Deve parar perto de 133 | Sim, 2026-12-02 |
+| V4 | Ordem | Ilhas primeiro (Fase A), depois o dragão (Fase B), cada fase numa validação no computador da Elis | Ilhas primeiro, 2026-12-02 |
+
+---
+
+## 2. A referência
+
+Com `npm run dev`:
+`http://localhost:5173/docs/planos/j16-visual-referencia/?vista=voo` (junte `&antes` para ver o de hoje e
+`&parado` para congelar).
+
+| Vista | O que conferir | Capturas |
+|---|---|---|
+| `voo` | a câmera que ela mais vê | `voo-antes.jpg`, `voo-depois.jpg` |
+| `chao` | capim e dragão andando | `chao-*.jpg` |
+| `costas`, `perto` | pele, asa, crista, olho, barriga | `costas-*.jpg`, `perto-*.jpg` |
+| `idades` | filhote, jovem e adulto | `idades-*.jpg` |
+| `especies` | os 7 amigos com a pele nova | `especies-*.jpg` |
+| `praia` | espuma, areia molhada, fundo | `praia-*.jpg` |
+| `floresta` | copas, flores, chão misturado | `floresta-*.jpg` |
+
+| Arquivo | Vai para | Serve a |
+|---|---|---|
+| `ceu-e-copas.js` | `cena/ceu.js`, `cena/espalhar.js` | A1 |
+| `chao-suave.js` | `cena/terreno-dados.js`, `cena/terreno.js` | A2 |
+| `agua-viva.js` | `cena/agua.js` | A3 |
+| `relva.js` | `cena/relva.js` (novo) | A4 |
+| `dragao-pele.js` | `cena/dragao-pele.js` (novo) | B1, B2 |
+
+**A referência é o alvo visual, não o código pronto.** Ela só mostra o dia, com o tempo parado. Cada etapa
+diz o que falta para valer no jogo: noite, modo Leve, mergulho, troca de cores e trabalho por quadro.
+
+### Números medidos
+
+Mac M1, 1366 × 768, Normal, quadro completo com a espera da placa de vídeo:
+
+| Vista | Hoje | Proposta | Triângulos (hoje → proposta) |
+|---|---|---|---|
+| voo | 5,9 ms | 7,4 ms | 426 → 481 mil |
+| chao | 5,1 ms | 7,5 ms | 277 → 333 mil |
+| praia | 5,1 ms | 7,2 ms | 291 → 283 mil |
+| floresta | 5,6 ms | 8,0 ms | 438 → 491 mil |
+
+- O quadro fica de **25 % a 47 % mais caro**. No computador da Elis ninguém mediu ainda: “está ótimo” não
+  diz quanta folga há, nem se o modo Automático já caiu para o Leve lá. É a primeira coisa da Etapa 0.
+- As chamadas da referência (até 325) estão infladas, porque o chão dela não é junto por setor. No jogo, o
+  aumento esperado é de +2 (capim e flores) e +1 por dragão em cada passada.
+- **Dragão adulto:** 27 malhas e 12,1 mil triângulos → 28 malhas e 13,9 mil. Cabe no limite (30 e 20 mil).
+
+**Orçamento novo** (troca a tabela 2.4 do plano J16, na vista `jogo`, Normal): chamadas ≤ 230, triângulos
+≤ 500 mil, JS ≤ 140 kB gzip (V3) e **nenhum trabalho de CPU acima de 4 ms num quadro** por causa do
+visual. O Leve não pode ficar mais caro do que é hoje.
+
+---
+
+## 3. Etapas
+
+Regras para todas:
+- Branch `j16-visual`, criada da `main`. Um commit por etapa: `J16 visual — Etapa <id>: …`. Nunca mesclar
+  nem enviar sem o Diego.
+- Ao terminar: `npm test`, `npm run typecheck` e `npm run build` com a saída colada; `?medir` antes e
+  depois; console limpo; capturas do jogo ao lado das da referência. Depois, **parar e esperar o ok**.
+- O teste de ouro **não pode ser regravado**: nenhuma etapa muda posição de nada.
+- Nada de imagem, modelo ou dependência nova.
+
+### Etapa 0 — Medir no computador da Elis
+
+1. Na pausa do jogo, anotar qual qualidade está escolhida (Automático, Leve, Normal ou Bonito) e se
+   alguma vez apareceu “Deixei o jogo mais leve para rodar melhor”.
+2. Criar a branch e fazer o `?medir` valer também no build de *preview*, para o Diego medir no i3. Ele só
+   escreve números no console e não mexe no jogo. Os testes que garantem que as opções de inspeção só valem
+   em DEV precisam dessa exceção explícita, e ela **sai na Etapa C1**.
+3. Anotar a média de ms em 1 minuto de voo na Ilha do Ninho, na Floresta e na Lagoa.
+
+**Aceite:**
+- [ ] Números do i3 anotados aqui (falta o Diego).
+- [ ] Se a média já passar de 14 ms no Normal, a ordem muda: o capim (A4) entra só no Bonito.
+
+### Fase A — As ilhas
+
+#### Etapa A1 — Céu, nuvens e copas
+
+1. **Céu** (`cena/ceu.js`): o domo escreve a cor linear direto na tela. A névoa passa pelo tom e pelo sRGB,
+   e por isso o mesmo `0xcdebff` aparece azul no céu e quase branco no mar. Use o fragment shader da
+   referência, com `tonemapping_fragment` e `colorspace_fragment`.
+2. Com a conversão certa, **todas as faixas do dia clareiam**. Ajuste `topo`, `horizonte` e `baixo` das 4
+   entradas de `CEU`, não só do dia. `atualizarTempo()` reescreve os três uniforms a cada quadro, então
+   mudar o uniform não adianta: mude a tabela. Dia: topo `0x1f7fee`, horizonte `0xc6e9ff`. A noite tem de
+   continuar escura o bastante para as 1.600 estrelas, o Cruzeiro do Sul e a Lua.
+3. `uSol` acompanha `dirSol`. O brilho em volta do sol some à noite, com o peso que já apaga `astro`.
+4. **Nuvens:** `mergeVertices`, normais suaves e o brilho novo. `atualizarTempo()` também muda a cor e o
+   brilho delas à noite: confira.
+5. **Copas** (`cena/espalhar.js`): `melhorarCopas(instancias)`. Os materiais são compartilhados com peças
+   dos lugares (`mat()` tem cache). Por isso o balanço fica dentro de `#ifdef USE_INSTANCING`.
+6. No Leve e com **movimento reduzido**, `uTempo` fica parado.
+
+**Aceite:**
+- [ ] Capturas às 6h, 9h, 17h e 21h, hoje e depois. Sem faixa no horizonte em nenhuma.
+- [ ] As entradas de Céu do caderno continuam sendo descobertas (testes do céu verdes).
+- [ ] Nenhum triângulo a mais.
+
+#### Etapa A2 — O chão macio
+
+1. `dadosDoPedaco` passa a devolver `posicoes`, `normais`, `cores` e `indices` por ponto, como
+   `dadosDoPedacoSuave`. `reconstruirSetor` junta os pedaços somando o deslocamento dos índices. Use
+   `Uint32Array`.
+2. **A diagonal dos triângulos é a mesma de hoje.** `alturaDaMalha` (rios, fita-guia e capim) repete essa
+   diagonal; trocada, os rios afundam.
+3. **Custo:** cada pedaço de 100 m leva 1,0 ms hoje e 2,5 ms na referência, porque ela chama
+   `alturaDoTerreno` 5 vezes por ponto. No jogo, calcule **uma** grade de alturas com uma fileira a mais em
+   cada lado e tire as normais dela. Meta: ≤ 1,5 ms. O limite de 2 pedaços por quadro continua.
+4. A fileira a mais usa o **mesmo passo** do pedaço. Na divisa entre níveis de detalhe a luz pode diferir um
+   pouco: confira a divisa dos 250 m numa captura.
+5. A areia molhada e as manchas ficam no shader.
+6. **Testes que olham a malha** (`ilhas-dos-dragoes-terreno.test.js`) contam 3 vértices por triângulo: mude
+   o teste para ler os índices, com as mesmas conferências de altura.
+
+**Aceite:**
+- [ ] Capturas `voo`, `praia`, `floresta`, vulcão, gelo e cânion. As faixas do cânion e a neve continuam
+  reconhecíveis.
+- [ ] Nenhum rio, marco, flor ou pé afundado nem flutuando (`?vista=` de cada ilha).
+- [ ] Tempo de `dadosDoPedaco` na revisão.
+
+#### Etapa A3 — O mar vivo
+
+1. `cena/agua.js` passa a usar o shader da referência. A profundidade vem de **uma textura** de 512 × 512
+   feita uma vez (190 ms no M1). Faça-a na tela de carregamento, em fatias por quadro, para não travar.
+2. Sai `recalcularProfundidade()`, que hoje recalcula 19.881 alturas a cada 10 m de voo. É um ganho.
+3. **Ligar o que a referência não tem:** `atualizarNoite` (raso e fundo), `uHorizonte` igual à cor da névoa
+   em qualquer hora, `aplicarQualidade` (no Leve, sem onda no vértice, sem marola e sem ondinhas; a
+   espuma da margem fica) e a saia do mar com o mesmo material.
+4. **Por baixo** (mergulho): a normal da marola aponta sempre para cima. Vista do fundo, ela precisa
+   inverter com `gl_FrontFacing`. Na referência esse trecho está neutro (`1.0 : 1.0`).
+5. O Lago Congelado, os rios e a cachoeira não usam este material: não mexa neles.
+
+**Aceite:**
+- [ ] Capturas `praia`, `?vista=lagoa`, `?vista=mergulho` e noite.
+- [ ] Voando a 48 m/s sobre o mar por 20 s, nenhum quadro acima de 4 ms de JavaScript por causa da água.
+- [ ] O contorno da espuma acompanha a margem nas 6 ilhas, sem “degrau”.
+
+#### Etapa A4 — Capim e flores
+
+1. `cena/relva.js`: 2 `InstancedMesh` (até 4.600 tufos e 420 flores) num raio de 42 m do dragão.
+2. **A referência refaz tudo de uma vez: 27 ms. Isso trava.** No jogo, divida o chão em quadras de 8 m,
+   guarde as já calculadas e calcule no máximo o que cabe em **2 ms por quadro**, começando pelas mais
+   perto. O encolhimento na borda, que já está no shader, esconde a chegada das novas.
+3. **Onde não nasce:** dentro de `plano` dos `LUGARES` (Ninho, Relógio de Sol, Campo de Pouso, Lago), a
+   menos de 1 m de um tronco ou pedra (`obstaculosPerto`), nas fitas dos rios e nos objetos de segredo.
+   Nada que se descobre pode ficar tapado: bichos pequenos, plantas do caderno e ✨ ganham 1,5 m limpos.
+4. A posição sai da quadra, com `criarSorteio`. A mesma quadra dá sempre o mesmo capim.
+5. Nas **Ilhas do Céu** o capim usa `topoDaIlhaDoCeu`.
+6. Some acima de 34 m de altura. No Leve, não existe. Com movimento reduzido, fica parado.
+7. Não faz sombra, só recebe.
+
+**Aceite:**
+- [ ] Capturas `chao`, `voo`, `floresta` e uma Ilha do Céu.
+- [ ] Teste: a mesma quadra gera as mesmas posições; nenhuma posição cai num lugar proibido do passo 3.
+- [ ] Todos os bichos e plantas do caderno continuam visíveis (as fotos do caderno numa folha só, antes e
+  depois).
+- [ ] Nenhum quadro acima de 4 ms por causa do capim, a pé e em Rajada baixa.
+
+> **Validação V-A:** preview no computador da Elis, com os números da Etapa 0 repetidos. Se a média passar
+> de 18 ms no Normal, corte nesta ordem: tufos pela metade, raio de 30 m, marola fina do mar.
+
+### Fase B — O dragão
+
+#### Etapa B1 — O dragão dela
+
+1. `cena/dragao-pele.js` com `vestirDragao` (antes de `juntarDragao`) e `acabarDragao` (depois). Crie **uma**
+   função `montarDragao(opcoes)` que faça os passos na ordem certa e troque por ela **todas** as montagens:
+   `tela.js` (3), `cena/retratos.js` e `cena/amigos.js`. Fora delas ninguém chama `criarDragao` direto.
+2. A pele é um `SkinnedMesh` preso aos **mesmos nós** que `aplicarPose` já mexe, e fica em `partes.escala`,
+   fora dos nós que `juntarDragao` junta. Nenhuma pose muda.
+3. **Ligar o que a referência não tem:**
+   - `atualizarCoresDragao`: a pele usa `uCorpo` e `uBarriga` (`material.userData.cores`). Sem isso, trocar a
+     cor no Armário pinta só a cabeça e as pernas.
+   - A luz própria da asa (`M.asa.emissive`) também muda com a cor dela: grave-a pelo papel `asa`.
+   - `definirBrilhoLua`: a pele precisa de `uBrilhoLua` em `material.userData`.
+   - Ao trocar de idade, descarte a geometria, o material e o `skeleton` da pele antiga.
+   - `suavizarTrocaDePose` continua depois de `aplicarPose`.
+4. **Os 10 enfeites nas 3 idades.** Os chifres, a crista e o pescoço mudaram de forma: confira chapéu,
+   coroas, óculos, lenço, cachecol e mochila. `asas-arco-iris` desenha por cima da asa plana antiga e precisa
+   usar a mesma curva (`velaDaAsa`).
+5. A boca não se move. O fogo sai dela, e os testes do sopro conferem.
+6. As colisões e o alcance das estrelas não mudam: `CORPO_DO_DRAGAO` e `ALCANCE_DA_ESTRELA` ficam iguais.
+
+**Aceite:**
+- [ ] Capturas `costas`, `perto` e `idades` iguais às da referência.
+- [ ] Folha com 10 enfeites × 3 idades, sem nada atravessado nem flutuando.
+- [ ] Folha com as 12 cores de corpo: as escamas aparecem na mais clara e na mais escura.
+- [ ] Todas as poses (parado, andando, sentado, feliz, voando, planando, soprando, carregando), de lado,
+  sem dobra nem buraco na pele.
+- [ ] ≤ 30 malhas e ≤ 20 mil triângulos, nas 3 idades.
+
+#### Etapa B2 — Os amigos
+
+1. Os 7 amigos com a pele nova (captura `especies`). As formas próprias ficam: galhos, cristais, bigode,
+   nuvem, lua e as pontas da cauda.
+2. **O que a pele cobriu e precisa voltar:** a barriga acesa do dragão-brasa (`brilhoBarriga`) e o brilho
+   azul do dragão-lua (`pintasQueBrilham`) eram do material antigo. As pintas continuam, porque são peças à
+   parte: confira se não ficaram enterradas.
+3. Retratos do caderno, Santuário e Festival com os dragões novos.
+
+**Aceite:**
+- [ ] Capturas `especies`, `?vista=santuario` e o Festival (na vez de cada amigo).
+- [ ] As 8 fotos da aba Dragões numa folha só.
+- [ ] `?medir` no Santuário, com os 7 amigos juntos: é o pior caso.
+
+> **Validação V-B:** a Elis vê o dragão dela, com o nome, as cores e o enfeite que ela já tinha.
+
+### Etapa C1 — Fechamento
+
+1. Leve, Normal e Bonito, em dia e noite: 6 capturas da vista do jogo.
+2. O Automático mede só os primeiros 5 s de voo. Com o visual novo, meça de novo ao mudar de ilha e só
+   rebaixe depois de 2 medidas ruins seguidas, para um tropeço de carregamento não tirar o visual dela.
+3. Tirar o `?medir` do build (Etapa 0).
+4. Atualizar as seções 0, 1.3 e 2.4 do plano J16, o `MELHORIAS.md` e regravar as capturas do jogo.
+5. Abrir uma cópia do mundo da Elis de antes da Fase A: tudo no lugar.
+
+---
+
+## 4. Riscos
+
+| Risco | Como reduzir |
+|---|---|
+| Pesa no i3 | medir antes (Etapa 0) e em cada validação; ordem de corte da V-A; Leve sem custo novo |
+| Ela estranha o dragão novo | V2: mostrar antes; a Fase A não depende da B |
+| Trancos ao voar rápido | orçamento de 4 ms por quadro; capim por quadras; textura do mar feita uma vez |
+| O capim esconde descobertas | lista do que fica limpo (A4, passo 3) com teste |
+| A noite clareia demais | capturas nas 4 faixas do dia já na A1 |
+| O executor “melhora” a referência | portão de captura em toda etapa; mudança de arte primeiro na referência |
+
+## 5. Prompt
+
+> “Execute a Etapa {id} do `docs/planos/PLANO-J16-VISUAL.md`. Leia antes as seções 2 e 3 dele e a seção 3
+> do `PLANO-J16-ILHAS-DOS-DRAGOES.md`. Abra a referência com e sem `&antes`. Mostre os testes, o `?medir` e
+> as capturas lado a lado com as da referência, e espere o meu ok.”
