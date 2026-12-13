@@ -10,6 +10,7 @@ import {
   DICAS_CORUJA, FALAS_RELOGIO, PISTAS_HISTORIA, PISTAS_TUTORIAL, formatarFala, rumoPorExtenso,
 } from './falas.js';
 import { pistaDaAtividade } from './amigos.js';
+import { ESTRELAS_DO_MUNDO } from './estrelas.js';
 
 export const ORDEM_PISTAS = Object.freeze([
   'andar',
@@ -28,6 +29,7 @@ export const ORDEM_PISTAS = Object.freeze([
   'corrente',
   'nuvem',
   'festival',
+  'estrelas',
   'explorar',
 ]);
 
@@ -56,6 +58,74 @@ function lugarPorId(id) {
 
 function ilhaPorId(id) {
   return ILHAS.find(i => i.id === id);
+}
+
+/** Os mesmos ✨ que ela vê agora: sem isso a pista mandava de dia atrás de um bicho da noite. */
+function brilhosAgora(estado, faseAtual) {
+  return entradasComBrilho(estado, {
+    faseAtual,
+    hora: estado?.relogio?.hora ?? 9,
+    idade: estado?.dragao?.idade,
+    poderes: estado?.poderes ?? [],
+    amigos: estado?.amigos,
+    relogioFeito: Boolean(estado?.relogioFeito),
+  });
+}
+
+const ONDE_ESTRELAS = Object.freeze({
+  ninho: 'na Ilha do Ninho',
+  floresta: 'na Floresta dos Cogumelos',
+  vulcao: 'no Monte Brasa',
+  gelo: 'nos Picos Gelados',
+  lagoa: 'na Lagoa de Cristal',
+  canion: 'no Cânion Cantante',
+  ceu: 'nas Ilhas do Céu',
+});
+
+/**
+ * Onde moram as estrelas que faltam: o lugar com mais delas (empate: o mais perto dela), o meio
+ * dessas estrelas e quantas são. `null` se ela já tem as 100. É o que a Coruja aponta quando não
+ * sobrou nenhum ✨, para ela chegar às 100 (a porta da Ilha Misteriosa, X2 da expansão).
+ */
+export function estrelasQueFaltam(estado) {
+  const tem = new Set(estado?.estrelas ?? []);
+  const faltam = ESTRELAS_DO_MUNDO.filter(e => !tem.has(e.indice));
+  if (faltam.length === 0) return null;
+  const porLugar = new Map();
+  for (const e of faltam) {
+    if (!porLugar.has(e.lugar)) porLugar.set(e.lugar, []);
+    porLugar.get(e.lugar).push(e);
+  }
+  const pos = estado?.posicao ?? { x: 0, z: 250 };
+  let melhor = null;
+  for (const [lugar, lista] of porLugar) {
+    const meio = {
+      x: lista.reduce((t, e) => t + e.x, 0) / lista.length,
+      y: lista.reduce((t, e) => t + e.y, 0) / lista.length,
+      z: lista.reduce((t, e) => t + e.z, 0) / lista.length,
+    };
+    const dist = Math.hypot(meio.x - pos.x, meio.z - pos.z);
+    if (!melhor || lista.length > melhor.quantas || (lista.length === melhor.quantas && dist < melhor.dist)) {
+      melhor = { lugar, quantas: lista.length, ...meio, dist };
+    }
+  }
+  return {
+    total: faltam.length,
+    lugar: melhor.lugar,
+    quantas: melhor.quantas,
+    onde: ONDE_ESTRELAS[melhor.lugar] ?? 'por aí',
+    x: melhor.x,
+    y: melhor.y,
+    z: melhor.z,
+  };
+}
+
+/** “Ainda faltam 9 estrelas! 8 delas estão nas Ilhas do Céu.” */
+function resumoDasEstrelas({ total, quantas, onde }) {
+  if (total === 1) return `Ainda falta 1 estrela! Ela está ${onde}.`;
+  if (quantas === total) return `Ainda faltam ${total} estrelas! Todas estão ${onde}.`;
+  if (quantas === 1) return `Ainda faltam ${total} estrelas! Uma delas está ${onde}.`;
+  return `Ainda faltam ${total} estrelas! ${quantas} delas estão ${onde}.`;
 }
 
 /** Decide qual é a pista atual do jogo conforme o progresso e a fase ativa (Apêndice A.3). */
@@ -125,6 +195,12 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
         if (todosAmigos && !estado?.festival) return id;
         break;
       }
+      case 'estrelas':
+        // Só quando não sobrou nenhum ✨ para a pista de explorar apontar.
+        if (faseAtiva('B', faseAtual) && estrelasQueFaltam(estado) && brilhosAgora(estado, faseAtual).length === 0) {
+          return id;
+        }
+        break;
       case 'explorar':
         return 'explorar';
       default:
@@ -183,16 +259,7 @@ function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
       const pos = estado?.posicao ?? { x: 0, z: 250 };
       let melhor = null;
       let melhorD = Infinity;
-      // Os mesmos ✨ que ela vê agora: sem isso a pista mandava de dia atrás de um bicho da noite.
-      const contexto = {
-        faseAtual,
-        hora: estado?.relogio?.hora ?? 9,
-        idade: estado?.dragao?.idade,
-        poderes: estado?.poderes ?? [],
-        amigos: estado?.amigos,
-        relogioFeito: Boolean(estado?.relogioFeito),
-      };
-      for (const e of entradasComBrilho(estado, contexto)) {
+      for (const e of brilhosAgora(estado, faseAtual)) {
         const pt = pontoMaisProximo(e, pos);
         if (!pt) continue;
         const d = Math.hypot(pt.x - pos.x, pt.z - pos.z);
@@ -237,6 +304,24 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
   const pos = estado?.posicao ?? { x: -48, y: 8, z: 238 };
   const alvo = alvoDaPista(pistaId, estado);
   const nomeDragao = estado?.dragao?.nome || 'Faísca';
+
+  if (pistaId === 'estrelas') {
+    const falta = estrelasQueFaltam(estado);
+    if (falta) {
+      const rumo = rumoPorExtenso(rumoEntre(pos, falta));
+      const quadrado = quadradoDe(falta.x, falta.z);
+      const resumo = resumoDasEstrelas(falta);
+      const texto = formatarFala(PISTAS_HISTORIA.estrelas[nivelValido], { resumo, rumo });
+      return {
+        id: pistaId,
+        texto,
+        guia: nivelValido === 'passeio' ? { x: falta.x, y: falta.y, z: falta.z } : null,
+        quadrado: nivelValido === 'desafio' ? null : quadrado,
+        rumo,
+        marco: nivelValido === 'desafio' ? null : { x: falta.x, z: falta.z, figura: 'estrela', rotulo: `${quadrado} ?` },
+      };
+    }
+  }
 
   if (pistaId === 'crescer') {
     const n = Math.min(8, contagens(estado).total);

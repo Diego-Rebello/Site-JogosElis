@@ -46,7 +46,10 @@ ela, e não o código.
    - dragão adulto “LUZ DA NOITE”, nível **Desafio**, dia 21 do jogo, uns 4,9 h de jogo;
    - os **7 amigos**, os 7 poderes e o Festival feito;
    - caderno com **96 de 96**, 91 estrelas e 24 segredos.
-2. ~~As decisões X1 a X12~~ **Tomadas em 2026-12-13** (seção 7).
+   - **Com a regra dos 100% (X2), a ilha ainda não aparece para ela:** faltam **9 estrelas**, 1 na
+     trilha da Floresta e 8 nas Ilhas do Céu (seção 2.0).
+2. ~~As decisões X1 a X12~~ **Tomadas em 2026-12-13** (seção 7). A X2 mudou no mesmo dia: a ilha
+   só aparece com 100% do jogo de hoje.
 3. Se der, **ler a seção 1 com a Elis**. A pergunta 1 (o nome) já está respondida. As perguntas
    2 e 3 continuam abertas e podem ser respondidas até o plano de execução.
 
@@ -76,6 +79,75 @@ ela, e não o código.
 
 ## 2. A expansão
 
+### 2.0 Quando a ilha aparece: só com 100% (X2)
+
+A Ilha Misteriosa é o **prêmio por terminar o jogo de hoje**. Até lá, nada dela aparece: nenhuma
+bolha em C7, nenhuma fala da Coruja, nenhuma aba no caderno e nenhuma página de ovos. O C7 continua
+mar fundo, como hoje.
+
+**O que conta como 100%.** Tem que valer tudo junto, no mesmo jogo salvo:
+
+| O quê | Total | Campo do jogo salvo | A Elis em 2026-12-13 |
+|---|---|---|---|
+| Estrelas | **100 de 100** | `estrelas` | **91 — faltam 9** |
+| Caderno (com os 18 bichos, as 16 plantas e os 24 segredos) | 96 de 96 | `caderno` | 96 ✓ |
+| Segredos ativados | 24 de 24 | `segredos` | 24 ✓ |
+| Amigos | 7 de 7 (etapa `amigo`) | `amigos` | 7 ✓ |
+| Poderes | 7 de 7 | `poderes` | 7 ✓ |
+| Mirantes | 6 de 6 | `mirantes` | 6 ✓ |
+| Relógio de sol | feito | `relogioFeito` | ✓ |
+| Festival | feito | `festival` | ✓ |
+| Dragão | adulto | `dragao.idade` | ✓ |
+
+Os enfeites do Armário e as 3 estrelas do passaporte vêm sozinhos com as estrelas e o Festival, e
+por isso não entram como condição.
+
+**O que fica de fora, de propósito:**
+- **O Calendário da Lua com as 4 fases.** A Elis anotou 3 fases, porque o calendário dela pedia 3
+  (`amigos.lua.dados.total = 3`). Depois que o dragão-lua vira amigo, o jogo não deixa mais anotar
+  fases (`amigos.js`, só na subetapa `calendario`). Se a regra exigisse 4 fases, a ilha ficaria
+  trancada para sempre.
+- **A névoa do mapa inteiro.** Quase todo o mapa é mar aberto. Varrer cada quadrado seria trabalho
+  sem descoberta, e as ilhas já são cobertas pelos 6 mirantes.
+
+**Como funciona no código:**
+- Uma função pura, `jogoCompleto(estado)`, num arquivo novo com teste. Os totais vêm dos dados
+  (`ESTRELAS_DO_MUNDO`, `ENTRADAS` das abas de hoje, `SEGREDOS_DADOS`, os mirantes de `mundo.js`) e
+  não de números escritos à mão. As entradas novas (aba “Ilha Misteriosa” e, depois, Além da névoa)
+  **não contam**, senão a própria expansão fecharia a porta.
+- **A ilha abre no primeiro amanhecer depois que `jogoCompleto` vira verdade.** Se ela termina de
+  dia, o chão treme naquela noite. Quando abre, o jogo salvo guarda isso, e a ilha **nunca mais
+  fecha**, nem se uma regra futura mudar a conta.
+- **Teste com a cópia real** (`ilhas-dos-dragoes-luz-da-noite-2026-12-13.json`): dá `false` como
+  está e `true` quando se somam as 9 estrelas que faltam.
+
+**Como ela sabe o que falta, sem estragar a surpresa:**
+- O HUD já mostra “91 de 100”.
+- **Feito em 2026-12-13, já no jogo de hoje (branch `j16-visual`):** quando não sobra nenhum ✨, a
+  pista nova `estrelas` (`pistas.js`, antes de `explorar`) diz quantas faltam e onde mora a maior
+  parte delas. Antes, nesse caso, a pista de explorar mandava para o Ninho, onde não havia mais
+  nada. Com o mundo dela, no Desafio, a Coruja diz: **“Ainda faltam 9 estrelas! 8 delas estão nas
+  Ilhas do Céu.”** No Aventura, ela também diz o rumo e marca o quadrado. No Passeio, a fita leva
+  até lá. A Coruja não fala da ilha nova, e a surpresa fica guardada. Teste:
+  `tests/ilhas-dos-dragoes-pista-estrelas.test.js`.
+
+**As 9 estrelas que faltam para a Elis** (índices de `ESTRELAS_DO_MUNDO`):
+- **Floresta, trilha:** 13, em (−435, 188).
+- **Ilhas do Céu, trilha:** 82, 83 e 84, a coluna da corrente de ar em (−55, −70), a 45, 80 e
+  115 m; 85 e 86, logo acima, a 134 e 148 m.
+- **Ilhas do Céu, altas:** 96, 97 e 99, entre 136 e 176 m.
+
+**Risco novo: uma estrela impossível de pegar trancaria a ilha para sempre.** **Feito em
+2026-12-13:** `tests/ilhas-dos-dragoes-estrelas-alcancaveis.test.js` põe um piloto robô para voar
+até cada uma das 100 estrelas. Ele usa a física de verdade do jogo (`passoDoVoo` com terreno, Ilhas
+do Céu, árvores e pedras, corrente de ar e teto), a mesma conta de coleta e só as teclas que ela
+tem. Ele sai de ar livre a 40 m de cada estrela; nas submersas, sai nadando e mergulha; nas da
+corrente, sai parado dentro dela. **As 100 passam, as 9 dela também.** O mesmo teste confere que o
+piloto **não** pega estrelas falsas impossíveis (acima do teto, enterrada no vulcão, abaixo do
+fundo do mar), e por isso um “passou” quer dizer alguma coisa. Se alguém mexer no mundo e prender
+uma estrela, o teste quebra. Continua valendo, como conferência final, pegar as 9 no jogo de
+verdade numa cópia do mundo dela antes da Parte 1 ir para a `main`.
+
 ### 2.1 A história em 9 momentos
 
 | # | Momento | Amigo junto | O que a ilha ganha | O ovo que choca |
@@ -91,7 +163,7 @@ ela, e não o código.
 | 8 | **Escola de voo e o grande voo** | os 7 filhotes | os filhotes voam; Festa dos Filhotes no Ninho | — |
 
 A ordem dos capítulos 1 a 7 é **livre**, como na J16: a Coruja sugere uma, mas vale qualquer
-capítulo cujo amigo já seja amigo. Duas exceções:
+capítulo, porque com 100% os 7 amigos já são amigos. Duas exceções:
 - o 1 vem primeiro, porque é nele que os ovos chegam;
 - o 6 pede palha, que só existe depois do 3.
 
@@ -133,7 +205,8 @@ As contas por nível (Passeio, Aventura e Desafio) estão na tabela 2.5. Nenhum 
 nem falha, e errar só traz uma explicação gentil, como em toda a J16.
 
 **0. Prólogo — O mar que ferve** (uns 10 min)
-1. Começa no primeiro amanhecer em que a condição de X2 vale. A pista da Coruja é: “Senti o chão
+1. Começa no primeiro amanhecer depois de ela completar 100% do jogo de hoje (seção 2.0). A pista
+   da Coruja é: “Senti o chão
    tremer esta noite. O mar a sudoeste do Ninho está borbulhando! Quadrado C7.”
 2. Em C7 há bolhas, uma coluna de vapor, pedras-pomes boiando e água morninha. Entrada
    **“Erupção no mar”**.
@@ -361,7 +434,7 @@ isso, a referência da expansão pode ser feita em `docs/`, sem conflito (X7).
 
 | Parte | Etapas | Termina em |
 |---|---|---|
-| 0 | Branch, jogo salvo v2 com migração, linha de base de desempenho | — |
+| 0 | Branch, jogo salvo v2 com migração, linha de base de desempenho e `jogoCompleto` (a regra dos 100%); o teste das 100 estrelas e a pista das estrelas já existem | — |
 | **1 — A ilha nasce** | R1: referência da ilha, dos ovos, dos filhotes e do HUD (Claude) · prólogo e nome da ilha · voar junto · ovos, berçário e capítulo 1 · capítulo 2 · capítulo 3 | **Validação X-1** com a Elis; vai para a `main` com o ok |
 | **2 — A vida chega** | R2: referência do recife, das tartarugas, do gafanhoto, do tubo de lava e da casinha (Claude) · capítulos 4, 5, 6 e 7 | **Validação X-2** |
 | **3 — Os filhotes voam** | escola de voo, grande voo e Festa dos Filhotes · (opcional) pedidos dos filhotes e modo foto · desempenho no i3, robô estendido e `MELHORIAS.md` | **Validação X-3** |
@@ -386,7 +459,7 @@ isso, a referência da expansão pode ser feita em `docs/`, sem conflito (X7).
 | # | Decisão |
 |---|---|
 | X1 | **As duas expansões.** Primeiro a Ilha Misteriosa (esta proposta). Depois, **Além da névoa** (seção 6), que ganha uma proposta própria. |
-| X2 | **A expansão começa no primeiro amanhecer depois da atualização da Parte 1.** O jogo dela já cumpre tudo: os 7 amigos, o Festival feito e o dragão adulto. A regra geral fica como recomendada (dragão jovem e 3 amigos, incluindo o brasa), e todos os capítulos já ficam abertos para ela. |
+| X2 | **A ilha só aparece com 100% do jogo de hoje:** as 100 estrelas, o caderno com 96 de 96 (bichos e segredos inclusos), os 24 segredos ativados, os 7 amigos, os 7 poderes, os 6 mirantes, o relógio de sol, o Festival e o dragão adulto. Ficam fora o Calendário da Lua completo e a névoa do mapa (seção 2.0). A ilha abre no primeiro amanhecer depois disso e não fecha mais. *(Mudou em 2026-12-13. Antes valia “no primeiro amanhecer depois da atualização”, e a regra geral era dragão jovem e 3 amigos. A Elis tem 91 estrelas, então ainda faltam 9.)* |
 | X3 | **Nome fixo: “Ilha Misteriosa”**, sem painel de nome. A Coruja diz o nome no prólogo, e o nome também vale para a aba do caderno, a entrada da ilha e o cartão final. |
 | X4 | **7 filhotes**, um por amigo, um por capítulo. |
 | X5 | **A Elis dá o nome a cada filhote**, num painel igual ao do nome do dragão, com 3 sugestões por espécie. Se ficar vazio, vale a 1.ª sugestão. |
@@ -413,7 +486,7 @@ isso, a referência da expansão pode ser feita em `docs/`, sem conflito (X7).
 | # | Pergunta | Recomendação | Alternativa |
 |---|---|---|---|
 | X1 | Qual expansão? | **A Ilha Nova** (esta proposta) | Além da névoa (seção 6), ou uma mistura |
-| X2 | Quando a expansão começa no jogo dela? | **No primeiro amanhecer em que o dragão já for jovem e tiver 3 amigos**, incluindo o dragão-brasa. Cada capítulo espera o seu amigo, e a Coruja aponta quem falta. Decido com a cópia do mundo dela | só depois do Festival |
+| X2 | Quando a expansão começa no jogo dela? | **No primeiro amanhecer em que o dragão já for jovem e tiver 3 amigos**, incluindo o dragão-brasa. Cada capítulo espera o seu amigo, e a Coruja aponta quem falta. Decido com a cópia do mundo dela | só depois do Festival *(substituída pela regra dos 100%, ver 7.1)* |
 | X3 | Ela dá nome à ilha? | **Sim.** Vazio vira “Ilha Nova”; sugestões: Ilha Nova, Ilha Fumacinha e Ilha Brasinha | nome fixo “Ilha Nova” |
 | X4 | Filhotes | **7, um por amigo**, um por capítulo | só 1 ovo especial; ou nenhum filhote (só a ilha) |
 | X5 | Nomes dos filhotes | **Ela escolhe**, com 3 sugestões por espécie | nomes fixos (menos texto para ela) |
@@ -435,6 +508,8 @@ isso, a referência da expansão pode ser feita em `docs/`, sem conflito (X7).
 | Pesa no i3 perto da ilha nova | filhotes numa malha só quando longe; medir no i3 antes de fixar o limite (X8) |
 | Cache velho depois que a ilha nasce (como os balões no asfalto da P18) | teste que faz a ilha nascer **sem recarregar a página** e confere o terreno, os obstáculos, o espalhamento e o mapa |
 | Falas atropeladas (o padrão que se repetiu na P18 e na P19) | a companhia fala pela mesma fila de avisos do jogo, e o piloto CDP confere que nenhuma fala some antes do tempo de leitura |
+| Uma estrela impossível de pegar tranca a ilha para sempre (regra dos 100%) | **feito:** piloto robô pega as 100 com a física do jogo (`ilhas-dos-dragoes-estrelas-alcancaveis.test.js`); falta só pegar as 9 dela no jogo de verdade antes da Parte 1 ir para a `main` (seção 2.0) |
+| Ela não acha as últimas estrelas e desanima | **feito:** pista `estrelas` da Coruja, “Ainda faltam 9 estrelas! 8 delas estão nas Ilhas do Céu.”, sem contar da ilha nova (seção 2.0) |
 | Ela estranha ter de “esperar” o ovo | o sinal da página “Os ovos” diz sempre o que falta, e a Coruja aponta o capítulo |
 | Fatos errados no “De verdade” | lista de fontes na seção 9, conferida antes de entrar no plano |
 | O executor redesenha a ilha | referência renderizada primeiro (Claude) e portão de captura em toda etapa visual |

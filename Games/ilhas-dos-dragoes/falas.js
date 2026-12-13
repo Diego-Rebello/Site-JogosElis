@@ -78,6 +78,11 @@ export const PISTAS_HISTORIA = Object.freeze({
     aventura: 'Hoje à noite tem Festival dos Dragões no Ninho! Venha quando escurecer.',
     desafio: 'Hoje à noite tem Festival dos Dragões no Ninho! Venha quando escurecer.',
   }),
+  estrelas: Object.freeze({
+    passeio: '{resumo} Siga a fita!',
+    aventura: '{resumo} Fica a {rumo} daqui.',
+    desafio: '{resumo}',
+  }),
   explorar: Object.freeze({
     passeio: 'Que tal conhecer {ilha}? Siga a fita!',
     aventura: 'Que tal conhecer {ilha}? Fica a {rumo} daqui.',
