@@ -5,6 +5,8 @@ import {
 } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { CAMINHO_CACHOEIRA } from '../Games/ilhas-dos-dragoes/amigos.js';
 import { BICHOS_DADOS, posicaoDoBicho } from '../Games/ilhas-dos-dragoes/bichos.js';
+import { criarEfeitos } from '../Games/ilhas-dos-dragoes/cena/efeitos.js';
+import { criarEstado } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { ENTRADAS } from '../Games/ilhas-dos-dragoes/dados.js';
 import { espalharMundo } from '../Games/ilhas-dos-dragoes/espalhamento.js';
 import { ESTRELAS_DO_MUNDO } from '../Games/ilhas-dos-dragoes/estrelas.js';
@@ -261,7 +263,9 @@ describe('Ilhas dos Dragões — capim e flores (PLANO-J16-VISUAL, Etapa A4)', (
     expect(relva.capim.count).toBeGreaterThan(0);
   });
 
-  it('mantém o custo por quadro abaixo de 4 ms em voo raso e Rajada, gerando aos poucos (passo 2 e aceite)', () => {
+  // Mede tempo de relógio: com a suíte inteira em paralelo (ou um Chrome sem janela aberto), um
+  // quadro às vezes passa de 4 ms por causa da máquina, não do capim. Por isso pode repetir.
+  it('mantém o custo por quadro abaixo de 4 ms em voo raso e Rajada, gerando aos poucos (passo 2 e aceite)', { retry: 2 }, () => {
     const relva = criarRelva(new THREE.Scene(), { qualidade: 'normal' });
     // Quadro inicial aquece a vista do Ninho
     relva.atualizar(0, new THREE.Vector3(0, alturaDoTerreno(0, 250) + 4, 250), { imediato: false });
@@ -287,5 +291,54 @@ describe('Ilhas dos Dragões — capim e flores (PLANO-J16-VISUAL, Etapa A4)', (
     expect(p95).toBeLessThan(4);
     expect(contagens[0]).toBeGreaterThan(0);
     expect(contagens[contagens.length - 1]).toBeGreaterThan(contagens[0]);
+  });
+
+  it('capim e flores compilam o mesmo shader, então nenhum depende de quem compila primeiro', () => {
+    // O three escolhe o programa pelo texto do onBeforeCompile; se os dois textos dessem shaders
+    // diferentes, um deles sairia com o shader do outro (era assim com o `clarear` só no capim).
+    const relva = criarRelva(new THREE.Scene(), { qualidade: 'normal' });
+    const compilar = (material) => {
+      const shader = {
+        uniforms: {},
+        vertexShader: '#include <common>\n#include <begin_vertex>\n#include <defaultnormal_vertex>',
+        fragmentShader: '#include <common>\n#include <normal_fragment_begin>\n#include <color_fragment>',
+      };
+      material.onBeforeCompile(shader, null);
+      return shader;
+    };
+    const a = compilar(relva.capim.material);
+    const b = compilar(relva.flores.material);
+    expect(a.vertexShader).toBe(b.vertexShader);
+    expect(a.fragmentShader).toBe(b.fragmentShader);
+    expect(relva.capim.material.customProgramCacheKey()).toBe(relva.flores.material.customProgramCacheKey());
+    expect(Object.keys(a.uniforms)).toEqual(expect.arrayContaining(['uTrilha', 'uComTrilha']));
+  });
+
+  it('abre caminho para as pegadas do Faro: a trilha vai dos efeitos para o shader do capim', () => {
+    // Trevo-de-quatro-folhas a 23 m, no gramado aberto da Ilha do Ninho.
+    const cena = new THREE.Scene();
+    const efeitos = criarEfeitos(cena);
+    const relva = criarRelva(cena, { qualidade: 'normal' });
+    const x = -30;
+    const z = 202;
+    const estado = criarEstado({ etapa: 'jogando', poderes: ['faro'], x, y: alturaDoTerreno(x, z), z, modo: 'chao' });
+    efeitos.atualizar(1, estado, {});
+    const trilha = efeitos.trilhaDoFaro();
+    expect(trilha).not.toBeNull();
+    expect(cena.getObjectByName('pegadas-faro').count).toBeGreaterThan(8);
+    expect(trilha.ax).toBeCloseTo(x, 5);
+    expect(trilha.az).toBeCloseTo(z, 5);
+    expect(Math.hypot(trilha.bx - x, trilha.bz - z)).toBeGreaterThan(16);
+
+    relva.atualizar(1, estado.posicao, { imediato: true, trilha });
+    expect(relva.uComTrilha.value).toBe(1);
+    expect(relva.uTrilha.value.toArray()).toEqual([trilha.ax, trilha.az, trilha.bx, trilha.bz]);
+
+    // Sem o Faro não há pegadas, e o capim volta inteiro.
+    const semFaro = { ...estado, poderes: [] };
+    efeitos.atualizar(1.1, semFaro, {});
+    expect(efeitos.trilhaDoFaro()).toBeNull();
+    relva.atualizar(1.1, semFaro.posicao, { trilha: efeitos.trilhaDoFaro() });
+    expect(relva.uComTrilha.value).toBe(0);
   });
 });

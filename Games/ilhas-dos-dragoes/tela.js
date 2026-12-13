@@ -2160,7 +2160,7 @@ if (!rend) {
           posicoesBichos: posicoesBichosParado,
         });
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
-        relva.atualizar(t, estado.posicao, { imediato: true, congelarVento: movReduzido() });
+        relva.atualizar(t, estado.posicao, { imediato: true, congelarVento: movReduzido(), trilha: efeitos.trilhaDoFaro() });
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
           visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.vista !== 'festival' && opcoesDev.vista !== 'cartao-festival' && opcoesDev.hudForcado !== false,
@@ -2340,9 +2340,8 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
-        relva.atualizar(t, p, {
-          congelarVento: Boolean(estado.opcoes?.movimentoReduzido || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-        });
+        // a trilha do Faro é a do quadro anterior: efeitos.atualizar vem logo abaixo
+        relva.atualizar(t, p, { congelarVento: movReduzido(), trilha: efeitos.trilhaDoFaro() });
         const infoPista = textoDaPista(estado.pistaAtual ?? pistaAtual(estado), estado, estado.nivel);
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,

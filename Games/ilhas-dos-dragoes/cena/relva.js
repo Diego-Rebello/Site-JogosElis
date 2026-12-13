@@ -394,12 +394,18 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
   const uTempo = { value: 0 };
   const uFoco = { value: new THREE.Vector3() };
   const uCorpo = { value: new THREE.Vector3(0, -1000, 0) };
-  const material = (clarear) => {
+  // Trilha das pegadas do Faro (x0, z0, x1, z1); uComTrilha = 0 quando não há pegadas.
+  const uTrilha = { value: new THREE.Vector4() };
+  const uComTrilha = { value: 0 };
+  // Capim e flores usam o MESMO programa: o three escolhe o programa pelo texto do
+  // onBeforeCompile, que é igual nos dois. Por isso o “clarear pela altura” vale para os
+  // dois; nas flores aAlto = 1, então elas saem ×1,35, como na referência aprovada.
+  const material = () => {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uTempo, uFoco, uCorpo });
+      Object.assign(shader.uniforms, { uTempo, uFoco, uCorpo, uTrilha, uComTrilha });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aAlto;\nuniform float uTempo;\nuniform vec3 uFoco;\nuniform vec3 uCorpo;\nvarying float vAlto;')
+        .replace('#include <common>', '#include <common>\nattribute float aAlto;\nuniform float uTempo;\nuniform vec3 uFoco;\nuniform vec3 uCorpo;\nuniform vec4 uTrilha;\nuniform float uComTrilha;\nvarying float vAlto;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vAlto = aAlto;
           vec3 pe = instanceMatrix[3].xyz;
@@ -409,19 +415,24 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
           // o capim abre onde o dragão pisa ou passa rente
           vec2 fuga = pe.xz - uCorpo.xz;
           float pisa = (1.0 - smoothstep(0.4, 2.4, length(fuga))) * (1.0 - smoothstep(0.5, 4.0, abs(pe.y - uCorpo.y)));
-          transformed.y *= 1.0 - 0.65 * pisa;`)
+          transformed.y *= 1.0 - 0.65 * pisa;
+          // o capim abre caminho para as pegadas do Faro: sem isto, elas somem depois de 4 m
+          vec2 ab = uTrilha.zw - uTrilha.xy;
+          float k = clamp(dot(pe.xz - uTrilha.xy, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+          float naTrilha = uComTrilha * (1.0 - smoothstep(1.3, 2.1, distance(pe.xz, uTrilha.xy + ab * k)));
+          transformed *= 1.0 - 0.85 * naTrilha;`)
         // a normal é sempre "para cima": sem isto a folha de costas fica preta
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vAlto;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
-        .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= ${clarear ? 'mix(0.82, 1.35, vAlto)' : '1.0'};`);
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.82, 1.35, vAlto);');
     };
     return m;
   };
 
-  const capim = new THREE.InstancedMesh(tufo(), material(true), MAX_TUFOS);
-  const flores = new THREE.InstancedMesh(flor(), material(false), MAX_FLORES);
+  const capim = new THREE.InstancedMesh(tufo(), material(), MAX_TUFOS);
+  const flores = new THREE.InstancedMesh(flor(), material(), MAX_FLORES);
   for (const inst of [capim, flores]) {
     inst.frustumCulled = false;
     inst.castShadow = false;
@@ -483,11 +494,14 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
-  function atualizar(t, foco, { imediato = false, congelarVento = false } = {}) {
+  /** `trilha`: o trecho das pegadas do Faro (`efeitos.trilhaDoFaro()`), ou `null`. */
+  function atualizar(t, foco, { imediato = false, congelarVento = false, trilha = null } = {}) {
     if (!ativo || !foco) return;
     if (!congelarVento) uTempo.value = t;
     uFoco.value.copy(foco);
     uCorpo.value.copy(foco);
+    uComTrilha.value = trilha ? 1 : 0;
+    if (trilha) uTrilha.value.set(trilha.ax, trilha.az, trilha.bx, trilha.bz);
 
     const chao = alturaDeReferencia(foco.x, foco.y, foco.z);
     const alto = foco.y - chao > 34;
@@ -534,7 +548,11 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
 
     for (const alvo of alvos) {
       let q = cache.get(alvo.chave);
-      if (!q) {
+      if (q) {
+        // vai para o fim da fila: o cache joga fora a quadra usada há mais tempo
+        cache.delete(alvo.chave);
+        cache.set(alvo.chave, q);
+      } else {
         if (!imediato && geradas > 0 && performance.now() - inicio >= ORCAMENTO_MS) {
           aindaFalta = true;
           continue;
@@ -575,6 +593,8 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
     capim,
     flores,
     uTempo,
+    uComTrilha,
+    uTrilha,
     atualizar,
     aplicarQualidade,
   };

@@ -234,6 +234,34 @@ capturas.
 - Grade espacial de áreas proibidas cobre `LUGARES` com `plano`, troncos/pedras de `obstaculosPerto` (pulando `ilhaDoCeu`), fitas dos rios/cachoeira, segredos no chão, bichos pequenos (base e trajeto), plantas do caderno e estrelas perto do chão.
 - Os 5 testes em `tests/ilhas-dos-dragoes-relva.test.js` provam determinismo, zonas proibidas, Ilhas do Céu (`topoDaIlhaDoCeu`), corte acima de 34 m, modo Leve, movimento reduzido e orçamento incremental. Falta medir o tempo de placa de vídeo no i3 (Validação V-A).
 
+**Revisão da Etapa A4 (2026-12-13).** Jogando no Chrome sem janela (andar, decolar, Rajada, subir), sem
+nenhum erro no console, `relva.atualizar` ficou em 0,7 a 1,5 ms de média, com máximo de 1,9 ms. Corrigido:
+- **As pegadas do Faro sumiam no capim.** Elas ficam rente ao chão, e do 3.º passo em diante o capim as
+  cobria; no Leve a trilha aparecia inteira. Agora `efeitos.trilhaDoFaro()` diz onde estão as pegadas, e o
+  shader do capim encolhe os tufos a menos de 1,3 a 2,1 m dessa linha. Fica um caminho amassado até o alvo,
+  sem custo de CPU. Folha: [`jogo-a4-faro.jpg`](j16-visual-referencia/capturas/jogo-a4-faro.jpg)
+  (Leve, capim antes e capim depois).
+- **Capim e flores usam o mesmo programa de shader.** O three reconhece o programa pelo texto do
+  `onBeforeCompile`, que era igual nos dois. Por isso o `clarear` (só do capim) valia também para as flores,
+  dependendo de quem compilava primeiro. Agora os dois usam o mesmo material, e há um teste para isso. As
+  flores continuam ×1,35, como na referência; a captura `chao` saiu igual pixel a pixel.
+- O cache de quadras jogava fora a quadra **guardada** há mais tempo, mesmo se ainda estivesse na tela.
+  Agora joga fora a **usada** há mais tempo.
+- O teste de 4 ms mede tempo de relógio e falhou uma vez com a suíte inteira rodando. Agora pode repetir
+  até 2 vezes.
+- Conferido por script: nenhuma entrada do caderno em ponto fixo, de qualquer aba, nem planta espalhada, tem
+  tufo a menos de 1,5 m. As exceções são o beija-flor e o vaga-lume, que voam, e o dragão-nuvem, que é maior
+  que o capim.
+
+Para o Diego olhar:
+- Os 18 `LUGARES` com `plano` ficam sem capim, não só os 4 do passo 3: também os 6 mirantes, a Casa da
+  Coruja, a Árvore Oca e o Círculo de Cogumelos (raio de 7 a 14 m). Fica uma clareira. Se preferir capim
+  nesses lugares, basta tirá-los da lista.
+- Na vista `floresta` são **512 mil triângulos**, acima do teto de 500 mil, que vale para a vista `jogo`
+  (lá são 386 mil). Medir no i3 na V-A; se pesar, use a ordem de corte de lá.
+- A pé, as flores chegam ao teto de 420. As de longe somem primeiro, porque as quadras vão da mais perto
+  para a mais longe.
+
 > **Validação V-A:** preview no computador da Elis, com os números da Etapa 0 repetidos. Se a média passar
 > de 18 ms no Normal, corte nesta ordem: tufos pela metade, raio de 30 m, marola fina do mar.
 

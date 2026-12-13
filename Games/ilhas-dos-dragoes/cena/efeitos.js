@@ -273,7 +273,11 @@ export function criarEfeitos(cena) {
   const chaoDesenhado = (x, z) => Math.max(0, alturaDaMalha(alturaDoTerreno, x, z));
   const escPegada = new THREE.Vector3();
 
+  // Onde estão as pegadas agora (do dragão até a última), para o capim abrir caminho (relva.js).
+  let trilhaFaro = null;
+
   function atualizarPegadasFaro(t, estado, contexto) {
+    trilhaFaro = null;
     const alvos = alvosFaroProximos(estado, estado.posicao, contexto);
     if (alvos.length === 0) {
       instPegadas.count = 0;
@@ -317,6 +321,10 @@ export function criarEfeitos(cena) {
     }
     instPegadas.count = qtd;
     instPegadas.visible = qtd > 0;
+    if (qtd > 0) {
+      const ultima = 2 + (qtd - 1) * 2;
+      trilhaFaro = { ax: ref.x, az: ref.z, bx: ref.x + nx * ultima, bz: ref.z + nz * ultima };
+    }
     instPegadas.instanceMatrix.needsUpdate = true;
     matPegada.opacity = 0.84 + Math.sin(t * 4) * 0.12;
   }
@@ -967,5 +975,7 @@ export function criarEfeitos(cena) {
     dispararSopro,
     puxarEstrela,
     dispararOndaCanto,
+    /** Trecho das pegadas do Faro no último quadro (`{ ax, az, bx, bz }`) ou `null`. */
+    trilhaDoFaro: () => trilhaFaro,
   };
 }
