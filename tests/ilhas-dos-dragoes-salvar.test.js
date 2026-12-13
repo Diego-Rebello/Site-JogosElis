@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAVE_QUEBRADO,
   CHAVE_SALVO,
+  TAMANHO_MAXIMO_SALVO,
   VERSAO_ATUAL,
   carregar,
   gravarSalvo,
@@ -12,7 +13,7 @@ import {
 } from '../Games/ilhas-dos-dragoes/salvar.js';
 import { ENTRADAS } from '../Games/ilhas-dos-dragoes/dados.js';
 import { criarEstado, criarEstadoDemo } from '../Games/ilhas-dos-dragoes/jogo.js';
-import { BYTES_NEVOA, paraBase64 } from '../Games/ilhas-dos-dragoes/mapa.js';
+import { BYTES_NEVOA, deBase64, paraBase64 } from '../Games/ilhas-dos-dragoes/mapa.js';
 
 function criarArmazenamentoFake() {
   const dados = new Map();
@@ -160,5 +161,49 @@ describe('Ilhas dos Dragões — jogo salvo, migrações, cópia e :quebrado (Et
     expect(rNovo.estado.segredos).toEqual(['ponte-de-lava-fria', 'farol-de-conchas', 'gruta-azul']);
     expect(rNovo.estado.cachoeiraCongelada).toBe(true);
     expect(rNovo.estado.festival).toBe(true);
+  });
+
+  it('Segurança: recusa texto maior que o limite sem tentar ler', () => {
+    const grande = JSON.stringify({ versao: 1, lixo: 'x'.repeat(TAMANHO_MAXIMO_SALVO) });
+    const res = carregar(grande);
+    expect(res.ok).toBe(false);
+    expect(res.motivo).toBe('grande_demais');
+  });
+
+  it('Segurança: o mapa só é lido se tiver o tamanho de um mapa', () => {
+    const vazio = deBase64('');
+    expect(deBase64('A'.repeat(10000))).toEqual(vazio);
+    const cheio = new Uint8Array(BYTES_NEVOA).fill(255);
+    expect(deBase64(paraBase64(cheio))).toEqual(cheio);
+  });
+
+  it('Segurança: amigos[id].dados mantém o andamento e descarta o que não é JSON simples e pequeno', () => {
+    const salvo = JSON.parse(serializar(criarEstado({ etapa: 'jogando' })));
+    salvo.amigos = {
+      gelo: {
+        etapa: 'atividade',
+        passo: 1,
+        dados: {
+          carregando: -1,
+          blocos: [{ id: 0, estado: 'geleira', x: 1.5, z: -2 }],
+          sequencias: [[0, 1], [2, 1, 0]],
+          texto: 'x'.repeat(500),
+          fundo: { a: { b: { c: { d: 1 } } } },
+          lista: Array.from({ length: 200 }, (_, i) => i),
+        },
+      },
+    };
+    const texto = JSON.stringify(salvo).replace('"carregando":-1', '"__proto__":{"fase":"aguardando"},"carregando":-1');
+    const res = carregar(texto);
+    expect(res.ok).toBe(true);
+    const dados = res.estado.amigos.gelo.dados;
+    expect(dados.carregando).toBe(-1);
+    expect(dados.blocos).toEqual([{ id: 0, estado: 'geleira', x: 1.5, z: -2 }]);
+    expect(dados.sequencias).toEqual([[0, 1], [2, 1, 0]]);
+    expect(dados.texto).toBeUndefined();
+    expect(dados.fundo).toEqual({ a: { b: {} } });
+    expect(dados.lista).toHaveLength(64);
+    expect(Object.getPrototypeOf(dados)).toBe(Object.prototype);
+    expect(dados.fase).toBeUndefined();
   });
 });

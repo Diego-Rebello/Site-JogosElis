@@ -53,6 +53,7 @@ import {
   nomeArquivoCopia,
   serializar,
   apagarMundo,
+  TAMANHO_MAXIMO_SALVO,
 } from './salvar.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
 import { criarRenderizador } from './cena/renderizador.js';
@@ -1757,6 +1758,14 @@ if (!rend) {
     const arq = inputAbrirCopia.files?.[0];
     inputAbrirCopia.value = '';
     if (!arq) return;
+    // Um mundo salvo tem uns 2 KB: arquivo grande foi escolhido por engano e nem é lido.
+    if (arq.size > TAMANHO_MAXIMO_SALVO) {
+      if (avisoCopia) {
+        avisoCopia.textContent = 'Este arquivo não é um mundo salvo.';
+        avisoCopia.hidden = false;
+      }
+      return;
+    }
     try {
       const texto = await arq.text();
       const res = carregar(texto);

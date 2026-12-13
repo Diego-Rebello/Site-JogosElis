@@ -42,6 +42,8 @@ export function deBase64(texto) {
   const out = criarNevoaVazia();
   if (typeof texto !== 'string' || texto.length < 4) return out;
   const limpo = texto.trim();
+  // 128 bytes viram 172 caracteres em Base64; texto bem maior que isso não é um mapa nosso.
+  if (limpo.length > 256) return out;
   const bytes = [];
   for (let i = 0; i < limpo.length; i += 4) {
     const c0 = B64_REVERSO[limpo.charCodeAt(i)] ?? -1;
