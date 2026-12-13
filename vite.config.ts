@@ -60,13 +60,6 @@ export default defineConfig({
   // baseCssPrimeiro: no build o base.css compartilhado vinha depois do CSS da
   // página e ganhava os empates de especificidade (ver o arquivo do plugin).
   plugins: [tailwindcss(), baseCssPrimeiro()],
-  // O caminho local deste projeto contém dois-pontos ("Programas : Jogos").
-  // O Vite 7 confunde esse caractere com um caminho externo ao aplicar a
-  // allow list padrão. O servidor continua acessível só no host informado
-  // pelo comando de desenvolvimento; esta opção não participa do build.
-  server: {
-    fs: { strict: false },
-  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

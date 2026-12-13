@@ -117,11 +117,11 @@ Regras:
    confira o console sem erros e a aba Network sem 404.
 8. Não remova funcionalidades existentes a menos que a tarefa peça explicitamente.
 9. Ao final, escreva um resumo: o que mudou, como foi testado, o que ficou pendente.
-10. Atenção ao caminho local do projeto: ele contém ":" (`/Users/diego/Desktop/Programas : Jogos/`),
-    que é o separador do PATH. Por isso o npm não consegue prefixar `node_modules/.bin` e os scripts
-    caem no binário global. Os scripts já chamam o binário local direto
-    (`node ./node_modules/vite/bin/vite.js build`); mantenha esse formato. Se for rodar uma
-    ferramenta nova pela linha de comando, chame o binário local pelo caminho, não pelo nome.
+10. O projeto fica em `~/Projetos/Site-JogosElis`, fora do iCloud (a Área de Trabalho e os
+    Documentos deste Mac sincronizam e criavam cópias "arquivo 2" até dentro do `.git`). Não
+    trabalhe na cópia antiga em `~/Desktop/Programas : Jogos/`. Os scripts do `package.json`
+    chamam o binário local pelo caminho (`node ./node_modules/vite/bin/vite.js build`), herança
+    da pasta antiga, cujo ":" quebrava o PATH; mantenha esse formato, funciona em qualquer lugar.
 11. Reutilize `shared/` (inclusive `shared/fala.js`, `shared/descobertas.js` e o catálogo de
     figuras) e, quando indicado, os motores já existentes de J13/J14/P07/P04 — não crie um
     segundo gerador para a mesma coisa.
