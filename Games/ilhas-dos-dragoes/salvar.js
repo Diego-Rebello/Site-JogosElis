@@ -29,6 +29,40 @@ export const MIGRACOES = Object.freeze({
   }),
 });
 
+/** Tamanho máximo do texto de um mundo salvo; um save real tem uns 2 KB. */
+export const TAMANHO_MAXIMO_SALVO = 64 * 1024;
+
+const CHAVES_PROIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Cópia limitada de `amigos[id].dados`: cada amigo guarda ali o andamento da própria atividade
+ * (números, textos curtos, listas e listas de objetos pequenos). Só passa JSON simples, com
+ * profundidade, tamanho e quantidade de itens limitados, para um arquivo de cópia estranho não
+ * conseguir regravar no aparelho algo grande ou de formato inesperado.
+ */
+function limparDadosAmigo(valor) {
+  let orcamento = 512;
+  const copiar = (v, profundidade) => {
+    if (--orcamento < 0) return undefined;
+    if (v === null || typeof v === 'boolean') return v;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+    if (typeof v === 'string') return v.length <= 64 ? v : undefined;
+    if (profundidade >= 4 || typeof v !== 'object') return undefined;
+    if (Array.isArray(v)) {
+      return v.slice(0, 64).map(item => copiar(item, profundidade + 1)).filter(item => item !== undefined);
+    }
+    const out = {};
+    for (const [k, item] of Object.entries(v).slice(0, 40)) {
+      if (k.length > 40 || CHAVES_PROIBIDAS.has(k)) continue;
+      const limpo = copiar(item, profundidade + 1);
+      if (limpo !== undefined) out[k] = limpo;
+    }
+    return out;
+  };
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return {};
+  return copiar(valor, 0) ?? {};
+}
+
 function limparNumero(v, min, max, fallback) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
   return Math.min(max, Math.max(min, v));
@@ -112,7 +146,7 @@ export function normalizar(dados) {
       amigos[id] = {
         etapa: ['escondido', 'encontrado', 'atividade', 'amigo'].includes(info.etapa) ? info.etapa : 'escondido',
         passo: limparNumero(Number(info.passo ?? 0), 0, 20, 0),
-        dados: info.dados && typeof info.dados === 'object' ? { ...info.dados } : {},
+        dados: limparDadosAmigo(info.dados),
       };
     }
   }
@@ -248,6 +282,9 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   const aviso = 'Não consegui abrir o seu mundo. Ele foi guardado; chame um adulto.';
   if (typeof texto !== 'string' || !texto.trim()) {
     return { ok: false, motivo: 'vazio', bruto: texto, estado: criarEstado(), aviso };
+  }
+  if (texto.length > TAMANHO_MAXIMO_SALVO) {
+    return { ok: false, motivo: 'grande_demais', bruto: texto, estado: criarEstado(), aviso };
   }
   let dados;
   try {
