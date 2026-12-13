@@ -61,6 +61,7 @@ import { criarCeu } from './cena/ceu.js';
 import { criarTerreno } from './cena/terreno.js';
 import { criarAgua } from './cena/agua.js';
 import { criarEspalhamento } from './cena/espalhar.js';
+import { criarRelva } from './cena/relva.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
@@ -430,6 +431,7 @@ if (!rend) {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
   });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
+  const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
   const amigosCena = criarAmigosCena(cena);
   const lugares = criarLugares(cena, {
@@ -1000,6 +1002,7 @@ if (!rend) {
     ceu.aplicarQualidade(qReal);
     agua.aplicarQualidade(qReal);
     espalhar.aplicarQualidade(qReal);
+    relva.aplicarQualidade(qReal);
     terreno.aplicarQualidade(qReal);
   }
 
@@ -1992,10 +1995,19 @@ if (!rend) {
       renderer: rend.renderer,
       cena,
       camera,
+      relva,
       obterEstado: () => estado,
       trocarEstado: (fn) => { estado = fn(estado); },
     };
   }
+
+  const movReduzido = () => Boolean(
+    estado.opcoes?.movimentoReduzido
+    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
+  const focoRelvaFixa = () => (opcoesDev.vista === 'geral'
+    ? camera.position
+    : (animados[0]?.dragao.raiz.position ?? { x: alvoControle[0], y: alvoControle[1], z: alvoControle[2] }));
 
   const mostrarTudo = import.meta.env.DEV && opcoesDev.vista === 'geral';
   terreno.atualizar(camera.position);
@@ -2004,6 +2016,11 @@ if (!rend) {
   bichos.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
   amigosCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
+  relva.atualizar(
+    opcoesDev.parado ? opcoesDev.tempo : 0,
+    vistaFixa ? focoRelvaFixa() : (estado.etapa === 'jogando' ? estado.posicao : aoLadoDe('ninho')),
+    { imediato: opcoesDev.parado, congelarVento: movReduzido() },
+  );
 
   if (import.meta.env.DEV && opcoesDev.vista === 'caderno') {
     cadernoTela.abrir(estado, {
@@ -2098,6 +2115,7 @@ if (!rend) {
         relogioFeito: Boolean(estado.relogioFeito),
       });
       agua.atualizar(t, focoAgua.x, focoAgua.z);
+      relva.atualizar(t, focoRelvaFixa(), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
     } else if (dragaoJogador) {
       if (estado.etapa !== 'jogando') {
         if (estado.etapa === 'nome') {
@@ -2106,6 +2124,7 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
+        relva.atualizar(t, aoLadoDe('ninho'), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
       } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua)) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
@@ -2141,6 +2160,7 @@ if (!rend) {
           posicoesBichos: posicoesBichosParado,
         });
         agua.atualizar(t, estado.posicao.x, estado.posicao.z);
+        relva.atualizar(t, estado.posicao, { imediato: true, congelarVento: movReduzido() });
         lugares.atualizarEstado(estado, dirSolAtual(), t);
         hud.atualizar(estado, {
           visivel: opcoesDev.vista !== 'caderno' && opcoesDev.vista !== 'calendario-lua' && opcoesDev.vista !== 'mapa' && opcoesDev.vista !== 'armario' && opcoesDev.vista !== 'festival' && opcoesDev.vista !== 'cartao-festival' && opcoesDev.hudForcado !== false,
@@ -2178,6 +2198,7 @@ if (!rend) {
           terreno.atualizar(camera.position);
           espalhar.atualizar(camera.position);
           agua.atualizar(t, ninhoCentro.x, ninhoCentro.z);
+          relva.atualizar(t, ninhoCentro, { congelarVento: movRed });
           amigosCena.atualizar(t, estado, camera.position);
           segredosCena.atualizar(t, estado, camera.position);
           efeitos.atualizar(t, estado, {
@@ -2319,6 +2340,9 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
+        relva.atualizar(t, p, {
+          congelarVento: Boolean(estado.opcoes?.movimentoReduzido || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+        });
         const infoPista = textoDaPista(estado.pistaAtual ?? pistaAtual(estado), estado, estado.nivel);
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,

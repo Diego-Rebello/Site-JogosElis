@@ -220,11 +220,19 @@ capturas.
 7. Não faz sombra, só recebe.
 
 **Aceite:**
-- [ ] Capturas `chao`, `voo`, `floresta` e uma Ilha do Céu.
-- [ ] Teste: a mesma quadra gera as mesmas posições; nenhuma posição cai num lugar proibido do passo 3.
-- [ ] Todos os bichos e plantas do caderno continuam visíveis (as fotos do caderno numa folha só, antes e
+- [x] Capturas `chao`, `voo`, `floresta` e uma Ilha do Céu.
+- [x] Teste: a mesma quadra gera as mesmas posições; nenhuma posição cai num lugar proibido do passo 3.
+- [x] Todos os bichos e plantas do caderno continuam visíveis (as fotos do caderno numa folha só, antes e
   depois).
-- [ ] Nenhum quadro acima de 4 ms por causa do capim, a pé e em Rajada baixa.
+- [x] Nenhum quadro acima de 4 ms por causa do capim, a pé e em Rajada baixa.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-a4.jpg`](j16-visual-referencia/capturas/jogo-a4.jpg) (jogo × referência, Ilha do Céu e Leve) e
+[`jogo-a4-caderno.jpg`](j16-visual-referencia/capturas/jogo-a4-caderno.jpg) (10 itens do caderno em solo verde, Leve × Normal).
+- Quadras de 8 m (`7×7` pontos determinísticos, cache até 600 quadras) com orçamento de `1,2 ms` por quadro: no Chrome headless, `relva.atualizar` fez **0,14 ms** de média (**2,0 ms** máx) a pé e **0,63 ms** de média (**1,7 ms** máx) em Rajada (48 m/s).
+- Vista `?vista=jogo` (`?medir` / captura): **207–210 chamadas**, **319,7–385,9 mil triângulos** no Normal (**157 chamadas**, **233,3 mil triângulos** no Leve). JS em **131,84 kB** gzip.
+- Grade espacial de áreas proibidas cobre `LUGARES` com `plano`, troncos/pedras de `obstaculosPerto` (pulando `ilhaDoCeu`), fitas dos rios/cachoeira, segredos no chão, bichos pequenos (base e trajeto), plantas do caderno e estrelas perto do chão.
+- Os 5 testes em `tests/ilhas-dos-dragoes-relva.test.js` provam determinismo, zonas proibidas, Ilhas do Céu (`topoDaIlhaDoCeu`), corte acima de 34 m, modo Leve, movimento reduzido e orçamento incremental. Falta medir o tempo de placa de vídeo no i3 (Validação V-A).
 
 > **Validação V-A:** preview no computador da Elis, com os números da Etapa 0 repetidos. Se a média passar
 > de 18 ms no Normal, corte nesta ordem: tufos pela metade, raio de 30 m, marola fina do mar.

@@ -1,4 +1,4 @@
-// O que já entrou no jogo (A1: céu, nuvens e copas; A2: chão; A3: mar) aparece também no `?antes`; o visual antigo fica nas capturas.
+// O que já entrou no jogo (A1: céu, nuvens e copas; A2: chão; A3: mar; A4: capim) aparece também no `?antes`; o visual antigo fica nas capturas.
 // cena.js — monta a mesma vista com o visual de hoje (?antes) ou com o proposto, usando os módulos do jogo.
 
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { criarEspalhamento } from '../../../Games/ilhas-dos-dragoes/cena/espalha
 import { criarLugares } from '../../../Games/ilhas-dos-dragoes/cena/lugares.js';
 import { criarTerreno } from '../../../Games/ilhas-dos-dragoes/cena/terreno.js';
 import { acabarDragao, vestirDragao } from './dragao-pele.js';
-import { criarRelva } from './relva.js';
+import { criarRelva } from '../../../Games/ilhas-dos-dragoes/cena/relva.js';
 
 const url = new URLSearchParams(location.search);
 const antes = url.has('antes');
@@ -54,8 +54,7 @@ const espalhar = criarEspalhamento(cena);
 const lugares = criarLugares(cena);
 criarTerreno(cena, foco);
 const agua = criarAgua(cena, { foco, imediato: true });
-let relva = null;
-if (!antes) relva = criarRelva(cena);
+const relva = criarRelva(cena);
 
 const dragoes = V.d.map((d) => {
   const base = criarDragao({ especie: d.especie ?? 'elis', idade: d.idade });
@@ -88,7 +87,7 @@ renderer.setAnimationLoop((ms) => {
   espalhar.atualizar(camera.position);
   lugares.atualizar(t, camera.position);
   agua.atualizar(t, foco.x, foco.z);
-  relva?.atualizar(t, foco);
+  relva.atualizar(t, foco, { imediato: parado });
   espalhar.balancar(t);
   renderer.render(cena, camera);
   quadros += 1;
