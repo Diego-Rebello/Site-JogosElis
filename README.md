@@ -326,8 +326,8 @@ o Chrome em `http://localhost:5173`; rode `npm run dev` antes.
 
 ## Como desenvolver, testar e compilar
 
-Um `package.json` só, na raiz. Requer Node.js 22.23.4+, 24.22.1+ ou 26.12.1+ (o campo `engines`
-do `package.json`; o Netlify usa a 22.23.4 fixada no `netlify.toml`).
+Um `package.json` só, na raiz. Requer Node.js 22.23.5+, 24.22.3+ ou 26.13.1+ (o campo `engines`
+do `package.json`; o Netlify usa a 22.23.5 fixada no `netlify.toml`).
 
 ```bash
 npm install       # uma vez
@@ -337,9 +337,15 @@ npm test          # testes de lógica pura (sem navegador, sem rede)
 npm run typecheck # confere os tipos sem gerar arquivos
 npm run build     # gera o dist/ completo e o service worker
 npm run preview   # serve o dist/ para conferir o resultado
+npm run conferir  # abre todas as páginas do dist/ no Chrome com os cabeçalhos do _headers
 ```
 
-O `npm run build` é exatamente o que o Netlify roda. Ele faz duas coisas: `vite build`, que
+O `npm run conferir` (depois do `npm run build`) abre cada página do `dist/` no Google Chrome
+instalado, sem janela, servida com os cabeçalhos de `public/_headers` (CSP inclusive), aperta
+alguns botões e acusa violação de CSP, exceção, erro de console ou arquivo faltando. É o teste
+de qualquer mudança no `_headers`: uma CSP errada não aparece no `npm test` nem no build.
+
+O `npm run build` é a última etapa do que o Netlify roda. Ele faz duas coisas: `vite build`, que
 compila todas as páginas (uma entrada por página no `vite.config.ts`) em `dist/`, e `scripts/gerar-service-worker.mjs`, que lê o que foi
 gerado e escreve o `dist/sw.js` com a lista de precache e a versão.
 
@@ -427,7 +433,9 @@ A publicação é automática:
 
 - Hospedagem: **Netlify**, projeto `jogosdaelis`.
 - Deploy contínuo a partir do GitHub, branch `main`, com *auto publishing* ligado.
-- O `netlify.toml` roda `npm ci`, `npm test` e `npm run build`.
+- O `netlify.toml` roda `npm ci --ignore-scripts`, `npm test`, `npm run typecheck` e `npm run build`.
+- O Dependabot (`.github/dependabot.yml`) abre no máximo um PR agrupado por mês com
+  atualizações; ele ganha preview como qualquer outro e só entra depois de conferido.
 - Somente a pasta `dist/` é publicada; um teste quebrado impede o deploy.
 
 Ou seja, **todo push (ou merge de PR) na `main` publica o site**. O fluxo de trabalho:

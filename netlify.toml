@@ -1,8 +1,10 @@
 [build]
-  command = "npm ci && npm test && npm run build"
+  # --ignore-scripts: os pacotes não rodam scripts de instalação no build (S05). Se o esbuild
+  # reclamar de binário no log do Netlify, tirar a opção e anotar o motivo aqui.
+  command = "npm ci --ignore-scripts && npm test && npm run typecheck && npm run build"
   publish = "dist"
 
 [build.environment]
-  # Versão exata: 22.23.4 é a primeira da linha 22 com as correções de
-  # segurança do Node de 21/10/2026. Subir junto com cada novo aviso.
-  NODE_VERSION = "22.23.4"
+  # Versão exata: 22.23.5 é a primeira da linha 22 com as correções de
+  # segurança do Node de 11/11/2026. Subir junto com cada novo aviso.
+  NODE_VERSION = "22.23.5"

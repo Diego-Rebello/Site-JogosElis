@@ -1,0 +1,13 @@
+# Avisa (com um PR por mês, no máximo 3 abertos) quando houver dependência nova ou com
+# correção de segurança. Cada PR ganha deploy preview e só entra depois de conferido.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      dependencias:
+        patterns: ["*"]
+        update-types: [minor, patch]
