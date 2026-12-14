@@ -220,11 +220,47 @@ capturas.
 7. Não faz sombra, só recebe.
 
 **Aceite:**
-- [ ] Capturas `chao`, `voo`, `floresta` e uma Ilha do Céu.
-- [ ] Teste: a mesma quadra gera as mesmas posições; nenhuma posição cai num lugar proibido do passo 3.
-- [ ] Todos os bichos e plantas do caderno continuam visíveis (as fotos do caderno numa folha só, antes e
+- [x] Capturas `chao`, `voo`, `floresta` e uma Ilha do Céu.
+- [x] Teste: a mesma quadra gera as mesmas posições; nenhuma posição cai num lugar proibido do passo 3.
+- [x] Todos os bichos e plantas do caderno continuam visíveis (as fotos do caderno numa folha só, antes e
   depois).
-- [ ] Nenhum quadro acima de 4 ms por causa do capim, a pé e em Rajada baixa.
+- [x] Nenhum quadro acima de 4 ms por causa do capim, a pé e em Rajada baixa.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-a4.jpg`](j16-visual-referencia/capturas/jogo-a4.jpg) (jogo × referência, Ilha do Céu e Leve) e
+[`jogo-a4-caderno.jpg`](j16-visual-referencia/capturas/jogo-a4-caderno.jpg) (10 itens do caderno em solo verde, Leve × Normal).
+- Quadras de 8 m (`7×7` pontos determinísticos, cache até 600 quadras) com orçamento de `1,2 ms` por quadro: no Chrome headless, `relva.atualizar` fez **0,14 ms** de média (**2,0 ms** máx) a pé e **0,63 ms** de média (**1,7 ms** máx) em Rajada (48 m/s).
+- Vista `?vista=jogo` (`?medir` / captura): **207–210 chamadas**, **319,7–385,9 mil triângulos** no Normal (**157 chamadas**, **233,3 mil triângulos** no Leve). JS em **131,84 kB** gzip.
+- Grade espacial de áreas proibidas cobre `LUGARES` com `plano`, troncos/pedras de `obstaculosPerto` (pulando `ilhaDoCeu`), fitas dos rios/cachoeira, segredos no chão, bichos pequenos (base e trajeto), plantas do caderno e estrelas perto do chão.
+- Os 5 testes em `tests/ilhas-dos-dragoes-relva.test.js` provam determinismo, zonas proibidas, Ilhas do Céu (`topoDaIlhaDoCeu`), corte acima de 34 m, modo Leve, movimento reduzido e orçamento incremental. Falta medir o tempo de placa de vídeo no i3 (Validação V-A).
+
+**Revisão da Etapa A4 (2026-12-13).** Jogando no Chrome sem janela (andar, decolar, Rajada, subir), sem
+nenhum erro no console, `relva.atualizar` ficou em 0,7 a 1,5 ms de média, com máximo de 1,9 ms. Corrigido:
+- **As pegadas do Faro sumiam no capim.** Elas ficam rente ao chão, e do 3.º passo em diante o capim as
+  cobria; no Leve a trilha aparecia inteira. Agora `efeitos.trilhaDoFaro()` diz onde estão as pegadas, e o
+  shader do capim encolhe os tufos a menos de 1,3 a 2,1 m dessa linha. Fica um caminho amassado até o alvo,
+  sem custo de CPU. Folha: [`jogo-a4-faro.jpg`](j16-visual-referencia/capturas/jogo-a4-faro.jpg)
+  (Leve, capim antes e capim depois).
+- **Capim e flores usam o mesmo programa de shader.** O three reconhece o programa pelo texto do
+  `onBeforeCompile`, que era igual nos dois. Por isso o `clarear` (só do capim) valia também para as flores,
+  dependendo de quem compilava primeiro. Agora os dois usam o mesmo material, e há um teste para isso. As
+  flores continuam ×1,35, como na referência; a captura `chao` saiu igual pixel a pixel.
+- O cache de quadras jogava fora a quadra **guardada** há mais tempo, mesmo se ainda estivesse na tela.
+  Agora joga fora a **usada** há mais tempo.
+- O teste de 4 ms mede tempo de relógio e falhou uma vez com a suíte inteira rodando. Agora pode repetir
+  até 2 vezes.
+- Conferido por script: nenhuma entrada do caderno em ponto fixo, de qualquer aba, nem planta espalhada, tem
+  tufo a menos de 1,5 m. As exceções são o beija-flor e o vaga-lume, que voam, e o dragão-nuvem, que é maior
+  que o capim.
+
+Para o Diego olhar:
+- Os 18 `LUGARES` com `plano` ficam sem capim, não só os 4 do passo 3: também os 6 mirantes, a Casa da
+  Coruja, a Árvore Oca e o Círculo de Cogumelos (raio de 7 a 14 m). Fica uma clareira. Se preferir capim
+  nesses lugares, basta tirá-los da lista.
+- Na vista `floresta` são **512 mil triângulos**, acima do teto de 500 mil, que vale para a vista `jogo`
+  (lá são 386 mil). Medir no i3 na V-A; se pesar, use a ordem de corte de lá.
+- A pé, as flores chegam ao teto de 420. As de longe somem primeiro, porque as quadras vão da mais perto
+  para a mais longe.
 
 > **Validação V-A:** preview no computador da Elis, com os números da Etapa 0 repetidos. Se a média passar
 > de 18 ms no Normal, corte nesta ordem: tufos pela metade, raio de 30 m, marola fina do mar.
@@ -252,12 +288,47 @@ capturas.
 6. As colisões e o alcance das estrelas não mudam: `CORPO_DO_DRAGAO` e `ALCANCE_DA_ESTRELA` ficam iguais.
 
 **Aceite:**
-- [ ] Capturas `costas`, `perto` e `idades` iguais às da referência.
-- [ ] Folha com 10 enfeites × 3 idades, sem nada atravessado nem flutuando.
-- [ ] Folha com as 12 cores de corpo: as escamas aparecem na mais clara e na mais escura.
-- [ ] Todas as poses (parado, andando, sentado, feliz, voando, planando, soprando, carregando), de lado,
+- [x] Capturas `costas`, `perto` e `idades` iguais às da referência.
+- [x] Folha com 10 enfeites × 3 idades, sem nada atravessado nem flutuando.
+- [x] Folha com as 12 cores de corpo: as escamas aparecem na mais clara e na mais escura.
+- [x] Todas as poses (parado, andando, sentado, feliz, voando, planando, soprando, carregando), de lado,
   sem dobra nem buraco na pele.
-- [ ] ≤ 30 malhas e ≤ 20 mil triângulos, nas 3 idades.
+- [x] ≤ 30 malhas e ≤ 20 mil triângulos, nas 3 idades.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-b1.jpg`](j16-visual-referencia/capturas/jogo-b1.jpg) (`costas`, `perto` e `idades` × referência),
+[`jogo-b1-enfeites.jpg`](j16-visual-referencia/capturas/jogo-b1-enfeites.jpg) (10 enfeites × 3 idades),
+[`jogo-b1-cores.jpg`](j16-visual-referencia/capturas/jogo-b1-cores.jpg) (12 cores da `PALETA`) e
+[`jogo-b1-poses.jpg`](j16-visual-referencia/capturas/jogo-b1-poses.jpg) (8 poses vistas de lado).
+- `Games/ilhas-dos-dragoes/cena/dragao-pele.js` com `vestirDragao`, `acabarDragao`, `montarDragao`, `descartarDragao` e `estatuaDoDragao`; todas as 5 montagens trocadas (`tela.js`, `cena/retratos.js`, `cena/amigos.js`), comprovado por teste.
+- `atualizarCoresDragao` atualiza `uCorpo`, `uBarriga` e `color` + `aEmissive` das asas (`papel === 'asa'`); `definirBrilhoLua` atualiza `uBrilhoLua` na pele e nas malhas juntadas.
+- `enfeites.js` (idêntico na referência, teste verde) ajustado com `peleArcoIrisVelas` para acompanhar a curva das velas de `velaDaAsa`, golas de `lenco`/`cachecol` para o pescoço novo e altura da `mochila`.
+- Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (8/8 verdes): ≤ 30 malhas e ≤ 20 mil triângulos nas 8 espécies × 3 idades (olho otimizado em `trocarOlho` para manter `nuvem` jovem/filhote dentro do teto), `boca` na mesma posição mundial nas 8 poses × 3 idades, e testes de sopro (`tests/ilhas-dos-dragoes-voo-suave.test.js`) verdes.
+- Vista `?vista=jogo&estado=demo&medir`: **221 chamadas**, **387.006 triângulos** no Normal (**170 chamadas**, **236.960 triângulos** no Leve), console sem erros. JS em **137,54 kB** gzip.
+
+**Revisão da Etapa B1 (2026-12-13).** Joguei no Chrome sem janela, de dia e de noite, troquei cor e idade
+várias vezes e comparei com o jogo de antes da B1. Trocar a cor pinta a pele, crescer não deixa pele velha
+na cena, o enfeite volta depois de crescer e o console fica limpo. Corrigido:
+- **À noite o dragão ficava claro e o poder da Lua quase não fazia diferença.** A luz própria (×0,10) e o
+  contorno da pele e da cabeça valiam igual de dia e de noite; a referência só mostra o dia. Agora os dois
+  seguem a luz do dia (`definirLuzDoDia(1 - fatorNoite)`, de 1 de dia a 0,2 à noite), e a Lua, a barriga do
+  dragão-brasa e as pintas do dragão-lua continuam acesas. De dia nada muda. Folha:
+  [`jogo-b1-noite.jpg`](j16-visual-referencia/capturas/jogo-b1-noite.jpg) (antes da B1, B1 e revisão; sem e
+  com a Lua).
+- As fotos do caderno ficam guardadas: o dragão sai nelas com a luz da hora da foto (estúdio = dia), não com
+  a hora em que ela abriu o caderno.
+- **As estátuas do Santuário saíam facetadas.** `estatuaDoDragao` tirava o índice da pele antes de calcular
+  as normais, e cada triângulo ficava com a sua. Agora a pele da estátua é lisa como a do dragão vivo, com
+  teste (o código antigo deixava 3.841 normais quebradas).
+- Teste novo: `tests/ilhas-dos-dragoes-luz-do-dia.test.js`. 1.032 testes, typecheck e build ok; JS em
+  **137,97 kB** gzip.
+
+Para o Diego olhar:
+- **Chapéu:** os chifres novos, abertos em V, atravessam a aba do chapéu (os antigos ficavam escondidos
+  debaixo dele). Lê-se como “chifres passando por furos do chapéu”. Se incomodar, a mudança é de arte: vai
+  primeiro para a referência (chapéu mais alto ou com furos).
+- As capturas `perto` e `costas` do jogo saíram sem capim, porque nas vistas fixas o capim segue o dragão
+  dela, que não existe ali. No jogo o capim aparece normalmente.
 
 #### Etapa B2 — Os amigos
 
@@ -269,9 +340,29 @@ capturas.
 3. Retratos do caderno, Santuário e Festival com os dragões novos.
 
 **Aceite:**
-- [ ] Capturas `especies`, `?vista=santuario` e o Festival (na vez de cada amigo).
-- [ ] As 8 fotos da aba Dragões numa folha só.
-- [ ] `?medir` no Santuário, com os 7 amigos juntos: é o pior caso.
+- [x] Capturas `especies`, `?vista=santuario` e o Festival (na vez de cada amigo).
+- [x] As 8 fotos da aba Dragões numa folha só.
+- [x] `?medir` no Santuário, com os 7 amigos juntos: é o pior caso.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-b2-amigos.jpg`](j16-visual-referencia/capturas/jogo-b2-amigos.jpg) (`especies` × referência, `?vista=santuario`, `?vista=noite` e Festival na vez de cada um dos 7 amigos) e
+[`jogo-b2-retratos.jpg`](j16-visual-referencia/capturas/jogo-b2-retratos.jpg) (as 8 fotos da aba Dragões do caderno).
+- `uBrilhoBarriga` (0,55 no dragão-brasa) e `uBrilhoCorpo` (0x2a3c8f × 0,55 no dragão-lua) ligados no shader da pele; as 7 pintas luminosas do dragão-lua são ajustadas para a casca da pele nova em `vestirDragao`, garantindo visibilidade completa sem enterrar.
+- `estatuaDoDragao(dragao)` em `cena/dragao-pele.js` (e `emissiveIntensity: 0` em `criarMaterialDragao()` de `cena/dragao.js` para `juntarComCores` preservar `aEmissive`) congela os amigos sentados a > 16 m no Santuário numa malha só mantendo pose, escamas, barriga e brilhos.
+- Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (11/11 verdes): brilhos de `brasa` e `lua`, pintas luminosas, `estatuaDoDragao` e peças próprias das 7 espécies.
+- `?medir` em `?vista=santuario` (pior caso, 7 amigos juntos): **256 chamadas**, **604.186 triângulos** (Normal e Bonito), console sem erros. JS em **137,76 kB** gzip.
+
+**Revisão da Etapa B2 (2026-12-14):** confere com o plano.
+- Brilhos de volta: a barriga do dragão-brasa e o azul do dragão-lua ficam fora do `uLuzDoDia` (revisão da
+  B1) e continuam acesos à noite; as pintas do dragão-lua aparecem na pele (vista `especies` às 22h).
+- Festival conferido de novo depois da revisão da B1: cada amigo continua claro na luz da festa.
+- A estátua (amigo sentado a mais de 16 m) usa o material colorido das peças: tem a luz própria fixa
+  (cor × 0,10) e não tem contorno nem `uLuzDoDia`. Comparado no Santuário, de dia não se vê diferença, e à
+  noite só o dragão-lua fica lá, com o brilho azul por cima. **Não mudou**: um material próprio para a
+  estátua seria mais um shader para compilar no i3, sem ganho visível. Voltar a isso se aparecer na V-B.
+- Limpeza: uma variável sem uso no ajuste das pintas.
+- A folha `jogo-b2-amigos.jpg` é de antes da revisão da B1: na vista `noite`, o dragão dela ainda aparece
+  claro demais.
 
 > **Validação V-B:** a Elis vê o dragão dela, com o nome, as cores e o enfeite que ela já tinha.
 
@@ -283,6 +374,31 @@ capturas.
 3. Tirar o `?medir` do build (Etapa 0).
 4. Atualizar as seções 0, 1.3 e 2.4 do plano J16, o `MELHORIAS.md` e regravar as capturas do jogo.
 5. Abrir uma cópia do mundo da Elis de antes da Fase A: tudo no lugar.
+
+**Aceite:**
+- [x] 6 capturas da vista do jogo (Leve, Normal, Bonito × Dia e Noite): [`jogo-c1-modos.jpg`](j16-visual-referencia/capturas/jogo-c1-modos.jpg) (**170/173** chamadas e **237–239 mil** triângulos no Leve; **221/222** chamadas e **387 mil** triângulos no Normal e Bonito).
+- [x] Qualidade Automática (`qualidade.js`): reavalia ao mudar de ilha e só rebaixa para o Leve após 2 medidas ruins seguidas (> 22 ms); 5 testes verdes em `tests/ilhas-dos-dragoes-qualidade.test.js`.
+- [ ] `?medir` fora do build: **adiado** na revisão da C1. A V-A (preview no i3 com os números da Etapa 0) ainda não foi feita e precisa dele; a `main` publicada já tem o `?medir` desde a Etapa 0. Tirar depois da V-A, antes do merge na `main` (voltar o teste de DEV para 1 `location.search`).
+- [x] Seções 0 e 2.4 de `PLANO-J16-ILHAS-DOS-DRAGOES.md`, `MELHORIAS.md` e folha atualizada [`jogo-c1-geral.jpg`](j16-visual-referencia/capturas/jogo-c1-geral.jpg) atualizados.
+- [x] Cópia do mundo da Elis de antes da Fase A (`LUZ DA NOITE`, adulto, Desafio, 91 estrelas, 96/96 caderno, 7 amigos, 7 poderes, asas arco-íris) testada tanto em teste unitário quanto no navegador real: abre pelo botão “Continuar”, sem erros no console.
+- [ ] Validações presenciais no i3 da Elis (Etapa 0 / V-A e mostrar `idades-depois.jpg` / dragão dela em V-B — falta o Diego/Elis).
+
+**Feito em 2026-12-13, aguardando validações presenciais do Diego/Elis.** JS final em **138,01 kB** gzip (`npm test`: 94 arquivos, 1.034 testes verdes; `npm run typecheck` e `npm run build` limpos).
+
+**Revisão da Etapa C1 (2026-12-14):**
+- O medidor do Automático (`qualidade.js`) e o seu uso em `tela.js` conferem com o passo 2: nova janela de 5 s
+  ao chegar numa ilha (até 1,15 × o raio), sobre o mar a janela continua, e só rebaixa depois de 2 janelas
+  ruins seguidas. Escolher “Automático” na pausa recomeça a medida.
+- O `?medir` **voltou** ao build de preview (ver o aceite acima): sem ele não dá para fazer a V-A.
+- A coluna da noite de `jogo-c1-modos.jpg` foi gravada antes da revisão da B1 e mostrava o dragão claro
+  demais à noite. A folha foi **regravada** com o código atual (mesma vista, `hora=12` e `hora=22`).
+  O quadro “Noite (Dragão-lua)” de `jogo-c1-geral.jpg` ainda é de antes da revisão.
+- Passo 5 conferido de novo no navegador: um mundo avançado no formato de sempre (versão 1, igual ao da
+  `main`) abre pelo “Continuar” com nome, idade, 91 estrelas, 96/96, 7 poderes e asas arco-íris, sem
+  erro no console e sem ir para `…:quebrado`. Não é a cópia real do computador da Elis: essa fica para a
+  V-B. O teste em `ilhas-dos-dragoes-qualidade.test.js` monta o mesmo mundo à mão.
+- A seção 1.3 do plano J16 (controles e voo) não tinha nada do visual para atualizar.
+- Depois da revisão: 95 arquivos e 1.037 testes verdes, typecheck e build limpos, JS em **138,24 kB** gzip.
 
 ---
 

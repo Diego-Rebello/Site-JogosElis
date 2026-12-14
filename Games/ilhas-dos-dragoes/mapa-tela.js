@@ -1,5 +1,5 @@
 import {
-  GRADE, ILHAS, LUGARES, alturaDoTerreno, corDoChao, inclinacao, quadradoDe, ruido, rumoDe,
+  GRADE, LUGARES, alturaDoTerreno, corDoChao, inclinacao, quadradoDe, ruido, rumoDe, todasAsIlhas,
 } from './mundo.js';
 import { deBase64, nevoaSuave } from './mapa.js';
 import { contagens, mapaCaderno } from './caderno.js';
@@ -66,6 +66,7 @@ const ICONE_LISTA_ILHAS = {
   vulcao: 'vulcao',
   gelo: 'montanha-neve',
   canion: 'deserto',
+  misteriosa: 'ilha',
 };
 
 /**
@@ -136,23 +137,27 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       });
     }
 
+    const ilhas = todasAsIlhas();
     const mirantesAtivos = new Set(estado.mirantes ?? []);
     const descobertas = mapaCaderno(estado);
     const ilhasConhecidas = new Set(
-      ILHAS
+      ilhas
         .filter(i => mirantesAtivos.has(i.id) || (estado.ilhasConhecidas ?? []).includes(i.id) || i.id === 'ninho')
         .map(i => i.id),
     );
+    const ID_ENTRADA_ILHA_MAPA = {
+      ninho: 'ilha-do-ninho',
+      floresta: 'floresta-dos-cogumelos',
+      vulcao: 'monte-brasa',
+      gelo: 'picos-gelados',
+      lagoa: 'lagoa-de-cristal',
+      canion: 'canion-cantante',
+      misteriosa: 'ilha-misteriosa',
+    };
     // Na demo, o mirante/ilha descoberta no caderno também aparece revelada
-    for (const ilha of ILHAS) {
-      const idCadernoIlha = ilha.id === 'ninho'
-        ? 'ilha-do-ninho'
-        : (ilha.id === 'floresta'
-          ? 'floresta-dos-cogumelos'
-          : (ilha.id === 'vulcao'
-            ? 'monte-brasa'
-            : (ilha.id === 'gelo' ? 'picos-gelados' : (ilha.id === 'lagoa' ? 'lagoa-de-cristal' : 'canion-cantante'))));
-      if (descobertas[idCadernoIlha]) {
+    for (const ilha of ilhas) {
+      const idCadernoIlha = ID_ENTRADA_ILHA_MAPA[ilha.id];
+      if (idCadernoIlha && descobertas[idCadernoIlha]) {
         ilhasConhecidas.add(ilha.id);
       }
     }
@@ -173,7 +178,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       }
     }
 
-    for (const ilha of ILHAS) {
+    for (const ilha of ilhas) {
       if (!ilhasConhecidas.has(ilha.id)) continue;
       const nomeEl = document.createElement('div');
       nomeEl.className = 'mapa__nome';
@@ -224,8 +229,8 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     if (elLista) {
       const c = contagens(estado);
       const ilhasOrdenadas = [
-        ...ILHAS.filter(i => ilhasConhecidas.has(i.id)),
-        ...ILHAS.filter(i => !ilhasConhecidas.has(i.id)),
+        ...ilhas.filter(i => ilhasConhecidas.has(i.id)),
+        ...ilhas.filter(i => !ilhasConhecidas.has(i.id)),
       ];
       const itensLista = ilhasOrdenadas.map((ilha) => {
         const li = document.createElement('li');
@@ -251,7 +256,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
           li.append(bar);
         } else {
           const span = document.createElement('span');
-          span.textContent = 'suba num mirante';
+          span.textContent = ilha.id === 'misteriosa' ? 'no quadrado C7' : 'suba num mirante';
           li.append(span);
         }
         return li;

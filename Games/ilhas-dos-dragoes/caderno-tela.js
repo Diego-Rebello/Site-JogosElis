@@ -1,6 +1,10 @@
 import { ILHAS } from './mundo.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens, mapaCaderno } from './caderno.js';
+import { formatarFala } from './falas.js';
+import { ESPECIES } from './cena/dragao.js';
+import { ORDEM_DOS_OVOS } from './cena/pecas-ilha.js';
+import { OVOS_INFO } from './ilha-nova.js';
 import { tocar } from '../../shared/sons.js';
 
 const ICONE_ILHA = {
@@ -10,6 +14,7 @@ const ICONE_ILHA = {
   gelo: 'montanha-neve',
   lagoa: 'ilha',
   canion: 'deserto',
+  misteriosa: 'ilha',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -101,8 +106,64 @@ function criarCalendarioLuaEl(estado) {
   return sec;
 }
 
+const NOME_CURTO_ESPECIE = {
+  folha: 'Folha',
+  brasa: 'Brasa',
+  gelo: 'Gelo',
+  agua: 'Água',
+  cristal: 'Cristal',
+  nuvem: 'Nuvem',
+  lua: 'Lua',
+};
+
+const hexCor = n => `#${n.toString(16).padStart(6, '0')}`;
+
+function criarSvgDoOvo(especie, tamanho = 40) {
+  const e = ESPECIES[especie] ?? ESPECIES.brasa;
+  const casca = hexCor(e.barriga);
+  const pinta = hexCor(e.corpo);
+  const contorno = hexCor(e.detalhe === 0xe9f8ff || e.detalhe === 0xdfe6ff ? e.corpo : e.detalhe);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'ovo-svg');
+  svg.setAttribute('width', String(tamanho));
+  svg.setAttribute('height', String(Math.round(tamanho * 1.2)));
+  svg.setAttribute('viewBox', '0 0 40 48');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const cascaEl = document.createElementNS(ns, 'path');
+  cascaEl.setAttribute('d', 'M20 2 C31 2 38 20 38 30 C38 41 30 46 20 46 C10 46 2 41 2 30 C2 20 9 2 20 2 Z');
+  cascaEl.setAttribute('fill', casca);
+  cascaEl.setAttribute('stroke', contorno);
+  cascaEl.setAttribute('stroke-width', '2.5');
+  svg.append(cascaEl);
+
+  for (const [cx, cy, rx, ry] of [[13, 22, 4, 3.2], [26, 15, 3, 2.4], [25, 33, 5, 3.8], [11, 36, 2.6, 2.1]]) {
+    const el = document.createElementNS(ns, 'ellipse');
+    el.setAttribute('cx', String(cx));
+    el.setAttribute('cy', String(cy));
+    el.setAttribute('rx', String(rx));
+    el.setAttribute('ry', String(ry));
+    el.setAttribute('fill', pinta);
+    svg.append(el);
+  }
+  const brilho = document.createElementNS(ns, 'ellipse');
+  brilho.setAttribute('cx', '14');
+  brilho.setAttribute('cy', '11');
+  brilho.setAttribute('rx', '3.2');
+  brilho.setAttribute('ry', '5');
+  brilho.setAttribute('fill', '#ffffff');
+  brilho.setAttribute('opacity', '0.45');
+  brilho.setAttribute('transform', 'rotate(-22 14 11)');
+  svg.append(brilho);
+  return svg;
+}
+
+export { criarSvgDoOvo };
+
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
+  ['misteriosa', 'Ilha Misteriosa'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
@@ -130,7 +191,83 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
 
   function nomeDaEntrada(entrada, estado) {
     if (entrada.id === 'faisca') return estado?.dragao?.nome || 'Faísca';
+    if (entrada.id?.startsWith('filhote-')) {
+      const esp = entrada.id.replace('filhote-', '');
+      return estado?.ilhaNova?.filhotes?.[esp]?.nome || entrada.nome;
+    }
     return entrada.nome;
+  }
+
+  function textoDaEntrada(entrada, estado) {
+    if (entrada.id?.startsWith('filhote-')) {
+      const esp = entrada.id.replace('filhote-', '');
+      const f = estado?.ilhaNova?.filhotes?.[esp];
+      return formatarFala(entrada.texto, {
+        filhote: f?.nome || entrada.nome,
+        dia: f?.dia || 1,
+      });
+    }
+    return entrada.texto;
+  }
+
+  function criarSecaoOvos(estado) {
+    const sec = document.createElement('section');
+    sec.className = 'ovos';
+    sec.setAttribute('aria-label', 'Os ovos');
+    const tit = document.createElement('h3');
+    tit.className = 'ovos__titulo';
+    tit.textContent = 'Os ovos';
+    sec.append(tit);
+
+    const il = estado?.ilhaNova ?? {};
+    const filhotes = il.filhotes ?? {};
+    const temOvos = Boolean(il.bercario) || il.capitulo >= 2 || Object.keys(filhotes).length > 0;
+    if (!temOvos) {
+      const vazio = document.createElement('p');
+      vazio.className = 'ovos__vazio';
+      vazio.textContent = 'Os ovos ainda vão chegar.';
+      sec.append(vazio);
+      return sec;
+    }
+
+    const grade = document.createElement('div');
+    grade.className = 'ovos__grade';
+    const prontos = new Set(il.dados?.ovosProntos ?? []);
+    for (const esp of ORDEM_DOS_OVOS) {
+      const f = filhotes[esp];
+      const pronto = prontos.has(esp);
+      const estadoOvo = f ? 'chocou' : (pronto ? 'pronto' : 'esperando');
+      const idOvo = `ovo:${esp}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.id = idOvo;
+      btn.className = `cartao cartao-ovo cartao-ovo--${estadoOvo}${selecionadaId === idOvo ? ' cartao--ativo' : ''}`;
+      if (f) {
+        const imgF = document.createElement('img');
+        imgF.className = 'cartao-ovo__filhote';
+        imgF.src = '/figuras/dragoes/dragao.svg';
+        imgF.alt = '';
+        btn.append(imgF);
+      } else {
+        btn.append(criarSvgDoOvo(esp, 40));
+      }
+      const rot = document.createElement('span');
+      rot.className = 'cartao-ovo__nome';
+      rot.textContent = f?.nome || NOME_CURTO_ESPECIE[esp] || esp;
+      const sinal = document.createElement('img');
+      sinal.className = 'cartao-ovo__sinal';
+      sinal.src = `/figuras/dragoes/${OVOS_INFO[esp]?.sinal ?? 'ovo'}.svg`;
+      sinal.alt = '';
+      btn.append(rot, sinal);
+      btn.addEventListener('click', () => {
+        tocar('clique');
+        selecionadaId = idOvo;
+        renderizar(estadoAtual);
+      });
+      grade.append(btn);
+    }
+    sec.append(grade);
+    return sec;
   }
 
   function escolherInicialDaAba(abaId, descobertasMap) {
@@ -147,8 +284,58 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     return { url: `/figuras/dragoes/${entrada.figura || 'brilho'}.svg`, ehSvg: true, estudio: false };
   }
 
+  function renderizarDetalheOvo(esp, estado) {
+    const info = OVOS_INFO[esp];
+    if (!info) return;
+    const f = estado?.ilhaNova?.filhotes?.[esp];
+    const fotoWrap = document.createElement('div');
+    fotoWrap.className = 'entrada__foto entrada__foto--ovo';
+    fotoWrap.append(criarSvgDoOvo(esp, 120));
+
+    const h3 = document.createElement('h3');
+    h3.textContent = f?.nome ? `${f.nome} (${info.amigo})` : `Ovo do ${info.amigo}`;
+
+    const pPrecisa = document.createElement('p');
+    pPrecisa.className = 'ovo-precisa';
+    const ic = document.createElement('img');
+    ic.src = `/figuras/dragoes/${info.sinal}.svg`;
+    ic.alt = '';
+    const bPrecisa = document.createElement('b');
+    bPrecisa.textContent = info.precisa;
+    pPrecisa.append(ic, document.createTextNode(' Precisa de '), bPrecisa, document.createTextNode('.'));
+
+    const pEstado = document.createElement('p');
+    pEstado.textContent = f?.nome
+      ? `Chocou no dia ${f.dia || 1} e agora mora na Ilha Misteriosa!`
+      : 'Ainda está esperando. Ovo de dragão não esfria nem estraga: ele só espera a hora dele.';
+
+    const pCur = document.createElement('p');
+    pCur.className = 'curiosidade';
+    const bCur = document.createElement('b');
+    bCur.textContent = 'De verdade: ';
+    pCur.append(bCur, document.createTextNode(info.deVerdade));
+
+    const selos = document.createElement('div');
+    selos.className = 'onde-achei';
+    for (const [fig, txt] of [['ilha', 'Ilha Misteriosa'], ['mapa', 'Quadrado C7']]) {
+      const span = document.createElement('span');
+      span.className = 'selo';
+      const img = document.createElement('img');
+      img.src = `/figuras/dragoes/${fig}.svg`;
+      img.alt = '';
+      span.append(img, document.createTextNode(` ${txt}`));
+      selos.append(span);
+    }
+
+    elDetalhe.replaceChildren(fotoWrap, h3, pPrecisa, pEstado, pCur, selos);
+  }
+
   function renderizarDetalhe(estado, descobertasMap) {
     if (!elDetalhe) return;
+    if (selecionadaId?.startsWith('ovo:')) {
+      renderizarDetalheOvo(selecionadaId.slice(4), estado);
+      return;
+    }
     const entrada = ENTRADA_POR_ID[selecionadaId];
     if (!entrada) {
       elDetalhe.replaceChildren();
@@ -177,10 +364,38 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
 
     const pTexto = document.createElement('p');
     pTexto.textContent = registro
-      ? entrada.texto
+      ? textoDaEntrada(entrada, estado)
       : `Dica da Coruja: ${entrada.dica}. Continue explorando para descobrir e anotar no caderno!`;
 
     const filhos = [fotoWrap, h3, pTexto];
+
+    if (entrada.id === 'ciclo-da-agua') {
+      const acesos = new Set(estado?.ilhaNova?.ciclo ?? []);
+      const etapasCiclo = [
+        ['evaporacao', '1. Evaporação'],
+        ['nuvem', '2. Nuvem'],
+        ['chuva', '3. Chuva'],
+        ['rio', '4. Riacho'],
+      ];
+      const box = document.createElement('div');
+      box.className = 'ciclo-agua';
+      box.setAttribute('aria-label', 'Etapas do ciclo da água');
+      etapasCiclo.forEach(([idPasso, rotulo], idx) => {
+        const ativo = acesos.has(idPasso);
+        const pill = document.createElement('span');
+        pill.className = `ciclo-agua__passo${ativo ? ' ciclo-agua__passo--aceso' : ''}`;
+        pill.textContent = rotulo;
+        box.append(pill);
+        if (idx < etapasCiclo.length - 1) {
+          const seta = document.createElement('span');
+          seta.className = `ciclo-agua__seta${ativo ? ' ciclo-agua__seta--acesa' : ''}`;
+          seta.setAttribute('aria-hidden', 'true');
+          seta.textContent = '→';
+          box.append(seta);
+        }
+      });
+      filhos.push(box);
+    }
 
     if (registro && entrada.deVerdade) {
       const pCur = document.createElement('p');
@@ -229,14 +444,20 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     estadoAtual = estado;
     const descobertasMap = mapaCaderno(estado);
     const totais = contagens(estado);
+    const abasVisiveis = ABAS_CADERNO.filter(
+      aba => aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta),
+    );
+    if (!abasVisiveis.some(a => a.id === abaAtual)) {
+      abaAtual = 'dragoes';
+    }
 
-    if (!selecionadaId || ENTRADA_POR_ID[selecionadaId]?.aba !== abaAtual) {
+    if (!selecionadaId || (!selecionadaId.startsWith('ovo:') && ENTRADA_POR_ID[selecionadaId]?.aba !== abaAtual)) {
       selecionadaId = escolherInicialDaAba(abaAtual, descobertasMap);
     }
 
     // Abas
     elAbas.replaceChildren(
-      ...ABAS_CADERNO.map((aba) => {
+      ...abasVisiveis.map((aba) => {
         const c = totais.porAba[aba.id] ?? { tem: 0, total: aba.total };
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -259,6 +480,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     let btnAtivoRef = null;
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
+      ...(abaAtual === 'misteriosa' ? [criarSecaoOvos(estado)] : []),
       ...entradasAba.map((ent) => {
         const reg = descobertasMap[ent.id];
         const ativo = ent.id === selecionadaId;

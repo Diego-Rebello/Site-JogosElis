@@ -165,11 +165,43 @@ export function alturaDaIlha(ilha, x, z) {
   return h * costa + (FUNDO_DO_MAR * 0.55) * (1 - costa);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Ilhas extras: as que só existem depois de um acontecimento do jogo (a Ilha Misteriosa, do
+// docs/planos/PLANO-J16-EXPANSAO.md). Sem definirIlhasExtras(), a lista fica vazia e o mundo é
+// exatamente o de sempre. O jogo só chama definirIlhasExtras() ANTES de montar a cena (ao abrir o
+// jogo ou ao acordar), nunca no meio do voo: o chão, a água, o capim e os obstáculos são
+// calculados uma vez só.
+// Cada ilha extra é como as de ILHAS, mais altura(x, z) (metros ou −Infinity fora dela) e
+// cor(x, y, z, s, n) (hex sRGB, como corDoChao).
+// ---------------------------------------------------------------------------------------------
+
+let extras = Object.freeze([]);
+let todas = ILHAS;
+
+export function definirIlhasExtras(lista = []) {
+  extras = Object.freeze([...lista]);
+  todas = extras.length ? Object.freeze([...ILHAS, ...extras]) : ILHAS;
+  alturaDoCentro.clear();
+}
+
+export function ilhasExtras() {
+  return extras;
+}
+
+/** As 6 ilhas de sempre e as extras que estiverem ligadas. */
+export function todasAsIlhas() {
+  return todas;
+}
+
 /** O relevo "cru", antes de aplainar os lugares. */
 export function alturaBruta(x, z) {
   let h = FUNDO_DO_MAR + ruido(x / 60, z / 60, 99) * 1.5;
   for (const ilha of ILHAS) {
     const hi = alturaDaIlha(ilha, x, z);
+    if (hi > h) h = hi;
+  }
+  for (const ilha of extras) {
+    const hi = ilha.altura(x, z);
     if (hi > h) h = hi;
   }
   return h;
@@ -210,7 +242,7 @@ export function inclinacao(x, z, passo = 1.5) {
 export function ilhaMaisProxima(x, z) {
   let melhor = null;
   let melhorD = Infinity;
-  for (const ilha of ILHAS) {
+  for (const ilha of todasAsIlhas()) {
     const d = Math.hypot(x - ilha.x, z - ilha.z) / ilha.raio;
     if (d < melhorD) {
       melhorD = d;
@@ -267,6 +299,7 @@ export const COR_CHAO = Object.freeze({
 /** Cor de um triângulo do chão (centro x, z, altura y, inclinação s, ruído n em [−1, 1]). */
 export function corDoChao(x, y, z, s, n) {
   const { ilha, d } = ilhaMaisProxima(x, z);
+  if (ilha.cor && d < 1.2) return ilha.cor(x, y, z, s, n);
   const C = COR_CHAO;
   if (y < -0.6) return C.areiaMolhada;
   const bioma = d < 1.2 ? ilha.bioma : 'mar';

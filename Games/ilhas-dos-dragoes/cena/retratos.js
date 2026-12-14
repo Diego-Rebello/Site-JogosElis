@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { criarDragao, juntarDragao, aplicarPose } from './dragao.js';
+import { aplicarPose } from './dragao.js';
+import { definirLuzDoDia, descartarDragao, montarDragao } from './dragao-pele.js';
 import { criarBicho } from './bichos.js';
 import { criarModeloSegredoEstudio } from './segredos.js';
 import * as P from './pecas.js';
@@ -83,13 +84,14 @@ export function criarRetratos({
       const idadeNum = ehElis
         ? (estado?.dragao?.idade === 'adulto' ? 1 : (estado?.dragao?.idade === 'jovem' ? 0.5 : 0))
         : (f.idade ?? 0.8);
-      const d = juntarDragao(criarDragao({
+      const d = montarDragao({
         especie: f.especie || 'elis',
         idade: idadeNum,
         cores: ehElis ? estado?.dragao?.cores : undefined,
-      }));
+      });
       aplicarPose(d, 'parado', 0.97);
       d.raiz.rotation.y = 0.32;
+      d.raiz.userData.dragao = d;
       return d.raiz;
     }
     if (f.tipo === 'bicho') {
@@ -150,6 +152,8 @@ export function criarRetratos({
     const alvoAnterior = renderer.getRenderTarget();
     let url = null;
     let desfazer = null;
+    // As fotos ficam guardadas: o dragão sai com a luz da hora da foto (estúdio = dia), não com a do jogo.
+    const diaAntes = definirLuzDoDia(1);
 
     try {
       if (f.tipo === 'dragao' || f.tipo === 'planta' || f.tipo === 'bicho' || f.tipo === 'segredo') {
@@ -162,6 +166,7 @@ export function criarRetratos({
         renderer.render(cenaEstudio, camEstudio);
         url = exportarAlvoParaDataUrl();
         cenaEstudio.remove(modelo);
+        if (modelo.userData?.dragao) descartarDragao(modelo.userData.dragao);
       } else if (f.tipo === 'cena' && cena) {
         // O dragão dela é refeito ao crescer e ao carregar o jogo: pega sempre o atual.
         const dragaoJogador = obterDragaoJogador();
@@ -185,7 +190,10 @@ export function criarRetratos({
         camMundo.updateProjectionMatrix();
         // A foto do lugar sai na hora dela (`foto.hora`, padrão meio-dia), não na hora do jogo:
         // senão, quem abre o caderno à noite guarda fotos escuras até recarregar a página.
-        if (ceu?.atualizarTempo) ceu.atualizarTempo(f.hora ?? 12, 1);
+        if (ceu?.atualizarTempo) {
+          const fatorNoite = ceu.atualizarTempo(f.hora ?? 12, 1);
+          definirLuzDoDia(1 - (fatorNoite ?? 0));
+        }
         // Só depois da hora: a sombra usa a direção do Sol da foto. O Sol, a Lua e as estrelas
         // acompanham a câmera da foto, e no quadro seguinte o jogo os leva de volta.
         if (ceu?.focarSombra) ceu.focarSombra(...mirar);
@@ -199,6 +207,7 @@ export function criarRetratos({
       url = null;
     } finally {
       desfazer?.();
+      definirLuzDoDia(diaAntes);
       renderer.setRenderTarget(alvoAnterior);
     }
 

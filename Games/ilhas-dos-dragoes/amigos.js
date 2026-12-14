@@ -52,6 +52,8 @@ export const POLEIROS_SANTUARIO = Object.freeze(Object.fromEntries(Object.entrie
   return [id, Object.freeze({ x: -18 + Math.cos(a) * 25, z: 262 + Math.sin(a) * 25, angulo })];
 })));
 
+const POLEIROS_CENTRO = Object.freeze({ x: -18, z: 262 });
+
 /** Os 6 esconderijos do dragão-folha na Floresta (Apêndice C.5). */
 export const ESCONDERIJOS_FOLHA = Object.freeze([
   Object.freeze({ x: -355, z: 145 }),
@@ -316,9 +318,28 @@ function concederAmizade(estado, amigoId, eventos) {
   return proximo;
 }
 
+/** Raio do Santuário em volta do Ninho: os poleiros ficam a 25 m do centro. */
+export const RAIO_SANTUARIO = 38;
+
+/**
+ * O amigo que voa junto conversa (balão com “Até logo”) só no Santuário e só quando não há outra
+ * ação: ele fica sempre a 5–8 m dela, e em qualquer outro lugar o E é do poder, do Ninho, dos
+ * segredos e das atividades. Longe do Santuário, o “Até logo” fica na pausa (seção 3.5).
+ */
+export function companhiaPertoParaFalar(estado, contexto = {}) {
+  const id = estado?.companhia;
+  const posC = contexto?.posCompanhia;
+  const p = estado?.posicao;
+  if (!id || !posC || !p || !NOME_AMIGO[id]) return null;
+  if (Math.hypot(p.x - POLEIROS_CENTRO.x, p.z - POLEIROS_CENTRO.z) > RAIO_SANTUARIO) return null;
+  if (Math.hypot(p.x - posC.x, p.z - posC.z) > 8 || Math.abs(p.y - posC.y) > 7) return null;
+  return { tipo: 'santuario', amigo: id, naCompanhia: true, rotulo: `E: conversar com o ${NOME_AMIGO[id]}` };
+}
+
 /** Verdadeiro quando o amigo já está no Santuário do Ninho (1.14 / D1). */
 export function estaNoSantuario(estado, amigoId, faseAtual = FASE_ATIVA) {
   if (!faseAtiva('D', faseAtual)) return false;
+  if (estado?.companhia === amigoId && !estado?.festivalEmCurso) return false;
   const info = obterEstadoAmigo(estado, amigoId);
   if (info.etapa !== 'amigo') return false;
   if (estado?.festivalEmCurso) return true;

@@ -34,7 +34,8 @@
       </div>
       <div class="contadores">
         <span><img src="/figuras/dragoes/estrela.svg" alt=""><span id="hud-estrelas">0 de 100</span></span>
-        <span><img src="/figuras/dragoes/caderno.svg" alt=""><span id="hud-descobertas">0 de 96</span></span>
+        <span id="hud-descobertas-wrap"><img src="/figuras/dragoes/caderno.svg" alt=""><span id="hud-descobertas">0 de 96</span></span>
+        <span id="hud-ilha-wrap" hidden><img src="/figuras/dragoes/ilha.svg" alt=""><span id="hud-ilha">0 de 13</span></span>
       </div>
     </section>
 
@@ -69,12 +70,48 @@
       <kbd>Espaço</kbd> subir · <kbd>Shift</kbd> descer · <kbd>E</kbd> poder
     </div>
 
+    <aside id="hud-termometro" class="termometro painel" aria-label="Termômetro" hidden>
+      <div class="termometro__titulo">Termômetro</div>
+      <div class="termometro__corpo">
+        <div id="termometro-trilho" class="termometro__trilho" hidden>
+          <span id="termometro-faixa" class="termometro__faixa"></span>
+        </div>
+        <div class="termometro__tubo">
+          <span id="termometro-liquido" class="termometro__liquido"></span>
+        </div>
+        <span id="termometro-bulbo" class="termometro__bulbo"></span>
+        <div class="termometro__escala" aria-hidden="true">
+          <span class="termometro__marca" style="bottom:0%">0</span>
+          <span class="termometro__marca" style="bottom:14.2857%">10</span>
+          <span class="termometro__marca" style="bottom:28.5714%">20</span>
+          <span class="termometro__marca" style="bottom:42.8571%">30</span>
+          <span class="termometro__marca" style="bottom:57.1429%">40</span>
+          <span class="termometro__marca" style="bottom:71.4286%">50</span>
+          <span class="termometro__marca" style="bottom:85.7143%">60</span>
+          <span class="termometro__marca" style="bottom:100%">70</span>
+        </div>
+      </div>
+      <div id="termometro-leitura" class="termometro__leitura">—</div>
+      <div id="termometro-onde" class="termometro__onde">pouse para medir</div>
+      <div class="termometro__alvo">Os ovos:<br><b id="termometro-alvo">32 a 34 °C</b></div>
+    </aside>
+
     <div id="hud-crescimento" class="hud-crescimento painel" role="status" hidden></div>
     <div id="hud-coruja-conversa" class="hud-coruja-conversa painel" role="status" aria-live="polite" hidden>
       <img id="hud-coruja-figura" src="/figuras/dragoes/coruja.svg" alt="">
       <div class="hud-coruja-conversa__corpo">
         <p id="hud-coruja-texto"></p>
         <button id="btn-fechar-coruja" class="aviso-botao" type="button">Entendi!</button>
+      </div>
+    </div>
+    <div id="tela-amigo" class="hud-coruja-conversa painel conversa-amigo" role="dialog" aria-label="Conversar com amigo dragão" hidden>
+      <img id="amigo-balao-img" src="/figuras/dragoes/fogo.svg" alt="">
+      <div class="hud-coruja-conversa__corpo">
+        <p id="amigo-balao-texto"></p>
+        <div class="conversa-amigo__botoes">
+          <button id="btn-amigo-brincar" type="button" class="aviso-botao">Brincar</button>
+          <button id="btn-amigo-voar" type="button" class="aviso-botao aviso-botao--foco">Voar comigo</button>
+        </div>
       </div>
     </div>
   </div>
@@ -247,6 +284,24 @@
     </div>
   </section>
 
+  <!-- ================= NOME DO FILHOTE (X5) ================= -->
+  <section id="tela-nome-filhote" class="painel-nome-wrap painel-nome-wrap--filhote" role="dialog" aria-modal="true" aria-labelledby="titulo-nome-filhote" hidden>
+    <div class="cartao-modal cartao-modal--nome cartao-modal--filhote">
+      <div class="filhote-topo">
+        <div id="filhote-ovo-svg" aria-hidden="true"></div>
+        <p id="filhote-topo-texto"></p>
+      </div>
+      <h2 id="titulo-nome-filhote">Como ele vai se chamar?</h2>
+      <div class="nome-entrada">
+        <input id="campo-nome-filhote" class="campo-nome" type="text" maxlength="12" placeholder="Fagulha" aria-label="Nome do filhote">
+        <div id="sugestoes-filhote" class="sugestoes-nome" role="group" aria-label="Sugestões de nome do filhote"></div>
+      </div>
+      <div class="acoes-modal acoes-modal--esquerda">
+        <button id="btn-pronto-filhote" class="botao-primario" type="button">Pronto!</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= PAUSA / CONFIRMAÇÕES / DORMIR / LEMBRETE ================= -->
   <section id="tela-pausa" class="sobreposicao" role="dialog" aria-modal="true" aria-labelledby="titulo-pausa" hidden>
     <div class="cartao-modal cartao-modal--pausa">
@@ -276,6 +331,10 @@
             <button id="btn-pausa-mov" type="button" class="pill-opcao">Movimento reduzido: não</button>
             <button id="btn-pausa-teclas" type="button" class="pill-opcao">Mostrar teclas: sim</button>
           </div>
+        </div>
+        <div id="pausa-linha-companhia" class="linha-opcao" hidden>
+          <span class="linha-opcao__rotulo">Voando junto</span>
+          <button id="btn-pausa-ate-logo" type="button" class="pill-opcao">Mandar para casa</button>
         </div>
         <div class="linha-opcao">
           <span class="linha-opcao__rotulo">Seu mundo</span>

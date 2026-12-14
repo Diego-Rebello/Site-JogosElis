@@ -1,7 +1,7 @@
 // mapa.js — névoa do mapa (32x32 bits = 128 bytes), mirantes e alfinete (PURO).
 
 import {
-  GRADE, ILHAS, LUGARES, alturaDoTerreno, rumoDe,
+  GRADE, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, rumoDe, todasAsIlhas,
 } from './mundo.js';
 
 export const CELULAS_MAPA = 32;
@@ -142,7 +142,7 @@ export function explorar(bits, x, z, y = 0) {
 /** Revela no mapa toda a área de uma ilha (raio * 1,2). */
 export function revelarIlha(bits, ilhaId) {
   const atual = bits instanceof Uint8Array && bits.length >= BYTES_NEVOA ? bits : criarNevoaVazia();
-  const ilha = ILHAS.find(i => i.id === ilhaId);
+  const ilha = todasAsIlhas().find(i => i.id === ilhaId);
   if (!ilha) return atual;
   return revelarCirculo(atual, ilha.x, ilha.z, ilha.raio * 1.2, { incluirBordas: true }).bits;
 }
@@ -175,7 +175,7 @@ function rumoExtensoEntre(de, para) {
 /** Escolhe até 3 coisas (lugares conhecidos ou ilhas vizinhas) vistas do mirante com o rumo. */
 export function vistasDoMirante(estado, ilhaId) {
   const mirante = LUGARES.find(l => l.tipo === 'mirante' && l.ilha === ilhaId);
-  const origem = mirante ?? ILHAS.find(i => i.id === ilhaId) ?? { x: 0, z: 0 };
+  const origem = mirante ?? todasAsIlhas().find(i => i.id === ilhaId) ?? { x: 0, z: 0 };
 
   // Só os lugares que ela já descobriu (1.7: “as 3 coisas mais próximas já conhecidas”).
   const caderno = estado?.caderno ?? {};
@@ -190,7 +190,7 @@ export function vistasDoMirante(estado, ilhaId) {
     }))
     .sort((a, b) => a.dist - b.dist);
 
-  const outrasIlhas = ILHAS
+  const outrasIlhas = todasAsIlhas()
     .filter(i => i.id !== ilhaId)
     .map(i => ({
       nome: i.nome,

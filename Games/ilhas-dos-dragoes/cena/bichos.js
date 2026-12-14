@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BICHOS_DADOS, bichoAtivoNaHora, posicaoDoBicho } from '../bichos.js';
 import { FASE_ATIVA, faseAtiva } from '../caderno.js';
+import { alturaDoTerreno } from '../mundo.js';
 import * as P from './pecas.js';
 
 const geos = new Map();
@@ -663,12 +664,51 @@ export function criarBichos(cena) {
 
   const posicoesAtuais = {};
 
+  function posicaoComCap3(dados, t, estado, posDragao) {
+    if (dados.id === 'tucano') {
+      const dIlha = estado?.ilhaNova?.dados;
+      if (dIlha?.tucanoSeguindo && posDragao) {
+        const rad = ((posDragao.direcao ?? 0) * Math.PI) / 180;
+        const fx = Math.sin(rad);
+        const fz = -Math.cos(rad);
+        const tx = posDragao.x - fx * 3;
+        const tz = posDragao.z - fz * 3;
+        const chao = Math.max(0, alturaDoTerreno(tx, tz));
+        return {
+          x: tx,
+          y: Math.max(chao + 1.5, (posDragao.y ?? chao) + 2),
+          z: tz,
+          direcao: Math.atan2(fx, fz),
+          olhandoJogador: false,
+        };
+      }
+      if ((dIlha?.tucanoComendo ?? 0) > 0 && dIlha?.tucanoAlvo) {
+        const { x, z } = dIlha.tucanoAlvo;
+        const fx = x - 0.3;
+        const fz = z + 1.2;
+        return {
+          x: fx + 0.6,
+          y: Math.max(0, alturaDoTerreno(fx + 0.6, fz)) + Math.abs(Math.sin(t * 7)) * 0.25,
+          z: fz,
+          direcao: Math.atan2(-0.6, 0),
+          olhandoJogador: false,
+        };
+      }
+    }
+    return null;
+  }
+
   function obterPosicoes(t, estado, faseAtual = FASE_ATIVA) {
     const hora = estado?.relogio?.hora ?? 9;
     const posDragao = estado?.posicao ?? null;
     for (const { dados } of lista) {
       if (dados.fase && !faseAtiva(dados.fase, faseAtual)) {
         delete posicoesAtuais[dados.id];
+        continue;
+      }
+      const cap3 = posicaoComCap3(dados, t, estado, posDragao);
+      if (cap3) {
+        posicoesAtuais[dados.id] = cap3;
         continue;
       }
       if (!bichoAtivoNaHora(dados, hora)) {
@@ -692,12 +732,13 @@ export function criarBichos(cena) {
         delete posicoesAtuais[dados.id];
         continue;
       }
-      if (!bichoAtivoNaHora(dados, hora)) {
+      const cap3 = posicaoComCap3(dados, t, estado, posDragao);
+      if (!cap3 && !bichoAtivoNaHora(dados, hora)) {
         modelo.raiz.visible = false;
         delete posicoesAtuais[dados.id];
         continue;
       }
-      const p = posicaoDoBicho(dados, t, { posDragao });
+      const p = cap3 ?? posicaoDoBicho(dados, t, { posDragao });
       posicoesAtuais[dados.id] = p;
       const distCam = Math.hypot(p.x - refCam.x, p.z - refCam.z);
       const visivel = distCam <= 250;

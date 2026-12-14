@@ -273,7 +273,11 @@ export function criarEfeitos(cena) {
   const chaoDesenhado = (x, z) => Math.max(0, alturaDaMalha(alturaDoTerreno, x, z));
   const escPegada = new THREE.Vector3();
 
+  // Onde estão as pegadas agora (do dragão até a última), para o capim abrir caminho (relva.js).
+  let trilhaFaro = null;
+
   function atualizarPegadasFaro(t, estado, contexto) {
+    trilhaFaro = null;
     const alvos = alvosFaroProximos(estado, estado.posicao, contexto);
     if (alvos.length === 0) {
       instPegadas.count = 0;
@@ -317,6 +321,10 @@ export function criarEfeitos(cena) {
     }
     instPegadas.count = qtd;
     instPegadas.visible = qtd > 0;
+    if (qtd > 0) {
+      const ultima = 2 + (qtd - 1) * 2;
+      trilhaFaro = { ax: ref.x, az: ref.z, bx: ref.x + nx * ultima, bz: ref.z + nz * ultima };
+    }
     instPegadas.instanceMatrix.needsUpdate = true;
     matPegada.opacity = 0.84 + Math.sin(t * 4) * 0.12;
   }
@@ -728,6 +736,60 @@ export function criarEfeitos(cena) {
     attrNasceu.needsUpdate = true;
   }
 
+  // -------- Partículas rápidas (areia cavada, brincadeira de filhote) --------
+  const MAX_PONTOS_ILHA = 36;
+  const posPontosIlha = new Float32Array(MAX_PONTOS_ILHA * 3);
+  const corPontosIlha = new Float32Array(MAX_PONTOS_ILHA * 3);
+  const geoPontosIlha = new THREE.BufferGeometry();
+  const attrPosPontosIlha = new THREE.BufferAttribute(posPontosIlha, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCorPontosIlha = new THREE.BufferAttribute(corPontosIlha, 3).setUsage(THREE.DynamicDrawUsage);
+  geoPontosIlha.setAttribute('position', attrPosPontosIlha);
+  geoPontosIlha.setAttribute('color', attrCorPontosIlha);
+  const malhaPontosIlha = new THREE.Points(geoPontosIlha, new THREE.PointsMaterial({
+    size: 0.45,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+  }));
+  malhaPontosIlha.visible = false;
+  malhaPontosIlha.frustumCulled = false;
+  cena.add(malhaPontosIlha);
+  const particulasIlha = [];
+
+  function soltarParticulasIlha(pos, corHex, { quantidade = 22, vel = 4.2, gravidade = 9.5 } = {}) {
+    if (!pos) return;
+    const c = new THREE.Color(corHex);
+    for (let i = 0; i < quantidade; i += 1) {
+      if (particulasIlha.length >= MAX_PONTOS_ILHA) particulasIlha.shift();
+      const a = (i / quantidade) * Math.PI * 2 + (i % 3) * 0.4;
+      const r = 0.4 + (i % 5) * 0.35;
+      particulasIlha.push({
+        x: pos.x + Math.cos(a) * r,
+        y: (pos.y ?? 0) + 0.3,
+        z: pos.z + Math.sin(a) * r,
+        vx: Math.cos(a) * vel * (0.6 + (i % 4) * 0.15),
+        vy: vel * (0.7 + (i % 3) * 0.25),
+        vz: Math.sin(a) * vel * (0.6 + (i % 4) * 0.15),
+        g: gravidade,
+        vida: 0.95,
+        r: c.r,
+        gCor: c.g,
+        b: c.b,
+      });
+    }
+    malhaPontosIlha.visible = true;
+  }
+
+  function dispararAreia(pos) {
+    soltarParticulasIlha(pos, 0x5a5a61, { quantidade: 26, vel: 4.5, gravidade: 11 });
+  }
+
+  function dispararBrincadeiraFilhote(especie, pos) {
+    const cores = { brasa: 0xff6e2e, nuvem: 0xdff6ff, folha: 0x78d65b };
+    soltarParticulasIlha(pos, cores[especie] ?? 0xffe27a, { quantidade: 18, vel: 2.8, gravidade: 2.5 });
+  }
+
   let ultimoT = -1;
 
   function atualizar(t, estado, contexto = {}) {
@@ -768,6 +830,35 @@ export function criarEfeitos(cena) {
     atualizarSopro(t, dt, estado, contexto);
     atualizarAguaEfeitos(t, estado);
     atualizarRajada(t, estado);
+    if (particulasIlha.length > 0) {
+      for (let i = particulasIlha.length - 1; i >= 0; i -= 1) {
+        const pt = particulasIlha[i];
+        pt.vida -= dt;
+        if (pt.vida <= 0) {
+          particulasIlha.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z += pt.vz * dt;
+        pt.vy -= pt.g * dt;
+      }
+      malhaPontosIlha.visible = particulasIlha.length > 0;
+      for (let i = 0; i < particulasIlha.length; i += 1) {
+        const pt = particulasIlha[i];
+        posPontosIlha[i * 3] = pt.x;
+        posPontosIlha[i * 3 + 1] = pt.y;
+        posPontosIlha[i * 3 + 2] = pt.z;
+        corPontosIlha[i * 3] = pt.r;
+        corPontosIlha[i * 3 + 1] = pt.gCor;
+        corPontosIlha[i * 3 + 2] = pt.b;
+      }
+      geoPontosIlha.setDrawRange(0, particulasIlha.length);
+      attrPosPontosIlha.needsUpdate = true;
+      attrCorPontosIlha.needsUpdate = true;
+    } else if (malhaPontosIlha.visible) {
+      malhaPontosIlha.visible = false;
+    }
     if (tempoOndaCanto > 0) {
       tempoOndaCanto = Math.max(0, tempoOndaCanto - dt);
       const pOnda = 1 - tempoOndaCanto / 0.65;
@@ -967,5 +1058,9 @@ export function criarEfeitos(cena) {
     dispararSopro,
     puxarEstrela,
     dispararOndaCanto,
+    dispararAreia,
+    dispararBrincadeiraFilhote,
+    /** Trecho das pegadas do Faro no último quadro (`{ ax, az, bx, bz }`) ou `null`. */
+    trilhaDoFaro: () => trilhaFaro,
   };
 }

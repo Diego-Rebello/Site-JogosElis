@@ -11,7 +11,7 @@ import {
   serializar,
   zerarSalvo,
 } from '../Games/ilhas-dos-dragoes/salvar.js';
-import { ENTRADAS } from '../Games/ilhas-dos-dragoes/dados.js';
+import { ENTRADAS, ENTRADAS_ORIGINAIS } from '../Games/ilhas-dos-dragoes/dados.js';
 import { criarEstado, criarEstadoDemo } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { BYTES_NEVOA, deBase64, paraBase64 } from '../Games/ilhas-dos-dragoes/mapa.js';
 
@@ -71,7 +71,7 @@ describe('Ilhas dos Dragões — jogo salvo, migrações, cópia e :quebrado (Et
     const completo = {
       ...criarEstadoDemo(),
       caderno: {
-        ...Object.fromEntries(ENTRADAS.map(e => [e.id, { dia: 12, quadrado: 'C4' }])),
+        ...Object.fromEntries(ENTRADAS_ORIGINAIS.map(e => [e.id, { dia: 12, quadrado: 'C4' }])),
         'entrada-inventada': { dia: 1, quadrado: 'A1' },
       },
       estrelas: [...Array.from({ length: 100 }, (_, i) => i), 999, -5],

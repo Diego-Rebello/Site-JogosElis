@@ -75,6 +75,9 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
   1F332.svg  →  dragoes/pinheiro.svg
   23F8.svg   →  dragoes/pausa.svg
   1F50A.svg  →  dragoes/som.svg
+  1F3B5.svg  →  dragoes/nota.svg
+  1F315.svg  →  dragoes/lua-cheia.svg
+  1F33F.svg  →  dragoes/erva.svg
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js. Nenhum
 desenho foi alterado.

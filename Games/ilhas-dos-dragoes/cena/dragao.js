@@ -534,6 +534,7 @@ function criarMaterialDragao() {
     vertexColors: true,
     roughness: 0.62,
     metalness: 0,
+    emissiveIntensity: 0,
   });
   matCompartilhado.userData.uBrilhoLua = uBrilhoLua;
   matCompartilhado.onBeforeCompile = (shader) => {
@@ -719,27 +720,47 @@ export function atualizarCoresDragao(dragao, { corpo, barriga, asa } = {}) {
   if (barriga !== undefined) mapa.barriga = barriga;
   if (asa !== undefined) mapa.asa = asa;
 
+  const peleCores = dragao.partes.pele?.material?.userData?.cores;
+  if (peleCores) {
+    if (corpo !== undefined) peleCores.uCorpo.value.setHex(corpo);
+    if (barriga !== undefined) peleCores.uBarriga.value.setHex(barriga);
+  }
+
+  const matAsa = dragao.partes.materiais?.asa;
   if (dragao.partes.materiais) {
     if (corpo !== undefined) dragao.partes.materiais.corpo.color.setHex(corpo);
     if (barriga !== undefined) dragao.partes.materiais.barriga.color.setHex(barriga);
-    if (asa !== undefined) dragao.partes.materiais.asa.color.setHex(asa);
+    if (asa !== undefined) {
+      matAsa.color.setHex(asa);
+      matAsa.emissive?.setHex(asa);
+    }
   }
+  const emAsaInt = matAsa?.emissiveIntensity ?? 0;
 
   const meshes = dragao.partes.meshesJuntadas || [];
   for (const mesh of meshes) {
     const papeis = mesh.userData.papeis;
     const attrCor = mesh.geometry.attributes.color;
+    const attrEm = mesh.geometry.attributes.aEmissive;
     if (!papeis || !attrCor) continue;
-    let mudou = false;
+    let mudouCor = false;
+    let mudouEm = false;
     for (const seg of papeis) {
       if (!seg.papel || mapa[seg.papel] === undefined) continue;
       cCor.setHex(mapa[seg.papel]);
       for (let i = 0; i < seg.qtd; i += 1) {
         attrCor.setXYZ(seg.inicio + i, cCor.r, cCor.g, cCor.b);
       }
-      mudou = true;
+      mudouCor = true;
+      if (seg.papel === 'asa' && attrEm) {
+        for (let i = 0; i < seg.qtd; i += 1) {
+          attrEm.setXYZ(seg.inicio + i, cCor.r * emAsaInt, cCor.g * emAsaInt, cCor.b * emAsaInt);
+        }
+        mudouEm = true;
+      }
     }
-    if (mudou) attrCor.needsUpdate = true;
+    if (mudouCor) attrCor.needsUpdate = true;
+    if (mudouEm) attrEm.needsUpdate = true;
   }
 }
 

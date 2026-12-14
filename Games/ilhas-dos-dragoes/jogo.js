@@ -7,6 +7,10 @@ import {
   FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
+import {
+  PISTAS_ILHA_NOVA, abrirNoAmanhecer, acaoIlhaNovaPerto, atualizarIlhaNova, atualizarPrologo,
+  executarAcaoIlhaNova,
+} from './ilha-nova.js';
 import { ENTRADAS } from './dados.js';
 import {
   ENFEITES,
@@ -45,6 +49,7 @@ import {
   AMIGOS_IDS,
   acaoAmigo,
   amigoPertoParaFalar,
+  companhiaPertoParaFalar,
   atualizarAmigos,
   ehNoite,
   estaCarregandoBloco,
@@ -56,6 +61,7 @@ import {
   usarSoproLivre,
 } from './poderes.js';
 import { SEGREDO_POR_ID } from './segredos.js';
+import { criarEstadoIlhaNova } from './ilha-nova.js';
 
 export { escolherPoder };
 
@@ -76,12 +82,12 @@ export const CORES_PADRAO = Object.freeze({
   asa: 0xff8f7e,
 });
 
-export function normalizarNome(texto) {
-  if (typeof texto !== 'string') return 'Faísca';
+export function normalizarNome(texto, padrao = 'Faísca') {
+  if (typeof texto !== 'string') return padrao;
   const limpo = texto.trim();
-  if (!limpo) return 'Faísca';
+  if (!limpo) return padrao;
   const letras = Array.from(limpo).slice(0, 12).join('').trim();
-  return letras || 'Faísca';
+  return letras || padrao;
 }
 
 function validarCor(valor, fallback) {
@@ -152,6 +158,8 @@ export function criarEstado({
       pousouNoCampo: false,
       falouCoruja: false,
     },
+    ilhaNova: criarEstadoIlhaNova(),
+    companhia: null,
   };
 }
 
@@ -360,16 +368,24 @@ export function acaoPerto(estado, contexto = {}) {
   // 4 (de lugar). Festival (com 7 amigos à noite) ou Descansar no Ninho
   if (festa) return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
   if (acaoPoder) return acaoPoder;
+  const acaoIlha = acaoIlhaNovaPerto(estado, contexto);
+  if (acaoIlha) return acaoIlha;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
-  return null;
+  // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
+  return companhiaPertoParaFalar(estado, contexto);
 }
 
 /** Executa a ação do botão E ligada a amigos/poderes ou dispara o sopro livre (seção 1.9). */
 export function executarAcaoE(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return { estado, eventos: [], acao: null };
   const acao = acaoPerto(estado, contexto);
-  if (acao && ['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)) {
+  if (acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)
+    || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
+  }
+  if (acao && acao.tipo === 'ilha') {
+    const res = executarAcaoIlhaNova(estado, acao, contexto);
+    return { estado: res.estado, eventos: res.eventos, acao };
   }
   if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {
     const res = acaoAmigo(estado, { ...contexto, acao });
@@ -458,14 +474,19 @@ export function iniciarAtividadeRelogio(estado) {
 }
 
 export function dormirNoNinho(estado) {
+  const horaAntes = estado?.relogio?.hora ?? 9;
   const res = avancarDormir(estado.relogio);
+  const depoisClock = {
+    ...estado,
+    relogio: { dia: res.dia, hora: res.hora },
+  };
+  const aposAbrir = abrirNoAmanhecer(depoisClock, horaAntes, res.hora);
+  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(aposAbrir?.ilhaNova?.aberta);
   return {
-    estado: {
-      ...estado,
-      relogio: { dia: res.dia, hora: res.hora },
-    },
+    estado: aposAbrir,
     ate: res.ate,
     dia: res.dia,
+    abriuIlha,
   };
 }
 
@@ -576,7 +597,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     idade: estado.dragao.idade,
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: estaCarregandoBloco(estado),
+    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
   });
 
@@ -598,16 +619,27 @@ export function passo(estado, entrada, dt, contexto = {}) {
     }
   }
 
+  const horaAntes = estado.relogio?.hora ?? 9;
+  const relogioNovo = estado.estadoRelogio?.etapa === 'animando'
+    ? estado.relogio
+    : avancarTempo(estado.relogio, dt);
+
   let proximo = {
     ...estado,
     posicao: estadoDoVoo,
-    relogio: estado.estadoRelogio?.etapa === 'animando'
-      ? estado.relogio
-      : avancarTempo(estado.relogio, dt),
+    relogio: relogioNovo,
     tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
     tempoNoAr,
     progressoTutorial: tutAtual,
   };
+
+  if (estado.estadoRelogio?.etapa !== 'animando') {
+    const aposAbrir = abrirNoAmanhecer(proximo, horaAntes, proximo.relogio.hora);
+    if (!proximo.ilhaNova?.aberta && aposAbrir.ilhaNova?.aberta) {
+      proximo = aposAbrir;
+      eventos.push({ tipo: 'ilhaAbriu', texto: PISTAS_ILHA_NOVA['0.mar'] });
+    }
+  }
 
   // Explora a névoa do mapa
   const bitsAtuais = deBase64(proximo.mapa);
@@ -730,6 +762,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
       poderes: proximo.poderes,
       amigos: proximo.amigos,
       relogioFeito: Boolean(proximo.relogioFeito),
+      ilhaNova: proximo.ilhaNova,
       faseAtual,
       direcoesCeu: contexto.direcoesCeu,
       posicoesBichos: contexto.posicoesBichos,
@@ -738,6 +771,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     for (const ent of ENTRADAS) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
+      if (ent.onde?.tipo === 'historia') continue;
       const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
       // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
       if (segInfo?.modo === 'ativo') continue;
@@ -746,7 +780,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
 
       const imediato = ent.onde?.tipo === 'ilha'
         || ent.onde?.tipo === 'ilhas-do-ceu'
-        || ent.requisito?.tipo === 'pouso';
+        || ent.requisito?.tipo === 'pouso'
+        || ent.requisito?.tipo === 'ilha-pouso';
       if (imediato) {
         if (podeDescobrir(ent, ctxDescoberta, 0.8)) {
           const res = descobrir(proximo, ent.id, { dia: diaAtual, quadrado: quadAtual });
@@ -812,6 +847,12 @@ export function passo(estado, entrada, dt, contexto = {}) {
   ) {
     proximo = { ...proximo, conviteFestivalFeito: true };
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
+  }
+
+  const resIlha = atualizarIlhaNova(proximo, entrada, dt, contexto);
+  proximo = resIlha.estado;
+  if (resIlha.eventos.length > 0) {
+    eventos.push(...resIlha.eventos);
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);

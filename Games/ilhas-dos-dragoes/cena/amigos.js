@@ -9,7 +9,8 @@ import {
   posicaoDoAmigo,
 } from '../amigos.js';
 import { FASE_ATIVA, faseAtiva } from '../caderno.js';
-import { aplicarPose, criarDragao, juntarDragao } from './dragao.js';
+import { aplicarPose } from './dragao.js';
+import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { anelDeVento, juntarComCores } from './pecas.js';
 
 const DISTANCIA_VISIVEL = 300;
@@ -70,7 +71,7 @@ export function criarAmigosCena(cena) {
 
   function obterModelo(especie) {
     if (!modelos.has(especie)) {
-      const d = juntarDragao(criarDragao({ especie, idade: 0.75 }));
+      const d = montarDragao({ especie, idade: 0.75 });
       d.raiz.name = `amigo-${especie}`;
       d.raiz.visible = false;
       cena.add(d.raiz);
@@ -82,7 +83,7 @@ export function criarAmigosCena(cena) {
   function obterEstatua(id, d) {
     if (!estatuas.has(id)) {
       aplicarPose(d, 'sentado', 2); // de olhos abertos
-      const e = juntarComCores(d.raiz);
+      const e = estatuaDoDragao(d);
       for (const m of e.children) m.receiveShadow = false;
       cena.add(e);
       estatuas.set(id, e);
@@ -117,11 +118,48 @@ export function criarAmigosCena(cena) {
     brincadeiras.set(amigoId, 1.3);
   }
 
-  function atualizar(t, estado, posCam, { faseAtual = FASE_ATIVA } = {}) {
-    if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') {
+  function renderizarModeloOuEstatua(id, {
+    px, py, pz, rotY, pose, tempoPose, opcoesPose, distCam, usarEstatua, sombraInteiro, sombraEstatua, girarX = 0,
+  }) {
+    const d = obterModelo(id);
+    if (usarEstatua) {
+      d.raiz.visible = false;
+      const e = obterEstatua(id, d);
+      e.visible = true;
+      for (const m of e.children) m.castShadow = sombraEstatua;
+      e.position.set(px, py, pz);
+      e.rotation.set(girarX, rotY, 0);
+      e.scale.y = 1 + Math.sin(tempoPose * 2) * 0.012;
+      return;
+    }
+    d.raiz.visible = true;
+    d.raiz.rotation.x = 0;
+    if (d.raiz.userData.castShadow !== sombraInteiro) {
+      d.raiz.userData.castShadow = sombraInteiro;
+      d.raiz.traverse((o) => {
+        if (o.isMesh) o.castShadow = sombraInteiro;
+      });
+    }
+    d.raiz.position.set(px, py, pz);
+    d.raiz.rotation.y = rotY;
+    aplicarPose(d, pose, tempoPose, opcoesPose);
+  }
+
+  function atualizar(t, estado, posCam, {
+    faseAtual = FASE_ATIVA,
+    qualidade = 'normal',
+    companhiaEstado = null,
+    companhiaVolta = null,
+    ocultarTodos = false,
+  } = {}) {
+    if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando' || ocultarTodos) {
       for (const m of modelos.values()) m.raiz.visible = false;
       for (const e of estatuas.values()) e.visible = false;
       haloDica.visible = false;
+      if (grupoAneis) {
+        for (const m of aneisBase) m.visible = false;
+        if (anelDourado) anelDourado.visible = false;
+      }
       return;
     }
 
@@ -140,7 +178,9 @@ export function criarAmigosCena(cena) {
 
     for (const e of estatuas.values()) e.visible = false;
     for (const id of AMIGOS_IDS) {
-      if (id === 'lua' && !estado?.festivalEmCurso && (!ehNoite || idadeJogador === 'filhote')) {
+      const emCompanhia = !estado?.festivalEmCurso
+        && (companhiaEstado?.amigoId === id || companhiaVolta?.amigoId === id);
+      if (emCompanhia || (id === 'lua' && !estado?.festivalEmCurso && (!ehNoite || idadeJogador === 'filhote'))) {
         const m = modelos.get(id);
         if (m) m.raiz.visible = false;
         continue;
@@ -224,32 +264,50 @@ export function criarAmigosCena(cena) {
       }
 
       const d = obterModelo(id);
-      d.raiz.visible = pose !== 'sentado' || distCam <= DISTANCIA_ESTATUA;
-      if (!d.raiz.visible) {
-        const e = obterEstatua(id, d);
-        e.visible = true;
-        for (const m of e.children) m.castShadow = distCam <= 32;
-        e.position.set(px, py, pz);
-        e.rotation.y = rotY;
-        // continua respirando
-        e.scale.y = 1 + Math.sin(tempoPose * 2) * 0.012;
+      const rotFinal = (noSantuario || id !== 'folha' || info.dados?.tempoVoo > 0) ? rotY : 0.4;
+      renderizarModeloOuEstatua(id, {
+        px,
+        py,
+        pz,
+        rotY: rotFinal,
+        pose,
+        tempoPose,
+        opcoesPose,
+        distCam,
+        usarEstatua: pose === 'sentado' && distCam > DISTANCIA_ESTATUA,
+        sombraInteiro: distCam <= 55,
+        sombraEstatua: distCam <= 32,
+      });
+    }
+
+    const limiteCompanhia = qualidade === 'leve' ? 30 : 60;
+    for (const comp of [companhiaEstado, companhiaVolta]) {
+      if (!comp || !AMIGOS_IDS.includes(comp.amigoId)) continue;
+      const distCam = posCam ? posTmp.set(comp.x, comp.y, comp.z).distanceTo(posCam) : 0;
+      if (distCam > DISTANCIA_VISIVEL) {
+        const m = modelos.get(comp.amigoId);
+        if (m) m.raiz.visible = false;
         continue;
       }
-      const comSombra = distCam <= 55;
-      if (d.raiz.userData.castShadow !== comSombra) {
-        d.raiz.userData.castShadow = comSombra;
-        d.raiz.traverse((o) => {
-          if (o.isMesh) o.castShadow = comSombra;
-        });
-      }
-      d.raiz.position.set(px, py, pz);
-      if (noSantuario || id !== 'folha' || info.dados?.tempoVoo > 0) {
-        d.raiz.rotation.y = rotY;
-      } else {
-        // Olha em direção aproximada ao jogador ou fica estático camuflado
-        d.raiz.rotation.y = 0.4;
-      }
-      aplicarPose(d, pose, tempoPose, opcoesPose);
+      const noAr = comp.pose === 'voando' || comp.pose === 'planando';
+      const comSombra = qualidade === 'bonito' && distCam <= 55;
+      renderizarModeloOuEstatua(comp.amigoId, {
+        px: comp.x,
+        py: comp.y,
+        pz: comp.z,
+        rotY: comp.giro ?? 0,
+        pose: comp.pose ?? 'voando',
+        tempoPose: t + AMIGOS_IDS.indexOf(comp.amigoId) * 0.25,
+        opcoesPose: {
+          noAr,
+          andando: comp.pose === 'andando',
+          planando: comp.pose === 'planando',
+        },
+        distCam,
+        usarEstatua: distCam > limiteCompanhia,
+        sombraInteiro: comSombra,
+        sombraEstatua: comSombra,
+      });
     }
 
     if (!mostrouHalo) {

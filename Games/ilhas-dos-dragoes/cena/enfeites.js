@@ -102,23 +102,7 @@ function panoNasCostas({ W, H, L }, { z0, z1, centroX = 0, linhas, meiaLargura, 
 
 const CORES_ARCO_IRIS = [0xff5e5e, 0xffa63d, 0xffe047, 0x62cf5e, 0x4fb4f5, 0x9b72f2];
 
-/**
- * Pinta a pele da asa em seis faixas, em arcos que abrem a partir do ombro. Recebe o mesmo
- * contorno da pele (de `criarAsa`), para as cores acabarem exatamente na beirada dela.
- */
-function peleArcoIris(contorno, desvio, alcance, yMeio) {
-  const chapa = new THREE.ShapeGeometry(new THREE.Shape(contorno.map(([x, z]) => new THREE.Vector2(x, z))), 6);
-  chapa.rotateX(Math.PI / 2);
-  const folha = chapa.toNonIndexed().attributes.position.array;
-  // duas folhas, uma logo acima e outra logo abaixo da pele de verdade, para cobrir a cor dela
-  const pos = new Float32Array(folha.length * 2);
-  for (let i = 0; i < folha.length; i += 3) {
-    pos.set([folha[i], yMeio + 0.022, folha[i + 2]], i);
-    pos.set([folha[i], yMeio - 0.022, folha[i + 2]], folha.length + i);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
+function materialArcoIris(desvio, alcance) {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide });
   material.userData.separado = true;
   material.onBeforeCompile = (shader) => {
@@ -136,7 +120,77 @@ function peleArcoIris(contorno, desvio, alcance, yMeio) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;');
   };
   material.customProgramCacheKey = () => 'asa-arco-iris';
-  return new THREE.Mesh(geo, material);
+  return material;
+}
+
+/**
+ * Pinta a pele da asa em seis faixas, em arcos que abrem a partir do ombro. Recebe o mesmo
+ * contorno da pele (de `criarAsa`), para as cores acabarem exatamente na beirada dela.
+ */
+function peleArcoIris(contorno, desvio, alcance, yMeio) {
+  const chapa = new THREE.ShapeGeometry(new THREE.Shape(contorno.map(([x, z]) => new THREE.Vector2(x, z))), 6);
+  chapa.rotateX(Math.PI / 2);
+  const folha = chapa.toNonIndexed().attributes.position.array;
+  // duas folhas, uma logo acima e outra logo abaixo da pele de verdade, para cobrir a cor dela
+  const pos = new Float32Array(folha.length * 2);
+  for (let i = 0; i < folha.length; i += 3) {
+    pos.set([folha[i], yMeio + 0.022, folha[i + 2]], i);
+    pos.set([folha[i], yMeio - 0.022, folha[i + 2]], folha.length + i);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, materialArcoIris(desvio, alcance));
+}
+
+/** Versão curva que acompanha exatamente as velas de `dragao-pele.js` (`velaDaAsa`). */
+function peleArcoIrisVelas(velas, desvio, alcance) {
+  const [NA, NB] = [5, 6];
+  const mix = (a, b, t) => a + (b - a) * t;
+  const pos = [];
+  for (const [de, ate, origem, opts = {}] of velas) {
+    const { fundo = 0.07, recorte = 0.16 } = opts;
+    const larg = Math.hypot(de[0] - ate[0], de[1] - ate[1]);
+    const grade = [];
+    for (let i = 0; i <= NA; i += 1) {
+      const linha = [];
+      for (let j = 0; j <= NB; j += 1) {
+        const b = j / NB;
+        const arco = Math.sin(b * Math.PI);
+        const a = (i / NA) * (1 - recorte * arco);
+        const px = mix(de[0], ate[0], b) - origem[0];
+        const pz = mix(de[1], ate[1], b) - origem[1];
+        const y = -0.012 - fundo * larg * arco * Math.sin(Math.min(1, a) * 2.2);
+        linha.push([origem[0] + px * a, y, origem[1] + pz * a]);
+      }
+      grade.push(linha);
+    }
+    for (const folga of [0.018, -0.018]) {
+      for (let i = 1; i <= NA; i += 1) {
+        for (let j = 1; j <= NB; j += 1) {
+          const p00 = grade[i - 1][j - 1];
+          const p01 = grade[i - 1][j];
+          const p10 = grade[i][j - 1];
+          const p11 = grade[i][j];
+          if (folga > 0) {
+            pos.push(
+              p00[0], p00[1] + folga, p00[2], p10[0], p10[1] + folga, p10[2], p01[0], p01[1] + folga, p01[2],
+              p01[0], p01[1] + folga, p01[2], p10[0], p10[1] + folga, p10[2], p11[0], p11[1] + folga, p11[2],
+            );
+          } else {
+            pos.push(
+              p00[0], p00[1] + folga, p00[2], p01[0], p01[1] + folga, p01[2], p10[0], p10[1] + folga, p10[2],
+              p01[0], p01[1] + folga, p01[2], p11[0], p11[1] + folga, p11[2], p10[0], p10[1] + folga, p10[2],
+            );
+          }
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, materialArcoIris(desvio, alcance));
 }
 
 export function anexarEnfeite(dragao, id) {
@@ -163,11 +217,12 @@ export function anexarEnfeite(dragao, id) {
     case 'lenco': {
       const vermelho = 0xe64b3c;
       const bolinha = 0xffe9b8;
+      const comPele = Boolean(dragao.partes.pele);
       const g = new THREE.Group();
-      g.add(gola(alturaGola, 0.335, 0.085, () => vermelho));
+      g.add(gola(alturaGola, comPele ? 0.395 : 0.335, 0.085, () => vermelho));
       // o nó no peito, com as duas pontinhas
       const no = new THREE.Group();
-      no.position.copy(EIXO).multiplyScalar(alturaGola).addScaledVector(FRENTE, 0.42);
+      no.position.copy(EIXO).multiplyScalar(alturaGola).addScaledVector(FRENTE, comPele ? 0.47 : 0.42);
       no.add(m(G.esfera, mat(vermelho), { esc: [0.1, 0.09, 0.09] }));
       for (const l of [1, -1]) {
         no.add(m(G.cone, mat(vermelho), { pos: [l * 0.1, -0.12, 0.02], esc: [0.07, 0.24, 0.05], rot: [0.2, 0, l * 0.65] }));
@@ -231,7 +286,7 @@ export function anexarEnfeite(dragao, id) {
       const azul = mat(0x4b8fe2);
       const tampa = mat(0xffa947);
       const bolso = mat(0xffe082);
-      g.position.set(0, H * 0.84, -L * 0.12);
+      g.position.set(0, H * (dragao.partes.pele ? 0.95 : 0.84), -L * 0.12);
       g.rotation.x = -0.15;
       g.add(m(G.caixa, azul, { esc: [W * 0.92, 0.42, 0.38] }));
       g.add(m(G.caixa, tampa, { pos: [0, 0.18, 0.02], esc: [W * 0.98, 0.14, 0.42] }));
@@ -242,10 +297,12 @@ export function anexarEnfeite(dragao, id) {
     case 'cachecol': {
       const roxo = 0x7a4fd6;
       const creme = 0xfff0cf;
+      const comPele = Boolean(dragao.partes.pele);
       const listra = i => (Math.floor(i / 3) % 2 === 0 ? roxo : creme);
       const g = new THREE.Group();
-      g.add(gola(alturaGola - 0.02, 0.35, 0.11, listra));
-      if (P.pescoco > 1) g.add(gola(alturaGola + 0.13, 0.315, 0.09, i => listra(i + 3)));
+      const raioBase = comPele ? (P.pescoco > 1 ? 0.415 : 0.385) : 0.35;
+      g.add(gola(alturaGola - 0.02, raioBase, 0.11, listra));
+      if (P.pescoco > 1) g.add(gola(alturaGola + 0.13, comPele ? 0.375 : 0.315, 0.09, i => listra(i + 3)));
       registrar(pescoco, g);
       const ponta = new THREE.Group();
       ponta.add(panoNasCostas({ W, H, L }, {
@@ -306,10 +363,14 @@ export function anexarEnfeite(dragao, id) {
       for (const a of asas) {
         const alcance = a.punho[0] + S * 0.56;
         const g1 = new THREE.Group();
-        g1.add(peleArcoIris(a.externa, [a.punho[0], a.punho[2]], alcance, -0.01));
+        g1.add(a.velasExterna
+          ? peleArcoIrisVelas(a.velasExterna, [a.punho[0], a.punho[2]], alcance)
+          : peleArcoIris(a.externa, [a.punho[0], a.punho[2]], alcance, -0.01));
         registrar(a.antebraco, g1);
         const g2 = new THREE.Group();
-        g2.add(peleArcoIris(a.interna, [0, 0], alcance, -0.015));
+        g2.add(a.velasInterna
+          ? peleArcoIrisVelas(a.velasInterna, [0, 0], alcance)
+          : peleArcoIris(a.interna, [0, 0], alcance, -0.015));
         registrar(a.ombro, g2);
       }
       break;

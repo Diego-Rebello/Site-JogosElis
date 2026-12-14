@@ -1,10 +1,15 @@
 // caderno.js — regras puras do Caderno da Exploradora e do crescimento (sem three, sem DOM).
 
 import {
-  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, topoDaIlhaDoCeu,
+  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, todasAsIlhas, topoDaIlhaDoCeu,
 } from './mundo.js';
+import {
+  FUMAROLAS, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO,
+} from './ilha-misteriosa.js';
 import { espalharIlha } from './espalhamento.js';
-import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
+import {
+  ABAS_CADERNO, ENTRADAS, ENTRADAS_ORIGINAIS, ENTRADA_POR_ID,
+} from './dados.js';
 
 export const FASE_ATIVA = 'D';
 export const ORDEM_FASES = Object.freeze(['A', 'B', 'C', 'D']);
@@ -30,7 +35,7 @@ const cacheEspalhados = new Map();
 function pontosEspalhados(ilhaId, itens) {
   const chave = `${ilhaId}:${itens.join(',')}`;
   if (!cacheEspalhados.has(chave)) {
-    const ilha = ILHAS.find(i => i.id === ilhaId);
+    const ilha = todasAsIlhas().find(i => i.id === ilhaId);
     const lista = ilha
       ? espalharIlha(ilha)
         .filter(it => itens.includes(it.tipo))
@@ -71,7 +76,7 @@ export function pontosDaEntrada(entrada, contexto = null) {
       return [{ x: l.x, y: Math.max(0, alturaDoTerreno(l.x, l.z)) + 1.2, z: l.z }];
     }
     case 'ilha': {
-      const ilha = ILHAS.find(i => i.id === o.id);
+      const ilha = todasAsIlhas().find(i => i.id === o.id);
       if (!ilha) return [];
       return [{ x: ilha.x, y: Math.max(0, alturaDoTerreno(ilha.x, ilha.z)) + 4, z: ilha.z }];
     }
@@ -87,6 +92,34 @@ export function pontosDaEntrada(entrada, contexto = null) {
       }));
     case 'espalhado':
       return pontosEspalhados(o.ilha, o.items ?? [o.item]);
+    case 'ilha-nova': {
+      const il = contexto?.ilhaNova;
+      if (!il) return [];
+      if (o.ponto === 'bercario' && il.bercario) {
+        return [{ x: il.bercario.x, y: Math.max(0, alturaDoTerreno(il.bercario.x, il.bercario.z)) + 0.5, z: il.bercario.z }];
+      }
+      if (o.ponto === 'circulo-1' && il.terra?.[0]) {
+        const c = il.terra[0];
+        return [{ x: c.x, y: Math.max(0, alturaDoTerreno(c.x, c.z)) + 0.5, z: c.z }];
+      }
+      if (o.ponto === 'coco' && il.dados?.posCoco) {
+        const c = il.dados.posCoco;
+        return [{ x: c.x, y: c.y ?? 0.8, z: c.z }];
+      }
+      if (o.ponto === 'filhote-brasa' && il.filhotes?.brasa) {
+        const f = il.dados?.posFilhotes?.brasa ?? FUMAROLAS[1];
+        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+      }
+      if (o.ponto === 'filhote-nuvem' && il.filhotes?.nuvem) {
+        const f = il.dados?.posFilhotes?.nuvem ?? LAGO_DA_CRATERA;
+        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+      }
+      if (o.ponto === 'filhote-folha' && il.filhotes?.folha && il.terra?.[0]) {
+        const f = il.dados?.posFilhotes?.folha ?? il.terra[0];
+        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+      }
+      return [];
+    }
     default:
       return [];
   }
@@ -132,6 +165,23 @@ export function requisitoCumprido(entrada, contexto = {}) {
   if (req.tipo === 'chocar') return Boolean(contexto.chocou);
   if (req.tipo === 'relogio') return Boolean(contexto.relogioFeito);
   if (req.tipo === 'pouso') return contexto.modo === 'chao';
+  if (req.tipo === 'ilha' || req.tipo === 'ilha-pouso') {
+    const il = contexto.ilhaNova;
+    if (!il?.aberta) return false;
+    const faseIlha = il.fase ?? 0;
+    if (req.fase !== undefined && faseIlha !== req.fase) return false;
+    if (req.faseMin !== undefined && faseIlha < req.faseMin) return false;
+    if (req.etapa && il.etapa !== req.etapa) return false;
+    if (req.bercario && !il.bercario) return false;
+    if (req.filhote && !il.filhotes?.[req.filhote]) return false;
+    if (req.terra && !(il.terra?.length > 0)) return false;
+    if (req.coco && !il.dados?.cocoChegou) return false;
+    if (req.cicloCompleto && (il.ciclo?.length ?? 0) < 4) return false;
+    if (req.tipo === 'ilha-pouso' && !contexto.apenasBrilho) {
+      if (contexto.modo !== 'chao' || (contexto.posDragao?.y ?? 99) >= 4) return false;
+    }
+    return true;
+  }
   // Dragões do céu: ela já subiu pela corrente (ou tem a Rajada) e está lá no alto.
   if (req.tipo === 'corrente-de-ar') {
     return Boolean(contexto.subiuCorrente || contexto.poderes?.includes?.('rajada') || (contexto.posDragao?.y ?? 0) >= 95);
@@ -181,10 +231,14 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
   const posRef = contexto.posDragao ?? contexto.posCamera;
   const o = entrada.onde;
 
+  if (o?.tipo === 'historia') {
+    return false;
+  }
+
   // Entradas de ilha inteira: basta entrar no raio da ilha, sem exigir mira.
   if (o?.tipo === 'ilha') {
     if (!posRef) return false;
-    const ilha = ILHAS.find(i => i.id === o.id);
+    const ilha = todasAsIlhas().find(i => i.id === o.id);
     if (!ilha) return false;
     const raio = entrada.raio ?? ilha.raio;
     return Math.hypot(posRef.x - ilha.x, posRef.z - ilha.z) <= raio;
@@ -195,14 +249,13 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
     return Boolean(posRef) && distanciaAteIlhasDoCeu(posRef) <= ALCANCE_ILHAS_DO_CEU;
   }
 
-  // Campo de Pouso: basta estar no chão dentro do gramado (22 m, o mesmo raio da pista `pousar`).
-  // O raio de 45 m da entrada não serve aqui: o Ninho fica a 43 m do campo e o filhote nasce
-  // “pousado” ali.
-  if (entrada.requisito?.tipo === 'pouso') {
+  // Campo de Pouso e Areia Preta: basta pousar no raio sem exigir mira.
+  if (entrada.requisito?.tipo === 'pouso' || entrada.requisito?.tipo === 'ilha-pouso') {
     if (!posRef) return false;
     const alvo = pontoMaisProximo(entrada, posRef, contexto);
     if (!alvo) return false;
-    return Math.hypot(posRef.x - alvo.x, posRef.z - alvo.z) <= RAIO_POUSO;
+    const r = entrada.requisito.tipo === 'ilha-pouso' ? (entrada.raio ?? 26) : RAIO_POUSO;
+    return Math.hypot(posRef.x - alvo.x, posRef.z - alvo.z) <= r;
   }
 
   if (tempoNaMira < TEMPO_MIRA_DESCOBERTA) return false;
@@ -313,8 +366,8 @@ export function contagens(estado) {
   }
 
   const porIlha = {};
-  const idsIlhas = [...ILHAS.map(i => i.id), 'ceu', 'arquipelago'];
-  for (const ilhaId of idsIlhas) {
+  const idsIlhas = [...todasAsIlhas().map(i => i.id), 'misteriosa', 'ceu', 'arquipelago'];
+  for (const ilhaId of new Set(idsIlhas)) {
     const lista = ENTRADAS.filter(e => e.ilha === ilhaId);
     porIlha[ilhaId] = {
       tem: lista.filter(e => temId(e.id)).length,
@@ -322,10 +375,10 @@ export function contagens(estado) {
     };
   }
 
-  const total = ENTRADAS.filter(e => temId(e.id)).length;
+  const total = ENTRADAS_ORIGINAIS.filter(e => temId(e.id)).length;
   return {
     total,
-    totalMaximo: ENTRADAS.length,
+    totalMaximo: ENTRADAS_ORIGINAIS.length,
     porAba,
     porIlha,
   };
@@ -354,12 +407,17 @@ export function deveCrescer(estado) {
 export function entradasComBrilho(estado, contexto = {}) {
   const descobertasMap = mapaCaderno(estado);
   const faseAtual = contexto.faseAtual ?? FASE_ATIVA;
+  const ctx = {
+    ...contexto,
+    ilhaNova: contexto.ilhaNova ?? estado?.ilhaNova,
+    apenasBrilho: true,
+  };
   return ENTRADAS.filter((e) => {
     if (descobertasMap[e.id]) return false;
     if (!faseAtiva(e.fase, faseAtual)) return false;
-    if (!e.onde || e.onde.tipo === 'ceu' || e.onde.tipo === 'ilha') return false;
+    if (!e.onde || e.onde.tipo === 'ceu' || e.onde.tipo === 'ilha' || e.onde.tipo === 'historia') return false;
     const soChegando = e.requisito?.tipo === 'pouso' || e.requisito?.tipo === 'corrente';
-    if (e.requisito && !soChegando && !requisitoCumprido(e, contexto)) return false;
+    if (e.requisito && !soChegando && !requisitoCumprido(e, ctx)) return false;
     return true;
   });
 }

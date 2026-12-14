@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AMIGOS_IDS, POLEIROS_SANTUARIO } from '../amigos.js';
+import { CHEGADA, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO } from '../ilha-misteriosa.js';
 import { DURACAO_FESTIVAL, momentoDoFestival } from '../jogo.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { DADOS_IDADE, alturaDoSuporte } from '../voo.js';
@@ -255,10 +256,135 @@ export function criarCamera(camera, canvas) {
     }
   }
 
+  /** Câmera de 8 s da chegada na Ilha Misteriosa: dá meia volta a 60 m de altura e termina atrás dela. */
+  function atualizarChegadaIlha(tempo, duracao = 8, { posDragao, movimentoReduzido = false } = {}) {
+    const C = ILHA_MISTERIOSA;
+    const p = posDragao ?? { x: CHEGADA.x, y: 30, z: CHEGADA.z, direcao: 225, modo: 'voo' };
+    const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
+    if (movimentoReduzido) {
+      camera.position.set(C.x + 150, 60, C.z - 110);
+      camera.fov = 55;
+      camera.updateProjectionMatrix();
+      camera.lookAt(C.x, 22, C.z);
+      return;
+    }
+    const rad = (p.direcao ?? 0) * GRAUS_PARA_RAD;
+    const fx = Math.sin(rad);
+    const fz = -Math.cos(rad);
+    const angBase = Math.atan2(p.z - C.z, p.x - C.x);
+    if (u <= 0.78) {
+      const k = u / 0.78;
+      const s = k * k * (3 - 2 * k);
+      const ang = angBase + Math.PI * s;
+      const r = 185 - 20 * s;
+      const alt = 60 - 10 * s;
+      camera.position.set(C.x + Math.cos(ang) * r, alt, C.z + Math.sin(ang) * r);
+      camera.lookAt(C.x, 22, C.z);
+    } else {
+      const k = (u - 0.78) / 0.22;
+      const s = k * k * (3 - 2 * k);
+      const xStart = C.x + Math.cos(angBase + Math.PI) * 165;
+      const zStart = C.z + Math.sin(angBase + Math.PI) * 165;
+      const xEnd = p.x - fx * 14;
+      const yEnd = Math.max(p.y + 6, alturaDoTerreno(xEnd, p.z - fz * 14) + 3);
+      const zEnd = p.z - fz * 14;
+      camera.position.set(
+        xStart + (xEnd - xStart) * s,
+        50 + (yEnd - 50) * s,
+        zStart + (zEnd - zStart) * s,
+      );
+      camera.lookAt(
+        C.x + (p.x + fx * 18 - C.x) * s,
+        22 + (p.y + 1.8 - 22) * s,
+        C.z + (p.z + fz * 18 - C.z) * s,
+      );
+    }
+    if (Math.abs(camera.fov - 55) > 0.1) {
+      camera.fov = 55;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Câmera da cena dos 7 amigos na praia do berçário (meia-lua). */
+  function atualizarCenaAmigos(tempo, duracao = 24, { movimentoReduzido = false } = {}) {
+    const pr = PRAIA_DO_BERCARIO;
+    const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
+    if (movimentoReduzido) {
+      camera.position.set(pr.x + 19, 10, pr.z - 16);
+      camera.fov = 54;
+      camera.updateProjectionMatrix();
+      camera.lookAt(pr.x - 1, 3.2, pr.z + 1);
+      return;
+    }
+    const ang = -0.75 + Math.sin(u * Math.PI) * 0.28;
+    const dist = 24 - Math.sin(u * Math.PI) * 3;
+    const cx = pr.x + Math.cos(ang) * dist;
+    const cz = pr.z + Math.sin(ang) * dist;
+    const cy = Math.max(8.5, alturaDoTerreno(cx, cz) + 6);
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(pr.x - 1.5, 3.2, pr.z + 1.2);
+    if (Math.abs(camera.fov - 54) > 0.1) {
+      camera.fov = 54;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Câmera da cena dos ovos no berçário (vistas bercario / ovos). */
+  function atualizarCenaOvos(tempo, duracao = 24, bercario, { movimentoReduzido = false } = {}) {
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dx = CHEGADA.x - b.x;
+    const dz = CHEGADA.z - b.z;
+    const dirMar = Math.atan2(dx, dz);
+    const y0 = Math.max(0, alturaDoTerreno(b.x, b.z));
+    if (movimentoReduzido) {
+      camera.position.set(b.x + Math.sin(dirMar) * 11.5, y0 + 6.5, b.z + Math.cos(dirMar) * 11.5);
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+      camera.lookAt(b.x, y0 + 2.0, b.z);
+      return;
+    }
+    const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
+    const ang = dirMar + (u - 0.5) * 0.55;
+    const dist = 12.2 - Math.sin(u * Math.PI) * 1.8;
+    const cx = b.x + Math.sin(ang) * dist;
+    const cz = b.z + Math.cos(ang) * dist;
+    const cy = Math.max(y0 + 5.8, alturaDoTerreno(cx, cz) + 4.5);
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(b.x, y0 + 1.8, b.z);
+    if (Math.abs(camera.fov - 50) > 0.1) {
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Câmera baixa do filhote saindo do ovo (vista choca: filhote no terço direito, painel à esquerda). */
+  function atualizarCenaChoca(bercario) {
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dirMar = Math.atan2(CHEGADA.x - b.x, CHEGADA.z - b.z);
+    const ux = Math.sin(dirMar);
+    const uz = Math.cos(dirMar);
+    const px = Math.cos(dirMar);
+    const pz = -Math.sin(dirMar);
+    const fx = b.x + ux * 3.35;
+    const fz = b.z + uz * 3.35;
+    const camX = b.x + ux * 9.5 + px * 1.2;
+    const camZ = b.z + uz * 9.5 + pz * 1.2;
+    const y0 = Math.max(0, alturaDoTerreno(b.x, b.z));
+    const yf = Math.max(0, alturaDoTerreno(fx, fz));
+    camera.position.set(camX, y0 + 2.4, camZ);
+    camera.fov = 46;
+    camera.updateProjectionMatrix();
+    camera.lookAt(fx - px * 2.4, yf + 0.5, fz - pz * 2.4);
+  }
+
   return {
     posicionarImediato,
     atualizar,
     atualizarFestival,
+    atualizarChegadaIlha,
+    atualizarCenaAmigos,
+    atualizarCenaOvos,
+    atualizarCenaChoca,
     iniciarPanorama,
     pularPanorama,
     emPanorama: () => Boolean(panorama),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ILHAS, alturaDoTerreno } from '../mundo.js';
+import { alturaDoTerreno, todasAsIlhas } from '../mundo.js';
 import { QUALIDADES } from './renderizador.js';
 
 // Mapa da profundidade: uma textura do arquipélago inteiro, calculada uma vez só em blocos.
@@ -27,7 +27,7 @@ export function criarRelevoDoMar(foco = { x: 0, z: 0 }) {
     for (let bj = 0; bj < PONTOS; bj += BLOCO) {
       const x = (bj / PONTOS - 0.5) * LADO + METROS_DO_BLOCO / 2;
       const z = (bi / PONTOS - 0.5) * LADO + METROS_DO_BLOCO / 2;
-      const temIlha = ILHAS.some(i => Math.hypot(x - i.x, z - i.z) < i.raio * 1.25 + METROS_DO_BLOCO * 0.71);
+      const temIlha = todasAsIlhas().some(i => Math.hypot(x - i.x, z - i.z) < i.raio * 1.25 + METROS_DO_BLOCO * 0.71);
       if (temIlha) fila.push({ bi, bj, dist: Math.hypot(x - foco.x, z - foco.z) });
     }
   }

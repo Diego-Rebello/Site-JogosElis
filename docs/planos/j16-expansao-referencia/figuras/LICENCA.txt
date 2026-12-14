@@ -1,0 +1,18 @@
+Figuras novas da expansão (Ilha Misteriosa) — J16 Ilhas dos Dragões
+====================================================================
+
+Os arquivos .svg desta pasta são do projeto OpenMoji, como os de public/figuras/dragoes/.
+
+  OpenMoji — the open-source emoji and icon project
+  https://openmoji.org
+  Licença: Creative Commons Attribution-ShareAlike 4.0 International
+           (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/
+
+Baixados da versão colorida (color/svg) do repositório oficial, no mesmo commit das figuras do
+jogo (aeb8bb3a59e2de39c754ac79180c8131c906acea), e apenas renomeados:
+
+  1F3B5 → nota.svg        (o sinal do ovo do cristal: “a ilha cantando”)
+  1F315 → lua-cheia.svg   (o sinal do ovo da lua: “uma noite de Lua cheia”)
+  1F33F → erva.svg        (o sinal do ovo da folha: “folhas em volta”)
+
+No jogo, eles vão para public/figuras/dragoes/ e entram na lista do LICENCA.txt de lá.

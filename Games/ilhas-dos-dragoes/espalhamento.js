@@ -1,8 +1,9 @@
 // espalhamento.js — posições determinísticas de árvores, pedras, plantas e corais (PURO).
 
 import {
-  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido,
+  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido, todasAsIlhas,
 } from './mundo.js';
+import { plantasDaIlha } from './ilha-misteriosa.js';
 
 export const REGRAS = Object.freeze({
   campo: {
@@ -241,11 +242,50 @@ export function espalharAlgas() {
   return lista;
 }
 
+const TIPO_PLANTA_ILHA = {
+  arbusto: i => ['arbusto', 'arbusto2', 'arbusto3'][i % 3],
+  arvore: i => ['arvore', 'arvore2', 'arvoreV'][i % 3],
+};
+
+const TIPO_MUDA_ILHA = {
+  coqueiro: 'palmeira',
+  arvore: 'arvore2',
+  samambaia: 'samambaia',
+};
+
+function espalharIlhaMisteriosa(ilha, mudas = []) {
+  const lista = plantasDaIlha(ilha.fase).map((p, i) => ({
+    tipo: TIPO_PLANTA_ILHA[p.tipo]?.(i) ?? p.tipo,
+    x: p.x,
+    y: alturaDoTerreno(p.x, p.z) - 0.1,
+    z: p.z,
+    giro: i * 1.7,
+    escala: p.tipo === 'arvore' ? 0.8 : 1,
+  }));
+  if (ilha.fase >= 3 && Array.isArray(mudas)) {
+    mudas.forEach((m, i) => {
+      const tipo = TIPO_MUDA_ILHA[m?.tipo];
+      if (!tipo) return;
+      lista.push({
+        tipo,
+        x: m.x,
+        y: alturaDoTerreno(m.x, m.z) - 0.1,
+        z: m.z,
+        giro: i * 2.1,
+        escala: tipo === 'arvore2' ? 0.8 : 1,
+      });
+    });
+  }
+  return lista;
+}
+
 /** Espalhamento completo do arquipélago: `{ porIlha, corais, algas }`. */
-export function espalharMundo() {
+export function espalharMundo(mudas = []) {
   const porIlha = {};
-  for (const ilha of ILHAS) {
-    porIlha[ilha.id] = espalharIlha(ilha);
+  for (const ilha of todasAsIlhas()) {
+    porIlha[ilha.id] = ilha.id === 'misteriosa'
+      ? espalharIlhaMisteriosa(ilha, mudas)
+      : espalharIlha(ilha);
   }
   const corais = espalharCorais();
   const algas = espalharAlgas();

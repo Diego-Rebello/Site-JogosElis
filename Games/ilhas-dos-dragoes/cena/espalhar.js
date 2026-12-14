@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ILHAS } from '../mundo.js';
+import { todasAsIlhas } from '../mundo.js';
 import { espalharMundo } from '../espalhamento.js';
 import * as P from './pecas.js';
 
@@ -114,12 +114,12 @@ const TIPOS_PEQUENOS = new Set(['denteLeao', 'samambaia', 'liquen', 'musgo', 'ed
  * Ilhas a mais de 1000 m da câmera são escondidas (exceto quando mostrarTudo = true).
  * Plantas rasteiras pequenas (< 1,5 m) somem além de 450 m para economizar chamadas de desenho.
  */
-export function criarEspalhamento(cena, { qualidade = 'normal' } = {}) {
-  const { porIlha, corais, algas } = espalharMundo();
+export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [] } = {}) {
+  const { porIlha, corais, algas } = espalharMundo(mudas);
   const gruposPorIlha = [];
   const instancias = [];
 
-  for (const ilha of ILHAS) {
+  for (const ilha of todasAsIlhas()) {
     const grupo = new THREE.Group();
     grupo.name = `espalhamento-${ilha.id}`;
     cena.add(grupo);
