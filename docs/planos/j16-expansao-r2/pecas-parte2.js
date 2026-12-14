@@ -102,12 +102,12 @@ export function colunaDeBolhas(altura = 4, semente = 0) {
   // o “chiado” na superfície: um anel de espuma
   const anel = new THREE.Mesh(new THREE.RingGeometry(1.3, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }));
   anel.rotation.x = -Math.PI / 2;
-  anel.position.y = altura + 0.3; // acima das ondinhas do mar do jogo
+  anel.position.y = altura + 0.6; // acima das ondinhas do mar do jogo (a crista chega a 0,52 m, cena/agua.js)
   anel.renderOrder = 6;
   g.add(anel);
   const miolo = new THREE.Mesh(new THREE.CircleGeometry(0.8, 18), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
   miolo.rotation.x = -Math.PI / 2;
-  miolo.position.y = altura + 0.31;
+  miolo.position.y = altura + 0.61;
   miolo.renderOrder = 6;
   g.add(miolo);
   return g;

@@ -53,11 +53,12 @@ const FUNDO_RASO = -7.7; // o fundo do mar perto das ilhas (FUNDO_DO_MAR × 0,55
  * A piscina natural (cap. 4), na plataforma do recife, logo depois da beira d'água.
  * O terreno do jogo tem um vértice a cada 4 m (cena/terreno.js), então a bacia NÃO sai do relevo:
  * o relevo só faz um lajedo raso e liso (−1 m até `raioRaso`, voltando ao chão de antes até `raioFim`;
- * acima de +2,5 m a terra não muda), e a piscina é uma peça (pecas-parte2.js piscinaNatural): a borda
- * de pedra em anel e o fundo de areia. A água dentro é o próprio mar (y = 0).
+ * a areia fora d’água, de +0,2 m para cima, não muda: ali ela pode ter plantado coqueiro no cap. 3),
+ * e a piscina é uma peça (pecas-parte2.js piscinaNatural): a borda de pedra em anel e o fundo de areia.
+ * A água dentro é o próprio mar (y = 0).
  */
 export const PISCINA = Object.freeze({
-  ...pontoNoLado(LADOS.piscina, 0.91),
+  ...pontoNoLado(LADOS.piscina, 0.94),
   raio: 6, raioRaso: 11, raioFim: 18, fundo: -1,
 });
 
@@ -80,7 +81,7 @@ export function alturaDaParte2(x, z, marcas = []) {
   if (r >= PISCINA.raioFim) return h;
   const n = ruidoFractal(x / 9, z / 9, { oitavas: 2, semente: C.semente + 41 });
   const raso = PISCINA.fundo + n * 0.15;
-  const fica = passoSuave(0.5, 2.5, h); // a terra alta fica como está
+  const fica = passoSuave(-0.6, 0.2, h); // a areia fora d’água (≥ 0,2 m) fica como está
   const alvo = raso + (h - raso) * fica;
   return h + (alvo - h) * pesoDaPiscina(r);
 }
@@ -127,10 +128,10 @@ export function profundidade(x, z) {
 /**
  * As profundidades das pedras do recife, do meio para fora (alternando os lados da piscina). Tem pedra
  * boa (2 a 6 m), rasa demais e funda demais: é o profundímetro que diz qual serve. Todas têm bolhas.
- * Aventura e Passeio: 7 boas (4; 3; 5; 2,4; 4,5; 3,5; 5,5). Desafio (3 a 6 m): o 2,4 vira raso demais, 6 boas.
+ * Aventura e Passeio: 7 boas (4; 3,3; 5; 2,4; 4,5; 3,5; 5,5). Desafio (3 a 6 m): o 2,4 vira raso demais, 6 boas.
  * Perto da ilha o fundo não passa de 7,7 m, então “funda demais” é 7 a 7,5 m.
  */
-export const PROFUNDIDADES_DAS_PEDRAS = Object.freeze([4, 1.2, 3, 7.5, 5, 2.4, 7.2, 4.5, 1.3, 3.5, 7.4, 5.5]);
+export const PROFUNDIDADES_DAS_PEDRAS = Object.freeze([4, 1.2, 3.3, 7.5, 5, 2.4, 7.2, 4.5, 1.3, 3.5, 7.4, 5.5]);
 
 /**
  * As pedras do recife (onde se prende cada muda): em volta do lado da piscina (±50°), fora do lajedo,

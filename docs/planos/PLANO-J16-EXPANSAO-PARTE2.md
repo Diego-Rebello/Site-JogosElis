@@ -173,8 +173,8 @@ expansao-ponte.js ← carrega o pedaço,         a aba “Ilha Misteriosa” do 
      os caminhos.
    - **o jogo sem o pedaço:** com a ponte devolvendo `null`, 600 passos de `passo()` numa fixture com
      a ilha aberta não quebram e não mudam `ilhaNova`.
-   - **build:** o `npm run build` mostra 2 arquivos JS do jogo. O principal tem **≤ 155 kB gzip** e o
-     `expansao` **≤ 70 kB gzip**. Esses números viram o orçamento novo (substituem o teto de 180 kB).
+   - **build:** o `npm run build` mostra 2 arquivos JS do jogo. O principal tem **≤ 158 kB gzip** (era 155;
+     ver 3.11) e o `expansao` **≤ 70 kB gzip**. Esses números viram o orçamento novo (substituem o teto de 180 kB).
    - **o teste de ouro e o salvo da Elis** (`ILHAS_SALVO_ELIS`) passam sem mudança.
 
 ### 3.2 O estado da Parte 2
@@ -395,10 +395,17 @@ ela fez.
 
 | Item | Teto | Medida |
 |---|---|---|
-| JS principal | ≤ 155 kB gzip (depois da 2A) | `npm run build` |
+| JS principal | ≤ 158 kB gzip (depois da 2A; subiu de 155 com o ok do Diego, 2026-12-14) | `npm run build` |
 | Pedaço `expansao` | ≤ 70 kB gzip | `npm run build` |
 | Perto da ilha, no Bonito | ≤ 260 chamadas e ≤ 280 mil triângulos (medida da Parte 1 com o amigo, fase 3: 171 e 220.783) | `?medir`, na vista `geral` e na `piscina` do jogo |
 | Bichos da Parte 2 | estátua a mais de 16 m (as tartaruguinhas, os gafanhotos e os peixes) | — |
+
+**Onde mora o código novo** (decisão do Diego, 2026-12-14, na revisão da 2B):
+- toda lógica e tela nova da Parte 2 (profundímetro, termômetro do frio, “Quem come quem”, pergunta da
+  Coruja, faixa da Lua) mora no pedaço; o principal (`hud.js`, `caderno-tela.js`, `tela.js`) só ganha o
+  gancho pela ponte (`expansao()?.…`);
+- as 13 entradas novas do caderno ficam em `dados.js`, no principal: o `salvar.js` confere as entradas, e sem
+  o pedaço as descobertas da ilha seriam apagadas ao salvar.
 
 **Ordem de corte**, se passar:
 1. os peixes da piscina viram 3;
@@ -487,6 +494,23 @@ Vale a seção 4 do plano da Parte 1, com estas trocas:
 - `npm test`: **104 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.103 testes verdes, 1 pulado** (`tests/ilhas-dos-dragoes-expansao-2a.test.js` com grafo de imports estáticos, 600 passos sem o pedaço e normalizador raso; `tests/ilhas-dos-dragoes-relva.test.js` falhou por contenção de CPU na 1.ª corrida paralela e passou solo em 2,1 s e na reexecução da suíte inteira em 27,2 s).
 - `npm run typecheck` e `npm run build` limpos: `ilhas-dos-dragoes` **154,25 kB gzip** (447,24 kB, ≤ 155 kB) e `expansao` **27,37 kB gzip** (75,76 kB, ≤ 70 kB).
 - Piloto CSP + rede em `dist/` com `dist/_headers`: fixture de 91 estrelas abriu sem baixar `expansao` (0 erros); os 5 salvos da Parte 1 (`0.mar`, `1.medir`, `2.nuvens`, `3.sementes`, `4.esperar`) baixaram `expansao` exatamente 1 vez cada, sem violações de CSP nem erros no console.
+
+**Revisão do Claude (2026-12-14):**
+- Conferido: `typecheck` e `build` limpos; `npm test` com 1.109 verdes. A única falha, o tempo por quadro
+  do capim (`relva.test.js`), também falha na `main` com a suíte inteira e passa quando roda sozinha: é a
+  máquina ocupada, não a 2A.
+- O grafo de imports está certo: nenhum dos 9 arquivos do pedaço entra no principal, e a entrada
+  `expansao.js` não tem nome repetido entre os módulos (o `PRAIA_DO_BERCARIO` das 2 cópias é o mesmo).
+- **Piloto refeito no build de produção, com o `_headers`:** o jogo de 91 estrelas não baixa o pedaço; os
+  salvos `1.medir`, `4.esperar` e um da Parte 2 baixam 1 vez, sem erro nem violação de CSP. **Sem o
+  pedaço** (pedido cortado), o jogo abre, anda e guarda a `ilhaNova` inteira, com a `parte2`. O
+  service worker já põe o pedaço no cache, e por isso a ilha também abre sem internet depois da 1.ª visita.
+- O capim da vista `verde` sai igual, pixel por pixel, na `main` e na branch.
+- **Orçamento (decidido pelo Diego, ver a 2B).** O principal ficou em 154,40 kB, a 0,6 kB do teto de 155. A queda foi
+  de 23 kB, e não dos 30 que eu tinha estimado. O plano punha a aba “Ilha Misteriosa” do caderno no pedaço,
+  mas ela ficou em `dados.js`, e está certo que fique: o `salvar.js` confere as entradas do caderno, e sem
+  o pedaço (sem internet) as descobertas da ilha seriam apagadas ao salvar. Só as 13 entradas novas da Parte 2
+  somam uns 1,8 kB no principal, e a 2C já estoura o teto. Ver a decisão na 2B.
 - `?medir` perto da ilha na fase 3 (`?ilha=3&em=-230,410,30&direcao=225&idade=adulto`): Normal **112 chamadas · 196.924 triângulos · 4,49 ms (55 fps)**; Bonito **112 chamadas · 196.132 triângulos · 3,05 ms (57 fps)**, console limpo.
 
 ### Etapa 2B — A base da Parte 2
@@ -518,6 +542,34 @@ Vale a seção 4 do plano da Parte 1, com estas trocas:
 - `npm run typecheck` limpo; `npm test`: **105 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.108 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2b.test.js` com paridade R2, migração/ida-e-volta v2, diff de altura ≤ 0,05 m em `ilhaDaParte2`, 12 pedras, hub em ordem livre e 26 pistas).
 - `npm run build` e `npm run conferir`: `ilhas-dos-dragoes` **154,40 kB gzip** (448,03 kB, ≤ 155 kB), `expansao` **37,14 kB gzip** (103,34 kB, ≤ 70 kB); `npm run conferir` com **33 páginas, 0 com erro** e SW ativo (402 itens).
 - `?medir` em `?passo=4.esperar&em=-230,410,30&direcao=225&idade=adulto`: Normal **120 chamadas · 213.296 triângulos · 4,54 ms (55 fps)**; Bonito **104 chamadas · 174.042 triângulos · 2,20 ms (60 fps)**, console limpo. Capturas `tubo` (sem o ovo) e `recife-cima` (com bolhas) no Bonito idênticas em enquadramento e peças às da R2.
+
+**Revisão do Claude (2026-12-14):**
+- Conferido: as cópias de `ilha-parte2.js` e `pecas-parte2.js` só mudam nos `import`; o hub, a pausa ao
+  trocar de capítulo e as 26 pistas seguem a seção 3.3 e o Apêndice A.1; o normalizador da `parte2` aceita
+  só valores válidos. As vistas `tubo` e `recife-cima` batem com a R2.
+- **Corrigido (na R2 e no jogo), três coisas que vinham da referência:**
+  1. **O lajedo afogava coqueiros.** Com a marca `recife`, ele rebaixava a areia até +2,5 m, e o coqueiro do
+     cap. 3 pode ser plantado em qualquer areia de 0,2 a 4 m: 292 pontos válidos perto da piscina ficavam
+     até 1 m debaixo d’água. Agora o lajedo só mexe no que está abaixo de +0,2 m. Para o anel da piscina
+     não ficar na areia seca, a piscina foi 3,6 m para o mar (d 0,91 → 0,94). O teste de 0,05 m da 2B
+     amostrava só alguns pontos e não via isso: agora ele confere, numa grade de 1 m, todo lugar onde
+     ela pode ter plantado coqueiro, o berçário em toda a praia e os círculos de terra de cada berçário
+     possível, sem e com `recife`. Esse teste falha no código de antes.
+  2. **O Desafio tinha 5 pedras boas, não 6.** A pedra de “3 m” sai com 2,9 m no chão de verdade, e no
+     Desafio é rasa demais. Com 5 mudas pedidas, não sobrava folga. O alvo foi para 3,3 m (sai com 3,1 m).
+     Teste novo: conta as boas pela profundidade do chão, e não pela lista.
+  3. **Os anéis de espuma sumiam nas ondas.** O anel ficava a 0,3 m, e a crista do mar chega a 0,52 m
+     (`cena/agua.js`). Ele subiu para 0,6 m. Agora os anéis aparecem todos na `recife-cima`.
+- Capturas da R2 refeitas: `piscina`, `recife`, `recife-cima`, `geral` e as 2 do profundímetro. As pedras e a
+  piscina mudaram no Apêndice C.
+- **O salvo da Elis não foi testado aqui** (`ILHAS_SALVO_ELIS` só existe na máquina do Diego). Ela tem 91
+  estrelas e a ilha ainda não abriu, então a Parte 2 não mexe em nada que ela já fez. Rodar
+  `ILHAS_SALVO_ELIS=<arquivo> npm test -- salvo-elis` antes de mandar para a `main`.
+- **Orçamento, aprovado pelo Diego em 2026-12-14.** O teto de 155 kB não cabe a Parte 2. Ficou assim: (a) toda lógica
+  e tela nova da Parte 2 (profundímetro, termômetro do frio, “Quem come quem”, pergunta da Coruja, faixa da
+  Lua) mora no pedaço, e o principal só ganha o gancho pela ponte; (b) as 13 entradas novas do caderno ficam
+  em `dados.js`, pelo motivo da revisão da 2A; (c) o teto do principal passa a **≤ 158 kB**, e o do pedaço
+  continua 70 kB. A seção 3.11 já está com isso.
 
 ### Etapa 2C — Capítulo 4
 
@@ -611,7 +663,7 @@ tartaruguinhas e a Luz, nome e filhote.
 |---|---|
 | O pedaço não baixa (sem internet) | a ponte devolve `null`, e o jogo de hoje segue; tenta de novo no sono e ao abrir; teste dos 600 passos sem o pedaço |
 | Versão antiga abre um salvo da Parte 2 | `parte2` fica fora do que a Parte 1 valida, e `capitulo` fica em `4/esperar` (P2): a versão antiga perde só a Parte 2 se salvar por cima. **Não voltar sem o Diego.** |
-| A plataforma ou o lajedo mexem no que ela fez | teste de 0,05 m na 2B; a plataforma só levanta fundo; o lajedo só achata o que está abaixo de 2,5 m |
+| A plataforma ou o lajedo mexem no que ela fez | teste de 0,05 m na 2B; a plataforma só levanta fundo; o lajedo só mexe no que está abaixo de +0,2 m (onde não dá para plantar coqueiro); teste em grade na 2B |
 | A Geleira fica a 1,1 km da casinha | o gelo leva um bloco junto em cada viagem (2, 2 e 3 viagens); o bloco nas patas não derrete |
 | A tartaruga se perde | ela segue a Elis, não um caminho; se ficar a mais de 80 m, espera; a pista diz onde ela ficou |
 | “Dormir até a Lua cheia” pula coisas do resto do jogo | o mesmo caminho do sono, chamado N vezes (3.8) |
@@ -778,7 +830,7 @@ Medidos com `ilhaDaParte2(['recife'])` ligado (2026-12-14).
 
 | Ponto | x, z | Chão | Quadrado |
 |---|---|---|---|
-| `PISCINA` (raio 6; lajedo −1 m até 11 m, volta ao chão até 18 m) | −381,3; 373,6 | −1,0 | C6 |
+| `PISCINA` (raio 6; lajedo −1 m até 11 m, volta ao chão até 18 m; a areia acima de +0,2 m não muda) | −383; 370,4 | −1,0 | C6 |
 | `VIVEIRO` | 356; 216 | −3,4 | F6 |
 | `TUBO` (boca; vala de 6,4 × 10 m) | −404,4; 472,6 | 16,6 | B7 |
 | `CASINHA` (raio 2) | −331,7; 518 | 35,3 | C7 |
@@ -792,20 +844,20 @@ Medidos com `ilhaDaParte2(['recife'])` ligado (2026-12-14).
 
 | # | x, z | Prof. | Boa |
 |---|---|---|---|
-| 0 | −365,3; 361,4 | 3,9 | ✓ |
-| 1 | −358,6; 370,3 | 1,3 | raso |
-| 2 | −400,7; 385,8 | 2,9 | ✓ |
-| 3 | −390,8; 355,6 | 7,7 | fundo |
-| 4 | −354,5; 355,0 | 4,8 | ✓ |
-| 5 | −348,6; 364,6 | 2,2 | ✓ (raso no Desafio) |
-| 6 | −377,5; 352,5 | 7,1 | fundo |
-| 7 | −410,7; 386,4 | 4,4 | ✓ |
-| 8 | −405,6; 397,0 | 1,1 | raso |
-| 9 | −415,7; 398,1 | 3,4 | ✓ |
-| 10 | −401,1; 364,5 | 7,2 | fundo |
-| 11 | −403,6; 375,8 | 5,3 | ✓ |
+| 0 | −365,6; 360,4 | 4,2 | ✓ |
+| 1 | −362,2; 370,9 | 1,3 | rasa |
+| 2 | −401,3; 385,1 | 3,1 | ✓ |
+| 3 | −383,3; 350,3 | 7,7 | fundo |
+| 4 | −354,5; 355 | 4,8 | ✓ |
+| 5 | −352,3; 365,3 | 2,2 | ✓ (no Desafio, rasa) |
+| 6 | −373,2; 351,4 | 7 | fundo |
+| 7 | −411,4; 385,8 | 4,7 | ✓ |
+| 8 | −405,6; 397 | 1,1 | rasa |
+| 9 | −341,7; 358,8 | 3,4 | ✓ |
+| 10 | −401,9; 363,4 | 7,5 | fundo |
+| 11 | −403,9; 375,4 | 5,4 | ✓ |
 
 **Lua cheia** (`faseDaLua` = 2): dias 1–2, 9–10, 17–18, 25–26… `proximaLuaCheia(12) = 17`.
 
-**Observação:** a piscina e o ninho ficam no **C6**, e as pedras 2 e 7 a 11 no **B6**, não no C7 da ilha. As pistas
+**Observação:** a piscina e o ninho ficam no **C6**, e as pedras 2, 7, 8, 10 e 11 no **B6**, não no C7 da ilha. As pistas
 usam `quadradoDe(x, z)`, nunca um quadrado escrito à mão.

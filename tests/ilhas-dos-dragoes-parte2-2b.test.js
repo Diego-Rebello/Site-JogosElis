@@ -7,10 +7,13 @@ import {
   CAPITULOS_PARTE_2,
   FUMAROLAS,
   ILHA_MISTERIOSA,
+  MUDAS_DE_CORAL,
+  PISCINA,
   PISTAS_PARTE_2,
   PRAIA_DO_BERCARIO,
   PRIMEIRA_ETAPA_NA_ILHA,
   PROFUNDIDADES_DAS_PEDRAS,
+  alturaDaIlhaMisteriosa,
   alvoDaParte2,
   atualizarIlhaNova,
   atualizarParte2,
@@ -26,9 +29,11 @@ import {
   pedrasDoRecife,
   posicaoHomeFilhote,
   precisaConfirmarTrocaParte2,
+  profundidade,
   serveParaOBercario,
   temPistaParte2,
   textoDaPistaParte2,
+  validarLugarMuda,
 } from '../Games/ilhas-dos-dragoes/expansao.js';
 import { alturaDoTerreno, definirIlhasExtras, ilhasExtras, quadradoDe } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { criarEstado as criarEstadoJogo } from '../Games/ilhas-dos-dragoes/jogo.js';
@@ -241,6 +246,69 @@ describe('Ilhas dos Dragões — Etapa 2B: base da Parte 2', () => {
         const diff = Math.abs(alturaDoTerreno(p.x, p.z) - alturasParte1[idx]);
         expect(diff, `${p.nome} com marcas=${JSON.stringify(marcas)}`).toBeLessThanOrEqual(0.05);
       });
+    }
+  });
+
+  it('nenhum lugar onde ela pode ter plantado ou feito o berçário muda de altura (grade de 1 m, sem e com recife)', () => {
+    // Coqueiro: qualquer areia da ilha entre 0,2 e 4 m (validarLugarMuda). Berçário: a praia do berçário.
+    // Árvore e samambaia: em volta dos círculos de terra, que dependem de onde ficou o berçário.
+    const vazia = { mudas: [], terra: [] };
+    const pontos = new Map();
+    const marcar = (x, z) => pontos.set(`${x},${z}`, { x, z });
+    const C = ILHA_MISTERIOSA;
+    for (let x = Math.floor(C.x - C.raio * 1.05); x <= C.x + C.raio * 1.05; x += 1) {
+      for (let z = Math.floor(C.z - C.raio * 1.05); z <= C.z + C.raio * 1.05; z += 1) {
+        if (validarLugarMuda('coqueiro', x, z, vazia).ok) marcar(x, z);
+      }
+    }
+    const circulos = new Map();
+    for (let dx = -PRAIA_DO_BERCARIO.raio; dx <= PRAIA_DO_BERCARIO.raio; dx += 1) {
+      for (let dz = -PRAIA_DO_BERCARIO.raio; dz <= PRAIA_DO_BERCARIO.raio; dz += 1) {
+        const x = Math.round(PRAIA_DO_BERCARIO.x + dx);
+        const z = Math.round(PRAIA_DO_BERCARIO.z + dz);
+        if (Math.hypot(x - PRAIA_DO_BERCARIO.x, z - PRAIA_DO_BERCARIO.z) > PRAIA_DO_BERCARIO.raio) continue;
+        if (alturaDaIlhaMisteriosa(x, z) < 0.3) continue;
+        marcar(x, z);
+        if (dx % 4 === 0 && dz % 4 === 0) {
+          for (const c of calcularCirculosDeTerra({ x, z }, 3)) circulos.set(`${c.x},${c.z}`, c);
+        }
+      }
+    }
+    for (const c of circulos.values()) {
+      for (let dx = -5; dx <= 5; dx += 1) {
+        for (let dz = -5; dz <= 5; dz += 1) {
+          if (Math.hypot(dx, dz) <= 4.3) marcar(Math.round(c.x + dx), Math.round(c.z + dz));
+        }
+      }
+    }
+    expect(pontos.size).toBeGreaterThan(2000);
+
+    definirIlhasExtras([ilhaMisteriosa(3)]);
+    const antes = [...pontos.values()].map(p => alturaDoTerreno(p.x, p.z));
+    for (const marcas of [[], ['recife']]) {
+      definirIlhasExtras([ilhaDaParte2(marcas)]);
+      const mudou = [...pontos.values()]
+        .map((p, i) => ({ ...p, dif: alturaDoTerreno(p.x, p.z) - antes[i] }))
+        .filter(p => Math.abs(p.dif) > 0.05);
+      expect(mudou, `marcas=${JSON.stringify(marcas)}`).toEqual([]);
+    }
+  });
+
+  it('as pedras do recife, medidas no chão de verdade, têm folga sobre as mudas de cada nível', () => {
+    definirIlhasExtras([ilhaDaParte2([])]);
+    const pedras = pedrasDoRecife();
+    const esperado = { passeio: 7, aventura: 7, desafio: 6 };
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      const boas = pedras.filter(p => pedraBoa(profundidade(p.x, p.z), nivel));
+      expect(boas, nivel).toHaveLength(esperado[nivel]);
+      expect(boas.length, nivel).toBeGreaterThan(MUDAS_DE_CORAL[nivel]);
+    }
+    // a piscina (com a borda de pedra) fica toda na água, longe da areia onde se planta coqueiro
+    definirIlhasExtras([ilhaMisteriosa(3)]);
+    for (let a = 0; a < 360; a += 10) {
+      const x = PISCINA.x + Math.cos((a * Math.PI) / 180) * (PISCINA.raio + 1.5);
+      const z = PISCINA.z + Math.sin((a * Math.PI) / 180) * (PISCINA.raio + 1.5);
+      expect(alturaDoTerreno(x, z), `borda a ${a}°`).toBeLessThan(0);
     }
   });
 
