@@ -309,8 +309,15 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
   const sobreMar = prox.d > 1.15 && distanciaAteIlhasDoCeu(pos) > 8 && pos.modo === 'voo';
   const tempoNoMar = sobreMar ? (companhia.tempoNoMar ?? 0) + dtLimpo : 0;
 
+  // A decolagem fica “guardada” por 8 s: ela costuma decolar logo depois do “Voar comigo”, ainda
+  // dentro dos 3 s iniciais sem fala, e o primeiro comentário se perdia.
+  const decolouAgora = pos.modo === 'voo' && !companhia.estavaNoAr;
+  let desdeDecolar = null;
+  if (decolouAgora) desdeDecolar = 0;
+  else if (pos.modo === 'voo' && Number.isFinite(companhia.desdeDecolar)) desdeDecolar = companhia.desdeDecolar + dtLimpo;
+
   let gatilho = null;
-  if (pos.modo === 'voo' && !companhia.estavaNoAr && !companhia.jaDecolar) {
+  if (!companhia.jaDecolar && desdeDecolar !== null && desdeDecolar <= 8) {
     gatilho = 'decolar';
   } else if (companhia.amigoId === 'nuvem' && distanciaAteIlhasDoCeu(pos) <= 12 && companhia.ultimaIlhaComentario !== 'ceu') {
     gatilho = 'casa';
@@ -335,6 +342,7 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
     cooldownFala: cooldown,
     tempoNoMar,
     estavaNoAr: pos.modo === 'voo',
+    desdeDecolar,
   };
 
   if (emCena || cooldown > 0 || !gatilho || gatilho === companhia.ultimoGatilho) {

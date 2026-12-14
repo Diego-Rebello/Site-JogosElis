@@ -8,6 +8,7 @@ import {
 import {
   ETAPAS_POR_CAPITULO, FALAS_PROLOGO, MIRANTES_IDS, ORDEM_AMIGOS_PROLOGO, PISTAS_ILHA_NOVA,
   PODERES_IDS, ENTRADAS_ORIGINAIS, concluirCenaAmigos, etapaDepoisDeDormir, faseDepoisDeDormir, faseDoPasso,
+  retomarAoCarregar,
 } from './ilha-nova.js';
 import {
   DURACAO_FESTIVAL,
@@ -1461,7 +1462,12 @@ if (!rend) {
     fecharBalaoAmigo();
     const res = acaoAmigo(estado, { ...contextoInteracao(), acao: { tipo: 'santuario', amigo: id } });
     estado = res.estado;
-    if (res.eventos.length > 0) processosBrincadeira(res.eventos);
+    // O amigo que voa junto não está no poleiro: a brincadeira sai de onde ele está.
+    const comp = companhiaEstado?.amigoId === id ? companhiaEstado : null;
+    const eventos = comp
+      ? res.eventos.map(ev => (ev.tipo === 'brincadeiraSantuario' ? { ...ev, pos: { x: comp.x, y: comp.y, z: comp.z } } : ev))
+      : res.eventos;
+    if (eventos.length > 0) processosBrincadeira(eventos);
   }
 
   function processosBrincadeira(eventos) {
@@ -1844,8 +1850,15 @@ if (!rend) {
     if (acao.tipo === 'dormir') {
       dormirAberto = true;
       const h = estado.relogio?.hora ?? 9;
+      // Quando o sono muda a fase da ilha, ela sempre acorda na manhã seguinte (a Coruja diz
+      // “venha ver amanhã”): de dia, o botão não pode prometer “até a noite”.
+      const faseAgora = estado.ilhaNova?.aberta ? (estado.ilhaNova.fase ?? 0) : 0;
+      const mudaFase = faseDepoisDeDormir(estado.ilhaNova) !== faseAgora
+        || (Boolean(estado.ilhaNova?.aberta) && etapaDepoisDeDormir(estado.ilhaNova) !== estado.ilhaNova.etapa);
       if (btnDormirConfirmar) {
-        btnDormirConfirmar.textContent = h >= 5 && h < 19 ? 'Dormir até a noite' : 'Dormir até de manhã';
+        btnDormirConfirmar.textContent = mudaFase
+          ? 'Dormir até amanhã'
+          : (h >= 5 && h < 19 ? 'Dormir até a noite' : 'Dormir até de manhã');
       }
       if (telaDormir) telaDormir.hidden = false;
     }
@@ -2198,7 +2211,7 @@ if (!rend) {
 
   function carregarEstadoJogavel(novoEstado) {
     esquecerMundoAnterior();
-    estado = recomecarMusicaDosCristais(novoEstado);
+    estado = recomecarMusicaDosCristais(retomarAoCarregar(novoEstado));
     const pAtual = pistaAtual(estado);
     estado = {
       ...estado,
@@ -2401,7 +2414,12 @@ if (!rend) {
       const faseAntes = estado.ilhaNova?.aberta ? (estado.ilhaNova.fase ?? 0) : 0;
       const res = dormirNoNinho(estado);
       const faseDepois = faseDepoisDeDormir(res.estado.ilhaNova);
-      if (faseDepois !== faseAntes) {
+      const etapaDepois = etapaDepoisDeDormir(res.estado.ilhaNova);
+      // A história anda com o sono (seção 3.6): ela sempre acorda na manhã seguinte, como a
+      // Coruja prometeu. Só a troca de fase recarrega a página (X13); `dormir-terra` não muda a fase.
+      const historiaAnda = faseDepois !== faseAntes
+        || (Boolean(res.estado.ilhaNova?.aberta) && etapaDepois !== res.estado.ilhaNova.etapa);
+      if (historiaAnda) {
         const diaAcordar = res.ate === 'noite' ? (estado.relogio?.dia ?? 1) + 1 : res.dia;
         estado = {
           ...res.estado,
@@ -2409,15 +2427,20 @@ if (!rend) {
           ilhaNova: {
             ...res.estado.ilhaNova,
             fase: faseDepois,
-            etapa: etapaDepoisDeDormir(res.estado.ilhaNova),
+            etapa: etapaDepois,
           },
         };
-        const falaDormir = faseAntes === 0 && faseDepois === 1
-          ? FALAS_PROLOGO.manhaFase1
-          : formatarFala(AVISOS.dormirManha, { dia: diaAcordar });
-        salvarAgora();
-        recarregarJogo({ continuar: true, cortina: true, falaVolta: falaDormir });
-        return;
+        if (faseDepois !== faseAntes) {
+          const falaDormir = faseAntes === 0 && faseDepois === 1
+            ? FALAS_PROLOGO.manhaFase1
+            : formatarFala(AVISOS.dormirManha, { dia: diaAcordar });
+          salvarAgora();
+          recarregarJogo({ continuar: true, cortina: true, falaVolta: falaDormir });
+          return;
+        }
+        res.estado = estado;
+        res.ate = 'manha';
+        res.dia = diaAcordar;
       }
       estado = res.estado;
       sincronizarAmbienteDoTempo();
@@ -2961,6 +2984,9 @@ if (!rend) {
         }
         if (cenaIlhaAtiva) {
           cenaIlhaAtiva.t += dt;
+          // Os cartões de “Nova descoberta” do pouso seguem o tempo deles durante a cena
+          // (o passo do voo fica parado e o cartão ficava na tela a cena inteira).
+          hud.avancarAvisos(dt);
           sincronizarAmbienteDoTempo(t);
           const movRed = movReduzido();
           if (cenaIlhaAtiva.tipo === 'chegada') {

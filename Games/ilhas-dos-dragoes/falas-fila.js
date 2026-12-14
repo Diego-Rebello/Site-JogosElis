@@ -62,6 +62,8 @@ function abrirEspacoNaFila(fila, novaPrioridade) {
  * Enfileira uma fala ({ texto, prioridade, falante, duracao, chave }).
  * Regra 2: aviso com chave já presente na fila (ou exibida agora) é ignorado.
  * Regra 3: fila guarda no máximo 4 falas (ao chegar uma 5.ª, sai primeiro companhia, depois aviso mais velho).
+ * Fala de história nunca é jogada fora: com a fila cheia só de história, ela entra mesmo assim.
+ * A mesma fala de história (mesmo texto) que já está na tela ou na fila não entra de novo.
  */
 export function pedirFala(estadoFila, {
   texto,
@@ -77,6 +79,12 @@ export function pedirFala(estadoFila, {
   if (prio === PRIORIDADES.aviso && chave) {
     if (estadoFila.atual?.chave === chave) return false;
     if (estadoFila.fila.some(f => f.chave === chave)) return false;
+  }
+  // A mesma fala de história já na tela ou na fila não entra de novo (ex.: E na Coruja várias vezes).
+  // Antes da fila, a fala nova trocava a da tela; agora ela entraria repetida, uma atrás da outra.
+  if (prio === PRIORIDADES.historia) {
+    if (estadoFila.atual?.texto === txt) return false;
+    if (estadoFila.fila.some(f => f.texto === txt)) return false;
   }
 
   const minimo = tempoDeLeitura(txt);
@@ -98,13 +106,8 @@ export function pedirFala(estadoFila, {
 
   if (estadoFila.fila.length >= MAX_FILA) {
     const abriu = abrirEspacoNaFila(estadoFila.fila, prio);
-    if (!abriu) {
-      if (prio > estadoFila.fila[0].prioridade) {
-        estadoFila.fila.pop();
-      } else {
-        return false;
-      }
-    }
+    // Fala de história nunca se perde: se a fila só tem história, ela passa do limite.
+    if (!abriu && prio !== PRIORIDADES.historia) return false;
   }
 
   inserirPorPrioridade(estadoFila.fila, item);

@@ -303,6 +303,15 @@ export function concluirCenaAmigos(estado) {
   };
 }
 
+/**
+ * Ao carregar um mundo: as cenas curtas não são gravadas. Se o jogo fechou no meio da cena dos
+ * amigos, a etapa `amigos` ficaria parada para sempre (nada no mundo a faz andar), então ela já
+ * volta no capítulo 1. A cena da chegada não precisa disso: a etapa dela já é `pousar`.
+ */
+export function retomarAoCarregar(estado) {
+  return concluirCenaAmigos(estado);
+}
+
 /** Fase da ilha após dormir na etapa atual (seção 3.6). */
 export function faseDepoisDeDormir(ilhaNova) {
   if (!ilhaNova?.aberta) return 0;

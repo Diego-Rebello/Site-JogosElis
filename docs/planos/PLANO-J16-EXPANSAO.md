@@ -663,6 +663,18 @@ local com o arquivo da Elis, que continua com o Diego.
 - **Diferenças em relação à referência:** na vista `chuva` ainda não aparecem as 3 nuvens de chuva empurradas (entram no Cap. 2 / Etapa 1E); na vista `verde`, o dragão usa `dragao-pele` do jogo e na `geral` o jogo usa névoa distante (`1400..3200`) já existente.
 - **Capturas:** `/tmp/j16-capturas/etapa-1a-{nasce,chuva,verde,geral}-{normal,bonito}.png` e `etapa-1a-mapa.png`; fluxo `?passo=0.dormir` validado no Chrome headless (URL limpa, `inicioVisivel: false`, `fase: 1`, `etapa: "ver"` no Ninho).
 
+**Revisão do Claude (2026-12-14), no commit da revisão de 1A a 1C:**
+- Conferido: as cópias de `ilha-misteriosa.js` e `pecas-ilha.js` só mudam nos `import`; as capturas `nasce`,
+  `verde`, `geral` e `chuva` batem com a referência (a `chuva` ainda sem as nuvens, que são da 1E). O
+  `?passo=0.dormir` foi refeito no Chrome sem janela com a fixture: recarrega sem a tela de título e acorda na fase 1.
+- **Corrigido:** dormir numa etapa que anda com o sono **sem** trocar de fase (`3.dormir-terra` → `sementes`) não
+  fazia nada, porque o `etapaDepoisDeDormir` só valia no caminho da recarga. Agora a história anda e ela acorda às 6h
+  do dia seguinte, sem recarregar.
+- **Corrigido:** quando o sono troca a fase, ela sempre acorda na manhã seguinte, mas de dia o botão dizia “Dormir até a
+  noite”. Agora diz **“Dormir até amanhã”** sempre que o sono faz a história andar.
+- **Para a 1F:** `obstaculos.js` chama `espalharMundo()` sem as mudas dela, então as mudas plantadas não colidem.
+  Decidir lá se precisam colidir.
+
 #### Etapa 1B — A fila de falas e o voar junto
 
 1. `falas-fila.js` (seção 3.4) ligado em `tela.js`. `mostrarConversaCoruja` e `mostrarAviso` passam
@@ -706,6 +718,22 @@ local com o arquivo da Elis, que continua com o Diego.
 - `?medir` em voo com o dragão-brasa perto da ilha na fase 3 (`?ilha=3&em=-230,410,35&direcao=225&idade=adulto&companhia=brasa`): Normal **143 chamadas · 208.921 triângulos**; Bonito **171 chamadas · 220.783 triângulos** (ambos ≤ 260).
 - **Piloto CDP (2 min de voo, `123,21 s` no jogo, console limpo):** 6 falas registradas em `window.__cena.registroFalas` (5 avisos com `minimo: 6,5 s` e 1 comentário `"Esta ilha é quentinha como a minha casa!"` com `minimo: 6 s` e exibição de ~8 s); nenhuma foi cortada antes do tempo.
 - **Capturas:** `/tmp/j16-capturas/etapa-1b-voo-junto.png` e `/tmp/j16-capturas/etapa-1b-tela-amigo.png` (balão em `x: 16, y: 605, w: 560, h: 147`, ocultando `#hud-pista`), conferidas lado a lado com a referência.
+
+**Revisão do Claude (2026-12-14), no commit da revisão de 1A a 1C:**
+- **Corrigido (grave):** o amigo que voa junto fica sempre a 5–8 m dela, e a conversa com ele vinha antes de tudo no
+  `acaoPerto`. Com o amigo junto, o E deixava de ser o poder, o Ninho (o prólogo pede para dormir), o Relógio, o Armário,
+  os segredos e as atividades, e o HUD mostrava “E: conversar com o dragão-brasa” no voo inteiro. Agora a conversa com
+  ele (`companhiaPertoParaFalar`) é **a última opção** e **só no Santuário** (até 38 m do Ninho). Longe de lá, o “Até
+  logo” fica na pausa, como manda a seção 3.5. Na 1D isso importa: “Aperte E para cavar”.
+- **Corrigido:** “Brincar” com o amigo que voa junto soltava a brincadeira no poleiro vazio. Agora ela sai de onde ele está.
+- **Corrigido:** o comentário `decolar` quase sempre se perdia: ela decola nos 3 s iniciais sem fala, e o gatilho só
+  valia no quadro da decolagem. Agora ele fica guardado por 8 s.
+- **Corrigido na fila:** a mesma fala de história entrava repetida (E na Coruja várias vezes empilhava a mesma fala;
+  antes da fila, ela só trocava). E, com a fila cheia só de história, uma fala de história era jogada fora. Agora a
+  repetida não entra, e fala de história nunca se perde: ela passa do limite de 4.
+- Piloto refeito: balão (← → E Enter; o 3 troca o poder com o balão aberto), 25 s de voo com o brasa (no máximo 7,5 m
+  dela), pausa com “Mandar o dragão-brasa para casa”, recarga com o amigo junto e dormir no Ninho com ele do lado.
+- A captura `etapa-1b-tela-amigo.png` do Gemini é do estado de demonstração (Faísca, jovem), não da fixture.
 
 #### Etapa 1C — O prólogo, a aba do caderno e o contador
 
@@ -767,7 +795,35 @@ local com o arquivo da Elis, que continua com o Diego.
 - **Piloto CDP no Desafio:** abertura às 6h da fixture de 100%, `erupcao-no-mar` (`1 de 13`), recarga de sono para fase 1 com fala da manhã, cena `chegada` pulável em `Enter`, pouso na areia preta (`areia-preta` + `ilha-misteriosa`, `3 de 13`) e cena dos 7 amigos pulável em `Esc` rumo ao Cap. 1 (`chamar`), sem erros no console nem fala cortada (`decorrido: 6,52 s ≥ minimo: 6,5 s`).
 - **Capturas:** `/tmp/j16-capturas/etapa-1c-{prologo,manha,chegada,amigos}.png` e `/tmp/j16-capturas/etapa-1c-tela-ovos-{1366,1024}.png` (sobreposição de abas: `[]` em 1366×768 e `[]` em 1024×768).
 
+**Revisão do Claude (2026-12-14), no commit da revisão de 1A a 1C:**
+- Prólogo jogado de novo no Chrome sem janela, no Desafio e no Bonito, com a fixture de 100%: abre às 6h, erupção, dormir,
+  recarga, chegada, pouso e cena dos amigos, com o console limpo.
+- **Corrigido (X14):** o HUD mostrava três contadores (“96 de 96” e “1 de 13”). A X14 e a referência trocam o do caderno
+  pelo da ilha.
+- **Corrigido:** fechar ou recarregar o jogo no meio da cena dos amigos deixava a etapa `amigos` parada para sempre,
+  porque nada no mundo a faz andar, e a pista ficava em “Os seus amigos estão chegando”. Agora, ao carregar, ela já volta
+  no cap. 1 (`retomarAoCarregar`).
+- **Corrigido:** no Passeio, a fita-guia de “chame o amigo no Santuário” teria `y` NaN, porque os poleiros não têm `y`.
+- **Corrigido:** o cartão “Nova descoberta” do pouso ficava na tela durante a cena dos amigos inteira.
+- O HUD chamava `contagens()` (109 entradas) a cada quadro. Agora só chama quando o caderno muda.
+- **Para o Diego (não mudei):**
+  - a cena dos amigos dura uns 45 s, não 20 s: são 8 falas, e nenhuma sai antes do tempo de leitura;
+  - os amigos pousam quase em fila, e ela fica no meio da câmera, de costas;
+  - os 5 amigos em estátua chegam voando sentados, mas de longe e pequenos.
+- **Textos do Gemini que não estão no Apêndice A:** as pistas `0.amigos`, `1.ovos`, `1.nome`, `2.chuva`, `2.nome` e
+  `3.nome`, e os “De verdade” dos ovos da Parte 2 (água, cristal, gelo e lua) em `OVOS_INFO`. Conferir os da Parte 2
+  quando ela for planejada.
+- **Orçamento do JS:** 158,3 kB de 165 kB, e as Etapas 1A a 1C somaram 18 kB. A 1D a 1G não cabem nos 6,7 kB que
+  sobram. **Decisão do Diego antes da 1D:** subir o teto ou cortar.
+
 #### Etapa 1D — Capítulo 1: o berçário quentinho
+
+**Da revisão de 1A a 1C (para fazer nesta etapa):**
+- Com o amigo do capítulo já voando junto, a pista do passo `chamar` ainda manda chamá-lo no Santuário. O `chamar`
+  só vira `medir` ao chegar na ilha. Com ele junto, a pista deve mandar para a ilha. O texto é novo e precisa do ok do
+  Diego.
+- O E para cavar tem de passar pelo `acaoPerto` **antes** da conversa com o amigo que voa junto (hoje ela é a última
+  opção e só vale no Santuário). Não volte a pôr a companhia no começo do `acaoPerto`.
 
 1. **O termômetro** (`tela-termometro-*`, em `hud.js`):
    - aparece com `capitulo === 1`, na ilha e com o brasa junto;

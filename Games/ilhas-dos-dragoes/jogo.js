@@ -48,6 +48,7 @@ import {
   AMIGOS_IDS,
   acaoAmigo,
   amigoPertoParaFalar,
+  companhiaPertoParaFalar,
   atualizarAmigos,
   ehNoite,
   estaCarregandoBloco,
@@ -367,7 +368,8 @@ export function acaoPerto(estado, contexto = {}) {
   if (festa) return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
   if (acaoPoder) return acaoPoder;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
-  return null;
+  // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
+  return companhiaPertoParaFalar(estado, contexto);
 }
 
 /** Executa a ação do botão E ligada a amigos/poderes ou dispara o sopro livre (seção 1.9). */

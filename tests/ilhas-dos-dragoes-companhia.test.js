@@ -9,7 +9,7 @@ import {
   criarCompanhia, mandarCompanhiaParaCasa, passoDaCompanhia, verificarComentarioCompanhia,
 } from '../Games/ilhas-dos-dragoes/companhia.js';
 import { ILHAS, ILHAS_DO_CEU, alturaDoTerreno } from '../Games/ilhas-dos-dragoes/mundo.js';
-import { amigoPertoParaFalar, estaNoSantuario } from '../Games/ilhas-dos-dragoes/amigos.js';
+import { amigoPertoParaFalar, companhiaPertoParaFalar, estaNoSantuario } from '../Games/ilhas-dos-dragoes/amigos.js';
 import { criarEstado, executarAcaoE } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { FALAS_FESTIVAL, FALAS_MIRANTE } from '../Games/ilhas-dos-dragoes/falas.js';
 import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
@@ -230,9 +230,11 @@ describe('Etapa 1B — Santuário, balão, teclado e jogo salvo', () => {
     expect(estaNoSantuario(est, 'brasa', 'D')).toBe(false);
     expect(estaNoSantuario(est, 'folha', 'D')).toBe(true);
 
-    const acao = amigoPertoParaFalar(est, { posCompanhia: { x: -15, y: base.posicao.y, z: 250 } });
+    const acao = companhiaPertoParaFalar(est, { posCompanhia: { x: -15, y: base.posicao.y, z: 250 } });
     expect(acao?.tipo).toBe('santuario');
     expect(acao?.naCompanhia).toBe(true);
+    // O amigo de poleiro (folha) não é atropelado pela companhia
+    expect(amigoPertoParaFalar(est, { posCompanhia: { x: -15, y: base.posicao.y, z: 250 } })?.naCompanhia).toBeFalsy();
 
     const r = executarAcaoE(est, { posCompanhia: { x: -15, y: base.posicao.y, z: 250 }, abrirBalaoSantuario: true });
     expect(r.acao?.tipo).toBe('santuario');

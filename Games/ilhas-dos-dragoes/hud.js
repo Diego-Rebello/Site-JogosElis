@@ -39,6 +39,7 @@ export function criarHud({
   const elPoderes = document.getElementById('hud-poderes');
   const elEstrelas = document.getElementById('hud-estrelas');
   const elDescobertas = document.getElementById('hud-descobertas');
+  const elDescobertasWrap = document.getElementById('hud-descobertas-wrap');
   const elIlhaWrap = document.getElementById('hud-ilha-wrap');
   const elIlha = document.getElementById('hud-ilha');
   const elBussola = document.getElementById('hud-bussola');
@@ -143,6 +144,9 @@ export function criarHud({
   let ultimasEstrelas = -1;
   let ultimasDescobertas = -1;
   let ultimasIlha = -1;
+  let ultimoCadernoHud = null;
+  let ultimasDescobertasHud = null;
+  let cntHudCache = null;
   let ultimaIlhaAberta = null;
   let ultimaPista = '';
   let ultimaFala = '';
@@ -232,7 +236,13 @@ export function criarHud({
       );
     }
 
-    const cntHud = contagens(estado);
+    // contagens() percorre as 109 entradas: só refaz quando o caderno muda (o HUD roda a cada quadro).
+    if (estado.caderno !== ultimoCadernoHud || estado.descobertas !== ultimasDescobertasHud) {
+      ultimoCadernoHud = estado.caderno;
+      ultimasDescobertasHud = estado.descobertas;
+      cntHudCache = contagens(estado);
+    }
+    const cntHud = cntHudCache;
     if (estrelas.length !== ultimasEstrelas) {
       ultimasEstrelas = estrelas.length;
       elEstrelas.textContent = `${ultimasEstrelas} de 100`;
@@ -241,11 +251,13 @@ export function criarHud({
       ultimasDescobertas = cntHud.total;
       elDescobertas.textContent = `${ultimasDescobertas} de 96`;
     }
+    // X14: com a ilha aberta, o contador do caderno vira o da ilha (“N de 13”); o “de 96” sai.
     const ilhaAberta = Boolean(estado?.ilhaNova?.aberta);
     const temIlha = cntHud.porAba?.misteriosa?.tem ?? 0;
     if (elIlhaWrap && ilhaAberta !== ultimaIlhaAberta) {
       ultimaIlhaAberta = ilhaAberta;
       elIlhaWrap.hidden = !ilhaAberta;
+      if (elDescobertasWrap) elDescobertasWrap.hidden = ilhaAberta;
     }
     if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;

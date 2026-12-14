@@ -269,11 +269,11 @@ function alvoDaIlhaNova(estado) {
       return { x: CHEGADA.x, y: 4, z: CHEGADA.z, nome: 'Praia da Ilha Misteriosa' };
     case '1.chamar': {
       const p = POLEIROS_SANTUARIO.brasa;
-      return { x: p.x, y: p.y + 1, z: p.z, nome: 'Poleiro do brasa' };
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do brasa' };
     }
     case '2.chamar': {
       const p = POLEIROS_SANTUARIO.nuvem;
-      return { x: p.x, y: p.y + 1, z: p.z, nome: 'Poleiro do nuvem' };
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do nuvem' };
     }
     case '2.nuvens': {
       const nuvem = (estado?.ilhaNova?.dados?.nuvens ?? []).find(n => !n.parada);
@@ -288,7 +288,7 @@ function alvoDaIlhaNova(estado) {
       return { x: boca.x, y: 4, z: boca.z, nome: 'Boca do riacho' };
     case '3.chamar': {
       const p = POLEIROS_SANTUARIO.folha;
-      return { x: p.x, y: p.y + 1, z: p.z, nome: 'Poleiro da folha' };
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro da folha' };
     }
     case '3.folhas':
       return lugarPorId('circulo-de-cogumelos') ?? { x: -355, y: 4, z: 145, nome: 'Círculo de Cogumelos' };
