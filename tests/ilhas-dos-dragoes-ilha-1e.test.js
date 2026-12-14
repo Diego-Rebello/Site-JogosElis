@@ -124,6 +124,53 @@ describe('Ilhas dos Dragões — Etapa 1E: nuvens, chuva, lago e riacho', () => 
     expect(cur.ilhaNova.ciclo).toEqual(['evaporacao', 'nuvem']);
   });
 
+  it('voando de verdade com a Rajada (passo do jogo, sem teleporte), ela leva cada nuvem até o alto da ilha', () => {
+    // Revisão da 1E: a Rajada leva o dragão a 48 m/s. Com a nuvem a 6 m/s fixos, ela passava a
+    // nuvem em menos de 1 s e cada passada empurrava uns 4 m. Aqui ninguém reposiciona o dragão.
+    definirIlhasExtras([ilhaMisteriosa(1)]);
+    for (const n0 of NUVENS_CAP2) {
+      const dx = ILHA_MISTERIOSA.x - n0.x;
+      const dz = ILHA_MISTERIOSA.z - n0.z;
+      const d = Math.hypot(dx, dz);
+      const rumo = (Math.atan2(dx, -dz) * 180) / Math.PI;
+      let est = estadoCap2({
+        nivel: 'desafio',
+        tempoDeJogo: 100,
+        ilhaNova: {
+          ...criarEstadoIlhaNova(),
+          aberta: true,
+          dia: 22,
+          fase: 1,
+          capitulo: 2,
+          etapa: 'nuvens',
+          ciclo: ['evaporacao'],
+          dados: { nuvens: [{ ...n0, parada: false }], falouPertoNuvem: true },
+        },
+        posicao: {
+          x: n0.x - (dx / d) * 18,
+          y: n0.y,
+          z: n0.z - (dz / d) * 18,
+          direcao: (rumo + 360) % 360,
+          modo: 'voo',
+          velocidade: 14,
+        },
+      });
+      let t = 0;
+      let maiorDistancia = 0;
+      while (t < 20 && est.ilhaNova.etapa === 'nuvens') {
+        est = passo(est, { rajada: true }, 1 / 30).estado;
+        t += 1 / 30;
+        const nv = est.ilhaNova.dados.nuvens?.[0];
+        if (nv && !nv.parada) {
+          maiorDistancia = Math.max(maiorDistancia, Math.hypot(nv.x - est.posicao.x, nv.z - est.posicao.z));
+        }
+      }
+      expect(est.ilhaNova.etapa, `nuvem ${n0.id}`).toBe('chuva');
+      expect(t, `nuvem ${n0.id}`).toBeLessThan(12);
+      expect(maiorDistancia, `nuvem ${n0.id}`).toBeLessThanOrEqual(25);
+    }
+  });
+
   it('pista no Desafio esconde o marcador quando falta 1 nuvem e diz noroeste', () => {
     const nuvens = criarNuvensCap2('desafio').map((n, i) => ({ ...n, parada: i < 3 }));
     const est = estadoCap2({

@@ -60,7 +60,8 @@ function abrirEspacoNaFila(fila, novaPrioridade) {
 
 /**
  * Enfileira uma fala ({ texto, prioridade, falante, duracao, chave }).
- * Regra 2: aviso com chave já presente na fila (ou exibida agora) é ignorado.
+ * Regra 2: aviso com chave já presente na fila (ou exibida agora) é ignorado. História com chave
+ * troca a que espera com a mesma chave (leituras do termômetro).
  * Regra 3: fila guarda no máximo 4 falas (ao chegar uma 5.ª, sai primeiro companhia, depois aviso mais velho).
  * Fala de história nunca é jogada fora: com a fila cheia só de história, ela entra mesmo assim.
  * A mesma fala de história (mesmo texto) que já está na tela ou na fila não entra de novo.
@@ -79,6 +80,11 @@ export function pedirFala(estadoFila, {
   if (prio === PRIORIDADES.aviso && chave) {
     if (estadoFila.atual?.chave === chave) return false;
     if (estadoFila.fila.some(f => f.chave === chave)) return false;
+  }
+  // História com chave (ex.: a leitura do termômetro) troca a que ainda espera com a mesma chave:
+  // ela anda mais depressa do que as falas, e a leitura velha diria o lugar onde ela já não está.
+  if (prio === PRIORIDADES.historia && chave) {
+    descartarChave(estadoFila, chave);
   }
   // A mesma fala de história já na tela ou na fila não entra de novo (ex.: E na Coruja várias vezes).
   // Antes da fila, a fala nova trocava a da tela; agora ela entraria repetida, uma atrás da outra.
@@ -121,6 +127,14 @@ export function fecharFalaAtual(estadoFila) {
     estadoFila.atual.decorrido = 0;
   }
   return estadoFila.atual;
+}
+
+/**
+ * Tira da espera as falas com esta chave. A da tela fica: nenhuma fala sai antes do tempo de leitura.
+ */
+export function descartarChave(estadoFila, chave) {
+  if (!chave) return;
+  estadoFila.fila = estadoFila.fila.filter(f => f.chave !== chave);
 }
 
 /** Remove comentários do amigo que estão na fila de espera (usado ao entrar numa cena curta). */

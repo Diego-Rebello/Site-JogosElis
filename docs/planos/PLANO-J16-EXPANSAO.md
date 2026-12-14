@@ -889,6 +889,18 @@ local com o arquivo da Elis, que continua com o Diego.
 - **Piloto CDP no Desafio:** 6 pousos (perto das fumarolas, beira d’água, centro e praia), leitura `33 °C`, escavação, cena dos ovos, cena `choca`, nome `Fagulha` e transição para `2.chamar`, com `0` erros no console e `0` falas cortadas antes do tempo.
 - **Diferenças em relação à referência:** na vista `choca`, o filhote fica em `3,35 m` à frente do centro do berçário (dentro do disco de areia) para não encostar nas pedras da borda; na cena `bercario`/`ovos`, o disco e as 26 pedrinhas da borda são juntados por material (`juntarComOrdem`) para reduzir chamadas de desenho.
 
+**Revisão do Claude (2026-12-14), no commit da revisão de 1D a 1G:**
+- **Corrigido:** as falas do brasa a cada leitura entravam na fila uma atrás da outra, cada uma com 9 s. Andando pela
+  praia, ela ouvia “Ai, aqui queima!” já parada no lugar certo, e “Aqui! … Aperte E para cavar” depois de os ovos
+  chocarem (visto no piloto). Agora a leitura vai com a chave `termometro` e o tempo mínimo de leitura: a leitura nova
+  **troca** a que ainda espera (`pedirFala`), a da tela fica até o tempo de leitura, e cavar descarta as que sobraram
+  (`descartarChave`).
+- Conferido no jogo, com as teclas de verdade: pousos na fumarola (67 °C), na beira (24 a 27 °C), na praia e no meio da
+  ilha; “E: cavar o berçário” só no lugar certo; cena dos ovos com as 7 falas, `choca` e painel do nome. Achei 78 pontos
+  certos às 10h no Desafio.
+- Fica como está: no meio da ilha, em cima da pedra, o termômetro diz “na areia aqui”. É o texto da referência, e o
+  brasa explica que é pedra.
+
 #### Etapa 1E — Capítulo 2: a primeira chuva
 
 1. **Com o nuvem junto, na ilha:** as falas da sede e da evaporação acendem a seta `evaporacao`.
@@ -942,6 +954,20 @@ local com o arquivo da Elis, que continua com o Diego.
 - `npm test`: **101 arquivos verdes, 1 pulado** (`salvo-elis`), **1.089 testes verdes, 1 pulado** (incluindo os 5 novos de `tests/ilhas-dos-dragoes-ilha-1e.test.js`). `npm run typecheck` e `npm run build` limpos; JS do jogo: **169,32 kB gzip** (≤ 180 kB).
 - `?medir` durante a chuva (`?passo=2.chuva&companhia=nuvem`): Normal **125 chamadas · 172.524 triângulos**, Bonito **152 chamadas · 190.328 triângulos** (ambos ≤ 260, console limpo).
 - **Piloto CDP no Desafio:** 4 nuvens empurradas com `KeyR` → `chuva` → `choca` nuvem → nome `Garoa` (`filhote-nuvem`) → dormir no Ninho com recarga limpa para fase 2 (`etapa: 'ver'`) → pouso raso no lago (`pisouNoLago: true`) → boca do riacho (`riacho` e `ciclo-da-agua`, `cap: 3`, `etapa: 'chamar'`), `0` erros no console.
+
+**Revisão do Claude (2026-12-14), no commit da revisão de 1D a 1G:**
+- **Corrigido (grave): o capítulo 2 não dava para jogar.** A Rajada leva o dragão a 48 m/s, e a nuvem andava 6 m/s.
+  Segurando R atrás da nuvem, ela passava a nuvem em menos de 1 s, e cada passada empurrava uns 4 m (medido no jogo).
+  Seriam umas 30 passadas por nuvem. O teste do Gemini teleportava o dragão 10 m atrás da nuvem a cada passo, e o piloto
+  da 1G forçava o estado, por isso ninguém viu. Agora a nuvem anda **pelo menos 6 m/s e, com ela soprando atrás, na
+  velocidade dela no rumo da ilha**. Assim ela fica atrás da nuvem enquanto segura R no rumo certo. Fora do rumo, a nuvem
+  para, como antes. Cada nuvem leva uns 4 s, depois de achar a nuvem e se alinhar.
+- **Corrigido:** duas nuvens ficavam no vento do mar aberto, que começa a 720 m do centro do mundo e vira o dragão de
+  volta. A do oeste estava a 730 m e a do sul a 703 m. Para ficar atrás delas, ela tinha de entrar no vento. Elas
+  mudaram para o nordeste (−211, 328) e o norte (−330, 285), a 185 m da ilha, sobre o mar. O ponto de empurrar fica a
+  370 a 579 m do centro do mundo. A do noroeste, que o Desafio diz pelo rumo, não mudou.
+- Teste novo, sem teleporte: o `passo` do jogo voando com a Rajada leva cada uma das 4 nuvens ao alto da ilha em menos
+  de 12 s, sem nunca ficar a mais de 25 m dela. No jogo, segurando R: 4 nuvens paradas e a chuva começa.
 
 #### Etapa 1F — Capítulo 3: terra e sementes
 
@@ -1032,6 +1058,16 @@ local com o arquivo da Elis, que continua com o Diego.
 - `?medir`: correnteza na tela (`?passo=3.sementes&em=160,420,40`) Normal **167 chamadas · 384.395 triângulos**, Bonito **198 chamadas · 395.271 triângulos**; perto da ilha verde com os 3 filhotes e o dragão-folha (`?passo=4.esperar`) Normal **144 chamadas · 204.685 triângulos**, Bonito **171 chamadas · 215.533 triângulos** (todos ≤ 260, console limpo).
 - **Piloto CDP no Desafio:** 3 montes de folhas → `dormir-terra` (sem recarregar, fase 2) → descoberta de `minhoca` → vento + coco (`coco-viajante`) + fruta com tucano → recusa gentil no lugar errado + 8 mudas plantadas → `dormir-verde` (recarga para fase 3) → `choca` folha → `Broto` → `cap: 4, etapa: 'esperar'`, `0` erros no console.
 
+**Revisão do Claude (2026-12-14), no commit da revisão de 1D a 1G:**
+- **Corrigido:** “E: brincar com Fagulha” aparecia com ela voando a 30 m de altura por cima do filhote. Agora o E do
+  filhote só vale até 4 m acima do chão dele.
+- Conferido no jogo, com as teclas de verdade: 3 montes de folhas (E no Círculo de Cogumelos e no círculo), dormir no
+  Ninho (“Dormir até amanhã”, terra nova sem recarregar), R no chão perto do dente-de-leão (sementes voando), coco
+  (pegar na Lagoa e soltar na boca da correnteza), fruta com o tucano, a recusa gentil da samambaia no círculo errado,
+  as 8 mudas, dormir com recarga até a fase 3, chegada na ilha, `choca` da folha e o nome. Nenhum erro no console.
+- Fica para depois, sem defeito: a árvore pode ser plantada a 1,2 m de uma samambaia no mesmo círculo; crescidas na
+  fase 3, as duas podem se encostar. Ver na captura da Parte 2.
+
 #### Etapa 1G — Fechamento da Parte 1
 
 1. **Jogar a Parte 1 inteira no Desafio**, da fixture de 100% até o filhote-folha, pelo piloto CDP.
@@ -1066,6 +1102,17 @@ local com o arquivo da Elis, que continua com o Diego.
   2. Teste local das 9 estrelas restantes com a cópia real da Elis (`ILHAS_SALVO_ELIS=/caminho/salvo.json npm test -- tests/ilhas-dos-dragoes-salvo-elis.test.js`).
   3. Aprovação do texto novo da pista `chamar` quando o amigo do capítulo já está voando junto (`"Voe com o {amigo} até a Ilha Misteriosa!"`).
   4. Remoção do `?medir` antes de mesclar `j16-expansao` na `main`.
+
+**Revisão do Claude (2026-12-14), no commit da revisão de 1D a 1G:**
+- A “partida inteira em 80,8 s” foi feita forçando o estado, e não voando: com a Rajada de verdade, o capítulo 2 não
+  andava (veja a revisão da 1E). Refiz no jogo, por partes, com as teclas de verdade: capítulo 1, as 4 nuvens até a
+  chuva, e o capítulo 3 dos montes até o nome do filhote da folha.
+- O limite de CPU da seção 3.10 (4 ms por quadro) não foi medido na 1G. O trabalho por quadro das peças é pequeno
+  (listas de até 3 círculos e as mudas), mas a medida de verdade fica para o i3.
+- Depois da revisão: `npm test` com **103 arquivos verdes, 1 pulado** e **1.100 testes verdes, 1 pulado**;
+  `npm run typecheck` limpo; JS do jogo com **177,17 kB gzip** (≤ 180). O teste de 4 ms do capim falhou uma vez com a
+  suíte inteira porque um Chrome do piloto ficou aberto; com ele fechado, passou.
+- **Com o Diego, além dos 4 itens acima:** aprovar a mudança da velocidade da nuvem e os lugares novos de 2 nuvens.
 
 > **Validação X-1** (com a Elis, X18: quando ela tiver os 100%). O que observar, sem ajudar:
 > - Ela acha a ilha só com a pista?

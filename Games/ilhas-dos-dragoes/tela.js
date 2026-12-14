@@ -42,7 +42,7 @@ import {
   recomecarMusicaDosCristais,
 } from './amigos.js';
 import {
-  criarFila, pedirFala, passoDaFila, fecharFalaAtual, limparCompanhia, limparFila,
+  criarFila, pedirFala, passoDaFila, fecharFalaAtual, limparCompanhia, limparFila, descartarChave,
 } from './falas-fila.js';
 import {
   criarCompanhia, mandarCompanhiaParaCasa, passoDaCompanhia, verificarComentarioCompanhia,
@@ -1372,9 +1372,9 @@ if (!rend) {
   }
 
   /** `falante` é a entrada do caderno do amigo dragão que fala; sem ele, quem fala é a Coruja. */
-  function mostrarConversaCoruja(texto, duracao = 9, falante = null) {
+  function mostrarConversaCoruja(texto, duracao = 9, falante = null, chave = null) {
     const tinhaAtual = Boolean(filaFalas.atual);
-    const entrou = pedirFala(filaFalas, { texto, prioridade: 'historia', falante, duracao });
+    const entrou = pedirFala(filaFalas, { texto, prioridade: 'historia', falante, duracao, chave });
     if (entrou && !tinhaAtual && filaFalas.atual) {
       sincronizarRegistroFala(filaFalas.atual, null);
     }
@@ -2016,10 +2016,12 @@ if (!rend) {
       if (ev.tipo === 'conviteFestival') convitePendente = ev.texto;
       if (ev.tipo === 'ilhaAbriu' || ev.tipo === 'falaIlha') {
         salvarPorEvento = true;
-        mostrarConversaCoruja(ev.texto, 9, ev.falante ?? null);
+        mostrarConversaCoruja(ev.texto, ev.duracao ?? 9, ev.falante ?? null, ev.chave ?? null);
       }
       if (ev.tipo === 'cavarBercario') {
         salvarPorEvento = true;
+        // Depois de cavar, nenhuma leitura velha do termômetro (“Aperte E para cavar”) pode sobrar.
+        descartarChave(filaFalas, 'termometro');
         cavandoAte = 1.5;
         tempoFeliz = 1.5;
         efeitos.dispararAreia(ev.pos);

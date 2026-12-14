@@ -718,7 +718,9 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     const f = il.filhotes?.[esp];
     if (!f) continue;
     const posF = contexto.posFilhotes?.[esp] ?? posicaoHomeFilhote(esp, il);
-    if (Math.hypot(p.x - posF.x, p.z - posF.z) <= 5.5) {
+    // Só perto dele de verdade: voando alto por cima, o E não é do filhote (revisão da 1F).
+    const chaoF = Math.max(0, alturaDaIlhaMisteriosa(posF.x, posF.z));
+    if (Math.hypot(p.x - posF.x, p.z - posF.z) <= 5.5 && (p.y ?? 0) - chaoF <= 4) {
       return { tipo: 'ilha', acao: 'brincar-filhote', especie: esp, rotulo: `E: brincar com ${f.nome}` };
     }
   }
@@ -951,10 +953,16 @@ function normalizarFilhote(texto, padrao) {
   return letras || padrao;
 }
 
+/**
+ * As nuvens do cap. 2, a 180–190 m do centro da ilha, sobre o mar. Para empurrar, ela fica até 25 m
+ * atrás da nuvem: esse ponto tem de estar a menos de 720 m do centro do mundo, onde começa o vento
+ * do mar aberto, que a vira de volta (revisão da 1E: a antiga nuvem do oeste estava a 730 m e a do
+ * sul a 703 m). Medido: ponto de empurrar a 539 m (se), 370 m (ne), 414 m (n) e 579 m (no).
+ */
 export const NUVENS_CAP2 = Object.freeze([
   Object.freeze({ id: 'se', x: -151, y: 68, z: 518 }),
-  Object.freeze({ id: 's', x: -283, y: 74, z: 644 }),
-  Object.freeze({ id: 'o', x: -514, y: 70, z: 519 }),
+  Object.freeze({ id: 'ne', x: -211, y: 74, z: 328 }),
+  Object.freeze({ id: 'n', x: -330, y: 70, z: 285 }),
   Object.freeze({ id: 'no', x: -461, y: 76, z: 339 }),
 ]);
 
@@ -1032,10 +1040,13 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
         }
         if (dados.ultimaFalaTerm !== aval.tipo) {
           dados = { ...dados, ultimaFalaTerm: aval.tipo };
+          // Chave e duração mínima: a leitura nova troca a que ainda espera (revisão da 1D).
           eventos.push({
             tipo: 'falaIlha',
             texto: FALAS_CAP1[aval.tipo],
             falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.brasa],
+            chave: 'termometro',
+            duracao: 0,
           });
         }
         proximo = { ...proximo, ilhaNova: { ...il, dados } };
@@ -1116,7 +1127,11 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
       const projAtras = (n.x - p.x) * ix + (n.z - p.z) * iz;
       if (projAtras < -6) return n;
 
-      const passoM = Math.min(distCentro, 6 * Math.max(0, dt));
+      // A nuvem anda pelo menos 6 m/s e, com ela soprando atrás, na velocidade dela no rumo da
+      // ilha. Com a Rajada ela chega a 48 m/s: a 6 m/s fixos, ela passava a nuvem em menos de 1 s
+      // e cada passada empurrava só uns 4 m (revisão da 1E, medido no jogo).
+      const velRumo = Math.max(0, (p.velocidade ?? 0) * Math.cos((dif * Math.PI) / 180));
+      const passoM = Math.min(distCentro, Math.max(6, velRumo) * Math.max(0, dt));
       const nx = n.x + ix * passoM;
       const nz = n.z + iz * passoM;
       const chaoLocal = Math.max(0, alturaDaIlhaMisteriosa(nx, nz));
