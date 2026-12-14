@@ -357,7 +357,6 @@ export function vestirDragao(dragao) {
   // Garante que nenhuma pinta brilhante do dragão-lua fique enterrada dentro do tubo da pele
   if (C.pintasQueBrilham) {
     const cTmp = new THREE.Vector3();
-    const rTmp = new THREE.Vector3();
     const cMelhor = new THREE.Vector3();
     const rMelhor = new THREE.Vector3();
     for (const m of corpoG.children) {
@@ -381,7 +380,6 @@ export function vestirDragao(dragao) {
         m.position.x = cMelhor.x + dx * fator;
         m.position.y = cMelhor.y + dy * fator;
       }
-      rTmp.copy(rMelhor);
     }
   }
 

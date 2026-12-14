@@ -352,6 +352,18 @@ Para o Diego olhar:
 - Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (11/11 verdes): brilhos de `brasa` e `lua`, pintas luminosas, `estatuaDoDragao` e peças próprias das 7 espécies.
 - `?medir` em `?vista=santuario` (pior caso, 7 amigos juntos): **256 chamadas**, **604.186 triângulos** (Normal e Bonito), console sem erros. JS em **137,76 kB** gzip.
 
+**Revisão da Etapa B2 (2026-12-14):** confere com o plano.
+- Brilhos de volta: a barriga do dragão-brasa e o azul do dragão-lua ficam fora do `uLuzDoDia` (revisão da
+  B1) e continuam acesos à noite; as pintas do dragão-lua aparecem na pele (vista `especies` às 22h).
+- Festival conferido de novo depois da revisão da B1: cada amigo continua claro na luz da festa.
+- A estátua (amigo sentado a mais de 16 m) usa o material colorido das peças: tem a luz própria fixa
+  (cor × 0,10) e não tem contorno nem `uLuzDoDia`. Comparado no Santuário, de dia não se vê diferença, e à
+  noite só o dragão-lua fica lá, com o brilho azul por cima. **Não mudou**: um material próprio para a
+  estátua seria mais um shader para compilar no i3, sem ganho visível. Voltar a isso se aparecer na V-B.
+- Limpeza: uma variável sem uso no ajuste das pintas.
+- A folha `jogo-b2-amigos.jpg` é de antes da revisão da B1: na vista `noite`, o dragão dela ainda aparece
+  claro demais.
+
 > **Validação V-B:** a Elis vê o dragão dela, com o nome, as cores e o enfeite que ela já tinha.
 
 ### Etapa C1 — Fechamento
