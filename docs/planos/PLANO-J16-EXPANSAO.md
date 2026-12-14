@@ -531,7 +531,7 @@ Vale a seção 3 do plano J16. Além dela:
 - [x] Números anotados nesta seção.
 - [x] O `?medir` vale no preview e só nesta branch, e o teste das opções de DEV conhece a exceção.
 
-**Feito em 2026-12-14, aguardando o ok do Diego.**
+**Feito em 2026-12-14. Revisado pelo Claude e aprovado pelo Diego em 2026-12-14.**
 - Branch `j16-expansao` criada a partir da `j16-visual` (`4082453`), sem alterar a `j16-visual`.
 - `npm test`: **95 arquivos, 1.037 testes verdes** (`24,07 s`). `npm run typecheck` e `npm run build` limpos; bundle JS do jogo (`dist/assets/ilhas-dos-dragoes-CLLNLGHI.js`): **138,25 kB gzip** (400,34 kB minificado; teto na seção 3.10: 165 kB gzip).
 - `?medir` em 1366 × 768 (`dpr 1`, Chrome headless WebGL, 2.ª janela de 5 s em regime estável com `S` segurado nas 3 vistas de voo):
@@ -581,13 +581,25 @@ Vale a seção 3 do plano J16. Além dela:
 - [ ] Testes acima verdes (unitários verdes; falta o Diego rodar o teste local com o arquivo real dela: `ILHAS_SALVO_ELIS=/caminho/do/salvo.json npm test -- tests/ilhas-dos-dragoes-salvo-elis.test.js`, mantendo o arquivo fora do git).
 - [x] O jogo de hoje, com a fixture de 91 estrelas, carrega e joga igual (captura `?vista=jogo`).
 
-**Feito em 2026-12-14, aguardando o ok do Diego.**
+**Feito em 2026-12-14. Revisado pelo Claude e aprovado pelo Diego em 2026-12-14**, menos o teste
+local com o arquivo da Elis, que continua com o Diego.
 - Criados `Games/ilhas-dos-dragoes/ilha-misteriosa.js` (cópia da referência trocando só o `import`, necessária para `carregar()` chamar `definirIlhasExtras` e validar `mudas` na ilha) e `Games/ilhas-dos-dragoes/ilha-nova.js` (`ENTRADAS_ORIGINAIS`, `jogoCompleto`, `abrirNoAmanhecer`, `faseDepoisDeDormir`, `criarEstadoIlhaNova`).
 - `Games/ilhas-dos-dragoes/salvar.js` atualizado para `VERSAO_ATUAL = 2` com `MIGRACOES[1]`, normalização de `ilhaNova` e `companhia`, serialização v2 e `definirIlhasExtras` em `carregar()` antes de `normalizar()`.
 - Gerador `scripts/gerar-salvo-completo.mjs` e fixtures `tests/fixtures/ilhas-salvo-completo-v1.json` (100 estrelas, 6.272 B compacto) e `tests/fixtures/ilhas-salvo-91-estrelas-v1.json` (91 estrelas, 6.228 B compacto).
 - Testes novos: `tests/ilhas-dos-dragoes-ilha-nova.test.js` (8 testes verdes cobrindo cópia, migração v1 → v2, estabilidade, normalização, carga em fase 1 vs fase 0, `jogoCompleto` nos 9 casos e totais dos dados, `abrirNoAmanhecer` e `faseDepoisDeDormir`) e `tests/ilhas-dos-dragoes-salvo-elis.test.js` (com `skipIf(!process.env.ILHAS_SALVO_ELIS)`).
 - `npm test`: **96 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.045 testes verdes, 1 pulado**. `npm run typecheck` e `npm run build` limpos; JS do jogo (`dist/assets/ilhas-dos-dragoes-BE1apG5c.js`): **140,37 kB gzip** (≤ 165 kB).
-- Navegador: a fixture de 91 estrelas abriu pelo “Continuar” como `TESTE` (adulto, Desafio, 91 estrelas, 96/96 caderno, `ilhaNova.aberta = false`, sem `:quebrado`, 0 erros de JS); captura `/tmp/j16-capturas/etapa-0b-jogo.png` (`?vista=jogo&estado=demo&hud&qualidade=bonito`, 221 chamadas, 387.006 triângulos); `?medir` em `?vista=jogo` (1366 × 768, `S` segurado): Normal **225 · 389.142 · 3,11 ms (60 fps)**, Bonito **225 · 389.142 · 3,12 ms (60 fps)**.
+- Navegador: a fixture de 91 estrelas abriu pelo “Continuar” como `TESTE` (adulto, Desafio, 91 estrelas, 96/96 caderno, `ilhaNova.aberta = false`, sem `:quebrado`, 0 erros de JS); captura `/tmp/j16-capturas/etapa-0b-jogo.png` (`?vista=jogo&estado=demo&hud&qualidade=bonito`, 221 chamadas, 387.006 triângulos). **Correção da revisão:** essa captura é do estado de demonstração (“Faísca, jovem, 12 de 100”), não da fixture; `?medir` em `?vista=jogo` (1366 × 768, `S` segurado): Normal **225 · 389.142 · 3,11 ms (60 fps)**, Bonito **225 · 389.142 · 3,12 ms (60 fps)**.
+
+**Revisão do Claude (2026-12-14):**
+- Conferido: `npm test` (1.045 verdes, 1 pulado) e `typecheck` limpos; a cópia de `ilha-misteriosa.js`
+  só difere no `import`; o script regera as fixtures idênticas, e a de 91 tira os índices certos.
+- A ordem `definirIlhasExtras` → `normalizar` está protegida: trocada de propósito, o teste do dragão a
+  2,7 m falha.
+- **Prova do 2.º aceite refeita:** a fixture de 91 estrelas, posta no `localStorage` e aberta pelo
+  “Continuar” no Chrome sem janela, entra como TESTE, adulto, Desafio, 91 de 100, 96 de 96 e 7 poderes;
+  anda com W, fica com `ilhaNova.aberta = false`, sem `:quebrado` e com o console limpo.
+- Ficaram para depois, e estão anotados nas etapas: a importação de cópia (1A), o sono das 5h às 6h e
+  o teste da aba nova (1C), o nome vazio do filhote (1D) e as mudas no lago (1F).
 
 ### Parte 1 — A ilha nasce
 
@@ -607,6 +619,13 @@ Vale a seção 3 do plano J16. Além dela:
    capim o trata como os `RIOS`.
 5. **Dormir com troca de fase** recarrega a página (seção 3.2). A importação de cópia e o mundo novo
    também recarregam.
+   - **Atenção (revisão da 0B):** hoje a importação chama `carregar(texto)` assim que ela escolhe o
+     arquivo ([tela.js](../../Games/ilhas-dos-dragoes/tela.js), no `inputAbrirCopia`), **antes** do
+     “Trocar o mundo de agora por este?”. Como `carregar()` agora chama `definirIlhasExtras`, um
+     **cancelar** deixa a física com a ilha do arquivo e a tela com a do mundo de agora. Resolver
+     nesta etapa: ou o cancelar devolve as ilhas do mundo de agora, ou a validação da cópia não mexe
+     nas ilhas e só o carregar depois do recarregar aplica. Teste: escolher uma cópia com a ilha na
+     fase 1, cancelar, e `ilhasExtras()` continua como antes.
 6. **DEV:**
    - `?ilha=0..3` força a fase;
    - `?passo=<capitulo>.<etapa>` (por exemplo, `?passo=0.dormir`) põe a história num passo, com a
@@ -698,6 +717,14 @@ Vale a seção 3 do plano J16. Além dela:
    - as 3 figuras novas.
 8. **HUD:** o contador da ilha (X14).
 9. A entrada `fumarola` é descoberta perto da fumarola do meio.
+10. **Da revisão da 0B:**
+    - **Dormir entre 5h e 6h:** `dormir()` leva até as 19h (das 5h às 19h, o sono vai até a noite).
+      O relógio passa pelas 6h, e `abrirNoAmanhecer` abriria a ilha às 19h, com a Coruja falando
+      de amanhecer. Decidir aqui e testar: abrir só quando a hora depois for de manhã (das 6h às
+      ~7h), deixando para o próximo amanhecer.
+    - **O teste “uma entrada da aba nova não muda a conta”** da 0B ainda não testava nada, porque
+      `erupcao-no-mar` não existia em `ENTRADAS`. Com as 13 entradas nesta etapa, conferir que ele passa
+      a contar de verdade: `ENTRADAS` com 109, `ENTRADAS_ORIGINAIS` com 96 e o `jogoCompleto` igual.
 
 **Testes:**
 - cada passo da tabela 3.6 do cap. 0, com estado em vez de jogo;
@@ -736,6 +763,9 @@ Vale a seção 3 do plano J16. Além dela:
 7. A Coruja fala da página “Os ovos”, que passa a mostrar os 7 ovos. O cartão do brasa mostra o nome
    do filhote.
 8. **Filhotes na ilha** (seção 3.7), começando pelo brasa.
+9. **Da revisão da 0B:** no jogo salvo, o nome vazio de filhote vira hoje “Faísca”, que é o padrão de
+   `normalizarNome` (`normalizarIlhaNova`, em `salvar.js`). Com `NOMES_DE_FILHOTE`, trocar para a 1.ª
+   sugestão da espécie, também no salvo, e atualizar o teste da 0B que espera “Faísca”.
 
 **Testes:**
 - **termômetro:**
@@ -856,6 +886,9 @@ Vale a seção 3 do plano J16. Além dela:
 
    - E planta a muda que ela carrega, a 1,2 m ou mais de outra muda.
    - **O coqueiro** vai na areia, a menos de 4 m de altura e fora d’água.
+   - **Da revisão da 0B:** o jogo salvo só tira as mudas que caem no mar
+     (`alturaDaIlhaMisteriosa ≤ 0`). Uma muda dentro do lago da cratera (fase ≥ 2) ainda passa. A
+     regra de lugar desta etapa e o `normalizarIlhaNova` têm de recusar o lago e o riacho também.
    - **A árvore e a samambaia** vão num círculo de terra.
    - **No Desafio**, cada uma tem “do que gosta”: o coqueiro, de areia perto do mar; a samambaia, do
      círculo mais perto do riacho; a árvore, de terra fofa. Plantar no lugar errado não planta, e o
