@@ -268,6 +268,8 @@ export function criarHud({
     termometroNoAr = false,
     profundimetroForcado = false,
     profundidadeForcada = null,
+    perguntaSolForcada = false,
+    aoResponderPerguntaSol = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -277,10 +279,14 @@ export function criarHud({
       temperaturaForcada,
       noAr: termometroNoAr,
     });
-    expansao()?.atualizarHudParte2?.(raiz, estado, {
+    const exp = expansao();
+    exp?.atualizarHudParte2?.(raiz, estado, {
       profundimetroForcado,
       profundidadeForcada,
+      perguntaSolForcada,
+      aoResponderPerguntaSol,
     });
+    const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
 
@@ -420,7 +426,7 @@ export function criarHud({
     }
 
     if (elCorujaConversa && elCorujaTexto) {
-      if (conversaCoruja && !amigoBalaoAberto) {
+      if (conversaCoruja && !amigoBalaoAberto && !perguntaAberta) {
         elCorujaConversa.hidden = false;
         // Os amigos dragões falam nesta mesma caixa, com a figura e o nome deles
         const chaveFala = `${quemFala?.nome ?? ''}|${conversaCoruja}`;
@@ -437,7 +443,7 @@ export function criarHud({
         elCorujaConversa.hidden = true;
       }
       // A conversa e o balão do amigo ficam no lugar da pista: uma coisa por vez (1.1).
-      if (elPista) elPista.hidden = Boolean(conversaCoruja) || Boolean(amigoBalaoAberto);
+      if (elPista) elPista.hidden = Boolean(conversaCoruja) || Boolean(amigoBalaoAberto) || perguntaAberta;
     }
 
     // A dica do E e o aviso de cadeado ficam logo acima da caixa de baixo, sem se sobrepor.

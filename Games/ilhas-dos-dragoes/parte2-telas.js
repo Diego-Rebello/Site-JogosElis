@@ -1,7 +1,9 @@
 // parte2-telas.js — telas novas da Parte 2 em DOM (fica no pedaço expansao.js).
 
-import { FAIXA_DOS_CORAIS } from './ilha-parte2.js';
-import { leituraProfundimetro } from './parte2.js';
+import { ENTRADA_POR_ID } from './dados.js';
+import { CADEIA, CADEIA_DESAFIO, FAIXA_DOS_CORAIS } from './ilha-parte2.js';
+import { FALAS_PARTE_2, leituraProfundimetro } from './parte2.js';
+import { tocar } from '../../shared/sons.js';
 
 const FUNDO_ESCALA_PROF = 10;
 
@@ -11,6 +13,125 @@ let elProfPonteiro = null;
 let elProfLeitura = null;
 let elProfOnde = null;
 let elProfAlvo = null;
+
+// ---- Pergunta da Coruja (Cap. 5: “De onde o capim tira energia?”) ----
+const PERGUNTA_SOL_OPCOES = [
+  ['sol', 'sol', 'Do Sol'],
+  ['chuva', 'gota', 'Da chuva'],
+  ['terra', 'ilha', 'Da terra'],
+];
+
+let elPergunta = null;
+let elPerguntaCorpoTexto = null;
+let botoesPergunta = [];
+let focoPerguntaIdx = 0;
+let cbResponderPerguntaSol = null;
+let perguntaAberta = false;
+
+function sincronizarFocoPergunta() {
+  botoesPergunta.forEach((b, i) => {
+    b.classList.toggle('aviso-botao--foco', i === focoPerguntaIdx);
+  });
+}
+
+function garantirPerguntaSol(hudRaiz) {
+  if (elPergunta && elPergunta.parentElement === hudRaiz) return elPergunta;
+  elPergunta = document.createElement('div');
+  elPergunta.id = 'hud-pergunta-parte2';
+  elPergunta.className = 'hud-coruja-conversa painel conversa-amigo pergunta';
+  elPergunta.dataset.ref = 'balao';
+  elPergunta.setAttribute('role', 'dialog');
+  elPergunta.setAttribute('aria-label', 'Pergunta da Coruja');
+  elPergunta.hidden = true;
+
+  const img = document.createElement('img');
+  img.src = '/figuras/dragoes/coruja.svg';
+  img.alt = '';
+
+  const corpo = document.createElement('div');
+  corpo.className = 'hud-coruja-conversa__corpo';
+
+  const p = document.createElement('p');
+  const b = document.createElement('b');
+  b.textContent = 'Coruja: ';
+  elPerguntaCorpoTexto = document.createTextNode('');
+  p.append(b, elPerguntaCorpoTexto);
+
+  const row = document.createElement('div');
+  row.className = 'pergunta__botoes';
+  botoesPergunta = PERGUNTA_SOL_OPCOES.map(([valor, fig, rotulo], idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'aviso-botao pergunta__botao';
+    btn.dataset.valor = valor;
+    const ic = document.createElement('img');
+    ic.src = `/figuras/dragoes/${fig}.svg`;
+    ic.alt = '';
+    btn.append(ic, document.createTextNode(rotulo));
+    btn.addEventListener('click', () => {
+      focoPerguntaIdx = idx;
+      sincronizarFocoPergunta();
+      cbResponderPerguntaSol?.(valor);
+    });
+    row.append(btn);
+    return btn;
+  });
+
+  corpo.append(p, row);
+  elPergunta.append(img, corpo);
+  hudRaiz.append(elPergunta);
+  return elPergunta;
+}
+
+export function perguntaParte2Aberta() {
+  return perguntaAberta;
+}
+
+export function tratarTeclaParte2(e) {
+  if (!perguntaAberta || botoesPergunta.length === 0) return false;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    const delta = e.code === 'ArrowRight' ? 1 : -1;
+    focoPerguntaIdx = (focoPerguntaIdx + delta + botoesPergunta.length) % botoesPergunta.length;
+    sincronizarFocoPergunta();
+    botoesPergunta[focoPerguntaIdx]?.focus();
+    tocar('clique');
+    return true;
+  }
+  if (e.code === 'Enter' || e.code === 'Space') {
+    e.preventDefault();
+    const btn = botoesPergunta[focoPerguntaIdx] ?? botoesPergunta[0];
+    if (btn) btn.click();
+    return true;
+  }
+  return false;
+}
+
+function atualizarPerguntaSol(hudRaiz, estado, opts = {}) {
+  cbResponderPerguntaSol = opts.aoResponderPerguntaSol ?? null;
+  const p2 = estado?.ilhaNova?.parte2;
+  const forcada = Boolean(opts.perguntaSolForcada);
+  const ativa = forcada || (p2?.capitulo === 5 && p2?.etapa === 'pergunta');
+  const estavaAberta = perguntaAberta;
+  perguntaAberta = ativa;
+
+  if (!ativa && !elPergunta) return;
+  const box = garantirPerguntaSol(hudRaiz);
+  box.hidden = !ativa;
+  if (!ativa) return;
+
+  const erro = !forcada && Boolean(p2?.dados?.erroPergunta);
+  elPerguntaCorpoTexto.textContent = erro
+    ? FALAS_PARTE_2.cap5PerguntaErrada
+    : 'O capim não come nada… Então de onde ele tira energia para crescer?';
+
+  if (!estavaAberta && !forcada) {
+    focoPerguntaIdx = 0;
+    sincronizarFocoPergunta();
+  } else if (forcada) {
+    botoesPergunta.forEach(b => b.classList.remove('aviso-botao--foco'));
+  }
+}
 
 function garantirProfundimetro(hudRaiz) {
   if (elProf && elProf.parentElement === hudRaiz) return elProf;
@@ -71,9 +192,11 @@ function garantirProfundimetro(hudRaiz) {
   return elProf;
 }
 
-/** Atualiza os widgets de HUD novos da Parte 2 (atualmente o profundímetro no Cap. 4). */
+/** Atualiza os widgets de HUD novos da Parte 2 (profundímetro no Cap. 4 e pergunta do Sol no Cap. 5). */
 export function atualizarHudParte2(hudRaiz, estado, opts = {}) {
   if (!hudRaiz) return;
+  atualizarPerguntaSol(hudRaiz, estado, opts);
+
   const forcado = Boolean(opts.profundimetroForcado);
   const info = leituraProfundimetro(estado);
   const ativo = forcado || info.ativo;
@@ -107,4 +230,329 @@ export function atualizarHudParte2(hudRaiz, estado, opts = {}) {
   elProfOnde.textContent = prof > 0 ? 'até o fundo, aqui' : 'mergulhe para medir';
   elProfAlvo.textContent = `${faixa[0]} a ${faixa[1]} m`;
   caixa.setAttribute('aria-label', `Profundímetro: ${leitura} metros`);
+}
+
+// ---- Caderno: “Quem come quem” (Cap. 5) ----
+const ROTULO_CADEIA = {
+  sol: 'Sol',
+  capim: 'capim',
+  gafanhoto: 'gafanhoto',
+  calango: 'calango',
+  gaviao: 'gavião',
+  flor: 'flor',
+  'beija-flor': 'beija-flor',
+};
+
+const FIG_CADEIA = {
+  sol: 'sol',
+  capim: 'erva',
+  gafanhoto: 'gafanhoto',
+  calango: 'calango',
+  gaviao: 'gaviao',
+  flor: 'flor',
+};
+
+const DETALHE_CADEIA = {
+  sol: {
+    titulo: 'Sol',
+    texto: 'A estrela que ilumina e aquece todo o arquipélago.',
+    deVerdade: 'a energia que move quase toda a vida na Terra começa na luz do Sol.',
+    selos: [['ilha', 'Ilha do Ninho'], ['mapa', 'Quadrado E6']],
+    fig: 'sol',
+  },
+  capim: {
+    titulo: 'Capim',
+    texto: 'Cresce no capinzal da Ilha Misteriosa e guarda a energia da luz do Sol.',
+    deVerdade: 'as plantas usam a luz do Sol, água e ar para produzir o próprio alimento.',
+    selos: [['ilha', 'Ilha Misteriosa'], ['mapa', 'Quadrado C7']],
+    fig: 'erva',
+  },
+  gafanhoto: {
+    titulo: 'Gafanhoto',
+    texto: 'Come capim e folhas. Pula longe com as pernas de trás, que são compridas e fortes.',
+    deVerdade: 'as plantas usam a luz do Sol para fazer o próprio alimento. Quem come planta ganha um pouco dessa energia, e quem come esse bicho também.',
+    selos: [['ilha', 'Campo do Ninho'], ['mapa', 'Quadrado E6']],
+    fig: 'gafanhoto',
+  },
+  calango: {
+    titulo: 'Calango',
+    texto: 'Esquenta ao sol nas pedras e corre atrás de gafanhotos e outros insetos.',
+    deVerdade: 'calangos se alimentam de insetos e ajudam a controlar a população deles.',
+    selos: [['ilha', 'Cânion Cantante'], ['mapa', 'Quadrado B2']],
+    fig: 'calango',
+  },
+  gaviao: {
+    titulo: 'Gavião',
+    texto: 'Voa alto procurando lagartos e bichos pequenos lá embaixo.',
+    deVerdade: 'aves de rapina ficam perto do topo da cadeia alimentar.',
+    selos: [['ilha', 'Monte Brasa'], ['mapa', 'Quadrado E2']],
+    fig: 'gaviao',
+  },
+  flor: {
+    titulo: 'Flores da ilha',
+    texto: 'Abrem pétalas coloridas e fazem néctar docinho para chamar visitantes.',
+    deVerdade: 'as flores oferecem néctar em troca do transporte de pólen pelos polinizadores.',
+    selos: [['ilha', 'Ilha Misteriosa'], ['mapa', 'Quadrado C7']],
+    fig: 'flor',
+  },
+  'beija-flor': {
+    titulo: 'Beija-flor',
+    texto: 'Bate as asas muito depressa para beber o néctar das flores no ar.',
+    deVerdade: 'o beija-flor precisa de muita energia e visita dezenas de flores todo dia.',
+    selos: [['ilha', 'Ilha do Ninho'], ['mapa', 'Quadrado E6']],
+    fig: 'brilho',
+  },
+};
+
+const PERGUNTAS_PASSEIO = {
+  capim: {
+    pergunta: 'Quem come capim?',
+    certa: 'gafanhoto',
+    opcoes: [['gafanhoto', 'gafanhoto', 'gafanhoto'], ['tartaruga', 'tartaruga', 'tartaruga'], ['gaviao', 'gaviao', 'gavião']],
+  },
+  gafanhoto: {
+    pergunta: 'Quem come gafanhoto?',
+    certa: 'calango',
+    opcoes: [['calango', 'calango', 'calango'], ['tartaruga', 'tartaruga', 'tartaruga'], ['gaviao', 'gaviao', 'gavião']],
+  },
+  calango: {
+    pergunta: 'Quem come calango?',
+    certa: 'gaviao',
+    opcoes: [['gafanhoto', 'gafanhoto', 'gafanhoto'], ['calango', 'calango', 'calango'], ['gaviao', 'gaviao', 'gavião']],
+  },
+};
+
+let selecionadoCadeia = 'gafanhoto';
+let feedbackPasseio = '';
+
+function srcDoElo(id, estado, retratos) {
+  if (id === 'beija-flor') {
+    const ent = ENTRADA_POR_ID['beija-flor'];
+    if (ent && retratos) {
+      const r = retratos.obter(ent, estado) ?? retratos.gerar(ent, estado);
+      if (r) return r;
+    }
+    return '/figuras/dragoes/flor.svg';
+  }
+  return `/figuras/dragoes/${FIG_CADEIA[id] || 'brilho'}.svg`;
+}
+
+function criarFilaCadeiaEl(lista, descobertos, { pequena = false, estado, retratos, aoSelecionar } = {}) {
+  const ol = document.createElement('ol');
+  ol.className = `cadeia${pequena ? ' cadeia--pequena' : ''}`;
+  lista.forEach((id, i) => {
+    const tem = descobertos.includes(id);
+    const li = document.createElement('li');
+    li.className = `cadeia__elo${tem ? '' : ' cadeia__elo--vazio'}`;
+    if (tem) {
+      li.style.cursor = 'pointer';
+      const img = document.createElement('img');
+      img.src = srcDoElo(id, estado, retratos);
+      img.alt = '';
+      li.append(img);
+      li.addEventListener('click', () => {
+        tocar('clique');
+        aoSelecionar?.(id);
+      });
+    } else {
+      const qm = document.createElement('span');
+      qm.className = 'cadeia__interrogacao';
+      qm.textContent = '?';
+      li.append(qm);
+    }
+    const nome = document.createElement('span');
+    nome.className = 'cadeia__nome';
+    nome.textContent = tem ? ROTULO_CADEIA[id] : (i === descobertos.length ? 'quem come?' : '');
+    li.append(nome);
+    ol.append(li);
+
+    if (i < lista.length - 1) {
+      const seta = document.createElement('span');
+      seta.className = 'cadeia__seta';
+      seta.setAttribute('aria-hidden', 'true');
+      seta.textContent = '→';
+      ol.append(seta);
+    }
+  });
+  return ol;
+}
+
+/** Renderiza a página dupla do caderno “Quem come quem” (Cap. 5). */
+export function renderizarQuemComeQuemCaderno({
+  pagEsquerda,
+  elDetalhe,
+  estado,
+  forcada = false,
+  retratos = null,
+  aoVoltar = null,
+  reRenderizar = null,
+} = {}) {
+  if (!pagEsquerda || !elDetalhe) return;
+  const nivel = estado?.nivel ?? 'aventura';
+  const p2 = estado?.ilhaNova?.parte2;
+  const cadeiaPronta = (p2?.feitos ?? []).includes(5) || (p2?.marcas ?? []).includes('cadeia');
+  const dados = p2?.dados ?? {};
+  const descobertos = forcada
+    ? ['sol', 'capim', 'gafanhoto']
+    : (cadeiaPronta ? [...CADEIA] : (dados.cadeia ?? ['sol', 'capim']));
+  const descobertosDesafio = forcada
+    ? ['sol', 'flor']
+    : (cadeiaPronta ? [...CADEIA_DESAFIO] : (dados.cadeiaDesafio ?? ['sol', 'flor']));
+
+  const titEsquerda = pagEsquerda.querySelector('h2');
+  const abasEl = document.getElementById('caderno-abas');
+  const cartoesEl = document.getElementById('caderno-cartoes');
+  if (titEsquerda) titEsquerda.hidden = true;
+  if (abasEl) abasEl.hidden = true;
+  if (cartoesEl) cartoesEl.hidden = true;
+
+  let container = pagEsquerda.querySelector('.cadeia-wrap');
+  if (!container) {
+    container = document.createElement('div');
+    container.className = 'cadeia-wrap';
+    pagEsquerda.append(container);
+  }
+  pagEsquerda.classList.add('pagina--cadeia');
+
+  const itemAtivo = (descobertos.includes(selecionadoCadeia) || descobertosDesafio.includes(selecionadoCadeia))
+    ? selecionadoCadeia
+    : (descobertos.at(-1) || 'capim');
+
+  const h2 = document.createElement('h2');
+  h2.textContent = 'Quem come quem';
+
+  const lead = document.createElement('p');
+  lead.className = 'cadeia-lead';
+  const bLead = document.createElement('b');
+  bLead.textContent = '“serve de comida para”';
+  lead.append('A seta quer dizer ', bLead, '. Cada um ganha a energia de quem ele come, e tudo começa no Sol.');
+
+  const filhosEsq = [
+    h2,
+    lead,
+    criarFilaCadeiaEl(CADEIA, descobertos, {
+      estado,
+      retratos,
+      aoSelecionar: (id) => {
+        selecionadoCadeia = id;
+        reRenderizar?.();
+      },
+    }),
+  ];
+
+  if (nivel === 'desafio') {
+    const sub = document.createElement('h3');
+    sub.className = 'cadeia-sub';
+    sub.textContent = 'Outra fila';
+    filhosEsq.push(
+      sub,
+      criarFilaCadeiaEl(CADEIA_DESAFIO, descobertosDesafio, {
+        pequena: true,
+        estado,
+        retratos,
+        aoSelecionar: (id) => {
+          selecionadoCadeia = id;
+          reRenderizar?.();
+        },
+      }),
+    );
+  }
+
+  const ultPrincipal = descobertos.at(-1);
+  const perg = PERGUNTAS_PASSEIO[ultPrincipal];
+  if (nivel === 'passeio' && perg) {
+    const opcoesDiv = document.createElement('div');
+    opcoesDiv.className = 'cadeia-opcoes';
+    const pPerg = document.createElement('p');
+    pPerg.textContent = feedbackPasseio || perg.pergunta;
+    opcoesDiv.append(pPerg);
+    for (const [idOp, figOp, rotOp] of perg.opcoes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cadeia-opcao';
+      const img = document.createElement('img');
+      img.src = `/figuras/dragoes/${figOp}.svg`;
+      img.alt = '';
+      const sp = document.createElement('span');
+      sp.textContent = rotOp;
+      btn.append(img, sp);
+      btn.addEventListener('click', () => {
+        if (idOp === perg.certa) {
+          tocar('acerto');
+          feedbackPasseio = `Isso! Quem come ${ROTULO_CADEIA[ultPrincipal]} é o ${rotOp}!`;
+        } else {
+          tocar('erro');
+          feedbackPasseio = 'Hmm, tente outro bicho!';
+        }
+        reRenderizar?.();
+      });
+      opcoesDiv.append(btn);
+    }
+    filhosEsq.push(opcoesDiv);
+  }
+
+  if (!forcada && aoVoltar) {
+    const voltar = document.createElement('button');
+    voltar.type = 'button';
+    voltar.className = 'aviso-botao';
+    voltar.style.marginTop = '14px';
+    voltar.textContent = '← Voltar às abas';
+    voltar.addEventListener('click', () => {
+      tocar('clique');
+      aoVoltar();
+    });
+    filhosEsq.push(voltar);
+  }
+
+  container.replaceChildren(...filhosEsq);
+
+  // Página da direita: detalhe do elo selecionado (ou gafanhoto na referência R2)
+  const infoDet = DETALHE_CADEIA[forcada ? 'gafanhoto' : itemAtivo] ?? DETALHE_CADEIA.gafanhoto;
+  const fotoWrap = document.createElement('div');
+  fotoWrap.className = 'entrada__foto';
+  const imgDet = document.createElement('img');
+  imgDet.className = 'cadeia-foto';
+  imgDet.src = forcada ? '/figuras/dragoes/gafanhoto.svg' : srcDoElo(itemAtivo, estado, retratos);
+  imgDet.alt = '';
+  fotoWrap.append(imgDet);
+
+  const h3 = document.createElement('h3');
+  h3.textContent = infoDet.titulo;
+
+  const pTxt = document.createElement('p');
+  pTxt.textContent = infoDet.texto;
+
+  const pCur = document.createElement('p');
+  pCur.className = 'curiosidade';
+  const bCur = document.createElement('b');
+  bCur.textContent = 'De verdade: ';
+  pCur.append(bCur, document.createTextNode(infoDet.deVerdade));
+
+  const selos = document.createElement('div');
+  selos.className = 'onde-achei';
+  for (const [figS, txtS] of infoDet.selos) {
+    const sp = document.createElement('span');
+    sp.className = 'selo';
+    const ic = document.createElement('img');
+    ic.src = `/figuras/dragoes/${figS}.svg`;
+    ic.alt = '';
+    sp.append(ic, document.createTextNode(` ${txtS}`));
+    selos.append(sp);
+  }
+
+  elDetalhe.replaceChildren(fotoWrap, h3, pTxt, pCur, selos);
+}
+
+/** Restaura a página esquerda normal do caderno ao sair do modo “Quem come quem”. */
+export function limparQuemComeQuemCaderno(pagEsquerda) {
+  feedbackPasseio = '';
+  if (!pagEsquerda) return;
+  pagEsquerda.classList.remove('pagina--cadeia');
+  pagEsquerda.querySelector('.cadeia-wrap')?.remove();
+  const titEsquerda = pagEsquerda.querySelector('h2');
+  const abasEl = document.getElementById('caderno-abas');
+  const cartoesEl = document.getElementById('caderno-cartoes');
+  if (titEsquerda) titEsquerda.hidden = false;
+  if (abasEl) abasEl.hidden = false;
+  if (cartoesEl) cartoesEl.hidden = false;
 }

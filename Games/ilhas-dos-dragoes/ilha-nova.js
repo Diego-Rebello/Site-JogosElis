@@ -13,8 +13,9 @@ import {
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
   acaoParte2Perto, alvoDaParte2, aplicarSonoParte2, atualizarParte2, confirmarNomeFilhoteParte2,
-  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, normalizarParte2, parte1Completa,
-  parte2Completa, posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, sonoMudaChaoParte2,
+  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, marcarQuemComeQuemVisto,
+  normalizarParte2, parte1Completa, parte2Completa, posicaoHomeFilhoteParte2,
+  precisaConfirmarTrocaParte2, responderPerguntaSol, sonoMudaChaoParte2,
   sonoMudaHistoriaParte2, temPistaParte2, textoDaPistaParte2,
 } from './parte2.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
@@ -303,7 +304,7 @@ export function retomarAoCarregar(estado) {
   }
   if (parte1Completa(il)) {
     const p2 = il.parte2;
-    if (p2?.capitulo === 4 && p2.etapa === 'ovo') {
+    if ((p2?.capitulo === 4 || p2?.capitulo === 5) && p2.etapa === 'ovo') {
       return {
         ...estado,
         ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome' } },
@@ -925,7 +926,7 @@ function difAnguloGraus(a, b) {
 }
 
 /** Atualiza toda a progressão por quadro da Ilha Misteriosa (Capítulos 0 a 3). */
-export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
+export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || estado?.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -934,7 +935,7 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
     return atualizarPrologo(estado);
   }
   if (parte1Completa(il)) {
-    return atualizarParte2(estado, entrada, dt);
+    return atualizarParte2(estado, entrada, dt, contexto);
   }
 
   const p = estado.posicao ?? { x: 0, y: 0, z: 0, modo: 'chao' };
@@ -1759,6 +1760,8 @@ registrarExpansaoPura({
   sonoMudaChaoParte2,
   sonoMudaHistoriaParte2,
   aplicarSonoParte2,
+  responderPerguntaSol,
+  marcarQuemComeQuemVisto,
   confirmarNomeFilhote,
   posicaoHomeFilhoteParte2,
 });

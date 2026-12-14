@@ -4,7 +4,7 @@
 import { alturaDoTerreno, ilhaMaisProxima } from './mundo.js';
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ehNoite } from './amigos.js';
-import { PISCINA } from './ilha-parte2.js';
+import { CAPINZAL, PISCINA } from './ilha-parte2.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 export const DISTANCIA_TELEPORTE = 150;
@@ -57,6 +57,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'O mar faz um chiado bem baixinho.',
     noite: 'De noite dá para ouvir as ondas de longe.',
     misteriosa: 'Escuta: a pedra nova estala quando esfria.',
+    cadeia: 'Ouviu? É a ilha cantando.',
   }),
   nuvem: Object.freeze({
     decolar: 'Mais alto! Lá em cima é o meu lugar.',
@@ -330,6 +331,10 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
       && Math.hypot(pos.x - PISCINA.x, pos.z - PISCINA.z) <= 45
       && companhia.ultimaIlhaComentario !== 'recife') {
       gatilho = 'recife';
+    } else if (companhia.amigoId === 'cristal' && estado?.ilhaNova?.parte2?.marcas?.includes?.('cadeia')
+      && Math.hypot(pos.x - CAPINZAL.x, pos.z - CAPINZAL.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'cadeia') {
+      gatilho = 'cadeia';
     } else if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
       gatilho = 'misteriosa';
     } else if (companhia.amigoId === 'gelo' && ilhaId === 'vulcao' && companhia.ultimaIlhaComentario !== 'vulcao') {
@@ -365,8 +370,8 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
     jaDecolar: atual.jaDecolar || gatilho === 'decolar',
     jaNoite: atual.jaNoite || gatilho === 'noite',
     tempoNoMar: gatilho === 'mar' ? 0 : tempoNoMar,
-    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao', 'recife'].includes(gatilho)
-      ? (gatilho === 'misteriosa' || gatilho === 'recife' ? gatilho : (gatilho === 'vulcao' ? 'vulcao' : ILHA_DE_CASA[companhia.amigoId]))
+    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao', 'recife', 'cadeia'].includes(gatilho)
+      ? (['misteriosa', 'recife', 'cadeia', 'vulcao'].includes(gatilho) ? gatilho : ILHA_DE_CASA[companhia.amigoId])
       : atual.ultimaIlhaComentario,
   };
   return { companhia: atual, fala: texto };

@@ -448,6 +448,21 @@ const RECEITAS = {
     });
   },
 
+  // A ilha cantando (~6 s, J16 Cap. 5): gafanhotos → calango → gavião → acorde final.
+  ilhaCanta: ctx => {
+    for (let i = 0; i < 4; i += 1) {
+      nota(ctx, { frequencia: 2450 + (i % 2) * 320, duracao: 0.08, tipo: 'triangle', volume: 0.05, inicio: 0.05 + i * 0.34 });
+    }
+    [523.25, 659.25, 783.99, 659.25].forEach((f, i) => {
+      nota(ctx, { frequencia: f * 1.5, duracao: 0.22, tipo: 'sine', volume: 0.09, inicio: 1.5 + i * 0.34 });
+    });
+    glissando(ctx, { de: 980, para: 620, duracao: 0.55, tipo: 'triangle', volume: 0.09, inicio: 3.0 });
+    glissando(ctx, { de: 1120, para: 740, duracao: 0.5, tipo: 'triangle', volume: 0.08, inicio: 3.7 });
+    [DO5, MI5, SOL5, DO6].forEach((f, i) => {
+      nota(ctx, { frequencia: f, duracao: 1.35, tipo: 'sine', volume: 0.09, inicio: 4.5 + i * 0.05 });
+    });
+  },
+
   // Rajada (J16, Etapa C6): sopro forte de vento no voo rápido.
   rajada: ctx => {
     const duracao = 0.45;

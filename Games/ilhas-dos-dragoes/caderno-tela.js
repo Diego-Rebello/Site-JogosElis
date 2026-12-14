@@ -173,6 +173,7 @@ const NOME_ILHA = Object.fromEntries([
  */
 export function criarCadernoTela({ retratos, aoFechar } = {}) {
   const elTela = document.getElementById('tela-caderno');
+  const elPagEsquerda = elTela?.querySelector?.('.pagina--esquerda');
   const elAbas = document.getElementById('caderno-abas');
   const elCartoes = document.getElementById('caderno-cartoes');
   const elDetalhe = document.getElementById('caderno-detalhe');
@@ -182,6 +183,8 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   let selecionadaId = 'faisca';
   let aberto = false;
   let estadoAtual = null;
+  let modoCadeia = false;
+  let forcadaCadeia = false;
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -401,6 +404,20 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       filhos.push(box);
     }
 
+    if (entrada.id === 'quem-come-quem') {
+      const btnCadeia = document.createElement('button');
+      btnCadeia.type = 'button';
+      btnCadeia.className = 'aviso-botao';
+      btnCadeia.textContent = 'Abrir “Quem come quem”';
+      btnCadeia.addEventListener('click', () => {
+        tocar('clique');
+        modoCadeia = true;
+        forcadaCadeia = false;
+        renderizar(estadoAtual);
+      });
+      filhos.push(btnCadeia);
+    }
+
     if (registro && entrada.deVerdade) {
       const pCur = document.createElement('p');
       pCur.className = 'curiosidade';
@@ -446,6 +463,25 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   function renderizar(estado, { focarAtivo = false } = {}) {
     if (!elAbas || !elCartoes) return;
     estadoAtual = estado;
+    if (modoCadeia && expansao()?.renderizarQuemComeQuemCaderno) {
+      expansao().renderizarQuemComeQuemCaderno({
+        pagEsquerda: elPagEsquerda,
+        elDetalhe,
+        estado,
+        forcada: forcadaCadeia,
+        retratos,
+        aoVoltar: () => {
+          modoCadeia = false;
+          forcadaCadeia = false;
+          expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+        reRenderizar: () => renderizar(estadoAtual),
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
+    expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     const descobertasMap = mapaCaderno(estado);
     const totais = contagens(estado);
     const abasVisiveis = ABAS_CADERNO.filter(
@@ -571,10 +607,12 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     return false;
   }
 
-  function abrir(estado, { aba, id } = {}) {
+  function abrir(estado, { aba, id, modoCadeia: cadeia = false, forcadaCadeia: forc = false } = {}) {
     if (!elTela) return;
     aberto = true;
     estadoAtual = estado;
+    modoCadeia = Boolean(cadeia);
+    forcadaCadeia = Boolean(forc);
     const descobertasMap = mapaCaderno(estado);
     if (aba) abaAtual = aba;
     selecionadaId = id ?? escolherInicialDaAba(abaAtual, descobertasMap);
@@ -585,6 +623,9 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   function fechar() {
     if (!aberto) return;
     aberto = false;
+    modoCadeia = false;
+    forcadaCadeia = false;
+    expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     if (elTela) elTela.hidden = true;
     aoFechar?.();
   }

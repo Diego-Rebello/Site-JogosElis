@@ -3,18 +3,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO } from '../ilha-misteriosa.js';
-import { PISCINA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa } from '../ilha-parte2.js';
+import {
+  CAPINZAL, CASA_DOS_BICHOS, PISCINA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa,
+} from '../ilha-parte2.js';
 import { posicaoHomeFilhoteParte2 } from '../parte2.js';
 import { animarBicho, criarBicho } from './bichos.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { ovoDaEspecie } from './pecas-ilha.js';
-import { bocaDoTubo, colunaDeBolhas, pedraDoRecife, piscinaNatural, viveiroDeCorais } from './pecas-parte2.js';
+import {
+  bocaDoTubo, colunaDeBolhas, nuvemDeGafanhotos, pedraDoRecife, piscinaNatural, viveiroDeCorais,
+} from './pecas-parte2.js';
 import { alga, rocha } from './pecas.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
 
 const DISTANCIA_VISIVEL = 1050;
 const DISTANCIA_VIVEIRO = 350;
+const DISTANCIA_CASA_GAF = 250;
 const DISTANCIA_ESTATUA = 16;
 const GRAU = Math.PI / 180;
 const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
@@ -151,7 +156,18 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   raizViveiro.visible = false;
   cena.add(raizViveiro);
 
+  const raizGafCasa = new THREE.Group();
+  raizGafCasa.name = 'gafanhoto-casa-parte2';
+  raizGafCasa.visible = false;
+  cena.add(raizGafCasa);
+
+  const raizSeguindo = new THREE.Group();
+  raizSeguindo.name = 'bicho-seguindo-parte2';
+  raizSeguindo.visible = false;
+  cena.add(raizSeguindo);
+
   let grupoTubo = null;
+  let grupoOvoTubo = null;
   let grupoRecife = null;
   let assinaturaRecife = null;
   let grupoViveiro = null;
@@ -160,6 +176,22 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   let assinaturaPiscina = null;
   const peixesPiscina = [];
   let estatuaPeixes = null;
+
+  let gafCasaAnim = null;
+  let gafCasaEstatua = null;
+  let gafCasaIniciado = false;
+
+  let grupoCadeia = null;
+  let assinaturaCadeia = null;
+  let gafCapAnim = null;
+  let gafCapEstatua = null;
+  let calangoCap = null;
+  let calangoCapEstatua = null;
+  let gaviaoCap = null;
+  let beijaCap = null;
+
+  const modelosSeguindo = new Map();
+  let cenaOvoCristal = null;
 
   const modelosFilhotes = new Map();
   const estatuasFilhotes = new Map();
@@ -272,6 +304,242 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     grupoTubo = juntarPorMaterial(cru, { qualidade: modoQualidade, sombraNoBonito: true });
     grupoTubo.name = 'tubo-ilha-parte2';
     raiz.add(grupoTubo);
+
+    const dentro = fora(TUBO, LADOS.tubo + 180, 3.2);
+    grupoOvoTubo = new THREE.Group();
+    grupoOvoTubo.name = 'ovo-tubo-parte2';
+    grupoOvoTubo.visible = false;
+    const ovo = ovoDaEspecie('cristal', 1.0);
+    ovo.position.set(dentro.x, TUBO.y - 0.1, dentro.z);
+    const luz = new THREE.PointLight(0xd6b8ff, 18, 9, 1.6);
+    luz.position.set(dentro.x, TUBO.y + 0.9, dentro.z);
+    grupoOvoTubo.add(ovo, luz);
+    raiz.add(grupoOvoTubo);
+  }
+
+  function compactarNuvem(nuvem, esc = 1.6) {
+    const grupo = new THREE.Group();
+    for (const q of nuvem.children) {
+      const m = juntarPorMaterial(q, { qualidade: modoQualidade, sombraNoBonito: false });
+      m.position.copy(q.position);
+      m.rotation.copy(q.rotation);
+      m.userData.baseY = q.position.y;
+      grupo.add(m);
+    }
+    grupo.scale.setScalar(esc);
+    const est = juntarPorMaterial(nuvem, { qualidade: 'normal', sombraNoBonito: false });
+    est.scale.setScalar(esc);
+    est.visible = false;
+    return { anim: grupo, estatua: est };
+  }
+
+  function atualizarGafCasa(t, p2, posCamera, { movimentoReduzido = false } = {}) {
+    const casa = CASA_DOS_BICHOS.gafanhoto;
+    const naLista = (p2?.dados?.bichosNaIlha ?? []).includes('gafanhoto');
+    const seguindo = p2?.dados?.seguindo?.bicho === 'gafanhoto';
+    const mostrar = p2?.capitulo === 5 && !naLista && !seguindo;
+    const dist = posCamera ? Math.hypot(posCamera.x - casa.x, posCamera.z - casa.z) : 0;
+    if (!mostrar || dist > DISTANCIA_CASA_GAF) {
+      raizGafCasa.visible = false;
+      return;
+    }
+    if (!gafCasaIniciado) {
+      gafCasaIniciado = true;
+      const nuv = nuvemDeGafanhotos(7, 1.8);
+      const { anim, estatua } = compactarNuvem(nuv, 1.6);
+      const y0 = chao(casa.x, casa.z) + 0.1;
+      anim.position.set(casa.x, y0, casa.z);
+      estatua.position.set(casa.x, y0, casa.z);
+      gafCasaAnim = anim;
+      gafCasaEstatua = estatua;
+      raizGafCasa.add(anim, estatua);
+    }
+    raizGafCasa.visible = true;
+    const animar = dist <= DISTANCIA_ESTATUA && modoQualidade !== 'leve';
+    if (gafCasaAnim) gafCasaAnim.visible = animar;
+    if (gafCasaEstatua) gafCasaEstatua.visible = !animar;
+    if (animar && gafCasaAnim && !movimentoReduzido) {
+      gafCasaAnim.children.forEach((m, i) => {
+        m.position.y = (m.userData.baseY ?? 0) + Math.abs(Math.sin(t * 4.5 + i * 1.1)) * 0.28;
+      });
+    }
+  }
+
+  function atualizarCadeiaCapinzal(t, p2, posCamera, nivel, { movimentoReduzido = false, vistaCadeia = false } = {}) {
+    const temMarca = Array.isArray(p2?.marcas) && p2.marcas.includes('cadeia');
+    const traz = new Set(p2?.dados?.bichosNaIlha ?? []);
+    const temGaf = vistaCadeia || temMarca || traz.has('gafanhoto');
+    const temCal = vistaCadeia || temMarca || traz.has('calango');
+    const temGav = vistaCadeia || temMarca || traz.has('gaviao');
+    const temBei = !vistaCadeia && (traz.has('beija-flor') || (temMarca && nivel === 'desafio'));
+    const ass = `${temGaf ? 1 : 0}|${temCal ? 1 : 0}|${temGav ? 1 : 0}|${temBei ? 1 : 0}|${vistaCadeia ? 1 : 0}`;
+
+    if (!temGaf && !temCal && !temGav && !temBei) {
+      if (grupoCadeia) grupoCadeia.visible = false;
+      return;
+    }
+
+    if (ass !== assinaturaCadeia || !grupoCadeia) {
+      assinaturaCadeia = ass;
+      if (grupoCadeia) {
+        raiz.remove(grupoCadeia);
+        limparGrupo(grupoCadeia);
+      }
+      grupoCadeia = new THREE.Group();
+      grupoCadeia.name = 'cadeia-capinzal-parte2';
+      gafCapAnim = null;
+      gafCapEstatua = null;
+      calangoCap = null;
+      calangoCapEstatua = null;
+      gaviaoCap = null;
+      beijaCap = null;
+
+      const K = CAPINZAL;
+      const yK = chao(K.x, K.z);
+
+      if (temGaf) {
+        const { anim, estatua } = compactarNuvem(nuvemDeGafanhotos(8, 1.8), 1.6);
+        anim.position.set(K.x, yK + 0.1, K.z);
+        estatua.position.set(K.x, yK + 0.1, K.z);
+        gafCapAnim = anim;
+        gafCapEstatua = estatua;
+        grupoCadeia.add(anim, estatua);
+      }
+      if (temCal) {
+        const pCal = fora(K, LADOS.bercario - 60, 3.5);
+        const yCal = chao(pCal.x, pCal.z);
+        const cruPedra = new THREE.Group();
+        const pedra = rocha(0x6f6863);
+        pedra.scale.set(1.3, 0.7, 1.1);
+        pedra.position.set(pCal.x, yCal - 0.1, pCal.z);
+        cruPedra.add(pedra);
+        const pedraM = juntarPorMaterial(cruPedra, { qualidade: modoQualidade, sombraNoBonito: true });
+        grupoCadeia.add(pedraM);
+
+        calangoCap = criarBicho('calango');
+        calangoCap.raiz.scale.setScalar(1.3);
+        calangoCap.raiz.position.set(pCal.x, yCal + 0.55, pCal.z);
+        calangoCap.raiz.rotation.y = Math.atan2(K.x - pCal.x, K.z - pCal.z);
+        grupoCadeia.add(calangoCap.raiz);
+
+        calangoCapEstatua = juntarPorMaterial(calangoCap.raiz.clone(), { qualidade: 'normal', sombraNoBonito: false });
+        calangoCapEstatua.position.copy(calangoCap.raiz.position);
+        calangoCapEstatua.rotation.copy(calangoCap.raiz.rotation);
+        calangoCapEstatua.visible = false;
+        grupoCadeia.add(calangoCapEstatua);
+      }
+      if (temGav) {
+        gaviaoCap = criarBicho('gaviao');
+        gaviaoCap.raiz.scale.setScalar(1.6);
+        if (vistaCadeia) {
+          const vP = fora(K, LADOS.bercario + 150, 3);
+          gaviaoCap.raiz.position.set(vP.x, yK + 9, vP.z);
+          gaviaoCap.raiz.rotation.y = 2.2;
+        } else {
+          gaviaoCap.raiz.position.set(K.x, yK + 9, K.z);
+        }
+        grupoCadeia.add(gaviaoCap.raiz);
+      }
+      if (temBei) {
+        const pBei = fora(K, LADOS.bercario + 80, 4.5);
+        beijaCap = criarBicho('beija-flor');
+        beijaCap.raiz.scale.setScalar(1.5);
+        beijaCap.raiz.position.set(pBei.x, chao(pBei.x, pBei.z) + 2.2, pBei.z);
+        grupoCadeia.add(beijaCap.raiz);
+      }
+      raiz.add(grupoCadeia);
+    }
+
+    grupoCadeia.visible = true;
+    const dist = posCamera ? Math.hypot(posCamera.x - CAPINZAL.x, posCamera.z - CAPINZAL.z) : 0;
+    const animar = !vistaCadeia && dist <= DISTANCIA_ESTATUA && modoQualidade !== 'leve';
+    if (gafCapAnim && gafCapEstatua) {
+      gafCapAnim.visible = animar;
+      gafCapEstatua.visible = !animar;
+      if (animar && !movimentoReduzido) {
+        gafCapAnim.children.forEach((m, i) => {
+          m.position.y = (m.userData.baseY ?? 0) + Math.abs(Math.sin(t * 4.5 + i * 1.1)) * 0.28;
+        });
+      }
+    }
+    if (calangoCap && calangoCapEstatua) {
+      const animCal = vistaCadeia || animar;
+      calangoCap.raiz.visible = animCal;
+      calangoCapEstatua.visible = !animCal;
+      if (!vistaCadeia && animar && !movimentoReduzido) animarBicho('calango', calangoCap, t);
+    }
+    if (gaviaoCap) {
+      if (vistaCadeia) {
+        animarBicho('gaviao', gaviaoCap, movimentoReduzido ? 0 : t);
+      } else {
+        const yK = chao(CAPINZAL.x, CAPINZAL.z);
+        const a = movimentoReduzido ? 0 : t * 0.45;
+        gaviaoCap.raiz.position.set(
+          CAPINZAL.x + Math.cos(a) * 9,
+          yK + 9 + Math.sin(t * 1.6) * 0.4,
+          CAPINZAL.z + Math.sin(a) * 9,
+        );
+        gaviaoCap.raiz.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+        if (!movimentoReduzido && dist <= 45) animarBicho('gaviao', gaviaoCap, t);
+      }
+    }
+    if (beijaCap) {
+      const pBei = fora(CAPINZAL, LADOS.bercario + 80, 4.5);
+      beijaCap.raiz.position.y = chao(pBei.x, pBei.z) + 2.2 + (movimentoReduzido ? 0 : Math.sin(t * 3.5) * 0.2);
+      if (animar && !movimentoReduzido) animarBicho('beija-flor', beijaCap, t);
+    }
+  }
+
+  function obterModeloSeguindo(bicho) {
+    if (modelosSeguindo.has(bicho)) return modelosSeguindo.get(bicho);
+    let obj;
+    if (bicho === 'gafanhoto') {
+      const { anim } = compactarNuvem(nuvemDeGafanhotos(7, 1.5), 1.5);
+      obj = { tipo: 'nuvem', raiz: anim };
+    } else {
+      const b = criarBicho(bicho);
+      b.raiz.scale.setScalar(bicho === 'gaviao' ? 1.6 : (bicho === 'calango' ? 1.25 : 1.45));
+      obj = { tipo: 'bicho', id: bicho, bicho: b, raiz: b.raiz };
+    }
+    obj.raiz.visible = false;
+    raizSeguindo.add(obj.raiz);
+    modelosSeguindo.set(bicho, obj);
+    return obj;
+  }
+
+  function atualizarSeguindoParte2(t, p2, modeloCristal, { movimentoReduzido = false } = {}) {
+    const seg = p2?.capitulo === 5 && p2?.etapa === 'cantar' ? p2.dados?.seguindo : null;
+    if (!seg) {
+      raizSeguindo.visible = false;
+      return;
+    }
+    raizSeguindo.visible = true;
+    const item = obterModeloSeguindo(seg.bicho);
+    for (const [id, m] of modelosSeguindo) m.raiz.visible = id === seg.bicho;
+
+    if (seg.nasCostas && modeloCristal?.raiz?.visible && modeloCristal.partes?.corpoG) {
+      modeloCristal.partes.corpoG.getWorldPosition(posTmp);
+      item.raiz.position.set(posTmp.x, posTmp.y + 0.55, posTmp.z);
+      item.raiz.rotation.y = modeloCristal.raiz.rotation.y;
+    } else {
+      const yExtra = seg.bicho === 'gaviao' ? 4 + Math.sin(t * 2) * 0.5 : 0;
+      const xCirc = seg.bicho === 'gaviao' && !movimentoReduzido ? Math.cos(t * 2.2) * 3 : 0;
+      const zCirc = seg.bicho === 'gaviao' && !movimentoReduzido ? Math.sin(t * 2.2) * 3 : 0;
+      item.raiz.position.set(seg.x + xCirc, seg.y + yExtra, seg.z + zCirc);
+      if (seg.bicho === 'gaviao') {
+        item.raiz.rotation.y = Math.atan2(-Math.sin(t * 2.2), Math.cos(t * 2.2));
+      }
+    }
+
+    if (!movimentoReduzido) {
+      if (item.tipo === 'nuvem') {
+        item.raiz.children.forEach((m, i) => {
+          m.position.y = (m.userData.baseY ?? 0) + Math.abs(Math.sin(t * 5 + i * 1.1)) * 0.35;
+        });
+      } else {
+        animarBicho(item.id, item.bicho, t);
+      }
+    }
   }
 
   function reconstruirRecife(marcas, recifeLista, vistaRecife = false) {
@@ -349,7 +617,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido = false, ocultarEspecie = null } = {}) {
     const filhotes = estado?.ilhaNova?.filhotes ?? {};
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
-    for (const esp of ['agua']) {
+    for (const esp of ['agua', 'cristal']) {
       const tem = Boolean(filhotes[esp]) && ocultarEspecie !== esp;
       const d = modelosFilhotes.get(esp);
       const est = estatuasFilhotes.get(esp);
@@ -363,22 +631,39 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
       const md = modelosFilhotes.get(esp);
       const me = estatuasFilhotes.get(esp);
       const home = posicaoHomeFilhoteParte2(esp);
-      const dJog = Math.hypot(pJog.x - home.x, pJog.z - home.z);
-      const pertoJog = dJog < 10;
-      const ang = t * 0.45;
-      const rPasseio = pertoJog || movimentoReduzido ? 0 : 2.8;
-      const fx = home.x + Math.cos(ang) * rPasseio;
-      const fz = home.z + Math.sin(ang) * rPasseio;
-      const fy = -0.15;
+      let fx;
+      let fy;
+      let fz;
+      let rotY;
+      let pertoJog = false;
+      if (esp === 'agua') {
+        const dJog = Math.hypot(pJog.x - home.x, pJog.z - home.z);
+        pertoJog = dJog < 10;
+        const ang = t * 0.45;
+        const rPasseio = pertoJog || movimentoReduzido ? 0 : 2.8;
+        fx = home.x + Math.cos(ang) * rPasseio;
+        fz = home.z + Math.sin(ang) * rPasseio;
+        fy = -0.15;
+        rotY = pertoJog
+          ? Math.atan2(pJog.x - fx, pJog.z - fz)
+          : (movimentoReduzido ? 0 : -ang);
+      } else {
+        const boca = fora(TUBO, LADOS.tubo, 2.2);
+        fx = boca.x;
+        fz = boca.z;
+        fy = chao(fx, fz);
+        const dJog = Math.hypot(pJog.x - fx, pJog.z - fz);
+        pertoJog = dJog < 10;
+        rotY = pertoJog
+          ? Math.atan2(pJog.x - fx, pJog.z - fz)
+          : TUBO.giro;
+      }
       posFilhotesAtuais[esp] = { x: fx, y: fy, z: fz };
-      const rotY = pertoJog
-        ? Math.atan2(pJog.x - fx, pJog.z - fz)
-        : (movimentoReduzido ? 0 : -ang);
 
       const distCam = posCamera ? posTmp.set(fx, fy, fz).distanceTo(posCamera) : 0;
       const usarInteiro = modoQualidade !== 'leve' && distCam <= DISTANCIA_ESTATUA;
       const feliz = (felizFilhoteAte.get(esp) ?? -1) > t;
-      const pose = feliz ? 'feliz' : (pertoJog ? 'parado' : 'planando');
+      const pose = feliz ? 'feliz' : (esp === 'agua' ? (pertoJog ? 'parado' : 'planando') : 'parado');
 
       if (usarInteiro) {
         me.visible = false;
@@ -481,17 +766,111 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
+  function garantirCenaOvoCristal() {
+    if (cenaOvoCristal) return cenaOvoCristal;
+    const grupo = new THREE.Group();
+    grupo.name = 'cena-ovo-cristal';
+    grupo.visible = false;
+
+    const dentro = fora(TUBO, LADOS.tubo + 180, 3.2);
+    const ovo = ovoDaEspecie('cristal', 1.0);
+    ovo.position.set(dentro.x, TUBO.y - 0.1, dentro.z);
+    grupo.add(ovo);
+
+    const luz = new THREE.PointLight(0xd6b8ff, 0, 9, 1.6);
+    luz.position.set(dentro.x, TUBO.y + 0.9, dentro.z);
+    grupo.add(luz);
+
+    const adulto = montarDragao({ especie: 'cristal', idade: 1 });
+    const ovoPatas = ovoDaEspecie('cristal', 0.82);
+    ovoPatas.position.set(0, -adulto.parametros.P.corpoAlt * 0.25, adulto.parametros.P.corpoComp * 0.82);
+    adulto.partes.corpoG.add(ovoPatas);
+    grupo.add(adulto.raiz);
+
+    const filhote = montarDragao({ especie: 'cristal', idade: 0 });
+    filhote.raiz.visible = false;
+    grupo.add(filhote.raiz);
+
+    cena.add(grupo);
+    cenaOvoCristal = { grupo, ovo, ovoPatas, luz, adulto, filhote, dentro };
+    return cenaOvoCristal;
+  }
+
+  function atualizarCenaOvoCristal(t, tempo, estado, _posCam, { ativo = false } = {}) {
+    if (!ativo) {
+      if (cenaOvoCristal) cenaOvoCristal.grupo.visible = false;
+      return;
+    }
+    const c = garantirCenaOvoCristal();
+    c.grupo.visible = true;
+
+    const b = estado?.ilhaNova?.bercario ?? PRAIA_DO_BERCARIO;
+    const yB = chao(b.x, b.z);
+    const destAdulto = fora(TUBO, LADOS.tubo + 38, 6.5);
+    const yDest = chao(destAdulto.x, destAdulto.z);
+    const E = fora(TUBO, LADOS.tubo, 8);
+    const giroPara = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+
+    if (tempo < 4.0) {
+      c.adulto.raiz.position.set(b.x, yB + 0.5, b.z);
+      c.adulto.raiz.rotation.y = giroPara(b.x, b.z, CAPINZAL.x, CAPINZAL.z);
+      aplicarPose(c.adulto, 'feliz', t);
+      c.ovoPatas.visible = true;
+      c.ovo.visible = false;
+      c.luz.intensity = 0;
+      c.filhote.raiz.visible = false;
+    } else if (tempo < 8.5) {
+      const u = Math.min(1, Math.max(0, (tempo - 4.0) / 4.5));
+      const s = u * u * (3 - 2 * u);
+      const ax = b.x + (destAdulto.x - b.x) * s;
+      const ay = (yB + 2) + (yDest - (yB + 2)) * s + Math.sin(u * Math.PI) * 16;
+      const az = b.z + (destAdulto.z - b.z) * s;
+      c.adulto.raiz.position.set(ax, ay, az);
+      c.adulto.raiz.rotation.y = giroPara(b.x, b.z, destAdulto.x, destAdulto.z);
+      aplicarPose(c.adulto, 'voando', t, { noAr: true });
+      c.ovoPatas.visible = true;
+      c.ovo.visible = false;
+      c.luz.intensity = u * 18;
+      c.filhote.raiz.visible = false;
+    } else if (tempo < 10.7) {
+      c.adulto.raiz.position.set(destAdulto.x, yDest, destAdulto.z);
+      c.adulto.raiz.rotation.y = giroPara(destAdulto.x, destAdulto.z, E.x, E.z);
+      aplicarPose(c.adulto, 'parado', t);
+      c.ovoPatas.visible = false;
+      c.ovo.visible = true;
+      c.ovo.rotation.z = Math.sin(t * 24) * 0.25 * Math.min(1, (tempo - 8.5) / 1.5);
+      c.luz.intensity = 18;
+      c.filhote.raiz.visible = false;
+    } else {
+      c.adulto.raiz.position.set(destAdulto.x, yDest, destAdulto.z);
+      c.adulto.raiz.rotation.y = giroPara(destAdulto.x, destAdulto.z, E.x, E.z);
+      aplicarPose(c.adulto, 'feliz', t);
+      c.ovoPatas.visible = false;
+      c.ovo.visible = false;
+      c.luz.intensity = 18;
+      c.filhote.raiz.visible = true;
+      c.filhote.raiz.position.set(c.dentro.x, TUBO.y - 0.1, c.dentro.z);
+      c.filhote.raiz.rotation.y = giroPara(c.dentro.x, c.dentro.z, E.x, E.z);
+      aplicarPose(c.filhote, 'feliz', t);
+    }
+  }
+
   function atualizar(t, estado, posCamera, {
     movimentoReduzido = false,
     vistaRecife = false,
     vistaPiscina = false,
+    vistaCadeia = false,
+    vistaTubo = false,
+    modeloCristal = null,
     ocultarFilhoteEspecie = null,
   } = {}) {
     ultimoT = t;
-    const ativa = parte2AtivaNoMundo() || vistaRecife || vistaPiscina;
+    const ativa = parte2AtivaNoMundo() || vistaRecife || vistaPiscina || vistaCadeia || vistaTubo;
     if (!ativa) {
       raiz.visible = false;
       raizViveiro.visible = false;
+      raizGafCasa.visible = false;
+      raizSeguindo.visible = false;
       return;
     }
     const p2 = estado?.ilhaNova?.parte2;
@@ -506,6 +885,9 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
       raizViveiro.visible = false;
     }
 
+    atualizarGafCasa(t, p2, posCamera, { movimentoReduzido });
+    atualizarSeguindoParte2(t, p2, modeloCristal, { movimentoReduzido });
+
     const dist = posCamera
       ? Math.hypot(posCamera.x - ILHA_MISTERIOSA.x, posCamera.z - ILHA_MISTERIOSA.z)
       : 0;
@@ -516,9 +898,14 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
 
     garantirTubo();
+    if (grupoOvoTubo) {
+      const emOvoTubo = vistaTubo || (p2?.capitulo === 5 && p2?.etapa === 'nome' && !cenaOvoCristal?.grupo?.visible);
+      grupoOvoTubo.visible = Boolean(emOvoTubo);
+    }
     reconstruirRecife(marcas, recifeLista, vistaRecife);
     garantirPiscina(marcas, vistaPiscina);
     atualizarPeixesPiscina(t, posCamera, { movimentoReduzido, vistaPiscina });
+    atualizarCadeiaCapinzal(t, p2, posCamera, estado?.nivel ?? 'aventura', { movimentoReduzido, vistaCadeia });
     atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido, ocultarEspecie: ocultarFilhoteEspecie });
     raiz.visible = true;
   }
@@ -526,7 +913,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function aplicarQualidade(q) {
     modoQualidade = q;
     const bon = q === 'bonito';
-    for (const r of [raiz, raizViveiro]) {
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo]) {
       r.traverse((o) => {
         if (o.isMesh && o.userData.podeSombraNoBonito) {
           o.castShadow = bon;
@@ -536,13 +923,17 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function descartar() {
-    limparGrupo(raiz);
-    limparGrupo(raizViveiro);
-    cena.remove(raiz);
-    cena.remove(raizViveiro);
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo]) {
+      limparGrupo(r);
+      cena.remove(r);
+    }
     if (cenaOvoAgua) {
       limparGrupo(cenaOvoAgua.grupo);
       cena.remove(cenaOvoAgua.grupo);
+    }
+    if (cenaOvoCristal) {
+      limparGrupo(cenaOvoCristal.grupo);
+      cena.remove(cenaOvoCristal.grupo);
     }
     for (const d of modelosFilhotes.values()) cena.remove(d.raiz);
     for (const e of estatuasFilhotes.values()) cena.remove(e);
@@ -552,6 +943,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     raiz,
     atualizar,
     atualizarCenaOvoAgua,
+    atualizarCenaOvoCristal,
     comemorarFilhote,
     posicoesFilhotes: () => posFilhotesAtuais,
     aplicarQualidade,

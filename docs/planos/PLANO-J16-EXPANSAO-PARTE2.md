@@ -611,6 +611,12 @@ Desafio com a 2.ª fila, a ilha cantando, ovo no tubo e filhote.
 
 **Piloto C2.**
 
+**Feito em 2026-12-14.**
+- Implementado o Capítulo 5 completo (seção 3.6 e Apêndices A.2/A.3/B/C): lógica pura em `parte2.js` e `ilha-nova.js` (`5.voar → 5.pergunta`, pergunta do Sol com foco/setas, Canto com raio estrito `<= 12 m`, `gafanhoto`/`calango` seguindo sem passar de 25 m a 30 m/s, `calango` nas costas do dragão de cristal, `gaviao`, `beija-flor` no Desafio, saída em 4 s por ordem errada, recarga com marca `cadeia`, cena `ovo-cristal`, entrada no capinzal/tubo); comentário do cristal em `companhia.js`; som `ilhaCanta` em `shared/sons.js`; UI acessível do balão da pergunta e páginas `Quem come quem` (Passeio/Aventura/Desafio e pós-conclusão) em `parte2-telas.js`, `hud.js`, `caderno-tela.js` e `ilhas-dos-dragoes.css`; cena 3D em `cena/ilha-parte2.js` (gafanhoto na casa, calango nas costas, cadeia no capinzal com estátuas > 16 m, ovo cristal iluminado no tubo e filhote de cristal) e vistas dev `cadeia`/`?tela=pergunta-sol`/`?tela=quem-come-quem` em `tela.js`.
+- `npm run typecheck` limpo; `npm test`: **107 arquivos verdes, 1 pulado** (`salvo-elis`), **1.119 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2d.test.js` cobrindo passos reais a 30 m/s, calango no lombo do cristal, ordem errada, Canto > 12 m e recarga com marca `cadeia`).
+- `npm run build`: `ilhas-dos-dragoes` **157,12 kB gzip** (457,54 kB, ≤ 158 kB), `expansao` **50,81 kB gzip** (145,36 kB, ≤ 70 kB); `npm run conferir` limpo (**33 páginas, 0 erros**).
+- `?medir` em gameplay com marcas `recife` + `cadeia` (`?passo=p2.5.nome`): geral Normal **134 chamadas · 215.094 triângulos** / Bonito **136 chamadas · 214.146 triângulos**; piscina Normal **114 chamadas · 174.208 triângulos** / Bonito **117 chamadas · 175.588 triângulos**, 0 erros. Capturas (`cadeia`, `tubo`, `pergunta-sol` com caixa `x 16–576, y 603–752` e botões em linha sem quebra/estouro, e `quem-come-quem` nos 3 níveis com 5 elos `80×104` a `x2 619 < vincoX 683`) conferidas contra a R2. Piloto C2 no Desafio com teclas reais concluiu do Santuário à nomeação (`Prisma`, `feitos: [5]`, `marcas: ['cadeia']`, 4 entradas novas no caderno) com 0 erros de console.
+
 ### Etapa 2E — Capítulo 6
 
 Seção 3.7 inteira: termômetro do frio, anotações, a pergunta do Desafio, palha, blocos (com a
