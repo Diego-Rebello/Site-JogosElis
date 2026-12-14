@@ -1,0 +1,20 @@
+Figuras novas da Parte 2 da expansão (Ilha Misteriosa) — J16 Ilhas dos Dragões
+==============================================================================
+
+Os arquivos .svg desta pasta são do projeto OpenMoji, como os de public/figuras/dragoes/.
+
+  OpenMoji — the open-source emoji and icon project
+  https://openmoji.org
+  Licença: Creative Commons Attribution-ShareAlike 4.0 International
+           (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/
+
+Baixados da versão colorida (color/svg) do repositório oficial, no mesmo commit das figuras do
+jogo (aeb8bb3a59e2de39c754ac79180c8131c906acea), e apenas renomeados:
+
+  2600  → sol.svg         (o começo da cadeia, na página “Quem come quem”)
+  1F997 → gafanhoto.svg   (o grilo do OpenMoji; come o capim)
+  1F98E → calango.svg     (come o gafanhoto)
+  1F985 → gaviao.svg      (a águia do OpenMoji; come o calango)
+  1F422 → tartaruga.svg   (o ninho de tartaruga do cap. 7)
+
+No jogo, eles vão para public/figuras/dragoes/ e entram na lista do LICENCA.txt de lá.
