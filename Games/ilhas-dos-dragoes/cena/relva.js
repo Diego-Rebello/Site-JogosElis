@@ -3,8 +3,8 @@
 
 import * as THREE from 'three';
 import {
-  COR_CHAO, ILHAS, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio,
-  inclinacao, ruido, topoDaIlhaDoCeu,
+  COR_CHAO, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio,
+  inclinacao, ruido, todasAsIlhas, topoDaIlhaDoCeu,
 } from '../mundo.js';
 import { CAMINHO_CACHOEIRA } from '../amigos.js';
 import { BICHOS_DADOS, posicaoDoBicho } from '../bichos.js';
@@ -247,7 +247,7 @@ function ilhaDoCeuEm(x, z) {
 }
 
 function quadraTemTerra(cx, cz) {
-  for (const ilha of ILHAS) {
+  for (const ilha of todasAsIlhas()) {
     if (Math.hypot(cx - ilha.x, cz - ilha.z) <= ilha.raio * 1.15 + QUADRA_DA_RELVA) return true;
   }
   for (const ic of ILHAS_DO_CEU) {
