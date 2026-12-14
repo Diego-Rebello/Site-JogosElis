@@ -7,6 +7,9 @@ import {
   FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
+import {
+  PISTAS_ILHA_NOVA, abrirNoAmanhecer, atualizarPrologo,
+} from './ilha-nova.js';
 import { ENTRADAS } from './dados.js';
 import {
   ENFEITES,
@@ -462,14 +465,19 @@ export function iniciarAtividadeRelogio(estado) {
 }
 
 export function dormirNoNinho(estado) {
+  const horaAntes = estado?.relogio?.hora ?? 9;
   const res = avancarDormir(estado.relogio);
+  const depoisClock = {
+    ...estado,
+    relogio: { dia: res.dia, hora: res.hora },
+  };
+  const aposAbrir = abrirNoAmanhecer(depoisClock, horaAntes, res.hora);
+  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(aposAbrir?.ilhaNova?.aberta);
   return {
-    estado: {
-      ...estado,
-      relogio: { dia: res.dia, hora: res.hora },
-    },
+    estado: aposAbrir,
     ate: res.ate,
     dia: res.dia,
+    abriuIlha,
   };
 }
 
@@ -602,16 +610,27 @@ export function passo(estado, entrada, dt, contexto = {}) {
     }
   }
 
+  const horaAntes = estado.relogio?.hora ?? 9;
+  const relogioNovo = estado.estadoRelogio?.etapa === 'animando'
+    ? estado.relogio
+    : avancarTempo(estado.relogio, dt);
+
   let proximo = {
     ...estado,
     posicao: estadoDoVoo,
-    relogio: estado.estadoRelogio?.etapa === 'animando'
-      ? estado.relogio
-      : avancarTempo(estado.relogio, dt),
+    relogio: relogioNovo,
     tempoDeJogo: estado.tempoDeJogo + Math.max(0, dt),
     tempoNoAr,
     progressoTutorial: tutAtual,
   };
+
+  if (estado.estadoRelogio?.etapa !== 'animando') {
+    const aposAbrir = abrirNoAmanhecer(proximo, horaAntes, proximo.relogio.hora);
+    if (!proximo.ilhaNova?.aberta && aposAbrir.ilhaNova?.aberta) {
+      proximo = aposAbrir;
+      eventos.push({ tipo: 'ilhaAbriu', texto: PISTAS_ILHA_NOVA['0.mar'] });
+    }
+  }
 
   // Explora a névoa do mapa
   const bitsAtuais = deBase64(proximo.mapa);
@@ -734,6 +753,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
       poderes: proximo.poderes,
       amigos: proximo.amigos,
       relogioFeito: Boolean(proximo.relogioFeito),
+      ilhaNova: proximo.ilhaNova,
       faseAtual,
       direcoesCeu: contexto.direcoesCeu,
       posicoesBichos: contexto.posicoesBichos,
@@ -742,6 +762,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     for (const ent of ENTRADAS) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
+      if (ent.onde?.tipo === 'historia') continue;
       const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
       // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
       if (segInfo?.modo === 'ativo') continue;
@@ -750,7 +771,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
 
       const imediato = ent.onde?.tipo === 'ilha'
         || ent.onde?.tipo === 'ilhas-do-ceu'
-        || ent.requisito?.tipo === 'pouso';
+        || ent.requisito?.tipo === 'pouso'
+        || ent.requisito?.tipo === 'ilha-pouso';
       if (imediato) {
         if (podeDescobrir(ent, ctxDescoberta, 0.8)) {
           const res = descobrir(proximo, ent.id, { dia: diaAtual, quadrado: quadAtual });
@@ -816,6 +838,12 @@ export function passo(estado, entrada, dt, contexto = {}) {
   ) {
     proximo = { ...proximo, conviteFestivalFeito: true };
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
+  }
+
+  const resPrologo = atualizarPrologo(proximo);
+  proximo = resPrologo.estado;
+  if (resPrologo.eventos.length > 0) {
+    eventos.push(...resPrologo.eventos);
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);

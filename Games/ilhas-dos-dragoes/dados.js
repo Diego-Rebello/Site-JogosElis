@@ -1,5 +1,9 @@
-// dados.js — as 96 entradas do Caderno da Exploradora (PURO: sem three, sem DOM).
-// Os campos "deVerdade" seguem exatamente o Apêndice B do plano J16.
+// dados.js — as entradas do Caderno da Exploradora (96 originais + 13 da Ilha Misteriosa) (PURO).
+// Os campos "deVerdade" seguem exatamente o Apêndice B dos planos J16.
+
+import {
+  FUMAROLAS, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
+} from './ilha-misteriosa.js';
 
 export const ABAS_CADERNO = Object.freeze([
   { id: 'dragoes', titulo: 'Dragões', rotuloConta: 'Dragões', total: 8 },
@@ -8,6 +12,7 @@ export const ABAS_CADERNO = Object.freeze([
   { id: 'plantas', titulo: 'Plantas', rotuloConta: 'Plantas', total: 16 },
   { id: 'ceu', titulo: 'Céu', rotuloConta: 'Céu do arquipélago', total: 10 },
   { id: 'segredos', titulo: 'Segredos', rotuloConta: 'Segredos', total: 24 },
+  { id: 'misteriosa', titulo: 'Ilha Misteriosa', rotuloConta: 'Ilha Misteriosa', total: 13 },
 ]);
 
 export const RAIO_PADRAO = Object.freeze({
@@ -17,6 +22,7 @@ export const RAIO_PADRAO = Object.freeze({
   plantas: 15,
   ceu: null,
   segredos: 25,
+  misteriosa: 25,
 });
 
 function entrada({
@@ -1398,6 +1404,193 @@ const SEGREDOS = [
   }),
 ];
 
+const [BOCA_X, BOCA_Z] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
+const BOCA_DO_RIACHO = { x: BOCA_X, z: BOCA_Z };
+
+export const MISTERIOSA_CADERNO = [
+  entrada({
+    id: 'erupcao-no-mar',
+    aba: 'misteriosa',
+    nome: 'Erupção no mar',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ponto', x: -330, z: 470, y: 1 },
+    raio: 60,
+    requisito: { tipo: 'ilha', aberta: true, fase: 0 },
+    fase: 'D',
+    dica: 'mar borbulhando no C7',
+    figura: 'vulcao',
+    texto: 'O mar ferveu no quadrado C7! Bolhas, vapor e pedras-pomes boiando: é lava quente saindo do fundo do mar.',
+    deVerdade: 'Em 1963, ao sul da Islândia, uma erupção no fundo do mar fez nascer a ilha de Surtsey. A erupção durou mais de 3 anos.',
+  }),
+  entrada({
+    id: 'areia-preta',
+    aba: 'misteriosa',
+    nome: 'Areia preta',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ponto', x: PRAIA_DO_BERCARIO.x, z: PRAIA_DO_BERCARIO.z },
+    raio: 26,
+    requisito: { tipo: 'ilha-pouso', faseMin: 1 },
+    fase: 'D',
+    dica: 'pouso na praia da ilha nova',
+    figura: 'ilha',
+    texto: 'A praia da ilha nova é preta e quentinha. Os grãos brilham um pouquinho no sol.',
+    deVerdade: 'Quando a lava quente encontra a água do mar, ela esfria de repente e se quebra em pedacinhos. Assim nascem as praias de areia preta, como as do Havaí.',
+  }),
+  entrada({
+    id: 'ilha-misteriosa',
+    aba: 'misteriosa',
+    nome: 'Ilha Misteriosa',
+    ilha: 'misteriosa',
+    onde: { tipo: 'historia' },
+    requisito: { tipo: 'ilha', faseMin: 1 },
+    fase: 'D',
+    dica: 'pouse na areia preta',
+    figura: 'ilha',
+    texto: 'Uma ilha que acabou de nascer, só de pedra preta, areia e vapor. Ninguém a conhece, por isso é a Ilha Misteriosa!',
+    deVerdade: 'Em Surtsey, só cientistas podem pisar. Assim eles estudam como a vida chega sozinha a uma ilha nova.',
+  }),
+  entrada({
+    id: 'fumarola',
+    aba: 'misteriosa',
+    nome: 'Fumarola',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ponto', x: FUMAROLAS[1].x, z: FUMAROLAS[1].z },
+    raio: 25,
+    requisito: { tipo: 'ilha', faseMin: 1 },
+    fase: 'D',
+    dica: 'vapor saindo da praia',
+    figura: 'nuvem',
+    texto: 'Buracos no chão da praia que soltam vapor quente. Em volta, a pedra fica amarela.',
+    deVerdade: 'Fumarola é uma saída de vapor de um vulcão. Quase tudo é vapor d’água; o amarelo é enxofre que gruda nas pedras.',
+  }),
+  entrada({
+    id: 'bercario',
+    aba: 'misteriosa',
+    nome: 'Berçário',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'bercario' },
+    raio: 22,
+    requisito: { tipo: 'ilha', bercario: true },
+    fase: 'D',
+    dica: 'areia morna dos ovos',
+    figura: 'ovo',
+    texto: 'A cova na areia morna onde os 7 amigos deixaram os ovos. Nem quente nem fria, do jeito certo.',
+    deVerdade: 'O maleo, uma ave da Indonésia, enterra os ovos na areia aquecida pelo sol ou pelo calor de vulcões e vai embora. O filhote sai sozinho e já sabe se virar.',
+  }),
+  entrada({
+    id: 'lago-da-cratera',
+    aba: 'misteriosa',
+    nome: 'Lago da cratera',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ponto', x: LAGO_DA_CRATERA.x, z: LAGO_DA_CRATERA.z, y: LAGO_DA_CRATERA.nivel },
+    raio: 35,
+    requisito: { tipo: 'ilha', faseMin: 2 },
+    fase: 'D',
+    dica: 'no fundo da cratera',
+    figura: 'gota',
+    texto: 'A chuva encheu a boca do vulcão adormecido. O lago é rasinho: dá pé.',
+    deVerdade: 'O Crater Lake, nos Estados Unidos, encheu só com chuva e neve derretida. Nenhum rio leva água para ele.',
+  }),
+  entrada({
+    id: 'riacho',
+    aba: 'misteriosa',
+    nome: 'Riacho',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ponto', x: BOCA_DO_RIACHO.x, z: BOCA_DO_RIACHO.z },
+    raio: 30,
+    requisito: { tipo: 'ilha', faseMin: 2 },
+    fase: 'D',
+    dica: 'desce do lago até o mar',
+    figura: 'gota',
+    texto: 'A água da chuva escorre pela encosta e desce até o mar.',
+    deVerdade: 'A água sempre desce para o lugar mais baixo. Os riachos juntam a água da chuva e a levam de volta ao mar.',
+  }),
+  entrada({
+    id: 'filhote-brasa',
+    aba: 'misteriosa',
+    nome: 'Filhote do brasa',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'filhote-brasa' },
+    raio: 20,
+    requisito: { tipo: 'ilha', filhote: 'brasa' },
+    fase: 'D',
+    dica: 'nasce na areia quentinha',
+    figura: 'fogo',
+    texto: '{filhote} é o filhote do dragão-brasa. Nasceu no dia {dia}, na areia quentinha do berçário, e adora as fumarolas.',
+    deVerdade: 'Nas tartarugas-marinhas, a temperatura da areia decide se o filhote será macho ou fêmea: areia mais quente dá mais fêmeas.',
+  }),
+  entrada({
+    id: 'filhote-nuvem',
+    aba: 'misteriosa',
+    nome: 'Filhote da nuvem',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'filhote-nuvem' },
+    raio: 20,
+    requisito: { tipo: 'ilha', filhote: 'nuvem' },
+    fase: 'D',
+    dica: 'nasce na primeira chuva',
+    figura: 'nuvem',
+    texto: '{filhote} é o filhote do dragão-nuvem. Nasceu na primeira chuva da ilha, no dia {dia}, e mora na beira do lago.',
+    deVerdade: 'A água da chuva é doce, mesmo vindo do mar: quando a água vira vapor, o sal fica para trás.',
+  }),
+  entrada({
+    id: 'filhote-folha',
+    aba: 'misteriosa',
+    nome: 'Filhote da folha',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'filhote-folha' },
+    raio: 20,
+    requisito: { tipo: 'ilha', filhote: 'folha' },
+    fase: 'D',
+    dica: 'nasce quando a ilha fica verde',
+    figura: 'erva',
+    texto: '{filhote} é o filhote do dragão-folha. Nasceu no dia {dia}, quando a ilha ficou verde, e se esconde entre as mudas.',
+    deVerdade: 'Os tucanos engolem frutas inteiras e soltam as sementes longe da árvore. É assim que eles ajudam a plantar florestas.',
+  }),
+  entrada({
+    id: 'minhoca',
+    aba: 'misteriosa',
+    nome: 'Minhoca',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'circulo-1' },
+    raio: 22,
+    requisito: { tipo: 'ilha', terra: true },
+    fase: 'D',
+    dica: 'na terra fofa da ilha',
+    figura: 'cogumelo',
+    texto: 'Apareceram na terra nova, cavando túneis.',
+    deVerdade: 'Minhocas comem folhas mortas e terra, e os túneis delas deixam entrar ar e água. Fungos e bactérias também desmancham as folhas e devolvem tudo à terra.',
+  }),
+  entrada({
+    id: 'coco-viajante',
+    aba: 'misteriosa',
+    nome: 'Coco viajante',
+    ilha: 'misteriosa',
+    onde: { tipo: 'ilha-nova', ponto: 'coco' },
+    raio: 25,
+    requisito: { tipo: 'ilha', coco: true },
+    fase: 'D',
+    dica: 'trouxe semente pelo mar',
+    figura: 'ilha',
+    texto: 'Um coco da Lagoa que atravessou o mar boiando e chegou à praia da ilha.',
+    deVerdade: 'O coco boia e pode brotar mesmo depois de uns 3 meses no mar. Em Surtsey, a primeira planta, em 1965, nasceu de uma semente que chegou pelo mar.',
+  }),
+  entrada({
+    id: 'ciclo-da-agua',
+    aba: 'misteriosa',
+    nome: 'O ciclo da água',
+    ilha: 'misteriosa',
+    onde: { tipo: 'historia' },
+    raio: 30,
+    requisito: { tipo: 'ilha', cicloCompleto: true },
+    fase: 'D',
+    dica: 'complete as 4 etapas da água',
+    figura: 'nuvem',
+    texto: 'O sol esquenta o mar, a água sobe como vapor e vira nuvem. Chove, e o riacho leva a água de volta ao mar. E tudo começa de novo!',
+    deVerdade: 'Esse caminho da água se chama ciclo da água, e ele nunca para. A água do seu copo já foi nuvem e mar muitas vezes.',
+  }),
+];
+
 export const ENTRADAS = Object.freeze([
   ...DRAGOES,
   ...LUGARES_CADERNO,
@@ -1405,7 +1598,12 @@ export const ENTRADAS = Object.freeze([
   ...PLANTAS,
   ...CEU_CADERNO,
   ...SEGREDOS,
+  ...MISTERIOSA_CADERNO,
 ]);
+
+export const ENTRADAS_ORIGINAIS = Object.freeze(
+  ENTRADAS.filter(e => e.aba !== 'misteriosa'),
+);
 
 export const ENTRADA_POR_ID = Object.freeze(
   Object.fromEntries(ENTRADAS.map(e => [e.id, e])),

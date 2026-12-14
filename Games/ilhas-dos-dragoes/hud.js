@@ -1,4 +1,4 @@
-import { distanciaAteIlhasDoCeu } from './caderno.js';
+import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
@@ -39,6 +39,8 @@ export function criarHud({
   const elPoderes = document.getElementById('hud-poderes');
   const elEstrelas = document.getElementById('hud-estrelas');
   const elDescobertas = document.getElementById('hud-descobertas');
+  const elIlhaWrap = document.getElementById('hud-ilha-wrap');
+  const elIlha = document.getElementById('hud-ilha');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
@@ -140,6 +142,8 @@ export function criarHud({
   let ultimoPoderEscolhido = '';
   let ultimasEstrelas = -1;
   let ultimasDescobertas = -1;
+  let ultimasIlha = -1;
+  let ultimaIlhaAberta = null;
   let ultimaPista = '';
   let ultimaFala = '';
 
@@ -179,7 +183,7 @@ export function criarHud({
     raiz.hidden = !visivel;
     if (!visivel) return;
 
-    const { dragao, posicao, estrelas, descobertas, poderes, pistaTexto, avisoDescoberta } = estado;
+    const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
 
     if (dragao.nome !== ultimoNome) {
       ultimoNome = dragao.nome;
@@ -228,13 +232,24 @@ export function criarHud({
       );
     }
 
+    const cntHud = contagens(estado);
     if (estrelas.length !== ultimasEstrelas) {
       ultimasEstrelas = estrelas.length;
       elEstrelas.textContent = `${ultimasEstrelas} de 100`;
     }
-    if (descobertas.length !== ultimasDescobertas) {
-      ultimasDescobertas = descobertas.length;
+    if (cntHud.total !== ultimasDescobertas) {
+      ultimasDescobertas = cntHud.total;
       elDescobertas.textContent = `${ultimasDescobertas} de 96`;
+    }
+    const ilhaAberta = Boolean(estado?.ilhaNova?.aberta);
+    const temIlha = cntHud.porAba?.misteriosa?.tem ?? 0;
+    if (elIlhaWrap && ilhaAberta !== ultimaIlhaAberta) {
+      ultimaIlhaAberta = ilhaAberta;
+      elIlhaWrap.hidden = !ilhaAberta;
+    }
+    if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
+      ultimasIlha = temIlha;
+      elIlha.textContent = `${ultimasIlha} de 13`;
     }
 
     atualizarBussola(posicao.direcao);

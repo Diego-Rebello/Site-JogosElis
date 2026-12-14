@@ -751,11 +751,21 @@ local com o arquivo da Elis, que continua com o Diego.
 - o contador do HUD antes e depois da abertura.
 
 **Aceite:**
-- [ ] O prólogo inteiro, da fixture de 100% até o fim da cena dos amigos, jogado no Desafio pelo
+- [x] O prólogo inteiro, da fixture de 100% até o fim da cena dos amigos, jogado no Desafio pelo
   piloto CDP. Capturas: o mar fervendo, a manhã da ilha, a chegada e a cena dos amigos.
-- [ ] Captura `tela-ovos` do jogo, ao lado da referência. As abas não se sobrepõem a 1366 × 768 nem
+- [x] Captura `tela-ovos` do jogo, ao lado da referência. As abas não se sobrepõem a 1366 × 768 nem
   a 1024 × 768.
-- [ ] `?medir` na cena dos amigos a até 330 chamadas.
+- [x] `?medir` na cena dos amigos a até 330 chamadas.
+
+**Feito em 2026-12-14.**
+- Copiados `nota.svg` (1F3B5), `lua-cheia.svg` (1F315) e `erva.svg` (1F33F) para `public/figuras/dragoes/` com créditos atualizados em `public/figuras/LICENCA.txt` e `README.md`.
+- Adicionada a aba `misteriosa` ("Ilha Misteriosa") e as 13 entradas do Apêndice B em `dados.js` (`ENTRADAS`: 109; `ENTRADAS_ORIGINAIS`: 96), além de `OVOS_INFO`, `NOMES_DE_FILHOTE`, `ORDEM_AMIGOS_PROLOGO`, `FALAS_PROLOGO`, `PISTAS_ILHA_NOVA`, `atualizarPrologo` e `concluirCenaAmigos` em `ilha-nova.js`.
+- `abrirNoAmanhecer` agora só abre quando a hora ao acordar está entre 6h e 7h30 (dormir das 5h às 19h espera o próximo amanhecer); dormir antes de ver `erupcao-no-mar` mantém fase 0.
+- Atualizados `caderno.js`, `pistas.js` (pista `ilha` antes de `estrelas` nos 3 níveis), `jogo.js`, `index.html`, `hud.js` (contador `N de 13` quando aberta), `caderno-tela.js` (aba oculta quando fechada, seção "Os ovos", `"Os ovos ainda vão chegar."`), `cena/camera.js` (`atualizarChegadaIlha` 8 s e `atualizarCenaAmigos`), `cena/ilha-nova.js` (cena dos 7 amigos com no máximo 2 inteiros + 5 estátuas) e `tela.js`.
+- `npm test`: **98 arquivos verdes, 1 pulado** (`salvo-elis`), **1.069 testes verdes, 1 pulado** (incluindo novos testes em `tests/ilhas-dos-dragoes-ilha-nova.test.js` e atualizações de 109/96 em `caderno`, `pistas`, `qualidade` e `salvar`). `npm run typecheck` e `npm run build` limpos; JS do jogo (`dist/assets/ilhas-dos-dragoes-BNrA61_g.js`): **158,03 kB gzip** (≤ 165 kB).
+- `?medir` na cena dos amigos (`?vista=amigos&parado=1`): Normal **125 chamadas · 249.973 triângulos**; Bonito **181 chamadas · 272.193 triângulos** (ambos ≤ 330).
+- **Piloto CDP no Desafio:** abertura às 6h da fixture de 100%, `erupcao-no-mar` (`1 de 13`), recarga de sono para fase 1 com fala da manhã, cena `chegada` pulável em `Enter`, pouso na areia preta (`areia-preta` + `ilha-misteriosa`, `3 de 13`) e cena dos 7 amigos pulável em `Esc` rumo ao Cap. 1 (`chamar`), sem erros no console nem fala cortada (`decorrido: 6,52 s ≥ minimo: 6,5 s`).
+- **Capturas:** `/tmp/j16-capturas/etapa-1c-{prologo,manha,chegada,amigos}.png` e `/tmp/j16-capturas/etapa-1c-tela-ovos-{1366,1024}.png` (sobreposição de abas: `[]` em 1366×768 e `[]` em 1024×768).
 
 #### Etapa 1D — Capítulo 1: o berçário quentinho
 

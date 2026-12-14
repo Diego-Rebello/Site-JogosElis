@@ -3,19 +3,28 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AMIGOS_IDS } from '../Games/ilhas-dos-dragoes/amigos.js';
-import { ENTRADAS } from '../Games/ilhas-dos-dragoes/dados.js';
+import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from '../Games/ilhas-dos-dragoes/dados.js';
+import { contagens, descobrir, podeDescobrir } from '../Games/ilhas-dos-dragoes/caderno.js';
 import { ESTRELAS_DO_MUNDO } from '../Games/ilhas-dos-dragoes/estrelas.js';
-import { PRAIA_DO_BERCARIO } from '../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
+import {
+  FUMAROLAS, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO, ilhaMisteriosa,
+} from '../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
 import {
   ENTRADAS_ORIGINAIS,
+  ETAPAS_POR_CAPITULO,
   MIRANTES_IDS,
   PODERES_IDS,
   TOTAIS_JOGO_COMPLETO,
   abrirNoAmanhecer,
+  atualizarPrologo,
+  concluirCenaAmigos,
   criarEstadoIlhaNova,
+  etapaDepoisDeDormir,
   faseDepoisDeDormir,
   jogoCompleto,
 } from '../Games/ilhas-dos-dragoes/ilha-nova.js';
+import { dormirNoNinho, passo } from '../Games/ilhas-dos-dragoes/jogo.js';
+import { pistaAtual, textoDaPista } from '../Games/ilhas-dos-dragoes/pistas.js';
 import {
   LUGARES, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
 } from '../Games/ilhas-dos-dragoes/mundo.js';
@@ -307,5 +316,139 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(faseDepoisDeDormir({ aberta: true, fase: 2, capitulo: 3, etapa: 'dormir-terra' })).toBe(2);
     expect(faseDepoisDeDormir({ aberta: true, fase: 2, capitulo: 3, etapa: 'dormir-verde' })).toBe(3);
     expect(faseDepoisDeDormir({ aberta: true, fase: 3, capitulo: 4, etapa: 'esperar' })).toBe(3);
+  });
+
+  it('Etapa 1C — dormir às 5h (acorda 19h) não abre a ilha; dormir à noite (21h -> 6h) abre', () => {
+    const completo5h = {
+      ...carregar(lerFixture('ilhas-salvo-completo-v1.json')).estado,
+      relogio: { dia: 20, hora: 5 },
+    };
+    const dormiuDia = dormirNoNinho(completo5h);
+    expect(dormiuDia.estado.relogio.hora).toBe(19);
+    expect(dormiuDia.estado.ilhaNova.aberta).toBe(false);
+
+    const dormiuNoite = dormirNoNinho({ ...completo5h, relogio: { dia: 20, hora: 21 } });
+    expect(dormiuNoite.estado.relogio.hora).toBe(6);
+    expect(dormiuNoite.abriuIlha).toBe(true);
+    expect(dormiuNoite.estado.ilhaNova.aberta).toBe(true);
+    expect(dormiuNoite.estado.ilhaNova.capitulo).toBe(0);
+    expect(dormiuNoite.estado.ilhaNova.etapa).toBe('mar');
+  });
+
+  it('Etapa 1C — todos os passos do prólogo (Cap. 0) andam em ordem até o Cap. 1', () => {
+    const completo = carregar(lerFixture('ilhas-salvo-completo-v1.json')).estado;
+    let est = {
+      ...completo,
+      etapa: 'jogando',
+      ilhaNova: { ...criarEstadoIlhaNova(), aberta: true, dia: 21, fase: 0, capitulo: 0, etapa: 'mar' },
+    };
+
+    // Dormir antes de ver erupcao-no-mar NÃO sobe a fase
+    expect(faseDepoisDeDormir(est.ilhaNova)).toBe(0);
+
+    // Mirar erupcao-no-mar no C7 descobre e passa para 'dormir'
+    const mirado = passo({
+      ...est,
+      posicao: { ...est.posicao, x: -330, y: 12, z: 425, modo: 'voo' },
+    }, { frente: false }, 0.9, {
+      posCamera: { x: -330, y: 12, z: 425 },
+      dirCamera: { x: 0, y: -0.22, z: 1 },
+      temposMira: new Map([['erupcao-no-mar', 0.9]]),
+    });
+    expect(mirado.estado.caderno['erupcao-no-mar']).toBeTruthy();
+    expect(mirado.estado.ilhaNova.etapa).toBe('dormir');
+    expect(mirado.eventos.some(e => e.tipo === 'falaIlha')).toBe(true);
+
+    // Agora dormir sobe fase 0 -> 1 e etapa -> 'ver'
+    expect(faseDepoisDeDormir(mirado.estado.ilhaNova)).toBe(1);
+    expect(etapaDepoisDeDormir(mirado.estado.ilhaNova)).toBe('ver');
+
+    // Na fase 1, chegar a <= 1.15 do raio dispara 'chegada' e muda etapa para 'pousar'
+    definirIlhasExtras([ilhaMisteriosa(1)]);
+    const noArPerto = {
+      ...mirado.estado,
+      posicao: { ...mirado.estado.posicao, x: -245, y: 20, z: 408, modo: 'voo' },
+      ilhaNova: { ...mirado.estado.ilhaNova, fase: 1, etapa: 'ver' },
+    };
+    const chegada = atualizarPrologo(noArPerto);
+    expect(chegada.estado.ilhaNova.etapa).toBe('pousar');
+    expect(chegada.eventos.some(e => e.tipo === 'cenaIlha' && e.cena === 'chegada')).toBe(true);
+
+    // Fumarola perto descoberta na fase 1
+    const yFum = Math.max(0, alturaDoTerreno(FUMAROLAS[1].x, FUMAROLAS[1].z));
+    expect(podeDescobrir(ENTRADA_POR_ID.fumarola, {
+      ilhaNova: chegada.estado.ilhaNova,
+      posDragao: { x: FUMAROLAS[1].x, y: yFum + 2, z: FUMAROLAS[1].z - 12 },
+      posCamera: { x: FUMAROLAS[1].x, y: yFum + 3, z: FUMAROLAS[1].z - 12 },
+      dirCamera: { x: 0, y: 0, z: 1 },
+    }, 0.8)).toBe(true);
+
+    // Pouso na areia preta (< 4 m no chão) descobre areia-preta + ilha-misteriosa e dispara cena amigos
+    const yPraia = Math.max(0, alturaDoTerreno(PRAIA_DO_BERCARIO.x, PRAIA_DO_BERCARIO.z));
+    expect(yPraia).toBeLessThan(4);
+    const pouso = atualizarPrologo({
+      ...chegada.estado,
+      posicao: { ...chegada.estado.posicao, x: PRAIA_DO_BERCARIO.x, y: yPraia, z: PRAIA_DO_BERCARIO.z, modo: 'chao' },
+    });
+    expect(pouso.estado.caderno['areia-preta']).toBeTruthy();
+    expect(pouso.estado.caderno['ilha-misteriosa']).toBeTruthy();
+    expect(pouso.estado.ilhaNova.etapa).toBe('amigos');
+    expect(pouso.eventos.some(e => e.tipo === 'cenaIlha' && e.cena === 'amigos')).toBe(true);
+
+    // Concluir cena dos amigos leva para Cap. 1 'chamar'
+    const cap1 = concluirCenaAmigos(pouso.estado);
+    expect(cap1.ilhaNova.capitulo).toBe(1);
+    expect(cap1.ilhaNova.etapa).toBe('chamar');
+  });
+
+  it('Etapa 1C — pista ilha em todas as etapas e níveis, e contagens 96 originais + 13 novas', () => {
+    const base = carregar(lerFixture('ilhas-salvo-completo-v1.json')).estado;
+    expect(contagens(base).total).toBe(96);
+    expect(contagens(base).totalMaximo).toBe(96);
+    expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 13 });
+    expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(13);
+    expect(ENTRADAS).toHaveLength(109);
+
+    const comIlha = {
+      ...base,
+      etapa: 'jogando',
+      companhia: 'brasa',
+      ilhaNova: { ...criarEstadoIlhaNova(), aberta: true, dia: 21, fase: 1, capitulo: 1, etapa: 'medir' },
+    };
+    const comDescobertaNova = descobrir(comIlha, 'erupcao-no-mar', { dia: 21, quadrado: 'C7' }).estado;
+    expect(contagens(comDescobertaNova).total).toBe(96);
+    expect(contagens(comDescobertaNova).porAba.misteriosa).toEqual({ tem: 1, total: 13 });
+
+    for (const [capStr, etapas] of Object.entries(ETAPAS_POR_CAPITULO)) {
+      const cap = Number(capStr);
+      const compMap = { 1: 'brasa', 2: 'nuvem', 3: 'folha' };
+      for (const et of etapas) {
+        const st = {
+          ...comIlha,
+          companhia: compMap[cap] ?? null,
+          ilhaNova: { ...comIlha.ilhaNova, capitulo: cap, etapa: et, dados: { nuvens: [{ x: 0, z: 0, parada: false }, { x: 10, z: 10, parada: false }] } },
+        };
+        expect(pistaAtual(st)).toBe('ilha');
+        const pPasseio = textoDaPista('ilha', st, 'passeio');
+        const pAvent = textoDaPista('ilha', st, 'aventura');
+        const pDesaf = textoDaPista('ilha', st, 'desafio');
+        expect(pPasseio.texto.length).toBeGreaterThan(5);
+        expect(pDesaf.guia).toBeNull();
+        expect(pDesaf.quadrado).toBeNull();
+        expect(pDesaf.marco).toBeNull();
+        if (cap < 4) {
+          expect(pPasseio.guia).not.toBeNull();
+          expect(pAvent.quadrado).toBeTruthy();
+        }
+      }
+    }
+
+    // Se o amigo sair, a pista volta para 'chamar'
+    const pausado = textoDaPista('ilha', {
+      ...comIlha,
+      companhia: null,
+      ilhaNova: { ...comIlha.ilhaNova, capitulo: 1, etapa: 'medir' },
+    }, 'desafio');
+    expect(pausado.texto).toContain('dragão-brasa');
   });
 });

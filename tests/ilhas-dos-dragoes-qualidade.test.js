@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AMIGOS_IDS } from '../Games/ilhas-dos-dragoes/amigos.js';
 import { aplicarEnfeiteDragao, aplicarPose } from '../Games/ilhas-dos-dragoes/cena/dragao.js';
 import { descartarDragao, montarDragao } from '../Games/ilhas-dos-dragoes/cena/dragao-pele.js';
-import { ENTRADAS } from '../Games/ilhas-dos-dragoes/dados.js';
+import { ENTRADAS_ORIGINAIS } from '../Games/ilhas-dos-dragoes/dados.js';
 import { PALETA_CORES, criarEstado } from '../Games/ilhas-dos-dragoes/jogo.js';
 import { BYTES_NEVOA, paraBase64 } from '../Games/ilhas-dos-dragoes/mapa.js';
 import {
@@ -104,8 +104,8 @@ describe('Ilhas dos Dragões — compatibilidade do mundo salvo pré-Fase A (Eta
       relogioFeito: true,
       festival: true,
       mirantes: ['ninho', 'floresta', 'vulcao', 'gelo', 'lagoa', 'canion'],
-      caderno: Object.fromEntries(ENTRADAS.map(e => [e.id, { dia: 12, quadrado: 'D5' }])),
-      descobertas: ENTRADAS.map(e => e.id),
+      caderno: Object.fromEntries(ENTRADAS_ORIGINAIS.map(e => [e.id, { dia: 12, quadrado: 'D5' }])),
+      descobertas: ENTRADAS_ORIGINAIS.map(e => e.id),
       segredos: SEGREDOS_DADOS.map(s => s.id),
       estrelas: Array.from({ length: 100 }, (_, i) => i).filter(i => !faltam.has(i)),
       amigos: Object.fromEntries(AMIGOS_IDS.map(id => [id, { etapa: 'amigo', passo: 3, dados: id === 'lua' ? { total: 3 } : {} }])),

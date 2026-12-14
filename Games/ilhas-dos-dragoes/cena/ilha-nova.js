@@ -3,9 +3,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  CRATERA, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, RIACHO_DA_ILHA,
+  CHEGADA, CRATERA, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
 } from '../ilha-misteriosa.js';
+import { ORDEM_AMIGOS_PROLOGO } from '../ilha-nova.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
+import { aplicarPose } from './dragao.js';
+import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import {
   colunaDeVapor, fumarola, lagoDaCratera, marFervendo,
 } from './pecas-ilha.js';
@@ -127,6 +130,114 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
   }
 
   let modoQualidade = qualidade;
+  const modelosPrologo = new Map();
+  const estatuasPrologo = new Map();
+  const posTmpPrologo = new THREE.Vector3();
+
+  function garantirPrologoDragoes() {
+    if (modelosPrologo.size > 0) return;
+    for (const id of ORDEM_AMIGOS_PROLOGO) {
+      const d = montarDragao({ especie: id, idade: 1 });
+      d.raiz.visible = false;
+      cena.add(d.raiz);
+      modelosPrologo.set(id, d);
+
+      aplicarPose(d, 'sentado', 2);
+      const est = estatuaDoDragao(d);
+      est.visible = false;
+      for (const m of est.children) m.receiveShadow = false;
+      cena.add(est);
+      estatuasPrologo.set(id, est);
+    }
+  }
+
+  function atualizarCenaAmigos(t, tempo, duracao = 24, posCam = null, { ativo = false, amigoFalando = null } = {}) {
+    if (!ativo) {
+      for (const d of modelosPrologo.values()) d.raiz.visible = false;
+      for (const e of estatuasPrologo.values()) e.visible = false;
+      return;
+    }
+    garantirPrologoDragoes();
+
+    const n = ORDEM_AMIGOS_PROLOGO.length;
+    const states = [];
+    for (let i = 0; i < n; i += 1) {
+      const id = ORDEM_AMIGOS_PROLOGO[i];
+      // Meia-lua na praia do berçário olhando para CHEGADA / mar a nordeste
+      const frac = n > 1 ? i / (n - 1) : 0.5;
+      const angArco = 0.72 * Math.PI + (frac - 0.5) * (Math.PI * 0.72);
+      const raioArco = 11.5;
+      const gx = PRAIA_DO_BERCARIO.x + Math.cos(angArco) * raioArco;
+      const gz = PRAIA_DO_BERCARIO.z + Math.sin(angArco) * raioArco;
+      const gy = Math.max(0, alturaDoTerreno(gx, gz));
+
+      const origem = { x: PRAIA_DO_BERCARIO.x + 115 + i * 11, y: 38 + i * 2.5, z: PRAIA_DO_BERCARIO.z - 115 - i * 11 };
+      const santuario = { x: -18 + (i - 3) * 14, y: 55 + (i % 2) * 5, z: 262 - 60 };
+
+      let px = gx;
+      let py = gy;
+      let pz = gz;
+      let rotY = Math.atan2(CHEGADA.x + 4 - gx, CHEGADA.z - 4 - gz);
+      let pose = amigoFalando === id ? 'feliz' : 'parado';
+      const tempoEntrada = 4.2 + i * 0.25;
+      const inicioVolta = Math.max(tempoEntrada + 4, duracao - 4.0);
+
+      if (tempo < tempoEntrada) {
+        const u = Math.min(1, Math.max(0, tempo / tempoEntrada));
+        const s = u * u * (3 - 2 * u);
+        px = origem.x + (gx - origem.x) * s;
+        py = origem.y + (gy - origem.y) * s;
+        pz = origem.z + (gz - origem.z) * s;
+        rotY = Math.atan2(gx - origem.x, gz - origem.z);
+        pose = 'voando';
+      } else if (tempo > inicioVolta) {
+        const u = Math.min(1, Math.max(0, (tempo - inicioVolta) / Math.max(0.5, duracao - inicioVolta)));
+        const s = u * u * (3 - 2 * u);
+        px = gx + (santuario.x - gx) * s;
+        py = gy + (santuario.y - gy) * s;
+        pz = gz + (santuario.z - gz) * s;
+        rotY = Math.atan2(santuario.x - gx, santuario.z - gz);
+        pose = 'voando';
+      }
+
+      const distCam = posCam ? posTmpPrologo.set(px, py, pz).distanceTo(posCam) : i;
+      states.push({ id, i, px, py, pz, rotY, pose, distCam });
+    }
+
+    // No máximo 2 dragões inteiros perto da câmera (e sempre o que está falando se possível); os demais em estátua.
+    const ordenados = [...states].sort((a, b) => {
+      if (a.id === amigoFalando) return -1;
+      if (b.id === amigoFalando) return 1;
+      return a.distCam - b.distCam;
+    });
+    const inteiros = new Set(ordenados.slice(0, 2).map(s => s.id));
+
+    for (const s of states) {
+      const d = modelosPrologo.get(s.id);
+      const est = estatuasPrologo.get(s.id);
+      const usarInteiro = inteiros.has(s.id) && modoQualidade !== 'leve';
+      const sombra = usarInteiro && modoQualidade === 'bonito' && s.distCam <= 40;
+      if (usarInteiro) {
+        est.visible = false;
+        d.raiz.visible = true;
+        if (d.raiz.userData.castShadow !== sombra) {
+          d.raiz.userData.castShadow = sombra;
+          d.raiz.traverse((o) => { if (o.isMesh) o.castShadow = sombra; });
+        }
+        d.raiz.position.set(s.px, s.py, s.pz);
+        d.raiz.rotation.y = s.rotY;
+        aplicarPose(d, s.pose, t + s.i * 0.31, { noAr: s.pose === 'voando' });
+      } else {
+        d.raiz.visible = false;
+        est.visible = true;
+        for (const m of est.children) m.castShadow = false;
+        est.position.set(s.px, s.py, s.pz);
+        est.rotation.set(0, s.rotY, 0);
+        est.scale.y = 1 + Math.sin(t * 2 + s.i) * 0.012;
+      }
+    }
+  }
+
   function aplicarQualidade(modo) {
     modoQualidade = modo;
     if (grupoAgua) {
@@ -167,6 +278,7 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
   return {
     grupo,
     atualizar,
+    atualizarCenaAmigos,
     aplicarQualidade,
     get faseCarregada() {
       return faseCarregada;
