@@ -1050,9 +1050,22 @@ local com o arquivo da Elis, que continua com o Diego.
 6. **Antes de ir para a `main`:** tirar o `?medir` do build (Etapa 0A).
 
 **Aceite:**
-- [ ] Console limpo na partida inteira, com nenhuma fala cortada antes do tempo.
-- [ ] Todos os limites da seção 3.10 cumpridos, ou a ordem de corte aplicada e anotada.
+- [x] Console limpo na partida inteira, com nenhuma fala cortada antes do tempo.
+- [x] Todos os limites da seção 3.10 cumpridos, ou a ordem de corte aplicada e anotada.
 - [ ] A cópia real abre a ilha depois das 9 estrelas.
+
+**Feito em 2026-12-14.**
+- **Partida inteira da Parte 1 em CDP (`desafio`, fixture 100 % → `cap: 4, etapa: 'esperar'`, `80,8 s`):** amanhecer no Ninho (`0.mar`) → `erupcao-no-mar` → sono para fase 1 (`chegada`, `areia-preta`, `ilha-misteriosa`, `amigos`) → Cap. 1 (`brasa`, termômetro, berçário, ovos, `choca`, `Fagulha`) → Cap. 2 (`nuvem`, 4 nuvens com Rajada, chuva, `choca`, `Garoa`, fase 2, lago da cratera e riacho/ciclo-da-agua) → Cap. 3 (`folha`, 3 montes de folhas, `dormir-terra`, minhoca, sementes por vento/coco/tucano, 8 mudas, `dormir-verde`, fase 3, `choca` folha, `Broto`, `esperarVisto: true`), com `0` erros no console, `0` falas cortadas antes de `tempoDeLeitura` e amostras de desenho de **77 a 142 chamadas**. Checagem no **Passeio** confirmou `#hud-termometro` com faixa verde/cores e fita-guia ativa.
+- **Matriz do orçamento perto da ilha verde (fase 3, 3 filhotes + dragão-folha, `1366×768`, 6 capturas):**
+  - Normal: **141 chamadas · 204.665 triângulos** (dia) · **145 chamadas · 204.685 triângulos** (noite) · `0` erros
+  - Bonito: **172 chamadas · 215.541 triângulos** (dia) · **173 chamadas · 215.541 triângulos** (noite) · `0` erros
+  - Leve: **102 chamadas · 173.491 triângulos** (dia) · **103 chamadas · 173.491 triângulos** (noite) · `0` erros
+- **Documentação atualizada:** [MELHORIAS.md](../../MELHORIAS.md) e [PLANO-J16-ILHAS-DOS-DRAGOES.md](PLANO-J16-ILHAS-DOS-DRAGOES.md) §2.4 atualizados com os orçamentos e números da Parte 1 (`README.md` já creditava `nota.svg`, `lua-cheia.svg` e `erva.svg` desde a 1C).
+- **Reservado para o Diego (não simulado):**
+  1. Medição real no computador i3 da Elis pelo preview usando `?medir` (`?medir` mantido ativo em preview conforme `tests/ilhas-dos-dragoes-dev.test.js`).
+  2. Teste local das 9 estrelas restantes com a cópia real da Elis (`ILHAS_SALVO_ELIS=/caminho/salvo.json npm test -- tests/ilhas-dos-dragoes-salvo-elis.test.js`).
+  3. Aprovação do texto novo da pista `chamar` quando o amigo do capítulo já está voando junto (`"Voe com o {amigo} até a Ilha Misteriosa!"`).
+  4. Remoção do `?medir` antes de mesclar `j16-expansao` na `main`.
 
 > **Validação X-1** (com a Elis, X18: quando ela tiver os 100%). O que observar, sem ajudar:
 > - Ela acha a ilha só com a pista?

@@ -790,15 +790,15 @@ eventos; a cena só lê o estado. Eventos:
 **Orçamento** (atualizado pelo `PLANO-J16-VISUAL.md`, V3 e Etapa C1) na vista do jogo
 (`?vista=jogo&estado=demo`, Normal, 1366×768), contando a passada de sombra:
 
-| Medida | Orçamento | Medido (C1, 2026-12-13) |
-|---|---|---|
-| Chamadas de desenho | **≤ 230** | **221** de dia · **222** à noite (**170 / 173** no Leve) |
-| Triângulos | **≤ 500 mil** | **387 mil** (**237 mil** no Leve) |
-| Quadros por segundo no Mac do Diego | **≥ 55** (média de 10 s de voo) | — |
-| Quadros por segundo no modo Leve, no aparelho mais fraco da casa | **≥ 30** | — |
-| JS do jogo, sem o three, minificado e com gzip | **≤ 140 KB** (subiu de 130 na decisão V3) | **138,24 kB** |
-| Trabalho de CPU por quadro do visual novo | **≤ 4 ms** | ≤ 2,0 ms (relva) · ≤ 3 ms (água) |
-| Primeiro quadro depois de abrir (Mac, com cache) | **≤ 4 s** | — |
+| Medida | Orçamento | Medido (C1, 2026-12-13) | Medido Parte 1 (1G, 2026-12-14) |
+|---|---|---|---|
+| Chamadas de desenho | **≤ 230** (ilha verde ≤ 260; cenas curtas ≤ 330) | **221** de dia · **222** à noite (**170 / 173** no Leve) | Ilha verde (3 filhotes + folha): **141/145** Normal · **172/173** Bonito · **102/103** Leve; `ovos` **151/207** · `amigos` **125/181** |
+| Triângulos | **≤ 500 mil** | **387 mil** (**237 mil** no Leve) | Ilha verde: **205 mil** Normal · **216 mil** Bonito · **173 mil** Leve |
+| Quadros por segundo no Mac do Diego | **≥ 55** (média de 10 s de voo) | — | — (falta medição local) |
+| Quadros por segundo no modo Leve, no aparelho mais fraco da casa | **≥ 30** | — | — (falta medição do Diego no i3) |
+| JS do jogo, sem o three, minificado e com gzip | **≤ 180 kB** (subiu na 1C, `PLANO-J16-EXPANSAO.md` 3.10) | **138,24 kB** | **177,04 kB** |
+| Trabalho de CPU por quadro do visual novo | **≤ 4 ms** | ≤ 2,0 ms (relva) · ≤ 3 ms (água) | ≤ 4 ms (sem rebaixamento fora do SwiftShader) |
+| Primeiro quadro depois de abrir (Mac, com cache) | **≤ 4 s** | — | — |
 
 **Como chegar lá:**
 1. **Dragão:** `juntarDragao()` junta, **dentro de cada nó que `aplicarPose` mexe**, as malhas
