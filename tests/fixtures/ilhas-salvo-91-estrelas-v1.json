@@ -1,0 +1,624 @@
+{
+  "versao": 1,
+  "criadoEm": "2026-12-01T12:00:00.000Z",
+  "nivel": "desafio",
+  "dragao": {
+    "nome": "TESTE",
+    "cores": {
+      "corpo": 4175792,
+      "barriga": 16770736,
+      "asa": 16748414
+    },
+    "idade": "adulto",
+    "enfeites": [
+      "lenco",
+      "chapeu",
+      "oculos",
+      "mochila",
+      "cachecol",
+      "coroa-flores",
+      "rastro-asas",
+      "pintas-brilho",
+      "asas-arco-iris"
+    ],
+    "enfeiteUsado": "asas-arco-iris"
+  },
+  "posicao": {
+    "x": -48,
+    "y": 19.9,
+    "z": 238,
+    "direcao": 0,
+    "modo": "chao"
+  },
+  "relogio": {
+    "dia": 20,
+    "hora": 10
+  },
+  "caderno": {
+    "faisca": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-folha": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-brasa": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-gelo": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-agua": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-cristal": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-nuvem": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dragao-lua": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ilha-do-ninho": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "o-ninho": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "relogio-de-sol": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "casa-da-coruja": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "campo-de-pouso": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "floresta-dos-cogumelos": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "circulo-de-cogumelos": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "arvore-oca": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "monte-brasa": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cratera": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "circulo-dos-braseiros": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "picos-gelados": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "geleira": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "lago-congelado": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "lagoa-de-cristal": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "recife": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ilhota": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "canion-cantante": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cristais-cantantes": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ilhas-do-ceu": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "beija-flor": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "joaninha": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "maria-farinha": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "bicho-pau": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "vaga-lume": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "tucano": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "salamandra": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "gaviao": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "besouro-bombardeiro": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "pinguim": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "raposa-do-artico": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "foca": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "tartaruga-marinha": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "peixe-palhaco": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "coral": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "morcego": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "tatu-bola": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "calango": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ipe-amarelo": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "hibisco": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "dente-de-leao": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cogumelo-gigante": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "samambaia": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "jequitiba": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "liquen": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "musgo": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "araucaria": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "edelvais": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "coqueiro": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "alga": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "mandacaru": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "barriguda": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "orquidea": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "bromelia": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "sol": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "por-do-sol": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "lua": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cruzeiro-do-sul": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "tres-marias": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "estrela-dalva": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "arco-iris": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "nuvem-de-chuva": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "corrente-de-ar": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "estrela-cadente": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ovo-dourado": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "trevo-de-quatro-folhas": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "toca-sob-o-ninho": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "garrafa-com-mensagem": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cogumelos-que-brilham": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cogumelo-cantor": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ninho-do-dragao-folha": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "colmeia-da-arvore-oca": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ponte-de-lava-fria": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "gruta-de-obsidiana": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "fumarola-que-assobia": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "pegadas-de-pedra": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "gruta-azul": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "aurora-austral": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "boneco-de-neve-antigo": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "cristal-de-gelo-gigante": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "navio-afundado": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "perola-gigante": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "pedra-pomes": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "farol-de-conchas": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "geodo": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "pinturas-na-pedra": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "eco-que-responde": {
+      "dia": 12,
+      "quadrado": "D6"
+    },
+    "ossos-de-pedra": {
+      "dia": 12,
+      "quadrado": "D6"
+    }
+  },
+  "estrelas": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    98
+  ],
+  "mapa": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8=",
+  "mirantes": [
+    "ninho",
+    "floresta",
+    "vulcao",
+    "gelo",
+    "lagoa",
+    "canion"
+  ],
+  "alfinete": null,
+  "amigos": {
+    "folha": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "brasa": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "gelo": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "agua": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "cristal": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "nuvem": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    },
+    "lua": {
+      "etapa": "amigo",
+      "passo": 3,
+      "dados": {}
+    }
+  },
+  "poderes": [
+    "faro",
+    "brasa",
+    "gelo",
+    "mergulho",
+    "canto",
+    "rajada",
+    "lua"
+  ],
+  "poderEscolhido": "brasa",
+  "lua": {
+    "fasesAnotadas": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "segredos": [
+    "ovo-dourado",
+    "trevo-de-quatro-folhas",
+    "toca-sob-o-ninho",
+    "garrafa-com-mensagem",
+    "cogumelos-que-brilham",
+    "cogumelo-cantor",
+    "ninho-do-dragao-folha",
+    "colmeia-da-arvore-oca",
+    "ponte-de-lava-fria",
+    "gruta-de-obsidiana",
+    "fumarola-que-assobia",
+    "pegadas-de-pedra",
+    "gruta-azul",
+    "aurora-austral",
+    "boneco-de-neve-antigo",
+    "cristal-de-gelo-gigante",
+    "navio-afundado",
+    "perola-gigante",
+    "pedra-pomes",
+    "farol-de-conchas",
+    "geodo",
+    "pinturas-na-pedra",
+    "eco-que-responde",
+    "ossos-de-pedra"
+  ],
+  "festival": true,
+  "relogioFeito": true,
+  "progressoTutorial": {
+    "andou": true,
+    "decolou": true,
+    "voou": true,
+    "pousouNoCampo": true,
+    "falouCoruja": true
+  },
+  "tempoDeJogo": 18000,
+  "estrelasDoPassaporte": 3,
+  "opcoes": {
+    "qualidade": "auto",
+    "movimentoReduzido": false,
+    "mostrarTeclas": true,
+    "som": true
+  }
+}

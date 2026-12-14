@@ -1,6 +1,13 @@
 // salvar.js — esquema do mundo salvo, normalização, migrações, cópia e passaporte (PURO).
 
-import { ILHAS_DO_CEU, alturaDoTerreno } from './mundo.js';
+import { ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras } from './mundo.js';
+import {
+  ILHA_MISTERIOSA, alturaDaIlhaMisteriosa, ilhaMisteriosa,
+} from './ilha-misteriosa.js';
+import {
+  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
+  criarEstadoIlhaNova,
+} from './ilha-nova.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
 import { dentroDaZonaDoCeu } from './voo.js';
@@ -11,7 +18,7 @@ import {
 import { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo } from './chaves.js';
 
 export { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo };
-export const VERSAO_ATUAL = 1;
+export const VERSAO_ATUAL = 2;
 
 const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);
 const PODERES_VALIDOS = new Set(['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua']);
@@ -26,6 +33,12 @@ export const MIGRACOES = Object.freeze({
     ...dados,
     versao: 1,
     opcoes: dados.opcoes ?? { qualidade: 'auto', movimentoReduzido: false, mostrarTeclas: true, som: true },
+  }),
+  1: dados => ({
+    ...dados,
+    versao: 2,
+    ilhaNova: dados.ilhaNova ?? criarEstadoIlhaNova(),
+    companhia: dados.companhia ?? null,
   }),
 });
 
@@ -66,6 +79,88 @@ function limparDadosAmigo(valor) {
 function limparNumero(v, min, max, fallback) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
   return Math.min(max, Math.max(min, v));
+}
+
+function limparInteiro(v, min, max, fallback) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+  return limparNumero(Math.floor(v), min, max, fallback);
+}
+
+const arred1 = v => Math.round(v * 10) / 10;
+const dentroDaIlhaNova = (x, z) => Number.isFinite(x)
+  && Number.isFinite(z)
+  && Math.hypot(x - ILHA_MISTERIOSA.x, z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
+
+function normalizarIlhaNova(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto) || bruto.aberta !== true) {
+    return criarEstadoIlhaNova();
+  }
+  const dia = typeof bruto.dia === 'number' && Number.isFinite(bruto.dia)
+    ? limparInteiro(bruto.dia, 1, 9999, 1)
+    : null;
+  const fase = limparInteiro(bruto.fase, 0, FASE_MAX_PARTE_1, 0);
+  const capitulo = limparInteiro(bruto.capitulo, 0, 4, 0);
+  const etapasValidas = ETAPAS_POR_CAPITULO[capitulo] ?? ETAPAS_POR_CAPITULO[0];
+  const etapa = etapasValidas.includes(bruto.etapa) ? bruto.etapa : etapasValidas[0];
+
+  const bercario = bruto.bercario
+    && typeof bruto.bercario === 'object'
+    && !Array.isArray(bruto.bercario)
+    && dentroDaIlhaNova(bruto.bercario.x, bruto.bercario.z)
+    ? { x: arred1(bruto.bercario.x), z: arred1(bruto.bercario.z) }
+    : null;
+
+  const filhotes = {};
+  if (bruto.filhotes && typeof bruto.filhotes === 'object' && !Array.isArray(bruto.filhotes)) {
+    for (const [especie, info] of Object.entries(bruto.filhotes)) {
+      if (!AMIGOS_VALIDOS.has(especie) || !info || typeof info !== 'object' || Array.isArray(info)) continue;
+      filhotes[especie] = {
+        nome: normalizarNome(info.nome),
+        dia: limparInteiro(typeof info.dia === 'number' ? info.dia : Number(info.dia), 1, 9999, 1),
+      };
+    }
+  }
+
+  const terra = [];
+  if (Array.isArray(bruto.terra)) {
+    for (const ponto of bruto.terra) {
+      if (terra.length >= 3) break;
+      if (!ponto || typeof ponto !== 'object' || Array.isArray(ponto)) continue;
+      if (!dentroDaIlhaNova(ponto.x, ponto.z)) continue;
+      terra.push({ x: arred1(ponto.x), z: arred1(ponto.z) });
+    }
+  }
+
+  const mudas = [];
+  if (Array.isArray(bruto.mudas)) {
+    for (const item of bruto.mudas) {
+      if (mudas.length >= 40) break;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      if (!TIPOS_MUDA_VALIDOS.includes(item.tipo)) continue;
+      if (!dentroDaIlhaNova(item.x, item.z)) continue;
+      if (alturaDaIlhaMisteriosa(item.x, item.z) <= 0) continue;
+      mudas.push({ tipo: item.tipo, x: arred1(item.x), z: arred1(item.z) });
+    }
+  }
+
+  const cicloSet = new Set(
+    Array.isArray(bruto.ciclo) ? bruto.ciclo.filter(p => PASSOS_CICLO_VALIDOS.includes(p)) : [],
+  );
+  const ciclo = PASSOS_CICLO_VALIDOS.filter(p => cicloSet.has(p));
+
+  return {
+    aberta: true,
+    dia,
+    fase,
+    capitulo,
+    etapa,
+    dados: limparDadosAmigo(bruto.dados),
+    bercario,
+    filhotes,
+    terra,
+    mudas,
+    ciclo,
+  };
 }
 
 /** Altura a partir da qual só se chega pela corrente de ar (o topo da ilha do céu mais baixa). */
@@ -224,6 +319,10 @@ export function normalizar(dados) {
       mostrarTeclas: op.mostrarTeclas !== false,
       som: op.som !== false,
     },
+    ilhaNova: normalizarIlhaNova(src.ilhaNova),
+    companhia: AMIGOS_VALIDOS.has(src.companhia) && amigos[src.companhia]?.etapa === 'amigo'
+      ? src.companhia
+      : null,
   };
 
   return estadoNormalizado;
@@ -271,6 +370,8 @@ export function serializar(estado) {
     tempoDeJogo: Math.round(n.tempoDeJogo * 10) / 10,
     estrelasDoPassaporte: n.estrelasDoPassaporte,
     opcoes: n.opcoes,
+    ilhaNova: n.ilhaNova,
+    companhia: n.companhia,
   });
 }
 
@@ -312,6 +413,12 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
     atual = fn(atual);
     migrado = true;
   }
+
+  const faseIlha = atual.ilhaNova?.aberta === true
+    ? limparInteiro(atual.ilhaNova.fase, 0, FASE_MAX_PARTE_1, 0)
+    : 0;
+  const extra = faseIlha >= 1 ? ilhaMisteriosa(faseIlha) : null;
+  definirIlhasExtras(extra ? [extra] : []);
 
   return {
     ok: true,

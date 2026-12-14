@@ -578,9 +578,16 @@ Vale a seção 3 do plano J16. Além dela:
   - aberta não fecha.
 
 **Aceite:**
-- [ ] Testes acima verdes. O teste local foi rodado pelo Diego com o arquivo dela e deu o resultado
-  esperado, e o arquivo continua fora do git.
-- [ ] O jogo de hoje, com a fixture de 91 estrelas, carrega e joga igual (captura `?vista=jogo`).
+- [ ] Testes acima verdes (unitários verdes; falta o Diego rodar o teste local com o arquivo real dela: `ILHAS_SALVO_ELIS=/caminho/do/salvo.json npm test -- tests/ilhas-dos-dragoes-salvo-elis.test.js`, mantendo o arquivo fora do git).
+- [x] O jogo de hoje, com a fixture de 91 estrelas, carrega e joga igual (captura `?vista=jogo`).
+
+**Feito em 2026-12-14, aguardando o ok do Diego.**
+- Criados `Games/ilhas-dos-dragoes/ilha-misteriosa.js` (cópia da referência trocando só o `import`, necessária para `carregar()` chamar `definirIlhasExtras` e validar `mudas` na ilha) e `Games/ilhas-dos-dragoes/ilha-nova.js` (`ENTRADAS_ORIGINAIS`, `jogoCompleto`, `abrirNoAmanhecer`, `faseDepoisDeDormir`, `criarEstadoIlhaNova`).
+- `Games/ilhas-dos-dragoes/salvar.js` atualizado para `VERSAO_ATUAL = 2` com `MIGRACOES[1]`, normalização de `ilhaNova` e `companhia`, serialização v2 e `definirIlhasExtras` em `carregar()` antes de `normalizar()`.
+- Gerador `scripts/gerar-salvo-completo.mjs` e fixtures `tests/fixtures/ilhas-salvo-completo-v1.json` (100 estrelas, 6.272 B compacto) e `tests/fixtures/ilhas-salvo-91-estrelas-v1.json` (91 estrelas, 6.228 B compacto).
+- Testes novos: `tests/ilhas-dos-dragoes-ilha-nova.test.js` (8 testes verdes cobrindo cópia, migração v1 → v2, estabilidade, normalização, carga em fase 1 vs fase 0, `jogoCompleto` nos 9 casos e totais dos dados, `abrirNoAmanhecer` e `faseDepoisDeDormir`) e `tests/ilhas-dos-dragoes-salvo-elis.test.js` (com `skipIf(!process.env.ILHAS_SALVO_ELIS)`).
+- `npm test`: **96 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.045 testes verdes, 1 pulado**. `npm run typecheck` e `npm run build` limpos; JS do jogo (`dist/assets/ilhas-dos-dragoes-BE1apG5c.js`): **140,37 kB gzip** (≤ 165 kB).
+- Navegador: a fixture de 91 estrelas abriu pelo “Continuar” como `TESTE` (adulto, Desafio, 91 estrelas, 96/96 caderno, `ilhaNova.aberta = false`, sem `:quebrado`, 0 erros de JS); captura `/tmp/j16-capturas/etapa-0b-jogo.png` (`?vista=jogo&estado=demo&hud&qualidade=bonito`, 221 chamadas, 387.006 triângulos); `?medir` em `?vista=jogo` (1366 × 768, `S` segurado): Normal **225 · 389.142 · 3,11 ms (60 fps)**, Bonito **225 · 389.142 · 3,12 ms (60 fps)**.
 
 ### Parte 1 — A ilha nasce
 
