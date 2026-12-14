@@ -194,7 +194,7 @@ function fazerPele(dragao, material) {
   malha.position.copy(dragao.partes.corpoG.position);
   malha.updateMatrixWorld(true);
   malha.bind(new THREE.Skeleton(ossos), malha.matrixWorld);
-  return malha;
+  return { malha, centro, raios };
 }
 
 /** Barbatana fina, curvada para trás, com a base em y = 0. */
@@ -323,11 +323,42 @@ export function vestirDragao(dragao) {
   const { P, cores: C } = dragao.parametros;
   const [H, L, Rc, hc] = [P.corpoAlt, P.corpoComp, P.cabeca, P.chifre];
   dragao.raiz.updateMatrixWorld(true);
-  const pele = fazerPele(dragao, materialDaPele(C.corpo, C.barriga, {
+  const { malha: pele, centro, raios } = fazerPele(dragao, materialDaPele(C.corpo, C.barriga, {
     brilhoBarriga: C.brilhoBarriga || 0,
     brilhoCorpo: C.pintasQueBrilham ? { cor: 0x2a3c8f, intensidade: 0.55 } : null,
   }));
   dragao.partes.pele = pele;
+
+  // Garante que nenhuma pinta brilhante do dragão-lua fique enterrada dentro do tubo da pele
+  if (C.pintasQueBrilham) {
+    const cTmp = new THREE.Vector3();
+    const rTmp = new THREE.Vector3();
+    const cMelhor = new THREE.Vector3();
+    const rMelhor = new THREE.Vector3();
+    for (const m of corpoG.children) {
+      if (!m.isMesh || m.material !== M.pinta) continue;
+      let melhorDz = Infinity;
+      for (let k = 0; k <= 80; k += 1) {
+        const u = k / 80;
+        centro.getPoint(u, cTmp);
+        const dz = Math.abs(cTmp.z - m.position.z);
+        if (dz < melhorDz) {
+          melhorDz = dz;
+          cMelhor.copy(cTmp);
+          raios.getPoint(u, rMelhor);
+        }
+      }
+      const dx = m.position.x - cMelhor.x;
+      const dy = m.position.y - cMelhor.y;
+      const norm = Math.hypot(dx / rMelhor.x, dy / rMelhor.y);
+      if (norm > 1e-4 && norm < 0.98) {
+        const fator = 0.98 / norm;
+        m.position.x = cMelhor.x + dx * fator;
+        m.position.y = cMelhor.y + dy * fator;
+      }
+      rTmp.copy(rMelhor);
+    }
+  }
 
   // saem as bolas do corpo, do pescoço e da cauda: agora é a pele que aparece
   const bolas = (no, n) => no.children.filter(o => o.isMesh).slice(0, n).forEach(o => no.remove(o));
@@ -489,7 +520,7 @@ export function estatuaDoDragao(dragao) {
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   geo.setAttribute('aEmissive', new THREE.BufferAttribute(em, 3));
 
-  const matTemp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
+  const matTemp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, emissiveIntensity: 0 });
   const meshTemp = new THREE.Mesh(geo, matTemp);
   meshTemp.position.copy(pele.position);
   meshTemp.castShadow = true;

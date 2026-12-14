@@ -534,6 +534,7 @@ function criarMaterialDragao() {
     vertexColors: true,
     roughness: 0.62,
     metalness: 0,
+    emissiveIntensity: 0,
   });
   matCompartilhado.userData.uBrilhoLua = uBrilhoLua;
   matCompartilhado.onBeforeCompile = (shader) => {

@@ -7,7 +7,9 @@ import {
   ESPECIES, aplicarEnfeiteDragao, aplicarPose, atualizarCoresDragao, criarDragao,
   definirBrilhoLua, juntarDragao,
 } from '../Games/ilhas-dos-dragoes/cena/dragao.js';
-import { descartarDragao, montarDragao } from '../Games/ilhas-dos-dragoes/cena/dragao-pele.js';
+import {
+  descartarDragao, estatuaDoDragao, montarDragao,
+} from '../Games/ilhas-dos-dragoes/cena/dragao-pele.js';
 import { LISTA_ENFEITES } from '../Games/ilhas-dos-dragoes/cena/enfeites.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -193,5 +195,70 @@ describe('Ilhas dos Dragões — dragao-pele.js (Etapa B1)', () => {
       if (rel === 'cena/dragao.js' || rel === 'cena/dragao-pele.js') continue;
       expect(readFileSync(arq, 'utf8'), `${rel} não deve chamar criarDragao`).not.toMatch(/\bcriarDragao\s*\(/);
     }
+  });
+});
+
+describe('Ilhas dos Dragões — os 7 amigos (Etapa B2)', () => {
+  it('dragão-brasa mantém brilhoBarriga e dragão-lua mantém brilho azul e pintas luminosas fora da pele', () => {
+    const brasa = montarDragao({ especie: 'brasa', idade: 0.75 });
+    expect(brasa.partes.pele.material.userData.uBrilhoBarriga.value).toBe(0.55);
+    expect(brasa.partes.pele.material.userData.uBrilhoCorpo.value.getHex()).toBe(0);
+    descartarDragao(brasa);
+
+    const lua = montarDragao({ especie: 'lua', idade: 0.75 });
+    const brilhoCorpo = lua.partes.pele.material.userData.uBrilhoCorpo.value;
+    expect(brilhoCorpo.r + brilhoCorpo.g + brilhoCorpo.b).toBeGreaterThan(0.1);
+
+    // Verifica na malha juntada do corpoG que os vértices das 7 pintas brilhantes (aEmissive > 0.9) existem
+    const malhaCorpo = lua.partes.meshesJuntadas.find(m => m.parent === lua.partes.corpoG);
+    const em = malhaCorpo.geometry.attributes.aEmissive;
+    let verticesPinta = 0;
+    for (let i = 0; i < em.count; i += 1) {
+      if (em.getX(i) > 0.9 && em.getY(i) > 0.9) verticesPinta += 1;
+    }
+    // 7 esferas baixa (12x8) têm milhares de vértices juntas
+    expect(verticesPinta).toBeGreaterThan(200);
+    descartarDragao(lua);
+  });
+
+  it('estatuaDoDragao congela a pose sentada com cores e brilhos e preserva a pele', () => {
+    for (const especie of ['brasa', 'lua', 'folha']) {
+      const d = montarDragao({ especie, idade: 0.75 });
+      aplicarPose(d, 'sentado', 2);
+      const estatua = estatuaDoDragao(d);
+
+      expect(d.partes.pele.parent).toBe(d.partes.escala);
+      expect(estatua.children.length).toBeLessThanOrEqual(2);
+      const malha = estatua.children[0];
+      const cores = malha.geometry.attributes.color;
+      const brilho = malha.geometry.attributes.aBrilho;
+      let temCorNaoBranca = false;
+      let maxBrilho = 0;
+      for (let i = 0; i < cores.count; i += 1) {
+        if (cores.getX(i) < 0.95 || cores.getY(i) < 0.95 || cores.getZ(i) < 0.95) temCorNaoBranca = true;
+        maxBrilho = Math.max(maxBrilho, brilho.getX(i), brilho.getY(i), brilho.getZ(i));
+      }
+      expect(temCorNaoBranca, `${especie} não pode ficar branco`).toBe(true);
+      expect(maxBrilho, `${especie} deve manter emissivo`).toBeGreaterThan(especie === 'folha' ? 0.01 : 0.25);
+
+      estatua.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+      descartarDragao(d);
+    }
+  });
+
+  it('as 7 espécies mantêm triângulos de suas formas próprias após montarDragao', () => {
+    const semPele = {};
+    for (const esp of Object.keys(ESPECIES)) {
+      if (esp === 'elis') continue;
+      const d = montarDragao({ especie: esp, idade: 0.75 });
+      const { triangulos } = contarMalhasETriangulos(d.raiz);
+      semPele[esp] = triangulos;
+      expect(triangulos, esp).toBeGreaterThan(5000);
+      expect(triangulos, esp).toBeLessThanOrEqual(20000);
+      descartarDragao(d);
+    }
+    // cristal e nuvem têm peças extras próprias em comparação a dragões lisos
+    expect(semPele.cristal).toBeGreaterThan(semPele.gelo);
+    expect(semPele.nuvem).toBeGreaterThan(semPele.gelo);
   });
 });

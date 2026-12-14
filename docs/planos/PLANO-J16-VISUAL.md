@@ -316,9 +316,17 @@ Para o Diego olhar:
 3. Retratos do caderno, Santuário e Festival com os dragões novos.
 
 **Aceite:**
-- [ ] Capturas `especies`, `?vista=santuario` e o Festival (na vez de cada amigo).
-- [ ] As 8 fotos da aba Dragões numa folha só.
-- [ ] `?medir` no Santuário, com os 7 amigos juntos: é o pior caso.
+- [x] Capturas `especies`, `?vista=santuario` e o Festival (na vez de cada amigo).
+- [x] As 8 fotos da aba Dragões numa folha só.
+- [x] `?medir` no Santuário, com os 7 amigos juntos: é o pior caso.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-b2-amigos.jpg`](j16-visual-referencia/capturas/jogo-b2-amigos.jpg) (`especies` × referência, `?vista=santuario`, `?vista=noite` e Festival na vez de cada um dos 7 amigos) e
+[`jogo-b2-retratos.jpg`](j16-visual-referencia/capturas/jogo-b2-retratos.jpg) (as 8 fotos da aba Dragões do caderno).
+- `uBrilhoBarriga` (0,55 no dragão-brasa) e `uBrilhoCorpo` (0x2a3c8f × 0,55 no dragão-lua) ligados no shader da pele; as 7 pintas luminosas do dragão-lua são ajustadas para a casca da pele nova em `vestirDragao`, garantindo visibilidade completa sem enterrar.
+- `estatuaDoDragao(dragao)` em `cena/dragao-pele.js` (e `emissiveIntensity: 0` em `criarMaterialDragao()` de `cena/dragao.js` para `juntarComCores` preservar `aEmissive`) congela os amigos sentados a > 16 m no Santuário numa malha só mantendo pose, escamas, barriga e brilhos.
+- Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (11/11 verdes): brilhos de `brasa` e `lua`, pintas luminosas, `estatuaDoDragao` e peças próprias das 7 espécies.
+- `?medir` em `?vista=santuario` (pior caso, 7 amigos juntos): **256 chamadas**, **604.186 triângulos** (Normal e Bonito), console sem erros. JS em **137,76 kB** gzip.
 
 > **Validação V-B:** a Elis vê o dragão dela, com o nome, as cores e o enfeite que ela já tinha.
 

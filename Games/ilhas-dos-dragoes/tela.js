@@ -2014,6 +2014,8 @@ if (!rend) {
       camera,
       relva,
       animados,
+      retratos,
+      gerarRetrato: (id) => retratos.gerar(ENTRADA_POR_ID[id], estado),
       obterDragao: () => dragaoJogador,
       obterEstado: () => estado,
       trocarEstado: (fn) => { estado = fn(estado); },
