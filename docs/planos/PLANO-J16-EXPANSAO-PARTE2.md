@@ -510,6 +510,15 @@ Vale a seção 4 do plano da Parte 1, com estas trocas:
 
 **Captura:** `tubo` (sem o ovo) e `recife-cima` (as bolhas), no Bonito, ao lado das da R2.
 
+**Feito em 2026-12-14.**
+- Copiados `Games/ilhas-dos-dragoes/ilha-parte2.js` e `Games/ilhas-dos-dragoes/cena/pecas-parte2.js` da R2 alterando apenas os imports, validados por comparação textual exata.
+- Adicionado o estado `ilhaNova.parte2` em `ilha-nova-base.js` (`criarEstadoParte2`), normalização/migração de salvos v2 e delegação da Parte 2 em `ilha-nova.js`, `parte2.js` e `expansao.js`.
+- Criado `Games/ilhas-dos-dragoes/cena/ilha-parte2.js` (`bocaDoTubo` e as 12 `pedraDoRecife` com `colunaDeBolhas` mescladas por propriedades do material), integrado em `tela.js` com confirmação ao trocar de capítulo no Santuário (`precisaConfirmarTrocaParte2` / `abrirConfirmacao` / `escolherAmigoParte2`) e as vistas dev `tubo` e `recife-cima`.
+- Copiadas as 5 figuras OpenMoji (`sol.svg`, `gafanhoto.svg`, `calango.svg`, `gaviao.svg`, `tartaruga.svg`) para `public/figuras/dragoes/` com atribuição em `public/figuras/LICENCA.txt` e `README.md`, e acrescentado `parte2.css` em `Games/ilhas-dos-dragoes/ilhas-dos-dragoes.css`.
+- `npm run typecheck` limpo; `npm test`: **105 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.108 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2b.test.js` com paridade R2, migração/ida-e-volta v2, diff de altura ≤ 0,05 m em `ilhaDaParte2`, 12 pedras, hub em ordem livre e 26 pistas).
+- `npm run build` e `npm run conferir`: `ilhas-dos-dragoes` **154,40 kB gzip** (448,03 kB, ≤ 155 kB), `expansao` **37,14 kB gzip** (103,34 kB, ≤ 70 kB); `npm run conferir` com **33 páginas, 0 com erro** e SW ativo (402 itens).
+- `?medir` em `?passo=4.esperar&em=-230,410,30&direcao=225&idade=adulto`: Normal **120 chamadas · 213.296 triângulos · 4,54 ms (55 fps)**; Bonito **104 chamadas · 174.042 triângulos · 2,20 ms (60 fps)**, console limpo. Capturas `tubo` (sem o ovo) e `recife-cima` (com bolhas) no Bonito idênticas em enquadramento e peças às da R2.
+
 ### Etapa 2C — Capítulo 4
 
 Seção 3.5 inteira: viveiro, profundímetro, pedras, falas, dormir, marca `recife` com recarga,

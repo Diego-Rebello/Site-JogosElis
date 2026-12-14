@@ -30,6 +30,20 @@ export const PISTA_ILHA_ABRIU = 'Senti o chão tremer esta noite. O mar a sudoes
 
 const CHAVES_PROIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
 
+/** Estado inicial de `ilhaNova.parte2` (seção 3.2 do plano da Parte 2). */
+export function criarEstadoParte2() {
+  return {
+    capitulo: null,
+    etapa: null,
+    feitos: [],
+    marcas: [],
+    dados: {},
+    recife: [],
+    medidas: [],
+    ninho: null,
+  };
+}
+
 /** Estado inicial de `ilhaNova` antes da ilha abrir (seção 3.3). */
 export function criarEstadoIlhaNova() {
   return {
@@ -44,6 +58,7 @@ export function criarEstadoIlhaNova() {
     terra: [],
     mudas: [],
     ciclo: [],
+    parte2: criarEstadoParte2(),
   };
 }
 
@@ -89,6 +104,9 @@ export function normalizarIlhaNovaRaso(bruto) {
     terra: Array.isArray(bruto.terra) ? bruto.terra : [],
     mudas: Array.isArray(bruto.mudas) ? bruto.mudas : [],
     ciclo: Array.isArray(bruto.ciclo) ? bruto.ciclo : [],
+    parte2: bruto.parte2 && typeof bruto.parte2 === 'object' && !Array.isArray(bruto.parte2)
+      ? bruto.parte2
+      : criarEstadoParte2(),
   };
 }
 

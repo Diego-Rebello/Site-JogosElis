@@ -8,8 +8,13 @@ import {
 } from './ilha-misteriosa.js';
 import {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
 } from './ilha-nova-base.js';
+import { ilhaDaParte2 } from './ilha-parte2.js';
+import {
+  alvoDaParte2, atualizarParte2, escolherAmigoParte2, normalizarParte2, parte1Completa,
+  parte2Completa, precisaConfirmarTrocaParte2, temPistaParte2, textoDaPistaParte2,
+} from './parte2.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
 import { AMIGOS_IDS, ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite } from './amigos.js';
@@ -17,7 +22,7 @@ import { formatarFala, rumoPorExtenso } from './falas.js';
 
 export {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
 };
 
 export const ORDEM_AMIGOS_PROLOGO = Object.freeze([
@@ -906,6 +911,9 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
   if (il.capitulo === 0) {
     return atualizarPrologo(estado);
   }
+  if (parte1Completa(il)) {
+    return atualizarParte2(estado, entrada, dt);
+  }
 
   const p = estado.posicao ?? { x: 0, y: 0, z: 0, modo: 'chao' };
   const distIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z);
@@ -1379,6 +1387,9 @@ export function enriquecerIlhaExtra(ilha) {
 /** Cria a ilha extra pronta para `definirIlhasExtras` a partir de `estado.ilhaNova`. */
 export function criarIlhaExtra(ilhaNova) {
   if (!ilhaNova?.aberta) return null;
+  if (parte1Completa(ilhaNova)) {
+    return enriquecerIlhaExtra(ilhaDaParte2(ilhaNova.parte2?.marcas ?? []));
+  }
   const fase = Number.isInteger(ilhaNova.fase) ? Math.min(FASE_MAX_PARTE_1, Math.max(0, Math.floor(ilhaNova.fase))) : 0;
   if (fase < 1) return null;
   return enriquecerIlhaExtra(ilhaMisteriosa(fase));
@@ -1467,6 +1478,7 @@ export function normalizarIlhaNovaCompleto(bruto, {
     terra,
     mudas,
     ciclo,
+    parte2: normalizarParte2(bruto.parte2, { limparDadosAmigo }),
   };
 }
 
@@ -1540,10 +1552,14 @@ function chavePistaIlha(estado) {
 
 export function temPistaIlha(estado) {
   const il = estado?.ilhaNova;
+  if (parte1Completa(il)) return temPistaParte2(estado);
   return Boolean(il?.aberta && (il.capitulo < 4 || !il.dados?.esperarVisto));
 }
 
 export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
+  if (parte1Completa(estado?.ilhaNova)) {
+    return alvoDaParte2(estado, { lugarPorId });
+  }
   const chave = chavePistaIlha(estado);
   const [bocaX, bocaZ] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
   const boca = { x: bocaX, z: bocaZ };
@@ -1650,6 +1666,9 @@ export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
 }
 
 export function textoDaPistaIlha(estado, nivelValido, { pos, alvo, rumoEntre } = {}) {
+  if (parte1Completa(estado?.ilhaNova)) {
+    return textoDaPistaParte2(estado, nivelValido, { pos, alvo, rumoEntre });
+  }
   const chave = chavePistaIlha(estado);
   const il = estado?.ilhaNova ?? {};
   const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
@@ -1707,4 +1726,11 @@ registrarExpansaoPura({
   temPistaIlha,
   alvoDaIlhaNova,
   textoDaPistaIlha,
+  criarEstadoParte2,
+  parte1Completa,
+  parte2Completa,
+  escolherAmigoParte2,
+  precisaConfirmarTrocaParte2,
+  atualizarParte2,
+  ilhaDaParte2,
 });

@@ -145,6 +145,16 @@ describe('Ilhas dos Dragões — Etapa 2A: expansão em separado', () => {
       terra: [{ x: -290.7, z: 399.2 }],
       mudas: [],
       ciclo: ['evaporacao', 'nuvem', 'chuva', 'rio'],
+      parte2: {
+        capitulo: null,
+        etapa: null,
+        feitos: [],
+        marcas: [],
+        dados: {},
+        recife: [],
+        medidas: [],
+        ninho: null,
+      },
     };
 
     const res = carregar(JSON.stringify(base));
