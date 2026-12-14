@@ -528,8 +528,22 @@ Vale a seção 3 do plano J16. Além dela:
    conhecendo a exceção. Só conferir. **Ele sai antes de a Parte 1 ir para a `main`.**
 
 **Aceite:**
-- [ ] Números anotados nesta seção.
-- [ ] O `?medir` vale no preview e só nesta branch, e o teste das opções de DEV conhece a exceção.
+- [x] Números anotados nesta seção.
+- [x] O `?medir` vale no preview e só nesta branch, e o teste das opções de DEV conhece a exceção.
+
+**Feito em 2026-12-14, aguardando o ok do Diego.**
+- Branch `j16-expansao` criada a partir da `j16-visual` (`4082453`), sem alterar a `j16-visual`.
+- `npm test`: **95 arquivos, 1.037 testes verdes** (`24,07 s`). `npm run typecheck` e `npm run build` limpos; bundle JS do jogo (`dist/assets/ilhas-dos-dragoes-CLLNLGHI.js`): **138,25 kB gzip** (400,34 kB minificado; teto na seção 3.10: 165 kB gzip).
+- `?medir` em 1366 × 768 (`dpr 1`, Chrome headless WebGL, 2.ª janela de 5 s em regime estável com `S` segurado nas 3 vistas de voo):
+
+  | Vista | Parâmetros | Normal (chamadas · triângulos · contas · FPS) | Bonito (chamadas · triângulos · contas · FPS) |
+  |---|---|---|---|
+  | Jogo | `?vista=jogo&estado=demo` | 225 · 389.142 · 3,11 ms (60 fps, 16,7 ms) | 225 · 389.142 · 2,91 ms (60 fps, 16,7 ms) |
+  | Santuário | `?vista=santuario` | 256 · 604.186 · 3,60 ms (60 fps, 16,7 ms) | 256 · 604.186 · 3,33 ms (60 fps, 16,7 ms) |
+  | Mar do C7 (40 m) | `?em=-330,470,40&direcao=225&idade=adulto` | 65 · 127.182 · 2,66 ms (60 fps, 16,7 ms) | 65 · 127.182 · 2,65 ms (60 fps, 16,7 ms) |
+  | Ninho visto de C7 | `?em=-330,470,40&direcao=56&idade=adulto` | 249 · 434.801 · 3,14 ms (60 fps, 16,7 ms) | 249 · 434.801 · 2,91 ms (60 fps, 16,7 ms) |
+
+- **Preview e console:** em `npm run preview`, `/?medir` exibiu os números na tela e no console (`165` chamadas, `467.900` triângulos, `3,34 ms`, `58 fps`), com console 100 % limpo (0 erros, 0 avisos); `/?vista=santuario&medir` manteve a tela inicial sem `window.__cena`, confirmando que só `?medir` vale fora de DEV, conforme garantido por `tests/ilhas-dos-dragoes-dev.test.js`. (No `vite dev`, aparece apenas o aviso esperado do `sw.js` não compilado.)
 
 #### Etapa 0B — Jogo salvo v2, `jogoCompleto` e abertura
 
