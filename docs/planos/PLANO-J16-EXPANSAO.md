@@ -39,8 +39,8 @@ outros 4 ovos esperam a Parte 2, sem pressa e sem nada de ruim.
 
 ### Antes de começar
 
-- **Pré-requisito (X7):** o plano visual terminado, com B1 (commit `85f0c61`, falta a revisão), B2 e C1, e os números do
-  i3 da Etapa 0 do visual (ainda faltam). A expansão usa o `montarDragao` e o `estatuaDoDragao` da B1.
+- **Pré-requisito (X7):** o plano visual terminado: B1, B2 e C1 feitas e revisadas (até `95d6e20`, na `j16-visual`), e os
+  números do i3 da Etapa 0 / V-A do visual (ainda faltam), além da V-B com a Elis e do merge na `main`. A expansão usa o `montarDragao` e o `estatuaDoDragao` da B1.
 - **Já feito, junto com este plano** (branch `j16-visual`):
   - o gancho de ilhas extras em `mundo.js` (`definirIlhasExtras`, `ilhasExtras`, `todasAsIlhas`), com a
     mesma mudança na cópia da referência;
