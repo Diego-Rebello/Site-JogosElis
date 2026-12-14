@@ -796,7 +796,7 @@ eventos; a cena só lê o estado. Eventos:
 | Triângulos | **≤ 500 mil** | **387 mil** (**237 mil** no Leve) |
 | Quadros por segundo no Mac do Diego | **≥ 55** (média de 10 s de voo) | — |
 | Quadros por segundo no modo Leve, no aparelho mais fraco da casa | **≥ 30** | — |
-| JS do jogo, sem o three, minificado e com gzip | **≤ 140 KB** (subiu de 130 na decisão V3) | **138,01 kB** |
+| JS do jogo, sem o three, minificado e com gzip | **≤ 140 KB** (subiu de 130 na decisão V3) | **138,24 kB** |
 | Trabalho de CPU por quadro do visual novo | **≤ 4 ms** | ≤ 2,0 ms (relva) · ≤ 3 ms (água) |
 | Primeiro quadro depois de abrir (Mac, com cache) | **≤ 4 s** | — |
 

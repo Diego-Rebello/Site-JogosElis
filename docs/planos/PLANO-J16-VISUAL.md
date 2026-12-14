@@ -366,12 +366,27 @@ Para o Diego olhar:
 **Aceite:**
 - [x] 6 capturas da vista do jogo (Leve, Normal, Bonito × Dia e Noite): [`jogo-c1-modos.jpg`](j16-visual-referencia/capturas/jogo-c1-modos.jpg) (**170/173** chamadas e **237–239 mil** triângulos no Leve; **221/222** chamadas e **387 mil** triângulos no Normal e Bonito).
 - [x] Qualidade Automática (`qualidade.js`): reavalia ao mudar de ilha e só rebaixa para o Leve após 2 medidas ruins seguidas (> 22 ms); 5 testes verdes em `tests/ilhas-dos-dragoes-qualidade.test.js`.
-- [x] `?medir` removido fora de `import.meta.env.DEV` (`tests/ilhas-dos-dragoes-dev.test.js` exige apenas 1 `location.search`, dentro de `DEV`).
+- [ ] `?medir` fora do build: **adiado** na revisão da C1. A V-A (preview no i3 com os números da Etapa 0) ainda não foi feita e precisa dele; a `main` publicada já tem o `?medir` desde a Etapa 0. Tirar depois da V-A, antes do merge na `main` (voltar o teste de DEV para 1 `location.search`).
 - [x] Seções 0 e 2.4 de `PLANO-J16-ILHAS-DOS-DRAGOES.md`, `MELHORIAS.md` e folha atualizada [`jogo-c1-geral.jpg`](j16-visual-referencia/capturas/jogo-c1-geral.jpg) atualizados.
 - [x] Cópia do mundo da Elis de antes da Fase A (`LUZ DA NOITE`, adulto, Desafio, 91 estrelas, 96/96 caderno, 7 amigos, 7 poderes, asas arco-íris) testada tanto em teste unitário quanto no navegador real: abre pelo botão “Continuar”, sem erros no console.
 - [ ] Validações presenciais no i3 da Elis (Etapa 0 / V-A e mostrar `idades-depois.jpg` / dragão dela em V-B — falta o Diego/Elis).
 
 **Feito em 2026-12-13, aguardando validações presenciais do Diego/Elis.** JS final em **138,01 kB** gzip (`npm test`: 94 arquivos, 1.034 testes verdes; `npm run typecheck` e `npm run build` limpos).
+
+**Revisão da Etapa C1 (2026-12-14):**
+- O medidor do Automático (`qualidade.js`) e o seu uso em `tela.js` conferem com o passo 2: nova janela de 5 s
+  ao chegar numa ilha (até 1,15 × o raio), sobre o mar a janela continua, e só rebaixa depois de 2 janelas
+  ruins seguidas. Escolher “Automático” na pausa recomeça a medida.
+- O `?medir` **voltou** ao build de preview (ver o aceite acima): sem ele não dá para fazer a V-A.
+- A coluna da noite de `jogo-c1-modos.jpg` foi gravada antes da revisão da B1 e mostrava o dragão claro
+  demais à noite. A folha foi **regravada** com o código atual (mesma vista, `hora=12` e `hora=22`).
+  O quadro “Noite (Dragão-lua)” de `jogo-c1-geral.jpg` ainda é de antes da revisão.
+- Passo 5 conferido de novo no navegador: um mundo avançado no formato de sempre (versão 1, igual ao da
+  `main`) abre pelo “Continuar” com nome, idade, 91 estrelas, 96/96, 7 poderes e asas arco-íris, sem
+  erro no console e sem ir para `…:quebrado`. Não é a cópia real do computador da Elis: essa fica para a
+  V-B. O teste em `ilhas-dos-dragoes-qualidade.test.js` monta o mesmo mundo à mão.
+- A seção 1.3 do plano J16 (controles e voo) não tinha nada do visual para atualizar.
+- Depois da revisão: 95 arquivos e 1.037 testes verdes, typecheck e build limpos, JS em **138,24 kB** gzip.
 
 ---
 
