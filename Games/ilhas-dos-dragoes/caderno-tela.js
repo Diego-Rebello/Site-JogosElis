@@ -3,8 +3,7 @@ import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens, mapaCaderno } from './caderno.js';
 import { formatarFala } from './falas.js';
 import { ESPECIES } from './cena/dragao.js';
-import { ORDEM_DOS_OVOS } from './cena/pecas-ilha.js';
-import { OVOS_INFO } from './ilha-nova.js';
+import { expansao } from './expansao-ponte.js';
 import { tocar } from '../../shared/sons.js';
 
 const ICONE_ILHA = {
@@ -219,9 +218,12 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     tit.textContent = 'Os ovos';
     sec.append(tit);
 
+    const exp = expansao();
+    const ordemOvos = exp?.ORDEM_DOS_OVOS ?? [];
+    const ovosInfo = exp?.OVOS_INFO ?? {};
     const il = estado?.ilhaNova ?? {};
     const filhotes = il.filhotes ?? {};
-    const temOvos = Boolean(il.bercario) || il.capitulo >= 2 || Object.keys(filhotes).length > 0;
+    const temOvos = ordemOvos.length > 0 && (Boolean(il.bercario) || il.capitulo >= 2 || Object.keys(filhotes).length > 0);
     if (!temOvos) {
       const vazio = document.createElement('p');
       vazio.className = 'ovos__vazio';
@@ -233,7 +235,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     const grade = document.createElement('div');
     grade.className = 'ovos__grade';
     const prontos = new Set(il.dados?.ovosProntos ?? []);
-    for (const esp of ORDEM_DOS_OVOS) {
+    for (const esp of ordemOvos) {
       const f = filhotes[esp];
       const pronto = prontos.has(esp);
       const estadoOvo = f ? 'chocou' : (pronto ? 'pronto' : 'esperando');
@@ -256,7 +258,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       rot.textContent = f?.nome || NOME_CURTO_ESPECIE[esp] || esp;
       const sinal = document.createElement('img');
       sinal.className = 'cartao-ovo__sinal';
-      sinal.src = `/figuras/dragoes/${OVOS_INFO[esp]?.sinal ?? 'ovo'}.svg`;
+      sinal.src = `/figuras/dragoes/${ovosInfo[esp]?.sinal ?? 'ovo'}.svg`;
       sinal.alt = '';
       btn.append(rot, sinal);
       btn.addEventListener('click', () => {
@@ -285,7 +287,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   }
 
   function renderizarDetalheOvo(esp, estado) {
-    const info = OVOS_INFO[esp];
+    const info = expansao()?.OVOS_INFO?.[esp];
     if (!info) return;
     const f = estado?.ilhaNova?.filhotes?.[esp];
     const fotoWrap = document.createElement('div');

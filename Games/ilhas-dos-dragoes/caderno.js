@@ -3,9 +3,7 @@
 import {
   ILHAS_DO_CEU, LUGARES, alturaDoTerreno, todasAsIlhas, topoDaIlhaDoCeu,
 } from './mundo.js';
-import {
-  FUMAROLAS, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO,
-} from './ilha-misteriosa.js';
+import { expansao } from './expansao-ponte.js';
 import { espalharIlha } from './espalhamento.js';
 import {
   ABAS_CADERNO, ENTRADAS, ENTRADAS_ORIGINAIS, ENTRADA_POR_ID,
@@ -92,34 +90,8 @@ export function pontosDaEntrada(entrada, contexto = null) {
       }));
     case 'espalhado':
       return pontosEspalhados(o.ilha, o.items ?? [o.item]);
-    case 'ilha-nova': {
-      const il = contexto?.ilhaNova;
-      if (!il) return [];
-      if (o.ponto === 'bercario' && il.bercario) {
-        return [{ x: il.bercario.x, y: Math.max(0, alturaDoTerreno(il.bercario.x, il.bercario.z)) + 0.5, z: il.bercario.z }];
-      }
-      if (o.ponto === 'circulo-1' && il.terra?.[0]) {
-        const c = il.terra[0];
-        return [{ x: c.x, y: Math.max(0, alturaDoTerreno(c.x, c.z)) + 0.5, z: c.z }];
-      }
-      if (o.ponto === 'coco' && il.dados?.posCoco) {
-        const c = il.dados.posCoco;
-        return [{ x: c.x, y: c.y ?? 0.8, z: c.z }];
-      }
-      if (o.ponto === 'filhote-brasa' && il.filhotes?.brasa) {
-        const f = il.dados?.posFilhotes?.brasa ?? FUMAROLAS[1];
-        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
-      }
-      if (o.ponto === 'filhote-nuvem' && il.filhotes?.nuvem) {
-        const f = il.dados?.posFilhotes?.nuvem ?? LAGO_DA_CRATERA;
-        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
-      }
-      if (o.ponto === 'filhote-folha' && il.filhotes?.folha && il.terra?.[0]) {
-        const f = il.dados?.posFilhotes?.folha ?? il.terra[0];
-        return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
-      }
-      return [];
-    }
+    case 'ilha-nova':
+      return expansao()?.pontosDaEntradaIlhaNova?.(o, contexto) ?? [];
     default:
       return [];
   }

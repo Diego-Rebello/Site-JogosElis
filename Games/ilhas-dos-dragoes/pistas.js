@@ -3,13 +3,8 @@
 import {
   CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe, todasAsIlhas,
 } from './mundo.js';
-import {
-  CHEGADA, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
-} from './ilha-misteriosa.js';
-import {
-  AMIGO_DO_CAPITULO, BOCA_CORRENTEZA, CIRCULO_COGUMELOS, COCO_LAGOA, DENTE_DE_LEAO_MADURO,
-  FRUTA_TUCANO, PISTAS_ILHA_NOVA, circuloMaisPertoDoRiacho, proximaMuda, sementesFaltamTexto,
-} from './ilha-nova.js';
+import { expansao } from './expansao-ponte.js';
+import { PISTA_ILHA_ABRIU } from './ilha-nova-base.js';
 import {
   FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
 } from './caderno.js';
@@ -204,11 +199,15 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
         if (todosAmigos && !estado?.festival) return id;
         break;
       }
-      case 'ilha':
-        if (estado?.ilhaNova?.aberta && (estado.ilhaNova.capitulo < 4 || !estado.ilhaNova.dados?.esperarVisto)) {
+      case 'ilha': {
+        const exp = expansao();
+        if (exp?.temPistaIlha) {
+          if (exp.temPistaIlha(estado)) return id;
+        } else if (estado?.ilhaNova?.aberta && (estado.ilhaNova.capitulo < 4 || !estado.ilhaNova.dados?.esperarVisto)) {
           return id;
         }
         break;
+      }
       case 'estrelas':
         // Só quando não sobrou nenhum ✨ para a pista de explorar apontar.
         if (faseAtiva('B', faseAtual) && estrelasQueFaltam(estado) && brilhosAgora(estado, faseAtual).length === 0) {
@@ -233,132 +232,8 @@ const ID_ENTRADA_ILHA = {
   canion: 'canion-cantante',
 };
 
-function passoEfetivoIlha(estado) {
-  const il = estado?.ilhaNova;
-  if (!il?.aberta) return '0.mar';
-  const cap = il.capitulo ?? 0;
-  let etapa = il.etapa ?? 'mar';
-  const amigoCap = AMIGO_DO_CAPITULO[cap];
-  if (amigoCap && estado?.companhia !== amigoCap && ['medir', 'ovos', 'nuvens', 'folhas', 'sementes', 'plantar'].includes(etapa)) {
-    etapa = 'chamar';
-  }
-  return `${cap}.${etapa}`;
-}
-
-function chavePistaIlha(estado) {
-  const chave = passoEfetivoIlha(estado);
-  const cap = estado?.ilhaNova?.capitulo ?? 0;
-  const amigoCap = AMIGO_DO_CAPITULO[cap];
-  if (chave === `${cap}.chamar` && amigoCap && estado?.companhia === amigoCap) {
-    return `${cap}.voar`;
-  }
-  return chave;
-}
-
 function alvoDaIlhaNova(estado) {
-  const chave = chavePistaIlha(estado);
-  const [bocaX, bocaZ] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
-  const boca = { x: bocaX, z: bocaZ };
-  switch (chave) {
-    case '0.mar':
-      return { x: -330, y: 4, z: 470, nome: 'Mar borbulhando' };
-    case '0.dormir':
-    case '2.dormir':
-    case '3.dormir-terra':
-    case '3.dormir-verde':
-      return lugarPorId('ninho');
-    case '0.ver':
-    case '1.voar':
-    case '2.voar':
-    case '3.voar':
-    case '3.ver':
-      return { x: CHEGADA.x, y: 12, z: CHEGADA.z, nome: 'Ilha Misteriosa' };
-    case '0.pousar':
-    case '1.medir':
-    case '1.ovos':
-    case '1.nome':
-      return { x: PRAIA_DO_BERCARIO.x, y: 3, z: PRAIA_DO_BERCARIO.z, nome: 'Praia do berçário' };
-    case '0.amigos':
-      return { x: CHEGADA.x, y: 4, z: CHEGADA.z, nome: 'Praia da Ilha Misteriosa' };
-    case '1.chamar': {
-      const p = POLEIROS_SANTUARIO.brasa;
-      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do brasa' };
-    }
-    case '2.chamar': {
-      const p = POLEIROS_SANTUARIO.nuvem;
-      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do nuvem' };
-    }
-    case '2.nuvens': {
-      const pos = estado?.posicao ?? { x: ILHA_MISTERIOSA.x, z: ILHA_MISTERIOSA.z };
-      const abertas = (estado?.ilhaNova?.dados?.nuvens ?? []).filter(n => !n.parada);
-      let nuvem = abertas[0] ?? null;
-      let melhorD = Infinity;
-      for (const n of abertas) {
-        const d = Math.hypot(n.x - pos.x, n.z - pos.z);
-        if (d < melhorD) { melhorD = d; nuvem = n; }
-      }
-      return nuvem
-        ? { x: nuvem.x, y: nuvem.y ?? 70, z: nuvem.z, nome: 'Nuvem' }
-        : { x: ILHA_MISTERIOSA.x, y: 84, z: ILHA_MISTERIOSA.z, nome: 'Ilha Misteriosa' };
-    }
-    case '2.chuva':
-    case '2.nome':
-      return { x: ILHA_MISTERIOSA.x, y: 45, z: ILHA_MISTERIOSA.z, nome: 'Ilha Misteriosa' };
-    case '2.ver':
-      return { x: boca.x, y: 4, z: boca.z, nome: 'Boca do riacho' };
-    case '3.chamar': {
-      const p = POLEIROS_SANTUARIO.folha;
-      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro da folha' };
-    }
-    case '3.folhas': {
-      const dados = estado?.ilhaNova?.dados;
-      if (dados?.carregando === 'folhas' && Array.isArray(dados.circulos)) {
-        const falta = dados.circulos.find(c => !c.comFolhas) ?? dados.circulos[0];
-        if (falta) return { x: falta.x, y: 12, z: falta.z, nome: 'Círculo de pedras' };
-      }
-      return lugarPorId('circulo-de-cogumelos') ?? { x: CIRCULO_COGUMELOS.x, y: 4, z: CIRCULO_COGUMELOS.z, nome: 'Círculo de Cogumelos' };
-    }
-    case '3.sementes': {
-      const dados = estado?.ilhaNova?.dados;
-      const sem = dados?.sementes ?? {};
-      const nivelEst = estado?.nivel ?? 'aventura';
-      if (!sem.vento) {
-        return { x: DENTE_DE_LEAO_MADURO.x, y: 8, z: DENTE_DE_LEAO_MADURO.z, nome: 'Dente-de-leão' };
-      }
-      if (!sem.agua) {
-        return dados?.carregando === 'coco'
-          ? { x: BOCA_CORRENTEZA.x, y: 2, z: BOCA_CORRENTEZA.z, nome: 'Boca da correnteza' }
-          : { x: COCO_LAGOA.x, y: 4, z: COCO_LAGOA.z, nome: 'Coqueiro da Lagoa' };
-      }
-      if (nivelEst !== 'passeio' && !sem.bicho) {
-        if (dados?.carregando === 'fruta') {
-          const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
-          return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
-        }
-        return { x: FRUTA_TUCANO.x, y: 4, z: FRUTA_TUCANO.z, nome: 'Fruta do tucano' };
-      }
-      const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
-      return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
-    }
-    case '3.plantar': {
-      const prox = proximaMuda(estado?.ilhaNova?.dados?.mudasFaltam);
-      if (prox === 'coqueiro') {
-        return { x: PRAIA_DO_BERCARIO.x, y: 3, z: PRAIA_DO_BERCARIO.z, nome: 'Areia perto do mar' };
-      }
-      const terra = estado?.ilhaNova?.terra ?? [];
-      const alvoTerra = prox === 'samambaia' && (estado?.nivel ?? 'aventura') === 'desafio'
-        ? (circuloMaisPertoDoRiacho(terra) ?? terra[0])
-        : terra[0];
-      return alvoTerra
-        ? { x: alvoTerra.x, y: 15, z: alvoTerra.z, nome: 'Círculo de terra' }
-        : { x: -290.7, y: 15, z: 399.2, nome: 'Círculo de terra' };
-    }
-    case '3.nome':
-      return { x: PRAIA_DO_BERCARIO.x, y: 4, z: PRAIA_DO_BERCARIO.z, nome: 'Ilha Misteriosa' };
-    case '4.esperar':
-    default:
-      return null;
-  }
+  return expansao()?.alvoDaIlhaNova?.(estado, { lugarPorId }) ?? null;
 }
 
 function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
@@ -450,40 +325,17 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
   const nomeDragao = estado?.dragao?.nome || 'Faísca';
 
   if (pistaId === 'ilha') {
-    const chave = chavePistaIlha(estado);
-    const il = estado?.ilhaNova ?? {};
-    const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
-    const nuvensRest = (il.dados?.nuvens ?? []).filter(n => !n.parada).length;
-    const folhasRest = (il.dados?.circulos ?? []).filter(c => !c.comFolhas).length;
-    const mudasRest = Object.values(il.dados?.mudasFaltam ?? {}).reduce((s, v) => s + Math.max(0, v || 0), 0);
-    const nRest = chave === '3.folhas' ? folhasRest : (chave === '3.plantar' ? mudasRest : nuvensRest);
-    const textoBase = formatarFala(modelo, {
-      n: Math.max(1, nRest || 1),
-      faltam: sementesFaltamTexto(il.dados, nivelValido),
-    });
-    const nuvemUnicaDesafio = nivelValido === 'desafio' && chave === '2.nuvens' && nuvensRest === 1;
-    const texto = nuvemUnicaDesafio
-      ? 'Empurre as nuvens com a Rajada até o alto da Ilha Misteriosa. A última está a noroeste da ilha!'
-      : textoBase;
-    const alvoIlha = nuvemUnicaDesafio ? null : alvo;
-    const rumoIlha = alvoIlha ? rumoPorExtenso(rumoEntre(pos, alvoIlha)) : null;
-    const quadIlha = alvoIlha ? quadradoDe(alvoIlha.x, alvoIlha.z) : null;
-    const textoNivel = nivelValido === 'aventura' && alvoIlha && !texto.includes(quadIlha)
-      ? `${texto} Quadrado ${quadIlha} (rumo ${rumoIlha}).`
-      : texto;
-    const yAlvo = alvoIlha ? (alvoIlha.y ?? Math.max(0, alturaDoTerreno(alvoIlha.x, alvoIlha.z)) + 4) : null;
+    const exp = expansao();
+    if (exp?.textoDaPistaIlha) {
+      return exp.textoDaPistaIlha(estado, nivelValido, { pos, alvo, lugarPorId, rumoEntre });
+    }
     return {
       id: 'ilha',
-      texto: textoNivel,
-      guia: nivelValido === 'passeio' && alvoIlha ? { x: alvoIlha.x, y: yAlvo, z: alvoIlha.z } : null,
-      quadrado: nivelValido === 'desafio' || !alvoIlha ? null : quadIlha,
-      rumo: rumoIlha,
-      marco: nivelValido === 'desafio' || !alvoIlha ? null : {
-        x: alvoIlha.x,
-        z: alvoIlha.z,
-        figura: 'ilha',
-        rotulo: `${quadIlha} ?`,
-      },
+      texto: PISTA_ILHA_ABRIU,
+      guia: null,
+      quadrado: null,
+      rumo: null,
+      marco: null,
     };
   }
 

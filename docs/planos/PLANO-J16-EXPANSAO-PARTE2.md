@@ -481,6 +481,14 @@ Vale a seção 4 do plano da Parte 1, com estas trocas:
 
 **Captura:** nenhuma nova. As 5 do piloto CSP, iguais às da Parte 1.
 
+**Feito em 2026-12-14.**
+- Criados `Games/ilhas-dos-dragoes/ilha-nova-base.js` (estado inicial, totais, `jogoCompleto`, `passouPelasSeis`, `abrirNoAmanhecer` e `normalizarIlhaNovaRaso`), `Games/ilhas-dos-dragoes/expansao-ponte.js` (carregador sob demanda com reintentativa em falha e `registrarExpansaoPura` para testes) e `Games/ilhas-dos-dragoes/expansao.js`.
+- Removidos todos os imports estáticos da expansão nos módulos principais (`dados.js`, `caderno.js`, `espalhamento.js`, `cena/relva.js`, `cena/camera.js`, `hud.js`, `caderno-tela.js`, `pistas.js`, `salvar.js`, `jogo.js` e `tela.js`), com `await carregarExpansao()` antes do mundo ao abrir com ilha aberta (e “Abrindo…” se passar de 300 ms no botão Continuar) e carga em segundo plano ao abrir a ilha no sono.
+- `npm test`: **104 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.103 testes verdes, 1 pulado** (`tests/ilhas-dos-dragoes-expansao-2a.test.js` com grafo de imports estáticos, 600 passos sem o pedaço e normalizador raso; `tests/ilhas-dos-dragoes-relva.test.js` falhou por contenção de CPU na 1.ª corrida paralela e passou solo em 2,1 s e na reexecução da suíte inteira em 27,2 s).
+- `npm run typecheck` e `npm run build` limpos: `ilhas-dos-dragoes` **154,25 kB gzip** (447,24 kB, ≤ 155 kB) e `expansao` **27,37 kB gzip** (75,76 kB, ≤ 70 kB).
+- Piloto CSP + rede em `dist/` com `dist/_headers`: fixture de 91 estrelas abriu sem baixar `expansao` (0 erros); os 5 salvos da Parte 1 (`0.mar`, `1.medir`, `2.nuvens`, `3.sementes`, `4.esperar`) baixaram `expansao` exatamente 1 vez cada, sem violações de CSP nem erros no console.
+- `?medir` perto da ilha na fase 3 (`?ilha=3&em=-230,410,30&direcao=225&idade=adulto`): Normal **112 chamadas · 196.924 triângulos · 4,49 ms (55 fps)**; Bonito **112 chamadas · 196.132 triângulos · 3,05 ms (57 fps)**, console limpo.
+
 ### Etapa 2B — A base da Parte 2
 
 1. Copiar `ilha-parte2.js` e `pecas-parte2.js` da R2 (só os imports mudam) e criar o teste que

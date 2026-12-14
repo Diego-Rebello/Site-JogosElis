@@ -1,10 +1,6 @@
 // dados.js — as entradas do Caderno da Exploradora (96 originais + 13 da Ilha Misteriosa) (PURO).
 // Os campos "deVerdade" seguem exatamente o Apêndice B dos planos J16.
 
-import {
-  FUMAROLAS, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
-} from './ilha-misteriosa.js';
-
 export const ABAS_CADERNO = Object.freeze([
   { id: 'dragoes', titulo: 'Dragões', rotuloConta: 'Dragões', total: 8 },
   { id: 'lugares', titulo: 'Lugares', rotuloConta: 'Lugares', total: 20 },
@@ -1404,9 +1400,6 @@ const SEGREDOS = [
   }),
 ];
 
-const [BOCA_X, BOCA_Z] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
-const BOCA_DO_RIACHO = { x: BOCA_X, z: BOCA_Z };
-
 export const MISTERIOSA_CADERNO = [
   entrada({
     id: 'erupcao-no-mar',
@@ -1427,7 +1420,7 @@ export const MISTERIOSA_CADERNO = [
     aba: 'misteriosa',
     nome: 'Areia preta',
     ilha: 'misteriosa',
-    onde: { tipo: 'ponto', x: PRAIA_DO_BERCARIO.x, z: PRAIA_DO_BERCARIO.z },
+    onde: { tipo: 'ilha-nova', ponto: 'praia-bercario' },
     raio: 26,
     requisito: { tipo: 'ilha-pouso', faseMin: 1 },
     fase: 'D',
@@ -1454,7 +1447,7 @@ export const MISTERIOSA_CADERNO = [
     aba: 'misteriosa',
     nome: 'Fumarola',
     ilha: 'misteriosa',
-    onde: { tipo: 'ponto', x: FUMAROLAS[1].x, z: FUMAROLAS[1].z },
+    onde: { tipo: 'ilha-nova', ponto: 'fumarola' },
     raio: 25,
     requisito: { tipo: 'ilha', faseMin: 1 },
     fase: 'D',
@@ -1482,7 +1475,7 @@ export const MISTERIOSA_CADERNO = [
     aba: 'misteriosa',
     nome: 'Lago da cratera',
     ilha: 'misteriosa',
-    onde: { tipo: 'ponto', x: LAGO_DA_CRATERA.x, z: LAGO_DA_CRATERA.z, y: LAGO_DA_CRATERA.nivel },
+    onde: { tipo: 'ilha-nova', ponto: 'lago-cratera' },
     raio: 35,
     requisito: { tipo: 'ilha', faseMin: 2 },
     fase: 'D',
@@ -1496,7 +1489,7 @@ export const MISTERIOSA_CADERNO = [
     aba: 'misteriosa',
     nome: 'Riacho',
     ilha: 'misteriosa',
-    onde: { tipo: 'ponto', x: BOCA_DO_RIACHO.x, z: BOCA_DO_RIACHO.z },
+    onde: { tipo: 'ilha-nova', ponto: 'boca-riacho' },
     raio: 30,
     requisito: { tipo: 'ilha', faseMin: 2 },
     fase: 'D',

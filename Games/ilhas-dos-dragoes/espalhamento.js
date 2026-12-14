@@ -3,7 +3,7 @@
 import {
   ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido, todasAsIlhas,
 } from './mundo.js';
-import { plantasDaIlha } from './ilha-misteriosa.js';
+import { expansao } from './expansao-ponte.js';
 
 export const REGRAS = Object.freeze({
   campo: {
@@ -254,7 +254,10 @@ const TIPO_MUDA_ILHA = {
 };
 
 function espalharIlhaMisteriosa(ilha, mudas = []) {
-  const lista = plantasDaIlha(ilha.fase).map((p, i) => ({
+  const plantas = Array.isArray(ilha.plantas)
+    ? ilha.plantas
+    : (expansao()?.plantasDaIlha?.(ilha.fase) ?? []);
+  const lista = plantas.map((p, i) => ({
     tipo: TIPO_PLANTA_ILHA[p.tipo]?.(i) ?? p.tipo,
     x: p.x,
     y: alturaDoTerreno(p.x, p.z) - 0.1,

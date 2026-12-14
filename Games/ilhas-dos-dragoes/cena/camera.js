@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { AMIGOS_IDS, POLEIROS_SANTUARIO } from '../amigos.js';
-import { CHEGADA, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO } from '../ilha-misteriosa.js';
+import { expansao } from '../expansao-ponte.js';
 import { DURACAO_FESTIVAL, momentoDoFestival } from '../jogo.js';
-import { alturaDoTerreno } from '../mundo.js';
+import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
 import { DADOS_IDADE, alturaDoSuporte } from '../voo.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
@@ -256,10 +256,20 @@ export function criarCamera(camera, canvas) {
     }
   }
 
+  function dadosIlhaExtra() {
+    const extra = ilhasExtras().find(i => i.id === 'misteriosa');
+    const exp = expansao();
+    const ilha = extra ?? exp?.ILHA_MISTERIOSA ?? null;
+    const chegada = extra?.chegada ?? exp?.CHEGADA ?? ilha;
+    const praia = extra?.praia ?? exp?.PRAIA_DO_BERCARIO ?? chegada;
+    return { ilha, chegada, praia };
+  }
+
   /** Câmera de 8 s da chegada na Ilha Misteriosa: dá meia volta a 60 m de altura e termina atrás dela. */
   function atualizarChegadaIlha(tempo, duracao = 8, { posDragao, movimentoReduzido = false } = {}) {
-    const C = ILHA_MISTERIOSA;
-    const p = posDragao ?? { x: CHEGADA.x, y: 30, z: CHEGADA.z, direcao: 225, modo: 'voo' };
+    const { ilha: C, chegada: ch } = dadosIlhaExtra();
+    if (!C || !ch) return;
+    const p = posDragao ?? { x: ch.x, y: 30, z: ch.z, direcao: 225, modo: 'voo' };
     const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
     if (movimentoReduzido) {
       camera.position.set(C.x + 150, 60, C.z - 110);
@@ -307,7 +317,8 @@ export function criarCamera(camera, canvas) {
 
   /** Câmera da cena dos 7 amigos na praia do berçário (meia-lua). */
   function atualizarCenaAmigos(tempo, duracao = 24, { movimentoReduzido = false } = {}) {
-    const pr = PRAIA_DO_BERCARIO;
+    const { praia: pr } = dadosIlhaExtra();
+    if (!pr) return;
     const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
     if (movimentoReduzido) {
       camera.position.set(pr.x + 19, 10, pr.z - 16);
@@ -331,9 +342,11 @@ export function criarCamera(camera, canvas) {
 
   /** Câmera da cena dos ovos no berçário (vistas bercario / ovos). */
   function atualizarCenaOvos(tempo, duracao = 24, bercario, { movimentoReduzido = false } = {}) {
-    const b = bercario ?? PRAIA_DO_BERCARIO;
-    const dx = CHEGADA.x - b.x;
-    const dz = CHEGADA.z - b.z;
+    const { chegada: ch, praia: pr } = dadosIlhaExtra();
+    const b = bercario ?? pr;
+    if (!b || !ch) return;
+    const dx = ch.x - b.x;
+    const dz = ch.z - b.z;
     const dirMar = Math.atan2(dx, dz);
     const y0 = Math.max(0, alturaDoTerreno(b.x, b.z));
     if (movimentoReduzido) {
@@ -359,8 +372,10 @@ export function criarCamera(camera, canvas) {
 
   /** Câmera baixa do filhote saindo do ovo (vista choca: filhote no terço direito, painel à esquerda). */
   function atualizarCenaChoca(bercario) {
-    const b = bercario ?? PRAIA_DO_BERCARIO;
-    const dirMar = Math.atan2(CHEGADA.x - b.x, CHEGADA.z - b.z);
+    const { chegada: ch, praia: pr } = dadosIlhaExtra();
+    const b = bercario ?? pr;
+    if (!b || !ch) return;
+    const dirMar = Math.atan2(ch.x - b.x, ch.z - b.z);
     const ux = Math.sin(dirMar);
     const uz = Math.cos(dirMar);
     const px = Math.cos(dirMar);
