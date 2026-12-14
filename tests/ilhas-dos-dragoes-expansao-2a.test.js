@@ -72,6 +72,7 @@ describe('Ilhas dos Dragões — Etapa 2A: expansão em separado', () => {
       'cena/pecas-ilha.js',
       'ilha-parte2.js',
       'parte2.js',
+      'parte2-telas.js',
       'cena/ilha-parte2.js',
       'cena/pecas-parte2.js',
     ];

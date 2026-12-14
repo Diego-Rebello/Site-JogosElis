@@ -1,16 +1,19 @@
 // parte2.js — regras puras da Parte 2 (“A vida chega”, capítulos 4 a 7) (PURO: sem three, sem DOM).
 
 import {
-  AMIGOS_IDS, BLOCOS_GELEIRA, NOME_AMIGO, POLEIROS_SANTUARIO,
+  AMIGOS_IDS, BLOCOS_GELEIRA, ENTRADA_DO_AMIGO, NOME_AMIGO, POLEIROS_SANTUARIO,
 } from './amigos.js';
+import { descobrir } from './caderno.js';
+import { ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
 import { ILHA_MISTERIOSA, CHEGADA, PRAIA_DO_BERCARIO } from './ilha-misteriosa.js';
 import { criarEstadoParte2 } from './ilha-nova-base.js';
 import {
-  CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, LUGARES_DO_FRIO, MARCAS_DA_PARTE_2,
-  NINHO_TARTARUGA, PISCINA, PROFUNDIDADES_DAS_PEDRAS, TARTARUGA_DA_LAGOA, TUBO, VIVEIRO,
+  CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, FAIXA_DOS_CORAIS, LUGARES_DO_FRIO,
+  MARCAS_DA_PARTE_2, MUDAS_DE_CORAL, NINHO_TARTARUGA, PISCINA, PROFUNDIDADES_DAS_PEDRAS,
+  TARTARUGA_DA_LAGOA, TUBO, VIVEIRO, pedraBoa, pedrasDoRecife, profundidade,
 } from './ilha-parte2.js';
-import { alturaDoTerreno, quadradoDe } from './mundo.js';
+import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
 
 export const CAPITULOS_PARTE_2 = Object.freeze([4, 5, 6, 7]);
 
@@ -40,6 +43,23 @@ export const ETAPAS_PARTE_2 = Object.freeze({
   5: Object.freeze(['voar', 'pergunta', 'cadeia', 'cantar', 'ovo', 'nome']),
   6: Object.freeze(['voar', 'medir', 'palha', 'gelo', 'montar', 'nome']),
   7: Object.freeze(['voar', 'tartaruga', 'botar', 'pergunta', 'dormir', 'noite', 'nome']),
+});
+
+export const FALAS_PARTE_2 = Object.freeze({
+  cap4Chegar: 'Os corais são bichos! Eles têm algas pequenininhas morando dentro, e as algas precisam de sol.',
+  cap4Muda1: 'Cuidado com ela! Procure as bolhas: elas mostram as pedras.',
+  cap4Rasa: 'Aqui é raso demais: a onda quebra e arranca a mudinha.',
+  cap4Funda: 'Aqui é fundo demais: a luz quase não chega, e o coral precisa de luz.',
+  cap4Prender: 'Pegou! Agora ela vai crescer devagarinho.',
+  cap4Piscina: 'Olha quem chegou: peixes! E a onda fez uma piscina nas pedras. É o lugar do meu ovo!',
+  depoisNome: '{filhote}! Que nome lindo.',
+});
+
+export const NOMES_FILHOTE_PARTE_2 = Object.freeze({
+  agua: Object.freeze(['Marola', 'Pingo', 'Concha']),
+  cristal: Object.freeze(['Quartzo', 'Ametista', 'Brilho']),
+  gelo: Object.freeze(['Geada', 'Granizo', 'Floquinho']),
+  lua: Object.freeze(['Luar', 'Crescente', 'Cometa']),
 });
 
 export const PRIMEIRA_ETAPA_NA_ILHA = Object.freeze({
@@ -88,7 +108,61 @@ export const PISTAS_PARTE_2 = Object.freeze({
 const CAPITULOS_SET = new Set(CAPITULOS_PARTE_2);
 const MARCAS_SET = new Set(MARCAS_DA_PARTE_2);
 const LUGARES_FRIO_SET = new Set(LUGARES_DO_FRIO.map(l => l.id));
-const ETAPAS_SEM_AMIGO = new Set(['dormir', 'ver', 'nome']);
+const ETAPAS_SEM_AMIGO = new Set(['dormir', 'ver', 'ovo', 'nome']);
+const BOIAS_VIVEIRO_LOCAIS = Object.freeze([
+  [-1.7, -1.9], [1.7, -1.9], [-1.7, 1.9], [1.7, 1.9],
+]);
+const arred1 = v => Math.round(v * 10) / 10;
+
+function normalizarNomeParte2(texto, padrao) {
+  if (typeof texto !== 'string') return padrao;
+  const limpo = texto.trim();
+  if (!limpo) return padrao;
+  const letras = Array.from(limpo).slice(0, 12).join('').trim();
+  return letras || padrao;
+}
+
+function pertoDoViveiro(x, z) {
+  if (Math.hypot(x - VIVEIRO.x, z - VIVEIRO.z) <= 4) return true;
+  const cos = Math.cos(VIVEIRO.giro);
+  const sin = Math.sin(VIVEIRO.giro);
+  return BOIAS_VIVEIRO_LOCAIS.some(([lx, lz]) => {
+    const bx = VIVEIRO.x + lx * cos + lz * sin;
+    const bz = VIVEIRO.z - lx * sin + lz * cos;
+    return Math.hypot(x - bx, z - bz) <= 4;
+  });
+}
+
+export function posicaoHomeFilhoteParte2(especie) {
+  if (especie === 'agua') return { x: PISCINA.x, z: PISCINA.z };
+  if (especie === 'cristal') return { x: TUBO.x, z: TUBO.z };
+  if (especie === 'gelo') return { x: CASINHA.x, z: CASINHA.z };
+  if (especie === 'lua') return { x: NINHO_TARTARUGA.x, z: NINHO_TARTARUGA.z };
+  return { x: PISCINA.x, z: PISCINA.z };
+}
+
+/** Estado atual do profundímetro para o HUD e falas (Cap. 4). */
+export function leituraProfundimetro(estado) {
+  const il = estado?.ilhaNova;
+  const p = estado?.posicao;
+  const nivel = estado?.nivel ?? 'aventura';
+  const faixa = FAIXA_DOS_CORAIS[nivel] ?? FAIXA_DOS_CORAIS.aventura;
+  if (!parte1Completa(il) || !p) {
+    return { ativo: false, profundidade: 0, nivel, faixa, zona: 'boa' };
+  }
+  const p2 = obterParte2(il);
+  const naIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
+  const naAgua = p.modo === 'nadando' || p.modo === 'mergulho';
+  const ativo = p2.capitulo === 4
+    && p2.etapa === 'recife'
+    && estado?.companhia === 'agua'
+    && p2.dados?.carregando === 'coral'
+    && naIlha
+    && naAgua;
+  const prof = arred1(profundidade(p.x, p.z));
+  const zona = prof < faixa[0] ? 'rasa' : (prof > faixa[1] ? 'funda' : 'boa');
+  return { ativo, profundidade: prof, nivel, faixa, zona };
+}
 
 /** Verdadeiro quando todos os 3 capítulos da Parte 1 foram concluídos (`4/esperar`). */
 export function parte1Completa(ilhaNova) {
@@ -290,7 +364,7 @@ export function escolherAmigoParte2(estado, amigoId) {
   };
 }
 
-/** Atualiza o andamento por quadro do hub da Parte 2 (seções 3.3 e 3.4). */
+/** Atualiza o andamento por quadro dos capítulos 4 a 7 (seções 3.3 a 3.8). */
 export function atualizarParte2(estado, _entrada = {}, _dt = 0) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il) || estado?.etapa !== 'jogando' || parte2Completa(il)) {
@@ -301,31 +375,384 @@ export function atualizarParte2(estado, _entrada = {}, _dt = 0) {
     return { estado, eventos: [] };
   }
   const amigoCap = AMIGO_DA_PARTE_2[p2.capitulo];
-  if (!amigoCap || estado.companhia !== amigoCap) {
+  if (!ETAPAS_SEM_AMIGO.has(p2.etapa) && (!amigoCap || estado.companhia !== amigoCap)) {
     return { estado, eventos: [] };
   }
 
   const p = estado.posicao ?? { x: 0, y: 0, z: 0 };
   const naIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
+  const nivel = estado.nivel ?? 'aventura';
+  const eventos = [];
+  let proximo = estado;
 
   if (p2.etapa === 'voar' && naIlha) {
     const proxEtapa = PRIMEIRA_ETAPA_NA_ILHA[p2.capitulo];
-    return {
-      estado: {
-        ...estado,
+    const dados = { ...(p2.dados ?? {}) };
+    if (p2.capitulo === 4) {
+      const meta = MUDAS_DE_CORAL[nivel] ?? MUDAS_DE_CORAL.aventura;
+      dados.faltam = Math.max(1, meta - (p2.recife?.length ?? 0));
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: FALAS_PARTE_2.cap4Chegar,
+        falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.agua],
+      });
+    }
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          etapa: proxEtapa,
+          dados,
+        },
+      },
+    };
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  // ---- Capítulo 4: profundímetro e piscina ----
+  if (p2.capitulo === 4 && p2.etapa === 'recife') {
+    const leit = leituraProfundimetro(proximo);
+    const dados = p2.dados ?? {};
+    if (leit.ativo) {
+      const ult = dados.leituraProfPos;
+      const moveu = !ult || Math.hypot(p.x - ult.x, p.z - ult.z) >= 3.5;
+      if (moveu) {
+        const difProf = Math.abs(leit.profundidade - (dados.ultimaProfLeitura ?? -99));
+        let novosDados = { ...dados, leituraProfPos: { x: arred1(p.x), z: arred1(p.z) } };
+        if (!ult || difProf >= 0.4 || dados.ultimaProfZona !== leit.zona) {
+          novosDados = {
+            ...novosDados,
+            ultimaProfLeitura: leit.profundidade,
+            ultimaProfZona: leit.zona,
+          };
+          const profTxt = leit.profundidade.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+          const texto = nivel === 'passeio' && leit.zona === 'boa'
+            ? `${profTxt} m — boa profundidade para o coral!`
+            : `${profTxt} m até o fundo.`;
+          eventos.push({
+            tipo: 'falaIlha',
+            texto,
+            falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.agua],
+            chave: 'profundimetro',
+            duracao: 0,
+          });
+        }
+        proximo = {
+          ...proximo,
+          ilhaNova: { ...il, parte2: { ...p2, dados: novosDados } },
+        };
+      }
+    } else if (dados.leituraProfPos) {
+      const novosDados = { ...dados, leituraProfPos: null };
+      proximo = {
+        ...proximo,
+        ilhaNova: { ...il, parte2: { ...p2, dados: novosDados } },
+      };
+    }
+    return { estado: proximo, eventos };
+  }
+
+  if (p2.capitulo === 4 && p2.etapa === 'ver' && (p2.marcas ?? []).includes('recife')) {
+    const dPiscina = Math.hypot(p.x - PISCINA.x, p.z - PISCINA.z);
+    if (dPiscina <= 15 && (p.y ?? 0) <= 30) {
+      const dia = Math.max(1, Math.floor(proximo.relogio?.dia ?? 1));
+      const quad = quadradoDe(PISCINA.x, PISCINA.z);
+      const ovosProntos = [...new Set([...(il.dados?.ovosProntos ?? []), 'agua'])];
+      proximo = {
+        ...proximo,
         ilhaNova: {
           ...il,
-          parte2: {
-            ...p2,
-            etapa: proxEtapa,
+          dados: { ...(il.dados ?? {}), ovosProntos },
+          parte2: { ...p2, etapa: 'ovo' },
+        },
+      };
+      const resD = descobrir(proximo, 'piscina-natural', { dia, quadrado: quad });
+      if (resD.nova) {
+        proximo = resD.estado;
+        eventos.push({ tipo: 'descoberta', id: 'piscina-natural', entrada: resD.entrada });
+      }
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: FALAS_PARTE_2.cap4Piscina,
+        falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.agua],
+      });
+      eventos.push({ tipo: 'cenaIlha', cena: 'ovo-agua', especie: 'agua' });
+      eventos.push({ tipo: 'salvar' });
+    }
+    return { estado: proximo, eventos };
+  }
+
+  return { estado: proximo, eventos };
+}
+
+/** Ação da tecla E nos capítulos 4 a 7 (e brincar com os filhotes novos). */
+export function acaoParte2Perto(estado, contexto = {}) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il) || estado?.etapa !== 'jogando') return null;
+  const p = estado.posicao;
+  if (!p) return null;
+  const p2 = obterParte2(il);
+  const dados = p2.dados ?? {};
+
+  if (p2.capitulo === 4 && estado.companhia === 'agua') {
+    if ((p2.etapa === 'viveiro' || p2.etapa === 'recife') && !dados.carregando) {
+      if (pertoDoViveiro(p.x, p.z) && p.y <= 2.5 && p.y >= -6) {
+        return { tipo: 'ilha', acao: 'pegar-muda-coral', rotulo: 'E: pegar uma muda de coral' };
+      }
+    }
+    if (p2.etapa === 'recife' && dados.carregando === 'coral' && (p.modo === 'nadando' || p.modo === 'mergulho')) {
+      const presas = new Set(p2.recife ?? []);
+      const pedras = pedrasDoRecife();
+      let melhorIdx = -1;
+      let melhorDist = Infinity;
+      for (let i = 0; i < pedras.length; i += 1) {
+        if (presas.has(i)) continue;
+        const d = Math.hypot(p.x - pedras[i].x, p.z - pedras[i].z);
+        if (d <= 4 && d < melhorDist) {
+          melhorDist = d;
+          melhorIdx = i;
+        }
+      }
+      if (melhorIdx >= 0) {
+        return { tipo: 'ilha', acao: 'prender-muda-coral', indice: melhorIdx, rotulo: 'E: prender a muda de coral' };
+      }
+    }
+  }
+
+  for (const esp of ['agua', 'cristal', 'gelo', 'lua']) {
+    const f = il.filhotes?.[esp];
+    if (!f) continue;
+    const posF = contexto.posFilhotes?.[esp] ?? posicaoHomeFilhoteParte2(esp);
+    const chaoF = Math.max(0, alturaDoTerreno(posF.x, posF.z));
+    if (Math.hypot(p.x - posF.x, p.z - posF.z) <= 5.5 && (p.y ?? 0) - chaoF <= 4) {
+      return { tipo: 'ilha', acao: 'brincar-filhote', especie: esp, rotulo: `E: brincar com ${f.nome}` };
+    }
+  }
+
+  return null;
+}
+
+/** Executa a ação da tecla E para os capítulos 4 a 7. */
+export function executarAcaoParte2(estado, acao) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il) || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  const p2 = obterParte2(il);
+  const nivel = estado.nivel ?? 'aventura';
+  const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  const eventos = [];
+  let proximo = estado;
+  const falanteAgua = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.agua];
+
+  if (acao.acao === 'pegar-muda-coral' && p2.capitulo === 4 && (p2.etapa === 'viveiro' || p2.etapa === 'recife')) {
+    const meta = MUDAS_DE_CORAL[nivel] ?? MUDAS_DE_CORAL.aventura;
+    const faltam = Math.max(1, meta - (p2.recife?.length ?? 0));
+    const primeira = !p2.dados?.pegouPrimeiraMuda;
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          etapa: 'recife',
+          dados: {
+            ...(p2.dados ?? {}),
+            carregando: 'coral',
+            faltam,
+            pegouPrimeiraMuda: true,
+            leituraProfPos: null,
           },
         },
       },
-      eventos: [{ tipo: 'salvar' }],
     };
+    if (primeira) {
+      const resD = descobrir(proximo, 'viveiro-de-corais', { dia, quadrado: quadradoDe(VIVEIRO.x, VIVEIRO.z) });
+      if (resD.nova) {
+        proximo = resD.estado;
+        eventos.push({ tipo: 'descoberta', id: 'viveiro-de-corais', entrada: resD.entrada });
+      }
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap4Muda1, falante: falanteAgua });
+    }
+    eventos.push({ tipo: 'pegarCoral' });
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
   }
 
-  return { estado, eventos: [] };
+  if (acao.acao === 'prender-muda-coral' && p2.capitulo === 4 && p2.etapa === 'recife' && p2.dados?.carregando === 'coral') {
+    const pedras = pedrasDoRecife();
+    const idx = acao.indice;
+    const pedra = pedras[idx];
+    if (!pedra || (p2.recife ?? []).includes(idx)) return { estado, eventos: [] };
+
+    const prof = profundidade(pedra.x, pedra.z);
+    const [min, max] = FAIXA_DOS_CORAIS[nivel] ?? FAIXA_DOS_CORAIS.aventura;
+    if (prof < min) {
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: FALAS_PARTE_2.cap4Rasa,
+        falante: falanteAgua,
+        chave: 'profundimetro',
+        duracao: 0,
+      });
+      eventos.push({ tipo: 'som', som: 'erro' });
+      return { estado, eventos };
+    }
+    if (prof > max) {
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: FALAS_PARTE_2.cap4Funda,
+        falante: falanteAgua,
+        chave: 'profundimetro',
+        duracao: 0,
+      });
+      eventos.push({ tipo: 'som', som: 'erro' });
+      return { estado, eventos };
+    }
+
+    const novoRecife = [...(p2.recife ?? []), idx];
+    const meta = MUDAS_DE_CORAL[nivel] ?? MUDAS_DE_CORAL.aventura;
+    const faltam = Math.max(0, meta - novoRecife.length);
+    const terminou = faltam <= 0;
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          etapa: terminou ? 'dormir' : 'recife',
+          recife: novoRecife,
+          dados: {
+            ...(p2.dados ?? {}),
+            carregando: null,
+            faltam,
+            leituraProfPos: null,
+          },
+        },
+      },
+    };
+    eventos.push({
+      tipo: 'prendeuCoral',
+      indice: idx,
+      pos: { x: pedra.x, y: alturaDoTerreno(pedra.x, pedra.z), z: pedra.z },
+    });
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap4Prender, falante: falanteAgua });
+    if (terminou) {
+      const resD = descobrir(proximo, 'recife-novo', { dia, quadrado: quadradoDe(pedra.x, pedra.z) });
+      if (resD.nova) {
+        proximo = resD.estado;
+        eventos.push({ tipo: 'descoberta', id: 'recife-novo', entrada: resD.entrada });
+      }
+    }
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'brincar-filhote') {
+    const home = posicaoHomeFilhoteParte2(acao.especie);
+    eventos.push({
+      tipo: 'brincarFilhote',
+      especie: acao.especie,
+      pos: { x: home.x, y: Math.max(0, alturaDoTerreno(home.x, home.z)), z: home.z },
+    });
+    return { estado, eventos };
+  }
+
+  return { estado, eventos };
+}
+
+/** Verdadeiro quando o sono muda o chão do mundo da Parte 2 (recarrega a página). */
+export function sonoMudaChaoParte2(ilhaNova) {
+  if (!parte1Completa(ilhaNova)) return false;
+  const p2 = obterParte2(ilhaNova);
+  return p2.capitulo === 4 && p2.etapa === 'dormir' && !(p2.marcas ?? []).includes('recife');
+}
+
+/** Verdadeiro quando o sono avança uma etapa da história da Parte 2. */
+export function sonoMudaHistoriaParte2(ilhaNova) {
+  if (!parte1Completa(ilhaNova)) return false;
+  const p2 = obterParte2(ilhaNova);
+  return (p2.capitulo === 4 && p2.etapa === 'dormir')
+    || (p2.capitulo === 7 && p2.etapa === 'dormir');
+}
+
+/** Aplica a transição de sono da Parte 2 (acende marca `recife` no cap. 4 e avança etapa). */
+export function aplicarSonoParte2(estado) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il)) return estado;
+  const p2 = obterParte2(il);
+  if (p2.capitulo === 4 && p2.etapa === 'dormir') {
+    const marcas = (p2.marcas ?? []).includes('recife') ? p2.marcas : [...(p2.marcas ?? []), 'recife'];
+    return {
+      ...estado,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          etapa: 'ver',
+          marcas,
+        },
+      },
+    };
+  }
+  return estado;
+}
+
+/** Grava o nome do filhote dos capítulos 4 a 7, descobre a entrada e fecha o capítulo no hub. */
+export function confirmarNomeFilhoteParte2(estado, especie, texto) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il) || !NOMES_FILHOTE_PARTE_2[especie]) return { estado, eventos: [] };
+  const p2 = obterParte2(il);
+  const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  const padrao = NOMES_FILHOTE_PARTE_2[especie][0];
+  const nome = normalizarNomeParte2(texto, padrao);
+  const prontos = (il.dados?.ovosProntos ?? []).filter(e => e !== especie);
+  const capFeito = CAPITULO_DO_AMIGO[especie];
+  const feitos = capFeito && !(p2.feitos ?? []).includes(capFeito)
+    ? [...(p2.feitos ?? []), capFeito]
+    : (p2.feitos ?? []);
+  const home = posicaoHomeFilhoteParte2(especie);
+  const quad = quadradoDe(home.x, home.z);
+
+  const pausados = p2.dados?.pausados;
+  const novosDados = pausados && typeof pausados === 'object' && Object.keys(pausados).length > 0
+    ? { pausados }
+    : {};
+
+  let proximo = {
+    ...estado,
+    ilhaNova: {
+      ...il,
+      filhotes: {
+        ...(il.filhotes ?? {}),
+        [especie]: { nome, dia },
+      },
+      dados: { ...(il.dados ?? {}), ovosProntos: prontos },
+      parte2: {
+        ...p2,
+        capitulo: null,
+        etapa: null,
+        feitos,
+        dados: novosDados,
+      },
+    },
+  };
+
+  const eventos = [
+    {
+      tipo: 'falaIlha',
+      texto: formatarFala(FALAS_PARTE_2.depoisNome, { filhote: nome }),
+      falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO[especie]],
+    },
+  ];
+  const resD = descobrir(proximo, `filhote-${especie}`, { dia, quadrado: quad });
+  if (resD.nova) {
+    proximo = resD.estado;
+    eventos.push({ tipo: 'descoberta', id: `filhote-${especie}`, entrada: resD.entrada });
+  }
+  eventos.push({ tipo: 'salvar' });
+  return { estado: proximo, eventos, nome };
 }
 
 export function temPistaParte2(estado) {
@@ -377,7 +804,25 @@ export function alvoDaParte2(estado, { lugarPorId } = {}) {
     case '4.viveiro':
       return { x: VIVEIRO.x, y: 2, z: VIVEIRO.z, nome: 'Berçário de corais' };
     case '4.recife':
+      if (p2.dados?.carregando === 'coral') {
+        const presas = new Set(p2.recife ?? []);
+        const pedras = pedrasDoRecife();
+        const pos = estado?.posicao ?? PISCINA;
+        let melhor = null;
+        let melhorD = Infinity;
+        for (let i = 0; i < pedras.length; i += 1) {
+          if (presas.has(i) || !pedraBoa(profundidade(pedras[i].x, pedras[i].z), estado?.nivel ?? 'aventura')) continue;
+          const d = Math.hypot(pedras[i].x - pos.x, pedras[i].z - pos.z);
+          if (d < melhorD) {
+            melhorD = d;
+            melhor = pedras[i];
+          }
+        }
+        if (melhor) return { x: melhor.x, y: 1, z: melhor.z, nome: 'Pedra do recife' };
+      }
+      return { x: VIVEIRO.x, y: 2, z: VIVEIRO.z, nome: 'Berçário de corais' };
     case '4.ver':
+    case '4.ovo':
     case '4.nome':
       return { x: PISCINA.x, y: 2, z: PISCINA.z, nome: 'Recife da Ilha Misteriosa' };
     case '4.dormir':
@@ -463,10 +908,15 @@ export function textoDaPistaParte2(estado, nivelValido = 'aventura', { pos, alvo
   }
 
   const alvoReal = alvo ?? alvoDaParte2(estado, { lugarPorId });
-  const rumo = alvoReal && pos && rumoEntre ? rumoPorExtenso(rumoEntre(pos, alvoReal)) : null;
+  const posReal = pos ?? estado?.posicao ?? null;
+  const rumoSigla = alvoReal && posReal
+    ? (rumoEntre ? rumoEntre(posReal, alvoReal) : rumoDe((Math.atan2(alvoReal.x - posReal.x, -(alvoReal.z - posReal.z)) * 180) / Math.PI))
+    : null;
+  const rumo = rumoSigla ? rumoPorExtenso(rumoSigla) : null;
   const quad = alvoReal ? quadradoDe(alvoReal.x, alvoReal.z) : null;
+  const sufixoRumo = rumo ? ` (rumo ${rumo})` : '';
   const texto = nivelValido === 'aventura' && alvoReal && quad && !textoBase.includes(quad)
-    ? `${textoBase} Quadrado ${quad} (rumo ${rumo}).`
+    ? `${textoBase} Quadrado ${quad}${sufixoRumo}.`
     : textoBase;
   const yAlvo = alvoReal ? (alvoReal.y ?? Math.max(0, alturaDoTerreno(alvoReal.x, alvoReal.z)) + 4) : null;
 

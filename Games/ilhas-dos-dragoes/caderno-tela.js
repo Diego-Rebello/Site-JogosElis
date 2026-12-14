@@ -201,8 +201,10 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     if (entrada.id?.startsWith('filhote-')) {
       const esp = entrada.id.replace('filhote-', '');
       const f = estado?.ilhaNova?.filhotes?.[esp];
+      const nome = f?.nome || entrada.nome;
       return formatarFala(entrada.texto, {
-        filhote: f?.nome || entrada.nome,
+        filhote: nome,
+        nome,
         dia: f?.dia || 1,
       });
     }

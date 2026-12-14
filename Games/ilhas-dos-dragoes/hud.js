@@ -266,6 +266,8 @@ export function criarHud({
     termometroForcado = false,
     temperaturaForcada = null,
     termometroNoAr = false,
+    profundimetroForcado = false,
+    profundidadeForcada = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -274,6 +276,10 @@ export function criarHud({
       forcar: termometroForcado,
       temperaturaForcada,
       noAr: termometroNoAr,
+    });
+    expansao()?.atualizarHudParte2?.(raiz, estado, {
+      profundimetroForcado,
+      profundidadeForcada,
     });
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
@@ -350,7 +356,7 @@ export function criarHud({
     }
     if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
-      elIlha.textContent = `${ultimasIlha} de 13`;
+      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 26}`;
     }
 
     atualizarBussola(posicao.direcao);

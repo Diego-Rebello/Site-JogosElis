@@ -4,6 +4,7 @@
 import { alturaDoTerreno, ilhaMaisProxima } from './mundo.js';
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ehNoite } from './amigos.js';
+import { PISCINA } from './ilha-parte2.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 export const DISTANCIA_TELEPORTE = 150;
@@ -48,6 +49,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'Olha o mar! Quer mergulhar?',
     noite: 'De noite o mar fica escuro e calmo.',
     misteriosa: 'O mar aqui está morninho!',
+    recife: 'Os peixinhos já acharam os corais!',
   }),
   cristal: Object.freeze({
     decolar: 'Escuta o vento nas minhas asas!',
@@ -324,7 +326,11 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
   } else if (prox.d <= 1.1) {
     const ilhaId = prox.ilha?.id;
     const casa = ILHA_DE_CASA[companhia.amigoId];
-    if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
+    if (companhia.amigoId === 'agua' && estado?.ilhaNova?.parte2?.marcas?.includes?.('recife')
+      && Math.hypot(pos.x - PISCINA.x, pos.z - PISCINA.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'recife') {
+      gatilho = 'recife';
+    } else if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
       gatilho = 'misteriosa';
     } else if (companhia.amigoId === 'gelo' && ilhaId === 'vulcao' && companhia.ultimaIlhaComentario !== 'vulcao') {
       gatilho = 'vulcao';
@@ -359,8 +365,8 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
     jaDecolar: atual.jaDecolar || gatilho === 'decolar',
     jaNoite: atual.jaNoite || gatilho === 'noite',
     tempoNoMar: gatilho === 'mar' ? 0 : tempoNoMar,
-    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao'].includes(gatilho)
-      ? (gatilho === 'misteriosa' ? 'misteriosa' : (gatilho === 'vulcao' ? 'vulcao' : ILHA_DE_CASA[companhia.amigoId]))
+    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao', 'recife'].includes(gatilho)
+      ? (gatilho === 'misteriosa' || gatilho === 'recife' ? gatilho : (gatilho === 'vulcao' ? 'vulcao' : ILHA_DE_CASA[companhia.amigoId]))
       : atual.ultimaIlhaComentario,
   };
   return { companhia: atual, fala: texto };

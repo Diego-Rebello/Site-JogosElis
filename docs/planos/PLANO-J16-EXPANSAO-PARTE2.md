@@ -587,6 +587,12 @@ piscina, peixes, cena do ovo, nome e filhote.
 
 **Piloto C1:** do Santuário ao nome, com teclas, no Desafio.
 
+**Feito em 2026-12-14.**
+- Implementado o Capítulo 4 completo (seção 3.5 e Apêndices A.2/A.3/B): 13 entradas da Parte 2 em `dados.js` (`misteriosa.total` `13 → 26`) e textos P10 de `OVOS_INFO`; `parte2-telas.js` no pedaço `expansao` (profundímetro 200 px, ponteiro 44×6 px, faixa verde no Passeio); lógica pura em `parte2.js`, `ilha-nova.js`, `jogo.js` e `companhia.js` (boia/viveiro, verificação de altura na coleta e brincadeira, pedras boas/ruins nos 3 níveis, profundímetro com `chave: 'profundimetro'`, sono com recarga `recife` → `4.ver` e cena `ovo-agua`); cena 3D em `cena/ilha-parte2.js`, `cena/ilha-nova.js` e `tela.js` (viveiro com culling próprio, algas no recife, `piscinaNatural`, 6 peixes-palhaço com estátua > 16 m, cena de 10 s do ovo, `filhote-agua` e vistas dev `viveiro`/`recife`/`piscina`/`?tela=profundimetro`).
+- `npm run typecheck` limpo; `npm test`: **106 arquivos verdes, 1 pulado** (`salvo-elis`), **1.114 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2c.test.js` com passos reais de voo/nado/mergulho do viveiro às pedras boas nos 3 níveis, pedras rasas/fundas, profundímetro, recarga com marca `recife` e nomeação).
+- `npm run build`: `ilhas-dos-dragoes` **156,27 kB gzip** (454,45 kB, ≤ 158 kB), `expansao` **42,78 kB gzip** (121,27 kB, ≤ 70 kB); `npm run conferir` limpo (**33 páginas, 0 erros**).
+- `?medir` em gameplay com marca `recife` (`?passo=p2.4.ver`): geral Normal **120 chamadas · 209.490 triângulos** / Bonito **122 chamadas · 209.316 triângulos**; piscina Normal **110 chamadas · 170.850 triângulos** / Bonito **113 chamadas · 172.770 triângulos**, 0 erros. Capturas (`viveiro`, `recife`, `piscina` e 2× profundímetro; caixa `x 1174–1350, y 116–528`, água 200 px, ponteiro 44×6 px, teclas `y 670`) conferidas contra a R2. Piloto C1 no Desafio com teclas reais concluiu do Santuário à nomeação (`Marola`, `feitos: [4]`, 4 entradas no caderno) com 0 erros de console.
+
 ### Etapa 2D — Capítulo 5
 
 Seção 3.6 inteira: pergunta, página, gafanhoto, Canto, seguir, calango nas costas, ordem errada,

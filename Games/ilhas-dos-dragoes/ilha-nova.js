@@ -12,8 +12,10 @@ import {
 } from './ilha-nova-base.js';
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
-  alvoDaParte2, atualizarParte2, escolherAmigoParte2, normalizarParte2, parte1Completa,
-  parte2Completa, precisaConfirmarTrocaParte2, temPistaParte2, textoDaPistaParte2,
+  acaoParte2Perto, alvoDaParte2, aplicarSonoParte2, atualizarParte2, confirmarNomeFilhoteParte2,
+  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, normalizarParte2, parte1Completa,
+  parte2Completa, posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, sonoMudaChaoParte2,
+  sonoMudaHistoriaParte2, temPistaParte2, textoDaPistaParte2,
 } from './parte2.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
@@ -56,28 +58,28 @@ export const OVOS_INFO = Object.freeze({
     precisa: 'uma piscina natural com vida',
     sinal: 'peixe',
     capitulo: 4,
-    deVerdade: 'Nas poças entre as rochas da maré moram peixinhos, crustáceos e algas.',
+    deVerdade: 'Corais, peixes e algas formam um recife: cada um ajuda o outro a viver.',
   }),
   cristal: Object.freeze({
     amigo: 'dragão-cristal',
     precisa: 'a ilha cantando',
     sinal: 'nota',
     capitulo: 5,
-    deVerdade: 'O vento soprando por fendas nas pedras faz sons graves e agudos como uma flauta natural.',
+    deVerdade: 'Sem o Sol, o capim não cresce; sem capim, não há gafanhoto; sem gafanhoto, o calango passa fome.',
   }),
   gelo: Object.freeze({
     amigo: 'dragão-gelo',
     precisa: 'frio, uns 4 °C',
     sinal: 'floco',
     capitulo: 6,
-    deVerdade: 'No alto das montanhas o ar é bem mais frio e pode nevar até perto do mar.',
+    deVerdade: 'A palha é cheia de ar, e o ar parado segura o frio. É por isso que o gelo coberto demora a derreter.',
   }),
   lua: Object.freeze({
     amigo: 'dragão-lua',
     precisa: 'uma noite de Lua cheia',
     sinal: 'lua-cheia',
     capitulo: 7,
-    deVerdade: 'A luz da Lua cheia vem do Sol batendo nela e ajuda animais noturnos a enxergar à noite.',
+    deVerdade: 'A luz da Lua cheia é a luz do Sol batendo nela. Numa praia escura, é ela que deixa o mar mais claro que a areia.',
   }),
 });
 
@@ -298,6 +300,15 @@ export function retomarAoCarregar(estado) {
   }
   if (il.capitulo === 3 && il.etapa === 'ver' && il.dados?.chocouFolha) {
     return { ...estado, ilhaNova: { ...il, etapa: 'nome' } };
+  }
+  if (parte1Completa(il)) {
+    const p2 = il.parte2;
+    if (p2?.capitulo === 4 && p2.etapa === 'ovo') {
+      return {
+        ...estado,
+        ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome' } },
+      };
+    }
   }
   return estado;
 }
@@ -624,6 +635,11 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     }
   }
 
+  if (parte1Completa(il)) {
+    const acaoP2 = acaoParte2Perto(estado, contexto);
+    if (acaoP2) return acaoP2;
+  }
+
   for (const esp of ['brasa', 'nuvem', 'folha']) {
     const f = il.filhotes?.[esp];
     if (!f) continue;
@@ -641,6 +657,9 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
 export function executarAcaoIlhaNova(estado, acao) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  if (parte1Completa(il) && !(acao.acao === 'brincar-filhote' && ['brasa', 'nuvem', 'folha'].includes(acao.especie))) {
+    return executarAcaoParte2(estado, acao);
+  }
   const p = estado.posicao;
   const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
   const quad = quadradoDe(p.x, p.z);
@@ -796,6 +815,9 @@ export function executarAcaoIlhaNova(estado, acao) {
 export function confirmarNomeFilhote(estado, especie, texto) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !NOMES_DE_FILHOTE[especie]) return { estado, eventos: [] };
+  if (['agua', 'cristal', 'gelo', 'lua'].includes(especie)) {
+    return confirmarNomeFilhoteParte2(estado, especie, texto);
+  }
   const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
   const padrao = NOMES_DE_FILHOTE[especie][0];
   const nome = padrao ? normalizarFilhote(texto, padrao) : 'Faísca';
@@ -1733,4 +1755,10 @@ registrarExpansaoPura({
   precisaConfirmarTrocaParte2,
   atualizarParte2,
   ilhaDaParte2,
+  leituraProfundimetro,
+  sonoMudaChaoParte2,
+  sonoMudaHistoriaParte2,
+  aplicarSonoParte2,
+  confirmarNomeFilhote,
+  posicaoHomeFilhoteParte2,
 });

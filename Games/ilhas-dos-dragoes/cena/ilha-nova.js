@@ -792,7 +792,10 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
       const o = ovosMesh.get(esp);
       const halo = halosOvo.get(esp);
       if (!o || !halo) continue;
-      const visivel = ovosVisiveisCena ? ovosVisiveisCena.has(esp) : !filhotes[esp];
+      const p2 = il.parte2;
+      const foraDoBercario = (esp === 'agua' && p2?.capitulo === 4 && ['ovo', 'nome'].includes(p2.etapa))
+        || (esp === 'cristal' && p2?.capitulo === 5 && ['ovo', 'nome'].includes(p2.etapa));
+      const visivel = ovosVisiveisCena ? ovosVisiveisCena.has(esp) : (!filhotes[esp] && !foraDoBercario);
       o.visible = visivel;
       halo.visible = visivel && prontos.has(esp);
       if (visivel && ovoChocandoEspecie === esp && !movimentoReduzido) {
