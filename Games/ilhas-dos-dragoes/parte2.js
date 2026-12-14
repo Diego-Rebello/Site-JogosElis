@@ -7,7 +7,7 @@ import { descobrir } from './caderno.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
 import {
-  ILHA_MISTERIOSA, CHEGADA, PRAIA_DO_BERCARIO, plantasDaIlha,
+  ILHA_MISTERIOSA, CHEGADA, LADOS, PRAIA_DO_BERCARIO, plantasDaIlha,
 } from './ilha-misteriosa.js';
 import { criarEstadoParte2 } from './ilha-nova-base.js';
 import {
@@ -88,6 +88,16 @@ export function proximoBichoDaCadeia(p2, nivel = 'aventura') {
   return bichosNecessariosCap5(nivel).find(b => !trazidos.has(b)) ?? null;
 }
 
+/**
+ * Verdadeiro quando a comida do bicho já está no capinzal. O beija-flor come das flores da ilha,
+ * que sempre estão lá: ele vale em qualquer hora (Desafio). Os outros seguem a fila principal.
+ */
+export function bichoNaOrdemCap5(p2, bicho) {
+  if (bicho === 'beija-flor') return true;
+  const trazidos = new Set(p2?.dados?.bichosNaIlha ?? []);
+  return ORDEM_CADEIA_AVENTURA.find(b => !trazidos.has(b)) === bicho;
+}
+
 function arbustosDaIlhaMisteriosa() {
   return plantasDaIlha(3).filter(pl => pl.tipo === 'arbusto');
 }
@@ -154,6 +164,14 @@ const CAPITULOS_SET = new Set(CAPITULOS_PARTE_2);
 const MARCAS_SET = new Set(MARCAS_DA_PARTE_2);
 const LUGARES_FRIO_SET = new Set(LUGARES_DO_FRIO.map(l => l.id));
 const ETAPAS_SEM_AMIGO = new Set(['dormir', 'ver', 'ovo', 'nome']);
+/** Onde ela fica na cena do ovo-d’água: na grama, do lado da terra, olhando a piscina. */
+function lugarDaElisNaPiscina() {
+  const a = ((LADOS.piscina + 180) * Math.PI) / 180;
+  const x = PISCINA.x + Math.cos(a) * (PISCINA.raio + 8);
+  const z = PISCINA.z + Math.sin(a) * (PISCINA.raio + 8);
+  const direcao = (((Math.atan2(PISCINA.x - x, -(PISCINA.z - z)) * 180) / Math.PI) + 360) % 360;
+  return { x, y: Math.max(0, alturaDoTerreno(x, z)), z, direcao, modo: 'chao' };
+}
 const BOIAS_VIVEIRO_LOCAIS = Object.freeze([
   [-1.7, -1.9], [1.7, -1.9], [-1.7, 1.9], [1.7, 1.9],
 ]);
@@ -606,6 +624,8 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
       const ovosProntos = [...new Set([...(il.dados?.ovosProntos ?? []), 'agua'])];
       proximo = {
         ...proximo,
+        // A cena do ovo é filmada de trás dela, em pé na grama, olhando a piscina (vista `piscina` da R2).
+        posicao: { ...p, ...lugarDaElisNaPiscina(), velocidade: 0, vy: 0 },
         ilhaNova: {
           ...il,
           dados: { ...(il.dados ?? {}), ovosProntos },
@@ -708,8 +728,7 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
 
     const alturaCap = Math.max(0, alturaDoTerreno(CAPINZAL.x, CAPINZAL.z));
     if (chegouNoCapinzal(p, seg.bicho) && (p.y ?? 0) <= alturaCap + 45) {
-      const esperado = proximoBichoDaCadeia(p2, nivel);
-      if (seg.bicho !== esperado) {
+      if (!bichoNaOrdemCap5(p2, seg.bicho)) {
         proximo = {
           ...proximo,
           ilhaNova: {
@@ -1150,6 +1169,25 @@ export function confirmarNomeFilhoteParte2(estado, especie, texto) {
   return { estado: proximo, eventos, nome };
 }
 
+/** A espécie cujo nome falta escolher (etapa `nome` de um capítulo aberto), ou null. */
+export function nomePendenteParte2(ilhaNova) {
+  if (!parte1Completa(ilhaNova)) return null;
+  const p2 = obterParte2(ilhaNova);
+  const especie = AMIGO_DA_PARTE_2[p2.capitulo];
+  return p2.etapa === 'nome' && especie && !ilhaNova.filhotes?.[especie] ? especie : null;
+}
+
+/** O que fica depois de uma cena da Parte 2 (o fim da cena do ovo leva ao nome). */
+export function fecharCenaParte2(estado, tipo) {
+  const il = estado?.ilhaNova;
+  const especie = { 'ovo-agua': 'agua', 'ovo-cristal': 'cristal' }[tipo];
+  if (!especie || !parte1Completa(il)) return { estado, nome: null };
+  return {
+    estado: { ...estado, ilhaNova: { ...il, parte2: { ...obterParte2(il), etapa: 'nome' } } },
+    nome: especie,
+  };
+}
+
 export function temPistaParte2(estado) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il)) return false;
@@ -1303,7 +1341,8 @@ export function textoDaPistaParte2(estado, nivelValido = 'aventura', { pos, alvo
     const chave = `${p2.capitulo}.${p2.etapa}`;
     const modelo = PISTAS_PARTE_2[chave] ?? PISTAS_PARTE_2['p2.hub'];
     const proxBicho = proximoBichoDaCadeia(p2, nivelValido) ?? 'gafanhoto';
-    const ultimo = proxBicho === 'beija-flor' ? 'flor' : (p2.dados?.ultimoBicho ?? 'capim');
+    // O elo antes do próximo, e não o último trazido: no Desafio o beija-flor pode vir antes.
+    const ultimo = proxBicho === 'beija-flor' ? 'flor' : (CADEIA[CADEIA.indexOf(proxBicho) - 1] ?? 'capim');
     const faltam = Math.max(1, p2.dados?.faltam ?? 1);
     textoBase = formatarFala(modelo, {
       n: faltam,

@@ -2091,7 +2091,7 @@ async function iniciarJogo() {
     cenaIlhaAtiva = {
       tipo,
       t: 0,
-      duracao: tipo === 'ovo-agua' ? 10 : (tipo === 'ovo-cristal' ? 12 : (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24))),
+      duracao: ilhaParte2Cena?.duracaoDaCena?.(tipo) ?? (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24)),
       falaIdx: 0,
       amigoFalando: null,
       ovosPostos: [],
@@ -2187,8 +2187,7 @@ async function iniciarJogo() {
     ilhaNovaCena?.atualizarCenaAmigos?.(0, 0, 24, camera.position, { ativo: false });
     ilhaNovaCena?.atualizarCenaOvos?.(0, 0, 24, camera.position, estado.ilhaNova?.bercario, { ativo: false });
     ilhaNovaCena?.atualizarCenaChoca?.(0, 0, especieChoca, estado.ilhaNova?.bercario, { ativo: false });
-    ilhaParte2Cena?.atualizarCenaOvoAgua?.(0, 0, estado, camera.position, { ativo: false });
-    ilhaParte2Cena?.atualizarCenaOvoCristal?.(0, 0, estado, camera.position, { ativo: false });
+    ilhaParte2Cena?.encerrarCenas?.();
     if (hudFestivalPular && !estado.festivalEmCurso) {
       hudFestivalPular.hidden = true;
       if (hudFestivalPular.firstChild) hudFestivalPular.firstChild.textContent = 'Pular a festa ';
@@ -2217,28 +2216,14 @@ async function iniciarJogo() {
       else if (especieChoca === 'folha') estado = { ...estado, ilhaNova: { ...estado.ilhaNova, etapa: 'nome' } };
       abrirNomeFilhote(especieChoca);
       return;
-    } else if (tipo === 'ovo-agua') {
-      estado = {
-        ...estado,
-        ilhaNova: {
-          ...estado.ilhaNova,
-          parte2: { ...estado.ilhaNova.parte2, etapa: 'nome' },
-        },
-      };
+    } else if (ilhaParte2Cena?.duracaoDaCena?.(tipo)) {
+      const fimP2 = expansao()?.fecharCenaParte2?.(estado, tipo);
+      if (fimP2) estado = fimP2.estado;
       salvarAgora();
-      abrirNomeFilhote('agua');
-      return;
-    } else if (tipo === 'ovo-cristal') {
-      estado = {
-        ...estado,
-        ilhaNova: {
-          ...estado.ilhaNova,
-          parte2: { ...estado.ilhaNova.parte2, etapa: 'nome' },
-        },
-      };
-      salvarAgora();
-      abrirNomeFilhote('cristal');
-      return;
+      if (fimP2?.nome) {
+        abrirNomeFilhote(fimP2.nome);
+        return;
+      }
     }
     if (controleCamera) controleCamera.posicionarImediato(estado);
   }
@@ -2976,8 +2961,11 @@ async function iniciarJogo() {
     atualizarPausaUI();
     atualizarTelasComeco();
     const ilCarregada = estado.ilhaNova;
-    if (ilCarregada?.aberta && ilCarregada.etapa === 'nome') {
-      const espPendente = ilCarregada.capitulo === 1 ? 'brasa' : (ilCarregada.capitulo === 2 ? 'nuvem' : (ilCarregada.capitulo === 3 ? 'folha' : null));
+    if (ilCarregada?.aberta) {
+      // Parte 1: `etapa` 'nome' do capítulo. Parte 2: a Parte 1 fica em 4/esperar e o nome mora em `parte2`.
+      const espPendente = ilCarregada.etapa === 'nome'
+        ? (ilCarregada.capitulo === 1 ? 'brasa' : (ilCarregada.capitulo === 2 ? 'nuvem' : (ilCarregada.capitulo === 3 ? 'folha' : null)))
+        : (exp?.nomePendenteParte2?.(ilCarregada) ?? null);
       if (espPendente && !ilCarregada.filhotes?.[espPendente]) {
         abrirNomeFilhote(espPendente);
       }
@@ -3926,57 +3914,16 @@ async function iniciarJogo() {
             ilhaNovaCena?.atualizarCenaChoca?.(t, cenaIlhaAtiva.t, cenaIlhaAtiva.especie, estado.ilhaNova?.bercario, {
               ativo: true,
             });
-          } else if (cenaIlhaAtiva.tipo === 'ovo-agua' && expCena?.PISCINA && expCena?.LADOS) {
-            const PIS = expCena.PISCINA;
-            const angE = (expCena.LADOS.piscina + 180) * (Math.PI / 180);
-            const Ex = PIS.x + Math.cos(angE) * (PIS.raio + 8);
-            const Ez = PIS.z + Math.sin(angE) * (PIS.raio + 8);
-            const yE = Math.max(0, alturaDoTerreno(Ex, Ez));
-            const n = Math.hypot(PIS.x - Ex, PIS.z - Ez) || 1;
-            const fx = (PIS.x - Ex) / n;
-            const fz = (PIS.z - Ez) / n;
-            const camX = Ex - fx * 5.5 - fz * 3.5;
-            const camZ = Ez - fz * 5.5 + fx * 3.5;
-            const camY = Math.max(Math.max(0, alturaDoTerreno(camX, camZ)), yE) + 3;
-            camera.position.set(camX, camY, camZ);
-            camera.fov = 55;
-            camera.updateProjectionMatrix();
-            camera.lookAt(PIS.x, -0.4, PIS.z);
-            if (cenaIlhaAtiva.t >= 8.2 && !cenaIlhaAtiva.cascaSolta) {
-              cenaIlhaAtiva.cascaSolta = true;
-              tocar('acerto');
-              const angO = (expCena.LADOS.piscina + 150) * (Math.PI / 180);
-              efeitos.dispararBrincadeiraFilhote('agua', { x: PIS.x + Math.cos(angO) * 2.2, y: 0.25, z: PIS.z + Math.sin(angO) * 2.2 });
+          } else {
+            const quadroP2 = ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
+            if (quadroP2) {
+              if (quadroP2.casca && !cenaIlhaAtiva.cascaSolta) {
+                cenaIlhaAtiva.cascaSolta = true;
+                tocar('acerto');
+                efeitos.dispararBrincadeiraFilhote(cenaIlhaAtiva.especie, quadroP2.casca);
+              }
+              amigosCena.atualizar(t, estado, camera.position, { ocultarTodos: true });
             }
-            amigosCena.atualizar(t, estado, camera.position, { ocultarTodos: true });
-            ilhaParte2Cena?.atualizarCenaOvoAgua?.(t, cenaIlhaAtiva.t, estado, camera.position, { ativo: true });
-          } else if (cenaIlhaAtiva.tipo === 'ovo-cristal' && expCena?.TUBO && expCena?.LADOS) {
-            const T = expCena.TUBO;
-            const K = expCena.CAPINZAL;
-            const angE = expCena.LADOS.tubo * (Math.PI / 180);
-            const Ex = T.x + Math.cos(angE) * 8;
-            const Ez = T.z + Math.sin(angE) * 8;
-            const yE = Math.max(0, alturaDoTerreno(Ex, Ez));
-            const n = Math.hypot(T.x - Ex, T.z - Ez) || 1;
-            const fx = (T.x - Ex) / n;
-            const fz = (T.z - Ez) / n;
-            if (cenaIlhaAtiva.t < 4.0) {
-              const yK = Math.max(0, alturaDoTerreno(K.x, K.z));
-              camera.position.set(K.x - 10, yK + 6.5, K.z + 10);
-              camera.lookAt(K.x, yK + 2, K.z);
-            } else {
-              camera.position.set(Ex - fx * 9 - fz * 4, yE + 4.5, Ez - fz * 9 + fx * 4);
-              camera.lookAt(T.x, T.y + 2, T.z);
-            }
-            camera.fov = 55;
-            camera.updateProjectionMatrix();
-            if (cenaIlhaAtiva.t >= 10.7 && !cenaIlhaAtiva.cascaSolta) {
-              cenaIlhaAtiva.cascaSolta = true;
-              tocar('acerto');
-              efeitos.dispararBrincadeiraFilhote('cristal', { x: T.x, y: T.y + 0.5, z: T.z });
-            }
-            amigosCena.atualizar(t, estado, camera.position, { ocultarTodos: true });
-            ilhaParte2Cena?.atualizarCenaOvoCristal?.(t, cenaIlhaAtiva.t, estado, camera.position, { ativo: true });
           }
           const pCena = estado.posicao;
           dragaoJogador.raiz.position.set(pCena.x, pCena.y, pCena.z);
@@ -3990,7 +3937,7 @@ async function iniciarJogo() {
           ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movRed });
           ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
             movimentoReduzido: movRed,
-            ocultarFilhoteEspecie: cenaIlhaAtiva.tipo === 'ovo-agua' ? 'agua' : (cenaIlhaAtiva.tipo === 'ovo-cristal' ? 'cristal' : null),
+            ocultarFilhoteEspecie: ilhaParte2Cena?.duracaoDaCena?.(cenaIlhaAtiva.tipo) ? cenaIlhaAtiva.especie : null,
           });
           segredosCena.atualizar(t, estado, camera.position);
           efeitos.atualizar(t, estado, {

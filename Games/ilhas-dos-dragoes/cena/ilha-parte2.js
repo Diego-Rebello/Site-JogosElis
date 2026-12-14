@@ -855,6 +855,68 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
+  // ---- As cenas da Parte 2: a câmera e as peças ficam aqui, no pedaço; o tela.js só chama. ----
+  const CENAS = {
+    'ovo-agua': { duracao: 10, casca: 8.2 },
+    'ovo-cristal': { duracao: 12, casca: 10.7 },
+  };
+
+  /** Duração (s) de uma cena da Parte 2, ou null se o tipo não é dela. */
+  function duracaoDaCena(tipo) {
+    return CENAS[tipo]?.duracao ?? null;
+  }
+
+  function olharDe(camera, de, para) {
+    camera.position.set(de[0], de[1], de[2]);
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+    camera.lookAt(para[0], para[1], para[2]);
+  }
+
+  /**
+   * Um quadro de uma cena da Parte 2: põe a câmera e as peças. Devolve null se o tipo não é dela;
+   * senão `{ casca }`, com o lugar onde o ovo choca a partir do instante em que a casca solta.
+   */
+  function quadroDaCena(tipo, t, tempo, estado, camera) {
+    const cfg = CENAS[tipo];
+    if (!cfg) return null;
+    let casca;
+    if (tipo === 'ovo-agua') {
+      const E = fora(PISCINA, LADOS.piscina + 180, PISCINA.raio + 8);
+      const yE = chao(E.x, E.z);
+      const n = Math.hypot(PISCINA.x - E.x, PISCINA.z - E.z) || 1;
+      const fx = (PISCINA.x - E.x) / n;
+      const fz = (PISCINA.z - E.z) / n;
+      const camX = E.x - fx * 5.5 - fz * 3.5;
+      const camZ = E.z - fz * 5.5 + fx * 3.5;
+      olharDe(camera, [camX, Math.max(chao(camX, camZ), yE) + 3, camZ], [PISCINA.x, -0.4, PISCINA.z]);
+      atualizarCenaOvoAgua(t, tempo, estado, null, { ativo: true });
+      const o = fora(PISCINA, LADOS.piscina + 150, 2.2);
+      casca = { x: o.x, y: 0.25, z: o.z };
+    } else {
+      const E = fora(TUBO, LADOS.tubo, 8);
+      const yE = chao(E.x, E.z);
+      const n = Math.hypot(TUBO.x - E.x, TUBO.z - E.z) || 1;
+      const fx = (TUBO.x - E.x) / n;
+      const fz = (TUBO.z - E.z) / n;
+      if (tempo < 4) {
+        const yK = chao(CAPINZAL.x, CAPINZAL.z);
+        olharDe(camera, [CAPINZAL.x - 10, yK + 6.5, CAPINZAL.z + 10], [CAPINZAL.x, yK + 2, CAPINZAL.z]);
+      } else {
+        olharDe(camera, [E.x - fx * 9 - fz * 4, yE + 4.5, E.z - fz * 9 + fx * 4], [TUBO.x, TUBO.y + 2, TUBO.z]);
+      }
+      atualizarCenaOvoCristal(t, tempo, estado, null, { ativo: true });
+      casca = { x: TUBO.x, y: TUBO.y + 0.5, z: TUBO.z };
+    }
+    return { casca: tempo >= cfg.casca ? casca : null };
+  }
+
+  /** Esconde as peças de todas as cenas da Parte 2 (fim ou pulo da cena). */
+  function encerrarCenas() {
+    atualizarCenaOvoAgua(0, 0, null, null, { ativo: false });
+    atualizarCenaOvoCristal(0, 0, null, null, { ativo: false });
+  }
+
   function atualizar(t, estado, posCamera, {
     movimentoReduzido = false,
     vistaRecife = false,
@@ -942,8 +1004,9 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   return {
     raiz,
     atualizar,
-    atualizarCenaOvoAgua,
-    atualizarCenaOvoCristal,
+    duracaoDaCena,
+    quadroDaCena,
+    encerrarCenas,
     comemorarFilhote,
     posicoesFilhotes: () => posFilhotesAtuais,
     aplicarQualidade,

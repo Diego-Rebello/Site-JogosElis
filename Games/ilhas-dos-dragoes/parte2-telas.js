@@ -1,8 +1,11 @@
 // parte2-telas.js — telas novas da Parte 2 em DOM (fica no pedaço expansao.js).
 
 import { ENTRADA_POR_ID } from './dados.js';
-import { CADEIA, CADEIA_DESAFIO, FAIXA_DOS_CORAIS } from './ilha-parte2.js';
-import { FALAS_PARTE_2, leituraProfundimetro } from './parte2.js';
+import {
+  CADEIA, CADEIA_DESAFIO, CAPINZAL, CASA_DOS_BICHOS, FAIXA_DOS_CORAIS,
+} from './ilha-parte2.js';
+import { quadradoDe } from './mundo.js';
+import { CASA_BEIJA_FLOR, FALAS_PARTE_2, leituraProfundimetro } from './parte2.js';
 import { tocar } from '../../shared/sons.js';
 
 const FUNDO_ESCALA_PROF = 10;
@@ -252,54 +255,57 @@ const FIG_CADEIA = {
   flor: 'flor',
 };
 
+// Os quadrados saem de `quadradoDe`, nunca escritos à mão (Apêndice C do plano).
+const quadradoDoPonto = P => ['mapa', `Quadrado ${quadradoDe(P.x, P.z)}`];
+
 const DETALHE_CADEIA = {
   sol: {
     titulo: 'Sol',
     texto: 'A estrela que ilumina e aquece todo o arquipélago.',
     deVerdade: 'a energia que move quase toda a vida na Terra começa na luz do Sol.',
-    selos: [['ilha', 'Ilha do Ninho'], ['mapa', 'Quadrado E6']],
+    selos: [['sol', 'No céu']],
     fig: 'sol',
   },
   capim: {
     titulo: 'Capim',
     texto: 'Cresce no capinzal da Ilha Misteriosa e guarda a energia da luz do Sol.',
     deVerdade: 'as plantas usam a luz do Sol, água e ar para produzir o próprio alimento.',
-    selos: [['ilha', 'Ilha Misteriosa'], ['mapa', 'Quadrado C7']],
+    selos: [['ilha', 'Ilha Misteriosa'], quadradoDoPonto(CAPINZAL)],
     fig: 'erva',
   },
   gafanhoto: {
     titulo: 'Gafanhoto',
     texto: 'Come capim e folhas. Pula longe com as pernas de trás, que são compridas e fortes.',
     deVerdade: 'as plantas usam a luz do Sol para fazer o próprio alimento. Quem come planta ganha um pouco dessa energia, e quem come esse bicho também.',
-    selos: [['ilha', 'Campo do Ninho'], ['mapa', 'Quadrado E6']],
+    selos: [['ilha', 'Campo do Ninho'], quadradoDoPonto(CASA_DOS_BICHOS.gafanhoto)],
     fig: 'gafanhoto',
   },
   calango: {
     titulo: 'Calango',
     texto: 'Esquenta ao sol nas pedras e corre atrás de gafanhotos e outros insetos.',
     deVerdade: 'calangos se alimentam de insetos e ajudam a controlar a população deles.',
-    selos: [['ilha', 'Cânion Cantante'], ['mapa', 'Quadrado B2']],
+    selos: [['ilha', 'Cânion Cantante'], quadradoDoPonto(CASA_DOS_BICHOS.calango)],
     fig: 'calango',
   },
   gaviao: {
     titulo: 'Gavião',
     texto: 'Voa alto procurando lagartos e bichos pequenos lá embaixo.',
     deVerdade: 'aves de rapina ficam perto do topo da cadeia alimentar.',
-    selos: [['ilha', 'Monte Brasa'], ['mapa', 'Quadrado E2']],
+    selos: [['ilha', 'Monte Brasa'], quadradoDoPonto(CASA_DOS_BICHOS.gaviao)],
     fig: 'gaviao',
   },
   flor: {
     titulo: 'Flores da ilha',
     texto: 'Abrem pétalas coloridas e fazem néctar docinho para chamar visitantes.',
     deVerdade: 'as flores oferecem néctar em troca do transporte de pólen pelos polinizadores.',
-    selos: [['ilha', 'Ilha Misteriosa'], ['mapa', 'Quadrado C7']],
+    selos: [['ilha', 'Ilha Misteriosa']],
     fig: 'flor',
   },
   'beija-flor': {
     titulo: 'Beija-flor',
     texto: 'Bate as asas muito depressa para beber o néctar das flores no ar.',
-    deVerdade: 'o beija-flor precisa de muita energia e visita dezenas de flores todo dia.',
-    selos: [['ilha', 'Ilha do Ninho'], ['mapa', 'Quadrado E6']],
+    deVerdade: 'o beija-flor precisa de muita energia e visita centenas de flores todo dia.',
+    selos: [['ilha', 'Ilha do Ninho'], quadradoDoPonto(CASA_BEIJA_FLOR)],
     fig: 'brilho',
   },
 };

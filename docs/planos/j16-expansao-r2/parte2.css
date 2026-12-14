@@ -256,20 +256,24 @@
 /* ================= PERGUNTA (cap. 5 e 7): o balão da Coruja com 3 respostas ================= */
 .pergunta__botoes {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
+/* Revisão da 2D: com 32 px de figura e o padding do .aviso-botao, “Da terra” passava da borda do balão. */
 .pergunta__botao {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
   min-height: 52px;
+  padding: 6px 12px;
+  font-size: 17px;
   white-space: nowrap;
 }
 
 .pergunta .pergunta__botao img {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .pergunta small {

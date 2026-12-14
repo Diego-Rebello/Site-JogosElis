@@ -406,6 +406,11 @@ ela fez.
   gancho pela ponte (`expansao()?.…`);
 - as 13 entradas novas do caderno ficam em `dados.js`, no principal: o `salvar.js` confere as entradas, e sem
   o pedaço as descobertas da ilha seriam apagadas ao salvar.
+- **as cenas novas** (2E e 2F) entram pelos ganchos que já existem, sem código novo no `tela.js`: a duração em
+  `duracaoDaCena`, a câmera e as peças em `quadroDaCena` (devolve onde a casca solta), o esconder em
+  `encerrarCenas` (os três em `cena/ilha-parte2.js`), e o que acontece no fim em `fecharCenaParte2`
+  (`parte2.js`). O nome pendente ao recarregar sai de `nomePendenteParte2`, que já serve aos 4 capítulos.
+  Depois da revisão da 2D, o principal tem **1,29 kB** de folga até 158.
 
 **Ordem de corte**, se passar:
 1. os peixes da piscina viram 3;
@@ -593,6 +598,20 @@ piscina, peixes, cena do ovo, nome e filhote.
 - `npm run build`: `ilhas-dos-dragoes` **156,27 kB gzip** (454,45 kB, ≤ 158 kB), `expansao` **42,78 kB gzip** (121,27 kB, ≤ 70 kB); `npm run conferir` limpo (**33 páginas, 0 erros**).
 - `?medir` em gameplay com marca `recife` (`?passo=p2.4.ver`): geral Normal **120 chamadas · 209.490 triângulos** / Bonito **122 chamadas · 209.316 triângulos**; piscina Normal **110 chamadas · 170.850 triângulos** / Bonito **113 chamadas · 172.770 triângulos**, 0 erros. Capturas (`viveiro`, `recife`, `piscina` e 2× profundímetro; caixa `x 1174–1350, y 116–528`, água 200 px, ponteiro 44×6 px, teclas `y 670`) conferidas contra a R2. Piloto C1 no Desafio com teclas reais concluiu do Santuário à nomeação (`Marola`, `feitos: [4]`, 4 entradas no caderno) com 0 erros de console.
 
+**Revisão do Claude (2026-12-14):**
+- Conferido: viveiro, profundímetro (`chave` e `duracao: 0`), pedras boas e ruins nos 3 níveis com as falas do A.2,
+  sono com a marca `recife` e recarga, piscina, peixes, as 13 entradas do Apêndice B e os 4 “De verdade” do P10.
+  Os testes nadam e voam com `passo()`.
+- **Corrigido:**
+  1. **Recarregar na hora do nome travava o capítulo.** Ao abrir o jogo, o `tela.js` só reabria o painel do nome
+     da Parte 1 (`ilhaNova.etapa === 'nome'`). Na Parte 2 a Parte 1 fica em `4/esperar`, e o `retomarAoCarregar`
+     passa `ovo` para `nome`: se a página fechasse durante a cena ou com o painel aberto, ela voltava sem painel
+     e sem jeito de nomear. Agora o `tela.js` pergunta ao pedaço (`nomePendenteParte2`).
+  2. **A cena do ovo começava com ela onde estivesse**, às vezes voando na frente da câmera. Agora, quando a cena
+     começa, ela fica em pé na grama, olhando a piscina, como na vista `piscina` da R2.
+  3. **A câmera da cena morava no JS principal.** Saiu do `tela.js` para o pedaço (`quadroDaCena`,
+     `duracaoDaCena`, `encerrarCenas` em `cena/ilha-parte2.js`; `fecharCenaParte2` em `parte2.js`), com teste.
+
 ### Etapa 2D — Capítulo 5
 
 Seção 3.6 inteira: pergunta, página, gafanhoto, Canto, seguir, calango nas costas, ordem errada,
@@ -616,6 +635,25 @@ Desafio com a 2.ª fila, a ilha cantando, ovo no tubo e filhote.
 - `npm run typecheck` limpo; `npm test`: **107 arquivos verdes, 1 pulado** (`salvo-elis`), **1.119 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2d.test.js` cobrindo passos reais a 30 m/s, calango no lombo do cristal, ordem errada, Canto > 12 m e recarga com marca `cadeia`).
 - `npm run build`: `ilhas-dos-dragoes` **157,12 kB gzip** (457,54 kB, ≤ 158 kB), `expansao` **50,81 kB gzip** (145,36 kB, ≤ 70 kB); `npm run conferir` limpo (**33 páginas, 0 erros**).
 - `?medir` em gameplay com marcas `recife` + `cadeia` (`?passo=p2.5.nome`): geral Normal **134 chamadas · 215.094 triângulos** / Bonito **136 chamadas · 214.146 triângulos**; piscina Normal **114 chamadas · 174.208 triângulos** / Bonito **117 chamadas · 175.588 triângulos**, 0 erros. Capturas (`cadeia`, `tubo`, `pergunta-sol` com caixa `x 16–576, y 603–752` e botões em linha sem quebra/estouro, e `quem-come-quem` nos 3 níveis com 5 elos `80×104` a `x2 619 < vincoX 683`) conferidas contra a R2. Piloto C2 no Desafio com teclas reais concluiu do Santuário à nomeação (`Prisma`, `feitos: [5]`, `marcas: ['cadeia']`, 4 entradas novas no caderno) com 0 erros de console.
+
+**Revisão do Claude (2026-12-14):**
+- Conferido: pergunta do Sol, página “Quem come quem” nos 3 níveis, o Canto a ≤ 12 m, seguir com `passo()` a 30 m/s,
+  o calango no lombo do cristal, ordem errada, a ilha cantando, o ovo no tubo, o nome e a fala do tubo.
+  **O Canto é chamado com E** (“E: cantar para o gafanhoto”), com o efeito e o som do poder `canto`; fica assim.
+- **O que ficou diferente da R2, e está certo:** na R2 o botão “Da terra” passava 58 px da borda do balão
+  (x 634 > 576). O Gemini diminuiu os botões (figura de 28 px, letra de 17 px); a R2 recebeu o mesmo CSS e as
+  capturas `pergunta-sol` e as 3 `lua-cheia` foram refeitas.
+- **Corrigido:**
+  1. **O beija-flor (Desafio) só valia depois do gavião.** Trazido antes, ele ia embora e o cristal dizia “O
+     beija-flor não achou o que comer”, com as flores ali. A comida dele é a flor, que sempre está na ilha: agora
+     ele vale a qualquer hora, e a fila principal continua com ordem.
+  2. **A pista do Canto dizia “quem come {o último trazido}”.** Com o beija-flor antes, ficava “quem come
+     beija-flor”. Agora é o elo antes do próximo bicho da fila.
+  3. **Os cartões da página tinham quadrados escritos à mão, e errados:** calango em B2 (é B3), gavião em E2
+     (é E3) e o Sol com “Ilha do Ninho · E6”. Agora saem de `quadradoDe`, e o Sol diz “No céu”. O beija-flor
+     visita **centenas** de flores por dia, não dezenas.
+  4. **A câmera da cena do ovo-cristal** saiu do JS principal, como a do cap. 4.
+- **Orçamento depois da revisão:** principal **156,71 kB** (era 157,12), pedaço **51,43 kB**.
 
 ### Etapa 2E — Capítulo 6
 
