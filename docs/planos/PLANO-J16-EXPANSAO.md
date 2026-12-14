@@ -17,8 +17,8 @@
 > [`j16-expansao-referencia/`](j16-expansao-referencia/). Comece pelas capturas, em
 > [`capturas/`](j16-expansao-referencia/capturas/).
 >
-> **Ainda não aprovado.** Faltam as decisões X13 a X18 e os ajustes A1 a A5 (seção 1). Nenhuma etapa
-> começa antes da Etapa C1 do [plano visual](PLANO-J16-VISUAL.md) (X7).
+> **Aprovado em 2026-12-14** (X13 a X18 e A1 a A5, como recomendados). Nenhuma etapa começa antes do
+> pré-requisito X7: o [plano visual](PLANO-J16-VISUAL.md) terminado, com os números do i3 e na `main`.
 
 ---
 
@@ -53,12 +53,12 @@ outros 4 ovos esperam a Parte 2, sem pressa e sem nada de ruim.
 
 | # | Pergunta | Recomendação | Decisão |
 |---|---|---|---|
-| X13 | Como o mundo muda (relevo, cores, plantas) sem deixar cache velho? | **Só ao carregar ou ao dormir.** Quando a fase da ilha muda, ela está dormindo: o jogo grava, recarrega a página por baixo da cortina e continua sozinho, sem tela de título. Importar uma cópia e começar um mundo novo também recarregam. Nada de refazer o terreno com o jogo rodando | — |
-| X14 | O contador do caderno no HUD passa de 96? | **Não.** Com a ilha aberta, ele vira o ícone da ilha com “4 de 13” (a aba nova). Antes disso, continua “N de 96”. O cartão do Festival continua “de 96” | — |
-| X15 | Como testar com o mundo real dela, se o repositório é público? | **Fixture sintética no repositório**, feita por script a partir dos dados. O mundo real fica só num teste local, pela variável de ambiente `ILHAS_SALVO_ELIS`, e o teste é pulado sem ela. **O arquivo dela nunca entra no git** | — |
-| X16 | Como começa cada capítulo? | **Chamando o amigo no Santuário** (“Voar comigo”). O capítulo só anda com ele junto, e assim o voar junto não fica de enfeite | — |
-| X17 | O lago da cratera é de nadar? | **Não. É raso, com 70 cm de água, e dá pé.** A física só conhece o mar, e nadar no lago pediria outra física | — |
-| X18 | E se ela ainda não tiver 100% quando a Parte 1 ficar pronta? | **A X-1 espera por ela.** O prêmio é dela, então não se dá um mundo pronto. A pista das estrelas já ajuda. Enquanto isso, o Diego testa numa cópia | — |
+| X13 | Como o mundo muda (relevo, cores, plantas) sem deixar cache velho? | **Só ao carregar ou ao dormir.** Quando a fase da ilha muda, ela está dormindo: o jogo grava, recarrega a página por baixo da cortina e continua sozinho, sem tela de título. Importar uma cópia e começar um mundo novo também recarregam. Nada de refazer o terreno com o jogo rodando | Sim, 2026-12-14 |
+| X14 | O contador do caderno no HUD passa de 96? | **Não.** Com a ilha aberta, ele vira o ícone da ilha com “4 de 13” (a aba nova). Antes disso, continua “N de 96”. O cartão do Festival continua “de 96” | Sim, 2026-12-14 |
+| X15 | Como testar com o mundo real dela, se o repositório é público? | **Fixture sintética no repositório**, feita por script a partir dos dados. O mundo real fica só num teste local, pela variável de ambiente `ILHAS_SALVO_ELIS`, e o teste é pulado sem ela. **O arquivo dela nunca entra no git** | Sim, 2026-12-14 |
+| X16 | Como começa cada capítulo? | **Chamando o amigo no Santuário** (“Voar comigo”). O capítulo só anda com ele junto, e assim o voar junto não fica de enfeite | Sim, 2026-12-14 |
+| X17 | O lago da cratera é de nadar? | **Não. É raso, com 70 cm de água, e dá pé.** A física só conhece o mar, e nadar no lago pediria outra física | Sim, 2026-12-14 |
+| X18 | E se ela ainda não tiver 100% quando a Parte 1 ficar pronta? | **A X-1 espera por ela.** O prêmio é dela, então não se dá um mundo pronto. A pista das estrelas já ajuda. Enquanto isso, o Diego testa numa cópia | Sim, 2026-12-14 |
 
 ### Ajustes à proposta (aprovar junto)
 
@@ -69,6 +69,8 @@ outros 4 ovos esperam a Parte 2, sem pressa e sem nada de ruim.
 | A3 | coco da Lagoa solto no mar | igual, mas **numa correnteza que contorna o Ninho pelo sul** (588 m, uns 60 s). Ela pode ir junto ou na frente | as únicas palmeiras ficam na Lagoa, a 690 m; em linha reta, o coco encalharia no Ninho |
 | A4 | “na manhã seguinte, a pedra virou terra” | igual, mas o “De verdade” conta que **leva semanas ou meses** | não ensinar errado |
 | A5 | o ciclo da água sem habilidade da BNCC | é a **EF05CI02, do 5.º ano**. Fica como adiantamento | a habilidade é do 5.º ano, não do 4.º |
+
+**A1 a A5 aprovados pelo Diego em 2026-12-14.**
 
 ---
 
