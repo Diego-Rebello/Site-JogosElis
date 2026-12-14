@@ -410,7 +410,7 @@ atropelariam umas às outras, como já aconteceu na P18 e na P19.
 
 | Medida | Limite | Onde medir |
 |---|---|---|
-| JS do jogo | **≤ 165 kB gzip** | saída do `npm run build` |
+| JS do jogo | **≤ 180 kB gzip** (era 165; subido pelo Diego em 2026-12-14, depois da 1C) | saída do `npm run build` |
 | Chamadas perto da ilha (a até 150 m, com o amigo e os 3 filhotes) | **≤ 260** | `?medir`, no Normal **e no Bonito**: a Elis joga no Bonito |
 | Chamadas nas cenas curtas (chegada, ovos, choca) | **≤ 330** | o mesmo que o Santuário com os amigos |
 | Triângulos perto da ilha | ≤ 500 mil | igual ao plano visual |
@@ -813,8 +813,8 @@ local com o arquivo da Elis, que continua com o Diego.
 - **Textos do Gemini que não estão no Apêndice A:** as pistas `0.amigos`, `1.ovos`, `1.nome`, `2.chuva`, `2.nome` e
   `3.nome`, e os “De verdade” dos ovos da Parte 2 (água, cristal, gelo e lua) em `OVOS_INFO`. Conferir os da Parte 2
   quando ela for planejada.
-- **Orçamento do JS:** 158,3 kB de 165 kB, e as Etapas 1A a 1C somaram 18 kB. A 1D a 1G não cabem nos 6,7 kB que
-  sobram. **Decisão do Diego antes da 1D:** subir o teto ou cortar.
+- **Orçamento do JS:** 158,3 kB de 165 kB, e as Etapas 1A a 1C somaram 18 kB. A 1D a 1G não cabiam nos 6,7 kB que
+  sobravam. **Decidido pelo Diego em 2026-12-14: o teto sobe para 180 kB** (seção 3.10).
 
 #### Etapa 1D — Capítulo 1: o berçário quentinho
 

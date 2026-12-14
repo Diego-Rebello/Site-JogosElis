@@ -465,7 +465,7 @@ isso, a referência da expansão pode ser feita em `docs/`, sem conflito (X7).
 | X5 | **A Elis dá o nome a cada filhote**, num painel igual ao do nome do dragão, com 3 sugestões por espécie. Se ficar vazio, vale a 1.ª sugestão. |
 | X6 | **A versão completa:** as 3 partes, com as validações X-1, X-2 e X-3. |
 | X7 | **Começa depois do plano visual** (A4, B1, B2 e C1; a `j16-visual` está na A3). A referência de arte da expansão pode ser feita em `docs/` desde já. |
-| X8 | **JS do jogo até 165 kB gzip e até 260 chamadas de desenho perto da ilha.** Os números só ficam fixos depois de medir no i3. |
+| X8 | **JS do jogo até 165 kB gzip e até 260 chamadas de desenho perto da ilha.** Os números só ficam fixos depois de medir no i3. Em 2026-12-14, depois da Etapa 1C, o Diego subiu o teto do JS para **180 kB**. |
 | X9 | **Capim → gafanhoto → calango → gavião**, e o calango pega carona no dragão-cristal. |
 | X10 | **°C e metros de verdade.** Só o Passeio mostra a cor junto. A Elis joga no **Desafio**, então para ela aparecem só os números. |
 | X11 | **Pedidos dos filhotes e modo foto entram na Parte 3**, depois da validação X-2. |
