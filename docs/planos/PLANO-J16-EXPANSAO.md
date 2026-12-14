@@ -18,7 +18,8 @@
 > [`capturas/`](j16-expansao-referencia/capturas/).
 >
 > **Aprovado em 2026-12-14** (X13 a X18 e A1 a A5, como recomendados). Nenhuma etapa começa antes do
-> pré-requisito X7: o [plano visual](PLANO-J16-VISUAL.md) terminado, com os números do i3 e na `main`.
+> pré-requisito X7 **dispensado pelo Diego em 2026-12-14**: a expansão começa já, a partir da `j16-visual`
+> (veja “Antes de começar”).
 
 ---
 
@@ -39,8 +40,13 @@ outros 4 ovos esperam a Parte 2, sem pressa e sem nada de ruim.
 
 ### Antes de começar
 
-- **Pré-requisito (X7):** o plano visual terminado: B1, B2 e C1 feitas e revisadas (até `95d6e20`, na `j16-visual`), e os
-  números do i3 da Etapa 0 / V-A do visual (ainda faltam), além da V-B com a Elis e do merge na `main`. A expansão usa o `montarDragao` e o `estatuaDoDragao` da B1.
+- **Pré-requisito (X7): dispensado pelo Diego em 2026-12-14.** O plano visual está feito e revisado (B1, B2 e C1,
+  até `95d6e20`, na `j16-visual`), mas ainda sem os números do i3 (V-A), sem a V-B com a Elis e fora da `main`.
+  Por isso a `j16-expansao` sai da **`j16-visual`**, não da `main`. A expansão usa o `montarDragao` e o
+  `estatuaDoDragao` da B1.
+  - **Se a V-A pedir cortes no visual**, eles entram na `j16-visual` e a `j16-expansao` é rebaseada sobre ela.
+  - **Ordem para a `main`:** primeiro a `j16-visual`, depois a Parte 1. A `j16-expansao` nunca vai para a
+    `main` sozinha.
 - **Já feito, junto com este plano** (branch `j16-visual`):
   - o gancho de ilhas extras em `mundo.js` (`definirIlhasExtras`, `ilhasExtras`, `todasAsIlhas`), com a
     mesma mudança na cópia da referência;
@@ -479,7 +485,7 @@ As linhas são as de 2026-12-13 e podem ter andado.
 
 Vale a seção 3 do plano J16. Além dela:
 
-1. **Branch `j16-expansao`**, criada da `main` depois da C1 do plano visual.
+1. **Branch `j16-expansao`**, criada da `j16-visual` (X7 dispensado; veja “Antes de começar”).
    - Um commit por etapa: `J16 expansão — Etapa <id>: …`.
    - **Nunca mesclar nem enviar sem o Diego.**
 2. **Ao terminar cada etapa:**
@@ -513,13 +519,13 @@ Vale a seção 3 do plano J16. Além dela:
 
 #### Etapa 0A — Linha de base
 
-1. Criar a branch `j16-expansao` da `main`, com a C1 do plano visual aprovada.
+1. Criar a branch `j16-expansao` da `j16-visual` (último commit dela), sem mexer na `j16-visual`.
 2. Anotar aqui:
    - os números de `npm test` e o JS gzip;
    - o `?medir` (chamadas, triângulos e ms) em 4 vistas, no Normal e no Bonito: `?vista=jogo`,
      `?vista=santuario`, o mar do C7 a 40 m de altura, e o Ninho visto de C7.
-3. Deixar o `?medir` valendo no *preview* desta branch, para o Diego medir no i3, como na Etapa 0 do
-   plano visual. **Ele sai antes de a Parte 1 ir para a `main`.**
+3. O `?medir` já vale no *preview*: ele veio da `j16-visual` (revisão da C1), com o teste das opções de DEV
+   conhecendo a exceção. Só conferir. **Ele sai antes de a Parte 1 ir para a `main`.**
 
 **Aceite:**
 - [ ] Números anotados nesta seção.
