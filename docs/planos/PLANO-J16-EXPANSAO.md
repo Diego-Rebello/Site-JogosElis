@@ -1083,7 +1083,8 @@ local com o arquivo da Elis, que continua com o Diego.
    - a seção 2.4 do plano J16 (orçamento);
    - o `README.md` (as figuras);
    - esta seção, com os números.
-6. **Antes de ir para a `main`:** tirar o `?medir` do build (Etapa 0A).
+6. **Antes de ir para a `main`:** tirar o `?medir` do build (Etapa 0A). *Adiado pelo Diego para o fim da Parte 3 (veja
+   a decisão de 2026-12-14, depois da Validação X-1).*
 
 **Aceite:**
 - [x] Console limpo na partida inteira, com nenhuma fala cortada antes do tempo.
@@ -1124,6 +1125,16 @@ local com o arquivo da Elis, que continua com o Diego.
 >
 > Com o ok do Diego, a Parte 1 vai para a `main` (X12). Anotar aqui o que ela disse e as respostas
 > às perguntas 2 e 3 da proposta (seção 1 de lá).
+
+**Decisão do Diego (2026-12-14):** sem validação com a Elis. A X-1 e a X-2 estão dispensadas, e as Partes 2 e 3
+seguem sem esperar por ela. A Parte 1 foi para a `main` no mesmo dia, levando junto o visual novo da `j16-visual`.
+- Ele aceitou, ao mandar para a `main`, a velocidade nova da nuvem e os lugares novos (revisão da 1E) e o texto da
+  pista `N.voar`.
+- **O `?medir` continua no ar** até o fim da Parte 3: sem sessão de medição, é por ele que o Diego mede no i3, direto
+  no site. Ele só aparece com `?medir` na URL. Tirar na última etapa da Parte 3.
+- Conferido antes de ir: o build de produção servido com a CSP do `_headers`, num jogo salvo em cada passo da
+  história (mar fervendo, termômetro, nuvens, correnteza e ilha verde), sem nenhuma violação de CSP nem erro no
+  console. O `npm run conferir` passou nas 33 páginas.
 
 ---
 
