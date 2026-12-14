@@ -5,18 +5,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   CHEGADA, CRATERA, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
 } from '../ilha-misteriosa.js';
-import { ORDEM_AMIGOS_PROLOGO } from '../ilha-nova.js';
+import { ORDEM_AMIGOS_PROLOGO, posicaoHomeFilhote } from '../ilha-nova.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import {
-  colunaDeVapor, fumarola, lagoDaCratera, marFervendo,
+  ORDEM_DOS_OVOS, RAIO_DO_BERCARIO, colunaDeVapor, discoNoChao, fumarola, lagoDaCratera, marFervendo,
+  ovoDaEspecie,
 } from './pecas-ilha.js';
 import * as P from './pecas.js';
 import { criarRiacho } from './rios.js';
 
 const C = ILHA_MISTERIOSA;
 const DISTANCIA_VISIVEL = 1050;
+const DISTANCIA_ESTATUA_FILHOTE = 16;
 const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
 
 function juntarComOrdem(grupo, { sombra = false } = {}) {
@@ -250,7 +252,10 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
   }
   aplicarQualidade(qualidade);
 
+  let ultimoT = 0;
+
   function atualizar(t, estado, posCam, { mostrarTudo = false, movimentoReduzido = false } = {}) {
+    ultimoT = t;
     const dist = posCam ? Math.hypot(C.x - posCam.x, C.z - posCam.z) : 0;
     const visivel = mostrarTudo || dist <= DISTANCIA_VISIVEL;
     grupo.visible = visivel;
@@ -273,12 +278,317 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
     if (grupoVaporCratera) {
       grupoVaporCratera.position.y = CRATERA.fundo + 2 + (movimentoReduzido ? 0 : Math.sin(t * 0.9) * 0.4);
     }
+
+    atualizarBercario(t, estado, { movimentoReduzido });
+    atualizarFilhotes(t, estado, posCam, { movimentoReduzido });
+  }
+
+  // ---- Berçário e ovos ----
+  let grupoBercario = null;
+  let bercarioPosChave = '';
+  const ovosMesh = new Map();
+  const halosOvo = new Map();
+
+  function garantirBercario(bx, bz) {
+    const chave = `${bx},${bz}`;
+    if (grupoBercario && bercarioPosChave === chave) return;
+    if (grupoBercario) {
+      grupo.remove(grupoBercario);
+      grupoBercario = null;
+      ovosMesh.clear();
+      halosOvo.clear();
+    }
+    bercarioPosChave = chave;
+    const y0 = chao(bx, bz);
+    const relevo = (dx, dz) => chao(bx + dx, bz + dz) - y0;
+    const dirMar = Math.atan2(CHEGADA.x - bx, CHEGADA.z - bz);
+    const girar = (x, z) => [x * Math.cos(dirMar) + z * Math.sin(dirMar), -x * Math.sin(dirMar) + z * Math.cos(dirMar)];
+
+    const brutoBase = new THREE.Group();
+    brutoBase.add(discoNoChao(RAIO_DO_BERCARIO, 32, 0x6b5a4e, relevo, { acima: 0.07 }));
+    const matPedra = new THREE.MeshStandardMaterial({ color: 0x2f2a2b, flatShading: true, roughness: 0.9 });
+    for (let i = 0; i < 26; i += 1) {
+      const a = (i / 26) * Math.PI * 2;
+      const x = Math.cos(a) * (RAIO_DO_BERCARIO + 0.15);
+      const z = Math.sin(a) * (RAIO_DO_BERCARIO + 0.15);
+      const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26 + (i % 3) * 0.06, 0), matPedra);
+      p.position.set(x, relevo(x, z) + 0.1, z);
+      p.rotation.set(i, i * 0.7, 0);
+      brutoBase.add(p);
+    }
+
+    grupoBercario = new THREE.Group();
+    grupoBercario.name = 'bercario-ilha';
+    grupoBercario.position.set(bx, y0, bz);
+    const baseJunta = juntarComOrdem(brutoBase, { sombra: false });
+    grupoBercario.add(baseJunta);
+
+    const brilho = new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.9, depthWrite: false });
+    ORDEM_DOS_OVOS.forEach((especie, i) => {
+      const a = Math.PI * (0.1 + (i / (ORDEM_DOS_OVOS.length - 1)) * 0.8);
+      const [x, z] = girar(Math.cos(a) * RAIO_DO_BERCARIO * 0.68, -Math.sin(a) * RAIO_DO_BERCARIO * 0.68 + 0.5);
+      const o = juntarComOrdem(ovoDaEspecie(especie, 0.9), { sombra: false });
+      o.name = `ovo-${especie}`;
+      o.position.set(x, relevo(x, z) - 0.06, z);
+      o.rotation.set(0.12 * Math.sin(i * 2), i * 0.8, 0.1 * Math.cos(i));
+      grupoBercario.add(o);
+      ovosMesh.set(especie, o);
+
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), brilho);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.set(x, relevo(x, z) + 0.12, z);
+      halo.visible = false;
+      grupoBercario.add(halo);
+      halosOvo.set(especie, halo);
+    });
+    grupo.add(grupoBercario);
+  }
+
+  let ovosVisiveisCena = null;
+  let ovoChocandoEspecie = null;
+  let ovoChocandoBalanco = 0;
+
+  function atualizarBercario(t, estado, { movimentoReduzido = false } = {}) {
+    const il = estado?.ilhaNova;
+    const b = il?.bercario;
+    if (!b) {
+      if (grupoBercario) grupoBercario.visible = false;
+      return;
+    }
+    garantirBercario(b.x, b.z);
+    grupoBercario.visible = true;
+    const filhotes = il.filhotes ?? {};
+    const prontos = new Set(il.dados?.ovosProntos ?? []);
+    for (const esp of ORDEM_DOS_OVOS) {
+      const o = ovosMesh.get(esp);
+      const halo = halosOvo.get(esp);
+      if (!o || !halo) continue;
+      const visivel = ovosVisiveisCena ? ovosVisiveisCena.has(esp) : !filhotes[esp];
+      o.visible = visivel;
+      halo.visible = visivel && prontos.has(esp);
+      if (visivel && ovoChocandoEspecie === esp && !movimentoReduzido) {
+        o.rotation.z = Math.sin(t * 24) * 0.25 * ovoChocandoBalanco;
+      }
+      if (halo.visible && !movimentoReduzido) {
+        const s = 1 + Math.sin(t * 3.5) * 0.08;
+        halo.scale.setScalar(s);
+      }
+    }
+  }
+
+  function atualizarCenaOvos(t, tempo, duracao = 24, posCam = null, bercario = null, { ativo = false, amigoFalando = null, ovosPostos = null } = {}) {
+    if (!ativo) {
+      ovosVisiveisCena = null;
+      for (const d of modelosPrologo.values()) d.raiz.visible = false;
+      for (const e of estatuasPrologo.values()) e.visible = false;
+      return;
+    }
+    garantirPrologoDragoes();
+    ovosVisiveisCena = ovosPostos ? new Set(ovosPostos) : new Set(ORDEM_DOS_OVOS);
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dirMar = Math.atan2(CHEGADA.x - b.x, CHEGADA.z - b.z);
+
+    const n = ORDEM_DOS_OVOS.length;
+    const states = [];
+    for (let i = 0; i < n; i += 1) {
+      const id = ORDEM_DOS_OVOS[i];
+      const a = dirMar + Math.PI + (i - 3) * 0.32;
+      const gx = b.x + Math.sin(a) * 8.5;
+      const gz = b.z + Math.cos(a) * 8.5;
+      const gy = chao(gx, gz);
+      const origem = { x: b.x + 95 + i * 9, y: 36 + i * 2, z: b.z - 95 - i * 9 };
+      const tempoEntrada = 2.6 + i * 0.25;
+      const inicioVolta = Math.max(tempoEntrada + 4, duracao - 3.0);
+
+      let px = gx;
+      let py = gy;
+      let pz = gz;
+      let rotY = Math.atan2(b.x - gx, b.z - gz);
+      let pose = amigoFalando === id ? 'feliz' : 'parado';
+      if (tempo < tempoEntrada) {
+        const u = Math.min(1, Math.max(0, tempo / tempoEntrada));
+        const s = u * u * (3 - 2 * u);
+        px = origem.x + (gx - origem.x) * s;
+        py = origem.y + (gy - origem.y) * s;
+        pz = origem.z + (gz - origem.z) * s;
+        rotY = Math.atan2(gx - origem.x, gz - origem.z);
+        pose = 'voando';
+      } else if (tempo > inicioVolta) {
+        const u = Math.min(1, Math.max(0, (tempo - inicioVolta) / Math.max(0.5, duracao - inicioVolta)));
+        const s = u * u * (3 - 2 * u);
+        const santuario = { x: -18 + (i - 3) * 14, y: 55, z: 202 };
+        px = gx + (santuario.x - gx) * s;
+        py = gy + (santuario.y - gy) * s;
+        pz = gz + (santuario.z - gz) * s;
+        rotY = Math.atan2(santuario.x - gx, santuario.z - gz);
+        pose = 'voando';
+      }
+      const distCam = posCam ? posTmpPrologo.set(px, py, pz).distanceTo(posCam) : i;
+      states.push({ id, i, px, py, pz, rotY, pose, distCam });
+    }
+
+    const ordenados = [...states].sort((a, b1) => {
+      if (a.id === amigoFalando) return -1;
+      if (b1.id === amigoFalando) return 1;
+      return a.distCam - b1.distCam;
+    });
+    const inteiros = new Set(ordenados.slice(0, 2).map(s => s.id));
+    for (const s of states) {
+      const d = modelosPrologo.get(s.id);
+      const est = estatuasPrologo.get(s.id);
+      const usarInteiro = inteiros.has(s.id) && modoQualidade !== 'leve';
+      if (usarInteiro) {
+        est.visible = false;
+        d.raiz.visible = true;
+        const sombra = modoQualidade === 'bonito' && s.distCam <= 40;
+        if (d.raiz.userData.castShadow !== sombra) {
+          d.raiz.userData.castShadow = sombra;
+          d.raiz.traverse((o) => { if (o.isMesh) o.castShadow = sombra; });
+        }
+        d.raiz.position.set(s.px, s.py, s.pz);
+        d.raiz.rotation.y = s.rotY;
+        aplicarPose(d, s.pose, t + s.i * 0.31, { noAr: s.pose === 'voando' });
+      } else {
+        d.raiz.visible = false;
+        est.visible = true;
+        for (const m of est.children) m.castShadow = false;
+        est.position.set(s.px, s.py, s.pz);
+        est.rotation.set(0, s.rotY, 0);
+      }
+    }
+  }
+
+  // ---- Filhotes na ilha e cena de chocar ----
+  const modelosFilhotes = new Map();
+  const estatuasFilhotes = new Map();
+  const posFilhotesAtuais = {};
+  const felizFilhoteAte = new Map();
+  const posTmpFilhote = new THREE.Vector3();
+
+  function garantirFilhote(especie) {
+    if (modelosFilhotes.has(especie)) return;
+    const d = montarDragao({ especie, idade: 0 });
+    d.raiz.visible = false;
+    cena.add(d.raiz);
+    modelosFilhotes.set(especie, d);
+
+    aplicarPose(d, 'sentado', 2);
+    const est = estatuaDoDragao(d);
+    est.visible = false;
+    for (const m of est.children) m.receiveShadow = false;
+    cena.add(est);
+    estatuasFilhotes.set(especie, est);
+  }
+
+  function atualizarCenaChoca(t, tempo, especie, bercario, { ativo = false } = {}) {
+    if (!ativo || !especie) {
+      ovoChocandoEspecie = null;
+      ovoChocandoBalanco = 0;
+      return;
+    }
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dirMar = Math.atan2(CHEGADA.x - b.x, CHEGADA.z - b.z);
+    const ux = Math.sin(dirMar);
+    const uz = Math.cos(dirMar);
+    const px = Math.cos(dirMar);
+    const pz = -Math.sin(dirMar);
+
+    if (tempo < 1.5) {
+      ovoChocandoEspecie = especie;
+      ovoChocandoBalanco = Math.min(1, tempo / 1.5);
+      ovosVisiveisCena = new Set(ORDEM_DOS_OVOS);
+      const d = modelosFilhotes.get(especie);
+      const est = estatuasFilhotes.get(especie);
+      if (d) d.raiz.visible = false;
+      if (est) est.visible = false;
+    } else {
+      ovoChocandoEspecie = null;
+      ovoChocandoBalanco = 0;
+      ovosVisiveisCena = new Set(ORDEM_DOS_OVOS.filter(e => e !== especie));
+      garantirFilhote(especie);
+      const d = modelosFilhotes.get(especie);
+      const est = estatuasFilhotes.get(especie);
+      if (est) est.visible = false;
+      const fx = b.x + ux * 3.35;
+      const fz = b.z + uz * 3.35;
+      const fy = chao(fx, fz);
+      const camX = b.x + ux * 9.5 + px * 1.2;
+      const camZ = b.z + uz * 9.5 + pz * 1.2;
+      d.raiz.visible = true;
+      d.raiz.position.set(fx, fy, fz);
+      d.raiz.rotation.y = Math.atan2(camX - fx, camZ - fz);
+      aplicarPose(d, tempo < 3.2 ? 'feliz' : 'parado', t);
+    }
+  }
+
+  function comemorarFilhote(especie, duracao = 2.5) {
+    felizFilhoteAte.set(especie, ultimoT + duracao);
+  }
+
+  function atualizarFilhotes(t, estado, posCam, { movimentoReduzido = false } = {}) {
+    if (ovoChocandoEspecie !== null || (ovosVisiveisCena !== null && !estado?.ilhaNova?.filhotes)) return;
+    const filhotes = estado?.ilhaNova?.filhotes ?? {};
+    const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
+    for (const esp of ['brasa', 'nuvem', 'folha']) {
+      const tem = Boolean(filhotes[esp]);
+      const d = modelosFilhotes.get(esp);
+      const est = estatuasFilhotes.get(esp);
+      if (!tem) {
+        if (d) d.raiz.visible = false;
+        if (est) est.visible = false;
+        delete posFilhotesAtuais[esp];
+        continue;
+      }
+      garantirFilhote(esp);
+      const md = modelosFilhotes.get(esp);
+      const me = estatuasFilhotes.get(esp);
+      const home = posicaoHomeFilhote(esp, estado.ilhaNova);
+      const dJog = Math.hypot(pJog.x - home.x, pJog.z - home.z);
+      const pertoJog = dJog < 10;
+      const ang = t * 0.25 + (esp === 'nuvem' ? 2.1 : (esp === 'folha' ? 4.2 : 0));
+      const rPasseio = pertoJog || movimentoReduzido ? 0 : 2.8;
+      const fx = home.x + Math.cos(ang) * rPasseio;
+      const fz = home.z + Math.sin(ang * 0.8) * rPasseio;
+      const fy = chao(fx, fz);
+      posFilhotesAtuais[esp] = { x: fx, y: fy, z: fz };
+      const rotY = pertoJog
+        ? Math.atan2(pJog.x - fx, pJog.z - fz)
+        : (movimentoReduzido ? 0 : Math.atan2(-Math.sin(ang), Math.cos(ang * 0.8) * 0.8));
+
+      const distCam = posCam ? posTmpFilhote.set(fx, fy, fz).distanceTo(posCam) : 0;
+      const usarInteiro = modoQualidade !== 'leve' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
+      const feliz = (felizFilhoteAte.get(esp) ?? -1) > t;
+      const pose = feliz ? 'feliz' : (pertoJog ? 'sentado' : 'andando');
+
+      if (usarInteiro) {
+        me.visible = false;
+        md.raiz.visible = true;
+        const sombra = modoQualidade === 'bonito' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
+        if (md.raiz.userData.castShadow !== sombra) {
+          md.raiz.userData.castShadow = sombra;
+          md.raiz.traverse((o) => { if (o.isMesh) o.castShadow = sombra; });
+        }
+        md.raiz.position.set(fx, fy, fz);
+        md.raiz.rotation.y = rotY;
+        aplicarPose(md, pose, t, { andando: pose === 'andando' });
+      } else {
+        md.raiz.visible = false;
+        me.visible = true;
+        for (const m of me.children) m.castShadow = false;
+        me.position.set(fx, fy, fz);
+        me.rotation.set(0, rotY, 0);
+      }
+    }
   }
 
   return {
     grupo,
     atualizar,
     atualizarCenaAmigos,
+    atualizarCenaOvos,
+    atualizarCenaChoca,
+    comemorarFilhote,
+    posicoesFilhotes: () => posFilhotesAtuais,
     aplicarQualidade,
     get faseCarregada() {
       return faseCarregada;

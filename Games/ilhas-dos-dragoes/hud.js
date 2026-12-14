@@ -1,4 +1,7 @@
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
+import {
+  FAIXA_DOS_OVOS, ILHA_MISTERIOSA, temperaturaDaAreia,
+} from './ilha-misteriosa.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
@@ -58,6 +61,78 @@ export function criarHud({
   const elCorujaConversa = document.getElementById('hud-coruja-conversa');
   const elCorujaTexto = document.getElementById('hud-coruja-texto');
   const elCorujaFigura = document.getElementById('hud-coruja-figura');
+  const elTermometro = document.getElementById('hud-termometro');
+  const elTermTrilho = document.getElementById('termometro-trilho');
+  const elTermFaixa = document.getElementById('termometro-faixa');
+  const elTermLiquido = document.getElementById('termometro-liquido');
+  const elTermBulbo = document.getElementById('termometro-bulbo');
+  const elTermLeitura = document.getElementById('termometro-leitura');
+  const elTermOnde = document.getElementById('termometro-onde');
+  const elTermAlvo = document.getElementById('termometro-alvo');
+
+  let tempExibida = null;
+  const pctTerm = t => Math.max(0, Math.min(100, (t / 70) * 100));
+  const corTerm = (t, [min, max]) => (t < min ? '#4a90d9' : (t > max ? (t > max + 15 ? '#e8504a' : '#f08a24') : '#3fae5a'));
+
+  function atualizarTermometro(estado, dt = 0, { forcar = false, temperaturaForcada = null, noAr = false } = {}) {
+    if (!elTermometro) return;
+    const il = estado?.ilhaNova;
+    const p = estado?.posicao;
+    const naIlha = p ? Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15 : false;
+    const ativo = forcar || (
+      Boolean(il?.aberta)
+      && il.capitulo === 1
+      && il.etapa === 'medir'
+      && estado?.companhia === 'brasa'
+      && naIlha
+    );
+    elTermometro.hidden = !ativo;
+    if (!ativo) {
+      tempExibida = null;
+      return;
+    }
+
+    const nivel = estado?.nivel ?? 'aventura';
+    const faixa = FAIXA_DOS_OVOS[nivel] ?? FAIXA_DOS_OVOS.aventura;
+    const noChao = !noAr && (forcar || p?.modo === 'chao');
+    const alvoTemp = temperaturaForcada !== null
+      ? temperaturaForcada
+      : (p ? temperaturaDaAreia(p.x, p.z, estado?.relogio?.hora ?? 12) : 22);
+
+    if (!noChao) {
+      tempExibida = null;
+    } else if (tempExibida === null || dt <= 0 || forcar) {
+      tempExibida = alvoTemp;
+    } else {
+      const k = 1 - Math.exp(-dt / 0.16);
+      tempExibida += (alvoTemp - tempExibida) * k;
+      if (Math.abs(alvoTemp - tempExibida) < 0.05) tempExibida = alvoTemp;
+    }
+
+    const tempMostrar = noChao ? Math.round(tempExibida) : 0;
+    const comCor = nivel === 'passeio';
+    const cor = comCor && noChao ? corTerm(tempMostrar, faixa) : '#e8504a';
+    if (elTermTrilho && elTermFaixa) {
+      elTermTrilho.hidden = !comCor;
+      if (comCor) {
+        const b = pctTerm(faixa[0]);
+        elTermFaixa.style.bottom = `${b}%`;
+        elTermFaixa.style.height = `${pctTerm(faixa[1]) - b}%`;
+      }
+    }
+    if (elTermLiquido) {
+      elTermLiquido.style.height = `${noChao ? pctTerm(tempMostrar) : 4}%`;
+      elTermLiquido.style.background = cor;
+    }
+    if (elTermBulbo) elTermBulbo.style.background = cor;
+    if (elTermLeitura) {
+      elTermLeitura.textContent = noChao ? `${tempMostrar} °C` : '—';
+      elTermLeitura.style.color = comCor && noChao ? cor : '';
+    }
+    if (elTermOnde) elTermOnde.textContent = noChao ? 'na areia aqui' : 'pouse para medir';
+    if (elTermAlvo) elTermAlvo.textContent = `${faixa[0]} a ${faixa[1]} °C`;
+    elTermometro.setAttribute('aria-label', `Termômetro: ${noChao ? `${tempMostrar} graus` : 'pouse para medir'}`);
+  }
 
   document.getElementById('btn-mapa')?.addEventListener('click', () => aoAbrirMapa?.());
   document.getElementById('btn-caderno')?.addEventListener('click', () => aoAbrirCaderno?.());
@@ -182,10 +257,19 @@ export function criarHud({
     conversaCoruja = '',
     quemFala = null,
     amigoBalaoAberto = false,
+    dt = 0,
+    termometroForcado = false,
+    temperaturaForcada = null,
+    termometroNoAr = false,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
     if (!visivel) return;
+    atualizarTermometro(estado, dt, {
+      forcar: termometroForcado,
+      temperaturaForcada,
+      noAr: termometroNoAr,
+    });
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
 

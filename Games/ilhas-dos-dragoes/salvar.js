@@ -7,7 +7,7 @@ import {
   ILHA_MISTERIOSA, alturaDaIlhaMisteriosa, ilhaMisteriosa,
 } from './ilha-misteriosa.js';
 import {
-  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
+  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, NOMES_DE_FILHOTE, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
   criarEstadoIlhaNova,
 } from './ilha-nova.js';
 import { ENTRADA_POR_ID } from './dados.js';
@@ -117,7 +117,7 @@ function normalizarIlhaNova(bruto) {
     for (const [especie, info] of Object.entries(bruto.filhotes)) {
       if (!AMIGOS_VALIDOS.has(especie) || !info || typeof info !== 'object' || Array.isArray(info)) continue;
       filhotes[especie] = {
-        nome: normalizarNome(info.nome),
+        nome: normalizarNome(info.nome, NOMES_DE_FILHOTE[especie]?.[0] ?? 'Faísca'),
         dia: limparInteiro(typeof info.dia === 'number' ? info.dia : Number(info.dia), 1, 9999, 1),
       };
     }

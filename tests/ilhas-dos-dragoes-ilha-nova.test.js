@@ -162,7 +162,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(res.estado.ilhaNova.etapa).toBe('chamar');
     expect(res.estado.ilhaNova.filhotes.alien).toBeUndefined();
     expect(res.estado.ilhaNova.filhotes.brasa.nome).toBe('Nome Muito C');
-    expect(res.estado.ilhaNova.filhotes.nuvem.nome).toBe('Faísca');
+    expect(res.estado.ilhaNova.filhotes.nuvem.nome).toBe('Garoa');
     expect(res.estado.ilhaNova.terra).toHaveLength(3);
     expect(res.estado.ilhaNova.mudas).toHaveLength(40);
     expect(res.estado.ilhaNova.ciclo).toEqual(['evaporacao', 'rio']);

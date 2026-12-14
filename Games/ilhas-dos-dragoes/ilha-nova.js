@@ -1,13 +1,17 @@
 // ilha-nova.js — regras puras da Ilha Misteriosa: conclusão do jogo base, abertura e fases (PURO).
 
 import { LUGARES, quadradoDe } from './mundo.js';
-import { ENTRADAS_ORIGINAIS } from './dados.js';
-import { ILHA_MISTERIOSA, PRAIA_DO_BERCARIO } from './ilha-misteriosa.js';
+import { ENTRADAS_ORIGINAIS, ENTRADA_POR_ID } from './dados.js';
+import {
+  FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO,
+  alturaDaIlhaMisteriosa, serveParaOBercario, temperaturaDaAreia,
+} from './ilha-misteriosa.js';
 import { descobrir } from './caderno.js';
 import { ESTRELAS_DO_MUNDO } from './estrelas.js';
 import { SEGREDOS_DADOS } from './segredos.js';
-import { AMIGOS_IDS } from './amigos.js';
+import { AMIGOS_IDS, ENTRADA_DO_AMIGO, NOME_AMIGO, ehNoite } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
+import { formatarFala } from './falas.js';
 
 export { ENTRADAS_ORIGINAIS };
 export const MIRANTES_IDS = Object.freeze(
@@ -106,6 +110,67 @@ export const FALAS_PROLOGO = Object.freeze({
   }),
 });
 
+export const AMIGO_DO_CAPITULO = Object.freeze({
+  1: 'brasa',
+  2: 'nuvem',
+  3: 'folha',
+});
+
+export const FALAS_CAP1 = Object.freeze({
+  chegar: 'Os ovos precisam de areia nem quente nem fria. O termômetro mostra a temperatura.',
+  quente: 'Ai, aqui queima! Mais longe da fumaça.',
+  fria: 'Brr, aqui está fria. Mais perto da fumaça.',
+  pedra: 'Aqui é pedra. Os ovos precisam de areia.',
+  fora: 'A areia boa fica na praia das fumarolas.',
+  certa: 'Aqui! Nem quente nem fria. Aperte E para cavar.',
+  noiteDesafio: 'De noite a areia esfria. O lugar certo muda!',
+  corujaOvos: 'Cada ovo precisa de uma coisa para chocar. Veja a página Os ovos no caderno.',
+  depoisNome: '{filhote}! Que nome lindo.',
+});
+
+export const FALAS_OVOS = Object.freeze({
+  folha: 'O meu ovo tem pintinhas de folha.',
+  brasa: 'E o meu é o mais apressado!',
+  gelo: 'O meu é o mais friorento.',
+  agua: 'O meu gosta de ouvir o mar.',
+  cristal: 'O meu brilha quando bate sol.',
+  nuvem: 'O meu é levinho como uma nuvem.',
+  lua: 'O meu é o mais dorminhoco.',
+});
+
+export const FALAS_CAP2 = Object.freeze({
+  chegar: 'Os filhotes vão ter sede, e a água do mar é salgada. Vamos fazer chover!',
+  evaporacao: 'O sol esquenta o mar, e a água sobe como vapor. Lá no alto, ela vira nuvem.',
+  pertoNuvem: 'Fique atrás dela e use a Rajada na direção da ilha. Eu sopro junto!',
+  foraRumo: 'Assim ela vai para longe. Sopre na direção da ilha!',
+  nuvemParou: 'Mais uma no alto da ilha!',
+  todasParadas: 'As nuvens se juntaram. As gotinhas ficaram pesadas… vai chover!',
+  ovoPronto: 'O meu ovo choca na chuva!',
+  verRiacho: 'A chuva encheu a cratera e desceu num riacho até o mar.',
+  lagoDaPe: 'O lago é rasinho: dá pé!',
+});
+
+export const FALAS_CAP3 = Object.freeze({
+  chegar: 'Sem terra, nada brota. Aqui só tem pedra.',
+  logoDepois: 'Folhas secas e cogumelos viram terra. Vamos buscar no Círculo de Cogumelos!',
+  todosMontes: 'Os fungos e as bactérias vão desmanchar tudo. De verdade leva meses, mas eu ajudo: só uma noite!',
+  manhaTerra: 'Virou terra fofa! E olha as minhocas.',
+  sementes: 'Agora faltam sementes. Elas viajam pelo vento, pela água e dentro dos bichos.',
+  denteDeLeao: 'Pouse do lado do dente-de-leão e sopre com a Rajada para o sudoeste.',
+  sementesVoando: 'Lá vão elas! O vento leva as sementes até a ilha.',
+  coco: 'Pegue um coco na Lagoa e solte na correnteza.',
+  cocoChegou: 'O coco boiou até a praia! Coqueiro nasce assim.',
+  tucano: 'O tucano adora frutas. Leve uma fruta e ele vem atrás.',
+  tucanoComeu: 'O tucano comeu a fruta e… a semente saiu no cocô!',
+  plantar: 'Escolha onde plantar. Aperte E para plantar a muda.',
+  erroCoqueiro: 'O coqueiro gosta de areia perto do mar.',
+  erroSamambaia: 'A samambaia gosta de terra úmida, perto do riacho.',
+  erroArvore: 'A árvore gosta de terra fofa.',
+  tudoPlantado: 'Agora a chuva e o sol fazem o resto. Durma e veja amanhã!',
+  manhaVerde: 'A Ilha Misteriosa amanheceu verde!',
+  ovoChoca: 'O meu ovo gostou das folhas em volta!',
+});
+
 export const PISTAS_ILHA_NOVA = Object.freeze({
   '0.mar': 'Senti o chão tremer esta noite. O mar a sudoeste do Ninho está borbulhando! Quadrado C7.',
   '0.dormir': 'Uma ilha pode estar nascendo! Durma no Ninho e venha ver amanhã.',
@@ -113,16 +178,19 @@ export const PISTAS_ILHA_NOVA = Object.freeze({
   '0.pousar': 'Pouse na areia preta da ilha nova.',
   '0.amigos': 'Os seus amigos estão chegando à Ilha Misteriosa!',
   '1.chamar': 'Chame o dragão-brasa no Santuário para voar com você até a Ilha Misteriosa.',
+  '1.voar': 'Voe com o dragão-brasa até a Ilha Misteriosa!',
   '1.medir': 'Pouse na areia preta e leia o termômetro. O dragão-brasa quer a areia nem quente nem fria.',
   '1.ovos': 'Veja os amigos no berçário da Ilha Misteriosa!',
   '1.nome': 'Escolha o nome do novo filhote!',
   '2.chamar': 'Chame o dragão-nuvem no Santuário. Os filhotes vão precisar de água!',
+  '2.voar': 'Voe com o dragão-nuvem até a Ilha Misteriosa!',
   '2.nuvens': 'Empurre as nuvens com a Rajada até o alto da Ilha Misteriosa. Faltam {n}.',
   '2.chuva': 'Está chovendo na Ilha Misteriosa!',
   '2.nome': 'Escolha o nome do filhote da nuvem!',
   '2.dormir': 'Choveu na ilha! Durma e veja amanhã para onde a água foi.',
   '2.ver': 'Vá ver a cratera e o riacho da Ilha Misteriosa.',
   '3.chamar': 'Chame o dragão-folha no Santuário. A ilha precisa de terra!',
+  '3.voar': 'Voe com o dragão-folha até a Ilha Misteriosa!',
   '3.folhas': 'Leve folhas e cogumelos do Círculo de Cogumelos para os círculos de pedra da ilha. Faltam {n}.',
   '3.dormir-terra': 'Os fungos e as bactérias vão trabalhar. Durma e veja amanhã.',
   '3.sementes': 'Agora, as sementes! Faltam: {faltam}.',
@@ -304,12 +372,269 @@ export function concluirCenaAmigos(estado) {
 }
 
 /**
- * Ao carregar um mundo: as cenas curtas não são gravadas. Se o jogo fechou no meio da cena dos
- * amigos, a etapa `amigos` ficaria parada para sempre (nada no mundo a faz andar), então ela já
- * volta no capítulo 1. A cena da chegada não precisa disso: a etapa dela já é `pousar`.
+ * Ao carregar um mundo: as cenas curtas não são gravadas. Se o jogo fechou no meio de uma cena,
+ * retoma o passo seguinte para o capítulo nunca ficar travado.
  */
 export function retomarAoCarregar(estado) {
-  return concluirCenaAmigos(estado);
+  const il = estado?.ilhaNova;
+  if (!il?.aberta) return estado;
+  if (il.capitulo === 0 && il.etapa === 'amigos') return concluirCenaAmigos(estado);
+  if (il.capitulo === 1 && il.etapa === 'ovos') {
+    return { ...estado, ilhaNova: { ...il, etapa: 'nome' } };
+  }
+  if (il.capitulo === 2 && il.etapa === 'chuva') {
+    const ciclo = PASSOS_CICLO_VALIDOS.slice(0, 3).filter(c => il.ciclo?.includes(c) || ['evaporacao', 'nuvem', 'chuva'].includes(c));
+    return { ...estado, ilhaNova: { ...il, etapa: 'nome', ciclo } };
+  }
+  return estado;
+}
+
+const arred1 = v => Math.round(v * 10) / 10;
+
+function inclinacaoIlha(x, z) {
+  const hx = alturaDaIlhaMisteriosa(x + 1.5, z) - alturaDaIlhaMisteriosa(x - 1.5, z);
+  const hz = alturaDaIlhaMisteriosa(x, z + 1.5) - alturaDaIlhaMisteriosa(x, z - 1.5);
+  return Math.hypot(hx, hz) / 3;
+}
+
+/** Avalia a leitura do termômetro e a fala correspondente do dragão-brasa no Cap. 1. */
+export function avaliarLeituraTermometro(x, z, hora, nivel = 'aventura') {
+  const h = alturaDaIlhaMisteriosa(x, z);
+  const temperatura = temperaturaDaAreia(x, z, hora, h);
+  if (serveParaOBercario(x, z, hora, nivel)) {
+    return { tipo: 'certa', temperatura, serve: true };
+  }
+  const [min, max] = FAIXA_DOS_OVOS[nivel] ?? FAIXA_DOS_OVOS.aventura;
+  const dPraia = Math.hypot(x - PRAIA_DO_BERCARIO.x, z - PRAIA_DO_BERCARIO.z);
+  const dFum = Math.min(...FUMAROLAS.map(f => Math.hypot(x - f.x, z - f.z)));
+  if (dPraia <= PRAIA_DO_BERCARIO.raio) {
+    if (dFum < 6 || temperatura > max) return { tipo: 'quente', temperatura, serve: false };
+    if (h < 0.3 || temperatura < min) return { tipo: 'fria', temperatura, serve: false };
+    return { tipo: 'pedra', temperatura, serve: false };
+  }
+  if (h >= 2.4 || inclinacaoIlha(x, z) >= 0.35) {
+    return { tipo: 'pedra', temperatura, serve: false };
+  }
+  return { tipo: 'fora', temperatura, serve: false };
+}
+
+/** Onde mora cada filhote na Ilha Misteriosa (seção 3.7). */
+export function posicaoHomeFilhote(especie, ilhaNova = null) {
+  if (especie === 'brasa') {
+    // Perto das fumarolas, a >= 8 m de todas elas (medido: ~10,8 m a 12,1 m das 3).
+    return { x: -264, z: 415 };
+  }
+  if (especie === 'nuvem') {
+    return { x: LAGO_DA_CRATERA.x + 15, z: LAGO_DA_CRATERA.z - 5 };
+  }
+  if (especie === 'folha') {
+    const t0 = ilhaNova?.terra?.[0];
+    return t0 ? { x: arred1(t0.x + 3.2), z: arred1(t0.z) } : { x: -287.5, z: 399.2 };
+  }
+  return { x: PRAIA_DO_BERCARIO.x, z: PRAIA_DO_BERCARIO.z };
+}
+
+/** Ação E específica da Ilha Misteriosa (cavar berçário, brincar com filhote). */
+export function acaoIlhaNovaPerto(estado, contexto = {}) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta || estado?.etapa !== 'jogando') return null;
+  const p = estado.posicao;
+  if (!p) return null;
+
+  if (il.capitulo === 1 && il.etapa === 'medir' && estado.companhia === 'brasa' && p.modo === 'chao') {
+    if (serveParaOBercario(p.x, p.z, estado.relogio?.hora ?? 12, estado.nivel ?? 'aventura')) {
+      return { tipo: 'ilha', acao: 'cavar', rotulo: 'E: cavar o berçário' };
+    }
+  }
+
+  for (const esp of ['brasa', 'nuvem', 'folha']) {
+    const f = il.filhotes?.[esp];
+    if (!f) continue;
+    const posF = contexto.posFilhotes?.[esp] ?? posicaoHomeFilhote(esp, il);
+    if (Math.hypot(p.x - posF.x, p.z - posF.z) <= 5.5) {
+      return { tipo: 'ilha', acao: 'brincar-filhote', especie: esp, rotulo: `E: brincar com ${f.nome}` };
+    }
+  }
+  return null;
+}
+
+/** Executa a ação E da Ilha Misteriosa. */
+export function executarAcaoIlhaNova(estado, acao) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  const p = estado.posicao;
+  const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  const quad = quadradoDe(p.x, p.z);
+  let proximo = estado;
+  const eventos = [];
+
+  if (acao.acao === 'cavar' && il.capitulo === 1 && il.etapa === 'medir') {
+    const bercario = { x: arred1(p.x), z: arred1(p.z) };
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        etapa: 'ovos',
+        bercario,
+        dados: { ...il.dados, ovosProntos: ['brasa'] },
+      },
+    };
+    const resD = descobrir(proximo, 'bercario', { dia, quadrado: quad });
+    if (resD.nova) {
+      proximo = resD.estado;
+      eventos.push({ tipo: 'descoberta', id: 'bercario', entrada: resD.entrada });
+    }
+    eventos.push({ tipo: 'cavarBercario', pos: bercario });
+    eventos.push({ tipo: 'cenaIlha', cena: 'ovos' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'brincar-filhote') {
+    const home = posicaoHomeFilhote(acao.especie, il);
+    eventos.push({ tipo: 'brincarFilhote', especie: acao.especie, pos: { x: home.x, y: Math.max(0, alturaDaIlhaMisteriosa(home.x, home.z)), z: home.z } });
+    return { estado, eventos };
+  }
+
+  return { estado, eventos };
+}
+
+/** Grava o nome do filhote recém-chocado, descobre a entrada e avança o capítulo. */
+export function confirmarNomeFilhote(estado, especie, texto) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta || !NOMES_DE_FILHOTE[especie]) return { estado, eventos: [] };
+  const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  const padrao = NOMES_DE_FILHOTE[especie][0];
+  const nome = padrao ? normalizarFilhote(texto, padrao) : 'Faísca';
+  const prontos = (il.dados?.ovosProntos ?? []).filter(e => e !== especie);
+  const quad = quadradoDe(il.bercario?.x ?? PRAIA_DO_BERCARIO.x, il.bercario?.z ?? PRAIA_DO_BERCARIO.z);
+
+  let proximoCap = il.capitulo;
+  let proximaEtapa = il.etapa;
+  const eventos = [];
+  if (especie === 'brasa') {
+    proximoCap = 2;
+    proximaEtapa = 'chamar';
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: formatarFala(FALAS_CAP1.depoisNome, { filhote: nome }),
+      falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.brasa],
+    });
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP1.corujaOvos });
+  } else if (especie === 'nuvem') {
+    proximoCap = 2;
+    proximaEtapa = 'dormir';
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: formatarFala(FALAS_CAP1.depoisNome, { filhote: nome }),
+      falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.nuvem],
+    });
+  } else if (especie === 'folha') {
+    proximoCap = 4;
+    proximaEtapa = 'esperar';
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: formatarFala(FALAS_CAP1.depoisNome, { filhote: nome }),
+      falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.folha],
+    });
+  }
+
+  let proximo = {
+    ...estado,
+    ilhaNova: {
+      ...il,
+      capitulo: proximoCap,
+      etapa: proximaEtapa,
+      filhotes: {
+        ...(il.filhotes ?? {}),
+        [especie]: { nome, dia },
+      },
+      dados: { ...il.dados, ovosProntos: prontos },
+    },
+  };
+
+  const resD = descobrir(proximo, `filhote-${especie}`, { dia, quadrado: quad });
+  if (resD.nova) {
+    proximo = resD.estado;
+    eventos.push({ tipo: 'descoberta', id: `filhote-${especie}`, entrada: resD.entrada });
+  }
+  eventos.push({ tipo: 'salvar' });
+  return { estado: proximo, eventos, nome };
+}
+
+function normalizarFilhote(texto, padrao) {
+  if (typeof texto !== 'string') return padrao;
+  const limpo = texto.trim();
+  if (!limpo) return padrao;
+  const letras = Array.from(limpo).slice(0, 12).join('').trim();
+  return letras || padrao;
+}
+
+/** Atualiza toda a progressão por quadro da Ilha Misteriosa (Capítulos 0 a 3). */
+export function atualizarIlhaNova(estado) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta || estado?.etapa !== 'jogando') {
+    return { estado, eventos: [] };
+  }
+  if (il.capitulo === 0) {
+    return atualizarPrologo(estado);
+  }
+
+  const p = estado.posicao ?? { x: 0, y: 0, z: 0, modo: 'chao' };
+  const distIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z);
+  const naIlha = distIlha <= ILHA_MISTERIOSA.raio * 1.15;
+  const eventos = [];
+  let proximo = estado;
+
+  if (il.capitulo === 1 && il.etapa === 'chamar' && estado.companhia === 'brasa' && naIlha) {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, etapa: 'medir', dados: { ...il.dados, leituraPos: null, ultimaFalaTerm: null } },
+    };
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: FALAS_CAP1.chegar,
+      falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.brasa],
+    });
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 1 && il.etapa === 'medir' && estado.companhia === 'brasa' && naIlha) {
+    if (p.modo === 'chao') {
+      const ult = il.dados?.leituraPos;
+      const moveu = !ult || Math.hypot(p.x - ult.x, p.z - ult.z) >= 3.5;
+      if (moveu) {
+        const hora = estado.relogio?.hora ?? 12;
+        const nivel = estado.nivel ?? 'aventura';
+        const aval = avaliarLeituraTermometro(p.x, p.z, hora, nivel);
+        let dados = { ...il.dados, leituraPos: { x: arred1(p.x), z: arred1(p.z) } };
+        if (nivel === 'desafio' && ehNoite(hora) && !dados.avisoNoiteBercario) {
+          dados = { ...dados, avisoNoiteBercario: true };
+          eventos.push({
+            tipo: 'falaIlha',
+            texto: FALAS_CAP1.noiteDesafio,
+            falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.brasa],
+          });
+        }
+        if (dados.ultimaFalaTerm !== aval.tipo) {
+          dados = { ...dados, ultimaFalaTerm: aval.tipo };
+          eventos.push({
+            tipo: 'falaIlha',
+            texto: FALAS_CAP1[aval.tipo],
+            falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.brasa],
+          });
+        }
+        proximo = { ...proximo, ilhaNova: { ...il, dados } };
+      }
+    } else if (il.dados?.leituraPos) {
+      proximo = {
+        ...proximo,
+        ilhaNova: { ...il, dados: { ...il.dados, leituraPos: null } },
+      };
+    }
+    return { estado: proximo, eventos };
+  }
+
+  return { estado, eventos };
 }
 
 /** Fase da ilha após dormir na etapa atual (seção 3.6). */

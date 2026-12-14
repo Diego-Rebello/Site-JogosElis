@@ -8,7 +8,8 @@ import {
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import {
-  PISTAS_ILHA_NOVA, abrirNoAmanhecer, atualizarPrologo,
+  PISTAS_ILHA_NOVA, abrirNoAmanhecer, acaoIlhaNovaPerto, atualizarIlhaNova, atualizarPrologo,
+  executarAcaoIlhaNova,
 } from './ilha-nova.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -81,12 +82,12 @@ export const CORES_PADRAO = Object.freeze({
   asa: 0xff8f7e,
 });
 
-export function normalizarNome(texto) {
-  if (typeof texto !== 'string') return 'Faísca';
+export function normalizarNome(texto, padrao = 'Faísca') {
+  if (typeof texto !== 'string') return padrao;
   const limpo = texto.trim();
-  if (!limpo) return 'Faísca';
+  if (!limpo) return padrao;
   const letras = Array.from(limpo).slice(0, 12).join('').trim();
-  return letras || 'Faísca';
+  return letras || padrao;
 }
 
 function validarCor(valor, fallback) {
@@ -367,6 +368,8 @@ export function acaoPerto(estado, contexto = {}) {
   // 4 (de lugar). Festival (com 7 amigos à noite) ou Descansar no Ninho
   if (festa) return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
   if (acaoPoder) return acaoPoder;
+  const acaoIlha = acaoIlhaNovaPerto(estado, contexto);
+  if (acaoIlha) return acaoIlha;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
   return companhiaPertoParaFalar(estado, contexto);
@@ -379,6 +382,10 @@ export function executarAcaoE(estado, contexto = {}) {
   if (acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)
     || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
+  }
+  if (acao && acao.tipo === 'ilha') {
+    const res = executarAcaoIlhaNova(estado, acao, contexto);
+    return { estado: res.estado, eventos: res.eventos, acao };
   }
   if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {
     const res = acaoAmigo(estado, { ...contexto, acao });
@@ -842,10 +849,10 @@ export function passo(estado, entrada, dt, contexto = {}) {
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
   }
 
-  const resPrologo = atualizarPrologo(proximo);
-  proximo = resPrologo.estado;
-  if (resPrologo.eventos.length > 0) {
-    eventos.push(...resPrologo.eventos);
+  const resIlha = atualizarIlhaNova(proximo, entrada, dt, contexto);
+  proximo = resIlha.estado;
+  if (resIlha.eventos.length > 0) {
+    eventos.push(...resIlha.eventos);
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);

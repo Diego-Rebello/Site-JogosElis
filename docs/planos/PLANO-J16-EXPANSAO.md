@@ -864,17 +864,30 @@ local com o arquivo da Elis, que continua com o Diego.
   - nomes com mais de 16 letras ou com símbolo passam pelo `normalizarNome`.
 
 **Aceite:**
-- [ ] Captura `tela-termometro-desafio` e `tela-termometro-passeio` do jogo, com as medidas da seção
+- [x] Captura `tela-termometro-desafio` e `tela-termometro-passeio` do jogo, com as medidas da seção
   2.4.
-- [ ] Captura `ovos`, `choca` e `tela-nome-filhote` do jogo, ao lado da referência.
-- [ ] **Piloto CDP no Desafio:**
+- [x] Captura `ovos`, `choca` e `tela-nome-filhote` do jogo, ao lado da referência.
+- [x] **Piloto CDP no Desafio:**
   - pousa em 6 pontos (perto da fumaça, na beira d’água e no meio);
   - lê, acha a faixa e cava;
   - vê a cena e dá o nome.
 
   Nenhuma fala atropelada, e o console fica limpo.
-- [ ] `?medir` na cena dos ovos a até 330 chamadas, e perto do berçário com o filhote e o amigo a
+- [x] `?medir` na cena dos ovos a até 330 chamadas, e perto do berçário com o filhote e o amigo a
   até 260.
+
+**Feito em 2026-12-14.**
+- **Regras puras (`ilha-nova.js`, `jogo.js`, `salvar.js`, `pistas.js`):**
+  - `avaliarLeituraTermometro`, `acaoIlhaNovaPerto` (antes de `companhiaPertoParaFalar`), `executarAcaoIlhaNova`, `confirmarNomeFilhote`, `posicaoHomeFilhote`, `atualizarIlhaNova` e `retomarAoCarregar` (cobrindo cenas interrompidas de `1.ovos` e `2.chuva`).
+  - `normalizarNome(texto, padrao)` aceita o padrão da espécie, usado em `salvar.js` para nomes vazios de filhote (teste da 0B atualizado de `Faísca` para `Garoa`).
+  - **Texto novo para aprovação do Diego (revisão 1A–1C):** com o amigo do capítulo já voando junto em `1.chamar`/`2.chamar`/`3.chamar`, a pista agora aponta para a Ilha Misteriosa com `"Voe com o {amigo} até a Ilha Misteriosa!"`.
+- **UI e cena 3D (`index.html`, `hud.js`, `caderno-tela.js`, `cena/ilha-nova.js`, `cena/camera.js`, `cena/efeitos.js`, `tela.js`):**
+  - Termômetro (`#hud-termometro`, `1174–1350 × 116–550 px`) com subida/descida em `0,6 s`, banda verde e cores só no Passeio, leitura e aviso de resfriamento noturno no Desafio.
+  - Painel `#tela-nome-filhote` (`y = 224`, campo `58–526 × 367–415 px`, Pronto `58–195 × 483–538 px`), página `"Os ovos"` no caderno mostrando `"Os ovos ainda vão chegar."` até o berçário, cena dos ovos (até 2 dragões inteiros), cena `choca` e filhote-brasa na praia longe das fumarolas (`≥ 8 m`, estátua além de `16 m`).
+- `npm test`: **100 arquivos verdes, 1 pulado** (`salvo-elis`), **1.084 testes verdes, 1 pulado** (incluindo os 5 novos de `tests/ilhas-dos-dragoes-ilha-1d.test.js`). `npm run typecheck` e `npm run build` limpos; JS do jogo: **166,65 kB gzip** (≤ 180 kB).
+- `?medir`: cena dos ovos (`?vista=bercario&ilha=1`) Normal **151 chamadas · 255.295 triângulos**, Bonito **207 chamadas · 277.515 triângulos** (≤ 330); perto do berçário com filhote e `brasa` voando junto Normal **107 chamadas · 190.095 triângulos**, Bonito **135 chamadas · 201.459 triângulos** (≤ 260).
+- **Piloto CDP no Desafio:** 6 pousos (perto das fumarolas, beira d’água, centro e praia), leitura `33 °C`, escavação, cena dos ovos, cena `choca`, nome `Fagulha` e transição para `2.chamar`, com `0` erros no console e `0` falas cortadas antes do tempo.
+- **Diferenças em relação à referência:** na vista `choca`, o filhote fica em `3,35 m` à frente do centro do berçário (dentro do disco de areia) para não encostar nas pedras da borda; na cena `bercario`/`ovos`, o disco e as 26 pedrinhas da borda são juntados por material (`juntarComOrdem`) para reduzir chamadas de desenho.
 
 #### Etapa 1E — Capítulo 2: a primeira chuva
 

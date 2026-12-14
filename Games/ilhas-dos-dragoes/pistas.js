@@ -6,7 +6,7 @@ import {
 import {
   CHEGADA, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
 } from './ilha-misteriosa.js';
-import { PISTAS_ILHA_NOVA } from './ilha-nova.js';
+import { AMIGO_DO_CAPITULO, PISTAS_ILHA_NOVA } from './ilha-nova.js';
 import {
   FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
 } from './caderno.js';
@@ -235,18 +235,25 @@ function passoEfetivoIlha(estado) {
   if (!il?.aberta) return '0.mar';
   const cap = il.capitulo ?? 0;
   let etapa = il.etapa ?? 'mar';
-  if (cap === 1 && ['medir', 'ovos'].includes(etapa) && estado?.companhia !== 'brasa') {
-    etapa = 'chamar';
-  } else if (cap === 2 && etapa === 'nuvens' && estado?.companhia !== 'nuvem') {
-    etapa = 'chamar';
-  } else if (cap === 3 && etapa === 'folhas' && estado?.companhia !== 'folha') {
+  const amigoCap = AMIGO_DO_CAPITULO[cap];
+  if (amigoCap && estado?.companhia !== amigoCap && ['medir', 'ovos', 'nuvens', 'folhas', 'sementes', 'plantar'].includes(etapa)) {
     etapa = 'chamar';
   }
   return `${cap}.${etapa}`;
 }
 
-function alvoDaIlhaNova(estado) {
+function chavePistaIlha(estado) {
   const chave = passoEfetivoIlha(estado);
+  const cap = estado?.ilhaNova?.capitulo ?? 0;
+  const amigoCap = AMIGO_DO_CAPITULO[cap];
+  if (chave === `${cap}.chamar` && amigoCap && estado?.companhia === amigoCap) {
+    return `${cap}.voar`;
+  }
+  return chave;
+}
+
+function alvoDaIlhaNova(estado) {
+  const chave = chavePistaIlha(estado);
   const [bocaX, bocaZ] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
   const boca = { x: bocaX, z: bocaZ };
   switch (chave) {
@@ -258,6 +265,9 @@ function alvoDaIlhaNova(estado) {
     case '3.dormir-verde':
       return lugarPorId('ninho');
     case '0.ver':
+    case '1.voar':
+    case '2.voar':
+    case '3.voar':
     case '3.ver':
       return { x: CHEGADA.x, y: 12, z: CHEGADA.z, nome: 'Ilha Misteriosa' };
     case '0.pousar':
@@ -392,7 +402,7 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
   const nomeDragao = estado?.dragao?.nome || 'Faísca';
 
   if (pistaId === 'ilha') {
-    const chave = passoEfetivoIlha(estado);
+    const chave = chavePistaIlha(estado);
     const il = estado?.ilhaNova ?? {};
     const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
     const nuvensRest = (il.dados?.nuvens ?? []).filter(n => !n.parada).length;

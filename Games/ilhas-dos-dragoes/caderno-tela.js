@@ -159,6 +159,8 @@ function criarSvgDoOvo(especie, tamanho = 40) {
   return svg;
 }
 
+export { criarSvgDoOvo };
+
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
   ['misteriosa', 'Ilha Misteriosa'],
@@ -219,7 +221,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
 
     const il = estado?.ilhaNova ?? {};
     const filhotes = il.filhotes ?? {};
-    const temOvos = Boolean(il.bercario) || il.capitulo >= 1 || Object.keys(filhotes).length > 0;
+    const temOvos = Boolean(il.bercario) || il.capitulo >= 2 || Object.keys(filhotes).length > 0;
     if (!temOvos) {
       const vazio = document.createElement('p');
       vazio.className = 'ovos__vazio';

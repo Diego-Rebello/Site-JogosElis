@@ -329,12 +329,62 @@ export function criarCamera(camera, canvas) {
     }
   }
 
+  /** Câmera da cena dos ovos no berçário (vistas bercario / ovos). */
+  function atualizarCenaOvos(tempo, duracao = 24, bercario, { movimentoReduzido = false } = {}) {
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dx = CHEGADA.x - b.x;
+    const dz = CHEGADA.z - b.z;
+    const dirMar = Math.atan2(dx, dz);
+    const y0 = Math.max(0, alturaDoTerreno(b.x, b.z));
+    if (movimentoReduzido) {
+      camera.position.set(b.x + Math.sin(dirMar) * 11.5, y0 + 6.5, b.z + Math.cos(dirMar) * 11.5);
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+      camera.lookAt(b.x, y0 + 2.0, b.z);
+      return;
+    }
+    const u = Math.min(1, Math.max(0, tempo / Math.max(0.1, duracao)));
+    const ang = dirMar + (u - 0.5) * 0.55;
+    const dist = 12.2 - Math.sin(u * Math.PI) * 1.8;
+    const cx = b.x + Math.sin(ang) * dist;
+    const cz = b.z + Math.cos(ang) * dist;
+    const cy = Math.max(y0 + 5.8, alturaDoTerreno(cx, cz) + 4.5);
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(b.x, y0 + 1.8, b.z);
+    if (Math.abs(camera.fov - 50) > 0.1) {
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Câmera baixa do filhote saindo do ovo (vista choca: filhote no terço direito, painel à esquerda). */
+  function atualizarCenaChoca(bercario) {
+    const b = bercario ?? PRAIA_DO_BERCARIO;
+    const dirMar = Math.atan2(CHEGADA.x - b.x, CHEGADA.z - b.z);
+    const ux = Math.sin(dirMar);
+    const uz = Math.cos(dirMar);
+    const px = Math.cos(dirMar);
+    const pz = -Math.sin(dirMar);
+    const fx = b.x + ux * 3.35;
+    const fz = b.z + uz * 3.35;
+    const camX = b.x + ux * 9.5 + px * 1.2;
+    const camZ = b.z + uz * 9.5 + pz * 1.2;
+    const y0 = Math.max(0, alturaDoTerreno(b.x, b.z));
+    const yf = Math.max(0, alturaDoTerreno(fx, fz));
+    camera.position.set(camX, y0 + 2.4, camZ);
+    camera.fov = 46;
+    camera.updateProjectionMatrix();
+    camera.lookAt(fx - px * 2.4, yf + 0.5, fz - pz * 2.4);
+  }
+
   return {
     posicionarImediato,
     atualizar,
     atualizarFestival,
     atualizarChegadaIlha,
     atualizarCenaAmigos,
+    atualizarCenaOvos,
+    atualizarCenaChoca,
     iniciarPanorama,
     pularPanorama,
     emPanorama: () => Boolean(panorama),
