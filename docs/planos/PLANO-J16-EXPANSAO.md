@@ -927,10 +927,21 @@ local com o arquivo da Elis, que continua com o Diego.
 - a ordem das setas fica gravada.
 
 **Aceite:**
-- [ ] Captura `chuva` do jogo, com a chuva, ao lado da referência.
-- [ ] Capturas do lago, do riacho e da lama na fase 2, ao lado da vista `chuva` da referência.
-- [ ] Piloto CDP no Desafio: as 4 nuvens, a chuva, o nome, dormir e ver o riacho.
-- [ ] `?medir` durante a chuva a até 260 chamadas.
+- [x] Captura `chuva` do jogo, com a chuva, ao lado da referência.
+- [x] Capturas do lago, do riacho e da lama na fase 2, ao lado da vista `chuva` da referência.
+- [x] Piloto CDP no Desafio: as 4 nuvens, a chuva, o nome, dormir e ver o riacho.
+- [x] `?medir` durante a chuva a até 260 chamadas.
+
+**Feito em 2026-12-14.**
+- **Regras puras (`ilha-nova.js`, `pistas.js`):**
+  - `NUVENS_CAP2`, `QTD_NUVENS_NIVEL`, `criarNuvensCap2` e fluxo completo do Cap. 2 em `atualizarIlhaNova` (`2.chamar` → `2.nuvens` → `2.chuva` → `choca` nuvem aos 9 s → `2.nome` → `2.dormir` → fase 2 `2.ver`: primeiro pouso no lago da cratera sem nadar nem mergulhar e chegada a ≤ 30 m da boca do riacho descobrindo `riacho` e `ciclo-da-agua`).
+  - Empurrão em dupla com o nuvem usando a Rajada a ≤ 25 m atrás da nuvem e dentro de ±35° do centro (6 m/s, altura clamped em `[chão+12, 120]`, parada a ≤ 40 m), além da pista dinâmica da nuvem mais próxima e da 4.ª nuvem do Desafio pelo rumo (`"A última está a noroeste da ilha!"`).
+- **UI e cena 3D (`caderno-tela.js`, `ilhas-dos-dragoes.css`, `cena/ilha-nova.js`, `cena/ceu.js`, `tela.js`):**
+  - Diagrama de 4 etapas `.ciclo-agua` na entrada `ciclo-da-agua` do caderno acendendo na ordem gravada em `estado.ilhaNova.ciclo`.
+  - Pool `nuvemDeChuva` com animação de aproximação, crescimento, escurecimento e riscos da chuva, chuva local no céu sobre a Ilha Misteriosa sem alterar o clima global (`cena/ceu.js` corrigido para `Number.isFinite(ilha.altura)` evitar `NaN`), limpeza de `?nivel=` no `recarregarJogo` e inicialização de `teclas` antes do carregamento ao acordar na fase 2.
+- `npm test`: **101 arquivos verdes, 1 pulado** (`salvo-elis`), **1.089 testes verdes, 1 pulado** (incluindo os 5 novos de `tests/ilhas-dos-dragoes-ilha-1e.test.js`). `npm run typecheck` e `npm run build` limpos; JS do jogo: **169,32 kB gzip** (≤ 180 kB).
+- `?medir` durante a chuva (`?passo=2.chuva&companhia=nuvem`): Normal **125 chamadas · 172.524 triângulos**, Bonito **152 chamadas · 190.328 triângulos** (ambos ≤ 260, console limpo).
+- **Piloto CDP no Desafio:** 4 nuvens empurradas com `KeyR` → `chuva` → `choca` nuvem → nome `Garoa` (`filhote-nuvem`) → dormir no Ninho com recarga limpa para fase 2 (`etapa: 'ver'`) → pouso raso no lago (`pisouNoLago: true`) → boca do riacho (`riacho` e `ciclo-da-agua`, `cap: 3`, `etapa: 'chamar'`), `0` erros no console.
 
 #### Etapa 1F — Capítulo 3: terra e sementes
 

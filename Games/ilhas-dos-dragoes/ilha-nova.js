@@ -4,7 +4,7 @@ import { LUGARES, quadradoDe } from './mundo.js';
 import { ENTRADAS_ORIGINAIS, ENTRADA_POR_ID } from './dados.js';
 import {
   FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO,
-  alturaDaIlhaMisteriosa, serveParaOBercario, temperaturaDaAreia,
+  RIACHO_DA_ILHA, alturaDaIlhaMisteriosa, serveParaOBercario, temperaturaDaAreia,
 } from './ilha-misteriosa.js';
 import { descobrir } from './caderno.js';
 import { ESTRELAS_DO_MUNDO } from './estrelas.js';
@@ -569,8 +569,41 @@ function normalizarFilhote(texto, padrao) {
   return letras || padrao;
 }
 
+export const NUVENS_CAP2 = Object.freeze([
+  Object.freeze({ id: 'se', x: -151, y: 68, z: 518 }),
+  Object.freeze({ id: 's', x: -283, y: 74, z: 644 }),
+  Object.freeze({ id: 'o', x: -514, y: 70, z: 519 }),
+  Object.freeze({ id: 'no', x: -461, y: 76, z: 339 }),
+]);
+
+export const QTD_NUVENS_NIVEL = Object.freeze({
+  passeio: 2,
+  aventura: 3,
+  desafio: 4,
+});
+
+export function criarNuvensCap2(nivel = 'aventura') {
+  const qtd = QTD_NUVENS_NIVEL[nivel] ?? 3;
+  return NUVENS_CAP2.slice(0, qtd).map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    z: n.z,
+    parada: false,
+  }));
+}
+
+function adicionarPassoCiclo(cicloAtual, passoCiclo) {
+  const set = new Set([...(Array.isArray(cicloAtual) ? cicloAtual : []), passoCiclo]);
+  return PASSOS_CICLO_VALIDOS.filter(p => set.has(p));
+}
+
+function difAnguloGraus(a, b) {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+
 /** Atualiza toda a progressão por quadro da Ilha Misteriosa (Capítulos 0 a 3). */
-export function atualizarIlhaNova(estado) {
+export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || estado?.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -634,7 +667,184 @@ export function atualizarIlhaNova(estado) {
     return { estado: proximo, eventos };
   }
 
-  return { estado, eventos };
+  // ---- Capítulo 2: a primeira chuva ----
+  if (il.capitulo === 2 && il.etapa === 'chamar' && estado.companhia === 'nuvem' && naIlha) {
+    const nuvens = criarNuvensCap2(estado.nivel);
+    const ciclo = adicionarPassoCiclo(il.ciclo, 'evaporacao');
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        etapa: 'nuvens',
+        ciclo,
+        dados: { ...il.dados, nuvens },
+      },
+    };
+    const falanteNuvem = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.nuvem];
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.chegar, falante: falanteNuvem });
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.evaporacao, falante: falanteNuvem });
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 2 && il.etapa === 'nuvens' && estado.companhia === 'nuvem') {
+    const nuvensAtuais = Array.isArray(il.dados?.nuvens) && il.dados.nuvens.length > 0
+      ? il.dados.nuvens
+      : criarNuvensCap2(estado.nivel);
+    const falanteNuvem = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.nuvem];
+    let dados = { ...il.dados };
+    let ciclo = il.ciclo ?? [];
+    let mudou = !Array.isArray(il.dados?.nuvens) || il.dados.nuvens.length === 0;
+    const rajadaAtiva = Boolean(entrada?.rajada)
+      && Boolean(estado.poderes?.includes?.('rajada'))
+      && p.modo === 'voo'
+      && (estado.dragao?.idade ?? 'filhote') !== 'filhote';
+    const agora = estado.tempoDeJogo ?? 0;
+
+    const nuvensNovas = nuvensAtuais.map((n, idx) => {
+      if (n.parada) return n;
+      const distHoriz = Math.hypot(n.x - p.x, n.z - p.z);
+      if (distHoriz <= 45 && !dados.falouPertoNuvem) {
+        dados = { ...dados, falouPertoNuvem: true };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.pertoNuvem, falante: falanteNuvem });
+      }
+      if (!rajadaAtiva || distHoriz > 25 || Math.abs((p.y ?? 70) - (n.y ?? 70)) > 20) {
+        return n;
+      }
+
+      const dxIlha = ILHA_MISTERIOSA.x - n.x;
+      const dzIlha = ILHA_MISTERIOSA.z - n.z;
+      const distCentro = Math.hypot(dxIlha, dzIlha) || 1;
+      const rumoIlha = (Math.atan2(dxIlha, -dzIlha) * 180) / Math.PI;
+      const dif = difAnguloGraus(p.direcao ?? 0, rumoIlha);
+
+      if (dif > 35) {
+        const ultAviso = dados.ultimoAvisoRumo ?? -999;
+        if (agora - ultAviso >= 7) {
+          dados = { ...dados, ultimoAvisoRumo: agora };
+          mudou = true;
+          eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.foraRumo, falante: falanteNuvem });
+        }
+        return n;
+      }
+
+      // Atrás da nuvem (não adiante dela)
+      const ix = dxIlha / distCentro;
+      const iz = dzIlha / distCentro;
+      const projAtras = (n.x - p.x) * ix + (n.z - p.z) * iz;
+      if (projAtras < -6) return n;
+
+      const passoM = Math.min(distCentro, 6 * Math.max(0, dt));
+      const nx = n.x + ix * passoM;
+      const nz = n.z + iz * passoM;
+      const chaoLocal = Math.max(0, alturaDaIlhaMisteriosa(nx, nz));
+      const nyAlvo = n.y + (84 - n.y) * Math.min(1, Math.max(0, dt) * 0.6);
+      const ny = Math.min(120, Math.max(chaoLocal + 12, 55, nyAlvo));
+      const novaDist = Math.hypot(ILHA_MISTERIOSA.x - nx, ILHA_MISTERIOSA.z - nz);
+      mudou = true;
+
+      if (novaDist <= 40) {
+        const alvoAng = idx * 2.1;
+        const fx = ILHA_MISTERIOSA.x + Math.cos(alvoAng) * 8;
+        const fz = ILHA_MISTERIOSA.z + Math.sin(alvoAng) * 8;
+        ciclo = adicionarPassoCiclo(ciclo, 'nuvem');
+        if (nuvensAtuais.filter(c => !c.parada).length > 1) {
+          eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.nuvemParou, falante: falanteNuvem });
+        }
+        return { ...n, x: arred1(fx), y: 84, z: arred1(fz), parada: true };
+      }
+      return { ...n, x: arred1(nx), y: arred1(ny), z: arred1(nz) };
+    });
+
+    if (mudou) {
+      const todasParadas = nuvensNovas.every(n => n.parada);
+      if (todasParadas) {
+        ciclo = adicionarPassoCiclo(ciclo, 'chuva');
+        const ovosProntos = [...new Set([...(dados.ovosProntos ?? []), 'nuvem'])];
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...il,
+            etapa: 'chuva',
+            ciclo,
+            dados: { ...dados, nuvens: nuvensNovas, tempoChuva: 0, ovosProntos },
+          },
+        };
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.todasParadas, falante: falanteNuvem });
+      } else {
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...il,
+            ciclo,
+            dados: { ...dados, nuvens: nuvensNovas },
+          },
+        };
+      }
+    }
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 2 && (il.etapa === 'chuva' || il.etapa === 'dormir')) {
+    const tempoChuva = Math.min(40, (il.dados?.tempoChuva ?? 0) + Math.max(0, dt));
+    if (tempoChuva !== (il.dados?.tempoChuva ?? 0)) {
+      let dados = { ...il.dados, tempoChuva };
+      if (il.etapa === 'chuva' && tempoChuva >= 9 && !dados.chocouNuvem) {
+        dados = { ...dados, chocouNuvem: true };
+        eventos.push({
+          tipo: 'falaIlha',
+          texto: FALAS_CAP2.ovoPronto,
+          falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.nuvem],
+        });
+        eventos.push({ tipo: 'cenaIlha', cena: 'choca', especie: 'nuvem' });
+      }
+      proximo = { ...proximo, ilhaNova: { ...il, dados } };
+    }
+    return { estado: proximo, eventos };
+  }
+
+  // ---- Lago raso da cratera (fase >= 2, X17: dá pé) ----
+  if ((il.fase ?? 0) >= 2 && !il.dados?.pisouNoLago && p.modo === 'chao') {
+    const dLago = Math.hypot(p.x - LAGO_DA_CRATERA.x, p.z - LAGO_DA_CRATERA.z);
+    if (dLago <= LAGO_DA_CRATERA.raio && (p.y ?? 99) <= LAGO_DA_CRATERA.nivel + 0.5) {
+      proximo = {
+        ...proximo,
+        ilhaNova: { ...il, dados: { ...il.dados, pisouNoLago: true } },
+      };
+      eventos.push({ tipo: 'respingo' });
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.lagoDaPe });
+    }
+  }
+
+  if (il.capitulo === 2 && il.etapa === 'ver' && (il.fase ?? 0) >= 2) {
+    const [bocaX, bocaZ] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
+    if (Math.hypot(p.x - bocaX, p.z - bocaZ) <= 30) {
+      const dia = Math.max(1, Math.floor(proximo.relogio?.dia ?? 1));
+      const quad = quadradoDe(bocaX, bocaZ);
+      const ciclo = adicionarPassoCiclo(proximo.ilhaNova.ciclo, 'rio');
+      proximo = {
+        ...proximo,
+        ilhaNova: {
+          ...proximo.ilhaNova,
+          capitulo: 3,
+          etapa: 'chamar',
+          ciclo,
+        },
+      };
+      for (const id of ['riacho', 'ciclo-da-agua']) {
+        const resD = descobrir(proximo, id, { dia, quadrado: quad });
+        if (resD.nova) {
+          proximo = resD.estado;
+          eventos.push({ tipo: 'descoberta', id, entrada: resD.entrada });
+        }
+      }
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.verRiacho });
+      eventos.push({ tipo: 'salvar' });
+    }
+    return { estado: proximo, eventos };
+  }
+
+  return { estado: proximo, eventos };
 }
 
 /** Fase da ilha após dormir na etapa atual (seção 3.6). */

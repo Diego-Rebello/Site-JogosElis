@@ -11,7 +11,7 @@ import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import {
   ORDEM_DOS_OVOS, RAIO_DO_BERCARIO, colunaDeVapor, discoNoChao, fumarola, lagoDaCratera, marFervendo,
-  ovoDaEspecie,
+  nuvemDeChuva, ovoDaEspecie,
 } from './pecas-ilha.js';
 import * as P from './pecas.js';
 import { criarRiacho } from './rios.js';
@@ -254,7 +254,7 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
 
   let ultimoT = 0;
 
-  function atualizar(t, estado, posCam, { mostrarTudo = false, movimentoReduzido = false } = {}) {
+  function atualizar(t, estado, posCam, { mostrarTudo = false, movimentoReduzido = false, vistaChuva = false } = {}) {
     ultimoT = t;
     const dist = posCam ? Math.hypot(C.x - posCam.x, C.z - posCam.z) : 0;
     const visivel = mostrarTudo || dist <= DISTANCIA_VISIVEL;
@@ -279,8 +279,94 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
       grupoVaporCratera.position.y = CRATERA.fundo + 2 + (movimentoReduzido ? 0 : Math.sin(t * 0.9) * 0.4);
     }
 
+    atualizarNuvensCena(t, estado, { movimentoReduzido, vistaChuva });
     atualizarBercario(t, estado, { movimentoReduzido });
     atualizarFilhotes(t, estado, posCam, { movimentoReduzido });
+  }
+
+  // ---- Nuvens do Cap. 2 ----
+  const grupoNuvens = new THREE.Group();
+  grupoNuvens.name = 'nuvens-ilha-nova';
+  grupo.add(grupoNuvens);
+  const nuvensPecas = [];
+  const NUVENS_VISTA_CHUVA = [[-6, 4, 0], [10, -3, 1], [2, -14, 2]];
+
+  function garantirPoolNuvens(qtd) {
+    while (nuvensPecas.length < qtd) {
+      const idx = nuvensPecas.length;
+      const g = nuvemDeChuva(idx, { altura: 34, largura: 22 });
+      const riscos = g.children.find(c => c.isLineSegments) ?? null;
+      const nuvemGrupo = g.children.find(c => !c.isLineSegments) ?? null;
+      let matCinza = null;
+      if (nuvemGrupo) {
+        nuvemGrupo.traverse((m) => { if (m.isMesh && !matCinza) matCinza = m.material; });
+      }
+      g.visible = false;
+      grupoNuvens.add(g);
+      nuvensPecas.push({ grupo: g, riscos, nuvemGrupo, matCinza });
+    }
+  }
+
+  function atualizarNuvensCena(t, estado, { movimentoReduzido = false, vistaChuva = false } = {}) {
+    if (vistaChuva) {
+      garantirPoolNuvens(NUVENS_VISTA_CHUVA.length);
+      nuvensPecas.forEach((p, i) => {
+        if (i < NUVENS_VISTA_CHUVA.length) {
+          const [dx, dz] = NUVENS_VISTA_CHUVA[i];
+          p.grupo.visible = true;
+          p.grupo.position.set(C.x + dx, 84, C.z + dz);
+          p.grupo.scale.setScalar(1);
+          if (p.riscos) {
+            p.riscos.visible = true;
+            p.riscos.position.y = movimentoReduzido ? 0 : -((t * 14) % 3);
+          }
+        } else {
+          p.grupo.visible = false;
+        }
+      });
+      return;
+    }
+
+    const il = estado?.ilhaNova;
+    const nuvens = il?.capitulo === 2 && ['nuvens', 'chuva', 'dormir'].includes(il.etapa)
+      ? (il.dados?.nuvens ?? [])
+      : [];
+    if (nuvens.length === 0) {
+      for (const p of nuvensPecas) p.grupo.visible = false;
+      return;
+    }
+
+    garantirPoolNuvens(nuvens.length);
+    const chovendo = il.etapa === 'chuva' || il.etapa === 'dormir';
+    const tempoChuva = il.dados?.tempoChuva ?? 0;
+    const juntaFator = chovendo ? Math.min(1, tempoChuva / 3) : 0;
+    const riscosVisiveis = chovendo && tempoChuva >= 3 && tempoChuva < 40;
+
+    nuvensPecas.forEach((p, i) => {
+      const n = nuvens[i];
+      if (!n) {
+        p.grupo.visible = false;
+        return;
+      }
+      p.grupo.visible = true;
+      const dxAlvo = NUVENS_VISTA_CHUVA[i % 3][0];
+      const dzAlvo = NUVENS_VISTA_CHUVA[i % 3][1];
+      const px = chovendo ? n.x + (C.x + dxAlvo - n.x) * juntaFator : n.x;
+      const py = chovendo ? n.y + (84 - n.y) * juntaFator : n.y;
+      const pz = chovendo ? n.z + (C.z + dzAlvo - n.z) * juntaFator : n.z;
+      p.grupo.position.set(px, py, pz);
+      p.grupo.scale.setScalar(1 + juntaFator * 0.2);
+      if (p.matCinza) {
+        const tom = chovendo ? (1 - juntaFator * 0.22) : 1;
+        p.matCinza.color.setHex(0x9aa4b0).multiplyScalar(tom);
+      }
+      if (p.riscos) {
+        p.riscos.visible = riscosVisiveis;
+        if (riscosVisiveis) {
+          p.riscos.position.y = movimentoReduzido ? 0 : -((t * 14 + i * 0.9) % 3);
+        }
+      }
+    });
   }
 
   // ---- Berçário e ovos ----

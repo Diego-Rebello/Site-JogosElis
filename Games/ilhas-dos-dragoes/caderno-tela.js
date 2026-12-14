@@ -369,6 +369,34 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
 
     const filhos = [fotoWrap, h3, pTexto];
 
+    if (entrada.id === 'ciclo-da-agua') {
+      const acesos = new Set(estado?.ilhaNova?.ciclo ?? []);
+      const etapasCiclo = [
+        ['evaporacao', '1. Evaporação'],
+        ['nuvem', '2. Nuvem'],
+        ['chuva', '3. Chuva'],
+        ['rio', '4. Riacho'],
+      ];
+      const box = document.createElement('div');
+      box.className = 'ciclo-agua';
+      box.setAttribute('aria-label', 'Etapas do ciclo da água');
+      etapasCiclo.forEach(([idPasso, rotulo], idx) => {
+        const ativo = acesos.has(idPasso);
+        const pill = document.createElement('span');
+        pill.className = `ciclo-agua__passo${ativo ? ' ciclo-agua__passo--aceso' : ''}`;
+        pill.textContent = rotulo;
+        box.append(pill);
+        if (idx < etapasCiclo.length - 1) {
+          const seta = document.createElement('span');
+          seta.className = `ciclo-agua__seta${ativo ? ' ciclo-agua__seta--acesa' : ''}`;
+          seta.setAttribute('aria-hidden', 'true');
+          seta.textContent = '→';
+          box.append(seta);
+        }
+      });
+      filhos.push(box);
+    }
+
     if (registro && entrada.deVerdade) {
       const pCur = document.createElement('p');
       pCur.className = 'curiosidade';

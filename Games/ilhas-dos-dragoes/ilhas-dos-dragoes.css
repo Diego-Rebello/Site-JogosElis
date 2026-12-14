@@ -1745,4 +1745,37 @@ canvas#mundo {
   box-shadow: 0 0 0 4px #ffe59a;
 }
 
+.ciclo-agua {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.ciclo-agua__passo {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid #c9d6df;
+  background: #f1f5f8;
+  color: #6f8291;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ciclo-agua__passo--aceso {
+  border-color: #3fb7b0;
+  background: #dff6f4;
+  color: #164e4b;
+}
+
+.ciclo-agua__seta {
+  color: #9ab0bf;
+  font-weight: 700;
+}
+
+.ciclo-agua__seta--acesa {
+  color: #2f9e98;
+}
+
 /* Só na referência: as telas não pegam clique. */

@@ -8,8 +8,8 @@ import {
 import {
   ETAPAS_POR_CAPITULO, FALAS_CAP1, FALAS_OVOS, FALAS_PROLOGO, MIRANTES_IDS, NOMES_DE_FILHOTE,
   ORDEM_AMIGOS_PROLOGO, OVOS_INFO, PISTAS_ILHA_NOVA, PODERES_IDS, ENTRADAS_ORIGINAIS,
-  concluirCenaAmigos, confirmarNomeFilhote, etapaDepoisDeDormir, faseDepoisDeDormir, faseDoPasso,
-  retomarAoCarregar,
+  concluirCenaAmigos, confirmarNomeFilhote, criarNuvensCap2, etapaDepoisDeDormir, faseDepoisDeDormir,
+  faseDoPasso, retomarAoCarregar,
 } from './ilha-nova.js';
 import { ORDEM_DOS_OVOS } from './cena/pecas-ilha.js';
 import {
@@ -463,6 +463,10 @@ if (!rend) {
           fase: faseDev,
           capitulo: cap,
           etapa: etapaPasso,
+          ciclo: cap >= 2 ? (etapaPasso === 'nuvens' ? ['evaporacao'] : (['chuva', 'nome', 'dormir'].includes(etapaPasso) ? ['evaporacao', 'nuvem', 'chuva'] : (cap >= 3 ? ['evaporacao', 'nuvem', 'chuva', 'rio'] : []))) : [],
+          dados: cap === 2 && etapaPasso === 'nuvens'
+            ? { nuvens: criarNuvensCap2(opcoesDev.nivel || 'desafio') }
+            : (cap === 2 && etapaPasso === 'chuva' ? { nuvens: criarNuvensCap2(opcoesDev.nivel || 'desafio').map(n => ({ ...n, parada: true })), tempoChuva: 4 } : {}),
         },
       };
     } else if (faseDev !== null) {
@@ -1187,6 +1191,7 @@ if (!rend) {
   let trocouMalhaCrescimento = false;
   const temposMira = new Map();
   const dirCamVec = new THREE.Vector3();
+  const teclas = new Set();
 
   function reconstruirDragaoJogador(novaIdade) {
     if (!dragaoJogador) return;
@@ -1407,6 +1412,11 @@ if (!rend) {
     definirLuzDoDia(1 - fatorNoite);
     agua.atualizarNoite(fatorNoite);
     const climaAtual = estadoClima({ dia, hora: h });
+    const il = estado.ilhaNova;
+    if (il?.aberta && il.capitulo === 2 && (il.etapa === 'chuva' || (il.etapa === 'dormir' && (il.dados?.tempoChuva ?? 40) < 40)) && (il.dados?.tempoChuva ?? 0) >= 3) {
+      climaAtual.chovendo = true;
+      climaAtual.ilhaChuva = 'misteriosa';
+    }
     if (import.meta.env.DEV && opcoesDev.arcoIris) {
       climaAtual.arcoIris = true;
     }
@@ -2389,7 +2399,7 @@ if (!rend) {
     const u = new URL(window.location.href);
     for (const param of [
       'ilha', 'passo', 'vista', 'em', 'direcao', 'idade', 'poderes', 'amigos',
-      'hora', 'dia', 'estado', 'pista', 'relogio', 'olhar', 'enfeite', 'arcoiris',
+      'hora', 'dia', 'estado', 'nivel', 'pista', 'relogio', 'olhar', 'enfeite', 'arcoiris',
       'companhia', 'tela',
     ]) {
       u.searchParams.delete(param);
@@ -2730,7 +2740,6 @@ if (!rend) {
   }
 
   // Teclado (seção 1.3)
-  const teclas = new Set();
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
     if (dormindo) {
@@ -2762,8 +2771,6 @@ if (!rend) {
         fecharConfirmacao();
       } else if (amigoBalao) {
         fecharBalaoAmigo();
-    fecharNomeFilhote();
-    cavandoAte = 0;
       } else if (cartaoFestivalAberto) {
         cartaoFestivalAberto = false;
         if (telaFestival) telaFestival.hidden = true;
@@ -2928,6 +2935,7 @@ if (!rend) {
   ilhaNovaCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position, {
     mostrarTudo,
     movimentoReduzido: movReduzido(),
+    vistaChuva: import.meta.env.DEV && opcoesDev.vista === 'chuva',
   });
   if (import.meta.env.DEV && opcoesDev.vista === 'amigos') {
     ilhaNovaCena.atualizarCenaAmigos(opcoesDev.parado ? opcoesDev.tempo : 0, 12, 24, camera.position, {
@@ -3055,7 +3063,11 @@ if (!rend) {
         });
         segredosCena.atualizar(t, estado, camera.position);
       }
-      ilhaNovaCena.atualizar(t, estado, camera.position, { mostrarTudo, movimentoReduzido: movReduzido() });
+      ilhaNovaCena.atualizar(t, estado, camera.position, {
+        mostrarTudo,
+        movimentoReduzido: movReduzido(),
+        vistaChuva: import.meta.env.DEV && opcoesDev.vista === 'chuva',
+      });
       if (opcoesDev.vista === 'amigos') {
         ilhaNovaCena.atualizarCenaAmigos(t, 12, 24, camera.position, {
           ativo: true,

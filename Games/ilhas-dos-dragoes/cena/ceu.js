@@ -662,8 +662,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   function assentarChuva(ilha) {
     if (chuvaAssentadaEm === ilha.id) return;
     chuvaAssentadaEm = ilha.id;
+    const topo = Number.isFinite(ilha.altura) ? ilha.altura : 52;
     posChuva.x = ilha.x;
-    posChuva.y = ilha.altura + 38;
+    posChuva.y = topo + 38;
     posChuva.z = ilha.z;
     grupoChuva.position.set(posChuva.x, posChuva.y, posChuva.z);
     for (const g of gotas) {

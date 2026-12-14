@@ -286,7 +286,14 @@ function alvoDaIlhaNova(estado) {
       return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do nuvem' };
     }
     case '2.nuvens': {
-      const nuvem = (estado?.ilhaNova?.dados?.nuvens ?? []).find(n => !n.parada);
+      const pos = estado?.posicao ?? { x: ILHA_MISTERIOSA.x, z: ILHA_MISTERIOSA.z };
+      const abertas = (estado?.ilhaNova?.dados?.nuvens ?? []).filter(n => !n.parada);
+      let nuvem = abertas[0] ?? null;
+      let melhorD = Infinity;
+      for (const n of abertas) {
+        const d = Math.hypot(n.x - pos.x, n.z - pos.z);
+        if (d < melhorD) { melhorD = d; nuvem = n; }
+      }
       return nuvem
         ? { x: nuvem.x, y: nuvem.y ?? 70, z: nuvem.z, nome: 'Nuvem' }
         : { x: ILHA_MISTERIOSA.x, y: 84, z: ILHA_MISTERIOSA.z, nome: 'Ilha Misteriosa' };
@@ -406,11 +413,14 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
     const il = estado?.ilhaNova ?? {};
     const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
     const nuvensRest = (il.dados?.nuvens ?? []).filter(n => !n.parada).length;
-    const texto = formatarFala(modelo, {
+    const textoBase = formatarFala(modelo, {
       n: Math.max(1, nuvensRest || 1),
       faltam: 'pelo vento · pela água · por um bicho',
     });
     const nuvemUnicaDesafio = nivelValido === 'desafio' && chave === '2.nuvens' && nuvensRest === 1;
+    const texto = nuvemUnicaDesafio
+      ? 'Empurre as nuvens com a Rajada até o alto da Ilha Misteriosa. A última está a noroeste da ilha!'
+      : textoBase;
     const alvoIlha = nuvemUnicaDesafio ? null : alvo;
     const rumoIlha = alvoIlha ? rumoPorExtenso(rumoEntre(pos, alvoIlha)) : null;
     const quadIlha = alvoIlha ? quadradoDe(alvoIlha.x, alvoIlha.z) : null;
