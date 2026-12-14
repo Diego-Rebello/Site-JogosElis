@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { criarDragao, juntarDragao, aplicarPose } from './dragao.js';
+import { aplicarPose } from './dragao.js';
+import { descartarDragao, montarDragao } from './dragao-pele.js';
 import { criarBicho } from './bichos.js';
 import { criarModeloSegredoEstudio } from './segredos.js';
 import * as P from './pecas.js';
@@ -83,13 +84,14 @@ export function criarRetratos({
       const idadeNum = ehElis
         ? (estado?.dragao?.idade === 'adulto' ? 1 : (estado?.dragao?.idade === 'jovem' ? 0.5 : 0))
         : (f.idade ?? 0.8);
-      const d = juntarDragao(criarDragao({
+      const d = montarDragao({
         especie: f.especie || 'elis',
         idade: idadeNum,
         cores: ehElis ? estado?.dragao?.cores : undefined,
-      }));
+      });
       aplicarPose(d, 'parado', 0.97);
       d.raiz.rotation.y = 0.32;
+      d.raiz.userData.dragao = d;
       return d.raiz;
     }
     if (f.tipo === 'bicho') {
@@ -162,6 +164,7 @@ export function criarRetratos({
         renderer.render(cenaEstudio, camEstudio);
         url = exportarAlvoParaDataUrl();
         cenaEstudio.remove(modelo);
+        if (modelo.userData?.dragao) descartarDragao(modelo.userData.dragao);
       } else if (f.tipo === 'cena' && cena) {
         // O dragão dela é refeito ao crescer e ao carregar o jogo: pega sempre o atual.
         const dragaoJogador = obterDragaoJogador();

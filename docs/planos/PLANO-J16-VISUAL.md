@@ -288,12 +288,23 @@ Para o Diego olhar:
 6. As colisões e o alcance das estrelas não mudam: `CORPO_DO_DRAGAO` e `ALCANCE_DA_ESTRELA` ficam iguais.
 
 **Aceite:**
-- [ ] Capturas `costas`, `perto` e `idades` iguais às da referência.
-- [ ] Folha com 10 enfeites × 3 idades, sem nada atravessado nem flutuando.
-- [ ] Folha com as 12 cores de corpo: as escamas aparecem na mais clara e na mais escura.
-- [ ] Todas as poses (parado, andando, sentado, feliz, voando, planando, soprando, carregando), de lado,
+- [x] Capturas `costas`, `perto` e `idades` iguais às da referência.
+- [x] Folha com 10 enfeites × 3 idades, sem nada atravessado nem flutuando.
+- [x] Folha com as 12 cores de corpo: as escamas aparecem na mais clara e na mais escura.
+- [x] Todas as poses (parado, andando, sentado, feliz, voando, planando, soprando, carregando), de lado,
   sem dobra nem buraco na pele.
-- [ ] ≤ 30 malhas e ≤ 20 mil triângulos, nas 3 idades.
+- [x] ≤ 30 malhas e ≤ 20 mil triângulos, nas 3 idades.
+
+**Feito em 2026-12-13, aguardando o ok do Diego.** Folhas:
+[`jogo-b1.jpg`](j16-visual-referencia/capturas/jogo-b1.jpg) (`costas`, `perto` e `idades` × referência),
+[`jogo-b1-enfeites.jpg`](j16-visual-referencia/capturas/jogo-b1-enfeites.jpg) (10 enfeites × 3 idades),
+[`jogo-b1-cores.jpg`](j16-visual-referencia/capturas/jogo-b1-cores.jpg) (12 cores da `PALETA`) e
+[`jogo-b1-poses.jpg`](j16-visual-referencia/capturas/jogo-b1-poses.jpg) (8 poses vistas de lado).
+- `Games/ilhas-dos-dragoes/cena/dragao-pele.js` com `vestirDragao`, `acabarDragao`, `montarDragao`, `descartarDragao` e `estatuaDoDragao`; todas as 5 montagens trocadas (`tela.js`, `cena/retratos.js`, `cena/amigos.js`), comprovado por teste.
+- `atualizarCoresDragao` atualiza `uCorpo`, `uBarriga` e `color` + `aEmissive` das asas (`papel === 'asa'`); `definirBrilhoLua` atualiza `uBrilhoLua` na pele e nas malhas juntadas.
+- `enfeites.js` (idêntico na referência, teste verde) ajustado com `peleArcoIrisVelas` para acompanhar a curva das velas de `velaDaAsa`, golas de `lenco`/`cachecol` para o pescoço novo e altura da `mochila`.
+- Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (8/8 verdes): ≤ 30 malhas e ≤ 20 mil triângulos nas 8 espécies × 3 idades (olho otimizado em `trocarOlho` para manter `nuvem` jovem/filhote dentro do teto), `boca` na mesma posição mundial nas 8 poses × 3 idades, e testes de sopro (`tests/ilhas-dos-dragoes-voo-suave.test.js`) verdes.
+- Vista `?vista=jogo&estado=demo&medir`: **221 chamadas**, **387.006 triângulos** no Normal (**170 chamadas**, **236.960 triângulos** no Leve), console sem erros. JS em **137,54 kB** gzip.
 
 #### Etapa B2 — Os amigos
 

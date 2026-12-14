@@ -72,11 +72,10 @@ import {
   aplicarEnfeiteDragao,
   aplicarPose,
   atualizarCoresDragao,
-  criarDragao,
   definirBrilhoLua,
-  juntarDragao,
   suavizarTrocaDePose,
 } from './cena/dragao.js';
+import { descartarDragao, montarDragao } from './cena/dragao-pele.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
@@ -210,7 +209,7 @@ if (!rend) {
   };
 
   const VISTAS_FIXAS = new Set([
-    'geral', 'dragoes', 'especies', 'ninho', 'chao',
+    'geral', 'dragoes', 'especies', 'perto', 'costas', 'ninho', 'chao',
     'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'aneis', 'noite',
     'segredos', 'santuario',
   ]);
@@ -490,7 +489,7 @@ if (!rend) {
 
   const animados = [];
   function porDragao({ especie = 'elis', idade = 0.5, cores, x, z, y, giro = 0, pose = 'parado', opcoes = {} }) {
-    const d = juntarDragao(criarDragao({ especie, idade, cores }));
+    const d = montarDragao({ especie, idade, cores });
     const yChao = y ?? Math.max(0, alturaDoTerreno(x, z));
     d.raiz.position.set(x, yChao, z);
     d.raiz.rotation.y = giro;
@@ -538,6 +537,22 @@ if (!rend) {
         alvoControle = [0, 0, -40];
         focoAgua = { x: 0, z: 0 };
         break;
+      case 'perto': {
+        const y0 = Math.max(0, alturaDoTerreno(-48, 238));
+        const d = porDragao({ idade: 1, x: -48, z: 238, y: y0, giro: 0.75, pose: 'parado' });
+        if (opcoesDev.enfeite) aplicarEnfeiteDragao(d, opcoesDev.enfeite);
+        olhar([-48 + 0.6, y0 + 2.5, 238 + 7.6], [-48, y0 + 1.75, 238], 42);
+        alvoControle = [-48, y0 + 1.75, 238];
+        break;
+      }
+      case 'costas': {
+        const y0 = Math.max(0, alturaDoTerreno(-48, 238));
+        const d = porDragao({ idade: 1, x: -48, z: 238, y: y0, giro: Math.PI - 0.5, pose: 'voando' });
+        if (opcoesDev.enfeite) aplicarEnfeiteDragao(d, opcoesDev.enfeite);
+        olhar([-48 + 0.4, y0 + 4, 238 + 8], [-48, y0 + 1.6, 238], 46);
+        alvoControle = [-48, y0 + 1.6, 238];
+        break;
+      }
       case 'dragoes': {
         const b = aoLadoDe('campo-de-pouso');
         const y0 = b.y;
@@ -727,11 +742,11 @@ if (!rend) {
       };
     }
     const dadosIdade = DADOS_IDADE[estado.dragao.idade] ?? DADOS_IDADE.filhote;
-    dragaoJogador = juntarDragao(criarDragao({
+    dragaoJogador = montarDragao({
       especie: 'elis',
       cores: estado.dragao.cores,
       idade: dadosIdade.idadeNum,
-    }));
+    });
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
     anexarBlocoNoDragao(dragaoJogador);
     dragaoJogador.raiz.name = 'dragao-jogador';
@@ -818,13 +833,15 @@ if (!rend) {
     if (!dragaoJogador) return;
     const pos = dragaoJogador.raiz.position.clone();
     const rotY = dragaoJogador.raiz.rotation.y;
+    if (blocoCarregado?.parent) blocoCarregado.parent.remove(blocoCarregado);
     cena.remove(dragaoJogador.raiz);
+    descartarDragao(dragaoJogador);
     const dadosIdade = DADOS_IDADE[novaIdade] ?? DADOS_IDADE.filhote;
-    dragaoJogador = juntarDragao(criarDragao({
+    dragaoJogador = montarDragao({
       especie: 'elis',
       cores: estado.dragao.cores,
       idade: dadosIdade.idadeNum,
-    }));
+    });
     aplicarEnfeiteDragao(dragaoJogador, estado.dragao.enfeiteUsado);
     anexarBlocoNoDragao?.(dragaoJogador);
     dragaoJogador.raiz.position.copy(pos);
@@ -1996,8 +2013,15 @@ if (!rend) {
       cena,
       camera,
       relva,
+      animados,
+      obterDragao: () => dragaoJogador,
       obterEstado: () => estado,
       trocarEstado: (fn) => { estado = fn(estado); },
+      aplicarEnfeite: (id) => { if (dragaoJogador) aplicarEnfeiteDragao(dragaoJogador, id); },
+      atualizarCores: (cores) => { if (dragaoJogador) atualizarCoresDragao(dragaoJogador, cores); },
+      aplicarPose: (pose, tempo, opcoes) => { if (dragaoJogador) aplicarPose(dragaoJogador, pose, tempo, opcoes); },
+      reconstruirIdade: (idade) => reconstruirDragaoJogador(idade),
+      renderizarAgora: () => rend.renderer.render(cena, camera),
     };
   }
 

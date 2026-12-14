@@ -9,7 +9,8 @@ import {
   posicaoDoAmigo,
 } from '../amigos.js';
 import { FASE_ATIVA, faseAtiva } from '../caderno.js';
-import { aplicarPose, criarDragao, juntarDragao } from './dragao.js';
+import { aplicarPose } from './dragao.js';
+import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { anelDeVento, juntarComCores } from './pecas.js';
 
 const DISTANCIA_VISIVEL = 300;
@@ -70,7 +71,7 @@ export function criarAmigosCena(cena) {
 
   function obterModelo(especie) {
     if (!modelos.has(especie)) {
-      const d = juntarDragao(criarDragao({ especie, idade: 0.75 }));
+      const d = montarDragao({ especie, idade: 0.75 });
       d.raiz.name = `amigo-${especie}`;
       d.raiz.visible = false;
       cena.add(d.raiz);
@@ -82,7 +83,7 @@ export function criarAmigosCena(cena) {
   function obterEstatua(id, d) {
     if (!estatuas.has(id)) {
       aplicarPose(d, 'sentado', 2); // de olhos abertos
-      const e = juntarComCores(d.raiz);
+      const e = estatuaDoDragao(d);
       for (const m of e.children) m.receiveShadow = false;
       cena.add(e);
       estatuas.set(id, e);
