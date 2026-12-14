@@ -18,14 +18,35 @@ const smoothstep = (e0, e1, x) => {
 const LADOS = 16;
 const PASSOS = 4; // anéis entre um ponto de controle e o próximo
 
+/**
+ * Quanto da luz própria e do contorno vale agora: 1 de dia, LUZ_DA_NOITE à noite. Um objeto só para todos
+ * os dragões; quem muda é `definirLuzDoDia`. Sem isso o dragão ficava claro no escuro e o poder da Lua
+ * (que acende o corpo à noite) quase não fazia diferença.
+ */
+const uLuzDoDia = { value: 1 };
+const LUZ_DA_NOITE = 0.2;
+
+let diaAtual = 1;
+
+/** `dia` de 0 (noite) a 1 (dia), por exemplo `1 - fatorNoite` do céu. Devolve o valor de antes. */
+export function definirLuzDoDia(dia = 1) {
+  const antes = diaAtual;
+  diaAtual = clamp(dia, 0, 1);
+  uLuzDoDia.value = mix(LUZ_DA_NOITE, 1, diaAtual);
+  return antes;
+}
+
 /** Brilho de contorno e um pouco de luz própria: o lado da sombra (o que a câmera mais vê) não fica preto. */
 function luzDeContorno(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <emissivemap_fragment>',
-    `#include <emissivemap_fragment>
+  shader.uniforms.uLuzDoDia = uLuzDoDia;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uLuzDoDia;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
     float contorno = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-    totalEmissiveRadiance += diffuseColor.rgb * 0.10 + (diffuseColor.rgb * 0.7 + vec3(0.04, 0.06, 0.08)) * contorno * 0.6;`,
-  );
+    totalEmissiveRadiance += (diffuseColor.rgb * 0.10 + (diffuseColor.rgb * 0.7 + vec3(0.04, 0.06, 0.08)) * contorno * 0.6) * uLuzDoDia;`,
+    );
 }
 
 function materialDaPele(corpo, barriga, { brilhoBarriga = 0, brilhoCorpo = null } = {}) {
@@ -50,6 +71,7 @@ function materialDaPele(corpo, barriga, { brilhoBarriga = 0, brilhoCorpo = null 
     shader.uniforms.uBrilhoLua = uBrilhoLua;
     shader.uniforms.uBrilhoBarriga = uBrilhoBarriga;
     shader.uniforms.uBrilhoCorpo = uBrilhoCorpo;
+    shader.uniforms.uLuzDoDia = uLuzDoDia;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aPele;\nvarying vec4 vPele;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPele = aPele;');
@@ -60,6 +82,7 @@ function materialDaPele(corpo, barriga, { brilhoBarriga = 0, brilhoCorpo = null 
         uniform float uBrilhoLua;
         uniform float uBrilhoBarriga;
         uniform vec3 uBrilhoCorpo;
+        uniform float uLuzDoDia;
         varying vec4 vPele;
         // Escamas em telha: cada uma cobre o começo da de trás. Devolve 0 (miolo) a 1 (beirada).
         float escama(vec2 p) {
@@ -81,8 +104,10 @@ function materialDaPele(corpo, barriga, { brilhoBarriga = 0, brilhoCorpo = null 
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float contorno = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
         float naBarrigaEm = smoothstep(-0.38, -0.5, vPele.z);
-        totalEmissiveRadiance += diffuseColor.rgb * (0.10 + uBrilhoLua)
-          + (diffuseColor.rgb * 0.7 + vec3(0.04, 0.06, 0.08)) * contorno * 0.6
+        // a luz própria e o contorno seguem o dia (uLuzDoDia); a Lua, a barriga acesa e as pintas, não
+        totalEmissiveRadiance += (diffuseColor.rgb * 0.10
+          + (diffuseColor.rgb * 0.7 + vec3(0.04, 0.06, 0.08)) * contorno * 0.6) * uLuzDoDia
+          + diffuseColor.rgb * uBrilhoLua
           + uBarriga * (uBrilhoBarriga * naBarrigaEm)
           + uBrilhoCorpo * (1.0 - naBarrigaEm);`);
   };
@@ -469,17 +494,15 @@ export function estatuaDoDragao(dragao) {
   dragao.raiz.updateMatrixWorld(true);
   pele.skeleton.update();
 
-  const srcGeo = pele.geometry;
-  const geoIdx = srcGeo.clone();
-  const posIdx = geoIdx.attributes.position;
+  // Fica com índice: as normais saem lisas, como na pele animada (sem índice elas viravam facetas).
+  const geo = pele.geometry.clone();
+  const posIdx = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < posIdx.count; i += 1) {
     v.fromBufferAttribute(posIdx, i);
     pele.applyBoneTransform(i, v);
     posIdx.setXYZ(i, v.x, v.y, v.z);
   }
-  const geo = geoIdx.index ? geoIdx.toNonIndexed() : geoIdx;
-  if (geo !== geoIdx) geoIdx.dispose();
 
   const pos = geo.attributes.position;
   const peleAttr = geo.attributes.aPele;
@@ -517,6 +540,14 @@ export function estatuaDoDragao(dragao) {
     if (attr !== 'position') geo.deleteAttribute(attr);
   }
   geo.computeVertexNormals();
+  const nrm = geo.attributes.normal;
+  const n1 = new THREE.Vector3();
+  const n2 = new THREE.Vector3();
+  for (let i = 0; i < count; i += LADOS + 1) { // sem risco na emenda da barriga
+    n1.fromBufferAttribute(nrm, i).add(n2.fromBufferAttribute(nrm, i + LADOS)).normalize();
+    nrm.setXYZ(i, n1.x, n1.y, n1.z);
+    nrm.setXYZ(i + LADOS, n1.x, n1.y, n1.z);
+  }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   geo.setAttribute('aEmissive', new THREE.BufferAttribute(em, 3));
 

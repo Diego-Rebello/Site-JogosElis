@@ -306,6 +306,30 @@ Para o Diego olhar:
 - Testes em `tests/ilhas-dos-dragoes-dragao.test.js` (8/8 verdes): ≤ 30 malhas e ≤ 20 mil triângulos nas 8 espécies × 3 idades (olho otimizado em `trocarOlho` para manter `nuvem` jovem/filhote dentro do teto), `boca` na mesma posição mundial nas 8 poses × 3 idades, e testes de sopro (`tests/ilhas-dos-dragoes-voo-suave.test.js`) verdes.
 - Vista `?vista=jogo&estado=demo&medir`: **221 chamadas**, **387.006 triângulos** no Normal (**170 chamadas**, **236.960 triângulos** no Leve), console sem erros. JS em **137,54 kB** gzip.
 
+**Revisão da Etapa B1 (2026-12-13).** Joguei no Chrome sem janela, de dia e de noite, troquei cor e idade
+várias vezes e comparei com o jogo de antes da B1. Trocar a cor pinta a pele, crescer não deixa pele velha
+na cena, o enfeite volta depois de crescer e o console fica limpo. Corrigido:
+- **À noite o dragão ficava claro e o poder da Lua quase não fazia diferença.** A luz própria (×0,10) e o
+  contorno da pele e da cabeça valiam igual de dia e de noite; a referência só mostra o dia. Agora os dois
+  seguem a luz do dia (`definirLuzDoDia(1 - fatorNoite)`, de 1 de dia a 0,2 à noite), e a Lua, a barriga do
+  dragão-brasa e as pintas do dragão-lua continuam acesas. De dia nada muda. Folha:
+  [`jogo-b1-noite.jpg`](j16-visual-referencia/capturas/jogo-b1-noite.jpg) (antes da B1, B1 e revisão; sem e
+  com a Lua).
+- As fotos do caderno ficam guardadas: o dragão sai nelas com a luz da hora da foto (estúdio = dia), não com
+  a hora em que ela abriu o caderno.
+- **As estátuas do Santuário saíam facetadas.** `estatuaDoDragao` tirava o índice da pele antes de calcular
+  as normais, e cada triângulo ficava com a sua. Agora a pele da estátua é lisa como a do dragão vivo, com
+  teste (o código antigo deixava 3.841 normais quebradas).
+- Teste novo: `tests/ilhas-dos-dragoes-luz-do-dia.test.js`. 1.032 testes, typecheck e build ok; JS em
+  **137,97 kB** gzip.
+
+Para o Diego olhar:
+- **Chapéu:** os chifres novos, abertos em V, atravessam a aba do chapéu (os antigos ficavam escondidos
+  debaixo dele). Lê-se como “chifres passando por furos do chapéu”. Se incomodar, a mudança é de arte: vai
+  primeiro para a referência (chapéu mais alto ou com furos).
+- As capturas `perto` e `costas` do jogo saíram sem capim, porque nas vistas fixas o capim segue o dragão
+  dela, que não existe ali. No jogo o capim aparece normalmente.
+
 #### Etapa B2 — Os amigos
 
 1. Os 7 amigos com a pele nova (captura `especies`). As formas próprias ficam: galhos, cristais, bigode,

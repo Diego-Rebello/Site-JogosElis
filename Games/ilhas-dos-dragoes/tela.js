@@ -76,7 +76,7 @@ import {
   definirBrilhoLua,
   suavizarTrocaDePose,
 } from './cena/dragao.js';
-import { descartarDragao, montarDragao } from './cena/dragao-pele.js';
+import { definirLuzDoDia, descartarDragao, montarDragao } from './cena/dragao-pele.js';
 import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
@@ -185,6 +185,8 @@ if (!rend) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 4000);
 
   const ceu = criarCeu(cena, { hora: opcoesDev.hora, qualidade: opcoesDev.qualidade });
+  // vistas fixas da noite (o jogo acerta a cada quadro em sincronizarAmbienteDoTempo)
+  definirLuzDoDia(opcoesDev.hora === 'noite' ? 0 : 1);
   if (import.meta.env.DEV && opcoesDev.relogioNum !== null && opcoesDev.relogioNum >= 6 && opcoesDev.relogioNum <= 18) {
     const theta = ((opcoesDev.relogioNum - 6) / 12) * Math.PI;
     const rad62 = (62 * Math.PI) / 180;
@@ -990,6 +992,7 @@ if (!rend) {
     definirBrilhoLua(dragaoJogador, brilho);
     const dia = estado.relogio?.dia ?? 1;
     const fatorNoite = ceu.atualizarTempo(h, dia, { ehVistaFixa: false });
+    definirLuzDoDia(1 - fatorNoite);
     agua.atualizarNoite(fatorNoite);
     const climaAtual = estadoClima({ dia, hora: h });
     if (import.meta.env.DEV && opcoesDev.arcoIris) {
