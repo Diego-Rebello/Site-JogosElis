@@ -173,6 +173,7 @@ export function criarHud({
     cadeado = '',
     conversaCoruja = '',
     quemFala = null,
+    amigoBalaoAberto = false,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -297,7 +298,7 @@ export function criarHud({
     }
 
     if (elCorujaConversa && elCorujaTexto) {
-      if (conversaCoruja) {
+      if (conversaCoruja && !amigoBalaoAberto) {
         elCorujaConversa.hidden = false;
         // Os amigos dragões falam nesta mesma caixa, com a figura e o nome deles
         const chaveFala = `${quemFala?.nome ?? ''}|${conversaCoruja}`;
@@ -313,13 +314,13 @@ export function criarHud({
       } else {
         elCorujaConversa.hidden = true;
       }
-      // A conversa fica no lugar da pista: uma coisa por vez (1.1).
-      if (elPista) elPista.hidden = Boolean(conversaCoruja);
+      // A conversa e o balão do amigo ficam no lugar da pista: uma coisa por vez (1.1).
+      if (elPista) elPista.hidden = Boolean(conversaCoruja) || Boolean(amigoBalaoAberto);
     }
 
     // A dica do E e o aviso de cadeado ficam logo acima da caixa de baixo, sem se sobrepor.
     if ((elAcaoE && acaoE) || (elCadeado && cadeado)) {
-      const caixa = conversaCoruja ? elCorujaConversa : elPista;
+      const caixa = (conversaCoruja && !amigoBalaoAberto) ? elCorujaConversa : elPista;
       const altura = caixa?.offsetHeight || 80;
       const baseBottom = 16 + altura + 10;
       if (elAcaoE && acaoE) {

@@ -371,7 +371,8 @@ export function acaoPerto(estado, contexto = {}) {
 export function executarAcaoE(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return { estado, eventos: [], acao: null };
   const acao = acaoPerto(estado, contexto);
-  if (acao && ['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)) {
+  if (acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)
+    || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
   }
   if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {

@@ -77,6 +77,16 @@
         <button id="btn-fechar-coruja" class="aviso-botao" type="button">Entendi!</button>
       </div>
     </div>
+    <div id="tela-amigo" class="hud-coruja-conversa painel conversa-amigo" role="dialog" aria-label="Conversar com amigo dragão" hidden>
+      <img id="amigo-balao-img" src="/figuras/dragoes/fogo.svg" alt="">
+      <div class="hud-coruja-conversa__corpo">
+        <p id="amigo-balao-texto"></p>
+        <div class="conversa-amigo__botoes">
+          <button id="btn-amigo-brincar" type="button" class="aviso-botao">Brincar</button>
+          <button id="btn-amigo-voar" type="button" class="aviso-botao aviso-botao--foco">Voar comigo</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ================= MAPA DO ARQUIPÉLAGO ================= -->
@@ -276,6 +286,10 @@
             <button id="btn-pausa-mov" type="button" class="pill-opcao">Movimento reduzido: não</button>
             <button id="btn-pausa-teclas" type="button" class="pill-opcao">Mostrar teclas: sim</button>
           </div>
+        </div>
+        <div id="pausa-linha-companhia" class="linha-opcao" hidden>
+          <span class="linha-opcao__rotulo">Voando junto</span>
+          <button id="btn-pausa-ate-logo" type="button" class="pill-opcao">Mandar para casa</button>
         </div>
         <div class="linha-opcao">
           <span class="linha-opcao__rotulo">Seu mundo</span>

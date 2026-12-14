@@ -319,6 +319,7 @@ function concederAmizade(estado, amigoId, eventos) {
 /** Verdadeiro quando o amigo já está no Santuário do Ninho (1.14 / D1). */
 export function estaNoSantuario(estado, amigoId, faseAtual = FASE_ATIVA) {
   if (!faseAtiva('D', faseAtual)) return false;
+  if (estado?.companhia === amigoId && !estado?.festivalEmCurso) return false;
   const info = obterEstadoAmigo(estado, amigoId);
   if (info.etapa !== 'amigo') return false;
   if (estado?.festivalEmCurso) return true;
@@ -450,6 +451,14 @@ export function amigoPertoParaFalar(estado, contexto = {}) {
   if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando') return null;
   if ((estado?.dragao?.idade ?? 'filhote') === 'filhote') return null;
   const p = estado.posicao;
+
+  if (estado?.companhia && contexto?.posCompanhia) {
+    const posC = contexto.posCompanhia;
+    if (Math.hypot(p.x - posC.x, p.z - posC.z) <= 8 && Math.abs(p.y - posC.y) <= 7) {
+      const id = estado.companhia;
+      return { tipo: 'santuario', amigo: id, naCompanhia: true, rotulo: `E: conversar com o ${NOME_AMIGO[id]}` };
+    }
+  }
 
   // No Santuário, os amigos já conquistados ficam nos poleiros em volta do Ninho (1.14 / D1).
   if (faseAtiva('D', faseAtual)) {

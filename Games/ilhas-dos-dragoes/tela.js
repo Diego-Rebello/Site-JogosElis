@@ -34,9 +34,15 @@ import {
   tocarOvo,
 } from './jogo.js';
 import {
-  AMIGOS_IDS, ENTRADA_DO_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
+  AMIGOS_IDS, ENTRADA_DO_AMIGO, NOME_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, acaoAmigo, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
   recomecarMusicaDosCristais,
 } from './amigos.js';
+import {
+  criarFila, pedirFala, passoDaFila, fecharFalaAtual, limparCompanhia, limparFila,
+} from './falas-fila.js';
+import {
+  criarCompanhia, mandarCompanhiaParaCasa, passoDaCompanhia, verificarComentarioCompanhia,
+} from './companhia.js';
 import { PODERES_INFO } from './poderes.js';
 import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
 import {
@@ -379,6 +385,30 @@ if (!rend) {
   }
 
   if (import.meta.env.DEV) {
+    if (opcoesDev.companhia && AMIGOS_IDS.includes(opcoesDev.companhia)) {
+      if (estado.etapa === 'inicio') {
+        const ninhoBase = LUGARES.find(l => l.id === 'ninho');
+        estado = criarEstado({
+          etapa: 'jogando',
+          idade: opcoesDev.idade || 'adulto',
+          poderes: opcoesDev.poderes.length ? opcoesDev.poderes : [...PODERES_IDS],
+          nivel: opcoesDev.nivel || 'aventura',
+          x: opcoesDev.em?.x ?? ninhoBase.x,
+          z: opcoesDev.em?.z ?? ninhoBase.z,
+          y: opcoesDev.em?.y,
+          direcao: opcoesDev.direcao ?? 0,
+          modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
+        });
+      }
+      estado = {
+        ...estado,
+        amigos: {
+          ...estado.amigos,
+          [opcoesDev.companhia]: { etapa: 'amigo', passo: 3, dados: {} },
+        },
+        companhia: opcoesDev.companhia,
+      };
+    }
     const FASE_POR_VISTA = { prologo: 0, nasce: 1, chegada: 1, chuva: 2, verde: 3, 'voo-junto': 1 };
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo) {
@@ -1001,6 +1031,26 @@ if (!rend) {
   const festivalEstrelas = document.getElementById('festival-estrelas');
   const festivalTempo = document.getElementById('festival-tempo');
   const btnContinuarFestival = document.getElementById('btn-continuar-festival');
+  const telaAmigo = document.getElementById('tela-amigo');
+  const amigoBalaoImg = document.getElementById('amigo-balao-img');
+  const amigoBalaoTexto = document.getElementById('amigo-balao-texto');
+  const btnAmigoBrincar = document.getElementById('btn-amigo-brincar');
+  const btnAmigoVoar = document.getElementById('btn-amigo-voar');
+  const pausaLinhaCompanhia = document.getElementById('pausa-linha-companhia');
+  const btnPausaAteLogo = document.getElementById('btn-pausa-ate-logo');
+
+  const FIGURA_AMIGO_BALAO = {
+    brasa: 'fogo',
+    nuvem: 'nuvem',
+    folha: 'pinheiro',
+    gelo: 'floco',
+    agua: 'gota',
+    cristal: 'cristal',
+    lua: 'lua',
+  };
+  let amigoBalao = null;
+  let companhiaEstado = null;
+  let companhiaVolta = null;
 
   let pausado = false;
   let avisoBreveAberto = false;
@@ -1090,20 +1140,54 @@ if (!rend) {
     },
   });
 
-  let conversaCoruja = '';
-  let tempoConversaCoruja = 0;
+  const filaFalas = criarFila();
+  const registroFalas = [];
+  let falaAtualReg = null;
   let ultimoMarcoRelogio = -1;
 
-  let quemFala = null;
-
-  /** Tempo para uma criança de 9 anos ler com calma: 2 palavras por segundo, mais 2 s de folga. */
-  const tempoDeLeitura = texto => 2 + texto.split(/\s+/).length / 2;
+  function sincronizarRegistroFala(entrou, saiu) {
+    const agora = estado.tempoDeJogo ?? 0;
+    if (saiu && falaAtualReg) {
+      falaAtualReg.fim = agora;
+      falaAtualReg = null;
+    }
+    const alvo = entrou ?? (filaFalas.atual && !falaAtualReg ? filaFalas.atual : null);
+    if (alvo && !falaAtualReg) {
+      falaAtualReg = {
+        texto: alvo.texto,
+        prioridade: alvo.prioridade,
+        inicio: agora,
+        fim: null,
+        minimo: alvo.minimo,
+        duracao: alvo.duracao,
+      };
+      registroFalas.push(falaAtualReg);
+    }
+  }
 
   /** `falante` é a entrada do caderno do amigo dragão que fala; sem ele, quem fala é a Coruja. */
   function mostrarConversaCoruja(texto, duracao = 9, falante = null) {
-    conversaCoruja = texto;
-    quemFala = falante;
-    tempoConversaCoruja = Math.max(duracao, tempoDeLeitura(texto));
+    const tinhaAtual = Boolean(filaFalas.atual);
+    const entrou = pedirFala(filaFalas, { texto, prioridade: 'historia', falante, duracao });
+    if (entrou && !tinhaAtual && filaFalas.atual) {
+      sincronizarRegistroFala(filaFalas.atual, null);
+    }
+  }
+
+  function mostrarFalaCompanhia(amigoId, texto) {
+    const tinhaAtual = Boolean(filaFalas.atual);
+    const falante = ENTRADA_POR_ID[ENTRADA_DO_AMIGO[amigoId]] ?? null;
+    const entrou = pedirFala(filaFalas, { texto, prioridade: 'companhia', falante, duracao: 8 });
+    if (entrou && !tinhaAtual && filaFalas.atual) {
+      sincronizarRegistroFala(filaFalas.atual, null);
+    }
+  }
+
+  function fecharConversaAtual() {
+    if (!filaFalas.atual) return;
+    const saiu = filaFalas.atual;
+    const prox = fecharFalaAtual(filaFalas);
+    sincronizarRegistroFala(prox, saiu);
   }
 
   // Avisos do voo (Apêndice A.3, “Avisos”): teto, limite, lava e o primeiro respingo.
@@ -1117,14 +1201,23 @@ if (!rend) {
     const ultimo = ultimoAviso.get(chave);
     if (ultimo !== undefined && agora - ultimo < intervalo) return;
     ultimoAviso.set(chave, agora);
-    mostrarConversaCoruja(texto, 5);
+    const tinhaAtual = Boolean(filaFalas.atual);
+    const entrou = pedirFala(filaFalas, { texto, prioridade: 'aviso', duracao: 5, chave });
+    if (entrou && !tinhaAtual && filaFalas.atual) {
+      sincronizarRegistroFala(filaFalas.atual, null);
+    }
   }
 
   /** Outro mundo: nada do anterior (falas, convite, tempos) pode valer nele. */
   function esquecerMundoAnterior() {
-    conversaCoruja = '';
-    tempoConversaCoruja = 0;
-    quemFala = null;
+    if (falaAtualReg && falaAtualReg.fim === null) {
+      falaAtualReg.fim = estado.tempoDeJogo ?? 0;
+      falaAtualReg = null;
+    }
+    limparFila(filaFalas);
+    companhiaEstado = null;
+    companhiaVolta = null;
+    fecharBalaoAmigo();
     convitePendente = '';
     ultimoAviso.clear();
     temposMira.clear();
@@ -1152,6 +1245,7 @@ if (!rend) {
     return {
       posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
+      posCompanhia: companhiaEstado ? { x: companhiaEstado.x, y: companhiaEstado.y, z: companhiaEstado.z } : null,
     };
   }
 
@@ -1276,6 +1370,129 @@ if (!rend) {
       btnTeclas.textContent = `Mostrar teclas: ${mostra ? 'sim' : 'não'}`;
       btnTeclas.classList.toggle('pill-opcao--ativo', mostra);
     }
+    if (pausaLinhaCompanhia) {
+      const idComp = estado.companhia;
+      const ativo = Boolean(idComp && companhiaEstado);
+      pausaLinhaCompanhia.hidden = !ativo;
+      if (ativo && btnPausaAteLogo) {
+        btnPausaAteLogo.textContent = `Mandar o ${NOME_AMIGO[idComp] ?? 'amigo'} para casa`;
+      }
+    }
+  }
+
+  function sincronizarFocoBalao() {
+    if (!amigoBalao) return;
+    const emBrincar = amigoBalao.foco === 0;
+    btnAmigoBrincar?.classList.toggle('aviso-botao--foco', emBrincar);
+    btnAmigoVoar?.classList.toggle('aviso-botao--foco', !emBrincar);
+    (emBrincar ? btnAmigoBrincar : btnAmigoVoar)?.focus();
+  }
+
+  function fecharBalaoAmigo() {
+    if (!amigoBalao && telaAmigo?.hidden !== false) {
+      amigoBalao = null;
+      return;
+    }
+    amigoBalao = null;
+    if (telaAmigo) telaAmigo.hidden = true;
+    document.activeElement?.blur?.();
+    teclas.clear();
+  }
+
+  function abrirBalaoAmigo(amigoId) {
+    if (!amigoId || !NOME_AMIGO[amigoId]) return;
+    teclas.clear();
+    amigoBalao = { amigo: amigoId, foco: 1 };
+    const nome = NOME_AMIGO[amigoId];
+    const nomeCap = nome.charAt(0).toUpperCase() + nome.slice(1);
+    if (amigoBalaoImg) {
+      amigoBalaoImg.src = `/figuras/dragoes/${FIGURA_AMIGO_BALAO[amigoId] ?? 'dragao'}.svg`;
+    }
+    if (amigoBalaoTexto) {
+      const strong = document.createElement('strong');
+      strong.textContent = `${nomeCap}: `;
+      const frase = `Oi, ${estado.dragao?.nome || 'Faísca'}! Vamos brincar aqui ou voar juntos?`;
+      amigoBalaoTexto.replaceChildren(strong, document.createTextNode(frase));
+    }
+    if (btnAmigoVoar) {
+      btnAmigoVoar.textContent = estado.companhia === amigoId ? 'Até logo' : 'Voar comigo';
+    }
+    if (telaAmigo) telaAmigo.hidden = false;
+    sincronizarFocoBalao();
+  }
+
+  function brincarComAmigo(id) {
+    fecharBalaoAmigo();
+    const res = acaoAmigo(estado, { ...contextoInteracao(), acao: { tipo: 'santuario', amigo: id } });
+    estado = res.estado;
+    if (res.eventos.length > 0) processosBrincadeira(res.eventos);
+  }
+
+  function processosBrincadeira(eventos) {
+    processarEventosJogo(eventos);
+  }
+
+  function mandarAmigoParaCasa({ salvar = true } = {}) {
+    const idAtual = estado.companhia ?? companhiaEstado?.amigoId;
+    if (companhiaEstado && idAtual) {
+      companhiaVolta = mandarCompanhiaParaCasa(companhiaEstado, posicaoDoAmigo(estado, idAtual));
+    }
+    companhiaEstado = null;
+    estado = { ...estado, companhia: null };
+    atualizarPausaUI();
+    if (salvar) salvarAgora();
+  }
+
+  function voarOuVoltarComAmigo(id) {
+    fecharBalaoAmigo();
+    if (estado.companhia === id) {
+      mandarAmigoParaCasa();
+      return;
+    }
+    if (companhiaEstado && companhiaEstado.amigoId !== id) {
+      companhiaVolta = mandarCompanhiaParaCasa(companhiaEstado, posicaoDoAmigo(estado, companhiaEstado.amigoId));
+    }
+    const origem = posicaoDoAmigo(estado, id);
+    companhiaEstado = criarCompanhia(id, estado.posicao, { origem });
+    estado = { ...estado, companhia: id };
+    atualizarPausaUI();
+    salvarAgora();
+  }
+
+  function acionarFocoBalaoAmigo() {
+    if (!amigoBalao) return;
+    const id = amigoBalao.amigo;
+    tocar('clique');
+    if (amigoBalao.foco === 0) brincarComAmigo(id);
+    else voarOuVoltarComAmigo(id);
+  }
+
+  btnAmigoBrincar?.addEventListener('click', () => {
+    if (!amigoBalao) return;
+    tocar('clique');
+    brincarComAmigo(amigoBalao.amigo);
+  });
+
+  btnAmigoVoar?.addEventListener('click', () => {
+    if (!amigoBalao) return;
+    tocar('clique');
+    voarOuVoltarComAmigo(amigoBalao.amigo);
+  });
+
+  btnPausaAteLogo?.addEventListener('click', () => {
+    tocar('clique');
+    mandarAmigoParaCasa();
+  });
+
+  function sincronizarCompanhiaAoCarregar() {
+    const id = estado.companhia;
+    if (estado.etapa === 'jogando' && id && AMIGOS_IDS.includes(id) && estado.amigos?.[id]?.etapa === 'amigo') {
+      companhiaEstado = criarCompanhia(id, estado.posicao);
+    } else {
+      companhiaEstado = null;
+      if (id) estado = { ...estado, companhia: null };
+    }
+    companhiaVolta = null;
   }
 
   function abrirConfirmacao(mensagem, aoConfirmar) {
@@ -1496,7 +1713,7 @@ if (!rend) {
   }
 
   function acionarE() {
-    const ctx = contextoInteracao();
+    const ctx = { ...contextoInteracao(), abrirBalaoSantuario: true };
     const res = executarAcaoE(estado, ctx);
     estado = res.estado;
     if (res.eventos.length > 0) {
@@ -1508,13 +1725,20 @@ if (!rend) {
     if (acao.tipo === 'festival') {
       const resFest = iniciarFestival(estado);
       estado = resFest.estado;
-      conversaCoruja = '';
-      tempoConversaCoruja = 0;
+      if (falaAtualReg && falaAtualReg.fim === null) {
+        falaAtualReg.fim = estado.tempoDeJogo ?? 0;
+        falaAtualReg = null;
+      }
+      limparFila(filaFalas);
       convitePendente = '';
       ultimoMarcoFogos = -1;
       cresceuNoFestival = estado.dragao?.idade === 'adulto';
       if (hudFestivalPular) hudFestivalPular.hidden = false;
       tocar('vitoria');
+      return;
+    }
+    if (acao.tipo === 'santuario') {
+      abrirBalaoAmigo(acao.amigo);
       return;
     }
     if (acao.tipo === 'coruja') {
@@ -1562,6 +1786,7 @@ if (!rend) {
     lembreteAberto = false;
     armarioAberto = false;
     cartaoFestivalAberto = false;
+    fecharBalaoAmigo();
     fecharConfirmacao();
     cadernoTela.fechar();
     mapaTela.fechar();
@@ -1593,8 +1818,7 @@ if (!rend) {
       tocar('clique');
     },
     aoFecharCoruja: () => {
-      conversaCoruja = '';
-      tempoConversaCoruja = 0;
+      fecharConversaAtual();
       tocar('clique');
     },
     aoEscolherPoder: (poderId) => {
@@ -1761,8 +1985,9 @@ if (!rend) {
 
   function atualizarTelasComeco() {
     const emJogo = !vistaFixa && estado.etapa === 'jogando';
+    const telaAmigoFixa = vistaFixa && opcoesDev.vista === 'santuario' && opcoesDev.tela === 'amigo';
     const mostrarHud = vistaFixa
-      ? Boolean(opcoesDev.hudForcado)
+      ? ((Boolean(opcoesDev.hudForcado) || telaAmigoFixa) && opcoesDev.hudForcado !== false)
       : (emJogo && opcoesDev.hudForcado !== false);
 
     if (telaInicio) telaInicio.hidden = vistaFixa || estado.etapa !== 'inicio';
@@ -1788,7 +2013,12 @@ if (!rend) {
       rachaduraOvo.visible = estado.toquesOvo >= 2;
     }
 
-    hud.atualizar(estado, { visivel: mostrarHud });
+    hud.atualizar(estado, {
+      visivel: mostrarHud,
+      conversaCoruja: filaFalas.atual?.texto || '',
+      quemFala: filaFalas.atual?.falante || null,
+      amigoBalaoAberto: Boolean(amigoBalao),
+    });
   }
 
   function posicionarCameraNinho() {
@@ -1901,6 +2131,7 @@ if (!rend) {
     aplicarOpcoesNoMotor();
     sincronizarAmbienteDoTempo();
     if (controleCamera) controleCamera.posicionarImediato(estado);
+    sincronizarCompanhiaAoCarregar();
     atualizarPausaUI();
     atualizarTelasComeco();
   }
@@ -2181,6 +2412,9 @@ if (!rend) {
       }
       posicionarCameraNinho();
       atualizarSwatchesAtivos();
+    } else if (!vistaFixa) {
+      sincronizarCompanhiaAoCarregar();
+      atualizarPausaUI();
     }
     atualizarTelasComeco();
   }
@@ -2214,6 +2448,8 @@ if (!rend) {
     if (e.code === 'Escape') {
       if (confirmarAberto) {
         fecharConfirmacao();
+      } else if (amigoBalao) {
+        fecharBalaoAmigo();
       } else if (cartaoFestivalAberto) {
         cartaoFestivalAberto = false;
         if (telaFestival) telaFestival.hidden = true;
@@ -2229,15 +2465,28 @@ if (!rend) {
         if (telaLembrete) telaLembrete.hidden = true;
       } else if (avisoBreveAberto) {
         fecharModais();
-      } else if (conversaCoruja && !pausado) {
-        conversaCoruja = '';
-        tempoConversaCoruja = 0;
+      } else if (filaFalas.atual && !pausado) {
+        fecharConversaAtual();
       } else if (estado.etapa === 'jogando') {
         alternarPausa();
       }
       return;
     }
     if (emCampoTexto) return;
+
+    if (amigoBalao) {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        amigoBalao.foco = amigoBalao.foco === 0 ? 1 : 0;
+        sincronizarFocoBalao();
+        return;
+      }
+      if (e.code === 'Enter' || e.code === 'KeyE') {
+        e.preventDefault();
+        acionarFocoBalaoAmigo();
+        return;
+      }
+    }
 
     if (e.code === 'KeyE' && estado.etapa === 'ovo') {
       acionarOvo();
@@ -2247,7 +2496,14 @@ if (!rend) {
       const janelaAberta = temJanelaAberta() || estado.festivalEmCurso;
       if (e.code === 'KeyP') {
         if (pausado || !janelaAberta) alternarPausa();
-      } else if (janelaAberta) {
+      } else if (/^Digit[1-7]$/.test(e.code) && !janelaAberta) {
+        const slot = PODERES_INFO[Number(e.code.slice(5)) - 1];
+        if (slot?.escolhivel && estado.poderes?.includes(slot.id)) {
+          estado = escolherPoder(estado, slot.id);
+          tocar('clique');
+          salvarAgora();
+        }
+      } else if (janelaAberta || amigoBalao) {
         // nada
       } else if (e.code === 'KeyM') {
         teclas.clear();
@@ -2259,13 +2515,6 @@ if (!rend) {
         cadernoTela.abrir(estado);
       } else if (e.code === 'KeyE') {
         acionarE();
-      } else if (/^Digit[1-7]$/.test(e.code)) {
-        const slot = PODERES_INFO[Number(e.code.slice(5)) - 1];
-        if (slot?.escolhivel && estado.poderes?.includes(slot.id)) {
-          estado = escolherPoder(estado, slot.id);
-          tocar('clique');
-          salvarAgora();
-        }
       }
     }
   });
@@ -2282,6 +2531,12 @@ if (!rend) {
   window.addEventListener('pagehide', salvarAgora);
 
   function lerEntrada() {
+    if (amigoBalao) {
+      return {
+        frente: false, freio: false, esquerda: false, direita: false,
+        subir: false, descer: false, rajada: false, olharCeu: false,
+      };
+    }
     return {
       frente: teclas.has('KeyW') || teclas.has('ArrowUp'),
       freio: teclas.has('KeyS') || teclas.has('ArrowDown'),
@@ -2311,6 +2566,8 @@ if (!rend) {
       relva,
       animados,
       retratos,
+      registroFalas,
+      obterCompanhia: () => companhiaEstado,
       gerarRetrato: (id) => retratos.gerar(ENTRADA_POR_ID[id], estado),
       obterDragao: () => dragaoJogador,
       obterEstado: () => estado,
@@ -2336,7 +2593,11 @@ if (!rend) {
   espalhar.atualizar(camera.position, { mostrarTudo });
   lugares.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, camera.position, { mostrarTudo });
   bichos.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
-  amigosCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
+  amigosCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position, {
+    qualidade: rend.qualidade,
+    companhiaEstado,
+    companhiaVolta,
+  });
   ilhaNovaCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position, {
     mostrarTudo,
     movimentoReduzido: movReduzido(),
@@ -2368,6 +2629,9 @@ if (!rend) {
     abrirArmario();
   } else if (import.meta.env.DEV && opcoesDev.vista === 'cartao-festival') {
     abrirCartaoFestival();
+  } else if (import.meta.env.DEV && opcoesDev.vista === 'santuario' && opcoesDev.tela === 'amigo') {
+    abrirBalaoAmigo(opcoesDev.companhia || 'brasa');
+    atualizarTelasComeco();
   }
 
   function dirSolAtual() {
@@ -2387,15 +2651,17 @@ if (!rend) {
     if (tempoSoprando > 0) tempoSoprando = Math.max(0, tempoSoprando - dt);
     // As falas só gastam o tempo de leitura quando ela pode lê-las
     const janelaAberta = temJanelaAberta();
-    if (!janelaAberta && tempoConversaCoruja > 0) {
-      tempoConversaCoruja = Math.max(0, tempoConversaCoruja - dt);
-      if (tempoConversaCoruja <= 0 && estado.estadoRelogio?.etapa !== 'esperando_pouso') {
-        conversaCoruja = '';
+    if (!janelaAberta) {
+      const passoFila = passoDaFila(filaFalas, dt, {
+        manterAtual: estado.estadoRelogio?.etapa === 'esperando_pouso',
+      });
+      if (passoFila.entrou || passoFila.saiu) {
+        sincronizarRegistroFala(passoFila.entrou, passoFila.saiu);
       }
-    }
-    if (!janelaAberta && convitePendente && !conversaCoruja && estado.estadoRelogio?.etapa !== 'animando') {
-      mostrarConversaCoruja(convitePendente, 10);
-      convitePendente = '';
+      if (convitePendente && !filaFalas.atual && estado.estadoRelogio?.etapa !== 'animando') {
+        mostrarConversaCoruja(convitePendente, 10);
+        convitePendente = '';
+      }
     }
 
     // Balanço do ovo e pedaços de casca
@@ -2431,7 +2697,11 @@ if (!rend) {
       terreno.atualizar(camera.position);
       espalhar.atualizar(camera.position, { mostrarTudo });
       if (opcoesDev.vista === 'santuario') {
-        amigosCena.atualizar(t, estado, camera.position);
+        amigosCena.atualizar(t, estado, camera.position, {
+          qualidade: rend.qualidade,
+          companhiaEstado,
+          companhiaVolta,
+        });
         segredosCena.atualizar(t, estado, camera.position);
       }
       ilhaNovaCena.atualizar(t, estado, camera.position, { mostrarTudo, movimentoReduzido: movReduzido() });
@@ -2477,7 +2747,11 @@ if (!rend) {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
-        amigosCena.atualizar(t, estado, camera.position);
+        amigosCena.atualizar(t, estado, camera.position, {
+          qualidade: rend.qualidade,
+          companhiaEstado,
+          companhiaVolta,
+        });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena.atualizar(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         efeitos.atualizar(t, estado, {
@@ -2495,8 +2769,9 @@ if (!rend) {
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
           cadeado: avisoDeSegredo(),
-          conversaCoruja,
-          quemFala,
+          conversaCoruja: filaFalas.atual?.texto || '',
+          quemFala: filaFalas.atual?.falante || null,
+          amigoBalaoAberto: Boolean(amigoBalao),
         });
       } else if (!janelaAberta) {
         if (estado.festivalEmCurso) {
@@ -2527,7 +2802,11 @@ if (!rend) {
           espalhar.atualizar(camera.position);
           agua.atualizar(t, ninhoCentro.x, ninhoCentro.z);
           relva.atualizar(t, ninhoCentro, { congelarVento: movRed });
-          amigosCena.atualizar(t, estado, camera.position);
+          amigosCena.atualizar(t, estado, camera.position, {
+            qualidade: rend.qualidade,
+            companhiaEstado,
+            companhiaVolta,
+          });
           segredosCena.atualizar(t, estado, camera.position);
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 21,
@@ -2606,7 +2885,26 @@ if (!rend) {
         if (!salvouNoPasso && tempoSemSalvar >= 15) {
           salvarAgora();
         }
-        amigosCena.atualizar(t, estado, camera.position);
+        if (companhiaEstado) {
+          const pc = passoDaCompanhia(companhiaEstado, estado.posicao, dt);
+          companhiaEstado = pc.companhia;
+          const com = verificarComentarioCompanhia(companhiaEstado, estado, dt, {
+            emCena: Boolean(estado.festivalEmCurso),
+          });
+          companhiaEstado = com.companhia;
+          if (com.fala) {
+            mostrarFalaCompanhia(companhiaEstado.amigoId, com.fala);
+          }
+        }
+        if (companhiaVolta) {
+          const pv = passoDaCompanhia(companhiaVolta, estado.posicao, dt);
+          companhiaVolta = pv.chegouEmCasa ? null : pv.companhia;
+        }
+        amigosCena.atualizar(t, estado, camera.position, {
+          qualidade: rend.qualidade,
+          companhiaEstado,
+          companhiaVolta,
+        });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena.atualizar(t, estado, camera.position, { movimentoReduzido: movReduzido() });
 
@@ -2688,8 +2986,9 @@ if (!rend) {
           mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
           cadeado: avisoDeSegredo(),
-          conversaCoruja,
-          quemFala,
+          conversaCoruja: filaFalas.atual?.texto || '',
+          quemFala: filaFalas.atual?.falante || null,
+          amigoBalaoAberto: Boolean(amigoBalao),
         });
       }
     }

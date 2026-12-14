@@ -1486,3 +1486,263 @@ canvas#mundo {
   font-size: 24px;
   color: var(--tinta);
 }
+
+/* ================= ILHA MISTERIOSA ================= */
+
+/* expansao.css — só o que é NOVO na expansão. Tudo o mais vem de ilhas-dos-dragoes.css.
+   No jogo, este bloco vai para o fim de ilhas-dos-dragoes.css (seção “ILHA MISTERIOSA”). */
+
+/* ================= TERMÔMETRO (cap. 1 e 6) =================
+   À direita, abaixo dos 3 botões redondos (que vão de 16 a 84 px, com a tecla até ~94 px).
+   176 px de largura; a 1366×768 vai de y=116 a y≈560 e não toca nas teclas (y≥674). */
+.termometro {
+  position: absolute;
+  top: 116px;
+  right: 16px;
+  width: 176px;
+  box-sizing: border-box;
+  padding: 12px 12px 14px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--tinta);
+}
+
+.termometro__titulo {
+  font-family: var(--titulo);
+  font-size: 20px;
+}
+
+.termometro__corpo {
+  position: relative;
+  width: 100px;
+  height: 236px;
+}
+
+.termometro__tubo {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  width: 22px;
+  height: 200px;
+  border-radius: 11px 11px 0 0;
+  border: 3px solid #8aa3b5;
+  border-bottom: 0;
+  background: #ffffff;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.termometro__liquido {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+
+/* Só no Passeio: a faixa boa para os ovos, numa barra verde à esquerda do tubo (mesma altura dele). */
+.termometro__trilho {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 12px;
+  height: 200px;
+}
+
+.termometro__faixa {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 6px;
+  background: #3fae5a;
+}
+
+.termometro__bulbo {
+  position: absolute;
+  left: 13px;
+  top: 192px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid #8aa3b5;
+  box-sizing: border-box;
+}
+
+/* As marcas ficam à direita do tubo; o 0 do tubo é a base dele (200 px). */
+.termometro__escala {
+  position: absolute;
+  left: 50px;
+  top: 0;
+  width: 50px;
+  height: 200px;
+}
+
+.termometro__marca {
+  position: absolute;
+  left: 0;
+  transform: translateY(50%);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: #4a6478;
+}
+
+.termometro__marca::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: 5px;
+  background: #8aa3b5;
+}
+
+.termometro__leitura {
+  font-family: var(--titulo);
+  font-size: 40px;
+  line-height: 1;
+}
+
+.termometro__onde,
+.termometro__alvo {
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #4a6478;
+}
+
+.termometro__alvo {
+  padding-top: 6px;
+  border-top: 2px dashed #c9b48c;
+  width: 100%;
+}
+
+.termometro__alvo b {
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 20px;
+  color: #b5651d;
+}
+
+/* ================= NOME DO FILHOTE (X5) =================
+   O mesmo painel do nome do dragão, sem as cores: 520 px à esquerda; o filhote aparece à direita. */
+/* Começa abaixo do cartão do dragão (que vai até y≈204), em qualquer altura de tela; a 1366×768
+   o painel vai de y=224 a y≈554 e não toca na pista (y≥652). */
+.painel-nome-wrap--filhote {
+  align-items: flex-start;
+  padding-top: 224px;
+}
+
+.cartao-modal--filhote {
+  width: min(520px, 92vw);
+  max-width: 520px;
+}
+
+.filhote-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filhote-topo p {
+  font-size: 20px !important;
+  color: var(--tinta) !important;
+}
+
+.acoes-modal--esquerda {
+  justify-content: flex-start;
+}
+
+/* ================= CADERNO: “OS OVOS” =================
+   Como o Calendário da Lua: um bloco no alto da grade da aba, ocupando as 4 colunas. */
+.ovos {
+  grid-column: 1 / -1;
+  border-radius: 16px;
+  border: 2px solid #e0a92a;
+  background: #fff6dc;
+  padding: 10px 12px 12px;
+}
+
+.ovos__titulo {
+  margin: 0 0 8px;
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 20px;
+  color: #b5651d;
+}
+
+.ovos__grade {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cartao-ovo {
+  aspect-ratio: auto;
+  min-height: 112px;
+  position: relative;
+  gap: 2px;
+}
+
+.cartao-ovo__nome {
+  font-size: 18px;
+}
+
+.cartao-ovo__filhote {
+  width: 40px;
+  height: 40px;
+}
+
+/* O sinal do que o ovo precisa: apagado esperando, aceso quando está pronto ou já chocou. */
+.cartao-ovo__sinal {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.cartao-ovo--pronto .cartao-ovo__sinal,
+.cartao-ovo--chocou .cartao-ovo__sinal {
+  filter: none;
+  opacity: 1;
+}
+
+.cartao-ovo--pronto {
+  border-color: #e0a92a;
+  background: #fff3c4;
+}
+
+.cartao-ovo--chocou {
+  background: #e3f4f2;
+  border-color: #3fb7b0;
+}
+
+.entrada__foto--ovo {
+  background: #fff6dc;
+}
+
+.ovo-precisa img {
+  width: 30px;
+  height: 30px;
+  vertical-align: -7px;
+}
+
+/* ================= BALÃO DO AMIGO (Brincar / Voar comigo) =================
+   É a conversa da Coruja (mesmo lugar e medidas), com o amigo falando e dois botões. */
+.conversa-amigo__botoes {
+  display: flex;
+  gap: 12px;
+}
+
+.aviso-botao--foco {
+  background: #fff3c4;
+  border-color: #e0a92a;
+  box-shadow: 0 0 0 4px #ffe59a;
+}
+
+/* Só na referência: as telas não pegam clique. */

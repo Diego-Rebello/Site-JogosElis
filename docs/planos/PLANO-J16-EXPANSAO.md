@@ -693,11 +693,19 @@ local com o arquivo da Elis, que continua com o Diego.
 - **jogo salvo:** `companhia` vai e volta, e um amigo que não é amigo sai.
 
 **Aceite:**
-- [ ] Captura `voo-junto` do jogo, ao lado da referência.
-- [ ] Captura `tela-amigo` do jogo, com as medidas da seção 2.4.
-- [ ] **Piloto CDP:** 2 min de voo com o dragão-brasa (Ninho, Floresta e C7, com Rajada). Ele grava o
+- [x] Captura `voo-junto` do jogo, ao lado da referência.
+- [x] Captura `tela-amigo` do jogo, com as medidas da seção 2.4.
+- [x] **Piloto CDP:** 2 min de voo com o dragão-brasa (Ninho, Floresta e C7, com Rajada). Ele grava o
   registro das falas com hora de entrada e saída: nenhuma sai antes do tempo, e o console fica limpo.
-- [ ] `?medir` em voo com o amigo, no Normal e no Bonito, a até 260 chamadas.
+- [x] `?medir` em voo com o amigo, no Normal e no Bonito, a até 260 chamadas.
+
+**Feito em 2026-12-14.**
+- Criados `Games/ilhas-dos-dragoes/falas-fila.js` (fila com `tempoDeLeitura`, prioridades `historia > aviso > companhia`, deduplicação por `chave`, limite de 4 falas, descarte de `companhia` após 20 s) e `Games/ilhas-dos-dragoes/companhia.js` (`criarCompanhia`, `mandarCompanhiaParaCasa`, `passoDaCompanhia`, `verificarComentarioCompanhia` e comentários do Apêndice A.3).
+- Atualizados `Games/ilhas-dos-dragoes/amigos.js`, `jogo.js`, `hud.js`, `cena/amigos.js`, `index.html`, `ilhas-dos-dragoes.css` e `tela.js`: poleiro esvazia enquanto o amigo voa junto, balão `#tela-amigo` (←/→/Enter/E/Esc preservando `1`..`7` nos poderes), opção "Mandar o {amigo} para casa" na pausa, estátua a > 60 m (`30 m` no Leve) e sombra do companheiro só no Bonito.
+- `npm test`: **98 arquivos verdes, 1 pulado** (`salvo-elis`), **1.066 testes verdes, 1 pulado** (incluindo os 13 novos de `tests/ilhas-dos-dragoes-companhia.test.js`). `npm run typecheck` e `npm run build` limpos; JS do jogo (`dist/assets/ilhas-dos-dragoes-MqmnvYnn.js`): **149,00 kB gzip** (≤ 165 kB).
+- `?medir` em voo com o dragão-brasa perto da ilha na fase 3 (`?ilha=3&em=-230,410,35&direcao=225&idade=adulto&companhia=brasa`): Normal **143 chamadas · 208.921 triângulos**; Bonito **171 chamadas · 220.783 triângulos** (ambos ≤ 260).
+- **Piloto CDP (2 min de voo, `123,21 s` no jogo, console limpo):** 6 falas registradas em `window.__cena.registroFalas` (5 avisos com `minimo: 6,5 s` e 1 comentário `"Esta ilha é quentinha como a minha casa!"` com `minimo: 6 s` e exibição de ~8 s); nenhuma foi cortada antes do tempo.
+- **Capturas:** `/tmp/j16-capturas/etapa-1b-voo-junto.png` e `/tmp/j16-capturas/etapa-1b-tela-amigo.png` (balão em `x: 16, y: 605, w: 560, h: 147`, ocultando `#hud-pista`), conferidas lado a lado com a referência.
 
 #### Etapa 1C — O prólogo, a aba do caderno e o contador
 
