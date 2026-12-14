@@ -2,7 +2,9 @@
 // atravessar (PURO: sem three e sem DOM). Cada um é um perfil de círculos empilhados. O contato só empurra para o lado, nunca para cima
 // ou para baixo: Espaço sempre tira o dragão de qualquer lugar e Shift sempre chega no chão.
 
-import { ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno } from './mundo.js';
+import {
+  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasExtras, todasAsIlhas,
+} from './mundo.js';
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { espalharMundo } from './espalhamento.js';
@@ -235,7 +237,7 @@ export function criarObstaculos() {
     const s = Math.sin(item.giro) * item.escala;
     por({ ...item, tipo, x: item.x + dx * c + dz * s, z: item.z + dz * c - dx * s }, noLeve);
   };
-  for (const ilha of ILHAS) {
+  for (const ilha of todasAsIlhas()) {
     const porTipo = new Map();
     for (const item of porIlha[ilha.id]) {
       if (!PERFIS[item.tipo]) continue;
@@ -275,10 +277,17 @@ function criarGrade(lista) {
 const BEIRADA = 0.5;
 
 let grades = null;
+let assinaturaGrades = null;
+
+function assinaturaIlhasExtras() {
+  return ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
+}
 
 /** O que pode encostar num dragão com o meio do corpo em (x, z). */
 export function obstaculosPerto(x, z, { leve = false } = {}) {
-  if (!grades) {
+  const assinatura = assinaturaIlhasExtras();
+  if (!grades || assinaturaGrades !== assinatura) {
+    assinaturaGrades = assinatura;
     const todos = criarObstaculos();
     grades = { normal: criarGrade(todos), leve: criarGrade(todos.filter(o => o.noLeve)) };
   }

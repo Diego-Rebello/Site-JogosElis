@@ -1,6 +1,8 @@
 // salvar.js — esquema do mundo salvo, normalização, migrações, cópia e passaporte (PURO).
 
-import { ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras } from './mundo.js';
+import {
+  ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
+} from './mundo.js';
 import {
   ILHA_MISTERIOSA, alturaDaIlhaMisteriosa, ilhaMisteriosa,
 } from './ilha-misteriosa.js';
@@ -379,7 +381,7 @@ export function serializar(estado) {
  * Valida e carrega um texto JSON salvo, aplicando migrações quando a versão for antiga.
  * Se o JSON for inválido ou de versão futura, não quebra e sinaliza erro preservando os dados brutos.
  */
-export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRACOES } = {}) {
+export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRACOES, aplicarIlhas = true } = {}) {
   const aviso = 'Não consegui abrir o seu mundo. Ele foi guardado; chame um adulto.';
   if (typeof texto !== 'string' || !texto.trim()) {
     return { ok: false, motivo: 'vazio', bruto: texto, estado: criarEstado(), aviso };
@@ -414,17 +416,24 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
     migrado = true;
   }
 
+  const ilhasAntes = ilhasExtras();
   const faseIlha = atual.ilhaNova?.aberta === true
     ? limparInteiro(atual.ilhaNova.fase, 0, FASE_MAX_PARTE_1, 0)
     : 0;
   const extra = faseIlha >= 1 ? ilhaMisteriosa(faseIlha) : null;
   definirIlhasExtras(extra ? [extra] : []);
 
-  return {
-    ok: true,
-    estado: normalizar(atual),
-    migrado,
-  };
+  try {
+    return {
+      ok: true,
+      estado: normalizar(atual),
+      migrado,
+    };
+  } finally {
+    if (!aplicarIlhas) {
+      definirIlhasExtras(ilhasAntes);
+    }
+  }
 }
 
 export function lerSalvo(armazenamento) {

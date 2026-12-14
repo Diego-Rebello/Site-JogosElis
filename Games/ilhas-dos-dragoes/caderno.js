@@ -1,7 +1,7 @@
 // caderno.js — regras puras do Caderno da Exploradora e do crescimento (sem three, sem DOM).
 
 import {
-  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, topoDaIlhaDoCeu,
+  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, todasAsIlhas, topoDaIlhaDoCeu,
 } from './mundo.js';
 import { espalharIlha } from './espalhamento.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
@@ -30,7 +30,7 @@ const cacheEspalhados = new Map();
 function pontosEspalhados(ilhaId, itens) {
   const chave = `${ilhaId}:${itens.join(',')}`;
   if (!cacheEspalhados.has(chave)) {
-    const ilha = ILHAS.find(i => i.id === ilhaId);
+    const ilha = todasAsIlhas().find(i => i.id === ilhaId);
     const lista = ilha
       ? espalharIlha(ilha)
         .filter(it => itens.includes(it.tipo))
@@ -71,7 +71,7 @@ export function pontosDaEntrada(entrada, contexto = null) {
       return [{ x: l.x, y: Math.max(0, alturaDoTerreno(l.x, l.z)) + 1.2, z: l.z }];
     }
     case 'ilha': {
-      const ilha = ILHAS.find(i => i.id === o.id);
+      const ilha = todasAsIlhas().find(i => i.id === o.id);
       if (!ilha) return [];
       return [{ x: ilha.x, y: Math.max(0, alturaDoTerreno(ilha.x, ilha.z)) + 4, z: ilha.z }];
     }
@@ -184,7 +184,7 @@ export function podeDescobrir(entrada, contexto = {}, tempoNaMira = 0) {
   // Entradas de ilha inteira: basta entrar no raio da ilha, sem exigir mira.
   if (o?.tipo === 'ilha') {
     if (!posRef) return false;
-    const ilha = ILHAS.find(i => i.id === o.id);
+    const ilha = todasAsIlhas().find(i => i.id === o.id);
     if (!ilha) return false;
     const raio = entrada.raio ?? ilha.raio;
     return Math.hypot(posRef.x - ilha.x, posRef.z - ilha.z) <= raio;
@@ -313,8 +313,8 @@ export function contagens(estado) {
   }
 
   const porIlha = {};
-  const idsIlhas = [...ILHAS.map(i => i.id), 'ceu', 'arquipelago'];
-  for (const ilhaId of idsIlhas) {
+  const idsIlhas = [...todasAsIlhas().map(i => i.id), 'misteriosa', 'ceu', 'arquipelago'];
+  for (const ilhaId of new Set(idsIlhas)) {
     const lista = ENTRADAS.filter(e => e.ilha === ilhaId);
     porIlha[ilhaId] = {
       tem: lista.filter(e => temId(e.id)).length,

@@ -129,3 +129,25 @@ export function faseDepoisDeDormir(ilhaNova) {
   if (capitulo === 3 && etapa === 'dormir-verde') return Math.max(fase, 3);
   return fase;
 }
+
+/** Fase que corresponde a um passo `<capitulo>.<etapa>` da história (para ?passo= e normalização). */
+export function faseDoPasso(capitulo, etapa) {
+  const cap = Number(capitulo);
+  if (cap === 0) return ['mar', 'dormir'].includes(etapa) ? 0 : 1;
+  if (cap === 1) return 1;
+  if (cap === 2) return etapa === 'ver' ? 2 : 1;
+  if (cap === 3) return ['ver', 'nome'].includes(etapa) ? 3 : 2;
+  if (cap >= 4) return 3;
+  return 0;
+}
+
+/** Etapa seguinte ao acordar depois de dormir no Ninho (seção 3.6). */
+export function etapaDepoisDeDormir(ilhaNova) {
+  if (!ilhaNova?.aberta) return ilhaNova?.etapa ?? 'mar';
+  const { capitulo, etapa } = ilhaNova;
+  if (capitulo === 0 && etapa === 'dormir') return 'ver';
+  if (capitulo === 2 && etapa === 'dormir') return 'ver';
+  if (capitulo === 3 && etapa === 'dormir-terra') return 'sementes';
+  if (capitulo === 3 && etapa === 'dormir-verde') return 'ver';
+  return etapa;
+}

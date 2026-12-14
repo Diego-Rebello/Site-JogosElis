@@ -646,13 +646,22 @@ local com o arquivo da Elis, que continua com o Diego.
 - **o robô das 100 estrelas** passa com a ilha nas fases 1, 2 e 3.
 
 **Aceite:**
-- [ ] Capturas do jogo com `?ilha=1`, `?ilha=2` e `?ilha=3`, nas vistas `nasce`, `chuva`, `verde` e
+- [x] Capturas do jogo com `?ilha=1`, `?ilha=2` e `?ilha=3`, nas vistas `nasce`, `chuva`, `verde` e
   `geral`, lado a lado com as da referência, no Normal e no Bonito.
-- [ ] A espuma da margem contorna a ilha nova sem degrau. O mapa mostra a ilha nas fases ≥ 1.
-- [ ] Nenhum capim nem planta de hoje no basalto. Na fase 3, o capim só nasce no verde.
-- [ ] Com `?passo=0.dormir`, dormir sobe para a fase 1 e recarrega sem piscar a tela de título. Ela
+- [x] A espuma da margem contorna a ilha nova sem degrau. O mapa mostra a ilha nas fases ≥ 1.
+- [x] Nenhum capim nem planta de hoje no basalto. Na fase 3, o capim só nasce no verde.
+- [x] Com `?passo=0.dormir`, dormir sobe para a fase 1 e recarrega sem piscar a tela de título. Ela
   acorda no Ninho, a URL fica sem o `?passo` e a ilha está lá.
-- [ ] `?medir` a até 150 m da ilha, na fase 3: chamadas e triângulos anotados.
+- [x] `?medir` a até 150 m da ilha, na fase 3: chamadas e triângulos anotados.
+
+**Feito em 2026-12-14.**
+- Criados `Games/ilhas-dos-dragoes/cena/pecas-ilha.js` (cópia da referência trocando só os imports) e `Games/ilhas-dos-dragoes/cena/ilha-nova.js` (`criarIlhaNovaCena`, com `juntarComOrdem` preservando `renderOrder = 5` no vapor e `P.juntarComCores` no riacho).
+- Atualizados os laços da seção 3.12 (`espalhamento.js`, `obstaculos.js`, `cena/espalhar.js`, `cena/relva.js`, `mapa.js`, `mapa-tela.js`, `caderno.js`, `caderno-tela.js`, `pistas.js`, `cena/ceu.js`), com chaveamento de cache em `obstaculos.js` e `cena/relva.js` para suportar ida e volta entre fases.
+- `salvar.js` recebeu `aplicarIlhas` em `carregar()` para a validação de cópia antes da confirmação não alterar `ilhasExtras()` se a criança cancelar; `tela.js` recebeu recarregamento limpo ao dormir com troca de fase, ao importar cópia e ao começar mundo novo, além de `?ilha=0..3`, `?passo=<cap>.<etapa>` e as vistas de inspeção.
+- `npm test`: **97 arquivos verdes, 1 pulado** (`salvo-elis` sem variável), **1.053 testes verdes, 1 pulado** (incluindo os 8 novos de `tests/ilhas-dos-dragoes-ilha-1a.test.js`, com o robô das 100 estrelas nas fases 1, 2 e 3). `npm run typecheck` e `npm run build` limpos; JS do jogo (`dist/assets/ilhas-dos-dragoes-BcLsCTeY.js`): **144,08 kB gzip** (≤ 165 kB).
+- `?medir` a ≤ 150 m da ilha na fase 3 (`?ilha=3&em=-230,410,30&direcao=225&idade=adulto`): Normal **117 chamadas · 199.633 triângulos · 7,37 ms**; Bonito **112 chamadas · 195.422 triângulos · 5,70 ms**.
+- **Diferenças em relação à referência:** na vista `chuva` ainda não aparecem as 3 nuvens de chuva empurradas (entram no Cap. 2 / Etapa 1E); na vista `verde`, o dragão usa `dragao-pele` do jogo e na `geral` o jogo usa névoa distante (`1400..3200`) já existente.
+- **Capturas:** `/tmp/j16-capturas/etapa-1a-{nasce,chuva,verde,geral}-{normal,bonito}.png` e `etapa-1a-mapa.png`; fluxo `?passo=0.dormir` validado no Chrome headless (URL limpa, `inicioVisivel: false`, `fase: 1`, `etapa: "ver"` no Ninho).
 
 #### Etapa 1B — A fila de falas e o voar junto
 

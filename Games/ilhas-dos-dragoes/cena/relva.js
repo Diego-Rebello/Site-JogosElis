@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import {
   COR_CHAO, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio,
-  inclinacao, ruido, todasAsIlhas, topoDaIlhaDoCeu,
+  ilhasExtras, inclinacao, ruido, todasAsIlhas, topoDaIlhaDoCeu,
 } from '../mundo.js';
+import { FUMAROLAS, RIACHO_DA_ILHA } from '../ilha-misteriosa.js';
 import { CAMINHO_CACHOEIRA } from '../amigos.js';
 import { BICHOS_DADOS, posicaoDoBicho } from '../bichos.js';
 import { ENTRADAS } from '../dados.js';
@@ -89,6 +90,11 @@ function flor() {
 }
 
 let gradeProibida = null;
+let assinaturaGradeRelva = null;
+
+function assinaturaIlhasExtras() {
+  return ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
+}
 
 const chaveGrade = (gx, gz) => gx * 4096 + gz;
 
@@ -138,16 +144,28 @@ function distSegSq(px, pz, ax, az, bx, bz) {
 
 /** Constrói uma única vez o índice espacial de lugares planos, rios, segredos, bichos, plantas e estrelas. */
 function garantirGradeProibida() {
-  if (gradeProibida) return gradeProibida;
+  const assinatura = assinaturaIlhasExtras();
+  if (gradeProibida && assinaturaGradeRelva === assinatura) return gradeProibida;
+  assinaturaGradeRelva = assinatura;
   const grade = new Map();
+  const misteriosa = ilhasExtras().find(i => i.id === 'misteriosa');
 
   // 1. Lugares planos (Ninho, Relógio de Sol, Campo de Pouso, Lago, mirantes, etc.)
   for (const l of LUGARES) {
     if (l.plano) inserirDisco(grade, l.x, l.z, l.plano);
   }
+  if ((misteriosa?.fase ?? 0) >= 1) {
+    for (const f of FUMAROLAS) {
+      inserirDisco(grade, f.x, f.z, 2.5);
+    }
+  }
 
-  // 2. Fitas dos rios (geleira, riacho e cachoeira dos Picos)
-  for (const caminho of [RIOS.geleira, RIOS.riacho, CAMINHO_CACHOEIRA]) {
+  // 2. Fitas dos rios (geleira, riacho, cachoeira dos Picos e riacho da Ilha Misteriosa na fase >= 2)
+  const rios = [RIOS.geleira, RIOS.riacho, CAMINHO_CACHOEIRA];
+  if ((misteriosa?.fase ?? 0) >= 2) {
+    rios.push(RIACHO_DA_ILHA);
+  }
+  for (const caminho of rios) {
     const curva = new THREE.CatmullRomCurve3(
       caminho.pontos.map(([x, z], i) => new THREE.Vector3(x, caminho.larguras[i], z)),
       false,

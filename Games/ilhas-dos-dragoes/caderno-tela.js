@@ -10,6 +10,7 @@ const ICONE_ILHA = {
   gelo: 'montanha-neve',
   lagoa: 'ilha',
   canion: 'deserto',
+  misteriosa: 'ilha',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -103,6 +104,7 @@ function criarCalendarioLuaEl(estado) {
 
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
+  ['misteriosa', 'Ilha Misteriosa'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);

@@ -56,6 +56,7 @@ import {
   usarSoproLivre,
 } from './poderes.js';
 import { SEGREDO_POR_ID } from './segredos.js';
+import { criarEstadoIlhaNova } from './ilha-nova.js';
 
 export { escolherPoder };
 
@@ -152,6 +153,8 @@ export function criarEstado({
       pousouNoCampo: false,
       falouCoruja: false,
     },
+    ilhaNova: criarEstadoIlhaNova(),
+    companhia: null,
   };
 }
 

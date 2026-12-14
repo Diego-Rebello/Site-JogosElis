@@ -1,7 +1,7 @@
 // pistas.js — ordem das pistas da Coruja, formatação por nível e Relógio de Sol (PURO).
 
 import {
-  CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe,
+  CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe, todasAsIlhas,
 } from './mundo.js';
 import {
   FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
@@ -57,7 +57,7 @@ function lugarPorId(id) {
 }
 
 function ilhaPorId(id) {
-  return ILHAS.find(i => i.id === id);
+  return todasAsIlhas().find(i => i.id === id);
 }
 
 /** Os mesmos ✨ que ela vê agora: sem isso a pista mandava de dia atrás de um bicho da noite. */

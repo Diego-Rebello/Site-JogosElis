@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import {
-  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhaMaisProxima, noChao,
+  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, definirIlhasExtras, ilhaMaisProxima, ilhasExtras, noChao,
 } from './mundo.js';
+import {
+  CHEGADA, FUMAROLAS, ILHA_MISTERIOSA, LADOS, ilhaMisteriosa,
+} from './ilha-misteriosa.js';
+import {
+  ETAPAS_POR_CAPITULO, MIRANTES_IDS, PODERES_IDS, ENTRADAS_ORIGINAIS,
+  etapaDepoisDeDormir, faseDepoisDeDormir, faseDoPasso,
+} from './ilha-nova.js';
 import {
   DURACAO_FESTIVAL,
   PALETA_CORES,
@@ -27,7 +34,7 @@ import {
   tocarOvo,
 } from './jogo.js';
 import {
-  ENTRADA_DO_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
+  AMIGOS_IDS, ENTRADA_DO_AMIGO, PODER_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite, estaCarregandoBloco, posicaoDoAmigo,
   recomecarMusicaDosCristais,
 } from './amigos.js';
 import { PODERES_INFO } from './poderes.js';
@@ -37,7 +44,7 @@ import {
 } from './falas.js';
 import { ABAS_CADERNO, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
-import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
+import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
 import { alternarAlfinete } from './mapa.js';
 import {
   marcoPorPosicao, pistaAtual, textoDaPista,
@@ -66,6 +73,7 @@ import { criarRelva } from './cena/relva.js';
 import { criarBichos } from './cena/bichos.js';
 import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
+import { criarIlhaNovaCena } from './cena/ilha-nova.js';
 import { criarModeloSegredoEstudio, criarSegredosCena } from './cena/segredos.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarRetratos } from './cena/retratos.js';
@@ -122,6 +130,10 @@ let opcoesDev = {
   olharLua: false,
   enfeite: '',
   arcoIris: false,
+  ilha: null,
+  passo: '',
+  companhia: '',
+  tela: '',
 };
 
 if (import.meta.env.DEV) {
@@ -167,6 +179,10 @@ if (import.meta.env.DEV) {
     olharLua: url.get('olhar') === 'lua',
     enfeite: url.get('enfeite') || '',
     arcoIris: url.has('arcoiris'),
+    ilha: url.has('ilha') ? Math.max(0, Math.min(3, Math.floor(Number(url.get('ilha')) || 0))) : null,
+    passo: url.get('passo') || '',
+    companhia: url.get('companhia') || '',
+    tela: url.get('tela') || '',
   };
 } else if (new URLSearchParams(window.location.search).has('medir')) {
   // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
@@ -216,6 +232,7 @@ if (!rend) {
     'geral', 'dragoes', 'especies', 'perto', 'costas', 'ninho', 'chao',
     'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'aneis', 'noite',
     'segredos', 'santuario',
+    'prologo', 'nasce', 'chegada', 'chuva', 'verde', 'voo-junto',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -225,6 +242,7 @@ if (!rend) {
     opcoesDev.vista || opcoesDev.estadoDemo || opcoesDev.em
     || opcoesDev.idade || opcoesDev.poderes.length || opcoesDev.amigos.length || opcoesDev.nivel
     || opcoesDev.relogioNum !== null || opcoesDev.diaNum !== null
+    || opcoesDev.ilha !== null || opcoesDev.passo || opcoesDev.companhia
   );
   const salvoInicial = (!modoDevEstado && podeSalvar)
     ? lerSalvo(window.localStorage)
@@ -360,14 +378,122 @@ if (!rend) {
     });
   }
 
+  if (import.meta.env.DEV) {
+    const FASE_POR_VISTA = { prologo: 0, nasce: 1, chegada: 1, chuva: 2, verde: 3, 'voo-junto': 1 };
+    let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
+    if (opcoesDev.passo) {
+      const [capStr, etStr] = opcoesDev.passo.split('.');
+      const cap = Number.isInteger(Number(capStr)) ? Math.max(0, Math.min(4, Number(capStr))) : 0;
+      const etapasValidas = ETAPAS_POR_CAPITULO[cap] ?? ETAPAS_POR_CAPITULO[0];
+      const etapaPasso = etapasValidas.includes(etStr) ? etStr : etapasValidas[0];
+      faseDev = opcoesDev.ilha ?? faseDoPasso(cap, etapaPasso);
+      const ninhoBase = LUGARES.find(l => l.id === 'ninho');
+      const posX = opcoesDev.em?.x ?? ninhoBase.x;
+      const posZ = opcoesDev.em?.z ?? ninhoBase.z;
+      const horaPasso = opcoesDev.relogioNum ?? (etapaPasso.startsWith('dormir') ? 20 : 10);
+      estado = criarEstado({
+        etapa: 'jogando',
+        idade: opcoesDev.idade || 'adulto',
+        poderes: [...PODERES_IDS],
+        nivel: opcoesDev.nivel || 'desafio',
+        x: posX,
+        z: posZ,
+        y: opcoesDev.em?.y,
+        direcao: opcoesDev.direcao ?? 0,
+        modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
+      });
+      estado = {
+        ...estado,
+        relogio: { dia: opcoesDev.diaNum ?? 20, hora: horaPasso },
+        estrelas: ESTRELAS_DO_MUNDO.map(e => e.indice),
+        caderno: Object.fromEntries(ENTRADAS_ORIGINAIS.map(e => [e.id, { dia: 12, quadrado: 'D6' }])),
+        descobertas: ENTRADAS_ORIGINAIS.map(e => e.id),
+        mirantes: [...MIRANTES_IDS],
+        amigos: Object.fromEntries(AMIGOS_IDS.map(id => [id, { etapa: 'amigo', passo: 3, dados: {} }])),
+        segredos: SEGREDOS_DADOS.map(s => s.id),
+        relogioFeito: true,
+        festival: true,
+        ilhaNova: {
+          ...estado.ilhaNova,
+          aberta: true,
+          dia: 20,
+          fase: faseDev,
+          capitulo: cap,
+          etapa: etapaPasso,
+        },
+      };
+    } else if (faseDev !== null) {
+      if (estado.etapa === 'inicio') {
+        const ninhoBase = LUGARES.find(l => l.id === 'ninho');
+        estado = criarEstado({
+          etapa: 'jogando',
+          idade: opcoesDev.idade || 'adulto',
+          poderes: opcoesDev.poderes.length ? opcoesDev.poderes : [...PODERES_IDS],
+          nivel: opcoesDev.nivel || 'aventura',
+          x: ninhoBase.x,
+          z: ninhoBase.z,
+          direcao: opcoesDev.direcao ?? 0,
+          modo: 'chao',
+        });
+      }
+      estado = {
+        ...estado,
+        ilhaNova: {
+          ...estado.ilhaNova,
+          aberta: true,
+          dia: estado.ilhaNova?.dia ?? 20,
+          fase: faseDev,
+          capitulo: faseDev === 0 ? 0 : Math.min(3, faseDev),
+          etapa: faseDev === 0 ? 'mar' : estado.ilhaNova?.etapa ?? 'ver',
+        },
+      };
+    }
+    if (faseDev !== null && faseDev >= 1) {
+      definirIlhasExtras([ilhaMisteriosa(faseDev)]);
+      if (opcoesDev.em && opcoesDev.em.y === undefined) {
+        estado = {
+          ...estado,
+          posicao: {
+            ...estado.posicao,
+            y: Math.max(0, alturaDoTerreno(estado.posicao.x, estado.posicao.z)),
+          },
+        };
+      }
+    }
+  }
+
   let focoInicial = { x: estado.posicao.x, z: estado.posicao.z };
   let detalheFixo = 0;
 
   if (vistaFixa) {
+    const C_ILHA = ILHA_MISTERIOSA;
+    const GRAU_ILHA = Math.PI / 180;
+    const noLadoIlha = (graus, d) => ({
+      x: C_ILHA.x + Math.cos(graus * GRAU_ILHA) * d * C_ILHA.raio,
+      z: C_ILHA.z + Math.sin(graus * GRAU_ILHA) * d * C_ILHA.raio,
+    });
     switch (opcoesDev.vista) {
       case 'geral':
-        focoInicial = { x: 0, z: 0 };
+        focoInicial = opcoesDev.ilha !== null ? { x: C_ILHA.x, z: C_ILHA.z } : { x: 0, z: 0 };
         detalheFixo = 4;
+        break;
+      case 'prologo':
+        focoInicial = { x: C_ILHA.x + 55, z: C_ILHA.z - 50 };
+        break;
+      case 'nasce':
+        focoInicial = noLadoIlha(LADOS.bercario, 1.75);
+        break;
+      case 'chegada':
+        focoInicial = { x: CHEGADA.x, z: CHEGADA.z };
+        break;
+      case 'chuva':
+        focoInicial = noLadoIlha(LADOS.riacho, 0.5);
+        break;
+      case 'verde':
+        focoInicial = noLadoIlha(LADOS.bercario + 8, 0.82);
+        break;
+      case 'voo-junto':
+        focoInicial = noLadoIlha(LADOS.bercario + 32, 1.75);
         break;
       case 'dragoes':
       case 'especies':
@@ -436,13 +562,14 @@ if (!rend) {
   const agua = criarAgua(cena, {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
   });
-  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade });
+  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: estado.ilhaNova?.mudas ?? [] });
   const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
   const amigosCena = criarAmigosCena(cena);
   const lugares = criarLugares(cena, {
     braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
   });
+  const ilhaNovaCena = criarIlhaNovaCena(cena, { qualidade: opcoesDev.qualidade });
   const segredosCena = criarSegredosCena(cena);
   const efeitos = criarEfeitos(cena);
   const objetoNinho = lugares.objetos.ninho;
@@ -536,14 +663,84 @@ if (!rend) {
   }
 
   if (vistaFixa) {
+    const C_ILHA = ILHA_MISTERIOSA;
+    const GRAU_ILHA = Math.PI / 180;
+    const noLadoIlha = (graus, d) => ({
+      x: C_ILHA.x + Math.cos(graus * GRAU_ILHA) * d * C_ILHA.raio,
+      z: C_ILHA.z + Math.sin(graus * GRAU_ILHA) * d * C_ILHA.raio,
+    });
+    const giroPara = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
     switch (opcoesDev.vista) {
       case 'geral':
         ceu.aplicarNevoa(1400, 3200);
-        olhar([0, 1050, 980], [0, 0, -40], 45);
+        if (opcoesDev.ilha !== null) {
+          olhar([-120, 560, 900], [-170, 0, 300], 45);
+          alvoControle = [-170, 0, 300];
+          focoAgua = { x: C_ILHA.x, z: C_ILHA.z };
+        } else {
+          olhar([0, 1050, 980], [0, 0, -40], 45);
+          alvoControle = [0, 0, -40];
+          focoAgua = { x: 0, z: 0 };
+        }
         ceu.configurarSombraGeral();
-        alvoControle = [0, 0, -40];
-        focoAgua = { x: 0, z: 0 };
         break;
+      case 'prologo': {
+        const p = { x: C_ILHA.x + 62, y: 22, z: C_ILHA.z - 38 };
+        porDragao({ especie: 'elis', idade: 1, ...p, giro: giroPara(p.x, p.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([C_ILHA.x + 100, 30, C_ILHA.z - 80], [C_ILHA.x, 16, C_ILHA.z], 55);
+        alvoControle = [C_ILHA.x, 16, C_ILHA.z];
+        break;
+      }
+      case 'nasce': {
+        const camP = noLadoIlha(LADOS.bercario, 2.0);
+        const dP = noLadoIlha(LADOS.bercario - 5, 1.7);
+        porDragao({ especie: 'elis', idade: 1, ...dP, y: 44, giro: giroPara(dP.x, dP.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([camP.x, 50, camP.z], [C_ILHA.x, 22, C_ILHA.z], 55);
+        alvoControle = [C_ILHA.x, 22, C_ILHA.z];
+        break;
+      }
+      case 'chegada': {
+        const fum = FUMAROLAS[1];
+        const y0 = Math.max(0, alturaDoTerreno(CHEGADA.x, CHEGADA.z));
+        const n = Math.hypot(fum.x - CHEGADA.x, fum.z - CHEGADA.z);
+        const fx = (fum.x - CHEGADA.x) / n;
+        const fz = (fum.z - CHEGADA.z) / n;
+        porDragao({ especie: 'elis', idade: 1, ...CHEGADA, y: y0, giro: giroPara(CHEGADA.x, CHEGADA.z, fum.x, fum.z), pose: 'parado' });
+        olhar([CHEGADA.x - fx * 10 + fz * 2.5, y0 + 4.6, CHEGADA.z - fz * 10 - fx * 2.5], [CHEGADA.x + fx * 9, y0 + 3, CHEGADA.z + fz * 9], 52);
+        alvoControle = [CHEGADA.x + fx * 9, y0 + 3, CHEGADA.z + fz * 9];
+        break;
+      }
+      case 'chuva': {
+        const camP = noLadoIlha(LADOS.riacho - 10, 1.55);
+        const dP = noLadoIlha(LADOS.riacho - 34, 0.95);
+        porDragao({ especie: 'nuvem', idade: 1, ...dP, y: 78, giro: giroPara(dP.x, dP.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([camP.x, 66, camP.z], [C_ILHA.x, 50, C_ILHA.z], 55);
+        alvoControle = [C_ILHA.x, 50, C_ILHA.z];
+        break;
+      }
+      case 'verde': {
+        const camP = noLadoIlha(LADOS.bercario + 14, 1.35);
+        const dP = noLadoIlha(LADOS.bercario + 8, 0.95);
+        porDragao({ especie: 'elis', idade: 1, ...dP, y: 18, giro: giroPara(dP.x, dP.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([camP.x, 46, camP.z], [C_ILHA.x, 14, C_ILHA.z], 55);
+        alvoControle = [C_ILHA.x, 14, C_ILHA.z];
+        break;
+      }
+      case 'voo-junto': {
+        const E = { ...noLadoIlha(LADOS.bercario + 32, 1.75), y: 26 };
+        const n = Math.hypot(C_ILHA.x - E.x, C_ILHA.z - E.z);
+        const fx = (C_ILHA.x - E.x) / n;
+        const fz = (C_ILHA.z - E.z) / n;
+        const lx = fz;
+        const lz = -fx;
+        const A = { x: E.x - fx * 4 + lx * 6, y: E.y + 1.5, z: E.z - fz * 4 + lz * 6 };
+        const gM = giroPara(E.x, E.z, C_ILHA.x, C_ILHA.z);
+        porDragao({ especie: 'elis', idade: 1, ...E, giro: gM, pose: 'voando' });
+        porDragao({ especie: 'brasa', idade: 1, ...A, giro: giroPara(A.x, A.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([E.x - fx * 13 + lx * 2, E.y + 5, E.z - fz * 13 + lz * 2], [E.x + fx * 30, E.y - 4, E.z + fz * 30], 55);
+        alvoControle = [E.x + fx * 30, E.y - 4, E.z + fz * 30];
+        break;
+      }
       case 'perto': {
         const y0 = Math.max(0, alturaDoTerreno(-48, 238));
         const d = porDragao({ idade: 1, x: -48, z: 238, y: y0, giro: 0.75, pose: 'parado' });
@@ -1026,6 +1223,7 @@ if (!rend) {
     espalhar.aplicarQualidade(qReal);
     relva.aplicarQualidade(qReal);
     terreno.aplicarQualidade(qReal);
+    ilhaNovaCena.aplicarQualidade(qReal);
   }
 
   function medirQualidadeAutomatica(dt) {
@@ -1639,6 +1837,52 @@ if (!rend) {
   }
   atualizarBotoesNivelInicio();
 
+  function lerSessao(chave) {
+    try {
+      return window.sessionStorage.getItem(chave);
+    } catch {
+      return null;
+    }
+  }
+
+  function limparSessao() {
+    try {
+      for (const k of ['ilhas-continuar', 'ilhas-cortina', 'ilhas-fala-volta', 'ilhas-novo-jogo']) {
+        window.sessionStorage.removeItem(k);
+      }
+    } catch {
+      /* ignora falha se sessionStorage estiver bloqueado */
+    }
+  }
+
+  function recarregarJogo({ continuar = true, cortina = false, falaVolta = '', novoJogo = false } = {}) {
+    try {
+      if (continuar) window.sessionStorage.setItem('ilhas-continuar', '1');
+      else window.sessionStorage.removeItem('ilhas-continuar');
+      if (cortina) window.sessionStorage.setItem('ilhas-cortina', '1');
+      else window.sessionStorage.removeItem('ilhas-cortina');
+      if (falaVolta) window.sessionStorage.setItem('ilhas-fala-volta', falaVolta);
+      else window.sessionStorage.removeItem('ilhas-fala-volta');
+      if (novoJogo) window.sessionStorage.setItem('ilhas-novo-jogo', '1');
+      else window.sessionStorage.removeItem('ilhas-novo-jogo');
+    } catch {
+      /* ignora falha se sessionStorage estiver bloqueado */
+    }
+    const u = new URL(window.location.href);
+    for (const param of [
+      'ilha', 'passo', 'vista', 'em', 'direcao', 'idade', 'poderes', 'amigos',
+      'hora', 'dia', 'estado', 'pista', 'relogio', 'olhar', 'enfeite', 'arcoiris',
+      'companhia', 'tela',
+    ]) {
+      u.searchParams.delete(param);
+    }
+    if (u.toString() !== window.location.href) {
+      window.location.replace(u.toString());
+    } else {
+      window.location.reload();
+    }
+  }
+
   function carregarEstadoJogavel(novoEstado) {
     esquecerMundoAnterior();
     estado = recomecarMusicaDosCristais(novoEstado);
@@ -1673,11 +1917,15 @@ if (!rend) {
       if (podeSalvar) apagarMundo(window.localStorage);
       salvoDisponivel = null;
       if (btnContinuarInicio) btnContinuarInicio.hidden = true;
+      if (ilhasExtras().length > 0) {
+        recarregarJogo({ continuar: false, novoJogo: true });
+        return;
+      }
       estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
       atualizarBotoesNivelInicio();
       atualizarTelasComeco();
     };
-    if (salvoDisponivel) {
+    if (salvoDisponivel || ilhasExtras().length > 0) {
       abrirConfirmacao('Isso apaga o seu mundo. Quer mesmo?', irNovo);
     } else {
       irNovo();
@@ -1795,7 +2043,7 @@ if (!rend) {
     }
     try {
       const texto = await arq.text();
-      const res = carregar(texto);
+      const res = carregar(texto, { aplicarIlhas: false });
       if (!res.ok) {
         if (avisoCopia) {
           avisoCopia.textContent = res.aviso;
@@ -1805,8 +2053,8 @@ if (!rend) {
       }
       abrirConfirmacao('Trocar o mundo de agora por este?', () => {
         fecharModais();
-        carregarEstadoJogavel(res.estado);
-        salvarAgora();
+        if (podeSalvar) gravarSalvo(res.estado, window.localStorage);
+        recarregarJogo({ continuar: true });
       });
     } catch {
       if (avisoCopia) {
@@ -1836,7 +2084,25 @@ if (!rend) {
     if (telaDormir) telaDormir.hidden = true;
     cortinaDormir?.classList.add('cortina-dormir--ativa');
     setTimeout(() => {
+      const faseAntes = estado.ilhaNova?.aberta ? (estado.ilhaNova.fase ?? 0) : 0;
       const res = dormirNoNinho(estado);
+      const faseDepois = faseDepoisDeDormir(res.estado.ilhaNova);
+      if (faseDepois !== faseAntes) {
+        const diaAcordar = res.ate === 'noite' ? (estado.relogio?.dia ?? 1) + 1 : res.dia;
+        estado = {
+          ...res.estado,
+          relogio: { dia: diaAcordar, hora: 6 },
+          ilhaNova: {
+            ...res.estado.ilhaNova,
+            fase: faseDepois,
+            etapa: etapaDepoisDeDormir(res.estado.ilhaNova),
+          },
+        };
+        const falaDormir = formatarFala(AVISOS.dormirManha, { dia: diaAcordar });
+        salvarAgora();
+        recarregarJogo({ continuar: true, cortina: true, falaVolta: falaDormir });
+        return;
+      }
       estado = res.estado;
       sincronizarAmbienteDoTempo();
       const falaDormir = res.ate === 'noite'
@@ -1885,16 +2151,39 @@ if (!rend) {
   });
 
   // Estado inicial de câmera e UI
-  if (!vistaFixa && estado.etapa !== 'jogando') {
-    if (dragaoJogador) {
-      const n = aoLadoDe('ninho');
-      dragaoJogador.raiz.position.set(n.x + 4.2, n.y, n.z + 2.5);
-      dragaoJogador.raiz.rotation.y = -0.6;
+  const querContinuar = !modoDevEstado && !vistaFixa && salvoDisponivel && lerSessao('ilhas-continuar') === '1';
+  const querCortina = lerSessao('ilhas-cortina') === '1';
+  const falaVolta = lerSessao('ilhas-fala-volta') || '';
+  const querNovoJogo = !modoDevEstado && !vistaFixa && lerSessao('ilhas-novo-jogo') === '1';
+  limparSessao();
+
+  if (querContinuar) {
+    if (querCortina && cortinaDormir) {
+      cortinaDormir.classList.add('cortina-dormir--ativa');
     }
-    posicionarCameraNinho();
-    atualizarSwatchesAtivos();
+    carregarEstadoJogavel(salvoDisponivel);
+    if (falaVolta) {
+      mostrarConversaCoruja(falaVolta, 6);
+    }
+    if (querCortina && cortinaDormir) {
+      setTimeout(() => cortinaDormir.classList.remove('cortina-dormir--ativa'), 150);
+    }
+  } else if (querNovoJogo) {
+    estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
+    atualizarBotoesNivelInicio();
+    atualizarTelasComeco();
+  } else {
+    if (!vistaFixa && estado.etapa !== 'jogando') {
+      if (dragaoJogador) {
+        const n = aoLadoDe('ninho');
+        dragaoJogador.raiz.position.set(n.x + 4.2, n.y, n.z + 2.5);
+        dragaoJogador.raiz.rotation.y = -0.6;
+      }
+      posicionarCameraNinho();
+      atualizarSwatchesAtivos();
+    }
+    atualizarTelasComeco();
   }
-  atualizarTelasComeco();
 
   // Teclado (seção 1.3)
   const teclas = new Set();
@@ -2048,6 +2337,10 @@ if (!rend) {
   lugares.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, camera.position, { mostrarTudo });
   bichos.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
   amigosCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position);
+  ilhaNovaCena.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, estado, camera.position, {
+    mostrarTudo,
+    movimentoReduzido: movReduzido(),
+  });
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
   relva.atualizar(
     opcoesDev.parado ? opcoesDev.tempo : 0,
@@ -2141,6 +2434,7 @@ if (!rend) {
         amigosCena.atualizar(t, estado, camera.position);
         segredosCena.atualizar(t, estado, camera.position);
       }
+      ilhaNovaCena.atualizar(t, estado, camera.position, { mostrarTudo, movimentoReduzido: movReduzido() });
       efeitos.atualizar(t, estado, {
         hora: estado.relogio?.hora ?? 9,
         poderes: estado.poderes,
@@ -2185,6 +2479,7 @@ if (!rend) {
         const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
         amigosCena.atualizar(t, estado, camera.position);
         segredosCena.atualizar(t, estado, camera.position);
+        ilhaNovaCena.atualizar(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
           poderes: estado.poderes,
@@ -2313,6 +2608,7 @@ if (!rend) {
         }
         amigosCena.atualizar(t, estado, camera.position);
         segredosCena.atualizar(t, estado, camera.position);
+        ilhaNovaCena.atualizar(t, estado, camera.position, { movimentoReduzido: movReduzido() });
 
         const p = estado.posicao;
         dragaoJogador.raiz.position.set(p.x, p.y, p.z);
