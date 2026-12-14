@@ -6,7 +6,10 @@ import {
 import {
   CHEGADA, ILHA_MISTERIOSA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
 } from './ilha-misteriosa.js';
-import { AMIGO_DO_CAPITULO, PISTAS_ILHA_NOVA } from './ilha-nova.js';
+import {
+  AMIGO_DO_CAPITULO, BOCA_CORRENTEZA, CIRCULO_COGUMELOS, COCO_LAGOA, DENTE_DE_LEAO_MADURO,
+  FRUTA_TUCANO, PISTAS_ILHA_NOVA, circuloMaisPertoDoRiacho, proximaMuda, sementesFaltamTexto,
+} from './ilha-nova.js';
 import {
   FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
 } from './caderno.js';
@@ -307,13 +310,51 @@ function alvoDaIlhaNova(estado) {
       const p = POLEIROS_SANTUARIO.folha;
       return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro da folha' };
     }
-    case '3.folhas':
-      return lugarPorId('circulo-de-cogumelos') ?? { x: -355, y: 4, z: 145, nome: 'Círculo de Cogumelos' };
-    case '3.sementes':
-      return { x: -113.9, y: 8, z: 295.8, nome: 'Dente-de-leão' };
-    case '3.plantar':
+    case '3.folhas': {
+      const dados = estado?.ilhaNova?.dados;
+      if (dados?.carregando === 'folhas' && Array.isArray(dados.circulos)) {
+        const falta = dados.circulos.find(c => !c.comFolhas) ?? dados.circulos[0];
+        if (falta) return { x: falta.x, y: 12, z: falta.z, nome: 'Círculo de pedras' };
+      }
+      return lugarPorId('circulo-de-cogumelos') ?? { x: CIRCULO_COGUMELOS.x, y: 4, z: CIRCULO_COGUMELOS.z, nome: 'Círculo de Cogumelos' };
+    }
+    case '3.sementes': {
+      const dados = estado?.ilhaNova?.dados;
+      const sem = dados?.sementes ?? {};
+      const nivelEst = estado?.nivel ?? 'aventura';
+      if (!sem.vento) {
+        return { x: DENTE_DE_LEAO_MADURO.x, y: 8, z: DENTE_DE_LEAO_MADURO.z, nome: 'Dente-de-leão' };
+      }
+      if (!sem.agua) {
+        return dados?.carregando === 'coco'
+          ? { x: BOCA_CORRENTEZA.x, y: 2, z: BOCA_CORRENTEZA.z, nome: 'Boca da correnteza' }
+          : { x: COCO_LAGOA.x, y: 4, z: COCO_LAGOA.z, nome: 'Coqueiro da Lagoa' };
+      }
+      if (nivelEst !== 'passeio' && !sem.bicho) {
+        if (dados?.carregando === 'fruta') {
+          const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
+          return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
+        }
+        return { x: FRUTA_TUCANO.x, y: 4, z: FRUTA_TUCANO.z, nome: 'Fruta do tucano' };
+      }
+      const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
+      return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
+    }
+    case '3.plantar': {
+      const prox = proximaMuda(estado?.ilhaNova?.dados?.mudasFaltam);
+      if (prox === 'coqueiro') {
+        return { x: PRAIA_DO_BERCARIO.x, y: 3, z: PRAIA_DO_BERCARIO.z, nome: 'Areia perto do mar' };
+      }
+      const terra = estado?.ilhaNova?.terra ?? [];
+      const alvoTerra = prox === 'samambaia' && (estado?.nivel ?? 'aventura') === 'desafio'
+        ? (circuloMaisPertoDoRiacho(terra) ?? terra[0])
+        : terra[0];
+      return alvoTerra
+        ? { x: alvoTerra.x, y: 15, z: alvoTerra.z, nome: 'Círculo de terra' }
+        : { x: -290.7, y: 15, z: 399.2, nome: 'Círculo de terra' };
+    }
     case '3.nome':
-      return { x: -290.7, y: 15, z: 399.2, nome: 'Círculo de terra' };
+      return { x: PRAIA_DO_BERCARIO.x, y: 4, z: PRAIA_DO_BERCARIO.z, nome: 'Ilha Misteriosa' };
     case '4.esperar':
     default:
       return null;
@@ -413,9 +454,12 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
     const il = estado?.ilhaNova ?? {};
     const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
     const nuvensRest = (il.dados?.nuvens ?? []).filter(n => !n.parada).length;
+    const folhasRest = (il.dados?.circulos ?? []).filter(c => !c.comFolhas).length;
+    const mudasRest = Object.values(il.dados?.mudasFaltam ?? {}).reduce((s, v) => s + Math.max(0, v || 0), 0);
+    const nRest = chave === '3.folhas' ? folhasRest : (chave === '3.plantar' ? mudasRest : nuvensRest);
     const textoBase = formatarFala(modelo, {
-      n: Math.max(1, nuvensRest || 1),
-      faltam: 'pelo vento · pela água · por um bicho',
+      n: Math.max(1, nRest || 1),
+      faltam: sementesFaltamTexto(il.dados, nivelValido),
     });
     const nuvemUnicaDesafio = nivelValido === 'desafio' && chave === '2.nuvens' && nuvensRest === 1;
     const texto = nuvemUnicaDesafio

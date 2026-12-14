@@ -3,15 +3,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  CHEGADA, CRATERA, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
+  CHEGADA, CRATERA, FUMAROLAS, ILHA_MISTERIOSA, LADOS, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO, RIACHO_DA_ILHA,
 } from '../ilha-misteriosa.js';
-import { ORDEM_AMIGOS_PROLOGO, posicaoHomeFilhote } from '../ilha-nova.js';
+import {
+  COCO_LAGOA, CORRENTEZA_PONTOS, DENTE_DE_LEAO_MADURO, FRUTA_TUCANO, ORDEM_AMIGOS_PROLOGO,
+  calcularCirculosDeTerra, pontoNaCorrenteza, posicaoHomeFilhote,
+} from '../ilha-nova.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import {
-  ORDEM_DOS_OVOS, RAIO_DO_BERCARIO, colunaDeVapor, discoNoChao, fumarola, lagoDaCratera, marFervendo,
-  nuvemDeChuva, ovoDaEspecie,
+  ORDEM_DOS_OVOS, RAIO_DO_BERCARIO, circuloDePedras, coco, colunaDeVapor, discoNoChao, fruta,
+  fumarola, lagoDaCratera, marFervendo, monteDeFolhas, muda, nuvemDeChuva, ovoDaEspecie,
+  sementesNoVento, terraNova,
 } from './pecas-ilha.js';
 import * as P from './pecas.js';
 import { criarRiacho } from './rios.js';
@@ -254,10 +258,12 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
 
   let ultimoT = 0;
 
-  function atualizar(t, estado, posCam, { mostrarTudo = false, movimentoReduzido = false, vistaChuva = false } = {}) {
+  function atualizar(t, estado, posCam, {
+    mostrarTudo = false, movimentoReduzido = false, vistaChuva = false, vistaTerra = false, vistaCoco = false,
+  } = {}) {
     ultimoT = t;
     const dist = posCam ? Math.hypot(C.x - posCam.x, C.z - posCam.z) : 0;
-    const visivel = mostrarTudo || dist <= DISTANCIA_VISIVEL;
+    const visivel = mostrarTudo || dist <= DISTANCIA_VISIVEL || vistaTerra || vistaCoco;
     grupo.visible = visivel;
     if (!visivel) return;
 
@@ -281,6 +287,7 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
 
     atualizarNuvensCena(t, estado, { movimentoReduzido, vistaChuva });
     atualizarBercario(t, estado, { movimentoReduzido });
+    atualizarCap3Cena(t, estado, { movimentoReduzido, vistaTerra, vistaCoco });
     atualizarFilhotes(t, estado, posCam, { movimentoReduzido });
   }
 
@@ -367,6 +374,342 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
         }
       }
     });
+  }
+
+  // ---- Cap. 3: terra, folhas, sementes, correnteza longa e mudas ----
+  const grupoCap3 = new THREE.Group();
+  grupoCap3.name = 'cap3-ilha-nova';
+  grupo.add(grupoCap3);
+
+  const slotsCirculo = [];
+  let correntezaGrupo = null;
+  let correntezaSetas = null;
+  let correntezaComprimento = 0;
+  let denteMaduroMesh = null;
+  let sementesVentoMesh = null;
+  let cocoArvoreMesh = null;
+  let cocoBoiandoMesh = null;
+  let frutaMesh = null;
+  const mudasPool = [];
+  let amostraTerraMudas = null;
+  const dummySeta = new THREE.Object3D();
+
+  function criarDenteMaduro() {
+    const g = new THREE.Group();
+    const matFolha = new THREE.MeshStandardMaterial({ color: 0x5fae4c, flatShading: true, roughness: 0.9 });
+    const matCaule = new THREE.MeshStandardMaterial({ color: 0x6bb84f, flatShading: true, roughness: 0.9 });
+    const matPluma = new THREE.MeshStandardMaterial({
+      color: 0xfffdf5, emissive: 0xffffff, emissiveIntensity: 0.25, flatShading: true, roughness: 0.9,
+    });
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 6), matFolha);
+      f.position.set(Math.cos(a) * 0.34, 0.16, Math.sin(a) * 0.34);
+      f.rotation.set(Math.sin(a) * 1.1, -a, -Math.cos(a) * 1.1);
+      g.add(f);
+    }
+    const caule = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.35, 7), matCaule);
+    caule.position.y = 0.68;
+    g.add(caule);
+    const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(0.46, 1), matPluma);
+    bola.position.y = 1.45;
+    g.add(bola);
+    const merged = juntarComOrdem(g, { sombra: false });
+    merged.scale.setScalar(1.3);
+    return merged;
+  }
+
+  function criarCorrentezaLonga() {
+    const g = new THREE.Group();
+    g.name = 'correnteza-longa';
+    const info0 = pontoNaCorrenteza(0);
+    correntezaComprimento = info0.comprimentoTotal;
+
+    // 1 faixa única de espuma cobrindo toda a polilinha de 588 m (1 draw call)
+    const passoFaixa = 12;
+    const amostras = [];
+    for (let d = 0; d < correntezaComprimento; d += passoFaixa) {
+      amostras.push(pontoNaCorrenteza(d));
+    }
+    amostras.push(pontoNaCorrenteza(correntezaComprimento));
+
+    const vertices = [];
+    const meiaLarg = 3.5;
+    for (let i = 0; i < amostras.length - 1; i += 1) {
+      const p0 = amostras[i];
+      const p1 = amostras[i + 1];
+      const rad0 = (p0.dir * Math.PI) / 180;
+      const rad1 = (p1.dir * Math.PI) / 180;
+      const lx0 = -Math.cos(rad0) * meiaLarg;
+      const lz0 = -Math.sin(rad0) * meiaLarg;
+      const lx1 = -Math.cos(rad1) * meiaLarg;
+      const lz1 = -Math.sin(rad1) * meiaLarg;
+
+      const x0L = p0.x + lx0; const z0L = p0.z + lz0;
+      const x0R = p0.x - lx0; const z0R = p0.z - lz0;
+      const x1L = p1.x + lx1; const z1L = p1.z + lz1;
+      const x1R = p1.x - lx1; const z1R = p1.z - lz1;
+      vertices.push(
+        x0L, 0.4, z0L, x0R, 0.4, z0R, x1L, 0.4, z1L,
+        x0R, 0.4, z0R, x1R, 0.4, z1R, x1L, 0.4, z1L,
+      );
+    }
+    const geoFaixa = new THREE.BufferGeometry();
+    geoFaixa.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geoFaixa.computeVertexNormals();
+    const matFaixa = new THREE.MeshBasicMaterial({
+      color: 0x8fe3ea, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const meshFaixa = new THREE.Mesh(geoFaixa, matFaixa);
+    meshFaixa.renderOrder = 5;
+    g.add(meshFaixa);
+
+    // 1 único InstancedMesh para todas as setinhas V de espuma (1 draw call)
+    const brutoSeta = new THREE.Group();
+    const traco = new THREE.PlaneGeometry(0.7, 3.6);
+    const matEsp = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide,
+    });
+    for (const lado of [-1, 1]) {
+      const m = new THREE.Mesh(traco, matEsp);
+      m.rotation.set(-Math.PI / 2, 0, lado * 0.7);
+      m.position.set(lado * 1.1, 0, 0);
+      brutoSeta.add(m);
+    }
+    const gSeta = juntarComOrdem(brutoSeta, { sombra: false }).children[0].geometry;
+    const qtdSetas = Math.floor((correntezaComprimento - 6) / 9);
+    const inst = new THREE.InstancedMesh(gSeta, matEsp, qtdSetas);
+    inst.renderOrder = 6;
+    inst.frustumCulled = false;
+    g.add(inst);
+    correntezaSetas = inst;
+    return g;
+  }
+
+  function criarSlotCirculo(x, z) {
+    const y0 = chao(x, z);
+    const rel = (dx, dz) => chao(x + dx, z + dz) - y0;
+
+    const slotGrupo = new THREE.Group();
+    slotGrupo.position.set(x, y0, z);
+
+    const pedrasMesh = juntarComOrdem(circuloDePedras(2.9, rel), { sombra: false });
+    slotGrupo.add(pedrasMesh);
+
+    const brutoFolhas = new THREE.Group();
+    brutoFolhas.add(monteDeFolhas(1.3));
+    const matCoguC = new THREE.MeshStandardMaterial({ color: 0xd94848, flatShading: true, roughness: 0.85 });
+    const matCoguP = new THREE.MeshStandardMaterial({ color: 0xf4ebd9, flatShading: true, roughness: 0.9 });
+    for (const [cx, cz, esc] of [[0.75, 0.45, 0.28], [-0.65, -0.5, 0.24]]) {
+      const pe = new THREE.Mesh(new THREE.CylinderGeometry(esc * 0.35, esc * 0.45, esc * 1.3, 6), matCoguP);
+      pe.position.set(cx, esc * 0.65, cz);
+      const chap = new THREE.Mesh(new THREE.ConeGeometry(esc * 1.1, esc * 0.8, 7), matCoguC);
+      chap.position.set(cx, esc * 1.45, cz);
+      brutoFolhas.add(pe, chap);
+    }
+    const folhasMesh = juntarComOrdem(brutoFolhas, { sombra: false });
+    folhasMesh.position.y = -0.05;
+    folhasMesh.visible = false;
+    slotGrupo.add(folhasMesh);
+
+    const terraMesh = juntarComOrdem(terraNova(2.8, rel), { sombra: false });
+    terraMesh.visible = false;
+    slotGrupo.add(terraMesh);
+
+    grupoCap3.add(slotGrupo);
+    return { key: `${x},${z}`, grupo: slotGrupo, pedrasMesh, folhasMesh, terraMesh };
+  }
+
+  function atualizarCap3Cena(t, estado, { movimentoReduzido = false, vistaTerra = false, vistaCoco = false } = {}) {
+    const il = estado?.ilhaNova;
+    const dados = il?.dados ?? {};
+    const sem = dados.sementes ?? {};
+
+    // 1. Círculos de pedra, montes de folhas e terra nova
+    let circulosParaMostrar = [];
+    if (vistaTerra) {
+      const refCirc = calcularCirculosDeTerra(PRAIA_DO_BERCARIO, 2);
+      circulosParaMostrar = refCirc.map((c, idx) => ({
+        x: c.x, z: c.z, comFolhas: idx === 1, terraPronta: idx === 0,
+      }));
+    } else if (il?.aberta) {
+      const terraLista = Array.isArray(il.terra) ? il.terra : [];
+      if (terraLista.length > 0 && (il.capitulo >= 3 || (il.fase ?? 0) >= 2)) {
+        circulosParaMostrar = terraLista.map(c => ({ x: c.x, z: c.z, comFolhas: false, terraPronta: true }));
+      } else if (il.capitulo === 3 && ['folhas', 'dormir-terra'].includes(il.etapa) && Array.isArray(dados.circulos)) {
+        circulosParaMostrar = dados.circulos.map(c => ({ x: c.x, z: c.z, comFolhas: Boolean(c.comFolhas), terraPronta: false }));
+      }
+    }
+
+    for (let i = 0; i < slotsCirculo.length; i += 1) {
+      slotsCirculo[i].grupo.visible = false;
+    }
+    circulosParaMostrar.slice(0, 3).forEach((c, i) => {
+      const chave = `${c.x},${c.z}`;
+      if (!slotsCirculo[i] || slotsCirculo[i].key !== chave) {
+        if (slotsCirculo[i]) grupoCap3.remove(slotsCirculo[i].grupo);
+        slotsCirculo[i] = criarSlotCirculo(c.x, c.z);
+      }
+      const s = slotsCirculo[i];
+      s.grupo.visible = true;
+      s.folhasMesh.visible = c.comFolhas;
+      s.terraMesh.visible = c.terraPronta;
+    });
+
+    // 2. Dente-de-leão maduro e sementes no vento
+    const mostrarDente = Boolean(il?.aberta && il.capitulo === 3 && il.etapa === 'sementes' && !sem.vento);
+    if (mostrarDente) {
+      if (!denteMaduroMesh) {
+        denteMaduroMesh = criarDenteMaduro();
+        denteMaduroMesh.position.set(DENTE_DE_LEAO_MADURO.x, chao(DENTE_DE_LEAO_MADURO.x, DENTE_DE_LEAO_MADURO.z), DENTE_DE_LEAO_MADURO.z);
+        grupoCap3.add(denteMaduroMesh);
+      }
+      denteMaduroMesh.visible = true;
+    } else if (denteMaduroMesh) {
+      denteMaduroMesh.visible = false;
+    }
+
+    const vento = dados.ventoVoando;
+    if (vento || vistaTerra) {
+      if (!sementesVentoMesh) {
+        sementesVentoMesh = juntarComOrdem(sementesNoVento(36, 3), { sombra: false });
+        grupoCap3.add(sementesVentoMesh);
+      }
+      sementesVentoMesh.visible = true;
+      if (vistaTerra && circulosParaMostrar[0]) {
+        const c0 = circulosParaMostrar[0];
+        sementesVentoMesh.position.set(c0.x + 1, chao(c0.x, c0.z) + 5, c0.z - 2);
+      } else if (vento) {
+        sementesVentoMesh.position.set(vento.x, vento.y, vento.z);
+      }
+      if (!movimentoReduzido) {
+        sementesVentoMesh.rotation.y = t * 0.5;
+      }
+    } else if (sementesVentoMesh) {
+      sementesVentoMesh.visible = false;
+    }
+
+    // 3. Correnteza longa + coco na Lagoa + coco boiando
+    const mostrarCorrenteza = vistaCoco || Boolean(il?.aberta && il.capitulo === 3 && ['sementes', 'plantar'].includes(il.etapa));
+    if (mostrarCorrenteza) {
+      if (!correntezaGrupo) {
+        correntezaGrupo = criarCorrentezaLonga();
+        grupoCap3.add(correntezaGrupo);
+      }
+      correntezaGrupo.visible = true;
+      const faseEspuma = movimentoReduzido ? 0 : (t * 4) % 9;
+      for (let idx = 0; idx < correntezaSetas.count; idx += 1) {
+        const pt = pontoNaCorrenteza(3 + idx * 9 + faseEspuma);
+        dummySeta.position.set(pt.x, 0.45, pt.z);
+        dummySeta.rotation.set(0, (-pt.dir * Math.PI) / 180, 0);
+        dummySeta.updateMatrix();
+        correntezaSetas.setMatrixAt(idx, dummySeta.matrix);
+      }
+      correntezaSetas.instanceMatrix.needsUpdate = true;
+    } else if (correntezaGrupo) {
+      correntezaGrupo.visible = false;
+    }
+
+    const mostrarCocoLagoa = Boolean(
+      il?.aberta && il.capitulo === 3 && il.etapa === 'sementes'
+      && !sem.agua && !dados.cocoViajando && dados.carregando !== 'coco',
+    );
+    if (mostrarCocoLagoa) {
+      if (!cocoArvoreMesh) {
+        cocoArvoreMesh = juntarComOrdem(coco(), { sombra: false });
+        const cx = COCO_LAGOA.x - 1.4;
+        const cz = COCO_LAGOA.z + 1.2;
+        cocoArvoreMesh.position.set(cx, chao(cx, cz), cz);
+        grupoCap3.add(cocoArvoreMesh);
+      }
+      cocoArvoreMesh.visible = true;
+    } else if (cocoArvoreMesh) {
+      cocoArvoreMesh.visible = false;
+    }
+
+    const cocoViajando = dados.cocoViajando;
+    const mostrarCocoChegou = Boolean(
+      il?.aberta && il.capitulo === 3 && ['sementes', 'plantar'].includes(il.etapa) && dados.cocoChegou,
+    );
+    if (vistaCoco || cocoViajando || mostrarCocoChegou) {
+      if (!cocoBoiandoMesh) {
+        cocoBoiandoMesh = juntarComOrdem(coco({ boiando: true }), { sombra: false });
+        grupoCap3.add(cocoBoiandoMesh);
+      }
+      cocoBoiandoMesh.visible = true;
+      if (vistaCoco) {
+        const a = LADOS.bercario * (Math.PI / 180);
+        cocoBoiandoMesh.position.set(C.x + Math.cos(a) * 1.2 * C.raio, -0.1, C.z + Math.sin(a) * 1.2 * C.raio);
+      } else if (cocoViajando) {
+        const pt = pontoNaCorrenteza(cocoViajando.dist);
+        cocoBoiandoMesh.position.set(pt.x, -0.1 + (movimentoReduzido ? 0 : Math.sin(t * 2.4) * 0.06), pt.z);
+      } else {
+        const ult = CORRENTEZA_PONTOS[CORRENTEZA_PONTOS.length - 1];
+        cocoBoiandoMesh.position.set(ult[0], -0.05, ult[1]);
+      }
+    } else if (cocoBoiandoMesh) {
+      cocoBoiandoMesh.visible = false;
+    }
+
+    // 4. Fruta do tucano
+    const mostrarFrutaLago = Boolean(
+      il?.aberta && il.capitulo === 3 && il.etapa === 'sementes'
+      && (estado.nivel ?? 'aventura') !== 'passeio'
+      && !sem.bicho && dados.carregando !== 'fruta',
+    );
+    const mostrarFrutaTerra = Boolean(il?.aberta && (dados.tucanoComendo ?? 0) > 0 && dados.tucanoAlvo);
+    if (vistaTerra || mostrarFrutaLago || mostrarFrutaTerra) {
+      if (!frutaMesh) {
+        frutaMesh = juntarComOrdem(fruta(), { sombra: false });
+        grupoCap3.add(frutaMesh);
+      }
+      frutaMesh.visible = true;
+      if (vistaTerra && circulosParaMostrar[0]) {
+        const c0 = circulosParaMostrar[0];
+        const fx = c0.x - 0.3;
+        const fz = c0.z + 1.6;
+        frutaMesh.position.set(fx, chao(fx, fz) + 0.04, fz);
+      } else if (mostrarFrutaTerra) {
+        const fx = dados.tucanoAlvo.x - 0.3;
+        const fz = dados.tucanoAlvo.z + 1.2;
+        frutaMesh.position.set(fx, chao(fx, fz) + 0.04, fz);
+      } else {
+        frutaMesh.position.set(FRUTA_TUCANO.x, chao(FRUTA_TUCANO.x, FRUTA_TUCANO.z), FRUTA_TUCANO.z);
+      }
+    } else if (frutaMesh) {
+      frutaMesh.visible = false;
+    }
+
+    // 5. Mudas plantadas (escondidas na fase >= 3, onde espalharMundo já desenha as árvores crescidas)
+    if (amostraTerraMudas) amostraTerraMudas.visible = false;
+    for (const item of mudasPool) item.mesh.visible = false;
+    if (vistaTerra && circulosParaMostrar[0]) {
+      const c0 = circulosParaMostrar[0];
+      if (!amostraTerraMudas) {
+        const brutoAmostra = new THREE.Group();
+        [['coqueiro', -1.1, 0.6], ['arvore', 0.4, -1.2], ['samambaia', 1.2, 0.9]].forEach(([tipoM, dx, dz]) => {
+          const item = muda(tipoM);
+          item.position.set(c0.x + dx, chao(c0.x + dx, c0.z + dz) + 0.02, c0.z + dz);
+          brutoAmostra.add(item);
+        });
+        amostraTerraMudas = P.juntarComCores(brutoAmostra, { sombra: false });
+        grupoCap3.add(amostraTerraMudas);
+      }
+      amostraTerraMudas.visible = true;
+    } else if (faseCarregada < 3 && Array.isArray(il?.mudas) && il.mudas.length > 0) {
+      il.mudas.forEach((itemMuda, idx) => {
+        if (!itemMuda) return;
+        const key = `${itemMuda.tipo}:${itemMuda.x},${itemMuda.z}`;
+        if (!mudasPool[idx] || mudasPool[idx].key !== key) {
+          if (mudasPool[idx]) grupoCap3.remove(mudasPool[idx].mesh);
+          const mesh = P.juntarComCores(muda(itemMuda.tipo), { sombra: false });
+          mesh.position.set(itemMuda.x, chao(itemMuda.x, itemMuda.z) + 0.02, itemMuda.z);
+          grupoCap3.add(mesh);
+          mudasPool[idx] = { key, mesh };
+        }
+        mudasPool[idx].mesh.visible = true;
+      });
+    }
   }
 
   // ---- Berçário e ovos ----

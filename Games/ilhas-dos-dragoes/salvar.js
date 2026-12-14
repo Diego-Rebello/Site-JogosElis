@@ -7,9 +7,10 @@ import {
   ILHA_MISTERIOSA, alturaDaIlhaMisteriosa, ilhaMisteriosa,
 } from './ilha-misteriosa.js';
 import {
-  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, NOMES_DE_FILHOTE, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
-  criarEstadoIlhaNova,
+  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, MAX_MUDAS_ILHA, NOMES_DE_FILHOTE, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
+  criarEstadoIlhaNova, foraDoLagoERiacho,
 } from './ilha-nova.js';
+import { definirMudasObstaculos } from './obstaculos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
 import { dentroDaZonaDoCeu } from './voo.js';
@@ -136,11 +137,12 @@ function normalizarIlhaNova(bruto) {
   const mudas = [];
   if (Array.isArray(bruto.mudas)) {
     for (const item of bruto.mudas) {
-      if (mudas.length >= 40) break;
+      if (mudas.length >= MAX_MUDAS_ILHA) break;
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       if (!TIPOS_MUDA_VALIDOS.includes(item.tipo)) continue;
       if (!dentroDaIlhaNova(item.x, item.z)) continue;
       if (alturaDaIlhaMisteriosa(item.x, item.z) <= 0) continue;
+      if (!foraDoLagoERiacho(item.x, item.z)) continue;
       mudas.push({ tipo: item.tipo, x: arred1(item.x), z: arred1(item.z) });
     }
   }
@@ -424,9 +426,13 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   definirIlhasExtras(extra ? [extra] : []);
 
   try {
+    const estadoNorm = normalizar(atual);
+    if (aplicarIlhas) {
+      definirMudasObstaculos(estadoNorm.ilhaNova?.mudas ?? []);
+    }
     return {
       ok: true,
-      estado: normalizar(atual),
+      estado: estadoNorm,
       migrado,
     };
   } finally {

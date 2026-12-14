@@ -597,7 +597,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     idade: estado.dragao.idade,
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: estaCarregandoBloco(estado),
+    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
   });
 

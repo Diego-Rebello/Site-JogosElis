@@ -6,12 +6,13 @@ import {
   CHEGADA, FUMAROLAS, ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO, ilhaMisteriosa,
 } from './ilha-misteriosa.js';
 import {
-  ETAPAS_POR_CAPITULO, FALAS_CAP1, FALAS_OVOS, FALAS_PROLOGO, MIRANTES_IDS, NOMES_DE_FILHOTE,
-  ORDEM_AMIGOS_PROLOGO, OVOS_INFO, PISTAS_ILHA_NOVA, PODERES_IDS, ENTRADAS_ORIGINAIS,
-  concluirCenaAmigos, confirmarNomeFilhote, criarNuvensCap2, etapaDepoisDeDormir, faseDepoisDeDormir,
-  faseDoPasso, retomarAoCarregar,
+  ETAPAS_POR_CAPITULO, FALAS_CAP1, FALAS_CAP3, FALAS_OVOS, FALAS_PROLOGO, MIRANTES_IDS, MUDAS_POR_NIVEL,
+  NOMES_DE_FILHOTE, ORDEM_AMIGOS_PROLOGO, OVOS_INFO, PISTAS_ILHA_NOVA, PODERES_IDS, ENTRADAS_ORIGINAIS,
+  aplicarSonoTerra, calcularCirculosDeTerra, concluirCenaAmigos, confirmarNomeFilhote, criarNuvensCap2,
+  etapaDepoisDeDormir, faseDepoisDeDormir, faseDoPasso, retomarAoCarregar,
 } from './ilha-nova.js';
-import { ORDEM_DOS_OVOS } from './cena/pecas-ilha.js';
+import { definirMudasObstaculos } from './obstaculos.js';
+import { ORDEM_DOS_OVOS, coco, fruta, monteDeFolhas } from './cena/pecas-ilha.js';
 import {
   DURACAO_FESTIVAL,
   PALETA_CORES,
@@ -247,7 +248,7 @@ if (!rend) {
     'geral', 'dragoes', 'especies', 'perto', 'costas', 'ninho', 'chao',
     'floresta', 'vulcao', 'gelo', 'lagoa', 'mergulho', 'canion', 'ceu', 'aneis', 'noite',
     'segredos', 'santuario',
-    'prologo', 'nasce', 'chegada', 'chuva', 'verde', 'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes',
+    'prologo', 'nasce', 'chegada', 'chuva', 'terra', 'coco', 'verde', 'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -444,6 +445,34 @@ if (!rend) {
         direcao: opcoesDev.direcao ?? 0,
         modo: opcoesDev.em?.y !== undefined ? 'voo' : 'chao',
       });
+      const nivelPasso = opcoesDev.nivel || 'desafio';
+      const circsCap3 = calcularCirculosDeTerra(PRAIA_DO_BERCARIO, nivelPasso === 'passeio' ? 2 : 3);
+      let dadosPasso = {};
+      if (cap === 2 && etapaPasso === 'nuvens') {
+        dadosPasso = { nuvens: criarNuvensCap2(nivelPasso) };
+      } else if (cap === 2 && etapaPasso === 'chuva') {
+        dadosPasso = { nuvens: criarNuvensCap2(nivelPasso).map(n => ({ ...n, parada: true })), tempoChuva: 4 };
+      } else if (cap === 3 && (etapaPasso === 'folhas' || etapaPasso === 'dormir-terra')) {
+        dadosPasso = { circulos: circsCap3.map(c => ({ ...c, comFolhas: etapaPasso === 'dormir-terra' })) };
+      } else if (cap === 3 && etapaPasso === 'sementes') {
+        dadosPasso = { sementes: { vento: false, agua: false, bicho: false } };
+      } else if (cap === 3 && (etapaPasso === 'plantar' || etapaPasso === 'dormir-verde')) {
+        dadosPasso = {
+          sementes: { vento: true, agua: true, bicho: true },
+          mudasFaltam: etapaPasso === 'dormir-verde'
+            ? { samambaia: 0, coqueiro: 0, arvore: 0 }
+            : { ...(MUDAS_POR_NIVEL[nivelPasso] ?? MUDAS_POR_NIVEL.desafio) },
+          ovosProntos: etapaPasso === 'dormir-verde' ? ['folha'] : [],
+        };
+      }
+      const terraPasso = cap >= 3 && ['sementes', 'plantar', 'dormir-verde', 'ver', 'nome', 'esperar'].includes(etapaPasso)
+        ? circsCap3
+        : (cap >= 4 ? circsCap3 : []);
+      const filhotesPasso = {};
+      if (cap >= 2) filhotesPasso.brasa = { nome: 'Fagulha', dia: 20 };
+      if (cap >= 3) filhotesPasso.nuvem = { nome: 'Garoa', dia: 20 };
+      if (cap >= 4) filhotesPasso.folha = { nome: 'Broto', dia: 21 };
+
       estado = {
         ...estado,
         relogio: { dia: opcoesDev.diaNum ?? 20, hora: horaPasso },
@@ -463,10 +492,11 @@ if (!rend) {
           fase: faseDev,
           capitulo: cap,
           etapa: etapaPasso,
+          bercario: cap >= 2 ? { x: PRAIA_DO_BERCARIO.x, z: PRAIA_DO_BERCARIO.z } : null,
+          filhotes: filhotesPasso,
+          terra: terraPasso,
           ciclo: cap >= 2 ? (etapaPasso === 'nuvens' ? ['evaporacao'] : (['chuva', 'nome', 'dormir'].includes(etapaPasso) ? ['evaporacao', 'nuvem', 'chuva'] : (cap >= 3 ? ['evaporacao', 'nuvem', 'chuva', 'rio'] : []))) : [],
-          dados: cap === 2 && etapaPasso === 'nuvens'
-            ? { nuvens: criarNuvensCap2(opcoesDev.nivel || 'desafio') }
-            : (cap === 2 && etapaPasso === 'chuva' ? { nuvens: criarNuvensCap2(opcoesDev.nivel || 'desafio').map(n => ({ ...n, parada: true })), tempoChuva: 4 } : {}),
+          dados: dadosPasso,
         },
       };
     } else if (faseDev !== null) {
@@ -531,6 +561,7 @@ if (!rend) {
     }
     if (faseDev !== null && faseDev >= 1) {
       definirIlhasExtras([ilhaMisteriosa(faseDev)]);
+      definirMudasObstaculos(estado.ilhaNova?.mudas ?? []);
       if (opcoesDev.em && opcoesDev.em.y === undefined) {
         estado = {
           ...estado,
@@ -575,6 +606,14 @@ if (!rend) {
         break;
       case 'chuva':
         focoInicial = noLadoIlha(LADOS.riacho, 0.5);
+        break;
+      case 'terra': {
+        const t0 = calcularCirculosDeTerra(PRAIA_DO_BERCARIO, 2)[0] ?? { x: -290.7, z: 399.2 };
+        focoInicial = { x: t0.x, z: t0.z };
+        break;
+      }
+      case 'coco':
+        focoInicial = noLadoIlha(LADOS.bercario, 1.3);
         break;
       case 'verde':
         focoInicial = noLadoIlha(LADOS.bercario + 8, 0.82);
@@ -645,11 +684,13 @@ if (!rend) {
     focoInicial = { x: n.x, z: n.z };
   }
 
+  const mudasIniciais = (estado.ilhaNova?.mudas?.length ? estado.ilhaNova.mudas : salvoInicial.estado?.ilhaNova?.mudas) ?? [];
+  definirMudasObstaculos(mudasIniciais);
   const terreno = criarTerreno(cena, focoInicial, { detalheFixo, qualidade: opcoesDev.qualidade });
   const agua = criarAgua(cena, {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
   });
-  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: estado.ilhaNova?.mudas ?? [] });
+  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais });
   const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade });
   const bichos = criarBichos(cena);
   const amigosCena = criarAmigosCena(cena);
@@ -721,6 +762,7 @@ if (!rend) {
 
   let dragaoJogador = null;
   let blocoCarregado = null;
+  let itensIlhaCarregados = null;
   let controleCamera = null;
   let alvoControle = [0, 0, 0];
   let focoAgua = focoInicial;
@@ -741,12 +783,26 @@ if (!rend) {
       blocoCarregado.castShadow = true;
       blocoCarregado.visible = false;
     }
-    blocoCarregado.position.set(
-      0,
-      -d.parametros.P.corpoAlt * 0.28,
-      d.parametros.P.corpoComp * 0.88,
-    );
+    if (!itensIlhaCarregados) {
+      const folhasM = P.juntarComCores(monteDeFolhas(0.45), { sombra: false });
+      const cocoM = P.juntarComCores(coco(), { sombra: false });
+      cocoM.scale.setScalar(0.55);
+      const frutaM = P.juntarComCores(fruta(), { sombra: false });
+      frutaM.scale.setScalar(0.95);
+      folhasM.visible = false;
+      cocoM.visible = false;
+      frutaM.visible = false;
+      itensIlhaCarregados = { folhas: folhasM, coco: cocoM, fruta: frutaM };
+    }
+    const px = 0;
+    const py = -d.parametros.P.corpoAlt * 0.28;
+    const pz = d.parametros.P.corpoComp * 0.88;
+    blocoCarregado.position.set(px, py, pz);
     d.partes.corpoG.add(blocoCarregado);
+    for (const mesh of Object.values(itensIlhaCarregados)) {
+      mesh.position.set(px, py - 0.12, pz);
+      d.partes.corpoG.add(mesh);
+    }
   }
 
   if (vistaFixa) {
@@ -846,6 +902,35 @@ if (!rend) {
         porDragao({ especie: 'nuvem', idade: 1, ...dP, y: 78, giro: giroPara(dP.x, dP.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
         olhar([camP.x, 66, camP.z], [C_ILHA.x, 50, C_ILHA.z], 55);
         alvoControle = [C_ILHA.x, 50, C_ILHA.z];
+        break;
+      }
+      case 'terra': {
+        const circs = calcularCirculosDeTerra(PRAIA_DO_BERCARIO, 2);
+        const T = circs[0] ?? { x: -290.7, z: 399.2 };
+        const U = circs[1] ?? { x: -296.1, z: 377.0 };
+        const n = Math.hypot(U.x - T.x, U.z - T.z) || 1;
+        const fx = (U.x - T.x) / n;
+        const fz = (U.z - T.z) / n;
+        const lx = fz;
+        const lz = -fx;
+        const yt = Math.max(0, alturaDoTerreno(T.x, T.z));
+        porDragao({ especie: 'elis', idade: 1, x: T.x - fx * 3 - lx * 5, z: T.z - fz * 3 - lz * 5, giro: giroPara(T.x - fx * 3 - lx * 5, T.z - fz * 3 - lz * 5, T.x, T.z), pose: 'parado' });
+        porDragao({ especie: 'folha', idade: 1, x: T.x + fx * 2 + lx * 5.5, z: T.z + fz * 2 + lz * 5.5, giro: giroPara(T.x + fx * 2 + lx * 5.5, T.z + fz * 2 + lz * 5.5, T.x, T.z), pose: 'parado' });
+        olhar([T.x - fx * 8 + lx * 3, yt + 4.4, T.z - fz * 8 + lz * 3], [T.x + fx * 4, yt + 0.4, T.z + fz * 4], 50);
+        alvoControle = [T.x + fx * 4, yt + 0.4, T.z + fz * 4];
+        break;
+      }
+      case 'coco': {
+        const P = noLadoIlha(LADOS.bercario, 0.97);
+        const L = noLadoIlha(LADOS.bercario, 1.3);
+        const n = Math.hypot(P.x - L.x, P.z - L.z) || 1;
+        const fx = (P.x - L.x) / n;
+        const fz = (P.z - L.z) / n;
+        const lx = fz;
+        const lz = -fx;
+        porDragao({ especie: 'elis', idade: 1, x: L.x + fx * 6 + lx * 13, y: 6, z: L.z + fz * 6 + lz * 13, giro: giroPara(L.x + fx * 6 + lx * 13, L.z + fz * 6 + lz * 13, P.x, P.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
+        olhar([L.x - fx * 6 + lx * 6, 5.5, L.z - fz * 6 + lz * 6], [L.x + fx * 16, 0, L.z + fz * 16], 52);
+        alvoControle = [L.x + fx * 16, 0, L.z + fz * 16];
         break;
       }
       case 'verde': {
@@ -1198,6 +1283,11 @@ if (!rend) {
     const pos = dragaoJogador.raiz.position.clone();
     const rotY = dragaoJogador.raiz.rotation.y;
     if (blocoCarregado?.parent) blocoCarregado.parent.remove(blocoCarregado);
+    if (itensIlhaCarregados) {
+      for (const mesh of Object.values(itensIlhaCarregados)) {
+        if (mesh?.parent) mesh.parent.remove(mesh);
+      }
+    }
     cena.remove(dragaoJogador.raiz);
     descartarDragao(dragaoJogador);
     const dadosIdade = DADOS_IDADE[novaIdade] ?? DADOS_IDADE.filhote;
@@ -1940,6 +2030,14 @@ if (!rend) {
         efeitos.dispararBrincadeiraFilhote(ev.especie, ev.pos);
         ilhaNovaCena.comemorarFilhote(ev.especie, 2.5);
       }
+      if (ev.tipo === 'plantouMuda') {
+        tocar('acerto');
+        tempoFeliz = 1.2;
+        definirMudasObstaculos(estado.ilhaNova?.mudas ?? []);
+      }
+      if (ev.tipo === 'pegarFolhas' || ev.tipo === 'tucanoComeu') {
+        tocar('acerto');
+      }
       if (ev.tipo === 'cenaIlha') {
         salvarPorEvento = true;
         iniciarCenaIlha(ev.cena, ev);
@@ -2030,6 +2128,12 @@ if (!rend) {
     if (acao.tipo === 'coruja') {
       const resCoruja = conversarComCoruja(estado);
       estado = resCoruja.estado;
+      if (estado.ilhaNova?.capitulo === 4 && estado.ilhaNova?.etapa === 'esperar' && !estado.ilhaNova.dados?.esperarVisto) {
+        estado = {
+          ...estado,
+          ilhaNova: { ...estado.ilhaNova, dados: { ...estado.ilhaNova.dados, esperarVisto: true } },
+        };
+      }
       mostrarConversaCoruja(resCoruja.fala, 10);
       salvarAgora();
       return;
@@ -2103,6 +2207,13 @@ if (!rend) {
     },
     aoAbrirCaderno: () => {
       if (mapaTela.estaAberto()) mapaTela.fechar();
+      if (estado.ilhaNova?.capitulo === 4 && estado.ilhaNova?.etapa === 'esperar' && !estado.ilhaNova.dados?.esperarVisto) {
+        estado = {
+          ...estado,
+          ilhaNova: { ...estado.ilhaNova, dados: { ...estado.ilhaNova.dados, esperarVisto: true } },
+        };
+        salvarAgora();
+      }
       teclas.clear();
       tocar('clique');
       cadernoTela.abrir(estado);
@@ -2428,6 +2539,7 @@ if (!rend) {
     dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
     aplicarOpcoesNoMotor();
     sincronizarAmbienteDoTempo();
+    definirMudasObstaculos(estado.ilhaNova?.mudas ?? []);
     if (controleCamera) controleCamera.posicionarImediato(estado);
     sincronizarCompanhiaAoCarregar();
     atualizarPausaUI();
@@ -2621,6 +2733,7 @@ if (!rend) {
     cortinaDormir?.classList.add('cortina-dormir--ativa');
     setTimeout(() => {
       const faseAntes = estado.ilhaNova?.aberta ? (estado.ilhaNova.fase ?? 0) : 0;
+      const foiDormirTerra = Boolean(estado.ilhaNova?.aberta && estado.ilhaNova.capitulo === 3 && estado.ilhaNova.etapa === 'dormir-terra');
       const res = dormirNoNinho(estado);
       const faseDepois = faseDepoisDeDormir(res.estado.ilhaNova);
       const etapaDepois = etapaDepoisDeDormir(res.estado.ilhaNova);
@@ -2639,10 +2752,20 @@ if (!rend) {
             etapa: etapaDepois,
           },
         };
+        if (foiDormirTerra) {
+          estado = aplicarSonoTerra({
+            ...estado,
+            ilhaNova: { ...estado.ilhaNova, etapa: 'dormir-terra' },
+          });
+          const pTerra = pistaAtual(estado);
+          estado = { ...estado, pistaAtual: pTerra, pistaTexto: textoDaPista(pTerra, estado, estado.nivel).texto };
+        }
         if (faseDepois !== faseAntes) {
           const falaDormir = faseAntes === 0 && faseDepois === 1
             ? FALAS_PROLOGO.manhaFase1
-            : formatarFala(AVISOS.dormirManha, { dia: diaAcordar });
+            : (faseAntes < 3 && faseDepois >= 3
+              ? FALAS_CAP3.manhaVerde
+              : formatarFala(AVISOS.dormirManha, { dia: diaAcordar }));
           salvarAgora();
           recarregarJogo({ continuar: true, cortina: true, falaVolta: falaDormir });
           return;
@@ -2655,10 +2778,12 @@ if (!rend) {
       sincronizarAmbienteDoTempo();
       const falaDormir = res.abriuIlha
         ? PISTAS_ILHA_NOVA['0.mar']
-        : (res.ate === 'noite'
-          ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
-          : formatarFala(AVISOS.dormirManha, { dia: res.dia }));
-      mostrarConversaCoruja(falaDormir, res.abriuIlha ? 10 : 6);
+        : (foiDormirTerra
+          ? FALAS_CAP3.manhaTerra
+          : (res.ate === 'noite'
+            ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
+            : formatarFala(AVISOS.dormirManha, { dia: res.dia })));
+      mostrarConversaCoruja(falaDormir, res.abriuIlha || foiDormirTerra ? 10 : 6);
       salvarAgora();
       setTimeout(() => {
         cortinaDormir?.classList.remove('cortina-dormir--ativa');
@@ -2843,6 +2968,13 @@ if (!rend) {
         tocar('clique');
         mapaTela.abrir(estado);
       } else if (e.code === 'KeyC') {
+        if (estado.ilhaNova?.capitulo === 4 && estado.ilhaNova?.etapa === 'esperar' && !estado.ilhaNova.dados?.esperarVisto) {
+          estado = {
+            ...estado,
+            ilhaNova: { ...estado.ilhaNova, dados: { ...estado.ilhaNova.dados, esperarVisto: true } },
+          };
+          salvarAgora();
+        }
         teclas.clear();
         tocar('clique');
         cadernoTela.abrir(estado);
@@ -2936,6 +3068,8 @@ if (!rend) {
     mostrarTudo,
     movimentoReduzido: movReduzido(),
     vistaChuva: import.meta.env.DEV && opcoesDev.vista === 'chuva',
+    vistaTerra: import.meta.env.DEV && opcoesDev.vista === 'terra',
+    vistaCoco: import.meta.env.DEV && opcoesDev.vista === 'coco',
   });
   if (import.meta.env.DEV && opcoesDev.vista === 'amigos') {
     ilhaNovaCena.atualizarCenaAmigos(opcoesDev.parado ? opcoesDev.tempo : 0, 12, 24, camera.position, {
@@ -3067,6 +3201,8 @@ if (!rend) {
         mostrarTudo,
         movimentoReduzido: movReduzido(),
         vistaChuva: import.meta.env.DEV && opcoesDev.vista === 'chuva',
+        vistaTerra: import.meta.env.DEV && opcoesDev.vista === 'terra',
+        vistaCoco: import.meta.env.DEV && opcoesDev.vista === 'coco',
       });
       if (opcoesDev.vista === 'amigos') {
         ilhaNovaCena.atualizarCenaAmigos(t, 12, 24, camera.position, {
@@ -3435,13 +3571,20 @@ if (!rend) {
         }
 
         const carregandoBloco = estaCarregandoBloco(estado);
+        const itemIlha = estado.ilhaNova?.dados?.carregando || null;
         if (blocoCarregado) blocoCarregado.visible = carregandoBloco;
+        if (itensIlhaCarregados) {
+          for (const [tipoItem, mesh] of Object.entries(itensIlhaCarregados)) {
+            mesh.visible = itemIlha === tipoItem;
+          }
+        }
+        const carregandoAlgo = carregandoBloco || Boolean(itemIlha);
         const poseBase = poseDoVoo(p, estado.dragao.idade);
         const pose = tempoSoprando > 0
           ? 'soprando'
           : (tempoFeliz > 0 && p.modo === 'chao'
             ? 'feliz'
-            : (carregandoBloco ? 'carregando' : poseBase));
+            : (carregandoAlgo ? 'carregando' : poseBase));
         aplicarPose(dragaoJogador, pose, t, {
           inclinacao: p.inclinacao,
           subida: p.subida,

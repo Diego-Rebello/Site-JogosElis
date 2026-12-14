@@ -3,7 +3,7 @@
 import { LUGARES, quadradoDe } from './mundo.js';
 import { ENTRADAS_ORIGINAIS, ENTRADA_POR_ID } from './dados.js';
 import {
-  FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, PRAIA_DO_BERCARIO,
+  FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, LADOS, PRAIA_DO_BERCARIO,
   RIACHO_DA_ILHA, alturaDaIlhaMisteriosa, serveParaOBercario, temperaturaDaAreia,
 } from './ilha-misteriosa.js';
 import { descobrir } from './caderno.js';
@@ -386,6 +386,9 @@ export function retomarAoCarregar(estado) {
     const ciclo = PASSOS_CICLO_VALIDOS.slice(0, 3).filter(c => il.ciclo?.includes(c) || ['evaporacao', 'nuvem', 'chuva'].includes(c));
     return { ...estado, ilhaNova: { ...il, etapa: 'nome', ciclo } };
   }
+  if (il.capitulo === 3 && il.etapa === 'ver' && il.dados?.chocouFolha) {
+    return { ...estado, ilhaNova: { ...il, etapa: 'nome' } };
+  }
   return estado;
 }
 
@@ -434,7 +437,227 @@ export function posicaoHomeFilhote(especie, ilhaNova = null) {
   return { x: PRAIA_DO_BERCARIO.x, z: PRAIA_DO_BERCARIO.z };
 }
 
-/** Ação E específica da Ilha Misteriosa (cavar berçário, brincar com filhote). */
+/** Onde fica cada peça e ponto-chave do Cap. 3 (terra e sementes). */
+export const CIRCULO_COGUMELOS = Object.freeze({ x: -355, z: 145 });
+export const DENTE_DE_LEAO_MADURO = Object.freeze({ x: -117.0, z: 298.3 });
+export const COCO_LAGOA = Object.freeze({ x: 322.2, z: 251.5 });
+export const BOCA_CORRENTEZA = Object.freeze({ x: 250, z: 330 });
+export const FRUTA_TUCANO = Object.freeze({ x: -340, z: 75 });
+export const CORRENTEZA_PONTOS = Object.freeze([
+  Object.freeze([250, 330]),
+  Object.freeze([200, 455]),
+  Object.freeze([60, 480]),
+  Object.freeze([-80, 470]),
+  Object.freeze([-180, 440]),
+  Object.freeze([-232.9, 399.5]),
+]);
+export const MUDAS_POR_NIVEL = Object.freeze({
+  passeio: Object.freeze({ samambaia: 2, coqueiro: 1, arvore: 0 }),
+  aventura: Object.freeze({ samambaia: 2, coqueiro: 1, arvore: 2 }),
+  desafio: Object.freeze({ samambaia: 3, coqueiro: 3, arvore: 2 }),
+});
+const ORDEM_MUDAS = Object.freeze(['samambaia', 'coqueiro', 'arvore']);
+const NOMES_MUDA = Object.freeze({
+  samambaia: 'samambaia',
+  coqueiro: 'coqueiro',
+  arvore: 'árvore',
+});
+export const MAX_MUDAS_ILHA = 40;
+
+const GRAU_ILHA = Math.PI / 180;
+
+function distanciaMinimaRiacho(x, z) {
+  let melhor = Infinity;
+  const pts = RIACHO_DA_ILHA.pontos;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const vx = bx - ax;
+    const vz = bz - az;
+    const lenSq = vx * vx + vz * vz || 1;
+    const t = Math.min(1, Math.max(0, ((x - ax) * vx + (z - az) * vz) / lenSq));
+    melhor = Math.min(melhor, Math.hypot(x - (ax + vx * t), z - (az + vz * t)));
+  }
+  return melhor;
+}
+
+/** Verdadeiro quando (x, z) está fora do lago da cratera e a pelo menos 3,5 m do riacho. */
+export function foraDoLagoERiacho(x, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  if (Math.hypot(x - LAGO_DA_CRATERA.x, z - LAGO_DA_CRATERA.z) <= LAGO_DA_CRATERA.raio + 1) {
+    return false;
+  }
+  return distanciaMinimaRiacho(x, z) >= 3.5;
+}
+
+/** Calcula os n círculos de terra do Cap. 3 (regra determinística do Apêndice C). */
+export function calcularCirculosDeTerra(bercario = PRAIA_DO_BERCARIO, n = 3) {
+  const B = bercario && Number.isFinite(bercario.x) && Number.isFinite(bercario.z)
+    ? bercario
+    : PRAIA_DO_BERCARIO;
+  const cands = [];
+  const longeDoRiacho = p => RIACHO_DA_ILHA.pontos.every(([x, z]) => Math.hypot(p.x - x, p.z - z) >= 12);
+  for (let a = -40; a <= 40; a += 3) {
+    for (let d = 0.55; d <= 0.9; d += 0.025) {
+      const ang = (LADOS.bercario + a) * GRAU_ILHA;
+      const p = {
+        x: ILHA_MISTERIOSA.x + Math.cos(ang) * d * ILHA_MISTERIOSA.raio,
+        z: ILHA_MISTERIOSA.z + Math.sin(ang) * d * ILHA_MISTERIOSA.raio,
+      };
+      const h = alturaDaIlhaMisteriosa(p.x, p.z);
+      if (h < 2 || h > 20) continue;
+      if (FUMAROLAS.some(f => Math.hypot(p.x - f.x, p.z - f.z) < 18)) continue;
+      if (Math.hypot(p.x - B.x, p.z - B.z) < 12 || !longeDoRiacho(p)) continue;
+      cands.push({ x: arred1(p.x), z: arred1(p.z), s: inclinacaoIlha(p.x, p.z) });
+    }
+  }
+  cands.sort((a, b) => a.s - b.s);
+  const escolhidos = [];
+  for (const c of cands) {
+    if (escolhidos.every(e => Math.hypot(e.x - c.x, e.z - c.z) >= 10)) {
+      escolhidos.push({ x: c.x, z: c.z });
+    }
+    if (escolhidos.length === n) break;
+  }
+  return escolhidos;
+}
+
+const COMPLEMENTO_CORRENTEZA = (() => {
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < CORRENTEZA_PONTOS.length - 1; i += 1) {
+    const [ax, az] = CORRENTEZA_PONTOS[i];
+    const [bx, bz] = CORRENTEZA_PONTOS[i + 1];
+    const comp = Math.hypot(bx - ax, bz - az);
+    segs.push({ ax, az, bx, bz, inicio: total, comp });
+    total += comp;
+  }
+  return { segs, total };
+})();
+
+/** Interpola posição `{ x, z, dir, comprimentoTotal, chegou }` ao longo de `CORRENTEZA_PONTOS`. */
+export function pontoNaCorrenteza(dist) {
+  const { segs, total } = COMPLEMENTO_CORRENTEZA;
+  const d = Math.max(0, Math.min(total, Number(dist) || 0));
+  for (const s of segs) {
+    if (d <= s.inicio + s.comp || s === segs[segs.length - 1]) {
+      const u = s.comp > 0 ? Math.min(1, Math.max(0, (d - s.inicio) / s.comp)) : 1;
+      const dx = s.bx - s.ax;
+      const dz = s.bz - s.az;
+      return {
+        x: s.ax + dx * u,
+        z: s.az + dz * u,
+        dir: (Math.atan2(dx, -dz) * 180) / Math.PI,
+        comprimentoTotal: total,
+        chegou: d >= total - 0.5,
+      };
+    }
+  }
+  const ultimo = CORRENTEZA_PONTOS[CORRENTEZA_PONTOS.length - 1];
+  return { x: ultimo[0], z: ultimo[1], dir: 235, comprimentoTotal: total, chegou: true };
+}
+
+export function circuloMaisPertoDoRiacho(terra = []) {
+  if (!Array.isArray(terra) || terra.length === 0) return null;
+  let melhor = terra[0];
+  let melhorD = Infinity;
+  for (const c of terra) {
+    const d = distanciaMinimaRiacho(c.x, c.z);
+    if (d < melhorD) {
+      melhorD = d;
+      melhor = c;
+    }
+  }
+  return melhor;
+}
+
+/** Valida se uma muda pode ser plantada em `(x, z)` e devolve `{ ok, motivo }`. */
+export function validarLugarMuda(tipo, x, z, ilhaNova, nivel = 'aventura') {
+  if (!TIPOS_MUDA_VALIDOS.includes(tipo) || !Number.isFinite(x) || !Number.isFinite(z)) {
+    return { ok: false, motivo: 'erroArvore' };
+  }
+  const motivoErro = tipo === 'coqueiro' ? 'erroCoqueiro' : (tipo === 'samambaia' ? 'erroSamambaia' : 'erroArvore');
+  if (Math.hypot(x - ILHA_MISTERIOSA.x, z - ILHA_MISTERIOSA.z) > ILHA_MISTERIOSA.raio * 1.05) {
+    return { ok: false, motivo: motivoErro };
+  }
+  const h = alturaDaIlhaMisteriosa(x, z);
+  if (h < 0.2 || !foraDoLagoERiacho(x, z)) {
+    return { ok: false, motivo: motivoErro };
+  }
+  const mudasAtuais = Array.isArray(ilhaNova?.mudas) ? ilhaNova.mudas : [];
+  if (mudasAtuais.length >= MAX_MUDAS_ILHA || mudasAtuais.some(m => Math.hypot(x - m.x, z - m.z) < 1.2)) {
+    return { ok: false, motivo: motivoErro };
+  }
+  if (tipo === 'coqueiro') {
+    return h < 4 ? { ok: true, motivo: null } : { ok: false, motivo: 'erroCoqueiro' };
+  }
+  const circulos = (Array.isArray(ilhaNova?.terra) && ilhaNova.terra.length > 0)
+    ? ilhaNova.terra
+    : (ilhaNova?.dados?.circulos ?? []);
+  if (tipo === 'arvore') {
+    const naTerra = circulos.some(c => Math.hypot(x - c.x, z - c.z) <= (c.raio ?? 2.8) + 1.5);
+    return naTerra ? { ok: true, motivo: null } : { ok: false, motivo: 'erroArvore' };
+  }
+  if (nivel === 'desafio') {
+    const umido = circuloMaisPertoDoRiacho(circulos);
+    const ok = Boolean(umido) && Math.hypot(x - umido.x, z - umido.z) <= (umido.raio ?? 2.8) + 1.5;
+    return ok ? { ok: true, motivo: null } : { ok: false, motivo: 'erroSamambaia' };
+  }
+  const naTerra = circulos.some(c => Math.hypot(x - c.x, z - c.z) <= (c.raio ?? 2.8) + 1.5);
+  return naTerra ? { ok: true, motivo: null } : { ok: false, motivo: 'erroSamambaia' };
+}
+
+/** Próximo tipo de muda restante para plantar, ou `null` quando não falta nenhuma. */
+export function proximaMuda(mudasFaltam) {
+  if (!mudasFaltam || typeof mudasFaltam !== 'object') return null;
+  for (const tipo of ORDEM_MUDAS) {
+    if ((mudasFaltam[tipo] ?? 0) > 0) return tipo;
+  }
+  return null;
+}
+
+export function sementesConcluidas(sementes, nivel = 'aventura') {
+  if (!sementes) return false;
+  return Boolean(sementes.vento) && Boolean(sementes.agua) && (nivel === 'passeio' || Boolean(sementes.bicho));
+}
+
+export function sementesFaltamTexto(dados, nivel = 'aventura') {
+  const sem = dados?.sementes ?? {};
+  const faltam = [];
+  if (!sem.vento) faltam.push('pelo vento');
+  if (!sem.agua) faltam.push('pela água');
+  if (nivel !== 'passeio' && !sem.bicho) faltam.push('por um bicho');
+  return faltam.length > 0 ? faltam.join(' · ') : 'todas prontas!';
+}
+
+/** Aplica a transformação noturna da compostagem (`3.dormir-terra` → `3.sementes`) sem trocar de fase. */
+export function aplicarSonoTerra(estado) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta || il.capitulo !== 3 || il.etapa !== 'dormir-terra') return estado;
+  const terra = (Array.isArray(il.dados?.circulos) && il.dados.circulos.length > 0)
+    ? il.dados.circulos.map(c => ({ x: arred1(c.x), z: arred1(c.z) }))
+    : calcularCirculosDeTerra(il.bercario, estado.nivel === 'passeio' ? 2 : 3);
+  return {
+    ...estado,
+    ilhaNova: {
+      ...il,
+      etapa: 'sementes',
+      terra,
+      dados: {
+        ...il.dados,
+        carregando: null,
+        sementes: { vento: false, agua: false, bicho: false },
+        ventoVoando: null,
+        cocoViajando: null,
+        cocoChegou: false,
+        tucanoSeguindo: false,
+        tucanoComendo: 0,
+      },
+    },
+  };
+}
+
+/** Ação E específica da Ilha Misteriosa (cavar berçário, folhas, coco, fruta, plantar muda, brincar com filhote). */
 export function acaoIlhaNovaPerto(estado, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || estado?.etapa !== 'jogando') return null;
@@ -444,6 +667,50 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
   if (il.capitulo === 1 && il.etapa === 'medir' && estado.companhia === 'brasa' && p.modo === 'chao') {
     if (serveParaOBercario(p.x, p.z, estado.relogio?.hora ?? 12, estado.nivel ?? 'aventura')) {
       return { tipo: 'ilha', acao: 'cavar', rotulo: 'E: cavar o berçário' };
+    }
+  }
+
+  if (il.capitulo === 3 && estado.companhia === 'folha') {
+    const dados = il.dados ?? {};
+    if (il.etapa === 'folhas') {
+      if (!dados.carregando && Math.hypot(p.x - CIRCULO_COGUMELOS.x, p.z - CIRCULO_COGUMELOS.z) <= 8) {
+        return { tipo: 'ilha', acao: 'pegar-folhas', rotulo: 'E: pegar folhas secas' };
+      }
+      if (dados.carregando === 'folhas' && Array.isArray(dados.circulos)) {
+        const idx = dados.circulos.findIndex(c => !c.comFolhas && Math.hypot(p.x - c.x, p.z - c.z) <= 7);
+        if (idx >= 0) {
+          return { tipo: 'ilha', acao: 'soltar-folhas', indice: idx, rotulo: 'E: soltar folhas no círculo' };
+        }
+      }
+    } else if (il.etapa === 'sementes') {
+      const sem = dados.sementes ?? {};
+      if (!sem.agua && !dados.cocoViajando) {
+        if (!dados.carregando && Math.hypot(p.x - COCO_LAGOA.x, p.z - COCO_LAGOA.z) <= 8) {
+          return { tipo: 'ilha', acao: 'pegar-coco', rotulo: 'E: pegar o coco' };
+        }
+        if (dados.carregando === 'coco' && Math.hypot(p.x - BOCA_CORRENTEZA.x, p.z - BOCA_CORRENTEZA.z) <= 18) {
+          return { tipo: 'ilha', acao: 'soltar-coco', rotulo: 'E: soltar o coco na correnteza' };
+        }
+      }
+      if ((estado.nivel ?? 'aventura') !== 'passeio' && !sem.bicho) {
+        if (!dados.carregando && Math.hypot(p.x - FRUTA_TUCANO.x, p.z - FRUTA_TUCANO.z) <= 8) {
+          return { tipo: 'ilha', acao: 'pegar-fruta', rotulo: 'E: pegar a fruta' };
+        }
+        if (dados.carregando === 'fruta' && Array.isArray(il.terra)) {
+          const idx = il.terra.findIndex(c => Math.hypot(p.x - c.x, p.z - c.z) <= 7);
+          if (idx >= 0) {
+            return { tipo: 'ilha', acao: 'soltar-fruta', indice: idx, rotulo: 'E: deixar a fruta na terra' };
+          }
+        }
+      }
+    } else if (il.etapa === 'plantar' && p.modo === 'chao') {
+      const distIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z);
+      if (distIlha <= ILHA_MISTERIOSA.raio * 1.15) {
+        const prox = proximaMuda(dados.mudasFaltam);
+        if (prox) {
+          return { tipo: 'ilha', acao: 'plantar-muda', muda: prox, rotulo: `E: plantar ${NOMES_MUDA[prox]}` };
+        }
+      }
     }
   }
 
@@ -467,6 +734,7 @@ export function executarAcaoIlhaNova(estado, acao) {
   const quad = quadradoDe(p.x, p.z);
   let proximo = estado;
   const eventos = [];
+  const falanteFolha = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.folha];
 
   if (acao.acao === 'cavar' && il.capitulo === 1 && il.etapa === 'medir') {
     const bercario = { x: arred1(p.x), z: arred1(p.z) };
@@ -486,6 +754,120 @@ export function executarAcaoIlhaNova(estado, acao) {
     }
     eventos.push({ tipo: 'cavarBercario', pos: bercario });
     eventos.push({ tipo: 'cenaIlha', cena: 'ovos' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'pegar-folhas' && il.capitulo === 3 && il.etapa === 'folhas') {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, carregando: 'folhas' } },
+    };
+    eventos.push({ tipo: 'pegarFolhas' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'soltar-folhas' && il.capitulo === 3 && il.etapa === 'folhas') {
+    const circulos = (il.dados?.circulos ?? []).map((c, idx) => (idx === acao.indice ? { ...c, comFolhas: true } : c));
+    const todos = circulos.length > 0 && circulos.every(c => c.comFolhas);
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        etapa: todos ? 'dormir-terra' : 'folhas',
+        dados: { ...il.dados, carregando: null, circulos },
+      },
+    };
+    if (todos) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.todosMontes, falante: falanteFolha });
+    }
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'pegar-coco' && il.capitulo === 3 && il.etapa === 'sementes') {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, carregando: 'coco' } },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'soltar-coco' && il.capitulo === 3 && il.etapa === 'sementes') {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, carregando: null, cocoViajando: { dist: 0 } } },
+    };
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'pegar-fruta' && il.capitulo === 3 && il.etapa === 'sementes') {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, carregando: 'fruta', tucanoSeguindo: true } },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'soltar-fruta' && il.capitulo === 3 && il.etapa === 'sementes') {
+    const nivel = estado.nivel ?? 'aventura';
+    const sem = { ...(il.dados?.sementes ?? {}), bicho: true };
+    const alvo = il.terra?.[acao.indice] ?? il.terra?.[0] ?? null;
+    const concluiu = sementesConcluidas(sem, nivel);
+    const mudasFaltam = concluiu ? { ...(MUDAS_POR_NIVEL[nivel] ?? MUDAS_POR_NIVEL.aventura) } : il.dados?.mudasFaltam;
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        etapa: concluiu ? 'plantar' : 'sementes',
+        dados: {
+          ...il.dados,
+          carregando: null,
+          tucanoSeguindo: false,
+          tucanoComendo: 3,
+          tucanoAlvo: alvo,
+          sementes: sem,
+          ...(concluiu ? { mudasFaltam } : {}),
+        },
+      },
+    };
+    eventos.push({ tipo: 'tucanoComeu', pos: alvo });
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.tucanoComeu, falante: falanteFolha });
+    if (concluiu) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.plantar, falante: falanteFolha });
+    }
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'plantar-muda' && il.capitulo === 3 && il.etapa === 'plantar') {
+    const nivel = estado.nivel ?? 'aventura';
+    const faltam = il.dados?.mudasFaltam ?? {};
+    const tipoMuda = proximaMuda(faltam);
+    if (!tipoMuda) return { estado, eventos };
+    const check = validarLugarMuda(tipoMuda, p.x, p.z, il, nivel);
+    if (!check.ok) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3[check.motivo], falante: falanteFolha });
+      return { estado, eventos };
+    }
+    const novasMudas = [...(il.mudas ?? []), { tipo: tipoMuda, x: arred1(p.x), z: arred1(p.z) }].slice(0, MAX_MUDAS_ILHA);
+    const novasFaltam = { ...faltam, [tipoMuda]: Math.max(0, (faltam[tipoMuda] ?? 0) - 1) };
+    const acabou = proximaMuda(novasFaltam) === null;
+    const ovosProntos = acabou ? [...new Set([...(il.dados?.ovosProntos ?? []), 'folha'])] : (il.dados?.ovosProntos ?? []);
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        etapa: acabou ? 'dormir-verde' : 'plantar',
+        mudas: novasMudas,
+        dados: { ...il.dados, mudasFaltam: novasFaltam, ovosProntos },
+      },
+    };
+    eventos.push({ tipo: 'plantouMuda', especieMuda: tipoMuda, pos: { x: arred1(p.x), z: arred1(p.z) } });
+    if (acabou) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.tudoPlantado, falante: falanteFolha });
+    }
+    eventos.push({ tipo: 'salvar' });
     return { estado: proximo, eventos };
   }
 
@@ -841,6 +1223,185 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
       eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP2.verRiacho });
       eventos.push({ tipo: 'salvar' });
     }
+    return { estado: proximo, eventos };
+  }
+
+  // ---- Capítulo 3: terra e sementes ----
+  const falanteFolha = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.folha];
+  const nivel = estado.nivel ?? 'aventura';
+  if (il.capitulo === 3 && il.etapa === 'chamar' && estado.companhia === 'folha' && naIlha) {
+    const nCirc = nivel === 'passeio' ? 2 : 3;
+    const circulos = calcularCirculosDeTerra(il.bercario ?? PRAIA_DO_BERCARIO, nCirc)
+      .map(c => ({ x: c.x, z: c.z, comFolhas: false }));
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...proximo.ilhaNova,
+        etapa: 'folhas',
+        dados: { ...proximo.ilhaNova.dados, circulos, carregando: null },
+      },
+    };
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.chegar, falante: falanteFolha });
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.logoDepois, falante: falanteFolha });
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 3 && il.etapa === 'sementes') {
+    let dados = { ...(il.dados ?? {}) };
+    let sem = { ...(dados.sementes ?? { vento: false, agua: false, bicho: false }) };
+    let mudou = false;
+    const dia = Math.max(1, Math.floor(proximo.relogio?.dia ?? 1));
+    const terra = (Array.isArray(il.terra) && il.terra.length > 0)
+      ? il.terra
+      : (Array.isArray(dados.circulos) ? dados.circulos : []);
+
+    // Descoberta da minhoca e fala da manhã ao visitar os círculos de terra
+    if (terra.length > 0 && Math.hypot(p.x - terra[0].x, p.z - terra[0].z) <= 15) {
+      if (!proximo.caderno?.minhoca) {
+        const resMin = descobrir(proximo, 'minhoca', { dia, quadrado: quadradoDe(terra[0].x, terra[0].z) });
+        if (resMin.nova) {
+          proximo = resMin.estado;
+          eventos.push({ tipo: 'descoberta', id: 'minhoca', entrada: resMin.entrada });
+          mudou = true;
+        }
+      }
+      if (!dados.falouManhaTerra) {
+        dados = { ...dados, falouManhaTerra: true };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.manhaTerra, falante: falanteFolha });
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.sementes, falante: falanteFolha });
+      }
+    }
+
+    // Dicas ao chegar perto dos 3 pontos das sementes
+    if (estado.companhia === 'folha') {
+      if (!sem.vento && !dados.falouDenteDeLeao && Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z) <= 25) {
+        dados = { ...dados, falouDenteDeLeao: true };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.denteDeLeao, falante: falanteFolha });
+      }
+      if (!sem.agua && !dados.falouCoco && Math.hypot(p.x - COCO_LAGOA.x, p.z - COCO_LAGOA.z) <= 25) {
+        dados = { ...dados, falouCoco: true };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.coco, falante: falanteFolha });
+      }
+      if (nivel !== 'passeio' && !sem.bicho && !dados.falouTucano && Math.hypot(p.x - FRUTA_TUCANO.x, p.z - FRUTA_TUCANO.z) <= 25) {
+        dados = { ...dados, falouTucano: true };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.tucano, falante: falanteFolha });
+      }
+    }
+
+    // 1. Vento: pousado <= 5 m do dente-de-leão maduro com Rajada dentro de ±35° do sudoeste (225°)
+    if (!sem.vento && !dados.ventoVoando && estado.companhia === 'folha' && p.modo === 'chao') {
+      const distDente = Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z);
+      const temRajada = Boolean(entrada?.rajada) && Boolean(estado.poderes?.includes?.('rajada'));
+      if (distDente <= 5 && temRajada && difAnguloGraus(p.direcao ?? 0, 225) <= 35) {
+        const dest = terra[0] ?? ILHA_MISTERIOSA;
+        dados = {
+          ...dados,
+          ventoVoando: {
+            x: DENTE_DE_LEAO_MADURO.x,
+            y: Math.max(4, (p.y ?? 2) + 2.5),
+            z: DENTE_DE_LEAO_MADURO.z,
+            destinoX: dest.x,
+            destinoZ: dest.z,
+          },
+        };
+        mudou = true;
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.sementesVoando, falante: falanteFolha });
+      }
+    }
+
+    if (dados.ventoVoando && dt > 0) {
+      const v = dados.ventoVoando;
+      const dx = v.destinoX - v.x;
+      const dz = v.destinoZ - v.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const passo = Math.min(dist, 8 * Math.max(0, dt));
+      const nx = v.x + (dx / dist) * passo;
+      const nz = v.z + (dz / dist) * passo;
+      const chaoLocal = Math.max(0, alturaDaIlhaMisteriosa(nx, nz));
+      const ny = dist > 30 ? Math.max(chaoLocal + 6, 26) : Math.max(chaoLocal + 2, 18 * (dist / 30));
+      if (dist - passo <= 3) {
+        dados = { ...dados, ventoVoando: null };
+        sem = { ...sem, vento: true };
+      } else {
+        dados = { ...dados, ventoVoando: { ...v, x: arred1(nx), y: arred1(ny), z: arred1(nz) } };
+      }
+      mudou = true;
+    }
+
+    // 2. Água: coco viaja pela correnteza a 10 m/s
+    if (dados.cocoViajando && dt > 0) {
+      const novaDist = (dados.cocoViajando.dist ?? 0) + 10 * Math.max(0, dt);
+      const pt = pontoNaCorrenteza(novaDist);
+      if (pt.chegou) {
+        dados = { ...dados, cocoViajando: null, cocoChegou: true };
+        sem = { ...sem, agua: true };
+        const resCoco = descobrir(proximo, 'coco-viajante', { dia, quadrado: quadradoDe(pt.x, pt.z) });
+        if (resCoco.nova) {
+          proximo = resCoco.estado;
+          eventos.push({ tipo: 'descoberta', id: 'coco-viajante', entrada: resCoco.entrada });
+        }
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.cocoChegou });
+        eventos.push({ tipo: 'salvar' });
+      } else {
+        dados = { ...dados, cocoViajando: { dist: Math.round(novaDist * 10) / 10 } };
+      }
+      mudou = true;
+    }
+
+    // 3. Bicho: contagem da animação do tucano comendo a fruta
+    if ((dados.tucanoComendo ?? 0) > 0 && dt > 0) {
+      dados = { ...dados, tucanoComendo: Math.max(0, dados.tucanoComendo - dt) };
+      mudou = true;
+    }
+
+    if (mudou) {
+      const concluiu = sementesConcluidas(sem, nivel);
+      if (concluiu) {
+        const mudasFaltam = { ...(MUDAS_POR_NIVEL[nivel] ?? MUDAS_POR_NIVEL.aventura) };
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...proximo.ilhaNova,
+            etapa: 'plantar',
+            dados: { ...dados, sementes: sem, mudasFaltam },
+          },
+        };
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.plantar, falante: falanteFolha });
+        eventos.push({ tipo: 'salvar' });
+      } else {
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...proximo.ilhaNova,
+            dados: { ...dados, sementes: sem },
+          },
+        };
+      }
+    }
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 3 && il.etapa === 'ver' && (il.fase ?? 0) >= 3 && naIlha && !il.dados?.chocouFolha) {
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, chocouFolha: true } },
+    };
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.ovoChoca, falante: falanteFolha });
+    eventos.push({ tipo: 'cenaIlha', cena: 'choca', especie: 'folha' });
+    return { estado: proximo, eventos };
+  }
+
+  if (il.capitulo === 4 && il.etapa === 'esperar' && !il.dados?.esperarVisto && dt > 0) {
+    const tempoEsperar = (il.dados?.tempoEsperar ?? 0) + Math.max(0, dt);
+    const esperarVisto = tempoEsperar >= 15;
+    proximo = {
+      ...proximo,
+      ilhaNova: { ...il, dados: { ...il.dados, tempoEsperar, esperarVisto } },
+    };
     return { estado: proximo, eventos };
   }
 

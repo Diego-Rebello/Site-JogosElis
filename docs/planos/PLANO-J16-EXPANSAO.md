@@ -1016,10 +1016,21 @@ local com o arquivo da Elis, que continua com o Diego.
 - os montes, as sementes e as mudas vão e voltam no jogo salvo, com o limite de 40 mudas.
 
 **Aceite:**
-- [ ] Capturas `terra`, `coco` e `verde` do jogo, ao lado da referência.
-- [ ] Piloto CDP no Desafio: 3 montes, dormir, 3 caminhos, 8 mudas, dormir e nome.
-- [ ] `?medir` com a correnteza na tela, e perto da ilha verde com 3 filhotes e o amigo, a até 260
+- [x] Capturas `terra`, `coco` e `verde` do jogo, ao lado da referência.
+- [x] Piloto CDP no Desafio: 3 montes, dormir, 3 caminhos, 8 mudas, dormir e nome.
+- [x] `?medir` com a correnteza na tela, e perto da ilha verde com 3 filhotes e o amigo, a até 260
   chamadas.
+
+**Feito em 2026-12-14.**
+- **Regras puras e persistência (`ilha-nova.js`, `salvar.js`, `obstaculos.js`, `jogo.js`, `pistas.js`):**
+  - `calcularCirculosDeTerra` reproduz os 3 pontos do Apêndice C (`(-290,7; 399,2)`, `(-296,1; 377,0)`, `(-301,3; 391,1)` e 2 no Passeio), `foraDoLagoERiacho`, `pontoNaCorrenteza` (588 m, `alturaDoTerreno < -1` até 10 m da praia), `validarLugarMuda` por espécie e nível (no Desafio, samambaia no círculo mais perto do riacho e recusa gentil do folha), `proximaMuda` (Passeio 3, Aventura 5, Desafio 8) e `aplicarSonoTerra` (`3.dormir-terra → 3.sementes` sem trocar de fase).
+  - Fluxo completo do Cap. 3: montes de folhas do Círculo de Cogumelos (`carregando`), sementes pelo vento (Rajada ±35° SW no dente-de-leão maduro), pela água (coco da Lagoa boiando até a praia descobrindo `coco-viajante`) e pelo tucano (fruta com tucano seguindo e comendo), plantio das mudas, recarga de sono para fase 3 (`dormir-verde`), cena `choca` da folha, nome e entrada no Cap. 4 (`4.esperar`).
+  - `salvar.js` agora rejeita mudas no lago da cratera e no riacho também em `normalizarIlhaNova` (limite de 40 mudas) e atualiza `definirMudasObstaculos`; `obstaculos.js` inclui as mudas crescidas no mapa de colisões com chaveamento de cache; `pistas.js` calcula alvos e faltantes dinâmicos no Cap. 3.
+- **UI e cena 3D (`cena/ilha-nova.js`, `cena/bichos.js`, `tela.js`):**
+  - Peças do Cap. 3 (`circuloDePedras`, `monteDeFolhas` + 2 cogumelos, `terraNova` + minhocas, mudas até a fase 2, dente-de-leão maduro, sementes no vento, fruta e cocos), além da correnteza de 588 m construída em **2 chamadas de desenho** (1 faixa contínua + 1 `InstancedMesh` para as setas V de espuma), sobrecarga do tucano seguindo 3 m atrás e 2 m acima em `cena/bichos.js`, objetos carregados presos ao `corpoG` e vistas DEV `terra` e `coco`.
+- `npm test`: **102 arquivos verdes, 1 pulado** (`salvo-elis`), **1.095 testes verdes, 1 pulado** (incluindo os 6 novos de `tests/ilhas-dos-dragoes-ilha-1f.test.js`). `npm run typecheck` e `npm run build` limpos; JS do jogo: **177,04 kB gzip** (≤ 180 kB).
+- `?medir`: correnteza na tela (`?passo=3.sementes&em=160,420,40`) Normal **167 chamadas · 384.395 triângulos**, Bonito **198 chamadas · 395.271 triângulos**; perto da ilha verde com os 3 filhotes e o dragão-folha (`?passo=4.esperar`) Normal **144 chamadas · 204.685 triângulos**, Bonito **171 chamadas · 215.533 triângulos** (todos ≤ 260, console limpo).
+- **Piloto CDP no Desafio:** 3 montes de folhas → `dormir-terra` (sem recarregar, fase 2) → descoberta de `minhoca` → vento + coco (`coco-viajante`) + fruta com tucano → recusa gentil no lugar errado + 8 mudas plantadas → `dormir-verde` (recarga para fase 3) → `choca` folha → `Broto` → `cap: 4, etapa: 'esperar'`, `0` erros no console.
 
 #### Etapa 1G — Fechamento da Parte 1
 
