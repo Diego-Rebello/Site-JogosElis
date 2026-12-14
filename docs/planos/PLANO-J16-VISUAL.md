@@ -339,6 +339,16 @@ Para o Diego olhar:
 4. Atualizar as seções 0, 1.3 e 2.4 do plano J16, o `MELHORIAS.md` e regravar as capturas do jogo.
 5. Abrir uma cópia do mundo da Elis de antes da Fase A: tudo no lugar.
 
+**Aceite:**
+- [x] 6 capturas da vista do jogo (Leve, Normal, Bonito × Dia e Noite): [`jogo-c1-modos.jpg`](j16-visual-referencia/capturas/jogo-c1-modos.jpg) (**170/173** chamadas e **237–239 mil** triângulos no Leve; **221/222** chamadas e **387 mil** triângulos no Normal e Bonito).
+- [x] Qualidade Automática (`qualidade.js`): reavalia ao mudar de ilha e só rebaixa para o Leve após 2 medidas ruins seguidas (> 22 ms); 5 testes verdes em `tests/ilhas-dos-dragoes-qualidade.test.js`.
+- [x] `?medir` removido fora de `import.meta.env.DEV` (`tests/ilhas-dos-dragoes-dev.test.js` exige apenas 1 `location.search`, dentro de `DEV`).
+- [x] Seções 0 e 2.4 de `PLANO-J16-ILHAS-DOS-DRAGOES.md`, `MELHORIAS.md` e folha atualizada [`jogo-c1-geral.jpg`](j16-visual-referencia/capturas/jogo-c1-geral.jpg) atualizados.
+- [x] Cópia do mundo da Elis de antes da Fase A (`LUZ DA NOITE`, adulto, Desafio, 91 estrelas, 96/96 caderno, 7 amigos, 7 poderes, asas arco-íris) testada tanto em teste unitário quanto no navegador real: abre pelo botão “Continuar”, sem erros no console.
+- [ ] Validações presenciais no i3 da Elis (Etapa 0 / V-A e mostrar `idades-depois.jpg` / dragão dela em V-B — falta o Diego/Elis).
+
+**Feito em 2026-12-13, aguardando validações presenciais do Diego/Elis.** JS final em **138,01 kB** gzip (`npm test`: 94 arquivos, 1.034 testes verdes; `npm run typecheck` e `npm run build` limpos).
+
 ---
 
 ## 4. Riscos

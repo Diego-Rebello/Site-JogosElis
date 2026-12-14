@@ -394,6 +394,11 @@ uso com a Elis” do plano. A melhoria visual do dragão e das ilhas tem plano p
 `docs/planos/PLANO-J16-VISUAL.md`, com referência em `docs/planos/j16-visual-referencia/`; aprovada
 pelo Diego em 2026-12-02, ilhas primeiro e dragão depois.
 
+**J16 — Melhoria visual (`PLANO-J16-VISUAL.md`, Etapas A1–A4, B1–B2 e C1, 2026-12-13, ramo `j16-visual`):**
+- **Fase A (ilhas):** céu sem faixa branca no horizonte nas 4 horas do dia e nuvens fofas + copas balançando (`cena/ceu.js`, `cena/espalhar.js`); terreno suave com normais por grade compartilhada (`cena/terreno-dados.js`, `cena/terreno.js`); mar vivo com espuma na margem por textura 512 × 512 (`cena/agua.js`); capim e flores em quadras de 8 m com orçamento ≤ 4 ms, trilho amassado pelas pegadas do Faro e áreas limpas em lugares/bichos/plantas (`cena/relva.js`).
+- **Fase B (dragão e amigos):** `cena/dragao-pele.js` com pele contínua em `SkinnedMesh` (escamas em telha, barriga em placas, olho em calota, barbatanas de crista, chifres em V, franja na bochecha e velas curvas na asa), `atualizarCoresDragao` + `definirBrilhoLua` ligados, os 10 enfeites nas 3 idades (incluindo `asas-arco-iris` acompanhando a curva das velas), brilho da barriga no dragão-brasa, brilho azul e pintas ajustadas no dragão-lua e `estatuaDoDragao` no Santuário.
+- **Fase C1 (fechamento):** medidor automático de qualidade em `qualidade.js` (mede de novo ao trocar de ilha e só rebaixa após 2 medidas ruins seguidas > 22 ms), `?medir` removido do build publicado, compatibilidade validada abrindo cópia do mundo avançado da Elis (`LUZ DA NOITE`, 91 estrelas, 96/96 caderno). Vista `jogo`: **221 chamadas / 387 mil triângulos** no Normal (**170 / 237 mil** no Leve); Santuário (7 amigos): **256 chamadas / 604 mil triângulos**; JS em **138,01 kB** gzip. Pendente: medir no i3 da Elis (Etapa 0 / V-A) e mostrar o dragão novo à Elis (V2 / V-B) antes de ir para a `main`.
+
 ---
 
 ### 4.1 Outras ideias para depois (sem especificação ainda)

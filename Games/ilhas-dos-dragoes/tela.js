@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, noChao,
+  ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhaMaisProxima, noChao,
 } from './mundo.js';
 import {
   DURACAO_FESTIVAL,
@@ -56,6 +56,7 @@ import {
   TAMANHO_MAXIMO_SALVO,
 } from './salvar.js';
 import { DADOS_IDADE, poseDoVoo } from './voo.js';
+import { criarMedidorQualidadeAuto, atualizarMedidorQualidadeAuto } from './qualidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
 import { criarTerreno } from './cena/terreno.js';
@@ -167,10 +168,6 @@ if (import.meta.env.DEV) {
     enfeite: url.get('enfeite') || '',
     arcoIris: url.has('arcoiris'),
   };
-} else if (new URLSearchParams(window.location.search).has('medir')) {
-  // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
-  // Serve para medir no computador da Elis e sai na Etapa C1 do PLANO-J16-VISUAL.md.
-  opcoesDev.medir = true;
 }
 
 const canvas = document.getElementById('mundo');
@@ -229,6 +226,9 @@ if (!rend) {
   let estado;
   if (import.meta.env.DEV && opcoesDev.estadoDemo) {
     estado = criarEstadoDemo();
+    if (opcoesDev.relogioNum !== null) {
+      estado = { ...estado, relogio: { ...estado.relogio, hora: opcoesDev.relogioNum } };
+    }
   } else if (import.meta.env.DEV && opcoesDev.vista === 'armario') {
     const baseN = LUGARES.find(l => l.id === 'ninho');
     estado = criarEstado({
@@ -999,15 +999,12 @@ if (!rend) {
     ultimoClimaCena = ceu.atualizarClima(climaAtual, cadenteAtual, t);
   }
 
-  // Modo Automático (2.4): começa no Normal; se a média dos quadros nos primeiros 5 s de voo
-  // passar de 22 ms, troca para o Leve e avisa. Vale para a sessão (no próximo acesso mede de novo).
-  let autoFicouLeve = false;
-  let autoDecidido = false;
-  let autoSegundosDeVoo = 0;
-  let autoQuadrosDeVoo = 0;
+  // Modo Automático (2.4 / C1): começa no Normal; mede de novo ao mudar de ilha e só rebaixa
+  // para o Leve depois de 2 medidas ruins seguidas (> 22 ms).
+  let medidorQualidade = criarMedidorQualidadeAuto();
 
   function qualidadeEfetiva(q) {
-    if (q === 'auto') return autoFicouLeve ? 'leve' : 'normal';
+    if (q === 'auto') return medidorQualidade.rebaixado ? 'leve' : 'normal';
     return q;
   }
 
@@ -1024,15 +1021,16 @@ if (!rend) {
   }
 
   function medirQualidadeAutomatica(dt) {
-    if (autoDecidido || (estado.opcoes?.qualidade ?? 'auto') !== 'auto') return;
-    if (estado.posicao.modo !== 'voo' || dt <= 0) return;
-    autoSegundosDeVoo += dt;
-    autoQuadrosDeVoo += 1;
-    if (autoSegundosDeVoo < 5) return;
-    autoDecidido = true;
-    const msMedio = (autoSegundosDeVoo / autoQuadrosDeVoo) * 1000;
-    if (msMedio > 22) {
-      autoFicouLeve = true;
+    if ((estado.opcoes?.qualidade ?? 'auto') !== 'auto' || medidorQualidade.rebaixado) return;
+    const prox = ilhaMaisProxima(estado.posicao.x, estado.posicao.z);
+    const ilhaId = prox.d <= 1.15 ? prox.ilha.id : null;
+    const res = atualizarMedidorQualidadeAuto(medidorQualidade, {
+      dt,
+      voando: estado.posicao.modo === 'voo',
+      ilhaId,
+    });
+    medidorQualidade = res.medidor;
+    if (res.rebaixar) {
       aplicarOpcoesNoMotor();
       mostrarConversaCoruja(AVISOS.modoLeve, 5);
     }
@@ -1724,6 +1722,7 @@ if (!rend) {
     btn.addEventListener('click', () => {
       tocar('clique');
       const q = btn.dataset.pausaQualidade;
+      if (q === 'auto') medidorQualidade = criarMedidorQualidadeAuto();
       estado = { ...estado, opcoes: { ...estado.opcoes, qualidade: q } };
       aplicarOpcoesNoMotor();
       atualizarPausaUI();

@@ -119,6 +119,14 @@ rodando, abra `http://localhost:5173/docs/planos/j16-dragoes-referencia/?vista=j
 | `figuras/` | 27 SVGs OpenMoji (lista e códigos no Apêndice C.6) | `public/figuras/dragoes/` (A4) |
 | `capturas/` | as 19 imagens-alvo (0.2) | — |
 
+> **Atualização visual (`PLANO-J16-VISUAL.md`, 2026-12-13):** referência em
+> [`docs/planos/j16-visual-referencia/`](../j16-visual-referencia/) e capturas atuais do jogo em
+> [`jogo-c1-geral.jpg`](../j16-visual-referencia/capturas/jogo-c1-geral.jpg) e
+> [`jogo-c1-modos.jpg`](../j16-visual-referencia/capturas/jogo-c1-modos.jpg). O jogo ganhou
+> `cena/dragao-pele.js` (pele única em `SkinnedMesh` com escamas, barriga em placas, olho em calota e
+> velas curvas nas asas), `cena/relva.js` (capim e flores em quadras de 8 m), terreno suave, mar
+> vivo por textura 512 × 512 e céu/nuvens/copas novos.
+
 ### 0.2 As capturas (o alvo)
 
 Todas em `?…&parado`, que congela o tempo em 0,97 s, quando as asas ficam abertas na horizontal.
@@ -779,16 +787,17 @@ eventos; a cena só lê o estado. Eventos:
 
 ### 2.4 Desenho e desempenho
 
-**Orçamento** na vista do jogo (`?vista=jogo&estado=demo`, Normal, 1366×768), contando a passada
-de sombra:
+**Orçamento** (atualizado pelo `PLANO-J16-VISUAL.md`, V3 e Etapa C1) na vista do jogo
+(`?vista=jogo&estado=demo`, Normal, 1366×768), contando a passada de sombra:
 
-| Medida | Orçamento | Referência hoje |
+| Medida | Orçamento | Medido (C1, 2026-12-13) |
 |---|---|---|
-| Chamadas de desenho | **≤ 220** | ~1.360 |
-| Triângulos | **≤ 450 mil** | ~570 mil |
+| Chamadas de desenho | **≤ 230** | **221** de dia · **222** à noite (**170 / 173** no Leve) |
+| Triângulos | **≤ 500 mil** | **387 mil** (**237 mil** no Leve) |
 | Quadros por segundo no Mac do Diego | **≥ 55** (média de 10 s de voo) | — |
 | Quadros por segundo no modo Leve, no aparelho mais fraco da casa | **≥ 30** | — |
-| JS do jogo, sem o three, minificado e com gzip | **≤ 130 KB** (era 120; o Diego subiu em 2026-12-02, na revisão da Fase D) | — |
+| JS do jogo, sem o three, minificado e com gzip | **≤ 140 KB** (subiu de 130 na decisão V3) | **138,01 kB** |
+| Trabalho de CPU por quadro do visual novo | **≤ 4 ms** | ≤ 2,0 ms (relva) · ≤ 3 ms (água) |
 | Primeiro quadro depois de abrir (Mac, com cache) | **≤ 4 s** | — |
 
 **Como chegar lá:**
@@ -809,16 +818,18 @@ de sombra:
 6. **Bichos:** só se animam a até 150 m e somem além de 250 m. Os amigos dragões somem além de 300 m.
 7. **Sombra:** a caixa de 140 m segue o dragão, como na referência. No Leve, sem sombra.
 
-**Modos de qualidade** (`cena/renderizador.js`):
+**Modos de qualidade** (`cena/renderizador.js`, `qualidade.js`):
 
-| Modo | Pixel ratio | Sombra | Névoa (alcance) | Espalhamento | Nuvens | Ondas |
-|---|---|---|---|---|---|---|
-| Leve | 1 | nenhuma | 200 a 650 m | 50 % | 16 | sem onda no vértice |
-| Normal | min(dpr, 1,5) | 1024, só dragão, lugares e árvores perto | 260 a 1.100 m | 100 % | 34 | sim |
-| Bonito | min(dpr, 2) | 2048 | 260 a 1.350 m (igual à referência) | 100 % | 34 | sim |
+| Modo | Pixel ratio | Sombra | Névoa (alcance) | Espalhamento | Relva | Nuvens | Ondas |
+|---|---|---|---|---|---|---|---|
+| Leve | 1 | nenhuma | 200 a 650 m | 50 % | desligada | 16 | sem onda no vértice |
+| Normal | min(dpr, 1,5) | 1024, só dragão, lugares e árvores perto | 260 a 1.100 m | 100 % | até 42 m | 34 | sim |
+| Bonito | min(dpr, 2) | 2048 | 260 a 1.350 m (igual à referência) | 100 % | até 42 m | 34 | sim |
 
-O modo **Automático** (padrão) começa no Normal. Se a média dos quadros nos primeiros 5 s de voo
-passar de 22 ms, ele troca para o Leve e avisa: “Deixei o jogo mais leve para rodar melhor.”
+O modo **Automático** (padrão) começa no Normal. Ele mede janelas de 5 s de voo (e volta a medir ao
+trocar de ilha); se registrar **2 medidas ruins seguidas** acima de 22 ms, troca para o Leve e
+avisa: “Deixei o jogo mais leve para rodar melhor.” (Um tropeço isolado de carregamento seguido de
+uma boa medida não rebaixa o visual.)
 As capturas dos portões são sempre no Bonito (`?qualidade=bonito`), para comparar com a referência.
 
 **Sem 3D:** se `canvas.getContext('webgl2')` falhar, aparece “Este navegador não conseguiu abrir
