@@ -576,6 +576,82 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
   pedaço de JS separado.
 - **C6** `transito.js`: de 6 a 10 carrinhos e um ônibus no grafo, que freiam diante do Rael.
 - **C7** Minimapa, sorteio de lugares na cidade toda e verificação da fase.
+
+> **Execução da Fase C (2026-12-15).** Feita por mim (Claude), etapa por etapa, um commit por
+> etapa na branch `p20-cidade-grande`, sem push: C1 `4746efc`, C2 `adc635d`, C3 `575e365`,
+> C4 `f05342b`, C5 `2188940`, C6 `55a1b02`, C7 (último commit da fase). Antes, a Fase A + B
+> entrou em `68090ed`. Decisões da seção 7 usadas: **D2** (9 áreas), **D14** (trânsito leve) e
+> **D9** (minimapa), como recomendado.
+>
+> **Como ficou a cidade** (`bairros.js`, `bairros-conteudo.js`, `cena/pecas-bairros.js`):
+> - 264 × 202 m (x −132..132, z −132..70), cerca de 7 × a de hoje. Ruas novas em x = ±48 e ±90 e
+>   em z = −48 e −90, todas por fora dos lotes de hoje: **o Centro não mudou nenhuma coordenada**
+>   (as chaves das quadras dele andaram 2 + 2 na grade; teste compara tudo).
+> - Rio de ponta a ponta, 2 pontes fixas em x = ±90 e uma rua ao sul (z = 30) para o
+>   Aeroportinho e a Praia. O Parque do Dino ficou cercado: só se entra pela levadiça e pelo portão.
+> - Bairros e marcos: Vila das Flores (casas 6–10, posto, mercado, escola; **cata-vento**), Porto e
+>   Fábricas (usina, depósito de combustível, fábrica, cais; **guindaste**, que troquei pela
+>   chaminé porque é mais alto e se vê de longe), Centro Alto (quartel, delegacia, prédio do H;
+>   **torre do relógio**), Feira (estádio, barracas, sorveteria drive-thru; **roda-gigante**), Sítio
+>   do Vovô (estradas de terra sem calçada, celeiro, pasto com vacas, plantação, laguinho;
+>   **caixa-d’água**), Aeroportinho (pista, terminal, hangar, aviõezinhos, heliponto no chão;
+>   **torre de controle**) e Praia do Lago (areia, píer, quiosque, coqueiros; **farol**).
+> - Casas dos veículos para a Fase F em `CASAS_DOS_VEICULOS` (quartel, delegacia, usina e
+>   depósito, com a frente livre até a rua; testado).
+> - A missão casa vai até 10 (as 6–10 ficam na Vila, na mesma rua z = 0 das 1–5, para o oeste).
+>
+> **Decisões que tomei e que o Diego deve conferir:**
+> - **O modo trilho continua na cidade de hoje.** Só a direção livre usa a cidade grande. Assim o
+>   teste dourado e o diferencial continuam valendo, e o trilho não ganhou bairros que ele não
+>   alcança direito. Diferencial com o código de antes da Fase C: 200 passeios, 1,59 milhão de
+>   passos, **nenhuma diferença**.
+> - **Sem pedaço de JS separado** (item da C5): a cidade grande é o padrão da direção livre, então
+>   o pedaço seria baixado quase sempre e só somaria uma ida ao servidor. O JS do Passeio ficou com
+>   456 kB (148 kB com gzip).
+> - **Sorteio na cidade toda:** na cidade grande, o filtro 2 vai de 20 a 160 m pela rua (reserva
+>   10–260 m), com preferência de 40 a 120 m (`DISTANCIAS_DA_CIDADE_GRANDE`). Na cidade de hoje
+>   ficou como era (18–70 m). O socorro passou a incluir as casas 6–10.
+> - **Trânsito:** 8 carrinhos e 1 ônibus por passeio (sorteados a cada passeio). Andam só nas ruas
+>   do norte com saída dos dois lados (as do sul do rio ficam vazias), fora da levadiça, do parque e
+>   da rua do semáforo no sentido do sinal, que é a rua em que o Rael começa. Param quando o Rael
+>   está no caminho deles (na frente, na faixa) e atrás do que a missão põe na rua; nunca encostam
+>   nele. **Se esperam pelo Rael (ou pelo carro sem combustível, ou pelo paciente) mais de 3 s,
+>   encolhem e somem em meio segundo e reaparecem a 70 m ou mais**, assim nenhum carrinho prende
+>   o Rael. Dois passeios de teste travaram antes disso: num cruzamento, o carrinho esperava o
+>   Rael e o freio de segurança do Rael esperava o carrinho (330 s); e um carrinho parado atrás do
+>   carro sem combustível ficou em cima do anel, com o caminhão-tanque atrás dele.
+>   Entre eles, quem espera outro mais de 5 s segue sem olhar por 2 s, e o ônibus e um carrinho na
+>   mão contrária se cruzam sem frear. O freio de segurança e a colisão macia do carro do Rael
+>   contam com eles. Teste: o Rael dá voltas de 288 m pelo Centro guiado pelo meio da rua, 8
+>   sementes, 90 s cada, mais de mil quadros perto do trânsito, e nunca fica mais de 6 s parado.
+> - **Minimapa** no canto de cima à esquerda (embaixo, no celular em pé), girando com o carro: a
+>   frente fica sempre para cima, como na câmera de trás. Mostra os bairros, o rio, as ruas, os
+>   marcos, o caminho em laranja e o alvo piscando (na borda, se estiver longe). Os balões dos
+>   chamados entram com a Fase D.
+>
+> **Desempenho (C5),** câmera de trás (fov 55, 110 m, névoa 55–105 m), Chrome sem janela, pior caso
+> de 20 pontos da cidade: **185 chamadas e 242 mil triângulos antes, 148 e 143 mil depois.** O que
+> fez a diferença: versão simples de cada quadra e área (caixas de cor, sem sombra, todas num
+> `BatchedMesh` só) quando a quadra fica a mais de 42 m da câmera, com os marcos sempre completos;
+> cavaletes e pintura das ruas em setores por região; pintura do chão fora do passe de sombra. A
+> cidade de hoje não usa nada disso. O trânsito soma 7 chamadas (carrinhos em `InstancedMesh`).
+> `?detalhe=cheio` desliga a versão simples e `?transito=0` desliga o trânsito (DEV).
+>
+> **Passeios de verdade no Chrome** (teclas de verdade, guiados pela seta, cidade grande com
+> trânsito): ambulância médio (211 s), bombeiros curto (82 s), polícia médio (73 s), tanque curto
+> (71 s) e tanque médio (111 s) até o fim; carro longo fez 10 das 11 missões em 134 s e parou no
+> Lanche do Dino, que o robô não sabe jogar (é de clicar nas frutas).
+>
+> **Portões de captura** (para o Diego aprovar), em `docs/planos/p20-fase-c-capturas/`: `c2-*`
+> (Vila), `c3-*` (Porto e Centro Alto), `c4-*` (Feira, Sítio, Aeroportinho, Praia), `c5-*` (câmera
+> de trás com a versão simples longe), `c6-*` (trânsito) e `c7-*` (minimapa).
+>
+> **Pendentes:**
+> - Medir no computador do Rael (Fase G); os números acima são do Chrome sem janela deste Mac.
+> - A arte das peças novas é de primeira mão (caixas e cilindros no estilo da cidade); vale uma
+>   rodada de ajuste depois das capturas aprovadas.
+> - A R-1 continua não feita: a Fase C foi construída em cima de uma direção que o Rael ainda não
+>   testou.
 - ✋ **Validação R-3 com o Rael**
 
 **Fase D — Carro da família**

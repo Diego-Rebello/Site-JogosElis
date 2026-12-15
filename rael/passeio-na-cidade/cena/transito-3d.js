@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { COR, material } from './materiais.js';
 import { caixa, juntarPorMaterial, malha } from './pecas.js';
+import { escalaDoVeiculo } from '../transito.js';
 
 const MAX_CARRINHOS = 10;
 const RODAS = [[-0.78, -1.08], [0.78, -1.08], [-0.78, 1.08], [0.78, 1.08]];
@@ -90,11 +91,14 @@ export function atualizarTransito3D(desenho, transito) {
   for (const v of veiculos) {
     giro.setFromAxisAngle(eixoY, v.rumo);
     posicao.set(v.x, 0.06, v.z);
+    // Encolhe ao sumir (quando cansou de esperar o Rael) e cresce ao reaparecer longe.
+    escala.setScalar(Math.max(0.001, escalaDoVeiculo(v)));
     matrizCarro.compose(posicao, giro, escala);
     if (v.tipo === 'onibus') {
       desenho.onibus.visible = true;
       desenho.onibus.position.copy(posicao);
       desenho.onibus.quaternion.copy(giro);
+      desenho.onibus.scale.copy(escala);
       continue;
     }
     if (n >= MAX_CARRINHOS) continue;

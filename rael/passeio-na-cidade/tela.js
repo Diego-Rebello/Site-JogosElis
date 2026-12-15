@@ -22,6 +22,8 @@ import { VISTAS_VALIDAS } from './cena/camera.js';
 import { avancarTransito, criarTransito, obstaculosDoTransito } from './transito.js';
 import { atualizarTransito3D, criarTransito3D } from './cena/transito-3d.js';
 import { obstaculosVivosDaMissao } from './chegada.js';
+import { desenharMinimapa, minimapaVisivel } from './minimapa.js';
+import { MARCOS } from './bairros-conteudo.js';
 import { RAIO_CARRO } from './colisao.js';
 import {
   aplicarEstadoVisual,
@@ -38,7 +40,7 @@ import {
   criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis, vezDoDino,
 } from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa, saidasDoNo } from './mapa.js';
-import { obterMapaGrande } from './bairros.js';
+import { AREAS, obterMapaGrande } from './bairros.js';
 import {
   FALAS_FIXAS, FALAS_SEMAFORO, FALA_AJUDA_LIVRE, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado,
   falaDoPulo, textoDaMissao, tipoDaMissao,
@@ -1866,6 +1868,39 @@ function raelParaOTransito() {
   return { x: carro.x, z: carro.z, raio: RAIO_CARRO * escala };
 }
 
+const MARCOS_NO_MINIMAPA = Object.freeze(Object.entries(MARCOS).map(([area, m]) => Object.freeze({
+  x: m.x,
+  z: m.z,
+  cor: AREAS.find(a => a.id === area)?.cor || '#ffffff',
+})));
+let tempoDoMinimapa = 0;
+
+/** Minimapa da cidade grande (C7): redesenha a cada quadro, só na direção livre. */
+function atualizarMinimapa(dt) {
+  const tela = $('minimapa');
+  if (!tela) return;
+  const visivel = minimapaVisivel({ mapa: mapaAtual, direcao: estadoJogo.direcao, fase: faseDaTela })
+    && !sincronizador?.estaEmSobrevoo?.();
+  if (tela.hidden === visivel) tela.hidden = !visivel;
+  if (!visivel) return;
+  tempoDoMinimapa += dt;
+  const ctx = tela.getContext('2d');
+  if (!ctx) return;
+  const carro = estadoJogo.carro;
+  const bloqueado = estadoJogo.concluido || estadoJogo.brincadeira?.ativo;
+  const alvo = bloqueado ? null : alvoAtualDe(estadoJogo, mapaAtual);
+  const rota = bloqueado ? null : rotaAteAlvo(estadoJogo, mapaAtual);
+  desenharMinimapa(ctx, {
+    lado: tela.width,
+    mapa: mapaAtual,
+    carro: { x: carro.x, z: carro.z, rumo: carro.rumo },
+    alvo: alvo ? (alvo.parada || alvo) : null,
+    rota: rota?.pontos || null,
+    marcos: MARCOS_NO_MINIMAPA,
+    tempo: tempoDoMinimapa,
+  });
+}
+
 function aoQuadro(dt = 0) {
   if (parado) {
     sincronizador?.atualizar(estadoJogo, 0, {
@@ -1932,6 +1967,7 @@ function aoQuadro(dt = 0) {
     alturaTela: alturaPalco,
   });
   atualizarTransito3D(transito3D, faseDaTela === 'passeio' ? transito : null);
+  atualizarMinimapa(dt);
   atualizarPistaDoFogo();
   const cortina = $('cortina-esconde');
   if (cortina) cortina.style.opacity = String(estadoJogo.brincadeira?.escuro || 0);

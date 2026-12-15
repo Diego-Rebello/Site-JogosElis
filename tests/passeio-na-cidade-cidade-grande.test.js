@@ -17,7 +17,7 @@ import { RAIO_CARRO, criarMundoDeColisao, resolverColisao } from '../rael/passei
 import { criarEstadoDirecao, passoDaDirecao, superficieNoPonto } from '../rael/passeio-na-cidade/direcao.js';
 import { montarPasseio, numerosDeCasa } from '../rael/passeio-na-cidade/missoes.js';
 import { numeroPorExtenso } from '../rael/passeio-na-cidade/missoes/registro.js';
-import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
+import { distanciaPelaRota, geradorComSemente, sortearLugar } from '../rael/passeio-na-cidade/sorteio.js';
 import { CASAS_DOS_VEICULOS, MARCOS } from '../rael/passeio-na-cidade/bairros-conteudo.js';
 
 const GRANDE = obterMapaGrande();
@@ -353,5 +353,44 @@ describe('Cidade Grande — Feira, Sítio, Praia e Aeroportinho (P20, Etapa C4)'
     for (const [x, z] of [[-110, 33], [-76, 33], [66, 33], [84, 33]]) {
       expect(resolverColisao(mundo, x, z, RAIO_CARRO).bateu, `(${x}, ${z})`).toBe(false);
     }
+  });
+});
+
+describe('Cidade Grande — sorteio na cidade toda (P20, Etapa C7)', () => {
+  const sorteios = (tipo, vezes, semente = 5) => {
+    const sortear = geradorComSemente(semente);
+    const lista = [];
+    for (let i = 0; i < vezes; i += 1) {
+      const lugar = sortearLugar(tipo, { mapa: GRANDE, sortear, origem: GRANDE.carroInicial });
+      if (lugar) lista.push(lugar);
+    }
+    return lista;
+  };
+
+  it('balões, buracos, carros sem combustível e incêndios saem em vários bairros', () => {
+    for (const tipo of ['balao', 'buraco', 'combustivel', 'incendio']) {
+      const lugares = sorteios(tipo, 120);
+      expect(lugares.length, tipo).toBeGreaterThan(100);
+      const areas = new Set(lugares.map(l => areaNoPonto((l.parada || l).x, (l.parada || l).z)?.id));
+      expect(areas.size, `${tipo}: ${[...areas]}`).toBeGreaterThanOrEqual(3);
+      const longe = lugares.filter(l => distanciaPelaRota(GRANDE.carroInicial, l, { mapa: GRANDE }) > 70);
+      expect(longe.length, `${tipo} longe do Centro`).toBeGreaterThan(20);
+    }
+  });
+
+  it('nunca sorteia longe demais (no máximo 260 m pela rua)', () => {
+    for (const tipo of ['balao', 'buraco', 'combustivel', 'incendio', 'socorro', 'bandido']) {
+      for (const l of sorteios(tipo, 60, 9)) {
+        expect(distanciaPelaRota(GRANDE.carroInicial, l, { mapa: GRANDE }), `${tipo} ${l.id}`).toBeLessThanOrEqual(260);
+      }
+    }
+  });
+
+  it('o socorro também vai às casas 6–10 da Vila das Flores', () => {
+    const numeros = new Set(sorteios('socorro', 150).map(l => l.numero));
+    expect([...numeros].some(n => n >= 6), [...numeros].join(',')).toBe(true);
+    // Na cidade de hoje, só as casas 1–5 (como antes).
+    const sortear = geradorComSemente(3);
+    for (let i = 0; i < 40; i += 1) expect(sortearLugar('socorro', { sortear })?.numero ?? 0).toBeLessThanOrEqual(5);
   });
 });

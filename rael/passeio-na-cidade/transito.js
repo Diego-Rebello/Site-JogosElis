@@ -31,6 +31,17 @@ const FRENAGEM = 9;
 export const FOLGA_DO_RAEL = 0.6;
 /** Depois de esperar isto (s) por outro carro do trânsito, segue assim mesmo (sem trava eterna). */
 const ESPERA_MAXIMA_ENTRE_ELES = 5;
+/** Depois de desistir de esperar outro, quantos segundos segue sem olhar para os outros. */
+const TEMPO_PASSANDO = 2;
+/**
+ * Depois de esperar isto (s) pelo Rael, o carro do trânsito some encolhendo e reaparece longe:
+ * assim ele nunca prende o Rael (o freio de segurança do Rael também para por ele).
+ */
+export const ESPERA_MAXIMA_PELO_RAEL = 3;
+/** Quanto dura o encolher (e o crescer de volta, ao reaparecer), em segundos. */
+export const DURACAO_DO_SUMIR = 0.5;
+/** Distância mínima (m) do Rael para reaparecer (a névoa da câmera de trás começa aos 55 m). */
+const LONGE_PARA_REAPARECER = 70;
 /** Raio da curva (m): o carro começa a virar isto antes do meio do cruzamento. */
 const CURVA = 2.6;
 
@@ -229,6 +240,9 @@ export function criarTransito(mapa, { quantidade = 8, onibus = true, semente = 7
       rumo: 0,
       velocidade: 0,
       esperaPorOutro: 0,
+      esperaPeloRael: 0,
+      sumindo: 0,
+      surgindo: 0,
       parado: false,
       sorte: sorteador(semente * 31 + veiculos.length * 7 + 1),
     };
@@ -238,11 +252,42 @@ export function criarTransito(mapa, { quantidade = 8, onibus = true, semente = 7
     Object.assign(v, pontoNoTrecho(v, v.s));
     veiculos.push(v);
   }
-  return { mapa, ruas, veiculos, tempo: 0 };
+  return { mapa, ruas, veiculos, pares, sorte, tempo: 0 };
+}
+
+/** Põe `v` numa rua longe do Rael e dos outros carros (para reaparecer fora da vista). */
+function reaparecerLonge(transito, v, rael) {
+  const { mapa, ruas, pares, sorte, veiculos } = transito;
+  for (let tentativa = 0; tentativa < 80; tentativa += 1) {
+    const [de, para] = pares[Math.floor(sorte() * pares.length)];
+    const a = obterNo(de, mapa);
+    const b = obterNo(para, mapa);
+    const meio = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    if (rael && Math.hypot(meio.x - rael.x, meio.z - rael.z) < LONGE_PARA_REAPARECER) continue;
+    if (veiculos.some(o => o !== v && Math.hypot(o.x - meio.x, o.z - meio.z) < 15)) continue;
+    v.de = de;
+    v.para = para;
+    montarTrecho(v, mapa, ruas);
+    v.s = Math.min(v.acumulado[1] * 0.5, v.acumulado.at(-1));
+    Object.assign(v, pontoNoTrecho(v, v.s));
+    v.velocidade = 0;
+    v.esperaPorOutro = 0;
+    v.esperaPeloRael = 0;
+    v.surgindo = DURACAO_DO_SUMIR;
+    return true;
+  }
+  return false;
+}
+
+/** Escala do desenho (0 a 1) enquanto o carro encolhe ou cresce de volta. */
+export function escalaDoVeiculo(v) {
+  if (v.sumindo > 0) return Math.max(0, v.sumindo / DURACAO_DO_SUMIR);
+  if (v.surgindo > 0) return Math.min(1, 1 - v.surgindo / DURACAO_DO_SUMIR);
+  return 1;
 }
 
 /** O que está na frente de `v` até `alcance` m, dentro da largura da faixa. */
-function naFrente(v, x, z, raioOutro, alcance) {
+function naFrente(v, x, z, raioOutro, alcance, meiaLarguraOutro = raioOutro) {
   const fx = -Math.sin(v.rumo);
   const fz = -Math.cos(v.rumo);
   const dx = x - v.x;
@@ -251,7 +296,7 @@ function naFrente(v, x, z, raioOutro, alcance) {
   const lateral = Math.abs(dx * -fz + dz * fx);
   const tipo = TIPOS_DO_TRANSITO[v.tipo];
   return frente > 0 && frente < alcance + raioOutro + tipo.comprimento / 2
-    && lateral < raioOutro + tipo.largura / 2 + 0.2;
+    && lateral < meiaLarguraOutro + tipo.largura / 2 + 0.2;
 }
 
 /** Círculos que cobrem a lataria (o ônibus, comprido, vira três). */
@@ -271,6 +316,18 @@ function encostaNoRael(circulos, rael) {
 }
 
 /**
+ * Conta a espera pelo Rael (ou pelo que a missão pôs na rua); passou de
+ * `ESPERA_MAXIMA_PELO_RAEL`, o carro começa a sumir.
+ */
+function esperarPeloRael(v, peloRael, passo) {
+  v.esperaPeloRael = peloRael ? v.esperaPeloRael + passo : 0;
+  if (v.esperaPeloRael > ESPERA_MAXIMA_PELO_RAEL) {
+    v.sumindo = DURACAO_DO_SUMIR;
+    v.esperaPeloRael = 0;
+  }
+}
+
+/**
  * Avança o trânsito `dt` segundos (muda `transito` no lugar). `rael`: `{ x, z, raio }` do
  * veículo do Rael; `obstaculos`: outras coisas paradas na rua (`{ x, z, raio }`).
  */
@@ -281,30 +338,51 @@ export function avancarTransito(transito, dt, { rael = null, obstaculos = [] } =
   const { mapa, ruas, veiculos } = transito;
   for (const v of veiculos) {
     const tipo = TIPOS_DO_TRANSITO[v.tipo];
+    if (v.sumindo > 0) {
+      v.sumindo -= passo;
+      if (v.sumindo <= 0) {
+        v.sumindo = 0;
+        if (!reaparecerLonge(transito, v, rael)) v.surgindo = DURACAO_DO_SUMIR;
+      }
+      continue;
+    }
+    if (v.surgindo > 0) v.surgindo = Math.max(0, v.surgindo - passo);
     const alcance = 2.2 + (v.velocidade * v.velocidade) / (2 * FRENAGEM);
     let frear = false;
     let porOutro = false;
-    if (rael && (naFrente(v, rael.x, rael.z, (rael.raio ?? 1) + FOLGA_DO_RAEL, alcance + 0.5)
-      || Math.hypot(rael.x - v.x, rael.z - v.z) < tipo.comprimento / 2 + (rael.raio ?? 1) + 2.2)) {
-      // Perto demais em qualquer direção à frente: para e espera.
-      const fx = -Math.sin(v.rumo);
-      const fz = -Math.cos(v.rumo);
-      frear = (rael.x - v.x) * fx + (rael.z - v.z) * fz > -tipo.comprimento / 2;
-    }
+    // Só para pelo Rael quando ele está no caminho (na frente, na faixa); se ele só está do lado,
+    // o carro segue (e a regra de nunca encostar, mais abaixo, continua valendo).
+    let peloRael = Boolean(rael && naFrente(v, rael.x, rael.z, (rael.raio ?? 1) + FOLGA_DO_RAEL, alcance + 0.5));
+    // O que a missão põe na rua (o carro sem combustível, o paciente) não sai do lugar: parado
+    // atrás dele, conta como esperar pelo Rael (some depois de 3 s). Senão ficava ali para
+    // sempre, bem no anel em que o Rael precisa parar.
     for (const o of obstaculos) {
-      if (!frear && naFrente(v, o.x, o.z, o.raio ?? 0.6, alcance + 1)) frear = true;
+      if (!peloRael && naFrente(v, o.x, o.z, o.raio ?? 0.6, alcance + 1)) peloRael = true;
     }
-    if (!frear && v.esperaPorOutro < ESPERA_MAXIMA_ENTRE_ELES) {
+    frear = peloRael;
+    // Passou de ESPERA_MAXIMA_ENTRE_ELES esperando outro, segue sem olhar para os outros por
+    // TEMPO_PASSANDO segundos (antes valia um quadro só, e o carro andava de centímetro em
+    // centímetro).
+    const passando = v.esperaPorOutro >= ESPERA_MAXIMA_ENTRE_ELES;
+    if (!frear && !passando) {
       for (const outro of veiculos) {
         if (outro === v) continue;
-        if (circulosDe(outro).some(c => naFrente(v, c.x, c.z, c.raio, alcance + 0.8))) {
+        // Mede de lado pela largura de verdade do outro (o círculo é mais largo): quem vem na
+        // outra faixa, na mão contrária, não está na frente.
+        const meiaLargura = TIPOS_DO_TRANSITO[outro.tipo].largura / 2;
+        if (circulosDe(outro).some(c => naFrente(v, c.x, c.z, c.raio, alcance + 0.8, meiaLargura))) {
           frear = true;
           porOutro = true;
           break;
         }
       }
     }
-    v.esperaPorOutro = porOutro ? v.esperaPorOutro + passo : 0;
+    if (passando) {
+      v.esperaPorOutro += passo;
+      if (v.esperaPorOutro > ESPERA_MAXIMA_ENTRE_ELES + TEMPO_PASSANDO) v.esperaPorOutro = 0;
+    } else {
+      v.esperaPorOutro = porOutro ? v.esperaPorOutro + passo : 0;
+    }
 
     const alvo = frear ? 0 : tipo.velocidade;
     v.velocidade = alvo > v.velocidade
@@ -312,6 +390,7 @@ export function avancarTransito(transito, dt, { rael = null, obstaculos = [] } =
       : Math.max(alvo, v.velocidade - FRENAGEM * passo);
     if (v.velocidade <= 0) {
       v.parado = true;
+      esperarPeloRael(v, peloRael, passo);
       continue;
     }
 
@@ -323,8 +402,10 @@ export function avancarTransito(transito, dt, { rael = null, obstaculos = [] } =
     if (encostaNoRael(circulosDe(candidato), rael)) {
       v.velocidade = 0;
       v.parado = true;
+      esperarPeloRael(v, true, passo);
       continue;
     }
+    v.esperaPeloRael = 0;
     v.parado = false;
     if (trocarTrecho) {
       const sobra = s - v.acumulado.at(-1);
@@ -347,5 +428,6 @@ export function avancarTransito(transito, dt, { rael = null, obstaculos = [] } =
  */
 export function obstaculosDoTransito(transito) {
   if (!transito) return [];
-  return transito.veiculos.flatMap(circulosDe);
+  // O que está sumindo já não segura o Rael (é justamente para ele poder seguir).
+  return transito.veiculos.filter(v => !(v.sumindo > 0)).flatMap(circulosDe);
 }

@@ -22,6 +22,7 @@
  */
 import {
   BASE_COMUM,
+  CASAS_DO_SOCORRO,
   CORES_PADRAO,
   DEFINICAO_DA_CIDADE,
   HOSPITAL,
@@ -32,6 +33,7 @@ import {
   preencherLotePadrao,
 } from './mapa.js';
 import {
+  CASAS_DO_SOCORRO_DA_VILA,
   CASAS_NUMERADAS_DA_VILA,
   CONTEUDO_DAS_QUADRAS,
   EXTRAS_DA_CIDADE_GRANDE,
@@ -50,7 +52,8 @@ const ret = (x0, x1, z0, z1) => Object.freeze({ x0, x1, z0, z1 });
 
 /**
  * As 9 áreas. `ret` é o retângulo da área no chão; `cores` vale para o preenchimento das quadras
- * sem conteúdo próprio; `marco` é o que se vê de longe (preenchido nas etapas C2–C4).
+ * sem conteúdo próprio. O marco de cada bairro (o que se vê de longe) está em `MARCOS`, no
+ * `bairros-conteudo.js`.
  */
 export const AREAS = Object.freeze([
   Object.freeze({
@@ -235,6 +238,8 @@ export const DEFINICAO_CIDADE_GRANDE = Object.freeze({
   areas: AREAS,
   // Pontas sem saída perto do Centro (as do sul, na beira do rio) e as do oeste e do leste.
   esconderijosDoBandido: ['x-48z10', 'x48z10', 'x-22z10', 'x22z10', 'x-126z0', 'x126z0'],
+  // Socorro (C7): as casas 1–5 do Centro e as 6–10 da Vila das Flores.
+  casasDoSocorro: [...CASAS_DO_SOCORRO, ...CASAS_DO_SOCORRO_DA_VILA],
 });
 
 let mapaGrande = null;
