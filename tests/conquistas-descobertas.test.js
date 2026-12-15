@@ -645,3 +645,18 @@ describe('Conquistas — P19 Etapa C1: Socorrista e Ajudante do doutor', () => {
     });
   });
 });
+
+describe('Conquistas — P20 Etapa D5: marcas do Dia da família', () => {
+  it('soma tanques, sacolas, amiguinhos, vovó e sorvetes e junta as figuras das vagas sem repetir', () => {
+    const arm = criarArmazenamento();
+    registrarRodada(PASSEIO, {
+      feitos: { tanquesCheios: 1, sacolas: 3, vagas: ['estrela'], amiguinhos: 2, vovo: 1, sorvetes: 1 },
+    }, arm);
+    registrarRodada(PASSEIO, {
+      feitos: { tanquesCheios: 1, sacolas: 2, vagas: ['estrela', 'coracao', 'losango'], sorvetes: 2 },
+    }, arm);
+    expect(obterEstado(arm).marcas[PASSEIO]).toMatchObject({
+      tanquesCheios: 2, sacolas: 5, vagas: ['estrela', 'coracao'], amiguinhos: 2, vovo: 1, sorvetes: 3,
+    });
+  });
+});

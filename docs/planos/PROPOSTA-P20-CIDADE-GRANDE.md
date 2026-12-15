@@ -627,7 +627,7 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
 > - **Minimapa** no canto de cima à esquerda (embaixo, no celular em pé), girando com o carro: a
 >   frente fica sempre para cima, como na câmera de trás. Mostra os bairros, o rio, as ruas, os
 >   marcos, o caminho em laranja e o alvo piscando (na borda, se estiver longe). Os balões dos
->   chamados entram com a Fase D.
+>   chamados entram com a Fase F (cidade aberta).
 >
 > **Desempenho (C5),** câmera de trás (fov 55, 110 m, névoa 55–105 m), Chrome sem janela, pior caso
 > de 20 pontos da cidade: **185 chamadas e 242 mil triângulos antes, 148 e 143 mil depois.** O que
@@ -661,6 +661,83 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
 - **D3** Supermercado (vaga número N, sacolas no porta-malas) e estacionar na vaga com figura.
 - **D4** Escola (buscar amiguinhos), buscar a vovó no aeroportinho e sorveteria drive-thru.
 - **D5** Plantão “Dia da família” e verificação da fase.
+
+> **Execução da Fase D (2026-12-15).** Feita por mim (Claude), uma etapa por commit na branch
+> `p20-cidade-grande`, sem push: D1 `0ddba22`, D2 `95c593b`, D3 `fb8351b`, D4 `a23e08f` e D5
+> (último commit da fase). Decisão da seção 7 usada: **D6** (7.º veículo com cor à escolha), como
+> recomendado. O carro da família só existe na direção livre, que é a cidade grande.
+>
+> **Como ficou:**
+> - **Carro** (`cena/familia-3d.js`): hatch de 5 portas em primitivas, com pisca na curva,
+>   porta-malas e tampa do tanque que abrem. Cinco cores no convite (vermelho, prata, preto,
+>   branco, azul-marinho), salvas; a miniatura do cartão muda com a cor. O convite tem 7 cartões
+>   numa fileira a partir de 761 px de largura.
+> - **Dia da família** (`missoes/familia.js`): curto 2, médio 3 e longo 4 missões, sorteadas entre
+>   mercado, estacionar, escola, vovó, sorveteria e lava-rápido, e depois a garagem. **O posto é
+>   sempre a primeira** (“O tanque está quase vazio!”). A missão casa fica de reserva, se faltar
+>   lugar no mapa.
+> - **Posto:** anel debaixo da cobertura, o carro para na bomba mais perto e 3 toques: tampa,
+>   bico, “glub glub”, com a mangueira saindo da bomba e o ponteiro enchendo em cima do carro.
+>   Câmera baixa atrás do carro, entre o carro e a ilha.
+> - **Mercado:** as 8 vagas do mercado têm número pintado. A voz pede a vaga N (até 3 no curto e
+>   até 5 no médio e no longo); o porta-malas abre e entram N sacolas, uma por toque, contadas em
+>   voz alta (“Uma! Duas!”).
+> - **Estacionar:** só no pátio novo do estádio, 5 vagas com figura (círculo, triângulo, quadrado,
+>   estrela, coração). O mercado ficou com números para as duas missões não se confundirem.
+> - **Escola:** 1, 2 ou 3 amiguinhos (curto, médio, longo), cada um esperando na calçada da sua
+>   casa com mochila de cor. Cada embarque é um acerto parcial e a voz diz a próxima casa.
+> - **Vovó:** espera na calçada do terminal do Aeroportinho, com a mala; depois vai para a casa
+>   número N.
+> - **Sorveteria:** drive-thru com janela. O carro trava, abre a janela de três casquinhas (teclas
+>   1, 2 e 3 ou clique) e a voz pede a cor (rosa, marrom, verde, amarelo ou roxo). Repete aos 10 s
+>   parado; aos 20 s, ou no 2.º erro, a certa pisca. Depois a casquinha aparece em cima do carro.
+> - **Lava-rápido:** o de hoje, que já servia.
+>
+> **Decisões que tomei e que o Diego deve conferir:**
+> - **Amiguinhos e vovó são bichinhos** (cachorro, gato, coelho e pato, como os da cidade), não
+>   pessoas. A vovó é uma gata de óculos, xale lilás e coque. Sentam no carro em escala menor:
+>   vovó na frente, amiguinhos atrás.
+> - **Pontes fixas mais largas:** com a largura da rua só, o carro na faixa da direita raspava no
+>   corrimão. O robô bateu 41 vezes em 30 dias, e o Rael bateria também. Cada ponte fixa ganhou
+>   uma calçadinha de 0,6 m de cada lado (desenho e colisão). A levadiça do trilho não mudou.
+> - **Marcas da família guardadas desde já:** tanques cheios, sacolas, figuras das vagas,
+>   amiguinhos, vovó e sorvetes vão para as marcas do Passeio, para a página de conquistas da F6
+>   já encontrar histórico. Nenhuma conquista nova foi criada.
+> - **Carro com menos chamadas:** maçanetas com o acabamento da pintura, lanternas e calotas
+>   foscas, e o pisca aceso só aparece quando pisca. São 14 malhas visíveis, igual ao carrinho
+>   azul (eram 23).
+>
+> **Desempenho**, Chrome sem janela, jogo parado em cada missão com as peças dela na tela:
+> posto (mangueira e ponteiro) 152 chamadas, escola 117, mercado (sacolas) 104, sorveteria 80,
+> estacionar 57 e vovó 54. Na largada (garagem) são 157, contra 156 do carrinho azul no mesmo
+> lugar. Esse ponto já passava de 150 antes da Fase D e fica para a G1. O JS do Passeio foi de
+> 456 kB (148 kB com gzip) para 498 kB (161 kB).
+>
+> **Verificação:**
+> - **Robô** (direção pura, sem tela): 30 dias da família, 30 até o fim, nenhum preso, nenhum
+>   travado. Mediana por missão: posto 20 s, sorveteria 22 s, estacionar 22 s, mercado 23 s,
+>   escola 47 s e vovó 48 s.
+> - **Chrome**, com teclas de verdade e guiado pela seta, até o fim: dia médio (posto, mercado,
+>   vovó, garagem) em 262 s e dia longo (posto, escola com 3 amiguinhos, sorveteria, estacionar,
+>   garagem) em 533 s, sem erro no console. Toda fala passou pela fila, nenhuma cortada no meio
+>   do passeio. No dia longo, o robô ficou preso duas vezes ao cortar a curva para dentro do
+>   lava-rápido. Foi o jeito de dirigir dele, não um obstáculo.
+>
+> **Portões de captura** (para o Diego aprovar), em `docs/planos/p20-fase-d-capturas/`:
+> - `d1-*`: convite com 7 cartões e cores, carro, porta-malas, os 7 veículos;
+> - `d2-*`: posto e lava-rápido;
+> - `d3-*`: vagas numeradas e com figura, sacolas;
+> - `d4-*`: escola, vovó, sorveteria, passageiros, ponte com a calçadinha;
+> - `d5-*`: dias inteiros no Chrome e o carro com menos malhas.
+>
+> A referência renderizada fica em `docs/planos/p20-fase-d-referencia/` (`?vista=`): miniatura,
+> carro, carro-tras, vagas-mercado, vagas-estadio, passageiros, sentados, veiculos-jogo e ponte.
+>
+> **Pendentes:**
+> - Medir no computador do Rael (G1).
+> - A arte dos passageiros, da sorveteria e das sacolas é de primeira mão. Vale uma rodada de
+>   ajuste depois das capturas aprovadas.
+> - A R-1 continua não feita.
 
 **Fase E — Helicóptero**
 - **E1** `helicoptero.js`: voo puro com altura automática, decolagem e pouso no H, com testes.

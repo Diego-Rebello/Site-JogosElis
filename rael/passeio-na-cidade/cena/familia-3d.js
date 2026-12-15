@@ -5,7 +5,8 @@
  *
  * Frente em −z, como os outros veículos. Medidas locais (a cidade aumenta 1,2 vez): 1,56 de
  * largura, 3,1 de comprimento e 1,42 de altura. Poucas chamadas de desenho: o corpo vai todo
- * por `juntarPorMaterial`; só piscas, porta-malas e tampa ficam à parte, porque se mexem.
+ * por `juntarPorMaterial`; só piscas acesos, porta-malas e tampa ficam à parte, porque se mexem.
+ * Acabamentos parecidos de propósito (maçaneta, lanterna, calota) para caberem em poucas chamadas.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -59,6 +60,16 @@ function geometriaNoLugar(geometria, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) {
   m.setPosition(x, y, z);
   g.applyMatrix4(m);
   return g;
+}
+
+/** As três lentes do pisca de um lado (frente, trás e retrovisor), em medidas locais do carro. */
+function geometriasDoPisca(lado, escala = 1) {
+  const caixaDoPisca = (l, a, c) => new THREE.BoxGeometry(l * escala, a * escala, c * escala);
+  return [
+    geometriaNoLugar(caixaDoPisca(0.12, 0.09, 0.05), lado * 0.7, 0.66, -1.49),
+    geometriaNoLugar(caixaDoPisca(0.12, 0.09, 0.05), lado * 0.72, 0.56, 1.52),
+    geometriaNoLugar(caixaDoPisca(0.03, 0.05, 0.12), lado * 0.94, 0.94, -0.46),
+  ];
 }
 
 function vidroInclinado(largura, comprimento, mat, { y, z, inclinacao }) {
@@ -131,9 +142,9 @@ export function criarCarroDaFamilia(cor = 0xd8262f, { idCor = null } = {}) {
       bruto.add(friso);
     }
     for (const z of [0.05, 0.74]) {
-      const macaneta = caixa(0.03, 0.04, 0.16, COR_FAMILIA.cromado, { roughness: 0.3, metalness: 0.6 });
+      // Mesmo acabamento da pintura (e com sombra): cai na malha da carroceria.
+      const macaneta = caixa(0.03, 0.04, 0.16, COR_FAMILIA.cromado, { roughness: 0.32, metalness: 0.2 });
       macaneta.position.set(lado * 0.795, 0.76, z);
-      macaneta.castShadow = false;
       bruto.add(macaneta);
     }
     // Retrovisor: braço na cor do carro e o espelho.
@@ -173,7 +184,8 @@ export function criarCarroDaFamilia(cor = 0xd8262f, { idCor = null } = {}) {
   parachoqueTras.castShadow = false;
   bruto.add(parachoqueTras);
   for (const lado of [-1, 1]) {
-    const lanterna = caixa(0.14, 0.3, 0.05, COR_FAMILIA.lanterna, { emissive: 0xff2a2a, emissiveIntensity: 0.55 });
+    // Fosca, sem brilho próprio: junta com o plástico (o farol continua aceso).
+    const lanterna = caixa(0.14, 0.3, 0.05, COR_FAMILIA.lanterna);
     lanterna.position.set(lado * 0.7, 0.68, 1.53);
     lanterna.castShadow = false;
     bruto.add(lanterna);
@@ -185,6 +197,20 @@ export function criarCarroDaFamilia(cor = 0xd8262f, { idCor = null } = {}) {
     encosto.position.set(x, 0.98, z);
     encosto.castShadow = false;
     bruto.add(encosto);
+  }
+
+  // Boca do tanque (fica parada; a tampa por cima é que abre).
+  const boca = malha(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), plastico, { sombra: false });
+  boca.rotation.z = Math.PI / 2;
+  boca.position.set(TAMPA_DO_TANQUE.x - 0.004, TAMPA_DO_TANQUE.y, TAMPA_DO_TANQUE.z);
+  bruto.add(boca);
+  // Lentes dos piscas apagadas, foscas, na carroceria; a malha acesa só aparece quando pisca.
+  for (const lado of [-1, 1]) {
+    for (const geo of geometriasDoPisca(lado)) {
+      const lente = new THREE.Mesh(geo, material(COR_FAMILIA.pisca, { roughness: 0.8 }));
+      lente.castShadow = false;
+      bruto.add(lente);
+    }
   }
 
   const corpo = juntarPorMaterial(bruto);
@@ -213,26 +239,21 @@ export function criarCarroDaFamilia(cor = 0xd8262f, { idCor = null } = {}) {
   const tampa = malha(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 16), pintura, { sombra: false });
   tampa.rotation.z = Math.PI / 2;
   tampa.position.set(0.005, 0, 0.1);
-  const boca = malha(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), plastico, { sombra: false });
-  boca.rotation.z = Math.PI / 2;
-  boca.position.set(TAMPA_DO_TANQUE.x - 0.004, TAMPA_DO_TANQUE.y, TAMPA_DO_TANQUE.z);
   tampaTanque.add(tampa);
-  g.add(tampaTanque, boca);
+  g.add(tampaTanque);
 
-  // Piscas: um material por lado (acendem sozinhos na curva); frente e trás numa malha só.
+  // Piscas acesos: uma malha por lado (frente, trás e retrovisor), escondida até piscar; um pouco
+  // maior que a lente apagada para cobri-la.
   const piscas = {};
+  const matPiscaAceso = materialProprio(COR_FAMILIA.pisca, { emissive: COR_FAMILIA.pisca, emissiveIntensity: 1.6 });
   for (const [nome, lado] of [['esquerda', -1], ['direita', 1]]) {
-    const mat = materialProprio(COR_FAMILIA.pisca, { emissive: COR_FAMILIA.pisca, emissiveIntensity: 0 });
-    const geos = [
-      geometriaNoLugar(new THREE.BoxGeometry(0.12, 0.09, 0.05), lado * 0.7, 0.66, -1.49),
-      geometriaNoLugar(new THREE.BoxGeometry(0.12, 0.09, 0.05), lado * 0.72, 0.56, 1.52),
-      geometriaNoLugar(new THREE.BoxGeometry(0.03, 0.05, 0.12), lado * 0.94, 0.94, -0.46),
-    ];
+    const geos = geometriasDoPisca(lado, 1.06);
     const unida = mergeGeometries(geos, false);
     geos.forEach(x => x.dispose());
-    const m = malha(unida, mat, { sombra: false });
+    const m = malha(unida, matPiscaAceso, { sombra: false });
+    m.visible = false;
     g.add(m);
-    piscas[nome] = mat;
+    piscas[nome] = m;
   }
 
   // Rodas com calota de 5 furos.
@@ -241,7 +262,8 @@ export function criarCarroDaFamilia(cor = 0xd8262f, { idCor = null } = {}) {
     const rodaBruta = new THREE.Group();
     const pneu = malha(new THREE.CylinderGeometry(0.31, 0.31, 0.26, 20), material(COR.pneu, { roughness: 0.9 }), { sombra: false });
     pneu.rotation.z = Math.PI / 2;
-    const calota = malha(new THREE.CylinderGeometry(0.2, 0.2, 0.28, 18), material(COR_FAMILIA.calota, { roughness: 0.35, metalness: 0.5 }), { sombra: false });
+    // Calota fosca: pneu e calota numa malha só por roda.
+    const calota = malha(new THREE.CylinderGeometry(0.2, 0.2, 0.28, 18), material(COR_FAMILIA.calota, { roughness: 0.6 }), { sombra: false });
     calota.rotation.z = Math.PI / 2;
     rodaBruta.add(pneu, calota);
     for (let k = 0; k < 5; k += 1) {
@@ -320,9 +342,8 @@ export function acenderPisca(carro, lado, t) {
   if (!piscas) return;
   const aceso = Math.floor(t * 2.6) % 2 === 0;
   for (const nome of ['esquerda', 'direita']) {
-    const mat = piscas[nome];
-    if (!mat) continue;
-    mat.emissiveIntensity = (lado === nome && aceso) ? 1.6 : 0;
+    const m = piscas[nome];
+    if (m) m.visible = lado === nome && aceso;
   }
 }
 

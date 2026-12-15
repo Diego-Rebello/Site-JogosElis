@@ -1524,6 +1524,12 @@ function feitosDoPasseio(estado) {
     musicas: Number(feitos.musicas) || 0,
     pacientes: Number(feitos.pacientes) || 0,
     consultas: Number(feitos.consultas) || 0,
+    tanquesCheios: Number(feitos.tanquesCheios) || 0,
+    sacolas: Number(feitos.sacolas) || 0,
+    vagas: Array.isArray(feitos.vagas) ? [...feitos.vagas] : [],
+    amiguinhos: Number(feitos.amiguinhos) || 0,
+    vovo: Number(feitos.vovo) || 0,
+    sorvetes: Number(feitos.sorvetes) || 0,
   };
 }
 
@@ -2173,6 +2179,7 @@ function atualizarPistaDoFogo() {
     || Boolean(estadoJogo.acao)
     || Boolean(estadoJogo.brincadeira?.ativo)
     || socorroTravaOCarro(estadoJogo)
+    || Boolean(tipoDaMissao(missao?.tipo)?.travaOCarro?.(missao, estadoJogo))
     || !sincronizador
     || sincronizador.estaEmSobrevoo();
 
