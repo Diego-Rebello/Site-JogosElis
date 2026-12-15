@@ -7,7 +7,8 @@ import {
 } from '../rael/passeio-na-cidade/jogo.js';
 import { diferencaAngular } from '../rael/passeio-na-cidade/direcao.js';
 import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
-import { montarDiaDaFamilia } from '../rael/passeio-na-cidade/missoes.js';
+import { montarDiaDaFamilia, tipoDaMissao } from '../rael/passeio-na-cidade/missoes.js';
+import { sacolasPorExtenso } from '../rael/passeio-na-cidade/missoes/mercado.js';
 import { MISSOES_DO_DIA_POR_NIVEL } from '../rael/passeio-na-cidade/missoes/familia.js';
 import { figuraDaVaga, lugaresDaFamilia } from '../rael/passeio-na-cidade/missoes/familia-lugares.js';
 import { calcularRotaLivre } from '../rael/passeio-na-cidade/navegacao.js';
@@ -274,5 +275,72 @@ describe('Passeio na Cidade — P20 D2: posto de gasolina', () => {
     const rota = calcularRotaLivre(perto, posto, mapa);
     expect(rota.pontos).toHaveLength(2);
     expect(rota.pontos[1]).toMatchObject({ x: posto.anel.x, z: posto.anel.z });
+  });
+});
+
+describe('Passeio na Cidade — P20 D3: supermercado e vaga com figura', () => {
+  it('mercado: estaciona na vaga N e põe N sacolas no porta-malas, contando', () => {
+    const { mapa, estado } = diaNaMissao('mercado', { nivel: 'medio', semente: 5 });
+    const missao = estado.missoes[estado.indiceMissao];
+    expect(missao.numero).toBeGreaterThanOrEqual(1);
+    expect(missao.numero).toBeLessThanOrEqual(5);
+    expect(missao.lugar.id).toBe(`vaga-mercado-${missao.numero}`);
+    expect(tipoDaMissao('mercado').falaPedido(missao)).toMatch(/^Vamos ao supermercado! Estaciona na vaga número /);
+    const { estado: fim, eventos } = jogarAteMissaoAcabar(estado, mapa);
+    expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+    const passos = eventos.filter(e => e.tipo === 'acaoPasso' && e.acao === 'sacolas');
+    expect(passos.map(e => e.passo)).toEqual(Array.from({ length: missao.numero }, (_, i) => i + 1));
+    expect(passos.every(e => e.total === missao.numero)).toBe(true);
+    expect(fim.feitos?.sacolas).toBe(missao.numero);
+  });
+
+  it('mercado: no curto a vaga vai de 1 a 3; a voz conta as sacolas no feminino', () => {
+    const mapa = obterMapaGrande();
+    const vistos = new Set();
+    for (let semente = 1; semente <= 40; semente += 1) {
+      const estado = criarPasseio({ nivel: 'curto', veiculo: 'familia', direcao: 'livre', mapa, sortear: geradorComSemente(semente) });
+      const m = pularParaMissao(estado, 'mercado', mapa).missoes.find(x => x.tipo === 'mercado');
+      vistos.add(m.numero);
+    }
+    expect([...vistos].every(n => n >= 1 && n <= 3)).toBe(true);
+    expect(sacolasPorExtenso(1)).toBe('Uma sacola');
+    expect(sacolasPorExtenso(3)).toBe('Três sacolas');
+    const def = tipoDaMissao('mercado');
+    const vagas = lugaresDaFamilia(mapa).vagasDoMercado;
+    expect(def.falaErro({ numero: 3 }, vagas[1])).toBe('Essa é a vaga número dois. Procura a vaga número três!');
+    expect(def.falaAcerto({ numero: 2 })).toBe('Duas sacolas no porta-malas! Compras feitas!');
+  });
+
+  it('estacionar: vaga da figura pedida no pátio do estádio', () => {
+    const { mapa, estado } = diaNaMissao('estacionar', { semente: 3 });
+    const missao = estado.missoes[estado.indiceMissao];
+    const vagas = lugaresDaFamilia(mapa).vagasComFigura;
+    expect(vagas.map(v => v.figura)).toEqual(['circulo', 'triangulo', 'quadrado', 'estrela', 'coracao']);
+    expect(missao.lugar.figura).toBe(missao.figura);
+    const { estado: fim } = jogarAteMissaoAcabar(estado, mapa);
+    expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+    expect(fim.feitos?.vagas).toEqual([missao.figura]);
+    // Parado com o carro dentro da vaga (bico para o fundo).
+    expect(Math.abs(fim.carro.x - missao.lugar.x)).toBeLessThan(0.3);
+    const def = tipoDaMissao('estacionar');
+    expect(def.falaPedido({ figura: 'estrela' })).toBe('Vamos ver o jogo no estádio! Estaciona na vaga da estrela!');
+    expect(def.falaErro({ figura: 'estrela' }, vagas[0])).toBe('Essa é a vaga do círculo. Procura a vaga da estrela!');
+  });
+
+  it('parar na vaga errada fala o número dela e não cumpre a missão', () => {
+    const { mapa, estado } = diaNaMissao('mercado', { semente: 5 });
+    const missao = estado.missoes[estado.indiceMissao];
+    const errada = lugaresDaFamilia(mapa).vagasDoMercado.find(v => v.numero !== missao.numero);
+    // Para devagar dentro do anel da vaga errada.
+    let est = { ...estado, carro: { ...estado.carro, x: errada.anel.x, z: errada.anel.z + 1.5, rumo: 0, velocidade: 0 } };
+    const eventos = [];
+    for (let i = 0; i < 60; i += 1) {
+      const r = avancarPasseio(est, 1 / 30, {}, mapa);
+      eventos.push(...r.eventos);
+      est = r.estado;
+    }
+    expect(eventos.some(e => e.tipo === 'alvoErrado' && e.alvo?.id === errada.id)).toBe(true);
+    expect(est.indiceMissao).toBe(estado.indiceMissao);
+    expect(est.acao ?? null).toBeNull();
   });
 });

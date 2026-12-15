@@ -5,7 +5,7 @@
  * Como em pecas.js, nenhuma posição de mundo é fixada aqui: tudo vem por parâmetro.
  */
 import * as THREE from 'three';
-import { COR, material, texturaDeListras, texturaDePlaca } from './materiais.js';
+import { COR, fonteDosNumerosAtual, material, texturaDeListras, texturaDePlaca } from './materiais.js';
 import { caixa, criarCasa, criarPredio, malha } from './pecas.js';
 import { texturaDeFigura, texturaDoHeliponto } from './pecas-cidade.js';
 
@@ -364,7 +364,84 @@ registrarEspecial('mercado', ({ largura = 18, profundidade = 7 }) => {
 });
 
 /** Estacionamento: asfalto com as vagas pintadas (sem colisão). */
-registrarEspecial('estacionamento', ({ largura = 24, profundidade = 7, vagas = 8 }) => {
+/** Cores e desenho das figuras das vagas (as mesmas de `missoes/familia-lugares.js`). */
+const CORES_DAS_FIGURAS = Object.freeze({
+  circulo: '#e8333a', triangulo: '#2f80ed', quadrado: '#2fbf5a', estrela: '#f2b705', coracao: '#ff6fa8',
+});
+
+/** Desenha uma figura de vaga centrada em (cx, cy), com raio r, no canvas. */
+export function desenharFiguraDaVaga(c, id, cx, cy, r) {
+  c.save();
+  c.fillStyle = CORES_DAS_FIGURAS[id] || '#ffffff';
+  c.strokeStyle = '#ffffff';
+  c.lineWidth = r * 0.16;
+  c.lineJoin = 'round';
+  c.beginPath();
+  if (id === 'circulo') {
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+  } else if (id === 'triangulo') {
+    c.moveTo(cx, cy - r);
+    c.lineTo(cx + r * 0.95, cy + r * 0.75);
+    c.lineTo(cx - r * 0.95, cy + r * 0.75);
+    c.closePath();
+  } else if (id === 'quadrado') {
+    c.rect(cx - r * 0.82, cy - r * 0.82, r * 1.64, r * 1.64);
+  } else if (id === 'estrela') {
+    for (let i = 0; i < 10; i += 1) {
+      const raio = i % 2 === 0 ? r : r * 0.45;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const x = cx + Math.cos(a) * raio;
+      const y = cy + Math.sin(a) * raio;
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+  } else if (id === 'coracao') {
+    c.moveTo(cx, cy + r * 0.85);
+    c.bezierCurveTo(cx - r * 1.2, cy + r * 0.1, cx - r * 0.95, cy - r * 0.95, cx, cy - r * 0.45);
+    c.bezierCurveTo(cx + r * 0.95, cy - r * 0.95, cx + r * 1.2, cy + r * 0.1, cx, cy + r * 0.85);
+    c.closePath();
+  }
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+
+const cachePinturaVagas = new Map();
+/**
+ * Pintura do chão das vagas numa textura só (uma chamada de desenho por estacionamento): o número
+ * de cada vaga em branco ou a figura colorida dela. O alto do canvas fica no fundo das vagas.
+ */
+function texturaDasVagas({ vagas, numeros, figuras, proporcao }) {
+  const chave = `${vagas}|${numeros ? 1 : 0}|${(figuras || []).join(',')}|${proporcao.toFixed(3)}`;
+  if (cachePinturaVagas.has(chave)) return cachePinturaVagas.get(chave);
+  const tela = document.createElement('canvas');
+  tela.width = 1024;
+  tela.height = Math.max(64, Math.round(1024 * proporcao));
+  const c = tela.getContext('2d');
+  const passo = tela.width / vagas;
+  const r = Math.min(passo * 0.34, tela.height * 0.3);
+  for (let k = 0; k < vagas; k += 1) {
+    const cx = (k + 0.5) * passo;
+    const cy = tela.height * 0.42;
+    if (figuras?.[k]) {
+      desenharFiguraDaVaga(c, figuras[k], cx, cy, r);
+    } else if (numeros) {
+      c.fillStyle = '#ffffff';
+      c.font = `${Math.round(r * 2)}px ${fonteDosNumerosAtual()}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(k + 1), cx, cy + r * 0.08);
+    }
+  }
+  const textura = new THREE.CanvasTexture(tela);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  textura.anisotropy = 8;
+  cachePinturaVagas.set(chave, textura);
+  return textura;
+}
+
+registrarEspecial('estacionamento', ({ largura = 24, profundidade = 7, vagas = 8, numeros = false, figuras = null }) => {
   const g = new THREE.Group();
   const piso = caixa(largura, 0.05, profundidade, COR.asfalto, { roughness: 0.92 });
   piso.position.y = 0.025;
@@ -376,6 +453,21 @@ registrarEspecial('estacionamento', ({ largura = 24, profundidade = 7, vagas = 8
     linha.position.set(-largura / 2 + k * passo, 0.06, -profundidade * 0.2);
     linha.castShadow = false;
     g.add(linha);
+  }
+  // P20, D3: números (mercado) ou figuras (estádio) pintados no chão de cada vaga.
+  if (numeros || figuras) {
+    const fundoDaPintura = profundidade * 0.55;
+    const mat = new THREE.MeshBasicMaterial({
+      map: texturaDasVagas({ vagas, numeros, figuras, proporcao: fundoDaPintura / largura }),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const pintura = malha(new THREE.PlaneGeometry(largura, fundoDaPintura), mat, { sombra: false, recebe: false });
+    pintura.rotation.x = -Math.PI / 2;
+    pintura.position.set(0, 0.07, -profundidade * 0.2);
+    g.add(pintura);
   }
   return g;
 });

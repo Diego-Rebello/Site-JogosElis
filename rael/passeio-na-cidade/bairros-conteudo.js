@@ -127,7 +127,7 @@ const CONTEUDO_DA_VILA = {
   '1,3': quadra => ({
     construcoes: [
       { tipo: 'mercado', x: -69, z: -14.3, rotacaoY: 0, largura: 18, profundidade: 7, altura: 5.2, centrado: true },
-      { tipo: 'estacionamento', x: -69, z: -7.2, rotacaoY: 0, largura: 26, profundidade: 6.6, vagas: 8, centrado: true, semColisao: true, semOclusao: true },
+      { tipo: 'estacionamento', x: -69, z: -7.2, rotacaoY: 0, largura: 26, profundidade: 6.6, vagas: 8, numeros: true, centrado: true, semColisao: true, semOclusao: true },
       canteiro(-82.5, -14.3, 2.4, 0, Math.PI / 2),
       canteiro(-55.5, -14.3, 2.4, 2, Math.PI / 2),
     ],
@@ -403,17 +403,27 @@ const CONTEUDO_DO_CENTRO_ALTO = {
 
 const CONTEUDO_DA_FEIRA = {
   // Estádio, de frente para a rua z = −90.
-  '0,0': quadra => ({
-    construcoes: [
-      especial('estadio', -113, -111, { largura: 30, profundidade: 24, altura: 17.1 }),
-    ],
-    pisos: [{ x0: -130, x1: -96, z0: -100, z1: -93.6, cor: PRACA }],
-    arvores: [
-      ...bosque({ x0: -131, x1: -95, z0: -131, z1: -125 }, { passo: 6, semente: 61 }),
-      ...mobiliarioDeCalcada(quadra, { livre: x => x > -96 || x < -128 }).arvores,
-    ],
-    postes: mobiliarioDeCalcada(quadra).postes,
-  }),
+  '0,0': quadra => {
+    // Nada de poste nem árvore na calçada em frente ao pátio: o carro entra por ali nas vagas.
+    const calcada = mobiliarioDeCalcada(quadra, { livre: x => x > -96 || x < -128 });
+    return {
+      construcoes: [
+        especial('estadio', -113, -111, { largura: 30, profundidade: 24, altura: 17.1 }),
+        // P20, D3: estacionamento com figuras no pátio do estádio (missão “estacionar”).
+        {
+          tipo: 'estacionamento', x: -113, z: -96.35, rotacaoY: 0, largura: 18, profundidade: 5.3, vagas: 5,
+          figuras: ['circulo', 'triangulo', 'quadrado', 'estrela', 'coracao'],
+          centrado: true, semColisao: true, semOclusao: true,
+        },
+      ],
+      pisos: [{ x0: -130, x1: -96, z0: -100, z1: -93.6, cor: PRACA }],
+      arvores: [
+        ...bosque({ x0: -131, x1: -95, z0: -131, z1: -125 }, { passo: 6, semente: 61 }),
+        ...calcada.arvores,
+      ],
+      postes: calcada.postes,
+    };
+  },
   // Praça da roda-gigante (marco da Feira), de frente para a rua z = −48.
   '0,1': quadra => ({
     construcoes: [

@@ -49,6 +49,7 @@ import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
 import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
+import { sacolasPorExtenso } from './missoes/mercado.js';
 import {
   DODOIS,
   alvoDoHospital,
@@ -1683,6 +1684,7 @@ const REACOES = Object.freeze({
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
       maca: 'Chegamos! Aperta o botão da maca!',
       gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
+      sacolas: `O porta-malas abriu! Aperta o botão para pôr ${sacolasPorExtenso(evento.missao?.numero || 1).toLowerCase()}!`,
     };
     ctx.falas.push(falas[evento.acao] || FALAS_LEMBRETE_ACAO[evento.acao]);
   },
@@ -1705,6 +1707,10 @@ const REACOES = Object.freeze({
       tocar(evento.passo === 3 ? 'despejo' : 'mola');
       const fala = FALAS_PASSO_GASOLINA[evento.passo - 1];
       if (fala) ctx.falas.push(fala);
+    } else if (evento.acao === 'sacolas') {
+      tocar('pop');
+      const palavra = CONTAGEM_FEMININA[evento.passo - 1];
+      if (palavra) ctx.falas.push(`${palavra}!`);
     } else if (evento.acao === 'maca') {
       const nomeBicho = BICHOS[missaoAtualDe(estadoJogo)?.bicho]?.nome || 'bichinho';
       if (evento.passo === 1) {

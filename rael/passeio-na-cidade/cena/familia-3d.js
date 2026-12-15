@@ -52,10 +52,10 @@ function materialProprio(cor, extra = {}) {
   return m;
 }
 
-function geometriaNoLugar(geometria, x, y, z, { rx = 0, ry = 0 } = {}) {
+function geometriaNoLugar(geometria, x, y, z, { rx = 0, ry = 0, rz = 0 } = {}) {
   const g = geometria.index ? geometria.toNonIndexed() : geometria.clone();
   geometria.dispose();
-  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0));
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
   m.setPosition(x, y, z);
   g.applyMatrix4(m);
   return g;
@@ -338,4 +338,72 @@ export function abrirTampaDoTanque(carro, quanto) {
   const tampa = carro?.userData?.tampaTanque;
   if (!tampa) return;
   tampa.rotation.y = 1.7 * Math.max(0, Math.min(1, quanto));
+}
+
+/** Cores das sacolas do mercado, na ordem em que entram no porta-malas. */
+export const CORES_DAS_SACOLAS = Object.freeze([0x2fbf5a, 0xf2b705, 0xe8333a, 0x2f80ed, 0xff6fa8]);
+
+/**
+ * Sacola de compras (uma malha só): corpo, dobra de cima e alça, com folhas verdes saindo.
+ * Medidas locais do carro (0,3 de largura); a base fica em y = 0.
+ */
+export function criarSacola(cor = CORES_DAS_SACOLAS[0]) {
+  const partes = [
+    geometriaNoLugar(new THREE.BoxGeometry(0.3, 0.32, 0.2), 0, 0.16, 0),
+    geometriaNoLugar(new THREE.BoxGeometry(0.31, 0.05, 0.21), 0, 0.31, 0),
+    geometriaNoLugar(new THREE.TorusGeometry(0.08, 0.016, 6, 12, Math.PI), 0, 0.33, 0),
+  ];
+  const corpo = malha(mergeGeometries(partes), material(cor, { roughness: 0.75 }), { sombra: true, recebe: false });
+  const folhas = malha(new THREE.IcosahedronGeometry(0.07, 0), material(0x4caf50, { flatShading: true }), { sombra: false, recebe: false });
+  folhas.position.set(-0.05, 0.36, 0.02);
+  folhas.scale.set(1, 1.3, 0.8);
+  const g = new THREE.Group();
+  g.add(corpo, folhas);
+  g.userData.tipo = 'sacola';
+  return g;
+}
+
+/**
+ * Carrinho de compras (duas malhas): cesto de arame prateado e alça/rodinhas. Frente em −z, a
+ * alça atrás; a base do cesto fica a 0,42 do chão (local do carro).
+ */
+export function criarCarrinhoDeCompras() {
+  const metal = [];
+  const fundoY = 0.42;
+  const L = 0.62;
+  const C = 0.86;
+  const A = 0.42;
+  metal.push(geometriaNoLugar(new THREE.BoxGeometry(L, 0.03, C), 0, fundoY, 0));
+  for (const lado of [-1, 1]) {
+    metal.push(geometriaNoLugar(new THREE.BoxGeometry(0.03, A, C), lado * L / 2, fundoY + A / 2, 0));
+    for (let k = 1; k <= 3; k += 1) {
+      metal.push(geometriaNoLugar(new THREE.BoxGeometry(0.02, 0.02, C), lado * (L / 2 + 0.005), fundoY + (A * k) / 4, 0));
+    }
+  }
+  metal.push(geometriaNoLugar(new THREE.BoxGeometry(L, A, 0.03), 0, fundoY + A / 2, -C / 2));
+  metal.push(geometriaNoLugar(new THREE.BoxGeometry(L, A, 0.03), 0, fundoY + A / 2, C / 2));
+  for (const [x, z] of [[-0.26, -0.36], [0.26, -0.36], [-0.26, 0.36], [0.26, 0.36]]) {
+    metal.push(geometriaNoLugar(new THREE.BoxGeometry(0.03, fundoY - 0.06, 0.03), x, (fundoY + 0.06) / 2, z));
+  }
+  for (const lado of [-1, 1]) {
+    metal.push(geometriaNoLugar(new THREE.BoxGeometry(0.03, 0.03, 0.2), lado * (L / 2), fundoY + A + 0.1, C / 2 + 0.06, { rx: -0.5 }));
+  }
+  const cesto = malha(mergeGeometries(metal), material(0xc9ced6, { roughness: 0.35, metalness: 0.5 }), { sombra: true, recebe: false });
+
+  const vermelho = [];
+  // Alça: cilindro deitado no eixo x, atrás do cesto. Rodinhas: discos de pé, virados para o lado.
+  vermelho.push(geometriaNoLugar(new THREE.CylinderGeometry(0.025, 0.025, L + 0.08, 8), 0, fundoY + A + 0.12, C / 2 + 0.14, { rz: Math.PI / 2 }));
+  for (const [x, z] of [[-0.26, -0.36], [0.26, -0.36], [-0.26, 0.36], [0.26, 0.36]]) {
+    vermelho.push(geometriaNoLugar(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), x, 0.05, z, { rz: Math.PI / 2 }));
+  }
+  const alca = malha(mergeGeometries(vermelho), material(0xe8333a, { roughness: 0.5 }), { sombra: false, recebe: false });
+  const g = new THREE.Group();
+  g.add(cesto, alca);
+  g.userData.tipo = 'carrinhoDeCompras';
+  g.userData.vagas = [
+    new THREE.Vector3(-0.15, fundoY + 0.02, -0.2), new THREE.Vector3(0.15, fundoY + 0.02, -0.2),
+    new THREE.Vector3(-0.15, fundoY + 0.02, 0.18), new THREE.Vector3(0.15, fundoY + 0.02, 0.18),
+    new THREE.Vector3(0, fundoY + 0.02, 0),
+  ];
+  return g;
 }

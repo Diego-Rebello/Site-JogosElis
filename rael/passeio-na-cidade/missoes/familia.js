@@ -23,6 +23,16 @@ export const CARTAS_DO_DIA = Object.freeze([
     missoes: () => [{ tipo: 'posto' }],
   }),
   Object.freeze({
+    id: 'mercado',
+    existe: lugares => (lugares?.vagasDoMercado?.length || 0) > 0,
+    missoes: () => [{ tipo: 'mercado' }],
+  }),
+  Object.freeze({
+    id: 'estacionar',
+    existe: lugares => (lugares?.vagasComFigura?.length || 0) > 0,
+    missoes: () => [{ tipo: 'estacionar' }],
+  }),
+  Object.freeze({
     id: 'lavar',
     existe: (_l, mapa) => Boolean(mapa?.lavaRapido && mapa?.pocas?.length),
     missoes: () => [{ tipo: 'lama' }, { tipo: 'lavaRapido' }],

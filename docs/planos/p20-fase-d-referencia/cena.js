@@ -1,7 +1,7 @@
 /**
  * Referência renderizada da P20, Fase D: o Carro da família com os módulos do jogo.
  *
- * Vistas (?vista=): miniatura (&cor=), carro, carro-tras, veiculos-jogo.
+ * Vistas (?vista=): miniatura (&cor=), carro, carro-tras, vagas-mercado, vagas-estadio, veiculos-jogo.
  * ?parado congela (é o que as capturas usam).
  */
 import * as THREE from 'three';
@@ -70,6 +70,15 @@ const VISTAS = {
     abrirPortaMalas(v, 1);
     abrirTampaDoTanque(v, 1);
     return poseLivre([-60, 1.0, -1.1], [-53.2, 3.6, 3.4]);
+  },
+  'vagas-mercado': () => {
+    // Estacionamento do mercado visto da rua: números 1 a 8 pintados; o carro na vaga 3.
+    novoVeiculo('familia', -73.875, -8.52, 0, { corDaFamilia: COR });
+    return poseLivre([-69, 0, -8.2], [-69, 9.5, 6.5]);
+  },
+  'vagas-estadio': () => {
+    // Pátio do estádio: as cinco figuras pintadas nas vagas.
+    return poseLivre([-113, 0, -97.4], [-113, 9, -84]);
   },
   'veiculos-jogo': () => {
     // Os 7 veículos lado a lado no pátio do estádio, de frente para a câmera (ao norte).

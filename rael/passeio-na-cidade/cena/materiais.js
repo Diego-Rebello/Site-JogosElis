@@ -68,6 +68,11 @@ export function material(cor, extra = {}) {
 }
 
 /** Garante que a fonte local Fredoka One esteja pronta antes de desenhar placas. */
+/** Fonte dos números já carregada (Fredoka One, ou a do sistema se ela não carregar). */
+export function fonteDosNumerosAtual() {
+  return fonteDosNumeros;
+}
+
 export function carregarFonte() {
   if (promessaFonte) return promessaFonte;
   promessaFonte = (async () => {

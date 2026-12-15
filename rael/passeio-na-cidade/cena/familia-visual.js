@@ -4,7 +4,10 @@
  * na calçada e o sorvete. Chamado a cada quadro pelo sincronizador.
  */
 import * as THREE from 'three';
-import { abrirTampaDoTanque, acenderPisca } from './familia-3d.js';
+import {
+  CORES_DAS_SACOLAS, abrirPortaMalas, abrirTampaDoTanque, acenderPisca, criarCarrinhoDeCompras, criarSacola,
+} from './familia-3d.js';
+import { DURACAO_PASSO_ACAO } from '../acao.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarMangueira, criarMedidorDeCombustivel,
   desenharBombaDeCombustivel, posicionarMangueira,
@@ -40,7 +43,12 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
   let tampa = 0;
   /** Posto (D2): balão sobre a ilha, medidor sobre o carro e mangueira da bomba até a tampa. */
   let posto = null;
+  /** Mercado (D3): carrinho atrás do carro e sacolas indo dele para o porta-malas. */
+  let mercado = null;
+  let portaMalas = 0;
   const vecTampa = new THREE.Vector3();
+  const vecDe = new THREE.Vector3();
+  const vecPara = new THREE.Vector3();
   const vecBomba = new THREE.Vector3();
 
   function descartar(obj) {
@@ -55,6 +63,79 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     descartar(posto.medidor);
     descartar(posto.mangueira);
     posto = null;
+  }
+
+  function limparMercado() {
+    if (!mercado) return;
+    descartar(mercado.carrinho);
+    for (const sacola of mercado.sacolas) descartar(sacola);
+    mercado = null;
+  }
+
+  /**
+   * Sacolas do mercado: ao parar na vaga certa, o porta-malas abre e aparece o carrinho atrás do
+   * carro com N sacolas; a cada toque, uma voa do carrinho para o porta-malas. Quando a missão
+   * acaba, o carrinho some, o porta-malas fecha e as sacolas somem junto com ele fechado.
+   */
+  function atualizarMercado(estado, carro, missao, dt, imediato) {
+    const acao = estado.acao?.acao === 'sacolas' ? estado.acao : null;
+    const aberto = Boolean(acao);
+    portaMalas = imediato || reduzirMovimento ? (aberto ? 1 : 0) : aproximar(portaMalas, aberto ? 1 : 0, 2.2, dt);
+    abrirPortaMalas(carro, portaMalas);
+
+    if (!acao) {
+      if (mercado) {
+        if (mercado.carrinho) {
+          descartar(mercado.carrinho);
+          mercado.carrinho = null;
+        }
+        // As sacolas que já entraram ficam até o porta-malas fechar; as outras somem.
+        for (const sacola of mercado.sacolas) if (!sacola.userData.noCarro) sacola.visible = false;
+        if (portaMalas <= 0.001 || missao?.tipo !== 'mercado') {
+          if (portaMalas <= 0.001) limparMercado();
+        }
+      }
+      return;
+    }
+
+    const total = acao.total || 3;
+    if (!mercado || mercado.total !== total || mercado.carroId !== carro.uuid) {
+      limparMercado();
+      const carrinho = criarCarrinhoDeCompras();
+      // Atrás do carro, um pouco para a direita (o carro entra de frente na vaga).
+      carrinho.position.set(0.95, 0, 3.05);
+      carrinho.rotation.y = Math.PI / 2;
+      carro.add(carrinho);
+      const sacolas = [];
+      for (let k = 0; k < total; k += 1) {
+        const sacola = criarSacola(CORES_DAS_SACOLAS[k % CORES_DAS_SACOLAS.length]);
+        sacola.userData.noCarro = false;
+        carro.add(sacola);
+        sacolas.push(sacola);
+      }
+      mercado = { total, carroId: carro.uuid, carrinho, sacolas };
+    }
+
+    const vagasCarrinho = mercado.carrinho.userData.vagas;
+    const vagasMala = carro.userData.vagasPortaMalas || [];
+    mercado.carrinho.updateMatrix();
+    for (let k = 0; k < total; k += 1) {
+      const sacola = mercado.sacolas[k];
+      sacola.visible = true;
+      // No carrinho (local do carrinho → local do carro).
+      vecDe.copy(vagasCarrinho[k % vagasCarrinho.length]).applyMatrix4(mercado.carrinho.matrix);
+      if (k >= vagasCarrinho.length) vecDe.y += 0.34;
+      vecPara.copy(vagasMala[k % Math.max(1, vagasMala.length)] || vecDe);
+      if (k >= vagasMala.length) vecPara.y += 0.3;
+      let f = 0;
+      if (k < acao.passo - 1) f = 1;
+      else if (k === acao.passo - 1) {
+        f = imediato || reduzirMovimento || acao.animando <= 0 ? 1 : 1 - acao.animando / DURACAO_PASSO_ACAO;
+      }
+      sacola.position.lerpVectors(vecDe, vecPara, f);
+      sacola.position.y += Math.sin(Math.PI * f) * 0.9;
+      sacola.userData.noCarro = f >= 1;
+    }
   }
 
   function atualizarPosto(estado, carro, missao, dt, imediato) {
@@ -126,11 +207,13 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     const carro = carroDaFamilia();
     if (!carro) {
       limparPosto();
+      limparMercado();
       return;
     }
     relogio = tempoFixo ?? (relogio + Math.max(0, dt || 0));
     const missao = estado.missoes?.[estado.indiceMissao];
     atualizarPosto(estado, carro, missao, dt, imediato);
+    atualizarMercado(estado, carro, missao, dt, imediato);
 
     // O pisca segura meio segundo depois da curva, para não piscar só uma vez.
     const lado = ladoDoPisca(estado.carro);
@@ -148,7 +231,9 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     ladoAtual = null;
     segurarPisca = 0;
     tampa = 0;
+    portaMalas = 0;
     limparPosto();
+    limparMercado();
   }
 
   return { atualizar, limpar };
