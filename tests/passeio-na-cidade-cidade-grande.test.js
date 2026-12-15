@@ -135,9 +135,12 @@ describe('Cidade Grande — mapa 3 × 3 (P20, Etapa C1)', () => {
       expect(r.z1, nome).toBeLessThanOrEqual(lim.zMax);
       for (const rua of ruas) expect(sobrepoe(r, rua, 0.05), `${nome} na rua`).toBe(false);
       // E nada sólido na calçada larga do cais nem fora do lote da quadra (com folga de 1,4 m).
-      // Só o barco fica na água, e inteiro dentro do rio.
+      // Só barcos e o píer ficam na água: inteiros dentro do rio, ou em cima do lago.
       if (c.naAgua) {
-        expect(r.z0 > GRANDE.rio.norte && r.z1 < GRANDE.rio.sul, `${nome} fora do rio`).toBe(true);
+        const noRio = r.z0 > GRANDE.rio.norte && r.z1 < GRANDE.rio.sul;
+        const noLago = GRANDE.lagos.some(lago => sobrepoe(r, lago));
+        expect(noRio || noLago, `${nome} fora da água`).toBe(true);
+        expect(c.semColisao, `${nome} na água é sem colisão`).toBe(true);
         continue;
       }
       expect(sobrepoe(r, rio), `${nome} no rio`).toBe(false);
@@ -274,6 +277,81 @@ describe('Cidade Grande — Porto e Fábricas e Centro Alto (P20, Etapa C3)', ()
         const z = casa.z + ((casa.rua.z - casa.z) * k) / passos;
         expect(resolverColisao(mundo, casa.x, z, RAIO_CARRO).bateu, `${veiculo} (${casa.x}, ${z})`).toBe(false);
       }
+    }
+  });
+});
+
+describe('Cidade Grande — Feira, Sítio, Praia e Aeroportinho (P20, Etapa C4)', () => {
+  const tipos = area => new Set(GRANDE.construcoes.filter(c => areaNoPonto(c.x, c.z)?.id === area).map(c => c.tipo));
+
+  it('a Feira tem estádio, roda-gigante, barracas e a sorveteria drive-thru', () => {
+    const t = tipos('feira');
+    for (const tipo of ['estadio', 'rodaGigante', 'barraca', 'sorveteria']) expect(t.has(tipo), tipo).toBe(true);
+    // A pista do drive-thru (lado leste da sorveteria) fica livre até a rua z = −90.
+    const mundo = criarMundoDeColisao(GRANDE);
+    const sorveteria = GRANDE.construcoes.find(c => c.tipo === 'sorveteria');
+    const xPista = sorveteria.x + sorveteria.largura / 2 + 2;
+    for (let z = sorveteria.z - 4; z <= -90; z += 1) {
+      expect(resolverColisao(mundo, xPista, z, RAIO_CARRO).bateu, `pista (${xPista}, ${z})`).toBe(false);
+    }
+  });
+
+  it('o Sítio tem celeiro, vacas no pasto, plantação, trator, laguinho e galinheiro, sem calçada e com estrada de terra', () => {
+    const t = tipos('sitio');
+    for (const tipo of ['celeiro', 'vaca', 'cercaDeMadeira', 'plantacao', 'trator', 'laguinho', 'galinheiro', 'casa']) {
+      expect(t.has(tipo), tipo).toBe(true);
+    }
+    const quadrasDoSitio = GRANDE.quadras.filter(q => areaNoPonto((q.lote.x0 + q.lote.x1) / 2, (q.lote.z0 + q.lote.z1) / 2)?.id === 'sitio');
+    expect(quadrasDoSitio).toHaveLength(4);
+    for (const q of quadrasDoSitio) expect(q.semCalcada, q.chave).toBe(true);
+    // As vacas ficam dentro da cerca do pasto.
+    const pasto = GRANDE.construcoes.find(c => c.tipo === 'cercaDeMadeira');
+    const r = retanguloDaConstrucao(pasto);
+    for (const vaca of GRANDE.construcoes.filter(c => c.tipo === 'vaca')) {
+      expect(vaca.x > r.x0 + 1 && vaca.x < r.x1 - 1 && vaca.z > r.z0 + 1 && vaca.z < r.z1 - 1).toBe(true);
+    }
+    // As ruas do Sítio são de terra (e continuam sendo rua para dirigir).
+    const [terra] = GRANDE.trechosDeTerra;
+    expect(terra.x0 < 90 && terra.z1 > -90).toBe(true);
+    expect(superficieNoPonto(90, -110, GRANDE)).toBe('rua');
+  });
+
+  it('o Aeroportinho tem pista, torre de controle, terminal, hangar, aviõezinhos e heliponto no chão', () => {
+    const t = tipos('aeroporto');
+    for (const tipo of ['pista', 'torreDeControle', 'terminal', 'galpao', 'aviao', 'helipontoNoChao', 'biruta']) {
+      expect(t.has(tipo), tipo).toBe(true);
+    }
+    // A pista dá para atravessar dirigindo (é chão), e o terminal fica de frente para a rua z = 30.
+    const pista = GRANDE.construcoes.find(c => c.tipo === 'pista');
+    expect(pista.semColisao).toBe(true);
+    const terminal = GRANDE.construcoes.find(c => c.tipo === 'terminal');
+    expect(terminal.rotacaoY).toBeCloseTo(Math.PI);
+    expect(retanguloDaConstrucao(terminal).z0 - 30).toBeLessThan(5);
+    // Só um H de pouso no chão (o do telhado é o do Centro Alto).
+    expect(GRANDE.construcoes.filter(c => c.tipo === 'helipontoNoChao')).toHaveLength(1);
+  });
+
+  it('a Praia do Lago tem areia, farol, píer, quiosque, guarda-sóis, coqueiros e barquinhos no lago', () => {
+    const t = tipos('praia');
+    for (const tipo of ['farol', 'pier', 'quiosque', 'guardaSol', 'coqueiro', 'barcoAVela']) expect(t.has(tipo), tipo).toBe(true);
+    const [lago] = GRANDE.lagos;
+    for (const barco of GRANDE.construcoes.filter(c => c.tipo === 'barcoAVela')) {
+      expect(barco.x > lago.x0 && barco.x < Math.min(lago.x1, GRANDE.limites.xMax) && barco.z > lago.z0, 'barco no lago').toBe(true);
+    }
+    // O píer sai da areia e entra no lago.
+    const pier = retanguloDaConstrucao(GRANDE.construcoes.find(c => c.tipo === 'pier'));
+    expect(pier.z0).toBeLessThan(lago.z0);
+    expect(pier.z1).toBeGreaterThan(lago.z0 + 8);
+    // A faixa de areia fica entre a rua z = 30 e o lago, sem nada sólido no caminho da beira.
+    const mundo = criarMundoDeColisao(GRANDE);
+    expect(resolverColisao(mundo, 80, 35.5, RAIO_CARRO).bateu).toBe(false);
+  });
+
+  it('cada área ao sul do rio é alcançável pela rua z = 30 e o carro anda pela grama até a beira', () => {
+    const mundo = criarMundoDeColisao(GRANDE);
+    // Da rua até perto do terminal, do hangar e do quiosque: nada sólido no meio.
+    for (const [x, z] of [[-110, 33], [-76, 33], [66, 33], [84, 33]]) {
+      expect(resolverColisao(mundo, x, z, RAIO_CARRO).bateu, `(${x}, ${z})`).toBe(false);
     }
   });
 });

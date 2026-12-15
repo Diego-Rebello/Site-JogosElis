@@ -397,11 +397,195 @@ const CONTEUDO_DO_CENTRO_ALTO = {
   }),
 };
 
+// ---------------------------------------------------------------------------------------------
+// Feira (C4): x −132..−48, z −132..−48
+// ---------------------------------------------------------------------------------------------
+
+const CONTEUDO_DA_FEIRA = {
+  // Estádio, de frente para a rua z = −90.
+  '0,0': quadra => ({
+    construcoes: [
+      especial('estadio', -113, -111, { largura: 30, profundidade: 24, altura: 17.1 }),
+    ],
+    pisos: [{ x0: -130, x1: -96, z0: -100, z1: -93.6, cor: PRACA }],
+    arvores: [
+      ...bosque({ x0: -131, x1: -95, z0: -131, z1: -125 }, { passo: 6, semente: 61 }),
+      ...mobiliarioDeCalcada(quadra, { livre: x => x > -96 || x < -128 }).arvores,
+    ],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  // Praça da roda-gigante (marco da Feira), de frente para a rua z = −48.
+  '0,1': quadra => ({
+    construcoes: [
+      especial('rodaGigante', -113, -69, { largura: 17.4, profundidade: 3.6, raio: 8, altura: 19 }),
+      especial('banco', -122, -58, { largura: 1.8, profundidade: 0.5, rotacaoY: Math.PI, semColisao: true, semOclusao: true }),
+      especial('banco', -104, -58, { largura: 1.8, profundidade: 0.5, rotacaoY: Math.PI, semColisao: true, semOclusao: true }),
+      especial('barraca', -124, -78, { largura: 3, profundidade: 2.2, cor: 0, altura: 2.6 }),
+      especial('barraca', -102, -78, { largura: 3, profundidade: 2.2, cor: 2, altura: 2.6 }),
+      canteiro(-118, -56, 2.4, 0), canteiro(-108, -56, 2.4, 3),
+    ],
+    pisos: [{ x0: -128, x1: -98, z0: -84, z1: -53, cor: PRACA }],
+    arvores: mobiliarioDeCalcada(quadra, { livre: (x, z) => z < -86 || z > -52 || x > -96 }).arvores,
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  // A feira: duas fileiras de barracas com o corredor no meio.
+  '1,1': quadra => ({
+    construcoes: [
+      ...[-81, -75, -69, -63, -57].map((x, k) => especial('barraca', x, -74.5, { largura: 3.6, profundidade: 2.4, cor: k, altura: 2.6 })),
+      ...[-81, -75, -69, -63, -57].map((x, k) => especial('barraca', x, -63.5, { largura: 3.6, profundidade: 2.4, cor: k + 2, rotacaoY: Math.PI, altura: 2.6 })),
+    ],
+    pisos: [{ x0: -85, x1: -53, z0: -78, z1: -60, cor: PRACA }],
+    arvores: [
+      ...bosque({ x0: -85, x1: -53, z0: -86, z1: -80 }, { passo: 6, semente: 63 }),
+      ...mobiliarioDeCalcada(quadra).arvores,
+    ],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  // Sorveteria drive-thru (a janela fica do lado leste, na pista do carro).
+  '1,0': quadra => ({
+    construcoes: [
+      especial('sorveteria', -71, -100, { largura: 9, profundidade: 6, altura: 10.2 }),
+      canteiro(-78, -95.4, 2.4, 1), canteiro(-82.5, -95.4, 2.4, 4),
+    ],
+    pisos: [{ x0: -64.2, x1: -60.2, z0: -106, z1: -93.6, cor: PATIO }],
+    arvores: [
+      ...bosque({ x0: -86, x1: -52, z0: -131, z1: -109 }, { semente: 65 }),
+      ...mobiliarioDeCalcada(quadra, { livre: (x, z) => !(z > -94 && x > -65 && x < -59) }).arvores,
+    ],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+};
+
+// ---------------------------------------------------------------------------------------------
+// Sítio do Vovô (C4): x 48..132, z −132..−48 — estradas de terra, sem calçada
+// ---------------------------------------------------------------------------------------------
+
+const FOLHAS_DO_SITIO = [0x3f9e4f, 0x4caf50, 0x5fbf4a, 0x6cc644];
+
+const CONTEUDO_DO_SITIO = {
+  // Casa do vovô e a caixa-d'água alta (marco do Sítio), de frente para a rua z = −48.
+  '7,1': () => ({
+    semCalcada: true,
+    construcoes: [
+      // Casa comum: (x, z) é o meio da fachada, de frente para a rua; o fundo vai para −z.
+      { tipo: 'casa', x: 106, z: -55, rotacaoY: 0, largura: 7, profundidade: 6, corParede: 0xfff3d6, corTelhado: 0xc0392b, chamine: true },
+      especial('caixaDaguaAlta', 122, -74, { largura: 4, profundidade: 4, altura: 16.2 }),
+      especial('galinheiro', 96.5, -64, { largura: 3, profundidade: 2.4, altura: 2.1 }),
+    ],
+    pisos: [{ x0: 104.5, x1: 107.5, z0: -55, z1: -51.6, cor: 0xb98a5a }],
+    arvores: bosque({ x0: 94, x1: 131, z0: -86, z1: -79 }, { passo: 6, semente: 71, folhas: FOLHAS_DO_SITIO }),
+    postes: [],
+  }),
+  // Celeiro vermelho e o pasto das vacas.
+  '6,1': () => ({
+    semCalcada: true,
+    construcoes: [
+      especial('celeiro', 63, -66, { largura: 12, profundidade: 10, altura: 8.4 }),
+      especial('cercaDeMadeira', 78.5, -70, { largura: 13, profundidade: 26, porteira: 3, altura: 1.2 }),
+      especial('vaca', 76, -76, { largura: 1.8, profundidade: 1, rotacaoY: 0.6, semColisao: true, semOclusao: true }),
+      especial('vaca', 81, -68, { largura: 1.8, profundidade: 1, rotacaoY: 2.4, semColisao: true, semOclusao: true }),
+      especial('vaca', 77, -62, { largura: 1.8, profundidade: 1, rotacaoY: -0.9, semColisao: true, semOclusao: true }),
+    ],
+    pisos: [{ x0: 60, x1: 66, z0: -61, z1: -51.6, cor: 0xb98a5a }],
+    arvores: bosque({ x0: 52, x1: 71, z0: -86, z1: -76 }, { passo: 6, semente: 73, folhas: FOLHAS_DO_SITIO }),
+    postes: [],
+  }),
+  // Plantação e o trator.
+  '6,0': () => ({
+    semCalcada: true,
+    construcoes: [
+      especial('plantacao', 63, -112, { largura: 20, profundidade: 14, fileiras: 6, altura: 0.8, semColisao: true, semOclusao: true }),
+      especial('plantacao', 63, -124.5, { largura: 20, profundidade: 7, fileiras: 3, abobora: true, altura: 0.8, semColisao: true, semOclusao: true }),
+      especial('trator', 80, -101, { largura: 3.4, profundidade: 2.4, rotacaoY: Math.PI / 2, altura: 2.8 }),
+    ],
+    arvores: bosque({ x0: 76, x1: 86, z0: -131, z1: -108 }, { passo: 6, semente: 75, folhas: FOLHAS_DO_SITIO }),
+    postes: [],
+  }),
+  // Laguinho dos patos e o galinheiro.
+  '7,0': () => ({
+    semCalcada: true,
+    construcoes: [
+      especial('laguinho', 114, -114, { largura: 18, profundidade: 12, altura: 1.4 }),
+      especial('galinheiro', 100, -100, { largura: 3, profundidade: 2.4, altura: 2.1 }),
+    ],
+    arvores: [
+      ...bosque({ x0: 94, x1: 131, z0: -131, z1: -124 }, { passo: 6, semente: 77, folhas: FOLHAS_DO_SITIO }),
+      ...bosque({ x0: 124, x1: 131, z0: -122, z1: -96 }, { passo: 6, semente: 78, folhas: FOLHAS_DO_SITIO }),
+    ],
+    postes: [],
+  }),
+};
+
+// ---------------------------------------------------------------------------------------------
+// Ao sul do rio (C4): Aeroportinho, Praia do Lago e a mata atrás do parque
+// ---------------------------------------------------------------------------------------------
+
+const PISTA = 0x3d434c;
+const AREIA = 0xf3dfa2;
+
+const AEROPORTINHO = {
+  id: 'aeroporto',
+  construcoes: [
+    especial('terminal', -104, 38, { largura: 16, profundidade: 8, rotacaoY: Math.PI, altura: 5.6 }),
+    especial('torreDeControle', -82, 38.5, { largura: 5, profundidade: 5, altura: 18 }),
+    especial('galpao', -64, 39.5, { largura: 12, profundidade: 9, rotacaoY: Math.PI, cor: 0xe4e8ee, corFaixa: 0x2f80ed, altura: 6.8 }),
+    especial('pista', -90, 56, { largura: 76, profundidade: 10, altura: 0.1, semColisao: true, semOclusao: true }),
+    especial('helipontoNoChao', -122, 40, { largura: 8.6, profundidade: 8.6, raio: 4, altura: 0.2, semColisao: true, semOclusao: true }),
+    especial('aviao', -94, 46.5, { largura: 8.2, profundidade: 8, altura: 2.9 }),
+    especial('aviao', -68, 47, { largura: 8.2, profundidade: 8, rotacaoY: Math.PI, cor: 0xfff3d6, corFaixa: 0x2f80ed, altura: 2.9 }),
+    especial('biruta', -54, 46, { largura: 0.4, profundidade: 0.4, altura: 5.2, semColisao: true, semOclusao: true }),
+  ],
+  pisos: [
+    { x0: -113, x1: -95, z0: 32.4, z1: 34, cor: PATIO },
+    { x0: -100, x1: -60, z0: 42.5, z1: 51, cor: PISTA },
+  ],
+  arvores: [
+    ...bosque({ x0: -131, x1: -95, z0: 18, z1: 26 }, { passo: 7, semente: 81 }),
+    ...bosque({ x0: -86, x1: -50, z0: 18, z1: 26 }, { passo: 7, semente: 82 }),
+    ...bosque({ x0: -131, x1: -50, z0: 63, z1: 69 }, { passo: 7, semente: 83 }),
+  ],
+  postes: [{ x: -114, y: 0.18, z: 33.2 }, { x: -94, y: 0.18, z: 33.2 }],
+};
+
+const PRAIA_DO_LAGO = {
+  id: 'praia',
+  construcoes: [
+    especial('farol', 124, 38.5, { largura: 5.2, profundidade: 5.2, altura: 17.4 }),
+    especial('pier', 100, 50, { largura: 3, profundidade: 16, altura: 0.5, semColisao: true, semOclusao: true, naAgua: true }),
+    especial('quiosque', 66, 37.5, { largura: 4, profundidade: 4, altura: 4.3 }),
+    ...[[76, 39, 0], [84, 38.5, 1], [92, 39.5, 2], [108, 38.5, 0], [116, 39.5, 1]].map(([x, z, cor]) =>
+      especial('guardaSol', x, z, { largura: 2.8, profundidade: 2.8, cor, altura: 2.6, semColisao: true, semOclusao: true })),
+    especial('barcoAVela', 84, 58, { y: 0.05, largura: 3.2, profundidade: 1.2, altura: 4, semColisao: true, semOclusao: true, naAgua: true }),
+    especial('barcoAVela', 118, 66, { y: 0.05, largura: 3.2, profundidade: 1.2, rotacaoY: 2.2, cor: 0x2f80ed, altura: 4, semColisao: true, semOclusao: true, naAgua: true }),
+    ...[[54, 36, 0], [58, 40.5, 1.3], [104, 36, 2.1], [130, 41, 0.6], [96, 41, 1.7]].map(([x, z, giro]) =>
+      especial('coqueiro', x, z, { largura: 0.6, profundidade: 0.6, giro, altura: 6.6 })),
+  ],
+  pisos: [{ x0: 48, x1: 132, z0: 34, z1: 42, cor: AREIA }],
+  arvores: [
+    ...bosque({ x0: 50, x1: 85, z0: 18, z1: 26 }, { passo: 7, semente: 85 }),
+    ...bosque({ x0: 95, x1: 131, z0: 18, z1: 26 }, { passo: 7, semente: 86 }),
+  ],
+  postes: [{ x: 70, y: 0.18, z: 33.2 }, { x: 110, y: 0.18, z: 33.2 }],
+};
+
+/** Atrás do parque: só mata (dá para ver de cima do Aeroportinho e da Praia). */
+const MATA_ATRAS_DO_PARQUE = {
+  id: 'mata',
+  construcoes: [],
+  pisos: [],
+  arvores: bosque({ x0: -42, x1: 42, z0: 47, z1: 69 }, { passo: 7, semente: 87 }),
+  postes: [],
+};
+
 /** Marco de cada bairro (o que se vê de longe; o minimapa usa). */
 export const MARCOS = Object.freeze({
   vila: Object.freeze({ tipo: 'cataVento', nome: 'cata-vento', x: -113, z: -11 }),
   porto: Object.freeze({ tipo: 'guindaste', nome: 'guindaste', x: 112, z: 7.6 }),
   centroAlto: Object.freeze({ tipo: 'torreDoRelogio', nome: 'torre do relógio', x: -11, z: -73 }),
+  feira: Object.freeze({ tipo: 'rodaGigante', nome: 'roda-gigante', x: -113, z: -69 }),
+  sitio: Object.freeze({ tipo: 'caixaDaguaAlta', nome: 'caixa-d’água', x: 122, z: -74 }),
+  aeroporto: Object.freeze({ tipo: 'torreDeControle', nome: 'torre de controle', x: -82, z: 38.5 }),
+  praia: Object.freeze({ tipo: 'farol', nome: 'farol', x: 124, z: 38.5 }),
 });
 
 /**
@@ -421,6 +605,8 @@ export const CONTEUDO_DAS_QUADRAS = Object.freeze({
   ...CONTEUDO_DA_VILA,
   ...CONTEUDO_DO_PORTO,
   ...CONTEUDO_DO_CENTRO_ALTO,
+  ...CONTEUDO_DA_FEIRA,
+  ...CONTEUDO_DO_SITIO,
 });
 
 /** Lagos (água sólida): a Praia do Lago. */
@@ -429,6 +615,6 @@ export const LAGOS_DA_CIDADE_GRANDE = Object.freeze([
 ]);
 
 /** Áreas fora da grade de quadras (ao sul do rio). */
-export const EXTRAS_DA_CIDADE_GRANDE = Object.freeze([]);
+export const EXTRAS_DA_CIDADE_GRANDE = Object.freeze([AEROPORTINHO, PRAIA_DO_LAGO, MATA_ATRAS_DO_PARQUE]);
 
 export { CORES_PADRAO };

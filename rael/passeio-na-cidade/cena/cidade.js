@@ -56,6 +56,14 @@ function juntarSetor(nome, grupoBruto) {
 
 function adicionarCalcadaEQuintal(grupo, quadra) {
   const { calcada: c, lote: l } = quadra;
+  if (quadra.semCalcada) {
+    // Sítio do Vovô: sem meio-fio nem calçada, só grama até a estrada de terra.
+    const gramado = caixa(c.x1 - c.x0, 0.04, c.z1 - c.z0, COR.quintal);
+    gramado.position.set((c.x0 + c.x1) / 2, 0.19, (c.z0 + c.z1) / 2);
+    gramado.castShadow = false;
+    grupo.add(gramado);
+    return;
+  }
   const meio = caixa(c.x1 - c.x0, 0.16, c.z1 - c.z0, COR.meioFio);
   meio.position.set((c.x0 + c.x1) / 2, 0.08, (c.z0 + c.z1) / 2);
   meio.castShadow = false;

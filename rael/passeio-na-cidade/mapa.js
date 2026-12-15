@@ -1108,6 +1108,7 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
       arvores: Object.freeze(arvoresQuadra.map(a => Object.freeze({ ...a }))),
       postes: Object.freeze(postesQuadra.map(p => Object.freeze({ ...p }))),
       ...(bruto.pisos ? { pisos: Object.freeze(bruto.pisos.map(p => Object.freeze({ ...p }))) } : {}),
+      ...(bruto.semCalcada ? { semCalcada: true } : {}),
     });
   });
 
