@@ -20,33 +20,42 @@ export const COR_BAIRRO = Object.freeze({
 });
 
 /** Ponte fixa de concreto, com mureta e postes de luz (o rio corre no eixo x). */
-export function criarPonteFixa({ vao, meiaRua }) {
+export function criarPonteFixa({ vao, meiaRua, folga = 0 }) {
   const g = new THREE.Group();
-  const piso = caixa(meiaRua * 2 + 0.6, 0.35, vao + 0.8, 0xc4c0b8);
+  const meia = meiaRua + folga;
+  const piso = caixa(meia * 2 + 0.6, 0.35, vao + 0.8, 0xc4c0b8);
   piso.position.set(0, -0.12, vao / 2);
   g.add(piso);
   const asfalto = caixa(meiaRua * 2, 0.06, vao + 0.8, COR.asfalto, { roughness: 0.92 });
   asfalto.position.set(0, 0.08, vao / 2);
   asfalto.castShadow = false;
   g.add(asfalto);
-  for (const x of [-meiaRua - 0.15, meiaRua + 0.15]) {
+  if (folga > 0) {
+    for (const lado of [-1, 1]) {
+      const calcadinha = caixa(folga, 0.16, vao + 0.8, 0xd6d0c4);
+      calcadinha.position.set(lado * (meiaRua + folga / 2), 0.1, vao / 2);
+      calcadinha.castShadow = false;
+      g.add(calcadinha);
+    }
+  }
+  for (const x of [-meia - 0.15, meia + 0.15]) {
     const mureta = caixa(0.3, 0.6, vao + 0.8, 0xe4ded3);
     mureta.position.set(x, 0.35, vao / 2);
     g.add(mureta);
-    const faixa = caixa(0.32, 0.1, vao + 0.82, 0x2f80ed);
-    faixa.position.set(x, 0.6, vao / 2);
+    const faixa = caixa(0.32, 0.12, vao + 0.82, 0x2f80ed);
+    faixa.position.set(x, 0.61, vao / 2);
     faixa.castShadow = false;
     g.add(faixa);
   }
   for (const z of [0, vao]) {
-    for (const x of [-meiaRua - 0.15, meiaRua + 0.15]) {
+    for (const x of [-meia - 0.15, meia + 0.15]) {
       const pilar = caixa(0.6, 1.1, 0.6, 0xd9d2c4);
       pilar.position.set(x, 0.55, z);
       g.add(pilar);
     }
   }
   for (const z of [0.4, vao - 0.4]) {
-    const viga = caixa(meiaRua * 2 + 1.4, 0.9, 0.8, 0xb8b2a6);
+    const viga = caixa(meia * 2 + 1.4, 0.9, 0.8, 0xb8b2a6);
     viga.position.set(0, -0.6, z);
     viga.castShadow = false;
     g.add(viga);

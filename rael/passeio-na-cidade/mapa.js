@@ -5,6 +5,12 @@
  * Não importa three nem toca no DOM.
  */
 
+
+/**
+ * Calçadinha de cada lado das pontes fixas da cidade grande, entre o asfalto e a mureta: com a
+ * largura da rua só, o carro na faixa da direita passava raspando no corrimão.
+ */
+export const FOLGA_DAS_PONTES_FIXAS = 0.6;
 export const DIRECOES_DA_TELA = Object.freeze({
   cima: Object.freeze({ direcao: 'sul', dx: 0, dz: 1 }),
   baixo: Object.freeze({ direcao: 'norte', dx: 0, dz: -1 }),

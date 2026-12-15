@@ -1433,3 +1433,28 @@ dialog.consultorio::backdrop {
     gap: 12px;
   }
 }
+
+/* --- Drive-thru da sorveteria (P20, D4): três casquinhas, uma por cor -------------------- */
+
+.sorveteria__figura {
+  width: 72px;
+  height: 72px;
+}
+
+.sorveteria__cone {
+  width: 54px;
+  height: 72px;
+}
+
+.sorveteria__opcao {
+  gap: 2px;
+}
+
+.sorveteria__nome {
+  font-size: 0.86rem;
+}
+
+.sorveteria .consultorio__cartao {
+  border-color: #ff6fa8;
+  box-shadow: 0 8px 0 #b8457a, 0 16px 36px rgba(15, 23, 42, 0.35);
+}

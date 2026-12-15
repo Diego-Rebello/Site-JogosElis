@@ -6,6 +6,7 @@
  * Módulo puro: não importa three nem toca no DOM.
  */
 import {
+  FOLGA_DAS_PONTES_FIXAS,
   MAPA,
   limitesDoMapa,
   obterNo,
@@ -149,19 +150,23 @@ function construirFormasEstaticas(mapa) {
 
   if (mapa.rio && mapa.ponte) {
     // Margens do rio com um vão em cada ponte (a levadiça e as fixas da cidade grande).
-    const vaos = [mapa.ponte.x, ...(mapa.pontesFixas || []).map(p => p.x)].sort((a, b) => a - b);
+    // As fixas têm uma calçadinha de cada lado (FOLGA_DAS_PONTES_FIXAS); a levadiça, não.
+    const vaos = [
+      { x: mapa.ponte.x, meia: meiaRua },
+      ...(mapa.pontesFixas || []).map(p => ({ x: p.x, meia: meiaRua + FOLGA_DAS_PONTES_FIXAS })),
+    ].sort((a, b) => a.x - b.x);
     for (const zMargem of [mapa.rio.norte, mapa.rio.sul]) {
       let inicio = limites.xMin;
-      for (const px of vaos) {
-        addSeg(inicio, zMargem, px - meiaRua, zMargem, 0.25, 'rio');
-        inicio = px + meiaRua;
+      for (const { x: px, meia } of vaos) {
+        addSeg(inicio, zMargem, px - meia, zMargem, 0.25, 'rio');
+        inicio = px + meia;
       }
       addSeg(inicio, zMargem, limites.xMax, zMargem, 0.25, 'rio');
     }
     // Corrimãos laterais das pontes
-    for (const px of vaos) {
-      addSeg(px - meiaRua, mapa.rio.norte, px - meiaRua, mapa.rio.sul, 0.15, 'ponte');
-      addSeg(px + meiaRua, mapa.rio.norte, px + meiaRua, mapa.rio.sul, 0.15, 'ponte');
+    for (const { x: px, meia } of vaos) {
+      addSeg(px - meia, mapa.rio.norte, px - meia, mapa.rio.sul, 0.15, 'ponte');
+      addSeg(px + meia, mapa.rio.norte, px + meia, mapa.rio.sul, 0.15, 'ponte');
     }
   }
 

@@ -4,7 +4,7 @@
  * para manter o orçamento por quadro abaixo de 150 chamadas mesmo em mapas grandes.
  */
 import * as THREE from 'three';
-import { MAPA, limitesDoMapa } from '../mapa.js';
+import { FOLGA_DAS_PONTES_FIXAS, MAPA, limitesDoMapa } from '../mapa.js';
 import { COR, material } from './materiais.js';
 import {
   acenderSemaforo,
@@ -442,7 +442,7 @@ function montarSetorPontesFixas(mapa) {
   const bruto = new THREE.Group();
   const vao = mapa.rio.sul - mapa.rio.norte;
   for (const p of mapa.pontesFixas) {
-    const ponte = criarPonteFixa({ vao, meiaRua: mapa.meiaRua });
+    const ponte = criarPonteFixa({ vao, meiaRua: mapa.meiaRua, folga: FOLGA_DAS_PONTES_FIXAS });
     ponte.position.set(p.x, 0.06, mapa.rio.norte);
     bruto.add(ponte);
   }

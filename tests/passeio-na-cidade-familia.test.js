@@ -50,7 +50,7 @@ function pontoAFrente(pontos, dist) {
  * Piloto do teste: dirige só com teclas seguindo a rota da seta-guia, toca o botão da ação quando
  * ela aparece e responde as escolhas com `escolher(estado)`. Para quando a missão `indice` acaba.
  */
-function jogarAteMissaoAcabar(inicial, mapa, { maxSegundos = 180, escolher = null } = {}) {
+function jogarAteMissaoAcabar(inicial, mapa, { maxSegundos = 180, escolher = null, ate = null } = {}) {
   const DT = 1 / 30;
   const faixa = mapa.faixaDireita ?? 1.1;
   let est = inicial;
@@ -59,14 +59,13 @@ function jogarAteMissaoAcabar(inicial, mapa, { maxSegundos = 180, escolher = nul
   let t = 0;
   let tocouEm = -9;
   let reAte = -1;
-  while (t < maxSegundos && est.indiceMissao === indice && !est.concluido) {
+  while (t < maxSegundos && est.indiceMissao === indice && !est.concluido && !ate?.(est)) {
     const entrada = { direcaoLivre: { frente: false, tras: false, esquerda: false, direita: false } };
-    const escolha = escolher?.(est);
+    // Escolha (sorvete): uma por segundo, como uma criança apertando.
+    const escolha = escolher && t - tocouEm > 1 ? escolher(est) : null;
     if (escolha) {
-      if (t - tocouEm > 1) {
-        Object.assign(entrada, escolha);
-        tocouEm = t;
-      }
+      Object.assign(entrada, escolha);
+      tocouEm = t;
     } else if (est.acao) {
       if ((est.acao.animando ?? 0) <= 0 && t - tocouEm > 0.4) {
         entrada.acaoToque = true;
@@ -342,5 +341,104 @@ describe('Passeio na Cidade — P20 D3: supermercado e vaga com figura', () => {
     expect(eventos.some(e => e.tipo === 'alvoErrado' && e.alvo?.id === errada.id)).toBe(true);
     expect(est.indiceMissao).toBe(estado.indiceMissao);
     expect(est.acao ?? null).toBeNull();
+  });
+});
+
+describe('Passeio na Cidade — P20 D4: escola, vovó e sorveteria', () => {
+  it('escola: busca os amiguinhos em ordem (1, 2 ou 3 pelo nível) e leva todos à escola', () => {
+    for (const [nivel, quantos] of [['curto', 1], ['medio', 2], ['longo', 3]]) {
+      const { mapa, estado } = diaNaMissao('escola', { nivel, semente: 21 });
+      const missao = estado.missoes[estado.indiceMissao];
+      expect(missao.amigos).toHaveLength(quantos);
+      expect(new Set(missao.amigos.map(a => a.numero)).size).toBe(quantos);
+      const { estado: fim, eventos } = jogarAteMissaoAcabar(estado, mapa, { maxSegundos: 400 });
+      expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+      expect(eventos.filter(e => e.tipo === 'amiguinhoEntrou').map(e => e.numero)).toEqual(missao.amigos.map(a => a.numero));
+      expect(eventos.filter(e => e.tipo === 'amiguinhosNaEscola')).toHaveLength(1);
+      // Nenhuma bronca de “casa errada” parado na frente da casa de quem acabou de entrar.
+      expect(eventos.some(e => e.tipo === 'alvoErrado')).toBe(false);
+      expect(fim.feitos?.amiguinhos).toBe(quantos);
+    }
+  });
+
+  it('escola: falas de pedido, de quem entrou e da chegada', () => {
+    const def = tipoDaMissao('escola');
+    const missao = { amigos: [{ numero: 3, bicho: 'gato' }, { numero: 7, bicho: 'pato' }], buscados: 0 };
+    expect(def.falaPedido(missao)).toBe('Hora da escola! Vamos buscar o gatinho na casa número três!');
+    expect(def.falaAcerto(missao, { tipo: 'casa', numero: 3 })).toBe('O gatinho entrou! Agora o patinho, na casa número sete!');
+    expect(def.falaAcerto(missao, { tipo: 'casa', numero: 7 })).toBe('O patinho entrou! Todo mundo no carro! Vamos para a escola!');
+    expect(def.falaPedido({ ...missao, buscados: 2 })).toBe('Todo mundo no carro! Vamos para a escola!');
+    expect(def.falaAcerto(missao, { tipo: 'escola' })).toBe('Chegamos na escola! Tchau, amiguinhos! Boa aula!');
+    expect(def.falaErro(missao, { tipo: 'casa', numero: 5 })).toBe('Essa é a casa número cinco. O gatinho está na casa número três!');
+  });
+
+  it('vovó: busca no terminal do Aeroportinho e leva até a casa N', () => {
+    const { mapa, estado } = diaNaMissao('vovo', { semente: 8 });
+    const missao = estado.missoes[estado.indiceMissao];
+    expect(missao.lugar.id).toBe('terminal');
+    const { estado: fim, eventos } = jogarAteMissaoAcabar(estado, mapa, { maxSegundos: 300 });
+    expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+    expect(eventos.map(e => e.tipo).filter(t => t === 'vovoEntrou' || t === 'vovoEmCasa')).toEqual(['vovoEntrou', 'vovoEmCasa']);
+    const def = tipoDaMissao('vovo');
+    expect(def.falaPedido({ aBordo: false })).toBe('A vovó chegou de avião! Vamos buscar a vovó no aeroporto!');
+    expect(def.falaPedido({ aBordo: true, numero: 4 })).toBe('A vovó está no carro! Vamos levar a vovó para a casa número quatro!');
+  });
+
+  it('sorveteria: no guichê o carro trava; errar fala a cor, o 2.º erro mostra a dica e o certo cumpre', () => {
+    const { mapa, estado } = diaNaMissao('sorveteria', { semente: 4 });
+    const missao = estado.missoes[estado.indiceMissao];
+    expect(missao.opcoes).toHaveLength(3);
+    expect(missao.opcoes).toContain(missao.pedido);
+    const errados = missao.opcoes.filter(o => o !== missao.pedido);
+    let tentativa = 0;
+    const { estado: fim, eventos } = jogarAteMissaoAcabar(estado, mapa, {
+      escolher: est => {
+        const m = est.missoes[est.indiceMissao];
+        if (m?.tipo !== 'sorveteria' || m.fase !== 'escolhendo') return null;
+        tentativa += 1;
+        return { sorvete: tentativa <= 2 ? errados[tentativa - 1] : m.pedido };
+      },
+    });
+    expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+    const tipos = eventos.map(e => e.tipo).filter(t => t.startsWith('sorvete'));
+    expect(tipos).toEqual(['sorvetePedido', 'sorveteErrado', 'sorveteErrado', 'sorveteDica', 'sorveteCerto']);
+    expect(fim.feitos?.sorvetes).toBe(1);
+  });
+
+  it('sorveteria: parado na escolha, o carro não anda; a voz repete aos 10 s e mostra a dica aos 20 s', () => {
+    const { mapa, estado } = diaNaMissao('sorveteria', { semente: 4 });
+    const { estado: noGuiche } = jogarAteMissaoAcabar(estado, mapa, {
+      ate: est => est.missoes[est.indiceMissao]?.fase === 'escolhendo',
+      maxSegundos: 60,
+    });
+    expect(noGuiche.missoes[noGuiche.indiceMissao].fase).toBe('escolhendo');
+    // A escolha abriu: agora só acelera e espera, sem escolher.
+    let est = noGuiche;
+    const x0 = est.carro.x;
+    const z0 = est.carro.z;
+    const eventos = [];
+    for (let i = 0; i < 21 * 30; i += 1) {
+      const r = avancarPasseio(est, 1 / 30, { direcaoLivre: { frente: true } }, mapa);
+      eventos.push(...r.eventos);
+      est = r.estado;
+    }
+    expect(Math.hypot(est.carro.x - x0, est.carro.z - z0)).toBeLessThan(0.05);
+    expect(eventos.filter(e => e.tipo === 'sorvetePedido' && e.repetida)).toHaveLength(1);
+    expect(eventos.filter(e => e.tipo === 'sorveteDica')).toHaveLength(1);
+    expect(est.missoes[est.indiceMissao].fase).toBe('escolhendo');
+  });
+
+  it('o Dia da família tem as 7 cartas (sem repetir) na Cidade Grande', () => {
+    const mapa = obterMapaGrande();
+    const tipos = new Set();
+    for (let semente = 1; semente <= 60; semente += 1) {
+      const plano = montarDiaDaFamilia('longo', geradorComSemente(semente), { mapa });
+      for (const m of plano.missoes) tipos.add(m.tipo);
+      const semGaragem = plano.missoes.filter(m => m.tipo !== 'garagem' && m.tipo !== 'lavaRapido');
+      expect(new Set(semGaragem.map(m => m.tipo)).size).toBe(semGaragem.length);
+    }
+    for (const t of ['posto', 'mercado', 'estacionar', 'escola', 'vovo', 'sorveteria', 'lama', 'lavaRapido']) {
+      expect(tipos.has(t)).toBe(true);
+    }
   });
 });

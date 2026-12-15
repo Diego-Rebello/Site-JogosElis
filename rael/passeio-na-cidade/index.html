@@ -225,6 +225,39 @@
     </div>
   </dialog>
 
+  <dialog class="consultorio sorveteria" id="sorveteria" closedby="none" aria-labelledby="sorveteria-pergunta">
+    <div class="consultorio__cartao">
+      <img class="sorveteria__figura" src="/figuras/cidade/sorvete.svg" alt="" aria-hidden="true">
+      <h2 class="consultorio__pergunta" id="sorveteria-pergunta" tabindex="-1" autofocus>Escolhe o sorvete</h2>
+      <div class="consultorio__opcoes" role="group" aria-label="Escolha o sorvete">
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">1</span>
+        </button>
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">2</span>
+        </button>
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">3</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
   <script type="module" src="./tela.js"></script>
 </body>
 </html>

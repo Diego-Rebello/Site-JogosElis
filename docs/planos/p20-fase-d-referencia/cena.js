@@ -1,7 +1,7 @@
 /**
  * Referência renderizada da P20, Fase D: o Carro da família com os módulos do jogo.
  *
- * Vistas (?vista=): miniatura (&cor=), carro, carro-tras, vagas-mercado, vagas-estadio, veiculos-jogo.
+ * Vistas (?vista=): miniatura (&cor=), carro, carro-tras, vagas-mercado, vagas-estadio, passageiros, sentados, veiculos-jogo, ponte.
  * ?parado congela (é o que as capturas usam).
  */
 import * as THREE from 'three';
@@ -9,7 +9,10 @@ import { carregarFonte } from '../../../rael/passeio-na-cidade/cena/materiais.js
 import { criarRenderizador } from '../../../rael/passeio-na-cidade/cena/renderizador.js';
 import { aplicarEstadoVisual, montarCidade } from '../../../rael/passeio-na-cidade/cena/cidade.js';
 import { criarVeiculo } from '../../../rael/passeio-na-cidade/cena/veiculos.js';
-import { abrirPortaMalas, abrirTampaDoTanque, acenderPisca } from '../../../rael/passeio-na-cidade/cena/familia-3d.js';
+import {
+  ASSENTOS_DA_FAMILIA, abrirPortaMalas, abrirTampaDoTanque, acenderPisca, criarCasquinha, vestirAmiguinho, vestirVovo,
+} from '../../../rael/passeio-na-cidade/cena/familia-3d.js';
+import { criarBichinho } from '../../../rael/passeio-na-cidade/cena/pecas-cidade.js';
 import { aguardarFiguras } from '../../../rael/passeio-na-cidade/cena/pecas-cidade.js';
 import { obterMapaGrande } from '../../../rael/passeio-na-cidade/bairros.js';
 import { CORES_DA_FAMILIA } from '../../../rael/passeio-na-cidade/veiculos.js';
@@ -79,6 +82,47 @@ const VISTAS = {
   'vagas-estadio': () => {
     // Pátio do estádio: as cinco figuras pintadas nas vagas.
     return poseLivre([-113, 0, -97.4], [-113, 9, -84]);
+  },
+  passageiros: () => {
+    // Na calçada da Vila: três amiguinhos de mochila e a vovó com a mala, esperando o carro.
+    novoVeiculo('familia', -55.5, -1.1, Math.PI / 2, { corDaFamilia: COR });
+    const gente = [
+      vestirAmiguinho(criarBichinho('cachorro'), 0xe8333a),
+      vestirAmiguinho(criarBichinho('coelho'), 0x2f80ed),
+      vestirAmiguinho(criarBichinho('pato'), 0xf2b705),
+      vestirVovo(criarBichinho('gato')),
+    ];
+    gente.forEach((b, i) => {
+      b.scale.setScalar(0.85);
+      b.position.set(-65 + i * 1.5, 0.12, -4.6);
+      b.rotation.y = Math.PI;
+      pecas.add(b);
+    });
+    const mala = gente[3].userData.mala;
+    mala.position.set(-59.8, 0.12, -4.4);
+    pecas.add(mala);
+    return poseLivre([-61, 0.9, -3.2], [-61, 3.2, 4.8]);
+  },
+  sentados: () => {
+    // Todo mundo sentado (vidros transparentes): vovó na frente, amiguinhos atrás; casquinha em cima.
+    const v = novoVeiculo('familia', -60, -1.1, Math.PI / 2, { corDaFamilia: COR });
+    const tipos = ['gato', 'cachorro', 'coelho', 'pato'];
+    tipos.forEach((tipo, i) => {
+      const b = i === 0 ? vestirVovo(criarBichinho(tipo)) : vestirAmiguinho(criarBichinho(tipo), [0, 0xe8333a, 0x2f80ed, 0xf2b705][i]);
+      const a = ASSENTOS_DA_FAMILIA[i];
+      b.position.set(a.x, a.y - 0.14, a.z);
+      b.scale.setScalar(0.46);
+      v.add(b);
+    });
+    const c = criarCasquinha(0x6fd08c);
+    c.position.set(0, 2.1, 0);
+    v.add(c);
+    return poseLivre([-60, 1.1, -1.1], [-60.8, 2.7, 4.4]);
+  },
+  ponte: () => {
+    // Ponte fixa do oeste com a calçadinha nova: o carro da família na faixa da direita, indo ao sul.
+    novoVeiculo('familia', -91.1, 14.2, Math.PI, { corDaFamilia: COR });
+    return poseLivre([-90, 0.4, 15], [-96.5, 9.5, 7.5]);
   },
   'veiculos-jogo': () => {
     // Os 7 veículos lado a lado no pátio do estádio, de frente para a câmera (ao norte).

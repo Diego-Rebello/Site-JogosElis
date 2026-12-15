@@ -51,6 +51,9 @@ import { BICHOS } from './missoes/passageiro.js';
 import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
 import { sacolasPorExtenso } from './missoes/mercado.js';
 import {
+  falaDicaDoSorvete, falaErroDoSorvete, falaPedidoDoSorvete, obterSabor,
+} from './missoes/sorveteria.js';
+import {
   DODOIS,
   alvoDoHospital,
   falaAcertoConsultorio,
@@ -273,6 +276,9 @@ let acaoToquePendente = false;
 let acaoPonteiroAtivo = false;
 let acaoTeclaSegurada = false;
 let cuidadoPendente = null;
+/** Sorvete escolhido no drive-thru (P20, D4), entregue ao jogo no próximo quadro. */
+let sorvetePendente = null;
+let fechamentoDaSorveteriaPedido = false;
 const CUIDADOS_TECLA = Object.freeze(['curativo', 'gelo', 'termometro']);
 let ultimoLembreteBloqueio = -Infinity;
 
@@ -986,6 +992,59 @@ function destacarDicaConsultorio(cuidado) {
   }
 }
 
+/** Abre o drive-thru com as três casquinhas (`opcoes`: ids de `SABORES`). */
+function abrirSorveteria(opcoes = [], pedido = null) {
+  const dialogo = $('sorveteria');
+  if (!dialogo) return;
+  const botoes = [...dialogo.querySelectorAll('.sorveteria__opcao')];
+  botoes.forEach((botao, i) => {
+    const sabor = obterSabor(opcoes[i]);
+    botao.hidden = !sabor;
+    if (!sabor) return;
+    botao.dataset.sorvete = sabor.id;
+    botao.style.setProperty('--sabor', sabor.css);
+    botao.setAttribute('aria-label', `Sorvete ${sabor.nome}`);
+    botao.querySelector('.sorveteria__nome').textContent = sabor.nome;
+    botao.classList.remove('consultorio__opcao--dica');
+  });
+  const pergunta = $('sorveteria-pergunta');
+  if (pergunta) pergunta.textContent = pedido ? falaPedidoDoSorvete(pedido) : 'Escolhe o sorvete';
+  if (!dialogo.open) {
+    if (typeof dialogo.showModal === 'function') dialogo.showModal();
+    else dialogo.setAttribute('open', '');
+  }
+  // Como no consultório: o foco vai para a pergunta, para o Espaço ainda apertado não escolher.
+  pergunta?.focus({ preventScroll: true });
+}
+
+function fecharSorveteria() {
+  const dialogo = $('sorveteria');
+  sorvetePendente = null;
+  if (!dialogo?.open) return;
+  fechamentoDaSorveteriaPedido = true;
+  if (typeof dialogo.close === 'function') dialogo.close();
+  else dialogo.removeAttribute('open');
+}
+
+function destacarDicaSorvete(pedido) {
+  for (const botao of $('sorveteria')?.querySelectorAll('.sorveteria__opcao') || []) {
+    botao.classList.toggle('consultorio__opcao--dica', botao.dataset.sorvete === pedido);
+  }
+}
+
+function escolhendoSorvete(estado = estadoJogo) {
+  const m = missaoAtualDe(estado);
+  return m?.tipo === 'sorveteria' && m.fase === 'escolhendo' ? m : null;
+}
+
+/** Reabre o drive-thru da missão atual (depois da pausa ou de um fechamento inesperado). */
+function reabrirSorveteriaDaMissao() {
+  const m = escolhendoSorvete();
+  if (!m) return;
+  abrirSorveteria(m.opcoes, m.pedido);
+  if (m.dicaEmitida) destacarDicaSorvete(m.pedido);
+}
+
 function repetirMissaoAtual() {
   if ($('repetir').disabled) return;
   if (estadoJogo.acao) {
@@ -1001,6 +1060,11 @@ function repetirMissaoAtual() {
   }
   if (estadoJogo.socorro?.fase === 'entregando') {
     narrarSequencia(['Chegamos no hospital!']);
+    return;
+  }
+  const sorvete = escolhendoSorvete();
+  if (sorvete) {
+    narrarSequencia([falaPedidoDoSorvete(sorvete.pedido)]);
     return;
   }
   const missao = missaoAtualDe(estadoJogo);
@@ -1746,6 +1810,37 @@ const REACOES = Object.freeze({
     ctx.falas.push('Chegamos no hospital!');
   },
   pacienteEntrou: () => {},
+  sorvetePedido: (evento, ctx) => {
+    if (!evento.repetida) {
+      tocar('mola');
+      abrirSorveteria(evento.opcoes, evento.pedido);
+    }
+    ctx.falas.push(falaPedidoDoSorvete(evento.pedido));
+  },
+  sorveteErrado: (evento, ctx) => {
+    ctx.falas.push(falaErroDoSorvete(evento.tocado, evento.pedido));
+  },
+  sorveteDica: (evento, ctx) => {
+    destacarDicaSorvete(evento.pedido);
+    ctx.falas.push(falaDicaDoSorvete(evento.pedido));
+  },
+  sorveteCerto: () => {
+    tocar('acerto');
+    fecharSorveteria();
+    focarPalco();
+  },
+  amiguinhoEntrou: () => {
+    tocar('pop');
+  },
+  amiguinhosNaEscola: () => {
+    tocar('vitoria');
+  },
+  vovoEntrou: () => {
+    tocar('pop');
+  },
+  vovoEmCasa: () => {
+    tocar('vitoria');
+  },
   consultaPedida: (evento, ctx) => {
     if (!evento.repetida) abrirConsultorio(evento.bicho, evento.dodoi);
     ctx.falas.push(falaPerguntaConsultorio(evento.bicho, evento.dodoi));
@@ -2004,6 +2099,7 @@ function aoQuadro(dt = 0) {
     const acaoToque = acaoToquePendente;
     const acaoSegurando = acaoPonteiroAtivo || acaoTeclaSegurada;
     const cuidado = cuidadoPendente;
+    const sorvete = sorvetePendente;
     const direcaoLivre = estadoJogo.direcao === 'livre'
       ? {
           frente: teclasSeguradas.includes('cima') || setaPonteiro === 'cima',
@@ -2016,8 +2112,8 @@ function aoQuadro(dt = 0) {
         }
       : null;
     const entrada = toquePendente
-      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, direcaoLivre }
-      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, direcaoLivre };
+      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre };
     toquePendente = null;
     toqueAlvoPendente = null;
     toqueFrentePendente = false;
@@ -2026,6 +2122,7 @@ function aoQuadro(dt = 0) {
     sirenePendente = false;
     acaoToquePendente = false;
     cuidadoPendente = null;
+    sorvetePendente = null;
 
     if (entrada.seta || entrada.tocou || direcaoLivre?.frente || direcaoLivre?.tras || direcaoLivre?.esquerda || direcaoLivre?.direita) {
       sincronizador?.pularSobrevoo();
@@ -2335,6 +2432,8 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
     } else {
       fecharConsultorio();
     }
+    if (escolhendoSorvete()) reabrirSorveteriaDaMissao();
+    else fecharSorveteria();
     if (socorroDev?.modo === 'curado') {
       const mCurado = missaoAtualDe(estadoJogo);
       const dodoiCurado = dodoiDev || mCurado?.dodoi;
@@ -2413,6 +2512,7 @@ function pausar() {
   renderizador?.parar();
   pararFala();
   fecharConsultorio();
+  fecharSorveteria();
   $('tela-pausa').hidden = false;
   definirInerteDaCena(true);
   atualizarBotaoRepetir();
@@ -2428,6 +2528,7 @@ function continuar() {
   atualizarBotaoRepetir();
   focarPalco();
   if (estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
+  reabrirSorveteriaDaMissao();
   if (!parado) renderizador?.iniciar(aoQuadro);
   narrarLargadaSePuder();
 }
@@ -2444,6 +2545,7 @@ function voltarAoConvite() {
   renderizador?.parar();
   pararFala();
   fecharConsultorio();
+  fecharSorveteria();
   limparTextoNarrado();
   faseDaTela = 'convite';
   $('tela-pausa').hidden = true;
@@ -2618,6 +2720,20 @@ $('consultorio')?.addEventListener('close', () => {
   }
   if (faseDaTela === 'passeio' && estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
 });
+$('sorveteria')?.addEventListener('cancel', evento => evento.preventDefault());
+$('sorveteria')?.addEventListener('close', () => {
+  if (fechamentoDaSorveteriaPedido) {
+    fechamentoDaSorveteriaPedido = false;
+    return;
+  }
+  if (faseDaTela === 'passeio') reabrirSorveteriaDaMissao();
+});
+for (const botao of $('sorveteria')?.querySelectorAll('.sorveteria__opcao') || []) {
+  botao.addEventListener('click', () => {
+    if (faseDaTela !== 'passeio') return;
+    sorvetePendente = botao.dataset.sorvete || null;
+  });
+}
 for (const botao of $('consultorio')?.querySelectorAll('.consultorio__opcao') || []) {
   botao.addEventListener('click', () => {
     if (faseDaTela !== 'passeio') return;
@@ -2722,6 +2838,22 @@ window.addEventListener('keydown', evento => {
   const tecla = evento.key.toLowerCase();
 
   if (faseDaTela === 'passeio') {
+    if ($('sorveteria')?.open) {
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+      } else if ((evento.code === 'Space' || evento.key === 'Enter') && evento.repeat) {
+        evento.preventDefault();
+      } else if (!evento.repeat && /^[123]$/.test(evento.key)) {
+        evento.preventDefault();
+        const botao = $('sorveteria').querySelectorAll('.sorveteria__opcao')[Number(evento.key) - 1];
+        if (botao && !botao.hidden) sorvetePendente = botao.dataset.sorvete || null;
+      } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
+        repetirMissaoAtual();
+      } else if (tecla === 'p' && !evento.repeat) {
+        pausar();
+      }
+      return;
+    }
     if ($('consultorio')?.open) {
       if (evento.key === 'Escape') {
         evento.preventDefault();

@@ -4,7 +4,7 @@
  *
  * Módulo puro: não importa three nem toca no DOM.
  */
-import { MAPA, obterNo, saidasDoNo } from './mapa.js';
+import { FOLGA_DAS_PONTES_FIXAS, MAPA, obterNo, saidasDoNo } from './mapa.js';
 import {
   RAIO_CARRO,
   criarMundoDeColisao,
@@ -125,6 +125,7 @@ export function superficieNoPonto(x, z, mapa = MAPA) {
   if (z > zRioNorte && z < zRioSul) {
     if (mapa.ponte && Math.abs(x - mapa.ponte.x) <= meiaRua) return 'rua';
     if ((mapa.pontesFixas || []).some(p => Math.abs(x - p.x) <= meiaRua)) return 'rua';
+    if ((mapa.pontesFixas || []).some(p => Math.abs(x - p.x) <= meiaRua + FOLGA_DAS_PONTES_FIXAS)) return 'calcada';
     return 'grama';
   }
 

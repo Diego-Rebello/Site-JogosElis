@@ -152,8 +152,13 @@ describe('Cidade Grande — mapa 3 × 3 (P20, Etapa C1)', () => {
     const mundo = criarMundoDeColisao(GRANDE);
     for (const x of [-90, 90]) {
       expect(superficieNoPonto(x, 14.5, GRANDE)).toBe('rua');
-      // Como na levadiça, o corrimão fica na beira do asfalto: no meio da ponte nada encosta.
+      // No meio da ponte nada encosta; com a calçadinha, nem no meio de cada faixa.
       expect(resolverColisao(mundo, x, 14.5, RAIO_CARRO).bateu).toBe(false);
+      for (const faixa of [-1.1, 1.1]) {
+        expect(resolverColisao(mundo, x + faixa, 14.5, RAIO_CARRO).bateu).toBe(false);
+        expect(resolverColisao(mundo, x + faixa * 1.25, 14.5, RAIO_CARRO).bateu).toBe(false);
+      }
+      expect(superficieNoPonto(x + 2.6, 14.5, GRANDE)).toBe('calcada');
       expect(resolverColisao(mundo, x + 8, 12, RAIO_CARRO).bateu).toBe(true);
       // Dirige do cruzamento z = 0 até o cruzamento do sul (z = 30) pela faixa da direita.
       const { estado } = dirigir(GRANDE, { x: x - 1.1, z: 0, rumo: Math.PI }, { frente: true }, 5);

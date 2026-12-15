@@ -2322,7 +2322,7 @@ export function criarSincronizador({
       let poseAlvo = null;
       const missaoAtiva = estado?.missoes?.[estado?.indiceMissao];
       const defAtiva = tipoDaMissao(missaoAtiva?.tipo);
-      if (estado && (estado.acao || socorroTravaOCarro(estado)) && defAtiva?.enquadramentoDaAcao) {
+      if (estado && (estado.acao || socorroTravaOCarro(estado) || defAtiva?.travaOCarro?.(missaoAtiva, estado)) && defAtiva?.enquadramentoDaAcao) {
         const enquadramento = typeof defAtiva.enquadramentoDaAcao === 'function'
           ? defAtiva.enquadramentoDaAcao(missaoAtiva, estado, mapa)
           : defAtiva.enquadramentoDaAcao;

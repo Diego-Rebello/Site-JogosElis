@@ -12,6 +12,7 @@ import './missoes/buraco.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/combustivel.js';
+import './missoes/escola.js';
 import './missoes/estacionar.js';
 import './missoes/estrelas.js';
 import { montarDiaDaFamilia } from './missoes/familia.js';
@@ -30,6 +31,8 @@ import './missoes/ponte.js';
 import './missoes/portao.js';
 import './missoes/posto.js';
 import './missoes/socorro.js';
+import './missoes/sorveteria.js';
+import './missoes/vovo.js';
 import {
   NUMEROS_POR_EXTENSO, ehMesmoTipoDeMissao, listarTiposDeMissao, numeroNoComeco,
   numeroPorExtenso, registrarMissao, tipoDaMissao,

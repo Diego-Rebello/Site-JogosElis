@@ -407,3 +407,69 @@ export function criarCarrinhoDeCompras() {
   ];
   return g;
 }
+
+/**
+ * Amiguinho da escola: o bichinho da cidade com mochila nas costas (P20, D4).
+ * `criarBichinho` vem de quem chama, para este módulo não depender das peças da cidade.
+ */
+export function vestirAmiguinho(bichinho, corMochila = 0xe8333a) {
+  const mochila = new THREE.Group();
+  const corpo = caixaRedonda(0.4, 0.42, 0.18, 0.06, corMochila, { roughness: 0.6 });
+  corpo.position.set(0, 0.46, 0.36);
+  const bolso = caixaRedonda(0.26, 0.16, 0.06, 0.03, 0xffffff, { roughness: 0.6 });
+  bolso.position.set(0, 0.36, 0.46);
+  mochila.add(corpo, bolso);
+  for (const lado of [-1, 1]) {
+    const alca = caixa(0.05, 0.36, 0.05, corMochila);
+    alca.position.set(lado * 0.15, 0.5, -0.24);
+    alca.castShadow = false;
+    mochila.add(alca);
+  }
+  bichinho.add(juntarPorMaterial(mochila));
+  return bichinho;
+}
+
+/** Vovó: o bichinho com óculos, xale lilás e coque branco; a mala fica ao lado (`userData.mala`). */
+export function vestirVovo(bichinho) {
+  const cabeca = bichinho.userData.cabeca || bichinho;
+  const oculos = new THREE.Group();
+  const aro = material(0x5b4636, { roughness: 0.4 });
+  for (const lado of [-1, 1]) {
+    const lente = malha(new THREE.TorusGeometry(0.065, 0.014, 6, 16), aro, { sombra: false, recebe: false });
+    lente.position.set(lado * 0.11, 0.06, -0.31);
+    oculos.add(lente);
+  }
+  const ponte = caixa(0.07, 0.014, 0.014, 0x5b4636);
+  ponte.position.set(0, 0.07, -0.33);
+  ponte.castShadow = false;
+  oculos.add(ponte);
+  const coque = malha(new THREE.SphereGeometry(0.12, 12, 10), material(0xf3f5f8, { roughness: 0.9 }));
+  coque.position.set(0, 0.2, 0.18);
+  oculos.add(coque);
+  cabeca.add(juntarPorMaterial(oculos));
+  const xale = malha(new THREE.TorusGeometry(0.24, 0.07, 8, 18), material(0xa98bf0, { roughness: 0.8 }));
+  xale.rotation.x = Math.PI / 2;
+  xale.position.set(0, 0.66, 0.02);
+  bichinho.add(xale);
+
+  const mala = new THREE.Group();
+  const corpoMala = caixaRedonda(0.5, 0.62, 0.24, 0.06, 0x2f80ed, { roughness: 0.5 });
+  corpoMala.position.y = 0.36;
+  const puxador = caixa(0.2, 0.05, 0.05, 0x2b2f36);
+  puxador.position.y = 0.7;
+  mala.add(corpoMala, puxador);
+  bichinho.userData.mala = juntarPorMaterial(mala);
+  return bichinho;
+}
+
+/** Casquinha de sorvete (uma bola da cor pedida), para a entrega no drive-thru. */
+export function criarCasquinha(corBola = 0xff8fc8) {
+  const g = new THREE.Group();
+  const cone = malha(new THREE.ConeGeometry(0.16, 0.44, 12), material(0xe3a857, { roughness: 0.8 }));
+  cone.rotation.x = Math.PI;
+  cone.position.y = 0.22;
+  const bola = malha(new THREE.SphereGeometry(0.19, 16, 12), material(corBola, { roughness: 0.55 }));
+  bola.position.y = 0.52;
+  g.add(cone, bola);
+  return g;
+}

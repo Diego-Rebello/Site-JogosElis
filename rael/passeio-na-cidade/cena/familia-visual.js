@@ -5,8 +5,13 @@
  */
 import * as THREE from 'three';
 import {
-  CORES_DAS_SACOLAS, abrirPortaMalas, abrirTampaDoTanque, acenderPisca, criarCarrinhoDeCompras, criarSacola,
+  CORES_DAS_SACOLAS, abrirPortaMalas, abrirTampaDoTanque, acenderPisca, criarCarrinhoDeCompras, criarCasquinha,
+  criarSacola, vestirAmiguinho, vestirVovo,
 } from './familia-3d.js';
+import { criarBichinho } from './pecas-cidade.js';
+import { CORES_DAS_MOCHILAS } from '../missoes/escola.js';
+import { calcadaDaCasa, lugaresDaFamilia } from '../missoes/familia-lugares.js';
+import { obterSabor } from '../missoes/sorveteria.js';
 import { DURACAO_PASSO_ACAO } from '../acao.js';
 import {
   atualizarMedidorDeCombustivel, balaoDesenhado, criarMangueira, criarMedidorDeCombustivel,
@@ -36,7 +41,57 @@ function aproximar(atual, alvo, velocidade, dt) {
   return atual + Math.sign(alvo - atual) * passo;
 }
 
-export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = false }) {
+/** Bicho da vovó (com óculos, xale e coque). */
+export const BICHO_DA_VOVO = 'gato';
+/** Escala de quem espera na calçada e de quem vai sentado (local do carro, que aumenta 1,2). */
+const ESCALA_NA_CALCADA = 0.85;
+const ESCALA_SENTADO = 0.46;
+/** Quanto abaixo do ponto do assento fica a base do bichinho sentado (cabeça na altura da janela). */
+const BAIXAR_SENTADO = 0.14;
+const DURACAO_ENTRAR = 0.8;
+const DURACAO_SAIR = 1.4;
+
+/**
+ * Quem deveria aparecer agora: amiguinhos da escola e a vovó, esperando na calçada ou sentados
+ * no carro. `destino` é para onde cada um desce quando a missão acaba.
+ */
+export function pessoasDaMissao(estado, mapa) {
+  const lista = [];
+  const indice = estado?.indiceMissao || 0;
+  const missao = estado?.missoes?.[indice];
+  if (!missao || estado.concluido) return lista;
+  if (missao.tipo === 'escola' && Array.isArray(missao.amigos)) {
+    const escola = missao.lugar || lugaresDaFamilia(mapa).escola;
+    missao.amigos.forEach((amigo, i) => {
+      const sentado = i < (missao.buscados || 0);
+      lista.push({
+        chave: `${indice}:amigo:${i}`,
+        tipo: 'amigo',
+        bicho: amigo.bicho,
+        mochila: CORES_DAS_MOCHILAS[(amigo.mochila ?? i) % CORES_DAS_MOCHILAS.length],
+        modo: sentado ? 'sentado' : 'esperando',
+        assento: 1 + (i % 3),
+        calcada: calcadaDaCasa(amigo.numero, mapa),
+        destino: escola?.calcada || null,
+      });
+    });
+  } else if (missao.tipo === 'vovo') {
+    const terminal = missao.lugar || lugaresDaFamilia(mapa).terminal;
+    const casa = calcadaDaCasa(missao.numero, mapa);
+    lista.push({
+      chave: `${indice}:vovo`,
+      tipo: 'vovo',
+      bicho: BICHO_DA_VOVO,
+      modo: missao.aBordo ? 'sentado' : 'esperando',
+      assento: 0,
+      calcada: terminal?.calcada || null,
+      destino: casa?.porta || casa || null,
+    });
+  }
+  return lista;
+}
+
+export function criarVisualDaFamilia({ cidade, grupoMissoes, mapa, reduzirMovimento = false }) {
   let relogio = 0;
   let ladoAtual = null;
   let segurarPisca = 0;
@@ -46,6 +101,11 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
   /** Mercado (D3): carrinho atrás do carro e sacolas indo dele para o porta-malas. */
   let mercado = null;
   let portaMalas = 0;
+  /** Amiguinhos e vovó (D4): chave → { obj, modo, t, assento, destino, pos }. */
+  const pessoas = new Map();
+  /** Casquinha que aparece em cima do carro quando o sorvete certo é escolhido. */
+  let casquinha = null;
+  let sorveteMostrado = -1;
   const vecTampa = new THREE.Vector3();
   const vecDe = new THREE.Vector3();
   const vecPara = new THREE.Vector3();
@@ -63,6 +123,150 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     descartar(posto.medidor);
     descartar(posto.mangueira);
     posto = null;
+  }
+
+  function novaPessoa(p) {
+    const obj = criarBichinho(p.bicho);
+    if (p.tipo === 'amigo') vestirAmiguinho(obj, p.mochila);
+    else vestirVovo(obj);
+    obj.userData.mala && grupoMissoes.add(obj.userData.mala);
+    return obj;
+  }
+
+  function soltarPessoa(chave) {
+    const r = pessoas.get(chave);
+    if (!r) return;
+    descartar(r.obj.userData.mala);
+    descartar(r.obj);
+    pessoas.delete(chave);
+  }
+
+  function limparPessoas() {
+    for (const chave of [...pessoas.keys()]) soltarPessoa(chave);
+    descartar(casquinha);
+    casquinha = null;
+  }
+
+  /** Posição no mundo do assento `i` do carro. */
+  function assentoNoMundo(carro, i, alvo) {
+    const assento = carro.userData.assentos?.[i];
+    alvo.copy(assento || new THREE.Vector3(0, 0.72, 0));
+    return carro.localToWorld(alvo);
+  }
+
+  function colocarSentado(carro, r) {
+    if (r.obj.parent !== carro) {
+      r.obj.parent?.remove(r.obj);
+      carro.add(r.obj);
+    }
+    const assento = carro.userData.assentos?.[r.assento];
+    if (assento) r.obj.position.set(assento.x, assento.y - BAIXAR_SENTADO, assento.z);
+    r.obj.rotation.set(0, 0, 0);
+    r.obj.scale.setScalar(ESCALA_SENTADO);
+  }
+
+  function colocarNaCalcada(r, x, z, olharX, olharZ, pulo = 0) {
+    if (r.obj.parent !== grupoMissoes) {
+      r.obj.parent?.remove(r.obj);
+      grupoMissoes.add(r.obj);
+    }
+    r.obj.position.set(x, 0.12 + pulo, z);
+    r.obj.rotation.set(0, Math.atan2(-(olharX - x), -(olharZ - z)), 0);
+    r.obj.scale.setScalar(ESCALA_NA_CALCADA);
+  }
+
+  /**
+   * Amiguinhos e vovó: esperam na calçada (pulando de leve), entram no carro com um pulinho e
+   * vão sentados; quando a missão acaba, descem e vão até a porta do destino.
+   */
+  function atualizarPessoas(estado, carro, dt, imediato) {
+    const lista = pessoasDaMissao(estado, mapa);
+    const vistas = new Set();
+    const passo = Math.max(0, dt || 0);
+    for (const p of lista) {
+      vistas.add(p.chave);
+      let r = pessoas.get(p.chave);
+      if (!r) {
+        r = { obj: novaPessoa(p), modo: p.modo, t: 0, assento: p.assento, destino: p.destino, de: null };
+        pessoas.set(p.chave, r);
+      }
+      r.destino = p.destino;
+      if (p.modo === 'esperando') {
+        r.modo = 'esperando';
+        const c = p.calcada;
+        if (!c) continue;
+        const pulo = reduzirMovimento || imediato ? 0 : Math.max(0, Math.sin(relogio * 5 + r.assento)) * 0.12;
+        // Olha para o carro (vira para ele quando ele chega).
+        colocarNaCalcada(r, c.x, c.z, carro.position.x, carro.position.z, pulo);
+        if (r.obj.userData.mala) {
+          r.obj.userData.mala.position.set(c.x + 0.6, 0.12, c.z);
+          r.obj.userData.mala.visible = true;
+        }
+      } else if (r.modo === 'esperando' || r.modo === 'entrando') {
+        // Do lugar onde estava até o assento, com um pulinho; encolhe para caber no carro.
+        if (r.modo === 'esperando') {
+          r.modo = 'entrando';
+          r.t = 0;
+          r.de = r.obj.getWorldPosition(new THREE.Vector3());
+          if (r.obj.userData.mala) r.obj.userData.mala.visible = false;
+        }
+        r.t += imediato || reduzirMovimento ? DURACAO_ENTRAR : passo;
+        const k = Math.min(1, r.t / DURACAO_ENTRAR);
+        if (k >= 1) {
+          r.modo = 'sentado';
+          colocarSentado(carro, r);
+        } else {
+          assentoNoMundo(carro, r.assento, vecPara);
+          vecDe.copy(r.de).lerp(vecPara, k);
+          colocarNaCalcada(r, vecDe.x, vecDe.z, vecPara.x, vecPara.z, Math.sin(Math.PI * k) * 1.0 + (vecPara.y - 0.4) * k);
+          r.obj.scale.setScalar(ESCALA_NA_CALCADA + (ESCALA_SENTADO * 1.2 - ESCALA_NA_CALCADA) * k);
+        }
+      } else {
+        r.modo = 'sentado';
+        colocarSentado(carro, r);
+      }
+    }
+    // Quem sumiu da lista: se estava no carro, desce até o destino; se esperava, só some.
+    for (const [chave, r] of pessoas) {
+      if (vistas.has(chave)) continue;
+      if (r.modo === 'sentado' || r.modo === 'entrando') {
+        r.modo = 'saindo';
+        r.t = 0;
+        r.de = r.obj.getWorldPosition(new THREE.Vector3());
+      }
+      if (r.modo !== 'saindo' || !r.destino) {
+        soltarPessoa(chave);
+        continue;
+      }
+      r.t += imediato || reduzirMovimento ? DURACAO_SAIR : passo;
+      const k = Math.min(1, r.t / DURACAO_SAIR);
+      vecDe.copy(r.de).lerp(vecPara.set(r.destino.x, 0, r.destino.z), k);
+      colocarNaCalcada(r, vecDe.x, vecDe.z, r.destino.x, r.destino.z, Math.abs(Math.sin(Math.PI * k * 3)) * 0.18);
+      r.obj.scale.setScalar(ESCALA_NA_CALCADA * (k > 0.85 ? Math.max(0.01, (1 - k) / 0.15) : 1));
+      if (k >= 1) soltarPessoa(chave);
+    }
+  }
+
+  /** Casquinha em cima do carro por 2,5 s quando o sorvete certo é escolhido. */
+  function atualizarSorvete(estado, carro, dt, imediato) {
+    const anterior = estado.missoes?.[(estado.indiceMissao || 0) - 1];
+    const indiceAnterior = (estado.indiceMissao || 0) - 1;
+    if (anterior?.tipo === 'sorveteria' && anterior.fase === 'entregue' && sorveteMostrado !== indiceAnterior) {
+      sorveteMostrado = indiceAnterior;
+      descartar(casquinha);
+      casquinha = criarCasquinha(obterSabor(anterior.pedido)?.hex);
+      casquinha.userData.t = 0;
+      carro.add(casquinha);
+    }
+    if (!casquinha) return;
+    casquinha.userData.t += imediato ? 0 : Math.max(0, dt || 0);
+    const t = casquinha.userData.t;
+    casquinha.position.set(0, 1.6 + Math.min(1, t * 3) * 0.5, 0);
+    casquinha.rotation.y = reduzirMovimento ? 0 : t * 2;
+    if (t > 2.5) {
+      descartar(casquinha);
+      casquinha = null;
+    }
   }
 
   function limparMercado() {
@@ -208,12 +412,15 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     if (!carro) {
       limparPosto();
       limparMercado();
+      limparPessoas();
       return;
     }
     relogio = tempoFixo ?? (relogio + Math.max(0, dt || 0));
     const missao = estado.missoes?.[estado.indiceMissao];
     atualizarPosto(estado, carro, missao, dt, imediato);
     atualizarMercado(estado, carro, missao, dt, imediato);
+    atualizarPessoas(estado, carro, dt, imediato);
+    atualizarSorvete(estado, carro, dt, imediato);
 
     // O pisca segura meio segundo depois da curva, para não piscar só uma vez.
     const lado = ladoDoPisca(estado.carro);
@@ -234,6 +441,8 @@ export function criarVisualDaFamilia({ cidade, grupoMissoes, reduzirMovimento = 
     portaMalas = 0;
     limparPosto();
     limparMercado();
+    limparPessoas();
+    sorveteMostrado = -1;
   }
 
   return { atualizar, limpar };

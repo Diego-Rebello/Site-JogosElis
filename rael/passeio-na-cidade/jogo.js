@@ -1550,7 +1550,7 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
     || tipoDaMissao(missaoAtual?.tipo)?.travaOCarro?.(missaoAtual, estado),
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
-    || Boolean(entrada?.cuidado) || Boolean(entradaDir?.frente || entradaDir?.tras || entradaDir?.esquerda || entradaDir?.direita);
+    || Boolean(entrada?.cuidado) || Boolean(entrada?.sorvete) || Boolean(entradaDir?.frente || entradaDir?.tras || entradaDir?.esquerda || entradaDir?.direita);
 
   if (emMovimento || houveAcao || esperandoBrinquedo) {
     inativo = 0;
