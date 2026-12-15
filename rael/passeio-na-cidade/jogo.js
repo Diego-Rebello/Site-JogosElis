@@ -786,8 +786,28 @@ const zerarCamposDeAjuda = () => ({
 });
 
 /**
+ * Cumpre a missão atual: eventos `alvoCerto` e `missaoCumprida`, passa para a próxima, zera a
+ * ajuda e sorteia o lugar da próxima, se ela sorteia. Única regra de “missão cumprida”, usada pela
+ * chegada ao alvo e pelo `cumprirMissao` do `avancarPasseio` (parque, ponte e portão).
+ */
+function cumprirMissaoNoEstado(estado, missao, alvo, mapa) {
+  const indice = estado.indiceMissao || 0;
+  const eventos = [
+    { tipo: 'alvoCerto', missao, alvo },
+    { tipo: 'missaoCumprida', missao, indice },
+  ];
+  const prep = prepararMissaoAtual({ ...estado, indiceMissao: indice + 1, ...zerarCamposDeAjuda() }, mapa);
+  if (prep.eventos?.length) eventos.push(...prep.eventos);
+  return { estado: prep.estado, eventos };
+}
+
+/**
  * Aplica a chegada do veículo a um alvo ou nó terminal de missão (sem mutar o estado recebido).
  * Reutilizada tanto pelo movimento por trilhos quanto pela direção livre.
+ *
+ * Só cuida das regras da missão. O carro fica por conta de quem chama: marcar
+ * `carro.paradoNoAlvo` e `carro.setaRetidaAoParar` (trilho) ou o encaixe na pose de parada
+ * (direção livre), com a posição e a velocidade.
  */
 export function aoChegarNoAlvo(estado, alvo, mapa = MAPA, { missao } = {}) {
   const missaoAtual = missao ?? missaoAtualDe(estado);
@@ -837,16 +857,9 @@ export function aoChegarNoAlvo(estado, alvo, mapa = MAPA, { missao } = {}) {
     };
     if (res.eventos?.length) eventos.push(...res.eventos);
     if (res.cumprida) {
-      eventos.push({ tipo: 'alvoCerto', missao: missaoAtual, alvo: res.alvo ?? alvo });
-      eventos.push({ tipo: 'missaoCumprida', missao: missaoAtual, indice: proximoEstado.indiceMissao || 0 });
-      proximoEstado = {
-        ...proximoEstado,
-        indiceMissao: (proximoEstado.indiceMissao || 0) + 1,
-        ...zerarCamposDeAjuda(),
-      };
-      const prep = prepararMissaoAtual(proximoEstado, mapa);
-      proximoEstado = prep.estado;
-      if (prep.eventos?.length) eventos.push(...prep.eventos);
+      const cumprida = cumprirMissaoNoEstado(proximoEstado, missaoAtual, res.alvo ?? alvo, mapa);
+      proximoEstado = cumprida.estado;
+      eventos.push(...cumprida.eventos);
     } else if (res.zerarAjuda) {
       proximoEstado = {
         ...proximoEstado,
@@ -989,45 +1002,39 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     if (prep.estado.historico !== historico) historico = prep.estado.historico;
     if (prep.eventos?.length) eventos.push(...prep.eventos);
   };
-  const cumprirMissao = (missao, alvo) => {
-    eventos.push({ tipo: 'alvoCerto', missao, alvo });
-    eventos.push({ tipo: 'missaoCumprida', missao, indice: indiceMissao });
-    indiceMissao += 1;
-    zerarAjuda();
-    prepararProximaSePreciso();
-  };
-  const aplicarChegada = (alvo, missao) => {
-    const res = aoChegarNoAlvo({
-      ...estado,
-      missoes,
-      indiceMissao,
-      carro,
-      ponte,
-      portao,
-      baloesNoCarro,
-      baloesEntregues,
-      itens,
-      passageiro,
-      sujo,
-      lavando,
-      acao,
-      bandido,
-      bandidoNoBanco,
-      obra,
-      obrasFeitas,
-      socorro,
-      sirene,
-      historico,
-      tentativas,
-      ajudaVisivel,
-      inativo,
-      inatividadeAvisada,
-      blocos: espelharBlocos(brincadeira, blocosBase),
-      brincadeira,
-      feitos,
-      concluido,
-    }, alvo, mapa, { missao });
-    const prox = res.estado;
+  // Fotografa as variáveis do passo num estado, para as regras puras (`aoChegarNoAlvo`,
+  // `cumprirMissaoNoEstado`), e depois absorve o estado que elas devolvem.
+  const fotografarEstado = () => ({
+    ...estado,
+    missoes,
+    indiceMissao,
+    carro,
+    ponte,
+    portao,
+    baloesNoCarro,
+    baloesEntregues,
+    itens,
+    passageiro,
+    sujo,
+    lavando,
+    acao,
+    bandido,
+    bandidoNoBanco,
+    obra,
+    obrasFeitas,
+    socorro,
+    sirene,
+    historico,
+    tentativas,
+    ajudaVisivel,
+    inativo,
+    inatividadeAvisada,
+    blocos: espelharBlocos(brincadeira, blocosBase),
+    brincadeira,
+    feitos,
+    concluido,
+  });
+  const absorverEstado = prox => {
     baloesNoCarro.splice(0, baloesNoCarro.length, ...(prox.baloesNoCarro || []));
     baloesEntregues.splice(0, baloesEntregues.length, ...(prox.baloesEntregues || []));
     itens.splice(0, itens.length, ...(prox.itens || []));
@@ -1051,6 +1058,15 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     ajudaVisivel = Boolean(prox.ajudaVisivel);
     inativo = prox.inativo;
     inatividadeAvisada = Boolean(prox.inatividadeAvisada);
+  };
+  const cumprirMissao = (missao, alvo) => {
+    const res = cumprirMissaoNoEstado(fotografarEstado(), missao, alvo, mapa);
+    absorverEstado(res.estado);
+    eventos.push(...res.eventos);
+  };
+  const aplicarChegada = (alvo, missao) => {
+    const res = aoChegarNoAlvo(fotografarEstado(), alvo, mapa, { missao });
+    absorverEstado(res.estado);
     if (res.eventos?.length) eventos.push(...res.eventos);
   };
   const tentarAbrirPortao = motivo => {
