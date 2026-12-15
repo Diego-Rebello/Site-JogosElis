@@ -1323,6 +1323,9 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
     }
     // O paciente e o carro sem combustível: a mesma lista dá a zona de chegada junto deles (chegada.js).
     obstaculosVivos.push(...obstaculosVivosDaMissao(missaoDir));
+    // Os carros do trânsito (cidade grande, P20): o freio de segurança segura o carro antes deles.
+    const transito = Array.isArray(entrada?.transito) ? entrada.transito : [];
+    obstaculosVivos.push(...transito);
 
     const estadoParaVel = { ...estado, carro, sujo, lavando };
     const fatorMissao = tipoDaMissao(missaoDir?.tipo)?.fatorVelocidade?.(missaoDir, estadoParaVel, mapa) ?? 1;
@@ -1342,6 +1345,7 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
       semaforo,
       linhaSemaforo: linha,
       obstaculosVivos,
+      circulosDinamicos: transito,
       fatorVelocidade,
     });
 

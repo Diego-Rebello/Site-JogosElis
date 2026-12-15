@@ -361,10 +361,16 @@ export function resolverColisao(
   x = 0,
   z = 0,
   raio = RAIO_CARRO,
-  { ponteBaixa = true, portaoAberto = true } = {},
+  { ponteBaixa = true, portaoAberto = true, circulos = null } = {},
 ) {
   const mundo = mundoOuMapa?.grade ? mundoOuMapa : criarMundoDeColisao(mundoOuMapa);
   const candidatas = consultarGrade(mundo, x, z, raio + 1.5);
+  // Peças que andam (os carros do trânsito, P20): círculos sólidos só deste passo.
+  for (const c of circulos || []) {
+    if (Math.abs(c.x - x) < raio + c.raio + 1 && Math.abs(c.z - z) < raio + c.raio + 1) {
+      candidatas.push({ kind: 'circle', x: c.x, z: c.z, raio: c.raio, tipo: 'transito' });
+    }
+  }
   if (!ponteBaixa && mundo.dinamicos.barreirasPonte.length) {
     candidatas.push(...mundo.dinamicos.barreirasPonte);
   }

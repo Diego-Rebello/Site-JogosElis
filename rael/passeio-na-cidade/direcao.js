@@ -527,7 +527,9 @@ export function passoDaDirecao(estadoBase, entrada = {}, dt = 0, contexto = {}) 
     const nx = s.x + fx * s.velocidade * h;
     const nz = s.z + fz * s.velocidade * h;
 
-    const col = resolverColisao(mundo, nx, nz, RAIO_CARRO, { ponteBaixa, portaoAberto });
+    const col = resolverColisao(mundo, nx, nz, RAIO_CARRO, {
+      ponteBaixa, portaoAberto, circulos: contexto.circulosDinamicos,
+    });
     const dxEfetivo = col.x - s.x;
     const dzEfetivo = col.z - s.z;
     const distEfetiva = Math.hypot(dxEfetivo, dzEfetivo);

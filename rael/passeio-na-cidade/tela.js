@@ -19,6 +19,10 @@ import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
 import { poseDoCarro } from './animacoes.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
+import { avancarTransito, criarTransito, obstaculosDoTransito } from './transito.js';
+import { atualizarTransito3D, criarTransito3D } from './cena/transito-3d.js';
+import { obstaculosVivosDaMissao } from './chegada.js';
+import { RAIO_CARRO } from './colisao.js';
 import {
   aplicarEstadoVisual,
   atualizarDetalheDaCidade,
@@ -144,6 +148,8 @@ const alturaCameraBruta = Number(opcoesDev?.get('alturaCamera'));
 const alturaCameraDev = alturaCameraBruta >= 1 && alturaCameraBruta <= 12 ? alturaCameraBruta : undefined;
 // `?detalhe=cheio`: cidade grande sem a versão simples das quadras longe (capturas de cima).
 const detalheCheioDev = opcoesDev?.get('detalhe') === 'cheio';
+// `?transito=0`: cidade grande sem os carros do trânsito (capturas e pilotos de teste).
+const semTransitoDev = opcoesDev?.get('transito') === '0';
 // `?trecho=x22z0,x0z0,12`: põe o carro nesse trecho, a essa distância do primeiro nó (capturas).
 const trechoDev = (opcoesDev?.get('trecho') || '').split(',');
 const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
@@ -205,6 +211,9 @@ definirPreferencia(configuracoes.voz);
 
 let renderizador = null;
 let cidade = null;
+/** Trânsito leve da cidade grande (P20, C6): estado de `transito.js` e o desenho dele. */
+let transito = null;
+let transito3D = null;
 let sincronizador = null;
 let estadoJogo = criarEstadoInicial({ nivel: nivelAtual });
 let larguraPalco = 1366;
@@ -1848,6 +1857,15 @@ function processarEventos(eventos) {
   else narrarSequencia(falas);
 }
 
+/** O veículo do Rael para o trânsito: onde está e um raio que cobre a lataria. */
+function raelParaOTransito() {
+  const carro = estadoJogo.carro;
+  if (!Number.isFinite(carro?.x) || !Number.isFinite(carro?.z)) return null;
+  const info = obterVeiculo(estadoJogo.veiculo || 'carro');
+  const escala = Math.max(1, ((info?.frente || 1.56) + (info?.traseira || 1.56)) / 3.12);
+  return { x: carro.x, z: carro.z, raio: RAIO_CARRO * escala };
+}
+
 function aoQuadro(dt = 0) {
   if (parado) {
     sincronizador?.atualizar(estadoJogo, 0, {
@@ -1896,6 +1914,13 @@ function aoQuadro(dt = 0) {
       sincronizador?.pularSobrevoo();
     }
 
+    if (transito) {
+      avancarTransito(transito, dt, {
+        rael: raelParaOTransito(),
+        obstaculos: obstaculosVivosDaMissao(estadoJogo.missoes?.[estadoJogo.indiceMissao]),
+      });
+      entrada.transito = obstaculosDoTransito(transito);
+    }
     const { estado: proximoEstado, eventos } = avancarPasseio(estadoJogo, dt, entrada, mapaAtual);
     estadoJogo = proximoEstado;
     processarEventos(eventos);
@@ -1906,6 +1931,7 @@ function aoQuadro(dt = 0) {
     larguraTela: larguraPalco,
     alturaTela: alturaPalco,
   });
+  atualizarTransito3D(transito3D, faseDaTela === 'passeio' ? transito : null);
   atualizarPistaDoFogo();
   const cortina = $('cortina-esconde');
   if (cortina) cortina.style.opacity = String(estadoJogo.brincadeira?.escuro || 0);
@@ -2068,6 +2094,10 @@ async function garantirRenderizador() {
       qualidade: qualidadeAtual,
     });
     renderizador.cena.add(cidade.raiz);
+    if (mapaAtual.areas?.length) {
+      transito3D = criarTransito3D();
+      renderizador.cena.add(transito3D.raiz);
+    }
     // Cidade grande (C5): troca as quadras longe pela versão simples antes de cada quadro.
     if (cidade.niveisDeDetalhe?.length && !detalheCheioDev) {
       renderizador.cena.onBeforeRender = (_r, _c, cam) => atualizarDetalheDaCidade(cidade, cam);
@@ -2098,6 +2128,7 @@ async function garantirRenderizador() {
       mapa: mapaAtual,
       sincronizador,
       obterEstado: () => estadoJogo,
+      obterTransito: () => transito,
     };
   }
   return renderizador;
@@ -2115,6 +2146,12 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   modoAtual = modo;
   faseDaTela = 'passeio';
   estadoJogo = criarEstadoParaInicio(nivel, modo);
+  transito = estadoJogo.direcao === 'livre' && !semTransitoDev
+    ? criarTransito(mapaAtual, {
+      semente: sementeDev ?? Math.floor(Math.random() * 1e9),
+      longeDe: estadoJogo.carro,
+    })
+    : null;
   avisouSemRua = false;
   rodadaRegistrada = false;
   premioDoPasseio = null;
