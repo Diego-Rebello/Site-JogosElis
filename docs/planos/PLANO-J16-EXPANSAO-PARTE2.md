@@ -718,6 +718,19 @@ tartaruguinhas e a Luz, nome e filhote.
 5. **A captura `geral`** ao lado da R2.
 6. **`npm run conferir`.**
 
+**Feito em 2026-12-14.**
+- Criada a vista dev `geral-parte2` e suporte a `?passo=p2.fim` (com as 4 marcas, 7 filhotes e berçário vazio) em `Games/ilhas-dos-dragoes/tela.js`.
+- Criado `tests/ilhas-dos-dragoes-parte2-2g.test.js` cobrindo:
+  1. **Caderno completo:** as 26 entradas da aba `misteriosa` (13 da Parte 1 + 13 da Parte 2 com textos exatos do Apêndice B) e os 7 ovos (`ORDEM_DOS_OVOS` e P10 em `OVOS_INFO`).
+  2. **Ponta a ponta com `passo()` na ordem `7 → 5 → 4 → 6`:** partindo da fixture `4/esperar`, conclui os 4 capítulos fora de ordem até `feitos: [7, 5, 4, 6]`, todas as 4 marcas (`recife`, `cadeia`, `casinha`, `tartarugas`), 7 filhotes, `parte2Completa === true`, 26 de 26 entradas misteriosas, pista `p2.fim` (`Os 7 filhotes nasceram! A ilha está cheia de vida.`) e ida/volta limpa em `salvar.js`.
+- `npm run typecheck` limpo; `npm test`: **111 arquivos verdes, 1 pulado** (`salvo-elis`), **1.135 testes verdes, 1 pulado**.
+- `npm run build`: `ilhas-dos-dragoes` **156,91 kB gzip** (456,71 kB), `expansao` **62,58 kB gzip** (184,94 kB), SW 402 itens; `npm run conferir` limpo (**33 páginas, 0 com erro**).
+- `?medir` perto da ilha com tudo aceso (`?passo=p2.fim`, 4 marcas + 7 filhotes):
+  - `geral` Normal **139 chamadas · 238.378 triângulos · 4,71 ms** / Bonito **148 chamadas · 239.396 triângulos · 4,33 ms** (≤ 260 / ≤ 280 mil).
+  - `piscina` Normal **153 chamadas · 252.806 triângulos · 4,72 ms** / Bonito **170 chamadas · 257.636 triângulos · 4,84 ms** (≤ 260 / ≤ 280 mil).
+- Captura `geral-parte2.jpg` conferida lado a lado com `docs/planos/j16-expansao-r2/capturas/geral.jpg` (0 erros).
+- Piloto CSP em `dist/` servido com `dist/_headers` usando 4 salvos novos no meio de cada capítulo (`cap4-recife`, `cap5-cantar`, `cap6-gelo`, `cap7-noite`): todos carregaram o pedaço `expansao` (HTTP 200) com `csp: []` e 0 erros no console.
+
 **Aceite:** o Diego decide se a Parte 2 vai para a `main`. O `?medir` continua até o fim da Parte 3.
 
 ---

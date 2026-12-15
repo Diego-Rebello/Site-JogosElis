@@ -246,7 +246,7 @@ async function iniciarJogo() {
     'prologo', 'nasce', 'chegada', 'chuva', 'terra', 'coco', 'verde',
     'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes', 'ovos',
     'tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia',
-    'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas',
+    'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas', 'geral-parte2',
   ]);
   const VISTAS_FIXAS = new Set([
     'geral', 'dragoes', 'especies', 'perto', 'costas', 'ninho', 'chao',
@@ -254,7 +254,7 @@ async function iniciarJogo() {
     'segredos', 'santuario',
     'prologo', 'nasce', 'chegada', 'chuva', 'terra', 'coco', 'verde', 'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes',
     'tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia',
-    'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas',
+    'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas', 'geral-parte2',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -464,7 +464,7 @@ async function iniciarJogo() {
     const FASE_POR_VISTA = {
       prologo: 0, nasce: 1, chegada: 1, chuva: 2, verde: 3, 'voo-junto': 1, amigos: 1, ovos: 1,
       bercario: 1, choca: 1, filhotes: 3, tubo: 3, 'recife-cima': 3, viveiro: 3, recife: 3, piscina: 3, cadeia: 3,
-      casinha: 3, 'casinha-blocos': 3, tartaruga: 3, tartaruguinhas: 3,
+      casinha: 3, 'casinha-blocos': 3, tartaruga: 3, tartaruguinhas: 3, 'geral-parte2': 3,
     };
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo && expInicial) {
@@ -472,11 +472,12 @@ async function iniciarJogo() {
       const ehParte2Passo = partesPasso[0] === 'p2';
       const capStr = ehParte2Passo ? partesPasso[1] : partesPasso[0];
       const etStr = ehParte2Passo ? partesPasso[2] : partesPasso[1];
+      const ehFimParte2 = ehParte2Passo && capStr === 'fim';
       const cap = ehParte2Passo
-        ? (Number.isInteger(Number(capStr)) ? Math.max(4, Math.min(7, Number(capStr))) : 4)
+        ? (ehFimParte2 ? null : (Number.isInteger(Number(capStr)) ? Math.max(4, Math.min(7, Number(capStr))) : 4))
         : (Number.isInteger(Number(capStr)) ? Math.max(0, Math.min(4, Number(capStr))) : 0);
       const etapasValidas = ehParte2Passo
-        ? (expInicial.ETAPAS_PARTE_2?.[cap] ?? ['voar'])
+        ? (ehFimParte2 ? ['fim'] : (expInicial.ETAPAS_PARTE_2?.[cap] ?? ['voar']))
         : (expInicial.ETAPAS_POR_CAPITULO[cap] ?? expInicial.ETAPAS_POR_CAPITULO[0]);
       const etapaPasso = etapasValidas.includes(etStr) ? etStr : etapasValidas[0];
       faseDev = opcoesDev.ilha ?? (ehParte2Passo ? 3 : expInicial.faseDoPasso(cap, etapaPasso));
@@ -522,21 +523,37 @@ async function iniciarJogo() {
       if (ehParte2Passo || cap >= 2) filhotesPasso.brasa = { nome: 'Fagulha', dia: 20 };
       if (ehParte2Passo || cap >= 3) filhotesPasso.nuvem = { nome: 'Garoa', dia: 20 };
       if (ehParte2Passo || cap >= 4) filhotesPasso.folha = { nome: 'Broto', dia: 21 };
+      if (ehFimParte2) {
+        filhotesPasso.agua = { nome: 'Marola', dia: 21 };
+        filhotesPasso.cristal = { nome: 'Quartzo', dia: 22 };
+        filhotesPasso.gelo = { nome: 'Geada', dia: 23 };
+        filhotesPasso.lua = { nome: 'Luar', dia: 25 };
+      }
 
       const parte2Passo = ehParte2Passo
-        ? {
-          ...expInicial.criarEstadoParte2(),
-          capitulo: cap,
-          etapa: etapaPasso,
-          marcas: cap === 4 && ['ver', 'ovo', 'nome'].includes(etapaPasso)
-            ? ['recife']
-            : (cap === 5 && ['ovo', 'nome'].includes(etapaPasso)
-              ? ['recife', 'cadeia']
-              : (cap === 6 && etapaPasso === 'nome'
-                ? ['recife', 'cadeia', 'casinha']
-                : (cap === 7 && etapaPasso === 'nome' ? ['recife', 'cadeia', 'casinha', 'tartarugas'] : []))),
-          ninho: cap === 7 && ['pergunta', 'dormir', 'noite', 'nome'].includes(etapaPasso) ? { dia: 16 } : null,
-        }
+        ? (ehFimParte2
+          ? {
+            ...expInicial.criarEstadoParte2(),
+            capitulo: null,
+            etapa: null,
+            feitos: [4, 5, 6, 7],
+            marcas: ['recife', 'cadeia', 'casinha', 'tartarugas'],
+            recife: [0, 2, 4, 5, 7],
+            ninho: { dia: 16 },
+          }
+          : {
+            ...expInicial.criarEstadoParte2(),
+            capitulo: cap,
+            etapa: etapaPasso,
+            marcas: cap === 4 && ['ver', 'ovo', 'nome'].includes(etapaPasso)
+              ? ['recife']
+              : (cap === 5 && ['ovo', 'nome'].includes(etapaPasso)
+                ? ['recife', 'cadeia']
+                : (cap === 6 && etapaPasso === 'nome'
+                  ? ['recife', 'cadeia', 'casinha']
+                  : (cap === 7 && etapaPasso === 'nome' ? ['recife', 'cadeia', 'casinha', 'tartarugas'] : []))),
+            ninho: cap === 7 && ['pergunta', 'dormir', 'noite', 'nome'].includes(etapaPasso) ? { dia: 16 } : null,
+          })
         : expInicial.criarEstadoParte2();
 
       estado = {
@@ -627,11 +644,12 @@ async function iniciarJogo() {
           },
         };
       }
-      if (['tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia', 'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas'].includes(opcoesDev.vista)) {
+      if (['tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia', 'casinha', 'casinha-blocos', 'tartaruga', 'tartaruguinhas', 'geral-parte2'].includes(opcoesDev.vista)) {
         const ehPiscina = opcoesDev.vista === 'piscina';
         const ehCadeia = opcoesDev.vista === 'cadeia';
         const ehCasinha = opcoesDev.vista === 'casinha';
         const ehTartaruguinhas = opcoesDev.vista === 'tartaruguinhas';
+        const ehGeralParte2 = opcoesDev.vista === 'geral-parte2';
         estado = {
           ...estado,
           relogio: ehTartaruguinhas ? { dia: 17, hora: 19.6 } : estado.relogio,
@@ -642,13 +660,26 @@ async function iniciarJogo() {
             capitulo: 4,
             etapa: 'esperar',
             bercario: { x: expInicial.PRAIA_DO_BERCARIO.x, z: expInicial.PRAIA_DO_BERCARIO.z },
-            filhotes: { brasa: { nome: 'Fagulha', dia: 21 }, nuvem: { nome: 'Garoa', dia: 22 }, folha: { nome: 'Broto', dia: 23 } },
+            filhotes: ehGeralParte2
+              ? {
+                brasa: { nome: 'Fagulha', dia: 21 },
+                nuvem: { nome: 'Garoa', dia: 22 },
+                folha: { nome: 'Broto', dia: 23 },
+                agua: { nome: 'Marola', dia: 24 },
+                cristal: { nome: 'Quartzo', dia: 25 },
+                gelo: { nome: 'Geada', dia: 26 },
+                lua: { nome: 'Luar', dia: 27 },
+              }
+              : { brasa: { nome: 'Fagulha', dia: 21 }, nuvem: { nome: 'Garoa', dia: 22 }, folha: { nome: 'Broto', dia: 23 } },
             dados: {},
             parte2: {
               ...expInicial.criarEstadoParte2(),
-              marcas: ehPiscina ? ['recife'] : (ehCadeia ? ['cadeia'] : (ehCasinha ? ['casinha'] : [])),
-              recife: ehPiscina ? [0, 2, 4, 5, 7] : [],
-              ninho: ehTartaruguinhas ? { dia: 16 } : null,
+              feitos: ehGeralParte2 ? [4, 5, 6, 7] : [],
+              marcas: ehGeralParte2
+                ? ['recife', 'cadeia', 'casinha', 'tartarugas']
+                : (ehPiscina ? ['recife'] : (ehCadeia ? ['cadeia'] : (ehCasinha ? ['casinha'] : []))),
+              recife: (ehPiscina || ehGeralParte2) ? [0, 2, 4, 5, 7] : [],
+              ninho: (ehTartaruguinhas || ehGeralParte2) ? { dia: 16 } : null,
             },
           },
         };
@@ -686,6 +717,10 @@ async function iniciarJogo() {
     switch (opcoesDev.vista) {
       case 'geral':
         focoInicial = opcoesDev.ilha !== null && C_ILHA ? { x: C_ILHA.x, z: C_ILHA.z } : { x: 0, z: 0 };
+        detalheFixo = 4;
+        break;
+      case 'geral-parte2':
+        if (C_ILHA) focoInicial = { x: C_ILHA.x, z: C_ILHA.z };
         detalheFixo = 4;
         break;
       case 'prologo':
@@ -992,6 +1027,14 @@ async function iniciarJogo() {
           alvoControle = [0, 0, -40];
           focoAgua = { x: 0, z: 0 };
         }
+        ceu.configurarSombraGeral();
+        break;
+      case 'geral-parte2':
+        if (!C_ILHA) break;
+        ceu.aplicarNevoa(1400, 3200);
+        olhar([C_ILHA.x + 150, 190, C_ILHA.z - 210], [C_ILHA.x - 5, 0, C_ILHA.z + 10], 45);
+        alvoControle = [C_ILHA.x - 5, 0, C_ILHA.z + 10];
+        focoAgua = { x: C_ILHA.x, z: C_ILHA.z };
         ceu.configurarSombraGeral();
         break;
       case 'prologo': {
