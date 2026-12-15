@@ -17,6 +17,12 @@ export const MISSOES_DO_DIA_POR_NIVEL = Object.freeze({ curto: 2, medio: 3, long
  */
 export const CARTAS_DO_DIA = Object.freeze([
   Object.freeze({
+    id: 'posto',
+    primeira: true,
+    existe: lugares => Boolean(lugares?.posto),
+    missoes: () => [{ tipo: 'posto' }],
+  }),
+  Object.freeze({
     id: 'lavar',
     existe: (_l, mapa) => Boolean(mapa?.lavaRapido && mapa?.pocas?.length),
     missoes: () => [{ tipo: 'lama' }, { tipo: 'lavaRapido' }],

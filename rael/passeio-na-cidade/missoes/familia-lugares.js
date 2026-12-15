@@ -118,6 +118,7 @@ export function lugaresDaFamilia(mapa = MAPA) {
         ...rua,
         anel: { x: cobertura.x, z: cobertura.z },
         raioAnel: 3.4,
+        escolherPose: 'perto',
         poses: [
           { x: cobertura.x, z: cobertura.z - 2.1, rumo: -Math.PI / 2 },
           { x: cobertura.x, z: cobertura.z + 2.1, rumo: Math.PI / 2 },

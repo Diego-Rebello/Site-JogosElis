@@ -48,6 +48,7 @@ import {
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
+import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
 import {
   DODOIS,
   alvoDoHospital,
@@ -453,9 +454,34 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   // `lugarSorteado`: grava aqui o histórico do estado (o lido do localStorage mais esse sorteio).
   salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
-  const posicionarNoAlvo = acaoDev !== null
+  // P20, Fase D: missão do Carro da família com lugar fora da rua (posto, vaga, drive-thru): com
+  // `?acao=N` o carro já começa encaixado na pose do lugar, com a ação no passo N.
+  const defDaFamilia = missao && tipoDaMissao(missao.tipo)?.familia === 'familia' ? tipoDaMissao(missao.tipo) : null;
+  if (defDaFamilia && acaoDev !== null && estado.direcao === 'livre') {
+    const alvo = defDaFamilia.alvoAtual?.(missao, estado, mapaAtual);
+    const pose = alvo?.poses?.[0];
+    if (pose) {
+      estado = {
+        ...estado,
+        carro: { ...estado.carro, x: pose.x, z: pose.z, rumo: pose.rumo, velocidade: 0, paradoNoAlvo: alvo.id },
+      };
+      const parou = defDaFamilia.aoParar?.(estado, missao, alvo);
+      if (parou?.estado) estado = parou.estado;
+      if (estado.acao) {
+        estado = {
+          ...estado,
+          acao: criarAcao(estado.acao.acao, {
+            passoInicial: acaoDev,
+            animando: acaoDev > 0 ? 0.5 : 0,
+            total: estado.acao.total,
+          }),
+        };
+      }
+    }
+  }
+  const posicionarNoAlvo = !defDaFamilia && (acaoDev !== null
     || Boolean(missao?.tipo === 'socorro' && (socorroDev?.modo === 'entregando' || socorroDev?.modo === 'curado' || socorroDev?.modo === 'consulta'))
-    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja'));
+    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja')));
   if (posicionarNoAlvo) {
     const alvo = (missao?.tipo === 'socorro' && missao.aBordo) ? alvoDoHospital(mapaAtual) : missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
@@ -1656,6 +1682,7 @@ const REACOES = Object.freeze({
         : 'Achamos o buraco! Aperta o botão do cimento!',
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
       maca: 'Chegamos! Aperta o botão da maca!',
+      gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
     };
     ctx.falas.push(falas[evento.acao] || FALAS_LEMBRETE_ACAO[evento.acao]);
   },
@@ -1674,6 +1701,10 @@ const REACOES = Object.freeze({
       tocar('mola');
       if (evento.passo === 1) ctx.falas.push('Enchendo!');
       else if (evento.passo === 2) ctx.falas.push('Quase cheio!');
+    } else if (evento.acao === 'gasolina') {
+      tocar(evento.passo === 3 ? 'despejo' : 'mola');
+      const fala = FALAS_PASSO_GASOLINA[evento.passo - 1];
+      if (fala) ctx.falas.push(fala);
     } else if (evento.acao === 'maca') {
       const nomeBicho = BICHOS[missaoAtualDe(estadoJogo)?.bicho]?.nome || 'bichinho';
       if (evento.passo === 1) {

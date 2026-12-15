@@ -125,12 +125,17 @@ export function distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, est
  */
 export function poseCanonicoDoAlvo(alvo, missao, estado, mapa = MAPA) {
   if (!alvo?.parada) return null;
-  // Alvo fora da rua (vaga, bomba do posto, guichê): poses prontas; vale a de rumo mais perto.
+  // Alvo fora da rua (vaga, bomba do posto, guichê): poses prontas; vale a de rumo mais perto
+  // ou, com `escolherPose: 'perto'` (os dois lados da ilha do posto), a mais perto do carro.
   if (Array.isArray(alvo.poses) && alvo.poses.length) {
     const rumoAtual = normalizarAngulo(estado?.carro?.rumo ?? Math.PI);
-    const melhor = alvo.poses.reduce((m, p) => (
-      Math.abs(diferencaAngular(rumoAtual, p.rumo)) < Math.abs(diferencaAngular(rumoAtual, m.rumo)) ? p : m
-    ));
+    const cx = estado?.carro?.x;
+    const cz = estado?.carro?.z;
+    const pertoDoCarro = alvo.escolherPose === 'perto' && Number.isFinite(cx) && Number.isFinite(cz);
+    const custo = p => (pertoDoCarro
+      ? Math.hypot(p.x - cx, p.z - cz)
+      : Math.abs(diferencaAngular(rumoAtual, p.rumo)));
+    const melhor = alvo.poses.reduce((m, p) => (custo(p) < custo(m) ? p : m));
     return {
       x: melhor.x,
       z: melhor.z,

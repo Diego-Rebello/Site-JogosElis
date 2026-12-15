@@ -26,6 +26,7 @@ import { montarModoParque } from './missoes/parque.js';
 import './missoes/passageiro.js';
 import './missoes/ponte.js';
 import './missoes/portao.js';
+import './missoes/posto.js';
 import './missoes/socorro.js';
 import {
   NUMEROS_POR_EXTENSO, ehMesmoTipoDeMissao, listarTiposDeMissao, numeroNoComeco,

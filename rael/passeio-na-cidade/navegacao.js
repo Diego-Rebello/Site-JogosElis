@@ -88,6 +88,9 @@ export function projetarNaArestaMaisPerto(
  * Calcula a rota mais curta pelo grafo de ruas a partir da posição `(carro.x, carro.z)`
  * até `alvo.parada`, respeitando ponte levantada e portão trancado.
  */
+/** Distância do meio da rua a partir da qual o carro conta como fora dela (no estacionamento). */
+const DIST_FORA_DA_RUA = 3.2;
+
 export function calcularRotaLivre(estado, alvo, mapa = MAPA) {
   if (!estado || estado.concluido || !alvo?.parada || !alvo?.aresta) return null;
   const cx = estado.carro?.x;
@@ -149,8 +152,19 @@ export function calcularRotaLivre(estado, alvo, mapa = MAPA) {
     }
     adicionarPonto(pontos, alvo.parada);
   }
-  // Alvo fora da rua (vaga, bomba, guichê): a rota termina no meio do anel, saindo da rua.
-  if (alvo.anel) adicionarPonto(pontos, alvo.anel);
+  // Alvo fora da rua (vaga, bomba, guichê): a rota termina no meio do anel, saindo da rua. Se o
+  // carro já saiu da rua na direção dele (mais perto do anel que a própria rua, ou fora da rua a
+  // poucos metros, como dentro do estacionamento), vai direto, sem voltar para o meio da rua.
+  if (alvo.anel) {
+    const distAnel = Math.hypot(alvo.anel.x - cx, alvo.anel.z - cz);
+    const ruaAteAnel = Math.hypot(alvo.anel.x - alvo.parada.x, alvo.anel.z - alvo.parada.z);
+    const foraDaRua = proj.distAteAresta > DIST_FORA_DA_RUA;
+    if (distAnel < ruaAteAnel + 0.3 || (foraDaRua && distAnel < 15)) {
+      pontos = [];
+      adicionarPonto(pontos, { x: cx, z: cz });
+    }
+    adicionarPonto(pontos, alvo.anel);
+  }
 
   let comprimentoTotal = 0;
   for (let i = 0; i < pontos.length - 1; i += 1) {

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { PASSOS_ACAO, avancarAcao, criarAcao, passosDaAcao } from '../rael/passeio-na-cidade/acao.js';
 import { obterMapaGrande } from '../rael/passeio-na-cidade/bairros.js';
 import { aneisDaMissao, poseCanonicoDoAlvo } from '../rael/passeio-na-cidade/chegada.js';
-import { criarEstadoInicial, criarPasseio } from '../rael/passeio-na-cidade/jogo.js';
+import {
+  avancarPasseio, criarEstadoInicial, criarPasseio, pularParaMissao, rotaAteAlvo,
+} from '../rael/passeio-na-cidade/jogo.js';
+import { diferencaAngular } from '../rael/passeio-na-cidade/direcao.js';
 import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
 import { montarDiaDaFamilia } from '../rael/passeio-na-cidade/missoes.js';
 import { MISSOES_DO_DIA_POR_NIVEL } from '../rael/passeio-na-cidade/missoes/familia.js';
@@ -23,6 +26,89 @@ import {
   salvarCorDaFamilia,
   veiculoDisponivel,
 } from '../rael/passeio-na-cidade/veiculos.js';
+
+/** Ponto a `dist` metros ao longo da rota (para o piloto mirar). */
+function pontoAFrente(pontos, dist) {
+  let acc = 0;
+  for (let i = 0; i < pontos.length - 1; i += 1) {
+    const a = pontos[i];
+    const b = pontos[i + 1];
+    const c = Math.hypot(b.x - a.x, b.z - a.z);
+    if (c < 1e-6) continue;
+    if (acc + c >= dist) {
+      const f = (dist - acc) / c;
+      return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, fx: (b.x - a.x) / c, fz: (b.z - a.z) / c };
+    }
+    acc += c;
+  }
+  const b = pontos.at(-1);
+  return { x: b.x, z: b.z, fim: true };
+}
+
+/**
+ * Piloto do teste: dirige só com teclas seguindo a rota da seta-guia, toca o botão da ação quando
+ * ela aparece e responde as escolhas com `escolher(estado)`. Para quando a missão `indice` acaba.
+ */
+function jogarAteMissaoAcabar(inicial, mapa, { maxSegundos = 180, escolher = null } = {}) {
+  const DT = 1 / 30;
+  const faixa = mapa.faixaDireita ?? 1.1;
+  let est = inicial;
+  const indice = est.indiceMissao;
+  const eventos = [];
+  let t = 0;
+  let tocouEm = -9;
+  let reAte = -1;
+  while (t < maxSegundos && est.indiceMissao === indice && !est.concluido) {
+    const entrada = { direcaoLivre: { frente: false, tras: false, esquerda: false, direita: false } };
+    const escolha = escolher?.(est);
+    if (escolha) {
+      if (t - tocouEm > 1) {
+        Object.assign(entrada, escolha);
+        tocouEm = t;
+      }
+    } else if (est.acao) {
+      if ((est.acao.animando ?? 0) <= 0 && t - tocouEm > 0.4) {
+        entrada.acaoToque = true;
+        tocouEm = t;
+      }
+    } else {
+      const rota = rotaAteAlvo(est, mapa);
+      if (rota?.pontos?.length >= 2) {
+        const p = pontoAFrente(rota.pontos, 4.5);
+        const tx = p.fim ? p.x : p.x - p.fz * faixa;
+        const tz = p.fim ? p.z : p.z + p.fx * faixa;
+        const dx = tx - est.carro.x;
+        const dz = tz - est.carro.z;
+        const diff = diferencaAngular(est.carro.rumo, Math.atan2(-dx, -dz));
+        const v = est.carro.velocidade || 0;
+        if (t < reAte) {
+          entrada.direcaoLivre.tras = true;
+        } else if (Math.abs(diff) > 1.9 && Math.hypot(dx, dz) < 8 && v < 1) {
+          reAte = t + 1.2;
+          entrada.direcaoLivre.tras = true;
+        } else {
+          entrada.direcaoLivre.frente = !(Math.abs(diff) > 0.45 && v > 2.5);
+          entrada.direcaoLivre.esquerda = diff > 0.06;
+          entrada.direcaoLivre.direita = diff < -0.06;
+        }
+      }
+    }
+    const r = avancarPasseio(est, DT, entrada, mapa);
+    eventos.push(...r.eventos);
+    est = r.estado;
+    t += DT;
+  }
+  return { estado: est, eventos, segundos: t };
+}
+
+/** Dia da família na Cidade Grande já na missão `tipo`. */
+function diaNaMissao(tipo, { nivel = 'medio', semente = 11 } = {}) {
+  const mapa = obterMapaGrande();
+  const estado = criarPasseio({
+    nivel, veiculo: 'familia', direcao: 'livre', mapa, sortear: geradorComSemente(semente),
+  });
+  return { mapa, estado: pularParaMissao(estado, tipo, mapa) };
+}
 
 function armazenamento() {
   const dados = new Map();
@@ -155,5 +241,38 @@ describe('Passeio na Cidade — P20 D1: peças novas da chegada e da ação', ()
   it('missão sem tipo que trave o carro continua com anéis (aneisDaMissao segue igual)', () => {
     const estado = criarEstadoInicial({ veiculo: 'carro', missoes: [{ tipo: 'casa', numero: 1 }] });
     expect(Array.isArray(aneisDaMissao(estado, MAPA))).toBe(true);
+  });
+});
+
+describe('Passeio na Cidade — P20 D2: posto de gasolina', () => {
+  it('o Dia da família começa no posto (o tanque está quase vazio)', () => {
+    const mapa = obterMapaGrande();
+    for (let semente = 1; semente <= 10; semente += 1) {
+      const plano = montarDiaDaFamilia('curto', geradorComSemente(semente), { mapa });
+      if (plano.missoes.some(m => m.tipo === 'posto')) expect(plano.missoes[0].tipo).toBe('posto');
+    }
+  });
+
+  it('dirige até a bomba, enche o tanque em 3 toques e segue o dia', () => {
+    const { mapa, estado } = diaNaMissao('posto');
+    expect(estado.missoes[estado.indiceMissao].lugar.id).toBe('posto');
+    const { estado: fim, eventos } = jogarAteMissaoAcabar(estado, mapa);
+    expect(fim.indiceMissao).toBe(estado.indiceMissao + 1);
+    expect(eventos.filter(e => e.tipo === 'acaoPedida').map(e => e.acao)).toEqual(['gasolina']);
+    expect(eventos.filter(e => e.tipo === 'acaoPasso').map(e => e.passo)).toEqual([1, 2, 3]);
+    expect(fim.feitos?.tanquesCheios).toBe(1);
+    expect(fim.acao).toBeNull();
+    // O carro termina parado do lado de uma das bombas, debaixo da cobertura.
+    const posto = lugaresDaFamilia(mapa).posto;
+    expect(Math.abs(fim.carro.z - posto.z)).toBeCloseTo(2.1, 1);
+  });
+
+  it('a rota vai direto para o anel quando o carro já saiu da rua na direção dele', () => {
+    const { mapa, estado } = diaNaMissao('posto');
+    const posto = lugaresDaFamilia(mapa).posto;
+    const perto = { ...estado, carro: { ...estado.carro, x: posto.x - 0.5, z: 2.3, rumo: Math.PI } };
+    const rota = calcularRotaLivre(perto, posto, mapa);
+    expect(rota.pontos).toHaveLength(2);
+    expect(rota.pontos[1]).toMatchObject({ x: posto.anel.x, z: posto.anel.z });
   });
 });
