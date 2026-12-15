@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { AMIGOS_IDS } from '../Games/ilhas-dos-dragoes/amigos.js';
 import {
+  ALTURA_VOO_BAIXO_TARTARUGA,
   LUGARES_DO_FRIO,
   NINHO_TARTARUGA,
   PISTAS_PARTE_2,
@@ -106,6 +107,45 @@ describe('J16 Parte 2 — revisão das Etapas 2E a 2G', () => {
     }
     expect(est.ilhaNova.parte2.dados?.botando).toBe(true);
     expect(tempo).toBeLessThan(260);
+  });
+
+  it('cap. 7: voando baixo, rente ao mar, ela também guia a tartaruga, que acompanha a velocidade dela', () => {
+    let est = fixture({ x: TARTARUGA_DA_LAGOA.x + 2, z: TARTARUGA_DA_LAGOA.z + 2, modo: 'nadando' });
+    est = escolherAmigoParte2(est, 'lua');
+    est.ilhaNova.parte2 = { ...est.ilhaNova.parte2, etapa: 'tartaruga' };
+    est = executarAcaoE(est).estado;
+    est = { ...est, posicao: { ...est.posicao, modo: 'voo', y: 2.5, velocidade: 10, vy: 0 } };
+    let tempo = 0;
+    let maior = 0;
+    for (let i = 0; i < 15 * 120 && !est.ilhaNova.parte2.dados?.botando; i += 1) {
+      const alvo = alvoDaParte2(est);
+      const dif = ((rumoPara(est.posicao, alvo) - est.posicao.direcao + 540) % 360) - 180;
+      const y = est.posicao.y;
+      est = passo(est, {
+        frente: true, esquerda: dif < -4, direita: dif > 4, subir: est.posicao.modo !== 'voo' || y < 1.8, descer: y > 3,
+      }, 1 / 15).estado;
+      tempo += 1 / 15;
+      expect(est.posicao.y).toBeLessThanOrEqual(ALTURA_VOO_BAIXO_TARTARUGA);
+      const tp = est.ilhaNova.parte2.dados?.tartaruga;
+      if (tp) {
+        expect(tp.esperando).toBe(false);
+        expect(alturaDoTerreno(tp.x, tp.z)).toBeLessThan(-0.15);
+        maior = Math.max(maior, Math.hypot(tp.x - est.posicao.x, tp.z - est.posicao.z));
+      }
+    }
+    expect(est.ilhaNova.parte2.dados?.botando).toBe(true);
+    expect(maior).toBeLessThan(10);
+    expect(tempo).toBeLessThan(60);
+
+    // Voando alto, ela espera, e a pista diz como voltar.
+    let alto = fixture({ x: TARTARUGA_DA_LAGOA.x + 2, z: TARTARUGA_DA_LAGOA.z + 2, modo: 'nadando' });
+    alto = escolherAmigoParte2(alto, 'lua');
+    alto.ilhaNova.parte2 = { ...alto.ilhaNova.parte2, etapa: 'tartaruga' };
+    alto = executarAcaoE(alto).estado;
+    alto = { ...alto, posicao: { ...alto.posicao, modo: 'voo', y: ALTURA_VOO_BAIXO_TARTARUGA + 4, velocidade: 10, vy: 0 } };
+    alto = passo(alto, {}, 0.1).estado;
+    expect(alto.ilhaNova.parte2.dados.tartaruga.esperando).toBe(true);
+    expect(textoDaPistaParte2(alto, 'aventura').texto).toContain('voando baixo');
   });
 
   it('cap. 7: com a Luz acesa e ela passando voando baixo por cima do mar, as 10 chegam ao mar em ≤ 40 s', () => {

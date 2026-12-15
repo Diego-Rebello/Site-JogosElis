@@ -335,7 +335,8 @@ ilhaNova.parte2 = {
 
 - **`tartaruga`:** na Lagoa (`TARTARUGA_DA_LAGOA`), E com ela nadando a ≤ 6 m da tartaruga.
   - A tartaruga **segue a Elis nadando** a 3 m atrás, só no mar (y = 0); se ela voar, a tartaruga
-    espera onde está.
+    espera onde está. *(Mudou em 2026-12-15, decisão do Diego: voando baixo, a até 4 m do mar, ela também
+    guia; ver a revisão da 2F.)*
   - **O caminho pelo mar:** conferir num teste que existe um caminho de mar da Lagoa até o
     `NINHO_TARTARUGA` sem cruzar ilha, como o da correnteza do cap. 3. A tartaruga segue a Elis e não
     o caminho; o teste só garante que ela pode chegar.
@@ -739,9 +740,13 @@ tartaruguinhas e a Luz, nome e filhote.
      piscina.
   4. **Se ela ficasse acordada até o dia respondido passar**, o sono ia para as 19h30 de um dia sem Lua cheia. Agora
      vai até a próxima Lua cheia, e o relógio nunca volta.
-- **Para o Diego decidir:** nadar é lento (3 m/s; mergulhando, 6 m/s). Levar a tartaruga da Lagoa ao ninho leva
-  **3,5 minutos nadando** ou **1 min 45 s mergulhando**. Se for longo demais para a Elis, dá para a tartaruga
-  seguir também com ela voando baixo (até uns 3 m da água). Hoje o plano diz “só no mar”.
+- **Decisão do Diego (2026-12-15): a tartaruga segue também com ela voando baixo.** Nadar é lento (3 m/s;
+  mergulhando, 6 m/s): levar a tartaruga da Lagoa ao ninho levava **3,5 minutos nadando** ou **1 min 45 s
+  mergulhando**. Agora, voando a até `ALTURA_VOO_BAIXO_TARTARUGA` (4 m) por cima do mar, ela também guia, e a
+  tartaruga acompanha a velocidade dela (15 a 34 m/s), a 3 m atrás. Pela seta, voando baixo, chega em **22 s**.
+  Com a rajada ela se adianta mais de 80 m: a tartaruga espera, e a pista diz “Volte até ela nadando ou voando
+  baixo, rente ao mar!”. Voando mais alto, a tartaruga espera, como antes. A fala do lua (A.2) mudou para
+  combinar.
 - **Para medir no i3:** a `PointLight` da Luz da lua (e a do tubo, do cap. 5) liga com `visible`. No three, isso
   muda o número de luzes e recompila os shaders da tela na 1.ª vez. Se travar ao acender a Luz, trocar por
   intensidade 0, como em `lugares.js`.
@@ -906,7 +911,7 @@ confundem; o TAMAR protege os ninhos desde 1980):
 | ler no tubo | gelo | Está morno aqui! A pedra ainda guarda o calor da lava. |
 | ler na sombra | gelo | Brrr! A sombra é mais fria. E à noite fica mais ainda. |
 | palha em cima | gelo | A palha segura o frio dentro. Era assim que guardavam gelo antes da geladeira! |
-| tartaruga seguindo | lua | Ela está vindo! Nade devagar, ela é calma. |
+| tartaruga seguindo | lua | Ela está vindo! Nade ou voe baixinho, rente ao mar, que ela vem atrás. *(era “Nade devagar, ela é calma.”; mudou com a decisão de 2026-12-15)* |
 | botar | lua | Ela cavou um buraco e pôs os ovos. Agora volta para o mar. Ela não cuida do ninho: os filhotes se viram sozinhos. |
 | pergunta errada | lua | Conte de 2 em 2: cada Lua dura 2 dias. |
 | tartaruguinhas sem a Luz | lua | Elas estão perdidas! Procuram o lado mais claro. Acenda a sua Luz por cima do mar! |

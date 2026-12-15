@@ -67,7 +67,7 @@ export const FALAS_PARTE_2 = Object.freeze({
   cap6PalhaEmCima: 'A palha segura o frio dentro. Era assim que guardavam gelo antes da geladeira!',
   cap6MaisFrioErrado: 'Olhe a tabela “O que eu medi”: qual lugar teve o menor número?',
   cap6MaisFrioCerto: 'Isso! A encosta da sombra é o lugar mais frio. Agora vamos buscar palha!',
-  cap7Seguindo: 'Ela está vindo! Nade devagar, ela é calma.',
+  cap7Seguindo: 'Ela está vindo! Nade ou voe baixinho, rente ao mar, que ela vem atrás.',
   cap7Botar: 'Ela cavou um buraco e pôs os ovos. Agora volta para o mar. Ela não cuida do ninho: os filhotes se viram sozinhos.',
   cap7PerguntaErrada: 'Conte de 2 em 2: cada Lua dura 2 dias.',
   cap7SemLuz: 'Elas estão perdidas! Procuram o lado mais claro. Acenda a sua Luz por cima do mar!',
@@ -176,13 +176,15 @@ export const PISTAS_VARIANTES_PARTE_2 = Object.freeze({
   '6.medir-passeio': 'Meça o frio na praia e na encosta da sombra. Onde o ovo do gelo vai ficar?',
   '6.medir-noite': 'Agora falta medir de noite. Durma no Ninho até a noite e meça de novo.',
   '6.medir-dia': 'Agora falta medir de dia. Durma no Ninho até de manhã e meça de novo.',
-  '7.botar-rota': 'Leve a tartaruga pelo mar, por fora da Ilha do Ninho, até a praia de areia preta.',
+  '7.botar-rota': 'Leve a tartaruga pelo mar, por fora da Ilha do Ninho, até a praia de areia preta. Voe baixinho ou nade.',
 });
 
 const CAPITULOS_SET = new Set(CAPITULOS_PARTE_2);
 const MARCAS_SET = new Set(MARCAS_DA_PARTE_2);
 const LUGARES_FRIO_SET = new Set(LUGARES_DO_FRIO.map(l => l.id));
 const ETAPAS_SEM_AMIGO = new Set(['dormir', 'ver', 'ovo', 'nome']);
+/** Até esta altura (m acima do mar), voando, ela ainda guia a tartaruga do cap. 7. */
+export const ALTURA_VOO_BAIXO_TARTARUGA = 4;
 /** Onde ela fica na cena do ovo-d’água: na grama, do lado da terra, olhando a piscina. */
 function lugarDaElisNaPiscina() {
   const a = ((LADOS.piscina + 180) * Math.PI) / 180;
@@ -1221,7 +1223,10 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
     const tart = p2.dados?.tartaruga ?? { x: TARTARUGA_DA_LAGOA.x, z: TARTARUGA_DA_LAGOA.z, rumo: 0, esperando: false };
     const distP = Math.hypot(p.x - tart.x, p.z - tart.z);
     const pertoDoNinhoJogador = Math.hypot(p.x - NINHO_TARTARUGA.x, p.z - NINHO_TARTARUGA.z) <= 20 && (p.y ?? 0) <= 2.5;
-    const naAgua = p.modo === 'nadando' || p.modo === 'mergulho' || pertoDoNinhoJogador;
+    // Voando baixo por cima do mar ela também guia a tartaruga (decisão do Diego, 2026-12-15): nadar leva 3,5 min.
+    const voandoBaixo = p.modo === 'voo' && (p.y ?? 0) <= ALTURA_VOO_BAIXO_TARTARUGA
+      && alturaDoTerreno(p.x, p.z) < -0.2;
+    const naAgua = p.modo === 'nadando' || p.modo === 'mergulho' || voandoBaixo || pertoDoNinhoJogador;
     if (!naAgua || distP > 80) {
       if (!tart.esperando) {
         proximo = {
@@ -1250,7 +1255,9 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
     let rumo = tart.rumo ?? 0;
     if (dAlvo > 0.25 && dSec > 0) {
       const baseAng = Math.atan2(dx, dz);
-      const passoMax = Math.min(dAlvo, 15 * dSec);
+      // Nada a 15 m/s; com ela voando baixo, acompanha a velocidade dela (até 34 m/s).
+      const velTart = Math.min(34, Math.max(15, Math.abs(p.velocidade ?? 0) + 4));
+      const passoMax = Math.min(dAlvo, velTart * dSec);
       const desvios = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
       for (const dev of desvios) {
         const a = baseAng + dev;
@@ -2295,7 +2302,7 @@ export function textoDaPistaParte2(estado, nivelValido = 'aventura', { pos, alvo
       : `Leve o ${NOME_BICHO_CADEIA[bicho] ?? bicho} até o capinzal da Ilha Misteriosa!`;
   } else if (p2.capitulo === 7 && p2.etapa === 'botar' && p2.dados?.tartaruga?.esperando) {
     const tPos = p2.dados.tartaruga;
-    textoBase = `A tartaruga ficou esperando no quadrado ${quadradoDe(tPos.x, tPos.z)}. Entre na água!`;
+    textoBase = `A tartaruga ficou esperando no quadrado ${quadradoDe(tPos.x, tPos.z)}. Volte até ela nadando ou voando baixo, rente ao mar!`;
   } else if (p2.capitulo === 7 && p2.etapa === 'botar' && proximoPontoDaTartaruga(pos ?? estado?.posicao)) {
     textoBase = PISTAS_VARIANTES_PARTE_2['7.botar-rota'];
   } else {
