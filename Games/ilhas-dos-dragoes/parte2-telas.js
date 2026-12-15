@@ -2,10 +2,13 @@
 
 import { ENTRADA_POR_ID } from './dados.js';
 import {
-  CADEIA, CADEIA_DESAFIO, CAPINZAL, CASA_DOS_BICHOS, FAIXA_DOS_CORAIS,
+  CADEIA, CADEIA_DESAFIO, CAPINZAL, CASA_DOS_BICHOS, FAIXA_DOS_CORAIS, LUGARES_DO_FRIO,
+  TEMPERATURA_DA_CASINHA,
 } from './ilha-parte2.js';
 import { quadradoDe } from './mundo.js';
-import { CASA_BEIJA_FLOR, FALAS_PARTE_2, leituraProfundimetro } from './parte2.js';
+import {
+  CASA_BEIJA_FLOR, FALAS_PARTE_2, leituraProfundimetro, leituraTermometroFrio,
+} from './parte2.js';
 import { tocar } from '../../shared/sons.js';
 
 const FUNDO_ESCALA_PROF = 10;
@@ -17,19 +20,29 @@ let elProfLeitura = null;
 let elProfOnde = null;
 let elProfAlvo = null;
 
-// ---- Pergunta da Coruja (Cap. 5: “De onde o capim tira energia?”) ----
+// ---- Perguntas da Parte 2 (Cap. 5 Sol, Cap. 6 Frio, Cap. 7 Lua) ----
 const PERGUNTA_SOL_OPCOES = [
   ['sol', 'sol', 'Do Sol'],
   ['chuva', 'gota', 'Da chuva'],
   ['terra', 'ilha', 'Da terra'],
 ];
+const PERGUNTA_FRIO_OPCOES = [
+  ['praia', 'ilha', 'Na praia'],
+  ['norte', 'sol', 'Encosta do sol'],
+  ['tubo', 'cristal', 'Tubo de lava'],
+  ['sul', 'floco', 'Encosta da sombra'],
+];
 
 let elPergunta = null;
+let elPerguntaImg = null;
+let elPerguntaSpeaker = null;
 let elPerguntaCorpoTexto = null;
+let elPerguntaRow = null;
 let botoesPergunta = [];
 let focoPerguntaIdx = 0;
-let cbResponderPerguntaSol = null;
+let cbAcaoParte2 = null;
 let perguntaAberta = false;
+let assinaturaPergunta = '';
 
 function sincronizarFocoPergunta() {
   botoesPergunta.forEach((b, i) => {
@@ -37,51 +50,31 @@ function sincronizarFocoPergunta() {
   });
 }
 
-function garantirPerguntaSol(hudRaiz) {
+function garantirPerguntaParte2(hudRaiz) {
   if (elPergunta && elPergunta.parentElement === hudRaiz) return elPergunta;
   elPergunta = document.createElement('div');
   elPergunta.id = 'hud-pergunta-parte2';
   elPergunta.className = 'hud-coruja-conversa painel conversa-amigo pergunta';
   elPergunta.dataset.ref = 'balao';
   elPergunta.setAttribute('role', 'dialog');
-  elPergunta.setAttribute('aria-label', 'Pergunta da Coruja');
   elPergunta.hidden = true;
 
-  const img = document.createElement('img');
-  img.src = '/figuras/dragoes/coruja.svg';
-  img.alt = '';
+  elPerguntaImg = document.createElement('img');
+  elPerguntaImg.alt = '';
 
   const corpo = document.createElement('div');
   corpo.className = 'hud-coruja-conversa__corpo';
 
   const p = document.createElement('p');
-  const b = document.createElement('b');
-  b.textContent = 'Coruja: ';
+  elPerguntaSpeaker = document.createElement('b');
   elPerguntaCorpoTexto = document.createTextNode('');
-  p.append(b, elPerguntaCorpoTexto);
+  p.append(elPerguntaSpeaker, elPerguntaCorpoTexto);
 
-  const row = document.createElement('div');
-  row.className = 'pergunta__botoes';
-  botoesPergunta = PERGUNTA_SOL_OPCOES.map(([valor, fig, rotulo], idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'aviso-botao pergunta__botao';
-    btn.dataset.valor = valor;
-    const ic = document.createElement('img');
-    ic.src = `/figuras/dragoes/${fig}.svg`;
-    ic.alt = '';
-    btn.append(ic, document.createTextNode(rotulo));
-    btn.addEventListener('click', () => {
-      focoPerguntaIdx = idx;
-      sincronizarFocoPergunta();
-      cbResponderPerguntaSol?.(valor);
-    });
-    row.append(btn);
-    return btn;
-  });
+  elPerguntaRow = document.createElement('div');
+  elPerguntaRow.className = 'pergunta__botoes';
 
-  corpo.append(p, row);
-  elPergunta.append(img, corpo);
+  corpo.append(p, elPerguntaRow);
+  elPergunta.append(elPerguntaImg, corpo);
   hudRaiz.append(elPergunta);
   return elPergunta;
 }
@@ -110,29 +103,85 @@ export function tratarTeclaParte2(e) {
   return false;
 }
 
-function atualizarPerguntaSol(hudRaiz, estado, opts = {}) {
-  cbResponderPerguntaSol = opts.aoResponderPerguntaSol ?? null;
-  const p2 = estado?.ilhaNova?.parte2;
-  const forcada = Boolean(opts.perguntaSolForcada);
-  const ativa = forcada || (p2?.capitulo === 5 && p2?.etapa === 'pergunta');
-  const estavaAberta = perguntaAberta;
-  perguntaAberta = ativa;
+function configurarBalaoPergunta(hudRaiz, { tipo, figura, falante, ariaLabel, texto, opcoes, forcada = false }) {
+  const box = garantirPerguntaParte2(hudRaiz);
+  box.hidden = false;
+  box.setAttribute('aria-label', ariaLabel);
 
-  if (!ativa && !elPergunta) return;
-  const box = garantirPerguntaSol(hudRaiz);
-  box.hidden = !ativa;
-  if (!ativa) return;
-
-  const erro = !forcada && Boolean(p2?.dados?.erroPergunta);
-  elPerguntaCorpoTexto.textContent = erro
-    ? FALAS_PARTE_2.cap5PerguntaErrada
-    : 'O capim não come nada… Então de onde ele tira energia para crescer?';
-
-  if (!estavaAberta && !forcada) {
+  const ass = `${tipo}|${opcoes.map(o => o[0]).join(',')}`;
+  if (ass !== assinaturaPergunta) {
+    assinaturaPergunta = ass;
+    elPerguntaImg.src = `/figuras/dragoes/${figura}.svg`;
+    elPerguntaSpeaker.textContent = `${falante}: `;
+    botoesPergunta = opcoes.map(([valor, fig, rotulo], idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'aviso-botao pergunta__botao';
+      btn.dataset.valor = valor;
+      if (fig) {
+        const ic = document.createElement('img');
+        ic.src = `/figuras/dragoes/${fig}.svg`;
+        ic.alt = '';
+        btn.append(ic);
+      }
+      btn.append(document.createTextNode(rotulo));
+      btn.addEventListener('click', () => {
+        focoPerguntaIdx = idx;
+        sincronizarFocoPergunta();
+        cbAcaoParte2?.(tipo, valor);
+      });
+      return btn;
+    });
+    elPerguntaRow.replaceChildren(...botoesPergunta);
     focoPerguntaIdx = 0;
-    sincronizarFocoPergunta();
-  } else if (forcada) {
+  }
+  elPerguntaCorpoTexto.textContent = texto;
+  if (forcada) {
     botoesPergunta.forEach(b => b.classList.remove('aviso-botao--foco'));
+  } else {
+    sincronizarFocoPergunta();
+  }
+}
+
+function atualizarPerguntaParte2(hudRaiz, estado, opts = {}) {
+  cbAcaoParte2 = opts.aoAcaoParte2 ?? (opts.aoResponderPerguntaSol ? (_t, v) => opts.aoResponderPerguntaSol(v) : null);
+  const p2 = estado?.ilhaNova?.parte2;
+  const telaDev = opts.telaDev || '';
+  const forcadaSol = Boolean(opts.perguntaSolForcada) || telaDev === 'pergunta-sol';
+  const ativaSol = forcadaSol || (p2?.capitulo === 5 && p2?.etapa === 'pergunta');
+  const ativaFrio = !ativaSol && p2?.capitulo === 6 && p2?.etapa === 'medir'
+    && Boolean(p2?.dados?.perguntaFrio) && estado?.companhia === 'gelo';
+
+  perguntaAberta = ativaSol || ativaFrio;
+  if (!perguntaAberta) {
+    if (elPergunta) elPergunta.hidden = true;
+    assinaturaPergunta = '';
+    return;
+  }
+
+  if (ativaSol) {
+    const erro = !forcadaSol && Boolean(p2?.dados?.erroPergunta);
+    configurarBalaoPergunta(hudRaiz, {
+      tipo: 'pergunta-sol',
+      figura: 'coruja',
+      falante: 'Coruja',
+      ariaLabel: 'Pergunta da Coruja',
+      texto: erro
+        ? FALAS_PARTE_2.cap5PerguntaErrada
+        : 'O capim não come nada… Então de onde ele tira energia para crescer?',
+      opcoes: PERGUNTA_SOL_OPCOES,
+      forcada: forcadaSol,
+    });
+  } else if (ativaFrio) {
+    const erro = Boolean(p2?.dados?.erroFrio);
+    configurarBalaoPergunta(hudRaiz, {
+      tipo: 'pergunta-frio',
+      figura: 'floco',
+      falante: 'Dragão-gelo',
+      ariaLabel: 'Pergunta do dragão-gelo',
+      texto: erro ? FALAS_PARTE_2.cap6MaisFrioErrado : 'Qual foi o lugar mais frio?',
+      opcoes: PERGUNTA_FRIO_OPCOES,
+    });
   }
 }
 
@@ -195,12 +244,168 @@ function garantirProfundimetro(hudRaiz) {
   return elProf;
 }
 
-/** Atualiza os widgets de HUD novos da Parte 2 (profundímetro no Cap. 4 e pergunta do Sol no Cap. 5). */
+// ---- Termômetro do frio + anotações (Cap. 6) ----
+const ESCALA_FRIO = [-10, 40];
+let elTermFrio = null;
+let elTermFrioLiquido = null;
+let elTermFrioBulbo = null;
+let elTermFrioLeitura = null;
+let elTermFrioOnde = null;
+let elAnotFrio = null;
+let elAnotFrioTabela = null;
+let assinaturaAnotFrio = '';
+
+function garantirTermometroFrio(hudRaiz) {
+  if (elTermFrio && elTermFrio.parentElement === hudRaiz) return;
+  elTermFrio = document.createElement('aside');
+  elTermFrio.id = 'hud-termometro-frio';
+  elTermFrio.className = 'termometro painel';
+  elTermFrio.dataset.ref = 'termometro';
+  elTermFrio.hidden = true;
+
+  const titulo = document.createElement('div');
+  titulo.className = 'termometro__titulo';
+  titulo.textContent = 'Termômetro';
+
+  const corpo = document.createElement('div');
+  corpo.className = 'termometro__corpo';
+
+  const tubo = document.createElement('div');
+  tubo.className = 'termometro__tubo';
+  elTermFrioLiquido = document.createElement('span');
+  elTermFrioLiquido.className = 'termometro__liquido';
+  tubo.append(elTermFrioLiquido);
+
+  elTermFrioBulbo = document.createElement('span');
+  elTermFrioBulbo.className = 'termometro__bulbo';
+
+  const escala = document.createElement('div');
+  escala.className = 'termometro__escala';
+  escala.setAttribute('aria-hidden', 'true');
+  const pct = t => ((t - ESCALA_FRIO[0]) / (ESCALA_FRIO[1] - ESCALA_FRIO[0])) * 100;
+  for (const t of [-10, 0, 10, 20, 30, 40]) {
+    const m = document.createElement('span');
+    m.className = 'termometro__marca';
+    m.style.bottom = `${pct(t)}%`;
+    m.textContent = String(t);
+    escala.append(m);
+  }
+  corpo.append(tubo, elTermFrioBulbo, escala);
+
+  elTermFrioLeitura = document.createElement('div');
+  elTermFrioLeitura.className = 'termometro__leitura';
+
+  elTermFrioOnde = document.createElement('div');
+  elTermFrioOnde.className = 'termometro__onde';
+
+  const alvo = document.createElement('div');
+  alvo.className = 'termometro__alvo';
+  const bAlvo = document.createElement('b');
+  bAlvo.textContent = 'uns 4 °C';
+  alvo.append('O ovo do gelo:', document.createElement('br'), bAlvo);
+
+  elTermFrio.append(titulo, corpo, elTermFrioLeitura, elTermFrioOnde, alvo);
+
+  elAnotFrio = document.createElement('aside');
+  elAnotFrio.id = 'hud-anotacoes-frio';
+  elAnotFrio.className = 'anotacoes painel';
+  elAnotFrio.dataset.ref = 'anotacoes';
+  elAnotFrio.hidden = true;
+
+  const titAnot = document.createElement('div');
+  titAnot.className = 'anotacoes__titulo';
+  titAnot.textContent = 'O que eu medi (°C)';
+
+  elAnotFrioTabela = document.createElement('table');
+  elAnotFrioTabela.className = 'anotacoes__tabela';
+  elAnotFrio.append(titAnot, elAnotFrioTabela);
+
+  hudRaiz.append(elTermFrio, elAnotFrio);
+}
+
+function atualizarTermometroFrioHud(hudRaiz, estado, opts = {}) {
+  const forcado = opts.telaDev === 'termometro-frio' || Boolean(opts.termometroFrioForcado);
+  const info = leituraTermometroFrio(estado);
+  const ativo = forcado || info.ativo;
+
+  if (!ativo && !elTermFrio) return;
+  garantirTermometroFrio(hudRaiz);
+  elTermFrio.hidden = !ativo;
+  elAnotFrio.hidden = !ativo;
+  if (!ativo) {
+    assinaturaAnotFrio = '';
+    return;
+  }
+
+  const nivel = estado?.nivel ?? 'aventura';
+  const comCor = nivel === 'passeio';
+  const temp = forcado
+    ? (opts.valorDev ?? opts.temperaturaForcada ?? TEMPERATURA_DA_CASINHA)
+    : info.temperatura;
+  const temLeitura = temp !== null && temp !== undefined && Number.isFinite(temp);
+  const pct = t => Math.max(0, Math.min(100, ((t - ESCALA_FRIO[0]) / (ESCALA_FRIO[1] - ESCALA_FRIO[0])) * 100));
+  const cor = comCor && temLeitura ? (temp <= 6 ? '#4a90d9' : '#f08a24') : '#e8504a';
+
+  elTermFrioLiquido.style.height = `${temLeitura ? pct(temp) : 4}%`;
+  elTermFrioLiquido.style.background = cor;
+  elTermFrioBulbo.style.background = cor;
+  elTermFrioLeitura.textContent = temLeitura ? `${Math.round(temp)} °C` : '—';
+  elTermFrioLeitura.style.color = comCor && temLeitura ? cor : '';
+  elTermFrioOnde.textContent = forcado ? 'dentro da casinha' : info.onde;
+  elTermFrio.setAttribute('aria-label', `Termômetro: ${temLeitura ? `${Math.round(temp)} graus` : info.onde}`);
+
+  const p2 = estado?.ilhaNova?.parte2;
+  const medidas = p2?.medidas ?? [];
+  const ass = `${nivel}|${forcado ? 1 : 0}|${medidas.map(m => `${m.lugar}:${m.hora}:${m.c}`).join(',')}`;
+  if (ass !== assinaturaAnotFrio) {
+    assinaturaAnotFrio = ass;
+    const comNoite = nivel !== 'passeio';
+    const lugares = nivel === 'passeio'
+      ? LUGARES_DO_FRIO.filter(l => l.id === 'praia' || l.id === 'sul')
+      : LUGARES_DO_FRIO;
+    const mapa = new Map(medidas.map(m => [`${m.lugar}:${m.hora}`, m.c]));
+
+    const thead = document.createElement('thead');
+    const trH = document.createElement('tr');
+    const th0 = document.createElement('th');
+    const thDia = document.createElement('th');
+    thDia.textContent = 'dia';
+    trH.append(th0, thDia);
+    if (comNoite) {
+      const thNoite = document.createElement('th');
+      thNoite.textContent = 'noite';
+      trH.append(thNoite);
+    }
+    thead.append(trH);
+
+    const tbody = document.createElement('tbody');
+    for (const l of lugares) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.textContent = l.nome;
+      const tdDia = document.createElement('td');
+      const vDia = forcado ? l.dia : mapa.get(`${l.id}:dia`);
+      tdDia.textContent = vDia !== undefined ? String(vDia) : '—';
+      tr.append(th, tdDia);
+      if (comNoite) {
+        const tdNoite = document.createElement('td');
+        const vNoite = forcado ? l.noite : mapa.get(`${l.id}:noite`);
+        tdNoite.textContent = vNoite !== undefined ? String(vNoite) : '—';
+        tr.append(tdNoite);
+      }
+      tbody.append(tr);
+    }
+    elAnotFrioTabela.replaceChildren(thead, tbody);
+  }
+}
+
+/** Atualiza os widgets de HUD novos da Parte 2 (profundímetro, termômetro do frio e perguntas). */
 export function atualizarHudParte2(hudRaiz, estado, opts = {}) {
   if (!hudRaiz) return;
-  atualizarPerguntaSol(hudRaiz, estado, opts);
+  atualizarPerguntaParte2(hudRaiz, estado, opts);
+  atualizarTermometroFrioHud(hudRaiz, estado, opts);
 
-  const forcado = Boolean(opts.profundimetroForcado);
+  const forcado = opts.telaDev === 'profundimetro' || Boolean(opts.profundimetroForcado);
   const info = leituraProfundimetro(estado);
   const ativo = forcado || info.ativo;
 
@@ -211,8 +416,9 @@ export function atualizarHudParte2(hudRaiz, estado, opts = {}) {
 
   const nivel = estado?.nivel ?? 'aventura';
   const faixa = FAIXA_DOS_CORAIS[nivel] ?? FAIXA_DOS_CORAIS.aventura;
-  const prof = opts.profundidadeForcada !== null && opts.profundidadeForcada !== undefined
-    ? Math.max(0, Number(opts.profundidadeForcada))
+  const profForc = opts.valorDev ?? opts.profundidadeForcada;
+  const prof = profForc !== null && profForc !== undefined
+    ? Math.max(0, Number(profForc))
     : info.profundidade;
   const pct = m => (Math.min(FUNDO_ESCALA_PROF, Math.max(0, m)) / FUNDO_ESCALA_PROF) * 100;
   const comCor = nivel === 'passeio';

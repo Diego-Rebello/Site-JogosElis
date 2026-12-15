@@ -11,9 +11,9 @@ import {
 } from './ilha-misteriosa.js';
 import { criarEstadoParte2 } from './ilha-nova-base.js';
 import {
-  CADEIA, CADEIA_DESAFIO, CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, FAIXA_DOS_CORAIS,
+  BLOCOS_DA_CASINHA, CADEIA, CADEIA_DESAFIO, CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, FAIXA_DOS_CORAIS,
   LUGARES_DO_FRIO, MARCAS_DA_PARTE_2, MUDAS_DE_CORAL, NINHO_TARTARUGA, PISCINA,
-  PROFUNDIDADES_DAS_PEDRAS, TARTARUGA_DA_LAGOA, TUBO, VIVEIRO, pedraBoa, pedrasDoRecife,
+  PROFUNDIDADES_DAS_PEDRAS, TARTARUGA_DA_LAGOA, TEMPERATURA_DA_CASINHA, TUBO, VIVEIRO, pedraBoa, pedrasDoRecife,
   profundidade,
 } from './ilha-parte2.js';
 import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
@@ -61,6 +61,12 @@ export const FALAS_PARTE_2 = Object.freeze({
   cap5CalangoCostas: 'Segura firme, calanguinho!',
   cap5IlhaCanta: 'Escuta! A ilha está cantando. Cada um come alguém e vira comida de outro.',
   cap5Tubo: 'Um túnel! A lava esfriou por fora e continuou correndo por dentro.',
+  cap6Chegar: 'Ele precisa de frio, e esta ilha é quentinha. Vamos achar o lugar mais frio!',
+  cap6Tubo: 'Está morno aqui! A pedra ainda guarda o calor da lava.',
+  cap6Sombra: 'Brrr! A sombra é mais fria. E à noite fica mais ainda.',
+  cap6PalhaEmCima: 'A palha segura o frio dentro. Era assim que guardavam gelo antes da geladeira!',
+  cap6MaisFrioErrado: 'Olhe a tabela “O que eu medi”: qual lugar teve o menor número?',
+  cap6MaisFrioCerto: 'Isso! A encosta da sombra é o lugar mais frio. Agora vamos buscar palha!',
   depoisNome: '{filhote}! Que nome lindo.',
 });
 
@@ -202,6 +208,102 @@ export function posicaoHomeFilhoteParte2(especie) {
   if (especie === 'gelo') return { x: CASINHA.x, z: CASINHA.z };
   if (especie === 'lua') return { x: NINHO_TARTARUGA.x, z: NINHO_TARTARUGA.z };
   return { x: PISCINA.x, z: PISCINA.z };
+}
+
+export const PONTO_DO_FRIO = Object.freeze({
+  praia: PRAIA_DO_BERCARIO,
+  norte: CAPIM_SECO,
+  tubo: TUBO,
+  sul: CASINHA,
+});
+
+export function periodoDoDiaFrio(hora = 12) {
+  const h = ((hora % 24) + 24) % 24;
+  return h >= 6 && h < 18 ? 'dia' : 'noite';
+}
+
+export function lugaresNecessariosFrio(nivel = 'aventura') {
+  if (nivel === 'passeio') {
+    return [
+      { lugar: 'praia', hora: 'dia' },
+      { lugar: 'sul', hora: 'dia' },
+    ];
+  }
+  const saida = [];
+  for (const l of LUGARES_DO_FRIO) {
+    saida.push({ lugar: l.id, hora: 'dia' }, { lugar: l.id, hora: 'noite' });
+  }
+  return saida;
+}
+
+export function faltamMedidasFrio(medidas = [], nivel = 'aventura', horaAtual = null) {
+  const feitas = new Set((medidas ?? []).map(m => `${m.lugar}:${m.hora}`));
+  return lugaresNecessariosFrio(nivel).filter(
+    req => !feitas.has(`${req.lugar}:${req.hora}`) && (horaAtual === null || req.hora === horaAtual),
+  );
+}
+
+/** Estado atual do termômetro do frio para o HUD e falas (Cap. 6). */
+export function leituraTermometroFrio(estado) {
+  const il = estado?.ilhaNova;
+  const p = estado?.posicao;
+  const nivel = estado?.nivel ?? 'aventura';
+  if (!parte1Completa(il) || !p) {
+    return {
+      ativo: false,
+      temperatura: null,
+      onde: 'vá a um dos lugares',
+      lugarId: null,
+      periodo: 'dia',
+      todasMedidas: false,
+      precisaPergunta: false,
+      nivel,
+    };
+  }
+  const p2 = obterParte2(il);
+  const naIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
+  const montando = p2.capitulo === 6 && p2.etapa === 'montar' && Boolean(p2.dados?.montando);
+  const emMedir = p2.capitulo === 6 && p2.etapa === 'medir' && estado?.companhia === 'gelo' && naIlha;
+  const ativo = emMedir || montando;
+  const periodo = periodoDoDiaFrio(estado?.relogio?.hora ?? 12);
+  const todasMedidas = faltamMedidasFrio(p2.medidas ?? [], nivel).length === 0;
+  const precisaPergunta = nivel === 'desafio' && todasMedidas && !p2.dados?.respondeuFrio;
+
+  if (montando) {
+    return {
+      ativo: true,
+      temperatura: TEMPERATURA_DA_CASINHA,
+      onde: 'dentro da casinha',
+      lugarId: 'sul',
+      periodo,
+      todasMedidas: true,
+      precisaPergunta: false,
+      nivel,
+    };
+  }
+
+  let lugarAchado = null;
+  if (emMedir) {
+    for (const l of LUGARES_DO_FRIO) {
+      const pt = PONTO_DO_FRIO[l.id];
+      if (!pt) continue;
+      const chaoPt = Math.max(0, alturaDoTerreno(pt.x, pt.z));
+      if (Math.hypot(p.x - pt.x, p.z - pt.z) <= 10 && (p.y ?? 0) - chaoPt <= 8) {
+        lugarAchado = l;
+        break;
+      }
+    }
+  }
+  return {
+    ativo,
+    temperatura: lugarAchado ? lugarAchado[periodo] : null,
+    onde: lugarAchado ? lugarAchado.nome : 'vá a um dos lugares',
+    lugarId: lugarAchado ? lugarAchado.id : null,
+    periodo,
+    todasMedidas,
+    precisaPergunta,
+    nivel,
+  };
 }
 
 /** Estado atual do profundímetro para o HUD e falas (Cap. 4). */
@@ -482,6 +584,64 @@ export function responderPerguntaSol(estado, resposta) {
   };
 }
 
+export function responderPerguntaFrio(estado, lugarId) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il)) return { estado, eventos: [] };
+  const p2 = obterParte2(il);
+  if (p2.capitulo !== 6 || p2.etapa !== 'medir' || !p2.dados?.perguntaFrio) return { estado, eventos: [] };
+  const gelo = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.gelo];
+  if (lugarId === 'sul') {
+    return {
+      estado: {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'palha',
+            dados: {
+              ...(p2.dados ?? {}),
+              palha: 0,
+              faltam: 2,
+              perguntaFrio: false,
+              respondeuFrio: true,
+              erroFrio: false,
+            },
+          },
+        },
+      },
+      eventos: [
+        { tipo: 'descartarFala', chave: 'termometro' },
+        { tipo: 'falaIlha', texto: FALAS_PARTE_2.cap6MaisFrioCerto, falante: gelo },
+        { tipo: 'som', som: 'descoberta' },
+        { tipo: 'salvar' },
+      ],
+    };
+  }
+  return {
+    estado: {
+      ...estado,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          dados: { ...(p2.dados ?? {}), erroFrio: true },
+        },
+      },
+    },
+    eventos: [
+      { tipo: 'falaIlha', texto: FALAS_PARTE_2.cap6MaisFrioErrado, falante: gelo, chave: 'pergunta-frio', duracao: 0 },
+      { tipo: 'som', som: 'erro' },
+    ],
+  };
+}
+
+export function tratarAcaoHudParte2(estado, tipo, valor) {
+  if (tipo === 'pergunta-sol') return responderPerguntaSol(estado, valor);
+  if (tipo === 'pergunta-frio') return responderPerguntaFrio(estado, valor);
+  return { estado, eventos: [] };
+}
+
 export function marcarQuemComeQuemVisto(estado) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il)) return { estado, eventos: [] };
@@ -557,6 +717,17 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
       dados.seguindo = null;
       dados.ultimoBicho = dados.ultimoBicho ?? 'capim';
       dados.erroPergunta = false;
+    } else if (p2.capitulo === 6) {
+      dados.erroFrio = false;
+      dados.respondeuFrio = Boolean(dados.respondeuFrio);
+      dados.perguntaFrio = nivel === 'desafio'
+        && faltamMedidasFrio(p2.medidas ?? [], nivel).length === 0
+        && !dados.respondeuFrio;
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: FALAS_PARTE_2.cap6Chegar,
+        falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.gelo],
+      });
     }
     proximo = {
       ...proximo,
@@ -837,6 +1008,43 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
     return { estado: proximo, eventos };
   }
 
+  // ---- Capítulo 6: termômetro do frio ----
+  if (p2.capitulo === 6 && p2.etapa === 'medir') {
+    const leit = leituraTermometroFrio(proximo);
+    const dados = p2.dados ?? {};
+    if (leit.ativo && !leit.precisaPergunta) {
+      const chaveAtual = `${leit.lugarId ?? 'fora'}:${leit.periodo}:${leit.temperatura ?? 'x'}`;
+      if (dados.ultimaLeituraFrio !== chaveAtual) {
+        const texto = leit.temperatura !== null
+          ? `${leit.temperatura} °C ${leit.onde}.`
+          : 'Vá a um dos lugares para medir o frio.';
+        eventos.push({
+          tipo: 'falaIlha',
+          texto,
+          falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO.gelo],
+          chave: 'termometro',
+          duracao: 0,
+        });
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...il,
+            parte2: { ...p2, dados: { ...dados, ultimaLeituraFrio: chaveAtual } },
+          },
+        };
+      }
+    } else if (dados.ultimaLeituraFrio) {
+      proximo = {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: { ...p2, dados: { ...dados, ultimaLeituraFrio: null } },
+        },
+      };
+    }
+    return { estado: proximo, eventos };
+  }
+
   return { estado: proximo, eventos };
 }
 
@@ -894,6 +1102,61 @@ export function acaoParte2Perto(estado, contexto = {}) {
         bicho,
         rotulo: `E: cantar para o ${NOME_BICHO_CADEIA[bicho] ?? bicho}`,
       };
+    }
+  }
+
+  if (p2.capitulo === 6 && estado.companhia === 'gelo') {
+    if (p2.etapa === 'medir' && !dados.perguntaFrio) {
+      const leit = leituraTermometroFrio(estado);
+      if (leit.ativo && leit.lugarId) {
+        const pt = PONTO_DO_FRIO[leit.lugarId];
+        const chaoPt = Math.max(0, alturaDoTerreno(pt.x, pt.z));
+        const jaAnotou = (p2.medidas ?? []).some(m => m.lugar === leit.lugarId && m.hora === leit.periodo);
+        if (!jaAnotou && (p.y ?? 0) - chaoPt <= 6) {
+          return {
+            tipo: 'ilha',
+            acao: 'anotar-frio',
+            lugar: leit.lugarId,
+            hora: leit.periodo,
+            c: leit.temperatura,
+            rotulo: 'E: anotar no termômetro',
+          };
+        }
+      }
+    }
+    if (p2.etapa === 'palha') {
+      if (!dados.carregando) {
+        const chaoCapim = Math.max(0, alturaDoTerreno(CAPIM_SECO.x, CAPIM_SECO.z));
+        if (Math.hypot(p.x - CAPIM_SECO.x, p.z - CAPIM_SECO.z) <= 7 && (p.y ?? 0) - chaoCapim <= 5) {
+          return { tipo: 'ilha', acao: 'pegar-palha', rotulo: 'E: pegar um fardo de palha' };
+        }
+      } else if (dados.carregando === 'palha') {
+        const chaoCas = Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z));
+        if (Math.hypot(p.x - CASINHA.x, p.z - CASINHA.z) <= 6 && (p.y ?? 0) - chaoCas <= 5) {
+          return { tipo: 'ilha', acao: 'deixar-palha', rotulo: 'E: deixar a palha' };
+        }
+      }
+    }
+    if (p2.etapa === 'gelo') {
+      if (!dados.carregando) {
+        for (const b of BLOCOS_GELEIRA) {
+          const chaoB = Math.max(0, alturaDoTerreno(b.x, b.z));
+          if (Math.hypot(p.x - b.x, p.z - b.z) <= 6 && (p.y ?? 0) - chaoB <= 5) {
+            return { tipo: 'ilha', acao: 'pegar-gelo', rotulo: 'E: pegar um bloco de gelo' };
+          }
+        }
+      } else if (dados.carregando === 'gelo') {
+        const chaoCas = Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z));
+        if (Math.hypot(p.x - CASINHA.x, p.z - CASINHA.z) <= 6 && (p.y ?? 0) - chaoCas <= 5) {
+          return { tipo: 'ilha', acao: 'deixar-gelo', rotulo: 'E: colocar o gelo na casinha' };
+        }
+      }
+    }
+    if (p2.etapa === 'montar' && !dados.montando) {
+      const chaoCas = Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z));
+      if (Math.hypot(p.x - CASINHA.x, p.z - CASINHA.z) <= 6 && (p.y ?? 0) - chaoCas <= 5) {
+        return { tipo: 'ilha', acao: 'montar-casinha', rotulo: 'E: cobrir a casinha com palha' };
+      }
     }
   }
 
@@ -1063,6 +1326,167 @@ export function executarAcaoParte2(estado, acao) {
     return { estado: proximo, eventos };
   }
 
+  if (acao.acao === 'anotar-frio' && p2.capitulo === 6 && p2.etapa === 'medir') {
+    const falanteGelo = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.gelo];
+    const medidasAtuais = p2.medidas ?? [];
+    const ja = medidasAtuais.some(m => m.lugar === acao.lugar && m.hora === acao.hora);
+    const novasMedidas = ja
+      ? medidasAtuais
+      : [...medidasAtuais, { lugar: acao.lugar, hora: acao.hora, c: acao.c }];
+    const falta = faltamMedidasFrio(novasMedidas, nivel);
+    const completou = falta.length === 0;
+    const perguntaFrio = completou && nivel === 'desafio';
+    const proxEtapa = completou && nivel !== 'desafio' ? 'palha' : 'medir';
+    const novosDados = {
+      ...(p2.dados ?? {}),
+      perguntaFrio,
+      ultimaLeituraFrio: null,
+      ...(proxEtapa === 'palha' ? { palha: 0, faltam: 2 } : {}),
+    };
+    if (acao.lugar === 'tubo' && !medidasAtuais.some(m => m.lugar === 'tubo')) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap6Tubo, falante: falanteGelo });
+    } else if (acao.lugar === 'sul' && !medidasAtuais.some(m => m.lugar === 'sul')) {
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap6Sombra, falante: falanteGelo });
+    }
+    if (completou) eventos.push({ tipo: 'descartarFala', chave: 'termometro' });
+    eventos.push({ tipo: 'som', som: completou ? 'descoberta' : 'acerto' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: proxEtapa,
+            medidas: novasMedidas,
+            dados: novosDados,
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'pegar-palha' && p2.capitulo === 6 && p2.etapa === 'palha' && !p2.dados?.carregando) {
+    eventos.push({ tipo: 'pegarFolhas' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            dados: { ...(p2.dados ?? {}), carregando: 'palha' },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'deixar-palha' && p2.capitulo === 6 && p2.etapa === 'palha' && p2.dados?.carregando === 'palha') {
+    const palha = Math.min(2, (p2.dados?.palha ?? 0) + 1);
+    const terminouPalha = palha >= 2;
+    const metaGelo = BLOCOS_DA_CASINHA[nivel] ?? BLOCOS_DA_CASINHA.aventura;
+    eventos.push({ tipo: 'som', som: terminouPalha ? 'descoberta' : 'acerto' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: terminouPalha ? 'gelo' : 'palha',
+            dados: {
+              ...(p2.dados ?? {}),
+              carregando: null,
+              palha,
+              ...(terminouPalha ? { entregues: 0, faltam: metaGelo } : { faltam: 2 - palha }),
+            },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'pegar-gelo' && p2.capitulo === 6 && p2.etapa === 'gelo' && !p2.dados?.carregando) {
+    eventos.push({ tipo: 'som', som: 'acerto' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            dados: { ...(p2.dados ?? {}), carregando: 'gelo' },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'deixar-gelo' && p2.capitulo === 6 && p2.etapa === 'gelo' && p2.dados?.carregando === 'gelo') {
+    const metaGelo = BLOCOS_DA_CASINHA[nivel] ?? BLOCOS_DA_CASINHA.aventura;
+    const entregues = Math.min(metaGelo, (p2.dados?.entregues ?? 0) + 2);
+    const faltam = Math.max(0, metaGelo - entregues);
+    const terminouGelo = faltam <= 0;
+    eventos.push({ tipo: 'som', som: terminouGelo ? 'descoberta' : 'acerto' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: terminouGelo ? 'montar' : 'gelo',
+            dados: {
+              ...(p2.dados ?? {}),
+              carregando: null,
+              entregues,
+              faltam,
+              ovoNaCasinha: true,
+            },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'montar-casinha' && p2.capitulo === 6 && p2.etapa === 'montar' && !p2.dados?.montando) {
+    const falanteGelo = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.gelo];
+    const marcas = (p2.marcas ?? []).includes('casinha') ? (p2.marcas ?? []) : [...(p2.marcas ?? []), 'casinha'];
+    const ovosProntos = [...new Set([...(il.dados?.ovosProntos ?? []), 'gelo'])];
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        dados: { ...(il.dados ?? {}), ovosProntos },
+        parte2: {
+          ...p2,
+          marcas,
+          dados: { ...(p2.dados ?? {}), montando: true },
+        },
+      },
+    };
+    const resC = descobrir(proximo, 'casinha-de-gelo', { dia, quadrado: quadradoDe(CASINHA.x, CASINHA.z) });
+    if (resC.nova) {
+      proximo = resC.estado;
+      eventos.push({ tipo: 'descoberta', id: 'casinha-de-gelo', entrada: resC.entrada });
+    }
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap6PalhaEmCima, falante: falanteGelo });
+    eventos.push({ tipo: 'cenaIlha', cena: 'ovo-gelo', especie: 'gelo' });
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
   if (acao.acao === 'brincar-filhote') {
     const home = posicaoHomeFilhoteParte2(acao.especie);
     eventos.push({
@@ -1180,10 +1604,14 @@ export function nomePendenteParte2(ilhaNova) {
 /** O que fica depois de uma cena da Parte 2 (o fim da cena do ovo leva ao nome). */
 export function fecharCenaParte2(estado, tipo) {
   const il = estado?.ilhaNova;
-  const especie = { 'ovo-agua': 'agua', 'ovo-cristal': 'cristal' }[tipo];
-  if (!especie || !parte1Completa(il)) return { estado, nome: null };
+  if (!parte1Completa(il)) return { estado, nome: null };
+  const p2 = obterParte2(il);
+  const especie = { 'ovo-agua': 'agua', 'ovo-cristal': 'cristal', 'ovo-gelo': 'gelo' }[tipo];
+  if (!especie) return { estado, nome: null };
+  const dados = { ...(p2.dados ?? {}) };
+  if (tipo === 'ovo-gelo') delete dados.montando;
   return {
-    estado: { ...estado, ilhaNova: { ...il, parte2: { ...obterParte2(il), etapa: 'nome' } } },
+    estado: { ...estado, ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome', dados } } },
     nome: especie,
   };
 }
@@ -1276,7 +1704,23 @@ export function alvoDaParte2(estado, { lugarPorId } = {}) {
     case '5.ovo':
     case '5.nome':
       return { x: TUBO.x, y: TUBO.y + 1, z: TUBO.z, nome: 'Tubo de lava' };
-    case '6.medir':
+    case '6.medir': {
+      if (p2.dados?.perguntaFrio) {
+        return { x: CASINHA.x, y: Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z)) + 2, z: CASINHA.z, nome: 'Encosta da sombra' };
+      }
+      const nivelM = estado?.nivel ?? 'aventura';
+      const periodo = periodoDoDiaFrio(estado?.relogio?.hora ?? 12);
+      const faltaAgora = faltamMedidasFrio(p2.medidas ?? [], nivelM, periodo);
+      if (faltaAgora.length > 0) {
+        const pt = PONTO_DO_FRIO[faltaAgora[0].lugar] ?? CASINHA;
+        const nomeLugar = LUGARES_DO_FRIO.find(l => l.id === faltaAgora[0].lugar)?.nome ?? 'Ilha Misteriosa';
+        return { x: pt.x, y: Math.max(0, alturaDoTerreno(pt.x, pt.z)) + 2, z: pt.z, nome: nomeLugar };
+      }
+      if (faltamMedidasFrio(p2.medidas ?? [], nivelM).length > 0) {
+        return lugarPorId?.('ninho') ?? { x: -18, y: 2, z: 250, nome: 'O Ninho' };
+      }
+      return { x: CASINHA.x, y: Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z)) + 2, z: CASINHA.z, nome: 'Encosta da sombra' };
+    }
     case '6.montar':
     case '6.nome':
       return { x: CASINHA.x, y: Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z)) + 2, z: CASINHA.z, nome: 'Encosta da sombra' };

@@ -794,7 +794,8 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
       if (!o || !halo) continue;
       const p2 = il.parte2;
       const foraDoBercario = (esp === 'agua' && p2?.capitulo === 4 && ['ovo', 'nome'].includes(p2.etapa))
-        || (esp === 'cristal' && p2?.capitulo === 5 && ['ovo', 'nome'].includes(p2.etapa));
+        || (esp === 'cristal' && p2?.capitulo === 5 && ['ovo', 'nome'].includes(p2.etapa))
+        || (esp === 'gelo' && p2?.capitulo === 6 && (p2.dados?.ovoNaCasinha || ['montar', 'nome'].includes(p2.etapa)));
       const visivel = ovosVisiveisCena ? ovosVisiveisCena.has(esp) : (!filhotes[esp] && !foraDoBercario);
       o.visible = visivel;
       halo.visible = visivel && prontos.has(esp);

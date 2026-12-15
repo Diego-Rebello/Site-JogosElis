@@ -173,8 +173,8 @@ expansao-ponte.js ← carrega o pedaço,         a aba “Ilha Misteriosa” do 
      os caminhos.
    - **o jogo sem o pedaço:** com a ponte devolvendo `null`, 600 passos de `passo()` numa fixture com
      a ilha aberta não quebram e não mudam `ilhaNova`.
-   - **build:** o `npm run build` mostra 2 arquivos JS do jogo. O principal tem **≤ 158 kB gzip** (era 155;
-     ver 3.11) e o `expansao` **≤ 70 kB gzip**. Esses números viram o orçamento novo (substituem o teto de 180 kB).
+   - **build:** o `npm run build` mostra 2 arquivos JS do jogo, o principal e o `expansao`. Nenhum dos dois
+     tem teto de tamanho (ver 3.11).
    - **o teste de ouro e o salvo da Elis** (`ILHAS_SALVO_ELIS`) passam sem mudança.
 
 ### 3.2 O estado da Parte 2
@@ -395,8 +395,6 @@ ela fez.
 
 | Item | Teto | Medida |
 |---|---|---|
-| JS principal | ≤ 158 kB gzip (depois da 2A; subiu de 155 com o ok do Diego, 2026-12-14) | `npm run build` |
-| Pedaço `expansao` | ≤ 70 kB gzip | `npm run build` |
 | Perto da ilha, no Bonito | ≤ 260 chamadas e ≤ 280 mil triângulos (medida da Parte 1 com o amigo, fase 3: 171 e 220.783) | `?medir`, na vista `geral` e na `piscina` do jogo |
 | Bichos da Parte 2 | estátua a mais de 16 m (as tartaruguinhas, os gafanhotos e os peixes) | — |
 
@@ -410,7 +408,11 @@ ela fez.
   `duracaoDaCena`, a câmera e as peças em `quadroDaCena` (devolve onde a casca solta), o esconder em
   `encerrarCenas` (os três em `cena/ilha-parte2.js`), e o que acontece no fim em `fecharCenaParte2`
   (`parte2.js`). O nome pendente ao recarregar sai de `nomePendenteParte2`, que já serve aos 4 capítulos.
-  Depois da revisão da 2D, o principal tem **1,29 kB** de folga até 158.
+
+**O JS não tem teto de tamanho** (decisão do Diego, 2026-12-14, depois da revisão da 2D). Saíram o teto de 158 kB
+do principal e o de 70 kB do pedaço `expansao`. As notas antigas que citam 155, 158 ou 70 kB ficam só como
+registro. A regra de “onde mora o código novo” continua valendo. A ordem de corte abaixo é para chamadas e
+triângulos, não para o JS.
 
 **Ordem de corte**, se passar:
 1. os peixes da piscina viram 3;
@@ -486,7 +488,7 @@ Vale a seção 4 do plano da Parte 1, com estas trocas:
 5. Testes: os 4 da seção 3.1, item 6.
 
 **Aceite:**
-- `npm run build` com o pedaço separado, nos tetos de 3.11;
+- `npm run build` com o pedaço separado;
 - o piloto CSP da Parte 1 (build de produção servido com o `_headers`) sem violação, nos 5 salvos (mar
   fervendo, termômetro, nuvens, correnteza e verde);
 - no DevTools, um jogo sem 100% **não baixa** o pedaço; um com a ilha aberta baixa uma vez.
@@ -671,6 +673,12 @@ mecânica de hoje), casinha, 4 °C, nome e filhote.
 **Captura:** `casinha-blocos`, `casinha` e as 2 telas `termometro-frio`.
 
 **Piloto C3.**
+
+**Feito em 2026-12-14.**
+- Implementado o Capítulo 6 completo (seção 3.7 e Apêndices A.2/A.3/B/C): lógica pura em `parte2.js` e `ilha-nova.js` (`6.voar → 6.medir`, leitura por lugar × dia/noite com `chave: 'termometro'` e `"—"` fora dos 4 pontos, pergunta do lugar mais frio no Desafio, transporte de 2 fardos de palha do capim seco e viagens de gelo da Geleira com o dragão-gelo levando 1 bloco junto em `6.gelo`, montagem para `6.montar`, cena `ovo-gelo` e recarga com marca `casinha`); comentário do gelo perto da casinha em `companhia.js`; termômetro do frio (-10..40 °C), tabela de anotações (2 linhas de dia no Passeio; 4 linhas dia+noite em Aventura/Desafio) e pergunta unificada em `parte2-telas.js`/`hud.js`/`ilhas-dos-dragoes.css`; cena 3D em `cena/ilha-parte2.js` (`capimSeco`, `blocoDeGelo` na Geleira com culling `<= 350 m` e no lombo do dragão-gelo, `casinhaDeGelo`, cena `ovo-gelo` de 6,5 s com casca em 4,8 s e filhote `gelo` morando em volta da casinha) + vistas dev `casinha`, `casinha-blocos` e `termometro-frio` em `tela.js`.
+- `npm run typecheck` limpo; `npm test`: **109 arquivos verdes, 1 pulado** (`salvo-elis`), **1.129 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2e.test.js` com leituras nos 4 lugares × dia/noite, erro+acerto no Desafio e viagens reais com `passo()` da Geleira à casinha `< LIMITE_DO_MUNDO`).
+- `npm run build`: `ilhas-dos-dragoes` **156,72 kB gzip** (456,07 kB), `expansao` **56,65 kB gzip** (164,55 kB), SW 402 itens; `npm run conferir` limpo (**33 páginas, 0 com erro**).
+- `?medir` (`?passo=p2.6.nome`): geral Normal **137 chamadas · 216.298 triângulos** / Bonito **147 chamadas · 217.018 triângulos**; casinha Normal **76 chamadas · 128.180 triângulos** / Bonito **76 chamadas · 128.180 triângulos**, 0 erros. Capturas (`casinha`, `casinha-blocos`, `termometro-frio` em `passeio` e `aventura` com `term x 1174–1350 y 116–573` e `anot x 878–1158`, todos os números 20 px) conferidas lado a lado com a R2. Piloto C3 no Desafio com teclas reais concluiu do Santuário à nomeação (`Geada`, `feitos: [6]`, `marcas: ['casinha']`, 2 entradas novas no caderno) com 0 erros de console.
 
 ### Etapa 2F — Capítulo 7
 

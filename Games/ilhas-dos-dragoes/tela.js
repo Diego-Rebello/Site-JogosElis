@@ -244,6 +244,7 @@ async function iniciarJogo() {
     'prologo', 'nasce', 'chegada', 'chuva', 'terra', 'coco', 'verde',
     'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes', 'ovos',
     'tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia',
+    'casinha', 'casinha-blocos',
   ]);
   const VISTAS_FIXAS = new Set([
     'geral', 'dragoes', 'especies', 'perto', 'costas', 'ninho', 'chao',
@@ -251,6 +252,7 @@ async function iniciarJogo() {
     'segredos', 'santuario',
     'prologo', 'nasce', 'chegada', 'chuva', 'terra', 'coco', 'verde', 'voo-junto', 'amigos', 'bercario', 'choca', 'filhotes',
     'tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia',
+    'casinha', 'casinha-blocos',
   ]);
   const vistaFixa = import.meta.env.DEV && VISTAS_FIXAS.has(opcoesDev.vista);
 
@@ -460,6 +462,7 @@ async function iniciarJogo() {
     const FASE_POR_VISTA = {
       prologo: 0, nasce: 1, chegada: 1, chuva: 2, verde: 3, 'voo-junto': 1, amigos: 1, ovos: 1,
       bercario: 1, choca: 1, filhotes: 3, tubo: 3, 'recife-cima': 3, viveiro: 3, recife: 3, piscina: 3, cadeia: 3,
+      casinha: 3, 'casinha-blocos': 3,
     };
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo && expInicial) {
@@ -525,7 +528,9 @@ async function iniciarJogo() {
           etapa: etapaPasso,
           marcas: cap === 4 && ['ver', 'ovo', 'nome'].includes(etapaPasso)
             ? ['recife']
-            : (cap === 5 && ['ovo', 'nome'].includes(etapaPasso) ? ['recife', 'cadeia'] : []),
+            : (cap === 5 && ['ovo', 'nome'].includes(etapaPasso)
+              ? ['recife', 'cadeia']
+              : (cap === 6 && etapaPasso === 'nome' ? ['recife', 'cadeia', 'casinha'] : [])),
         }
         : expInicial.criarEstadoParte2();
 
@@ -617,9 +622,10 @@ async function iniciarJogo() {
           },
         };
       }
-      if (['tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia'].includes(opcoesDev.vista)) {
+      if (['tubo', 'recife-cima', 'viveiro', 'recife', 'piscina', 'cadeia', 'casinha', 'casinha-blocos'].includes(opcoesDev.vista)) {
         const ehPiscina = opcoesDev.vista === 'piscina';
         const ehCadeia = opcoesDev.vista === 'cadeia';
+        const ehCasinha = opcoesDev.vista === 'casinha';
         estado = {
           ...estado,
           ilhaNova: {
@@ -633,7 +639,7 @@ async function iniciarJogo() {
             dados: {},
             parte2: {
               ...expInicial.criarEstadoParte2(),
-              marcas: ehPiscina ? ['recife'] : (ehCadeia ? ['cadeia'] : []),
+              marcas: ehPiscina ? ['recife'] : (ehCadeia ? ['cadeia'] : (ehCasinha ? ['casinha'] : [])),
               recife: ehPiscina ? [0, 2, 4, 5, 7] : [],
             },
           },
@@ -889,11 +895,14 @@ async function iniciarJogo() {
       frutaM.scale.setScalar(0.95);
       const coralM = exp.mudaDeCoral ? P.juntarComCores(exp.mudaDeCoral(1), { sombra: false }) : new THREE.Group();
       coralM.scale.setScalar(1.8);
+      const palhaM = exp.fardoDePalha ? P.juntarComCores(exp.fardoDePalha(), { sombra: false }) : new THREE.Group();
+      palhaM.scale.setScalar(0.65);
       folhasM.visible = false;
       cocoM.visible = false;
       frutaM.visible = false;
       coralM.visible = false;
-      itensIlhaCarregados = { folhas: folhasM, coco: cocoM, fruta: frutaM, coral: coralM };
+      palhaM.visible = false;
+      itensIlhaCarregados = { folhas: folhasM, coco: cocoM, fruta: frutaM, coral: coralM, palha: palhaM };
     }
     const px = 0;
     const py = -d.parametros.P.corpoAlt * 0.28;
@@ -1108,6 +1117,42 @@ async function iniciarJogo() {
         porDragao({ especie: 'brasa', idade: 1, ...A, giro: giroPara(A.x, A.z, C_ILHA.x, C_ILHA.z), pose: 'planando', opcoes: { inclinacao: 0.12 } });
         olhar([E.x - fx * 13 + lx * 2, E.y + 5, E.z - fz * 13 + lz * 2], [E.x + fx * 30, E.y - 4, E.z + fz * 30], 55);
         alvoControle = [E.x + fx * 30, E.y - 4, E.z + fz * 30];
+        break;
+      }
+      case 'casinha':
+      case 'casinha-blocos': {
+        const K = expInicial?.CASINHA;
+        if (!K || !LADOS) break;
+        const ehBlocos = opcoesDev.vista === 'casinha-blocos';
+        const angE = (LADOS.sombra + 40) * GRAU_ILHA;
+        const E = { x: K.x + Math.cos(angE) * 6, z: K.z + Math.sin(angE) * 6 };
+        const angG = (LADOS.sombra - 55) * GRAU_ILHA;
+        const G = { x: K.x + Math.cos(angG) * 4.6, z: K.z + Math.sin(angG) * 4.6 };
+        const angF = LADOS.sombra * GRAU_ILHA;
+        const F = { x: K.x + Math.cos(angF) * 6, z: K.z + Math.sin(angF) * 6 };
+        const yK = Math.max(0, alturaDoTerreno(K.x, K.z));
+        const yF = Math.max(0, alturaDoTerreno(F.x, F.z));
+        porDragao({ especie: 'elis', idade: 1, x: E.x, y: Math.max(0, alturaDoTerreno(E.x, E.z)), z: E.z, giro: giroPara(E.x, E.z, K.x, K.z), pose: 'parado' });
+        const dG = porDragao({ especie: 'gelo', idade: 1, x: G.x, y: Math.max(0, alturaDoTerreno(G.x, G.z)), z: G.z, giro: giroPara(G.x, G.z, E.x, E.z), pose: ehBlocos ? 'carregando' : 'parado' });
+        if (ehBlocos && expInicial.blocoDeGelo) {
+          const bl = P.juntarComCores(expInicial.blocoDeGelo(), { sombra: false });
+          bl.position.set(0, 0.75, 1.15);
+          dG.raiz.add(bl);
+        }
+        const n = Math.hypot(K.x - F.x, K.z - F.z) || 1;
+        const fx = (K.x - F.x) / n;
+        const fz = (K.z - F.z) / n;
+        const camX = F.x - fx * 6 - fz * -3.5;
+        const camZ = F.z - fz * 6 + fx * -3.5;
+        olhar([camX, Math.max(Math.max(0, alturaDoTerreno(camX, camZ)), yF) + 3, camZ], [K.x, yK + 1.3, K.z], 52);
+        alvoControle = [K.x, yK + 1.3, K.z];
+        if (opcoesDev.tela === 'termometro-frio') {
+          estado = {
+            ...estado,
+            posicao: { ...estado.posicao, x: E.x, y: Math.max(0, alturaDoTerreno(E.x, E.z)), z: E.z },
+            pistaTexto: expInicial.PISTAS_PARTE_2?.['6.medir'] ?? estado.pistaTexto,
+          };
+        }
         break;
       }
       case 'cadeia': {
@@ -2070,10 +2115,10 @@ async function iniciarJogo() {
     companhiaVolta = null;
   }
 
-  function aoResponderPerguntaSol(resposta) {
+  function aoAcaoParte2(tipo, valor) {
     const exp = expansao();
-    if (!exp?.responderPerguntaSol) return;
-    const res = exp.responderPerguntaSol(estado, resposta);
+    if (!exp?.tratarAcaoHudParte2) return;
+    const res = exp.tratarAcaoHudParte2(estado, tipo, valor);
     estado = res.estado;
     if (res.eventos?.length) processarEventosJogo(res.eventos);
     const pid = pistaAtual(estado);
@@ -2394,8 +2439,11 @@ async function iniciarJogo() {
       if (ev.tipo === 'ilhaAbriu' || ev.tipo === 'falaIlha') {
         salvarPorEvento = true;
         if (ev.tipo === 'ilhaAbriu') garantirExpansaoEmSegundoPlano();
-        if (ev.chave === 'pergunta-sol') continue;
+        if (ev.chave?.startsWith?.('pergunta-')) continue;
         mostrarConversaCoruja(ev.texto, ev.duracao ?? 9, ev.falante ?? null, ev.chave ?? null);
+      }
+      if (ev.tipo === 'descartarFala') {
+        descartarChave(filaFalas, ev.chave);
       }
       if (ev.tipo === 'abrirCadeia') {
         teclas.clear();
@@ -2799,7 +2847,7 @@ async function iniciarJogo() {
   function atualizarTelasComeco() {
     const emJogo = !vistaFixa && estado.etapa === 'jogando';
     const telaAmigoFixa = vistaFixa && opcoesDev.vista === 'santuario' && opcoesDev.tela === 'amigo';
-    const telaProfFixa = vistaFixa && (opcoesDev.tela === 'profundimetro' || opcoesDev.tela === 'pergunta-sol');
+    const telaProfFixa = vistaFixa && ['profundimetro', 'pergunta-sol', 'termometro-frio'].includes(opcoesDev.tela);
     const mostrarHud = vistaFixa
       ? ((Boolean(opcoesDev.hudForcado) || telaAmigoFixa || telaProfFixa) && opcoesDev.hudForcado !== false)
       : (emJogo && opcoesDev.hudForcado !== false);
@@ -2835,10 +2883,9 @@ async function iniciarJogo() {
       termometroForcado: import.meta.env.DEV && opcoesDev.tela === 'termometro',
       temperaturaForcada: import.meta.env.DEV ? opcoesDev.temperaturaForcada : null,
       termometroNoAr: import.meta.env.DEV && opcoesDev.noAr,
-      profundimetroForcado: import.meta.env.DEV && opcoesDev.tela === 'profundimetro',
-      profundidadeForcada: import.meta.env.DEV ? opcoesDev.profundidadeForcada : null,
-      perguntaSolForcada: import.meta.env.DEV && opcoesDev.tela === 'pergunta-sol',
-      aoResponderPerguntaSol,
+      telaDev: import.meta.env.DEV ? opcoesDev.tela : '',
+      valorDev: import.meta.env.DEV ? (opcoesDev.temperaturaForcada ?? opcoesDev.profundidadeForcada) : null,
+      aoAcaoParte2,
     });
   }
 
@@ -3657,6 +3704,8 @@ async function iniciarJogo() {
         vistaPiscina: import.meta.env.DEV && opcoesDev.vista === 'piscina',
         vistaCadeia: import.meta.env.DEV && opcoesDev.vista === 'cadeia',
         vistaTubo: import.meta.env.DEV && opcoesDev.vista === 'tubo',
+        vistaCasinha: import.meta.env.DEV && opcoesDev.vista === 'casinha',
+        vistaCasinhaBlocos: import.meta.env.DEV && opcoesDev.vista === 'casinha-blocos',
       });
       if (expInicial && opcoesDev.vista === 'amigos') {
         ilhaNovaCena?.atualizarCenaAmigos?.(t, 12, 24, camera.position, {
@@ -3730,7 +3779,10 @@ async function iniciarJogo() {
           vistaPiscina: import.meta.env.DEV && opcoesDev.vista === 'piscina',
           vistaCadeia: import.meta.env.DEV && opcoesDev.vista === 'cadeia',
           vistaTubo: import.meta.env.DEV && opcoesDev.vista === 'tubo',
+          vistaCasinha: import.meta.env.DEV && opcoesDev.vista === 'casinha',
+          vistaCasinhaBlocos: import.meta.env.DEV && opcoesDev.vista === 'casinha-blocos',
           modeloCristal: amigosCena?.obterModelo?.('cristal') ?? null,
+          modeloGelo: amigosCena?.obterModelo?.('gelo') ?? null,
         });
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
@@ -3754,10 +3806,9 @@ async function iniciarJogo() {
           termometroForcado: import.meta.env.DEV && opcoesDev.tela === 'termometro',
           temperaturaForcada: import.meta.env.DEV ? opcoesDev.temperaturaForcada : null,
           termometroNoAr: import.meta.env.DEV && opcoesDev.noAr,
-          profundimetroForcado: import.meta.env.DEV && opcoesDev.tela === 'profundimetro',
-          profundidadeForcada: import.meta.env.DEV ? opcoesDev.profundidadeForcada : null,
-          perguntaSolForcada: import.meta.env.DEV && opcoesDev.tela === 'pergunta-sol',
-          aoResponderPerguntaSol,
+          telaDev: import.meta.env.DEV ? opcoesDev.tela : '',
+          valorDev: import.meta.env.DEV ? (opcoesDev.temperaturaForcada ?? opcoesDev.profundidadeForcada) : null,
+          aoAcaoParte2,
         });
       } else if (!janelaAberta) {
         if (estado.festivalEmCurso) {
@@ -4036,6 +4087,7 @@ async function iniciarJogo() {
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
           modeloCristal: amigosCena?.obterModelo?.('cristal') ?? null,
+          modeloGelo: amigosCena?.obterModelo?.('gelo') ?? null,
         });
 
         const p = estado.posicao;
@@ -4062,8 +4114,8 @@ async function iniciarJogo() {
           }
         }
 
-        const carregandoBloco = estaCarregandoBloco(estado);
         const itemIlha = estado.ilhaNova?.dados?.carregando || estado.ilhaNova?.parte2?.dados?.carregando || null;
+        const carregandoBloco = estaCarregandoBloco(estado) || itemIlha === 'gelo';
         if (blocoCarregado) blocoCarregado.visible = carregandoBloco;
         if (itensIlhaCarregados) {
           for (const [tipoItem, mesh] of Object.entries(itensIlhaCarregados)) {
@@ -4131,10 +4183,9 @@ async function iniciarJogo() {
           termometroForcado: import.meta.env.DEV && opcoesDev.tela === 'termometro',
           temperaturaForcada: import.meta.env.DEV ? opcoesDev.temperaturaForcada : null,
           termometroNoAr: import.meta.env.DEV && opcoesDev.noAr,
-          profundimetroForcado: import.meta.env.DEV && opcoesDev.tela === 'profundimetro',
-          profundidadeForcada: import.meta.env.DEV ? opcoesDev.profundidadeForcada : null,
-          perguntaSolForcada: import.meta.env.DEV && opcoesDev.tela === 'pergunta-sol',
-          aoResponderPerguntaSol,
+          telaDev: import.meta.env.DEV ? opcoesDev.tela : '',
+          valorDev: import.meta.env.DEV ? (opcoesDev.temperaturaForcada ?? opcoesDev.profundidadeForcada) : null,
+          aoAcaoParte2,
         });
       }
     }

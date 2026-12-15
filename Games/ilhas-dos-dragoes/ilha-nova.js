@@ -13,10 +13,11 @@ import {
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
   acaoParte2Perto, alvoDaParte2, aplicarSonoParte2, atualizarParte2, confirmarNomeFilhoteParte2,
-  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, marcarQuemComeQuemVisto,
-  normalizarParte2, parte1Completa, parte2Completa, posicaoHomeFilhoteParte2,
-  precisaConfirmarTrocaParte2, responderPerguntaSol, sonoMudaChaoParte2,
-  sonoMudaHistoriaParte2, temPistaParte2, textoDaPistaParte2,
+  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, leituraTermometroFrio,
+  marcarQuemComeQuemVisto, normalizarParte2, parte1Completa, parte2Completa,
+  posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, responderPerguntaFrio,
+  responderPerguntaSol, sonoMudaChaoParte2, sonoMudaHistoriaParte2, temPistaParte2,
+  textoDaPistaParte2, tratarAcaoHudParte2,
 } from './parte2.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
@@ -308,6 +309,19 @@ export function retomarAoCarregar(estado) {
       return {
         ...estado,
         ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome' } },
+      };
+    }
+    if (p2?.capitulo === 6 && p2.etapa === 'montar' && p2.marcas?.includes('casinha')) {
+      return {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'nome',
+            dados: { ...(p2.dados ?? {}), montando: false },
+          },
+        },
       };
     }
   }
@@ -1757,10 +1771,13 @@ registrarExpansaoPura({
   atualizarParte2,
   ilhaDaParte2,
   leituraProfundimetro,
+  leituraTermometroFrio,
   sonoMudaChaoParte2,
   sonoMudaHistoriaParte2,
   aplicarSonoParte2,
   responderPerguntaSol,
+  responderPerguntaFrio,
+  tratarAcaoHudParte2,
   marcarQuemComeQuemVisto,
   confirmarNomeFilhote,
   posicaoHomeFilhoteParte2,

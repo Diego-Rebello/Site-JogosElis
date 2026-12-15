@@ -266,10 +266,9 @@ export function criarHud({
     termometroForcado = false,
     temperaturaForcada = null,
     termometroNoAr = false,
-    profundimetroForcado = false,
-    profundidadeForcada = null,
-    perguntaSolForcada = false,
-    aoResponderPerguntaSol = null,
+    telaDev = '',
+    valorDev = null,
+    aoAcaoParte2 = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -281,10 +280,9 @@ export function criarHud({
     });
     const exp = expansao();
     exp?.atualizarHudParte2?.(raiz, estado, {
-      profundimetroForcado,
-      profundidadeForcada,
-      perguntaSolForcada,
-      aoResponderPerguntaSol,
+      telaDev,
+      valorDev,
+      aoAcaoParte2,
     });
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 

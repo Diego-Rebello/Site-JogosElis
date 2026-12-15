@@ -2,9 +2,10 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BLOCOS_GELEIRA } from '../amigos.js';
 import { ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO } from '../ilha-misteriosa.js';
 import {
-  CAPINZAL, CASA_DOS_BICHOS, PISCINA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa,
+  CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, PISCINA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa,
 } from '../ilha-parte2.js';
 import { posicaoHomeFilhoteParte2 } from '../parte2.js';
 import { animarBicho, criarBicho } from './bichos.js';
@@ -12,9 +13,10 @@ import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { ovoDaEspecie } from './pecas-ilha.js';
 import {
-  bocaDoTubo, colunaDeBolhas, nuvemDeGafanhotos, pedraDoRecife, piscinaNatural, viveiroDeCorais,
+  blocoDeGelo, bocaDoTubo, capimSeco, casinhaDeGelo, colunaDeBolhas, fardoDePalha,
+  nuvemDeGafanhotos, pedraDoRecife, piscinaNatural, viveiroDeCorais,
 } from './pecas-parte2.js';
-import { alga, rocha } from './pecas.js';
+import { alga, rocha, samambaia } from './pecas.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
 
 const DISTANCIA_VISIVEL = 1050;
@@ -166,6 +168,11 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   raizSeguindo.visible = false;
   cena.add(raizSeguindo);
 
+  const raizGeleira = new THREE.Group();
+  raizGeleira.name = 'geleira-parte2';
+  raizGeleira.visible = false;
+  cena.add(raizGeleira);
+
   let grupoTubo = null;
   let grupoOvoTubo = null;
   let grupoRecife = null;
@@ -192,6 +199,13 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
 
   const modelosSeguindo = new Map();
   let cenaOvoCristal = null;
+
+  let grupoCapimSeco = null;
+  let grupoCasinha = null;
+  let assinaturaCasinha = '';
+  let geleiraIniciada = false;
+  let blocoNoAmigoGelo = null;
+  let cenaOvoGelo = null;
 
   const modelosFilhotes = new Map();
   const estatuasFilhotes = new Map();
@@ -617,7 +631,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido = false, ocultarEspecie = null } = {}) {
     const filhotes = estado?.ilhaNova?.filhotes ?? {};
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
-    for (const esp of ['agua', 'cristal']) {
+    for (const esp of ['agua', 'cristal', 'gelo']) {
       const tem = Boolean(filhotes[esp]) && ocultarEspecie !== esp;
       const d = modelosFilhotes.get(esp);
       const est = estatuasFilhotes.get(esp);
@@ -647,6 +661,18 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
         rotY = pertoJog
           ? Math.atan2(pJog.x - fx, pJog.z - fz)
           : (movimentoReduzido ? 0 : -ang);
+      } else if (esp === 'gelo') {
+        const ang = movimentoReduzido ? (LADOS.sombra * GRAU) : t * 0.35;
+        const dJogCentro = Math.hypot(pJog.x - home.x, pJog.z - home.z);
+        pertoJog = dJogCentro < 10;
+        const rG = pertoJog || movimentoReduzido ? 3.2 : 4.2;
+        const aFinal = pertoJog || movimentoReduzido ? LADOS.sombra * GRAU : ang;
+        fx = home.x + Math.cos(aFinal) * rG;
+        fz = home.z + Math.sin(aFinal) * rG;
+        fy = chao(fx, fz);
+        rotY = pertoJog
+          ? Math.atan2(pJog.x - fx, pJog.z - fz)
+          : (movimentoReduzido ? (LADOS.sombra * GRAU) : -aFinal);
       } else {
         const boca = fora(TUBO, LADOS.tubo, 2.2);
         fx = boca.x;
@@ -855,10 +881,194 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
+  function garantirCapimSeco() {
+    if (grupoCapimSeco) return;
+    const cru = new THREE.Group();
+    for (let i = 0; i < 14; i += 1) {
+      const a = i * 2.4;
+      const r = CAPIM_SECO.raio * Math.sqrt((i + 0.5) / 14);
+      const x = CAPIM_SECO.x + Math.cos(a) * r;
+      const z = CAPIM_SECO.z + Math.sin(a) * r;
+      const c = capimSeco();
+      c.position.set(x, chao(x, z) - 0.05, z);
+      c.rotation.y = a;
+      c.scale.setScalar(1.6);
+      cru.add(c);
+    }
+    grupoCapimSeco = juntarPorMaterial(cru, { qualidade: modoQualidade, sombraNoBonito: false });
+    grupoCapimSeco.name = 'capim-seco-parte2';
+    raiz.add(grupoCapimSeco);
+  }
+
+  function atualizarGeleiraParte2(p2, posCamera, modeloGelo) {
+    const emGelo = p2?.capitulo === 6 && p2.etapa === 'gelo';
+    const g0 = BLOCOS_GELEIRA[0];
+    const dist = posCamera ? Math.hypot(posCamera.x - g0.x, posCamera.z - g0.z) : 0;
+    if (!emGelo || dist > DISTANCIA_VIVEIRO) {
+      raizGeleira.visible = false;
+    } else {
+      if (!geleiraIniciada) {
+        geleiraIniciada = true;
+        const cru = new THREE.Group();
+        for (const b of BLOCOS_GELEIRA) {
+          const m = blocoDeGelo();
+          m.position.set(b.x, chao(b.x, b.z), b.z);
+          cru.add(m);
+        }
+        raizGeleira.add(juntarPorMaterial(cru, { qualidade: modoQualidade, sombraNoBonito: true }));
+      }
+      raizGeleira.visible = true;
+    }
+
+    const carregandoGelo = emGelo && p2.dados?.carregando === 'gelo';
+    if (modeloGelo?.partes?.corpoG) {
+      if (carregandoGelo) {
+        if (!blocoNoAmigoGelo) {
+          blocoNoAmigoGelo = blocoDeGelo();
+          blocoNoAmigoGelo.position.set(0, -modeloGelo.parametros.P.corpoAlt * 0.25, modeloGelo.parametros.P.corpoComp * 0.88);
+          modeloGelo.partes.corpoG.add(blocoNoAmigoGelo);
+        }
+        blocoNoAmigoGelo.visible = Boolean(modeloGelo.raiz?.visible);
+      } else if (blocoNoAmigoGelo) {
+        blocoNoAmigoGelo.visible = false;
+      }
+    } else if (blocoNoAmigoGelo) {
+      blocoNoAmigoGelo.visible = false;
+    }
+  }
+
+  function atualizarCasinhaParte2(p2, estado, { vistaCasinha = false, vistaCasinhaBlocos = false } = {}) {
+    const marcas = p2?.marcas ?? [];
+    const temMarca = marcas.includes('casinha');
+    const emCap6 = p2?.capitulo === 6;
+    const blocos = (vistaCasinha || vistaCasinhaBlocos)
+      ? 4
+      : (temMarca ? Math.max(4, p2?.dados?.entregues ?? 4) : (emCap6 ? (p2.dados?.entregues ?? 0) : 0));
+    const palhaEntregue = emCap6 ? (p2.dados?.palha ?? 0) : 0;
+    const temPalhaCasinha = vistaCasinha || (temMarca && !vistaCasinhaBlocos);
+    const mostrarCasinha = vistaCasinha || vistaCasinhaBlocos || temMarca || (emCap6 && (palhaEntregue > 0 || blocos > 0));
+    if (!mostrarCasinha) {
+      if (grupoCasinha) grupoCasinha.visible = false;
+      return;
+    }
+
+    const emCenaGelo = Boolean(cenaOvoGelo?.grupo?.visible);
+    const temOvo = !emCenaGelo && (vistaCasinha || vistaCasinhaBlocos
+      || (emCap6 && !estado?.ilhaNova?.filhotes?.gelo && (p2.dados?.ovoNaCasinha || p2.etapa === 'montar' || p2.etapa === 'nome')));
+    const mostrarFardos = vistaCasinha ? 2 : (temPalhaCasinha ? 0 : palhaEntregue);
+    const mostrarBlocoSolto = vistaCasinhaBlocos ? 1 : 0;
+    const ass = `${blocos}|${temPalhaCasinha ? 1 : 0}|${temOvo ? 1 : 0}|${mostrarFardos}|${mostrarBlocoSolto}`;
+    if (ass !== assinaturaCasinha || !grupoCasinha) {
+      assinaturaCasinha = ass;
+      if (grupoCasinha) {
+        raiz.remove(grupoCasinha);
+        limparGrupo(grupoCasinha);
+      }
+      const K = CASINHA;
+      const y0 = chao(K.x, K.z);
+      const giro = Math.atan2(Math.cos(LADOS.sombra * GRAU), Math.sin(LADOS.sombra * GRAU));
+      const cru = new THREE.Group();
+      const cas = casinhaDeGelo({
+        raio: K.raio,
+        blocos,
+        palha: temPalhaCasinha,
+        giro,
+        ovo: temOvo,
+        relevo: (dx, dz) => chao(K.x + dx, K.z + dz) - y0,
+      });
+      cas.position.set(K.x, y0, K.z);
+      cru.add(cas);
+
+      if (temPalhaCasinha || vistaCasinhaBlocos) {
+        [[LADOS.sombra + 150, 4.2], [LADOS.sombra + 200, 3.6], [LADOS.sombra - 140, 4.5], [LADOS.sombra + 175, 6.5]].forEach(([a, d], i) => {
+          const ps = fora(K, a, d);
+          const sam = samambaia();
+          sam.position.set(ps.x, chao(ps.x, ps.z) - 0.05, ps.z);
+          sam.rotation.y = i * 1.9;
+          sam.scale.setScalar(1.1);
+          cru.add(sam);
+        });
+      }
+      [[LADOS.sombra + 100, 3.4, 0.4], [LADOS.sombra + 115, 3.6, 1.6]].slice(0, mostrarFardos).forEach(([a, d, g]) => {
+        const pf = fora(K, a, d);
+        const fardo = fardoDePalha();
+        fardo.position.set(pf.x, chao(pf.x, pf.z), pf.z);
+        fardo.rotation.y = g;
+        cru.add(fardo);
+      });
+      if (mostrarBlocoSolto) {
+        const pb = fora(K, LADOS.sombra - 60, 3.2);
+        const bl = blocoDeGelo();
+        bl.position.set(pb.x, chao(pb.x, pb.z), pb.z);
+        bl.rotation.y = 0.3;
+        cru.add(bl);
+      }
+
+      grupoCasinha = juntarPorMaterial(cru, { qualidade: modoQualidade, sombraNoBonito: true });
+      grupoCasinha.name = 'casinha-gelo-parte2';
+      raiz.add(grupoCasinha);
+    }
+    grupoCasinha.visible = true;
+  }
+
+  function garantirCenaOvoGelo() {
+    if (cenaOvoGelo) return cenaOvoGelo;
+    const grupo = new THREE.Group();
+    grupo.name = 'cena-ovo-gelo';
+    grupo.visible = false;
+
+    const ovo = ovoDaEspecie('gelo', 0.95);
+    ovo.position.set(CASINHA.x, chao(CASINHA.x, CASINHA.z) + 0.02, CASINHA.z);
+    grupo.add(ovo);
+
+    const adulto = montarDragao({ especie: 'gelo', idade: 1 });
+    grupo.add(adulto.raiz);
+
+    const filhote = montarDragao({ especie: 'gelo', idade: 0 });
+    filhote.raiz.visible = false;
+    grupo.add(filhote.raiz);
+
+    cena.add(grupo);
+    cenaOvoGelo = { grupo, ovo, adulto, filhote };
+    return cenaOvoGelo;
+  }
+
+  function atualizarCenaOvoGelo(t, tempo, { ativo = false } = {}) {
+    if (!ativo) {
+      if (cenaOvoGelo) cenaOvoGelo.grupo.visible = false;
+      return;
+    }
+    const c = garantirCenaOvoGelo();
+    c.grupo.visible = true;
+    const K = CASINHA;
+    const E = fora(K, LADOS.sombra + 40, 6);
+    const ag = fora(K, LADOS.sombra - 55, 4.6);
+    const giroPara = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+
+    c.adulto.raiz.position.set(ag.x, chao(ag.x, ag.z), ag.z);
+    c.adulto.raiz.rotation.y = giroPara(ag.x, ag.z, E.x, E.z);
+    aplicarPose(c.adulto, tempo >= 4.8 ? 'feliz' : 'parado', t);
+
+    if (tempo < 4.8) {
+      c.ovo.visible = true;
+      const bal = tempo >= 3 ? Math.sin(t * 24) * 0.25 * Math.min(1, (tempo - 3) / 1.5) : 0;
+      c.ovo.rotation.z = bal;
+      c.filhote.raiz.visible = false;
+    } else {
+      c.ovo.visible = false;
+      c.filhote.raiz.visible = true;
+      const pf = fora(K, LADOS.sombra, 3.0);
+      c.filhote.raiz.position.set(pf.x, chao(pf.x, pf.z), pf.z);
+      c.filhote.raiz.rotation.y = giroPara(pf.x, pf.z, E.x, E.z);
+      aplicarPose(c.filhote, 'feliz', t);
+    }
+  }
+
   // ---- As cenas da Parte 2: a câmera e as peças ficam aqui, no pedaço; o tela.js só chama. ----
   const CENAS = {
     'ovo-agua': { duracao: 10, casca: 8.2 },
     'ovo-cristal': { duracao: 12, casca: 10.7 },
+    'ovo-gelo': { duracao: 6.5, casca: 4.8 },
   };
 
   /** Duração (s) de uma cena da Parte 2, ou null se o tipo não é dela. */
@@ -893,7 +1103,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
       atualizarCenaOvoAgua(t, tempo, estado, null, { ativo: true });
       const o = fora(PISCINA, LADOS.piscina + 150, 2.2);
       casca = { x: o.x, y: 0.25, z: o.z };
-    } else {
+    } else if (tipo === 'ovo-cristal') {
       const E = fora(TUBO, LADOS.tubo, 8);
       const yE = chao(E.x, E.z);
       const n = Math.hypot(TUBO.x - E.x, TUBO.z - E.z) || 1;
@@ -907,6 +1117,18 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
       }
       atualizarCenaOvoCristal(t, tempo, estado, null, { ativo: true });
       casca = { x: TUBO.x, y: TUBO.y + 0.5, z: TUBO.z };
+    } else if (tipo === 'ovo-gelo') {
+      const K = CASINHA;
+      const E = fora(K, LADOS.sombra, 6);
+      const n = Math.hypot(K.x - E.x, K.z - E.z) || 1;
+      const fx = (K.x - E.x) / n;
+      const fz = (K.z - E.z) / n;
+      const camX = E.x - fx * 6 - fz * -3.5;
+      const camZ = E.z - fz * 6 + fx * -3.5;
+      const yE = chao(E.x, E.z);
+      olharDe(camera, [camX, Math.max(chao(camX, camZ), yE) + 3, camZ], [K.x, chao(K.x, K.z) + 1.3, K.z]);
+      atualizarCenaOvoGelo(t, tempo, { ativo: true });
+      casca = { x: K.x, y: chao(K.x, K.z) + 0.5, z: K.z };
     }
     return { casca: tempo >= cfg.casca ? casca : null };
   }
@@ -915,6 +1137,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function encerrarCenas() {
     atualizarCenaOvoAgua(0, 0, null, null, { ativo: false });
     atualizarCenaOvoCristal(0, 0, null, null, { ativo: false });
+    atualizarCenaOvoGelo(0, 0, { ativo: false });
   }
 
   function atualizar(t, estado, posCamera, {
@@ -923,16 +1146,21 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     vistaPiscina = false,
     vistaCadeia = false,
     vistaTubo = false,
+    vistaCasinha = false,
+    vistaCasinhaBlocos = false,
     modeloCristal = null,
+    modeloGelo = null,
     ocultarFilhoteEspecie = null,
   } = {}) {
     ultimoT = t;
-    const ativa = parte2AtivaNoMundo() || vistaRecife || vistaPiscina || vistaCadeia || vistaTubo;
+    const ativa = parte2AtivaNoMundo() || vistaRecife || vistaPiscina || vistaCadeia
+      || vistaTubo || vistaCasinha || vistaCasinhaBlocos;
     if (!ativa) {
       raiz.visible = false;
       raizViveiro.visible = false;
       raizGafCasa.visible = false;
       raizSeguindo.visible = false;
+      raizGeleira.visible = false;
       return;
     }
     const p2 = estado?.ilhaNova?.parte2;
@@ -949,6 +1177,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
 
     atualizarGafCasa(t, p2, posCamera, { movimentoReduzido });
     atualizarSeguindoParte2(t, p2, modeloCristal, { movimentoReduzido });
+    atualizarGeleiraParte2(p2, posCamera, modeloGelo);
 
     const dist = posCamera
       ? Math.hypot(posCamera.x - ILHA_MISTERIOSA.x, posCamera.z - ILHA_MISTERIOSA.z)
@@ -960,6 +1189,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
 
     garantirTubo();
+    garantirCapimSeco();
     if (grupoOvoTubo) {
       const emOvoTubo = vistaTubo || (p2?.capitulo === 5 && p2?.etapa === 'nome' && !cenaOvoCristal?.grupo?.visible);
       grupoOvoTubo.visible = Boolean(emOvoTubo);
@@ -968,6 +1198,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     garantirPiscina(marcas, vistaPiscina);
     atualizarPeixesPiscina(t, posCamera, { movimentoReduzido, vistaPiscina });
     atualizarCadeiaCapinzal(t, p2, posCamera, estado?.nivel ?? 'aventura', { movimentoReduzido, vistaCadeia });
+    atualizarCasinhaParte2(p2, estado, { vistaCasinha, vistaCasinhaBlocos });
     atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido, ocultarEspecie: ocultarFilhoteEspecie });
     raiz.visible = true;
   }
@@ -975,7 +1206,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function aplicarQualidade(q) {
     modoQualidade = q;
     const bon = q === 'bonito';
-    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo]) {
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira]) {
       r.traverse((o) => {
         if (o.isMesh && o.userData.podeSombraNoBonito) {
           o.castShadow = bon;
@@ -985,7 +1216,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function descartar() {
-    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo]) {
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira]) {
       limparGrupo(r);
       cena.remove(r);
     }
@@ -996,6 +1227,10 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     if (cenaOvoCristal) {
       limparGrupo(cenaOvoCristal.grupo);
       cena.remove(cenaOvoCristal.grupo);
+    }
+    if (cenaOvoGelo) {
+      limparGrupo(cenaOvoGelo.grupo);
+      cena.remove(cenaOvoGelo.grupo);
     }
     for (const d of modelosFilhotes.values()) cena.remove(d.raiz);
     for (const e of estatuasFilhotes.values()) cena.remove(e);

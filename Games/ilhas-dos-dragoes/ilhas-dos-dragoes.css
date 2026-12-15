@@ -2033,6 +2033,7 @@ canvas#mundo {
 /* ================= PERGUNTA (cap. 5 e 7): o balão da Coruja com 3 respostas ================= */
 .pergunta__botoes {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
