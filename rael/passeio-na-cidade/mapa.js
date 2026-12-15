@@ -16,7 +16,7 @@ export const NO_LARGADA = 'largada';
 export const NO_PARQUE = 'parque';
 export const NO_GARAGEM = 'garagem';
 
-const CORES_PADRAO = Object.freeze({
+export const CORES_PADRAO = Object.freeze({
   folhas: [0x4caf50, 0x5fbf4a, 0x3f9e4f, 0x6cc644],
   paredes: [0xfff3d6, 0xffd9c2, 0xd6ecff, 0xe5f5d0, 0xffe9a8, 0xf6d6f0],
   telhados: [0xe2553f, 0xd9643a, 0x8e5bd8, 0x2f80ed, 0xe2553f],
@@ -277,7 +277,7 @@ const ARVORES_PARQUE = Object.freeze([
   { x: 17, y: 0.2, z: 20.5, pequena: false, corFolha: 0x4caf50 },
 ]);
 
-const BASE_COMUM = {
+export const BASE_COMUM = Object.freeze({
   meiaRua: 2.2,
   calcada: 1.4,
   faixaDireita: 1.1,
@@ -327,7 +327,7 @@ const BASE_COMUM = {
     { x: 24, y: -0.43, z: 13.2 },
     { x: 33, y: -0.43, z: 15.6 },
   ],
-};
+});
 
 /** Parque do Dino: estações das brincadeiras e árvores movidas (números exatos de lugares.js). */
 export const PARQUE_DO_DINO = Object.freeze({
@@ -682,7 +682,12 @@ function pertoDeAlvo(x, z, alvos) {
  * Preenchimento padrão determinístico para quadras sem entrada explícita.
  * Segue as regras da referência: lado 'sul' (entre câmera e rua) só recebe casa baixa.
  */
-function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
+export function preencherLotePadrao(quadra, alvos, sementeBase = 7, {
+  cores = CORES_PADRAO,
+  andaresMax = 3,
+  chancePredio = 0.5,
+  so = null,
+} = {}) {
   const sorte = sorteador((quadra.i + 1) * 7919 + (quadra.j + 1) * 104729 + sementeBase);
   const escolher = lista => lista[Math.floor(sorte() * lista.length)];
   const { lote, ruas, calcada } = quadra;
@@ -701,7 +706,8 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
   for (const lado of fileiras) {
     let x = lote.x0 + 0.6;
     while (x < lote.x1 - 3) {
-      const tipo = lado === 'sul' ? 'casa' : (sorte() < 0.5 ? 'predio' : 'casa');
+      const sorteioTipo = lado === 'sul' ? 'casa' : (sorte() < chancePredio ? 'predio' : 'casa');
+      const tipo = so || sorteioTipo;
       const largura = tipo === 'predio' ? 5 + Math.round(sorte() * 2) : 3.8 + Math.round(sorte());
       if (x + largura > lote.x1 - 0.4) break;
       const profundidade = r2(Math.min(tipo === 'predio' ? 5 : 4.2, profundidadeMaxima));
@@ -715,8 +721,8 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
           rotacaoY: lado === 'sul' ? 0 : Math.PI,
           largura: r2(largura),
           profundidade,
-          andares: 1 + Math.round(sorte() * 2),
-          cor: escolher(CORES_PADRAO.predios),
+          andares: 1 + Math.round(sorte() * (andaresMax - 1)),
+          cor: escolher(cores.predios),
         });
       } else {
         construcoes.push({
@@ -726,8 +732,8 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
           rotacaoY: lado === 'sul' ? 0 : Math.PI,
           largura: r2(largura),
           profundidade,
-          corParede: escolher(CORES_PADRAO.paredes),
-          corTelhado: escolher(CORES_PADRAO.telhados),
+          corParede: escolher(cores.paredes),
+          corTelhado: escolher(cores.telhados),
           chamine: sorte() < 0.5,
         });
       }
@@ -736,7 +742,7 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
         const ax = r2(x + largura + 0.5);
         const az = r2(zFrente - (lado === 'sul' ? 1.2 : -1.2));
         if (!pertoDeAlvo(ax, az, alvos)) {
-          arvores.push({ x: ax, y: 0.2, z: az, pequena: true, corFolha: escolher(CORES_PADRAO.folhas) });
+          arvores.push({ x: ax, y: 0.2, z: az, pequena: true, corFolha: escolher(cores.folhas) });
         }
       }
       x += largura + 0.9;
@@ -748,7 +754,7 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
       const ax = r2(lote.x0 + 2 + sorte() * (lote.x1 - lote.x0 - 4));
       const az = r2(lote.z0 + 2 + sorte() * (lote.z1 - lote.z0 - 4));
       if (!pertoDeAlvo(ax, az, alvos)) {
-        arvores.push({ x: ax, y: 0.2, z: az, pequena: false, corFolha: escolher(CORES_PADRAO.folhas) });
+        arvores.push({ x: ax, y: 0.2, z: az, pequena: false, corFolha: escolher(cores.folhas) });
       }
     }
   }
@@ -762,7 +768,7 @@ function preencherLotePadrao(quadra, alvos, sementeBase = 7) {
     if (sorte() < 0.18) {
       postes.push({ x, y: 0.18, z });
     } else {
-      arvores.push({ x, y: 0.18, z, pequena: sorte() < 0.25, corFolha: escolher(CORES_PADRAO.folhas) });
+      arvores.push({ x, y: 0.18, z, pequena: sorte() < 0.25, corFolha: escolher(cores.folhas) });
     }
   };
 
@@ -807,9 +813,49 @@ function construirGrafo(definicao) {
     }
   }
 
+  // Ruas ao sul do rio (cidade grande): segmentos retos; os nós são as pontas e os cruzamentos.
+  // Uma rua norte-sul que começa na margem e tem a mesma coordenada x de uma ponte fixa liga
+  // direto na rua da cidade (a ponte é só o trecho entre os dois nós).
+  const xPontesFixas = (definicao.pontesFixas || []).map(p => p.x);
+  const ruasSul = definicao.ruasSul || [];
+  const verticaisSul = ruasSul.filter(r => r.x !== undefined);
+  const horizontaisSul = ruasSul.filter(r => r.z !== undefined);
+  for (const r of verticaisSul) {
+    if (r.z0 > rio.sul + 1e-6 || !xPontesFixas.includes(r.x)) adicionarNo(`x${r.x}z${r.z0}`, r.x, r.z0);
+    adicionarNo(`x${r.x}z${r.z1}`, r.x, r.z1);
+  }
+  for (const r of horizontaisSul) {
+    adicionarNo(`x${r.x0}z${r.z}`, r.x0, r.z);
+    adicionarNo(`x${r.x1}z${r.z}`, r.x1, r.z);
+    for (const v of verticaisSul) {
+      if (v.x > r.x0 && v.x < r.x1 && r.z >= v.z0 - 1e-6 && r.z <= v.z1 + 1e-6) {
+        adicionarNo(`x${v.x}z${r.z}`, v.x, r.z);
+      }
+    }
+  }
+  for (const r of horizontaisSul) {
+    const daRua = Object.values(nos)
+      .filter(no => no.z === r.z && no.x >= r.x0 - 1e-6 && no.x <= r.x1 + 1e-6 && no.z > rio.sul)
+      .sort((a, b) => b.x - a.x);
+    for (let k = 0; k < daRua.length - 1; k += 1) {
+      arestas.push({ de: daRua[k].id, para: daRua[k + 1].id });
+    }
+  }
+  for (const r of verticaisSul) {
+    if (xPontesFixas.includes(r.x)) continue; // liga junto com a rua da cidade, logo abaixo
+    const daRua = Object.values(nos)
+      .filter(no => no.x === r.x && no.z >= r.z0 - 1e-6 && no.z <= r.z1 + 1e-6)
+      .sort((a, b) => a.z - b.z);
+    for (let k = 0; k < daRua.length - 1; k += 1) {
+      arestas.push({ de: daRua[k].id, para: daRua[k + 1].id });
+    }
+  }
+
   for (const x of ruasX) {
     adicionarNo(`x${x}z${zPontaNorte}`, x, zPontaNorte);
-    if (x === ponte.x) {
+    if (xPontesFixas.includes(x)) {
+      // Atravessa o rio pela ponte fixa: os nós ao sul já entraram acima.
+    } else if (x === ponte.x) {
       adicionarNo(NO_LARGADA, x, carroInicial.z);
       adicionarNo('ponteNorte', x, alavanca.z);
       adicionarNo('ponteSul', x, rio.sul + 1.2);
@@ -827,11 +873,13 @@ function construirGrafo(definicao) {
       const b = daRua[k + 1];
       const ponteFlag = a.id === 'ponteNorte' && b.id === 'ponteSul';
       const portaoFlag = a.id === 'ponteSul' && b.id === NO_PARQUE;
+      const ponteFixaFlag = a.z < rio.norte && b.z > rio.sul && xPontesFixas.includes(x);
       arestas.push({
         de: a.id,
         para: b.id,
         ...(ponteFlag ? { ponte: true } : {}),
         ...(portaoFlag ? { portao: true } : {}),
+        ...(ponteFixaFlag ? { ponteFixa: true } : {}),
       });
     }
   }
@@ -954,7 +1002,8 @@ function construirInterdicoes(definicao, nos, arestas) {
       const dx = Math.sign(no.x - vizinho.x);
       const dz = Math.sign(no.z - vizinho.z);
       let fimDaRua;
-      if (dx > 0) fimDaRua = xMax;
+      if (no.z > rio.sul) fimDaRua = (dx ? no.x : no.z) + (dx || dz) * (RECUO_INTERDICAO + FOLGA_FIM_DA_RUA + 0.5);
+      else if (dx > 0) fimDaRua = xMax;
       else if (dx < 0) fimDaRua = xMin;
       else if (dz < 0) fimDaRua = zMin;
       else fimDaRua = rio.norte;
@@ -1039,7 +1088,9 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
   }
 
   const quadras = quadrasBase.map(q => {
-    const bruto = definicao.lotes?.[q.chave] || preencherLotePadrao(q, baseAlvos, 7);
+    const bruto = definicao.lotes?.[q.chave]
+      || definicao.preencherQuadra?.(q, baseAlvos)
+      || preencherLotePadrao(q, baseAlvos, 7);
     const construcoesQuadra = substituidos.length
       ? bruto.construcoes.filter(
         c => !substituidos.some(l => l.substitui?.tipo === c.tipo && pertoDe(c, l.substitui)),
@@ -1056,12 +1107,22 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
       construcoes: Object.freeze(construcoesQuadra.map(c => Object.freeze({ ...c }))),
       arvores: Object.freeze(arvoresQuadra.map(a => Object.freeze({ ...a }))),
       postes: Object.freeze(postesQuadra.map(p => Object.freeze({ ...p }))),
+      ...(bruto.pisos ? { pisos: Object.freeze(bruto.pisos.map(p => Object.freeze({ ...p }))) } : {}),
     });
   });
 
-  const construcoes = quadras.flatMap(q => q.construcoes);
-  const arvoresCidade = quadras.flatMap(q => q.arvores);
-  const postes = quadras.flatMap(q => q.postes);
+  // Áreas fora da grade de quadras (cidade grande: aeroportinho e praia, ao sul do rio).
+  const extras = (definicao.extras || []).map(e => Object.freeze({
+    ...e,
+    construcoes: Object.freeze((e.construcoes || []).map(c => Object.freeze({ ...c }))),
+    arvores: Object.freeze((e.arvores || []).map(a => Object.freeze({ ...a }))),
+    postes: Object.freeze((e.postes || []).map(p => Object.freeze({ ...p }))),
+    pisos: Object.freeze((e.pisos || []).map(p => Object.freeze({ ...p }))),
+  }));
+
+  const construcoes = [...quadras.flatMap(q => q.construcoes), ...extras.flatMap(e => e.construcoes)];
+  const arvoresCidade = [...quadras.flatMap(q => q.arvores), ...extras.flatMap(e => e.arvores)];
+  const postes = [...quadras.flatMap(q => q.postes), ...extras.flatMap(e => e.postes)];
   const { nos, arestas } = construirGrafo(definicao);
   const alvos = construirAlvos(definicao, construcoes, { nos, arestas });
   const interdicoes = construirInterdicoes(definicao, nos, arestas);
@@ -1186,13 +1247,20 @@ export function criarMapa(definicao = DEFINICAO_DA_CIDADE) {
     interdicoes: Object.freeze(interdicoes.map(i => Object.freeze(i))),
     lojas: Object.freeze(lojas),
     hospital: definicao.hospital || null,
-    casasDoSocorro: CASAS_DO_SOCORRO,
+    casasDoSocorro: definicao.casasDoSocorro || CASAS_DO_SOCORRO,
     pontos: Object.freeze(pontos),
     lavaRapido,
     pocas: Object.freeze(pocas),
     estrelas: Object.freeze(estrelas),
-    lotesDeObra: LOTES_DE_OBRA,
-    esconderijosDoBandido: ESCONDERIJOS_DO_BANDIDO,
+    lotesDeObra: definicao.lotesDeObra || LOTES_DE_OBRA,
+    esconderijosDoBandido: definicao.esconderijosDoBandido || ESCONDERIJOS_DO_BANDIDO,
+    pontesFixas: Object.freeze((definicao.pontesFixas || []).map(p => Object.freeze({ ...p }))),
+    ruasSul: Object.freeze((definicao.ruasSul || []).map(r => Object.freeze({ ...r }))),
+    lagos: Object.freeze((definicao.lagos || []).map(l => Object.freeze({ ...l }))),
+    trechosDeTerra: Object.freeze((definicao.trechosDeTerra || []).map(t => Object.freeze({ ...t }))),
+    areas: Object.freeze([...(definicao.areas || [])]),
+    extras: Object.freeze(extras),
+    corChaoSul: definicao.corChaoSul ?? null,
     limites,
   });
 }
@@ -1315,6 +1383,13 @@ function buscarCaminho(de, para, mapa, bloquearPonte, bloquearPortao) {
 
 /** Retângulo ocupado pelo corpo de uma construção no plano XZ. */
 export function retanguloDaConstrucao(construcao) {
+  if (construcao.centrado) {
+    // Peças especiais da cidade grande: o (x, z) é o meio; de lado (±90°) troca largura e fundo.
+    const deLado = Math.abs(Math.sin(construcao.rotacaoY || 0)) > 0.7;
+    const meioX = (deLado ? construcao.profundidade : construcao.largura) / 2;
+    const meioZ = (deLado ? construcao.largura : construcao.profundidade) / 2;
+    return { x0: construcao.x - meioX, x1: construcao.x + meioX, z0: construcao.z - meioZ, z1: construcao.z + meioZ };
+  }
   const x0 = construcao.x - construcao.largura / 2;
   const x1 = construcao.x + construcao.largura / 2;
   const viradaParaCamera = Math.abs(construcao.rotacaoY) > 1;

@@ -29,6 +29,7 @@ import {
   criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis, vezDoDino,
 } from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa, saidasDoNo } from './mapa.js';
+import { obterMapaGrande } from './bairros.js';
 import {
   FALAS_FIXAS, FALAS_SEMAFORO, FALA_AJUDA_LIVRE, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado,
   falaDoPulo, textoDaMissao, tipoDaMissao,
@@ -102,7 +103,6 @@ const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '
 const vistaParam = opcoesDev?.get('vista');
 const vistaDev = VISTAS_VALIDAS.includes(vistaParam) ? vistaParam : 'jogo';
 const mapaParam = opcoesDev?.get('mapa');
-const mapaAtual = mapaParam === 'grande' ? criarMapa(DEFINICAO_GRANDE) : MAPA;
 const numeroDev = (nome, padrao) => (
   opcoesDev?.has(nome) ? Math.min(1, Math.max(0, Number(opcoesDev.get(nome)) || 0)) : padrao
 );
@@ -183,6 +183,17 @@ if (!veiculoDev && veiculoBusca) {
   }
 }
 let configuracoes = obterConfiguracoes();
+// P20, Fase C: a direção livre anda na Cidade Grande; o modo trilho (configuração do adulto)
+// continua na cidade de hoje, igual a antes. Em DEV: `?mapa=grande`, `?mapa=hoje` e
+// `?mapa=8x6` (o mapa de teste antigo, sem bairros).
+function escolherMapa() {
+  if (mapaParam === '8x6') return criarMapa(DEFINICAO_GRANDE);
+  if (mapaParam === 'grande') return obterMapaGrande();
+  if (mapaParam === 'hoje') return MAPA;
+  const direcao = direcaoDev || configuracoes.direcaoCidade || 'livre';
+  return direcao === 'livre' ? obterMapaGrande() : MAPA;
+}
+const mapaAtual = escolherMapa();
 definirPreferencia(configuracoes.voz);
 
 let renderizador = null;

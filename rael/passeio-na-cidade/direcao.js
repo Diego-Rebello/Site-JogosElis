@@ -124,6 +124,7 @@ export function superficieNoPonto(x, z, mapa = MAPA) {
 
   if (z > zRioNorte && z < zRioSul) {
     if (mapa.ponte && Math.abs(x - mapa.ponte.x) <= meiaRua) return 'rua';
+    if ((mapa.pontesFixas || []).some(p => Math.abs(x - p.x) <= meiaRua)) return 'rua';
     return 'grama';
   }
 
@@ -131,6 +132,14 @@ export function superficieNoPonto(x, z, mapa = MAPA) {
   if (mapa.ponte && mapa.parque && Math.abs(x - mapa.ponte.x) <= meiaRua
     && z <= zRioSul + (mapa.parque.ruaComprimento || 12)) {
     return 'rua';
+  }
+  // Ruas da cidade grande ao sul do rio (com a folga do cavalete nas pontas).
+  for (const r of mapa.ruasSul || []) {
+    if (r.x !== undefined) {
+      if (Math.abs(x - r.x) <= meiaRua && z >= r.z0 - meiaRua && z <= r.z1 + 3.6) return 'rua';
+    } else if (Math.abs(z - r.z) <= meiaRua && x >= r.x0 - 3.6 && x <= r.x1 + 3.6) {
+      return 'rua';
+    }
   }
   return 'grama';
 }

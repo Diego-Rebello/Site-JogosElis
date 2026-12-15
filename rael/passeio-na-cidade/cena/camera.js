@@ -322,7 +322,8 @@ export function construcoesParaOclusao(mapa = MAPA) {
   };
 
   for (const c of mapa?.construcoes || []) {
-    const altura = c.tipo === 'predio' ? 2.2 * ((c.andares || 2) + 1) + 0.4 : 4.3;
+    if (c.semOclusao) continue;
+    const altura = c.altura ?? (c.tipo === 'predio' ? 2.2 * ((c.andares || 2) + 1) + 0.4 : 4.3);
     addRet(retanguloDaConstrucao(c), altura);
   }
   for (const l of mapa?.lojas || []) {

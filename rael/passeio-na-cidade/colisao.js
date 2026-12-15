@@ -142,18 +142,31 @@ function construirFormasEstaticas(mapa) {
   };
 
   for (const c of mapa.cercas || []) {
-    addSeg(c.x0, c.z, c.x1, c.z, 0.18, 'cerca');
+    if (c.x !== undefined) addSeg(c.x, c.z0, c.x, c.z1, 0.18, 'cerca');
+    else addSeg(c.x0, c.z, c.x1, c.z, 0.18, 'cerca');
   }
 
   if (mapa.rio && mapa.ponte) {
-    const px = mapa.ponte.x;
+    // Margens do rio com um vão em cada ponte (a levadiça e as fixas da cidade grande).
+    const vaos = [mapa.ponte.x, ...(mapa.pontesFixas || []).map(p => p.x)].sort((a, b) => a - b);
     for (const zMargem of [mapa.rio.norte, mapa.rio.sul]) {
-      addSeg(limites.xMin, zMargem, px - meiaRua, zMargem, 0.25, 'rio');
-      addSeg(px + meiaRua, zMargem, limites.xMax, zMargem, 0.25, 'rio');
+      let inicio = limites.xMin;
+      for (const px of vaos) {
+        addSeg(inicio, zMargem, px - meiaRua, zMargem, 0.25, 'rio');
+        inicio = px + meiaRua;
+      }
+      addSeg(inicio, zMargem, limites.xMax, zMargem, 0.25, 'rio');
     }
-    // Corrimãos laterais da ponte
-    addSeg(px - meiaRua, mapa.rio.norte, px - meiaRua, mapa.rio.sul, 0.15, 'ponte');
-    addSeg(px + meiaRua, mapa.rio.norte, px + meiaRua, mapa.rio.sul, 0.15, 'ponte');
+    // Corrimãos laterais das pontes
+    for (const px of vaos) {
+      addSeg(px - meiaRua, mapa.rio.norte, px - meiaRua, mapa.rio.sul, 0.15, 'ponte');
+      addSeg(px + meiaRua, mapa.rio.norte, px + meiaRua, mapa.rio.sul, 0.15, 'ponte');
+    }
+  }
+
+  // Lagos: água sólida, como o rio.
+  for (const l of mapa.lagos || []) {
+    addRet({ x0: l.x0, x1: Math.min(l.x1, limites.xMax + 1), z0: l.z0, z1: Math.min(l.z1, limites.zMax + 1) }, 'lago');
   }
 
   for (const item of mapa.interdicoes || []) {
