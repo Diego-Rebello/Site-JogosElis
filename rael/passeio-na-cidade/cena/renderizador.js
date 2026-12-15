@@ -88,9 +88,16 @@ export function criarRenderizador(
   let quadrosJanela = 0;
   let inicioJanela = 0;
 
-  function posicionarSol(foco) {
+  function posicionarSol(foco, alcanceSombra = 30) {
     sol.target.position.copy(foco);
     sol.position.copy(foco).add(DIRECAO_DO_SOL);
+    if (sol.shadow.camera.right !== alcanceSombra) {
+      sol.shadow.camera.left = -alcanceSombra;
+      sol.shadow.camera.right = alcanceSombra;
+      sol.shadow.camera.top = alcanceSombra;
+      sol.shadow.camera.bottom = -alcanceSombra;
+      sol.shadow.camera.updateProjectionMatrix();
+    }
   }
 
   function posicionarCameraPadrao(foco = new THREE.Vector3(0, 0, 0)) {

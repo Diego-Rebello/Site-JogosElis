@@ -20,13 +20,29 @@ describe('Primeiras Descobertas — preferências', () => {
 
   it('abre nos padrões da etapa quando não há nada salvo', () => {
     expect(obterConfiguracoes(armazenamento)).toEqual({
-      nome: 'Rael', alternativas: 3, tema: 'tudo', voz: 'auto', labirinto: 'aventura', letras: letrasIniciais('Rael'),
+      nome: 'Rael',
+      alternativas: 3,
+      tema: 'tudo',
+      voz: 'auto',
+      labirinto: 'aventura',
+      direcaoCidade: 'livre',
+      aceleradorCidade: 'padrao',
+      letras: letrasIniciais('Rael'),
     });
   });
 
   it('salva o que veio e devolve o que ficou valendo', () => {
     const salvas = salvarConfiguracoes({ nome: 'Rael', alternativas: 2, tema: 'animais', voz: 'sintetizada' }, armazenamento);
-    expect(salvas).toEqual({ nome: 'Rael', alternativas: 2, tema: 'animais', voz: 'sintetizada', labirinto: 'aventura', letras: letrasIniciais('Rael') });
+    expect(salvas).toEqual({
+      nome: 'Rael',
+      alternativas: 2,
+      tema: 'animais',
+      voz: 'sintetizada',
+      labirinto: 'aventura',
+      direcaoCidade: 'livre',
+      aceleradorCidade: 'padrao',
+      letras: letrasIniciais('Rael'),
+    });
     expect(obterConfiguracoes(armazenamento)).toEqual(salvas);
   });
 
@@ -56,11 +72,19 @@ describe('Primeiras Descobertas — preferências', () => {
     expect(obterConfiguracoes(armazenamento).voz).toBe('auto');
   });
 
-  it('permite ao adulto voltar ao labirinto clássico', () => {
-    salvarConfiguracoes({ labirinto: 'classico' }, armazenamento);
-    expect(obterConfiguracoes(armazenamento).labirinto).toBe('classico');
-    salvarConfiguracoes({ labirinto: 'enorme' }, armazenamento);
-    expect(obterConfiguracoes(armazenamento).labirinto).toBe('classico');
+  it('permite ao adulto voltar ao labirinto clássico e ajustar direção/acelerador da cidade', () => {
+    salvarConfiguracoes({ labirinto: 'classico', direcaoCidade: 'trilho', aceleradorCidade: 'manual' }, armazenamento);
+    expect(obterConfiguracoes(armazenamento)).toMatchObject({
+      labirinto: 'classico',
+      direcaoCidade: 'trilho',
+      aceleradorCidade: 'manual',
+    });
+    salvarConfiguracoes({ labirinto: 'enorme', direcaoCidade: 'voo', aceleradorCidade: 'turbo' }, armazenamento);
+    expect(obterConfiguracoes(armazenamento)).toMatchObject({
+      labirinto: 'classico',
+      direcaoCidade: 'trilho',
+      aceleradorCidade: 'manual',
+    });
   });
 
   it('salva um conjunto de letras válido e recusa conjunto pequeno demais', () => {

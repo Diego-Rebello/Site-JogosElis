@@ -853,6 +853,76 @@ export function criarMarcador(cor = 0x22d36b) {
   return g;
 }
 
+/**
+ * Seta-guia 3D acima do veículo na direção livre (Etapa B2):
+ * aponta para `-z` local para combinar com `anguloMundo = atan2(-dx, -dz)`.
+ */
+export function criarSetaGuia3D(cor = 0xffd23f) {
+  const g = new THREE.Group();
+  const forma = new THREE.Shape();
+  forma.moveTo(0, 0.95);
+  forma.lineTo(0.68, 0.12);
+  forma.lineTo(0.26, 0.12);
+  forma.lineTo(0.26, -0.75);
+  forma.lineTo(-0.26, -0.75);
+  forma.lineTo(-0.26, 0.12);
+  forma.lineTo(-0.68, 0.12);
+  forma.closePath();
+
+  const geom = new THREE.ExtrudeGeometry(forma, {
+    depth: 0.24,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.05,
+    bevelSegments: 2,
+  });
+  // +Y da forma 2D vira -Z no mundo (frente do veículo), centralizado em Y.
+  geom.rotateX(-Math.PI / 2);
+  geom.translate(0, -0.12, 0);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: cor,
+    emissive: 0xff8c00,
+    emissiveIntensity: 0.5,
+    roughness: 0.28,
+  });
+  const seta = malha(geom, mat, { sombra: false, recebe: false });
+  // Leve inclinação para a frente, para a forma da seta aparecer inteira na câmera de trás.
+  seta.rotation.x = 0.55;
+  g.add(seta);
+  g.visible = false;
+  return g;
+}
+
+/** Anel plano no chão para chegada das missões na direção livre (Etapa B1). */
+export function criarAnelNoChao({ cor = 0x22d36b, opacidade = 0.78 } = {}) {
+  const g = new THREE.Group();
+  const borda = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1.0, 44),
+    new THREE.MeshBasicMaterial({
+      color: cor,
+      transparent: true,
+      opacity: opacidade,
+      depthWrite: false,
+    }),
+  );
+  borda.rotation.x = -Math.PI / 2;
+  const miolo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.82, 44),
+    new THREE.MeshBasicMaterial({
+      color: cor,
+      transparent: true,
+      opacity: opacidade * 0.22,
+      depthWrite: false,
+    }),
+  );
+  miolo.rotation.x = -Math.PI / 2;
+  g.add(miolo, borda);
+  g.userData = { borda, miolo, opacidadeBase: opacidade };
+  g.visible = false;
+  return g;
+}
+
 export function criarBlocoDePular(numero, cor, altura) {
   const g = new THREE.Group();
   const bloco = caixaRedonda(1.7, altura, 1.7, 0.2, cor, { roughness: 0.5 });

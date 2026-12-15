@@ -87,6 +87,26 @@
         </div>
 
         <div class="grupo">
+          <label for="direcao-cidade">Direção do Passeio na Cidade</label>
+          <select id="direcao-cidade" class="campo">
+            <option value="livre">Livre — dirigir pela rua com câmera de trás</option>
+            <option value="trilho">Trilho — escolher o caminho nos cruzamentos</option>
+          </select>
+          <p class="grupo__ajuda">Vale para todos os passeios e veículos (o Parque do Dino fica igual).
+            Volte para o trilho se dirigir livre ainda estiver difícil.</p>
+        </div>
+
+        <div class="grupo">
+          <label for="acelerador-cidade">Acelerador na direção livre</label>
+          <select id="acelerador-cidade" class="campo">
+            <option value="padrao">Segurar ↑ para andar (padrão)</option>
+            <option value="auto">Automático — um toque em ↑ anda e um toque em ↓ para</option>
+          </select>
+          <p class="grupo__ajuda">No padrão o carro só anda enquanto a criança segura ↑. No automático ela não
+            precisa segurar ↑ enquanto vira o volante.</p>
+        </div>
+
+        <div class="grupo">
           <label for="tema">Tema das figuras</label>
           <select id="tema" class="campo"></select>
           <p class="grupo__ajuda">O tema muda só as figuras que aparecem, nunca as regras.</p>
@@ -157,6 +177,9 @@
     document.getElementById('tema').value = configuracoes.tema;
     document.getElementById('voz').value = configuracoes.voz;
     document.getElementById('labirinto').value = configuracoes.labirinto;
+    document.getElementById('direcao-cidade').value = configuracoes.direcaoCidade;
+    // “manual” saiu da lista: agora é o padrão (segurar ↑).
+    document.getElementById('acelerador-cidade').value = configuracoes.aceleradorCidade === 'auto' ? 'auto' : 'padrao';
     document.getElementById('mudo').checked = estaMudo();
 
     const areaLetras = document.getElementById('letras');
@@ -198,6 +221,8 @@
         tema: document.getElementById('tema').value,
         voz: document.getElementById('voz').value,
         labirinto: document.getElementById('labirinto').value,
+        direcaoCidade: document.getElementById('direcao-cidade').value,
+        aceleradorCidade: document.getElementById('acelerador-cidade').value,
         letras: [...areaLetras.querySelectorAll('input:checked')].map(input => input.value),
       });
       document.getElementById('nome').value = salvas.nome;

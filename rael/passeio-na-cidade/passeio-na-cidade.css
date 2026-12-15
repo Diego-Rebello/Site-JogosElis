@@ -187,6 +187,24 @@ body a {
   background: #0d5c56;
 }
 
+.nivel--livre {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 380px);
+  min-height: 72px;
+  margin: 0 auto;
+  border: 4px solid transparent;
+  background: #0369a1;
+  box-shadow: 0 4px 0 #075985;
+  white-space: nowrap;
+}
+
+.nivel--livre:hover {
+  background: #0284c7;
+}
+
 .niveis .nivel.nivel--destaque {
   border-color: #facc15;
   box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.5), 0 4px 0 rgba(0, 0, 0, 0.35);
@@ -259,8 +277,15 @@ body a {
   min-width: 72px;
   min-height: 72px;
   padding: 0;
+  flex-direction: column;
+  gap: 2px;
   font-size: 1.75rem;
   border-radius: 18px;
+}
+
+#trocar-camera[aria-pressed='true'] {
+  background-color: #075985;
+  box-shadow: 0 2px 0 #0c4a6e, 0 0 0 3px #facc15;
 }
 
 .painel button:disabled,
@@ -485,12 +510,58 @@ body a {
 .pista-fogo__icone {
   position: absolute;
   inset: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 56px;
   height: 56px;
   padding: 7px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 4px #f97316, 0 4px 10px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+}
+
+.pista-fogo__icone > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pista-fogo--missao .pista-fogo__fumaca {
+  display: none;
+}
+
+.pista-fogo--missao .pista-fogo__icone {
+  padding: 6px;
+  box-shadow: 0 0 0 4px #0ea5e9, 0 4px 10px rgba(15, 23, 42, 0.35);
+}
+
+.pista-fogo--missao .pista-fogo__seta::after {
+  border-left-color: #0ea5e9;
+}
+
+.pista-fogo--missao .icone-casa {
+  gap: 2px;
+}
+
+.pista-fogo--missao .icone-casa img {
+  width: 22px;
+  height: 22px;
+}
+
+.pista-fogo--missao .icone-casa__numero {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  font-size: 0.9rem;
+}
+
+.pista-fogo--missao .icone-balao {
+  width: 20px;
+  height: 24px;
+  margin-bottom: 5px;
 }
 
 .pista-fogo__seta {
@@ -708,6 +779,32 @@ body a {
 .botao--baixar-ponte:active {
   transform: translateX(-50%) translateY(3px);
   box-shadow: 0 2px 0 #8f1a20;
+}
+
+.botao--voltar-rua {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  transform: translateX(-50%);
+  min-height: 80px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  border: 4px solid #fde047;
+  background-color: #0284c7;
+  box-shadow: 0 5px 0 #075985, 0 8px 18px rgba(15, 23, 42, 0.28);
+  font-size: 1.35rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.botao--voltar-rua:hover {
+  background-color: #0369a1;
+}
+
+.botao--voltar-rua:active {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 2px 0 #075985;
 }
 
 /* --- Blocos do parque (pulos do dino) ------------------------------------- */

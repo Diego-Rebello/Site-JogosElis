@@ -5,7 +5,7 @@
  * Módulo puro: sem three, sem DOM.
  */
 import { poseDoCarro } from '../animacoes.js';
-import { MAPA } from '../mapa.js';
+import { MAPA, obterNo } from '../mapa.js';
 import { sortearLugar } from '../sorteio.js';
 import { frenteDoVeiculo } from '../veiculos.js';
 import { registrarMissao } from './registro.js';
@@ -13,10 +13,23 @@ import { registrarMissao } from './registro.js';
 export const ESTRELAS_POR_NIVEL = Object.freeze({ curto: 3, medio: 4, longo: 5 });
 export const CONTAGEM_FEMININA = Object.freeze(['Uma', 'Duas', 'Três', 'Quatro', 'Cinco']);
 export const RAIO_COLETA_ESTRELA = 1.2;
+export const RAIO_COLETA_ESTRELA_LIVRE = 1.6;
 
 function mesmaAresta(a, b) {
   return Array.isArray(a) && Array.isArray(b)
     && ((a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]));
+}
+
+function pontoPertoDaAresta(x, z, aresta, mapa, margem) {
+  if (!Array.isArray(aresta)) return false;
+  const a = obterNo(aresta[0], mapa);
+  const b = obterNo(aresta[1], mapa);
+  if (!a || !b) return false;
+  const abx = b.x - a.x;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + abz * abz;
+  const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / len2)) : 0;
+  return Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t)) <= margem;
 }
 
 export const missaoEstrelas = registrarMissao({
@@ -97,16 +110,22 @@ export const missaoEstrelas = registrarMissao({
     const fx = pose.x - Math.sin(pose.rotacaoY) * frente;
     const fz = pose.z - Math.cos(pose.rotacaoY) * frente;
 
+    const ehLivre = estado.direcao === 'livre';
     const trecho = estado.carro?.trecho;
-    const noBeco = Boolean(trecho && missao.lugar.aresta && mesmaAresta([trecho.de, trecho.para], missao.lugar.aresta));
+    const noBeco = ehLivre
+      ? pontoPertoDaAresta(pose.x, pose.z, missao.lugar.aresta, mapa, (mapa.meiaRua ?? 2.2) + 1.5)
+      : Boolean(trecho && missao.lugar.aresta && mesmaAresta([trecho.de, trecho.para], missao.lugar.aresta));
 
     let pegas = missao.pegas || 0;
     let mudou = false;
     const eventos = [];
     const pontosAtualizados = missao.pontos.map(p => {
       if (p.pega) return p;
-      const dist = Math.hypot(fx - p.x, fz - p.z);
-      if (dist <= RAIO_COLETA_ESTRELA) {
+      const dist = ehLivre
+        ? Math.min(Math.hypot(fx - p.x, fz - p.z), Math.hypot(pose.x - p.x, pose.z - p.z))
+        : Math.hypot(fx - p.x, fz - p.z);
+      const raioColeta = ehLivre ? RAIO_COLETA_ESTRELA_LIVRE : RAIO_COLETA_ESTRELA;
+      if (dist <= raioColeta) {
         pegas += 1;
         mudou = true;
         eventos.push({

@@ -17,6 +17,7 @@ import {
 } from '../../shared/fala.js';
 import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
+import { poseDoCarro } from './animacoes.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
 import { aplicarEstadoVisual, definirQualidadeDaCidade, montarCidade } from './cena/cidade.js';
 import { criarAvaliadorDeQualidade, criarMedidorDeQuadros } from './cena/desempenho.js';
@@ -24,13 +25,13 @@ import { aguardarFiguras } from './cena/pecas-cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
 import {
-  DURACAO_PULO_DINO, alavancaAtiva, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
-  criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis,
+  DURACAO_PULO_DINO, alavancaAtiva, alvoAtualDe, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
+  criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis, vezDoDino,
 } from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa, saidasDoNo } from './mapa.js';
 import {
-  FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
-  textoDaMissao, tipoDaMissao,
+  FALAS_FIXAS, FALAS_SEMAFORO, FALA_AJUDA_LIVRE, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado,
+  falaDoPulo, textoDaMissao, tipoDaMissao,
 } from './missoes.js';
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
@@ -42,6 +43,7 @@ import {
   falaDicaConsultorio,
   falaErroConsultorio,
   falaPerguntaConsultorio,
+  socorroTravaOCarro,
 } from './missoes/socorro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
@@ -124,6 +126,17 @@ const sementeDev = sementeBruta !== null && sementeBruta !== undefined
   ? Number(sementeBruta)
   : null;
 const lugarDev = opcoesDev?.get('lugar') || null;
+const direcaoParam = opcoesDev?.get('direcao');
+const direcaoDev = ['livre', 'trilho'].includes(direcaoParam) ? direcaoParam : null;
+const aceleradorParam = opcoesDev?.get('acelerador');
+const aceleradorDev = ['padrao', 'auto', 'manual'].includes(aceleradorParam) ? aceleradorParam : null;
+const ajudasParam = opcoesDev?.get('ajudas');
+const ajudasDev = ['curto', 'medio', 'longo'].includes(ajudasParam) ? ajudasParam : null;
+const cameraParam = opcoesDev?.get('camera');
+const cameraDev = ['atras', 'alto'].includes(cameraParam) ? cameraParam : null;
+// `?alturaCamera=4`: altura da câmera de trás em metros (padrão 3,2), para comparar na R-1.
+const alturaCameraBruta = Number(opcoesDev?.get('alturaCamera'));
+const alturaCameraDev = alturaCameraBruta >= 1 && alturaCameraBruta <= 12 ? alturaCameraBruta : undefined;
 // `?trecho=x22z0,x0z0,12`: põe o carro nesse trecho, a essa distância do primeiro nó (capturas).
 const trechoDev = (opcoesDev?.get('trecho') || '').split(',');
 const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
@@ -209,6 +222,10 @@ let setaPonteiro = null;
 let ponteiroAtivoId = null;
 let toquePendente = null;
 let toqueAlvoPendente = null;
+let toqueFrentePendente = false;
+let toqueTrasPendente = false;
+let desatolarPendente = false;
+let ultimoSomBoing = -Infinity;
 let sirenePendente = false;
 let acaoToquePendente = false;
 let acaoPonteiroAtivo = false;
@@ -282,6 +299,20 @@ function aplicarBrinquedosDev(estado) {
         : null,
     };
   }
+  if (resultado.direcao === 'livre' && resultado.carro?.trecho) {
+    const p = poseDoCarro({ ...resultado, direcao: 'trilho' }, mapaAtual);
+    resultado = {
+      ...resultado,
+      carro: {
+        ...resultado.carro,
+        no: null,
+        trecho: null,
+        x: p.x,
+        z: p.z,
+        rumo: p.rotacaoY,
+      },
+    };
+  }
   return resultado;
 }
 
@@ -319,8 +350,17 @@ function registrarLugarNoHistorico(tipo, id) {
 
 function criarEstadoParaInicio(nivel, modo = 'passeio') {
   const veiculo = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
+  const usarDirecaoLivre = modo !== 'parque'
+    && (direcaoDev || configuracoes.direcaoCidade || 'livre') === 'livre';
   if (parado && !missaoDev && !nivelDev && !brincadeiraDev && modo !== 'parque') {
-    return aplicarBrinquedosDev(criarEstadoInicial({ nivel, veiculo }));
+    return aplicarBrinquedosDev(criarEstadoInicial({
+      nivel,
+      veiculo,
+      direcao: usarDirecaoLivre ? 'livre' : 'trilho',
+      aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
+      nivelAjudas: ajudasDev || 'curto',
+      mapa: mapaAtual,
+    }));
   }
   const sortear = sementeDev !== null
     ? geradorComSemente(sementeDev)
@@ -329,6 +369,10 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
     nivel,
     modo,
     veiculo,
+    direcao: usarDirecaoLivre ? 'livre' : 'trilho',
+    aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
+    nivelAjudas: ajudasDev || (nivel === 'livre' ? 'curto' : nivel),
+    mapa: mapaAtual,
     sortear,
     historico: lerHistoricoDeLugares(),
     lugarForcado: lugarDev,
@@ -624,7 +668,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
 
 function definirInerteDaCena(ativo) {
   for (const id of [
-    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'blocos-botoes', 'brincadeira-botoes',
+    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'voltar-rua', 'blocos-botoes', 'brincadeira-botoes',
   ]) {
     const el = $(id);
     if (el) el.inert = ativo;
@@ -665,6 +709,8 @@ function atualizarVeiculosNoConvite() {
       botao.innerHTML = `<span class="nivel__estrelas" aria-hidden="true">${estrelas}</span> Passeio ${rotulo}`;
     }
   }
+  const botaoLivre = $('convite-passeio-livre');
+  if (botaoLivre) botaoLivre.hidden = trabalho;
 }
 
 function atualizarBotaoBuzina() {
@@ -1012,23 +1058,72 @@ function limparEntradas() {
   ponteiroAtivoId = null;
   toquePendente = null;
   toqueAlvoPendente = null;
+  toqueFrentePendente = false;
+  toqueTrasPendente = false;
+  desatolarPendente = false;
   acaoToquePendente = false;
   acaoPonteiroAtivo = false;
   acaoTeclaSegurada = false;
   cuidadoPendente = null;
 }
 
+const ROTULOS_SETA_LIVRE = Object.freeze({
+  cima: 'Acelerar',
+  baixo: 'Frear ou dar ré',
+  esquerda: 'Virar para a esquerda',
+  direita: 'Virar para a direita',
+});
+
+const ROTULOS_SETA_TRILHO = Object.freeze({
+  cima: 'Ir para cima',
+  baixo: 'Ir para baixo',
+  esquerda: 'Ir para a esquerda',
+  direita: 'Ir para a direita',
+});
+
+function atualizarBotaoCamera() {
+  const botao = $('trocar-camera');
+  if (!botao) return;
+  const mostrar = faseDaTela === 'passeio'
+    && estadoJogo.direcao === 'livre'
+    && vistaDev === 'jogo'
+    && !estadoJogo.concluido;
+  botao.hidden = !mostrar;
+  if (!mostrar) return;
+  const modo = sincronizador?.obterModoCamera?.() || 'atras';
+  const alto = modo === 'alto';
+  botao.setAttribute('aria-pressed', String(alto));
+  botao.setAttribute('aria-label', alto ? 'Trocar para câmera de trás' : 'Trocar para vista do alto');
+}
+
+function alternarModoCamera() {
+  if (faseDaTela !== 'passeio' || estadoJogo.direcao !== 'livre' || vistaDev !== 'jogo') return;
+  const atual = sincronizador?.obterModoCamera?.() || 'atras';
+  sincronizador?.definirModoCamera(atual === 'atras' ? 'alto' : 'atras');
+  tocar('clique');
+  atualizarBotaoCamera();
+  sincronizador?.atualizar(estadoJogo, 0, {
+    larguraTela: larguraPalco,
+    alturaTela: alturaPalco,
+    imediato: true,
+  });
+}
+
 function atualizarBotoesSeta() {
   const emChegada = faseDaTela === 'chegada' || estadoJogo.concluido;
   const disponiveis = saidasDisponiveis(estadoJogo, mapaAtual);
-  const setaAjuda = (!emChegada && estadoJogo.ajudaVisivel)
+  const setaAjuda = (!emChegada && estadoJogo.ajudaVisivel && estadoJogo.direcao !== 'livre')
     ? rotaAteAlvo(estadoJogo, mapaAtual)?.proximaSeta || null
     : null;
+  const rotulos = estadoJogo.direcao === 'livre' ? ROTULOS_SETA_LIVRE : ROTULOS_SETA_TRILHO;
 
   for (const direcao of DIRECOES) {
     const botao = $(`seta-${direcao}`);
     const desabilitado = emChegada || !disponiveis[direcao];
     if (botao.disabled !== desabilitado) botao.disabled = desabilitado;
+    if (botao.getAttribute('aria-label') !== rotulos[direcao]) {
+      botao.setAttribute('aria-label', rotulos[direcao]);
+    }
     botao.classList.toggle('botao--seta-ajuda', !desabilitado && direcao === setaAjuda);
     if (desabilitado && setaPonteiro === direcao) {
       setaPonteiro = null;
@@ -1037,6 +1132,20 @@ function atualizarBotoesSeta() {
   }
   $('buzina').disabled = emChegada;
   $('pausar').disabled = emChegada;
+
+  const botaoVoltarRua = $('voltar-rua');
+  if (botaoVoltarRua) {
+    const mostrarVoltar = faseDaTela === 'passeio'
+      && !emChegada
+      && estadoJogo.direcao === 'livre'
+      && Boolean(estadoJogo.carro?.preso)
+      && !estadoJogo.acao
+      && !estadoJogo.carro?.encaixe
+      && !estadoJogo.brincadeira?.ativo
+      && !socorroTravaOCarro(estadoJogo);
+    if (botaoVoltarRua.hidden === mostrarVoltar) botaoVoltarRua.hidden = !mostrarVoltar;
+  }
+  atualizarBotaoCamera();
 
   // “Baixar a ponte” só aparece com o carro parado na cabeceira, na missão da ponte.
   const mostrarBaixar = faseDaTela === 'passeio'
@@ -1376,13 +1485,42 @@ const REACOES = Object.freeze({
     }
   },
   esperandoSinal: (_evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.espera);
   },
   contagemSinal: (evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.contagem[evento.numero - 1]);
   },
   sinalVerde: (_evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.verde);
+  },
+  elogioSemaforo: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Muito bem! Você parou no sinal vermelho!');
+  },
+  colisaoMacia: () => {
+    const agora = performance.now();
+    if (agora - ultimoSomBoing >= 350) {
+      ultimoSomBoing = agora;
+      tocar('boing');
+    }
+    sincronizador?.dispararBoing();
+  },
+  avisoBatidas: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Opa! Vamos pela rua.');
+  },
+  meioFio: () => {
+    tocar('meioFio');
+  },
+  ficouPreso: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Ficou preso? Aperta o botão azul para voltar para a rua!');
+  },
+  voltouParaRua: () => {
+    tocar('mola');
   },
   ponteLevantada: (evento, ctx) => {
     if (evento.motivo === 'seta') {
@@ -1428,6 +1566,9 @@ const REACOES = Object.freeze({
   },
   inatividade: (evento, ctx) => {
     ctx.falas.push(falaDaMissaoAgora(evento.missao));
+    if (estadoJogo.direcao === 'livre' && !vezDoDino(estadoJogo)) {
+      ctx.falas.push(FALA_AJUDA_LIVRE);
+    }
   },
   lugarSorteado: evento => {
     registrarLugarNoHistorico(evento.missaoTipo, evento.lugarId);
@@ -1590,7 +1731,9 @@ const REACOES = Object.freeze({
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
     const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque)
       && Boolean(estadoJogo.brincadeira?.ativo ?? estadoJogo.blocos?.ativo);
-    if (!nosBlocos) ctx.falas.push(FALAS_FIXAS.ajuda);
+    if (!nosBlocos) {
+      ctx.falas.push(estadoJogo.direcao === 'livre' ? FALA_AJUDA_LIVRE : FALAS_FIXAS.ajuda);
+    }
     if (evento.motivo === 'inatividade' || nosBlocos) {
       ctx.falas.push(falaDaMissaoAgora(evento.missao));
     }
@@ -1683,7 +1826,7 @@ function processarEventos(eventos) {
   if (ctx.atualizouPainel) atualizarPainelDaMissao();
   const falas = ctx.falas.filter(Boolean);
   if (!falas.length) return;
-  if (ctx.contagem || contagemFalando) narrarContagem(falas);
+  if (ctx.contagem || contagemFalando || estadoJogo.direcao === 'livre') narrarContagem(falas);
   else narrarSequencia(falas);
 }
 
@@ -1708,16 +1851,30 @@ function aoQuadro(dt = 0) {
     const acaoToque = acaoToquePendente;
     const acaoSegurando = acaoPonteiroAtivo || acaoTeclaSegurada;
     const cuidado = cuidadoPendente;
+    const direcaoLivre = estadoJogo.direcao === 'livre'
+      ? {
+          frente: teclasSeguradas.includes('cima') || setaPonteiro === 'cima',
+          tras: teclasSeguradas.includes('baixo') || setaPonteiro === 'baixo',
+          esquerda: teclasSeguradas.includes('esquerda') || setaPonteiro === 'esquerda',
+          direita: teclasSeguradas.includes('direita') || setaPonteiro === 'direita',
+          toqueFrente: toqueFrentePendente,
+          toqueTras: toqueTrasPendente,
+          desatolar: desatolarPendente,
+        }
+      : null;
     const entrada = toquePendente
-      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado }
-      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado };
+      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, direcaoLivre }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, direcaoLivre };
     toquePendente = null;
     toqueAlvoPendente = null;
+    toqueFrentePendente = false;
+    toqueTrasPendente = false;
+    desatolarPendente = false;
     sirenePendente = false;
     acaoToquePendente = false;
     cuidadoPendente = null;
 
-    if (entrada.seta || entrada.tocou) {
+    if (entrada.seta || entrada.tocou || direcaoLivre?.frente || direcaoLivre?.tras || direcaoLivre?.esquerda || direcaoLivre?.direita) {
       sincronizador?.pularSobrevoo();
     }
 
@@ -1740,22 +1897,41 @@ function aoQuadro(dt = 0) {
 // Folgas da pista do fogo nas bordas da tela (px): em cima fica o cartão da missão e as falas;
 // embaixo, a buzina e as setas.
 const PISTA_FOGO_MARGEM = Object.freeze({ lados: 68, cima: 150, baixo: 120 });
+let ultimaAssinaturaPista = '';
 
 /**
- * Incêndio: quando a casa em chamas está fora da tela, mostra o fogo na borda, do lado dela,
- * com uma seta apontando. Some quando a casa aparece (aí a fumaça já mostra onde é).
+ * Pista na borda da tela: no incêndio, mostra o fogo com fumaça; na direção livre, vale
+ * para todas as missões (casa, balão, loja, hospital, guaxinim, etc.) quando o alvo está
+ * fora da tela, e some quando o alvo entra em vista.
  */
 function atualizarPistaDoFogo() {
   const pista = $('pista-fogo');
   if (!pista) return;
   const missao = faseDaTela === 'passeio' ? missaoAtualDe(estadoJogo) : null;
-  const casa = missao?.tipo === 'incendio' ? missao.lugar : null;
-  const ponto = casa && !estadoJogo.acao && sincronizador && !sincronizador.estaEmSobrevoo()
-    ? sincronizador.projetarNaTela(casa.x, 2.5, casa.z)
+  const ehIncendio = missao?.tipo === 'incendio';
+  const bloqueada = !missao
+    || estadoJogo.concluido
+    || Boolean(estadoJogo.acao)
+    || Boolean(estadoJogo.brincadeira?.ativo)
+    || socorroTravaOCarro(estadoJogo)
+    || !sincronizador
+    || sincronizador.estaEmSobrevoo();
+
+  let alvo = null;
+  if (!bloqueada) {
+    if (ehIncendio) alvo = missao.lugar;
+    else if (estadoJogo.direcao === 'livre') alvo = alvoAtualDe(estadoJogo, mapaAtual);
+  }
+
+  const posAlvo = alvo ? (alvo.parada || alvo) : null;
+  const pxAlvo = posAlvo?.x;
+  const pzAlvo = posAlvo?.z;
+  const ponto = (Number.isFinite(pxAlvo) && Number.isFinite(pzAlvo))
+    ? sincronizador.projetarNaTela(pxAlvo, ehIncendio ? 2.5 : 1.8, pzAlvo)
     : null;
   const largura = larguraPalco || 0;
   const altura = alturaPalco || 0;
-  if (!ponto || !largura || !altura) {
+  if (!ponto || !Number.isFinite(ponto.x) || !Number.isFinite(ponto.y) || !largura || !altura) {
     pista.hidden = true;
     return;
   }
@@ -1773,6 +1949,29 @@ function atualizarPistaDoFogo() {
     pista.hidden = true;
     return;
   }
+
+  pista.classList.toggle('pista-fogo--missao', !ehIncendio);
+  const iconePista = $('pista-fogo-icone');
+  if (iconePista) {
+    const assinatura = ehIncendio
+      ? 'incendio'
+      : `${missao.tipo}:${missao.cor || ''}:${missao.numero || ''}:${missao.item || ''}:${missao.loja || ''}:${missao.bicho || ''}:${estadoJogo.passageiro?.destino || ''}:${Boolean(missao.aBordo)}:${(estadoJogo.baloesNoCarro || []).length}`;
+    if (assinatura !== ultimaAssinaturaPista) {
+      ultimaAssinaturaPista = assinatura;
+      if (ehIncendio) {
+        iconePista.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = '/figuras/cidade/fogo.svg';
+        img.alt = '';
+        img.width = 40;
+        img.height = 40;
+        iconePista.appendChild(img);
+      } else {
+        preencherIconeDaMissao(iconePista, missao);
+      }
+    }
+  }
+
   // Leva o ponto, pela reta que sai do meio da tela, até a borda da área livre.
   const escalaX = px === 0 ? Infinity : limX / Math.abs(px);
   const escalaY = py === 0 ? Infinity : (py < 0 ? limCima : limBaixo) / Math.abs(py);
@@ -1860,6 +2059,7 @@ async function garantirRenderizador() {
       vista: vistaDev,
       reduzirMovimento,
       economica: qualidadeAtual === 'economica',
+      alturaCameraSeguir: alturaCameraDev,
     });
     renderizador.definirAoRedimensionar((largura, altura) => {
       larguraPalco = largura;
@@ -1874,6 +2074,7 @@ async function garantirRenderizador() {
       camera: renderizador.camera,
       cidade,
       mapa: mapaAtual,
+      sincronizador,
       obterEstado: () => estadoJogo,
     };
   }
@@ -1902,6 +2103,8 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   geracaoEmPreparo = geracao;
   pausaPendente = false;
   largadaPendente = false;
+  filaDaContagem = [];
+  contagemFalando = false;
   limparEntradas();
   configuracoes = obterConfiguracoes();
   definirPreferencia(configuracoes.voz);
@@ -1937,6 +2140,11 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   }
 
   instancia.redimensionar();
+  if (estadoJogo.direcao === 'livre') {
+    sincronizador?.definirModoCamera(cameraDev || 'atras');
+  } else {
+    sincronizador?.definirModoCamera('alto');
+  }
   sincronizador?.reiniciar(estadoJogo, larguraPalco, alturaPalco);
   atualizarBotaoBuzina();
   atualizarBotoesSeta();
@@ -1968,7 +2176,7 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
     return;
   }
 
-  if (vistaDev === 'jogo' && estadoJogo.modo !== 'parque' && !brincadeiraDev) {
+  if (vistaDev === 'jogo' && estadoJogo.modo !== 'parque' && !brincadeiraDev && estadoJogo.direcao !== 'livre') {
     sincronizador?.iniciarSobrevoo();
   }
 
@@ -2004,7 +2212,8 @@ function narrarLargadaSePuder() {
   const falas = missaoInicial
     ? [largada, falaDaMissaoAgora(missaoInicial)]
     : [largada];
-  narrarSequencia(falas);
+  if (estadoJogo.direcao === 'livre') narrarContagem(falas);
+  else narrarSequencia(falas);
 }
 
 function pausar() {
@@ -2013,12 +2222,16 @@ function pausar() {
     // O palco ainda está sendo montado: a pausa entra assim que ele ficar pronto.
     pausaPendente = true;
     limparEntradas();
+    filaDaContagem = [];
+    contagemFalando = false;
     pararFala();
     return;
   }
   pausaPendente = false;
   faseDaTela = 'pausa';
   limparEntradas();
+  filaDaContagem = [];
+  contagemFalando = false;
   renderizador?.parar();
   pararFala();
   fecharConsultorio();
@@ -2045,6 +2258,8 @@ function voltarAoConvite() {
   geracaoDoPasseio += 1;
   pausaPendente = false;
   largadaPendente = false;
+  filaDaContagem = [];
+  contagemFalando = false;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
   limparEntradas();
@@ -2128,6 +2343,9 @@ for (const id of BOTOES_DE_NIVEL) {
 $('modo-parque')?.addEventListener('click', () => {
   iniciarPasseio(nivelAtual, { modo: 'parque' });
 });
+$('convite-passeio-livre')?.addEventListener('click', () => {
+  iniciarPasseio('livre', { modo: 'passeio' });
+});
 
 /** Alvo 3D tocável sob o ponteiro (hoje só a alavanca), ou null. */
 function alvoSobOPonteiro(evento) {
@@ -2184,6 +2402,15 @@ $('pausar').addEventListener('click', pausar);
 $('continuar').addEventListener('click', continuar);
 $('voltar-convite-pausa').addEventListener('click', voltarAoConvite);
 $('tela-cheia').addEventListener('click', alternarTelaCheia);
+$('trocar-camera')?.addEventListener('click', () => {
+  alternarModoCamera();
+  focarPalco();
+});
+$('voltar-rua')?.addEventListener('click', () => {
+  if (faseDaTela !== 'passeio') return;
+  desatolarPendente = true;
+  focarPalco();
+});
 $('repetir').addEventListener('click', repetirMissaoAtual);
 
 $('consultorio')?.addEventListener('cancel', evento => evento.preventDefault());
@@ -2225,6 +2452,8 @@ for (const direcao of DIRECOES) {
     ponteiroAtivoId = evento.pointerId;
     setaPonteiro = direcao;
     toquePendente = direcao;
+    if (direcao === 'cima') toqueFrentePendente = true;
+    else if (direcao === 'baixo') toqueTrasPendente = true;
   });
   botao.addEventListener('pointerup', encerrarPonteiro);
   botao.addEventListener('pointercancel', encerrarPonteiro);
@@ -2327,7 +2556,12 @@ window.addEventListener('keydown', evento => {
         if (indice >= 0) teclasSeguradas.splice(indice, 1);
         teclasSeguradas.push(direcao);
         toquePendente = direcao;
+        if (direcao === 'cima') toqueFrentePendente = true;
+        else if (direcao === 'baixo') toqueTrasPendente = true;
       }
+    } else if (tecla === 'v' && !evento.repeat && estadoJogo.direcao === 'livre' && vistaDev === 'jogo') {
+      evento.preventDefault();
+      alternarModoCamera();
     } else if (estadoJogo.acao && (evento.code === 'Space' || tecla === 'enter')) {
       evento.preventDefault();
       if (!evento.repeat) {
@@ -2341,6 +2575,10 @@ window.addEventListener('keydown', evento => {
       // Quem joga só com o teclado baixa a ponte sem precisar do mouse.
       evento.preventDefault();
       $('baixar-ponte').click();
+    } else if (tecla === 'enter' && !evento.repeat && !$('voltar-rua').hidden
+      && document.activeElement !== $('voltar-rua')) {
+      evento.preventDefault();
+      $('voltar-rua').click();
     } else if (/^[1-6]$/.test(evento.key) && !evento.repeat) {
       // Teclas 1 a 6 = tocar no bloco ou alvo da brincadeira ativa no parque.
       if (blocosTocaveis(estadoJogo, mapaAtual)) {

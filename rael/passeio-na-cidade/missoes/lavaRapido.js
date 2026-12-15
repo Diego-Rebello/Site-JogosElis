@@ -18,8 +18,13 @@ function mesmaAresta(a, b) {
 
 function dentroDoPortico(estado, mapa = MAPA) {
   const lava = mapa.lavaRapido;
+  if (!lava) return false;
+  if (estado?.direcao === 'livre') {
+    const pose = poseDoCarro(estado, mapa);
+    return Math.abs(pose.x - lava.x) <= (mapa.meiaRua ?? 2.2) && Math.abs(pose.z - lava.z) <= MEIO_PORTICO;
+  }
   const trecho = estado?.carro?.trecho;
-  if (!lava || !trecho || !mesmaAresta([trecho.de, trecho.para], lava.aresta)) return false;
+  if (!trecho || !mesmaAresta([trecho.de, trecho.para], lava.aresta)) return false;
   const pose = poseDoCarro(estado, mapa);
   return Math.abs(pose.z - lava.z) <= MEIO_PORTICO;
 }

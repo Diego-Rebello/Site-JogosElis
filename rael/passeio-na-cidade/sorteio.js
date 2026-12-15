@@ -6,6 +6,7 @@
 import {
   MAPA, NO_LARGADA, caminhoMaisCurto, obterNo, pontosDeCalcada, pontosDeRua, saidasDoNo,
 } from './mapa.js';
+import { projetarNaArestaMaisPerto } from './navegacao.js';
 
 /** Gerador pseudoaleatório determinístico mulberry32 (seção 1.2). */
 export function geradorComSemente(semente) {
@@ -297,6 +298,24 @@ function pontosDeOrigem(origem, mapa) {
         dist: Math.max(0, comp - origem.trecho.distancia),
         ponto: { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f },
         aresta: [origem.trecho.de, origem.trecho.para],
+      },
+    ];
+  }
+  if (typeof origem.x === 'number' && typeof origem.z === 'number') {
+    const proj = projetarNaArestaMaisPerto(origem.x, origem.z, mapa);
+    if (!proj) return [{ no: NO_LARGADA, dist: 0, ponto: obterNo(NO_LARGADA, mapa) }];
+    return [
+      {
+        no: proj.aresta[0],
+        dist: proj.distDe + proj.distAteAresta,
+        ponto: proj.ponto,
+        aresta: proj.aresta,
+      },
+      {
+        no: proj.aresta[1],
+        dist: proj.distPara + proj.distAteAresta,
+        ponto: proj.ponto,
+        aresta: proj.aresta,
       },
     ];
   }

@@ -60,6 +60,9 @@
             <span class="nivel__estrelas" aria-hidden="true">🦕</span> Parque do Dino
           </button>
         </div>
+        <button class="botao botao--gigante nivel nivel--livre" id="convite-passeio-livre" type="button">
+          <span class="nivel__estrelas" aria-hidden="true">🏙️</span> Passear livre
+        </button>
         <ul class="faixa-conquistas" id="faixa-conquistas" aria-label="Conquistas do Passeio na Cidade: toque para ouvir" hidden></ul>
         <p class="convite__texto" id="texto-convite-fala" hidden></p>
         <p class="convite__texto" id="aviso-voz" hidden></p>
@@ -77,6 +80,10 @@
             </div>
 
             <div class="painel__acoes">
+              <button class="botao botao--painel" id="trocar-camera" type="button" aria-label="Trocar para vista do alto" aria-pressed="false" aria-keyshortcuts="V" hidden>
+                <span aria-hidden="true">🎥</span>
+                <span class="botao__tecla" aria-hidden="true">V</span>
+              </button>
               <button class="botao botao--painel" id="repetir" type="button" aria-label="Ouvir de novo" disabled>🔊</button>
               <button class="botao botao--painel" id="tela-cheia" type="button" aria-label="Entrar em tela cheia" aria-pressed="false" hidden>⛶</button>
               <button class="botao botao--painel" id="pausar" type="button" aria-label="Pausar o passeio">⏸</button>
@@ -90,13 +97,15 @@
 
           <div class="retorno" id="retorno" aria-live="polite"></div>
           <div class="medidor-dev" id="medidor-dev" aria-hidden="true" hidden></div>
-          <!-- Pista do incêndio: fogo com fumaça na borda da tela, apontando para a casa quando ela está fora. -->
+          <!-- Pista na borda da tela: aponta para o alvo da missão atual quando ele está fora da vista. -->
           <div class="pista-fogo" id="pista-fogo" aria-hidden="true" hidden>
             <span class="pista-fogo__seta" id="pista-fogo-seta"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--1"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--2"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--3"></span>
-            <img class="pista-fogo__icone" src="/figuras/cidade/fogo.svg" alt="" width="40" height="40">
+            <span class="pista-fogo__icone" id="pista-fogo-icone">
+              <img src="/figuras/cidade/fogo.svg" alt="" width="40" height="40">
+            </span>
           </div>
 
           <button class="botao botao--acao" id="botao-acao" type="button" aria-label="Jogar água" hidden>
@@ -112,6 +121,11 @@
 
           <button class="botao botao--baixar-ponte" id="baixar-ponte" type="button" hidden>
             <span aria-hidden="true">👇</span> Baixar a ponte
+            <span class="botao__tecla" aria-hidden="true">Enter</span>
+          </button>
+
+          <button class="botao botao--voltar-rua" id="voltar-rua" type="button" aria-keyshortcuts="Enter" hidden>
+            <span aria-hidden="true">↩️</span> Voltar para a rua
             <span class="botao__tecla" aria-hidden="true">Enter</span>
           </button>
 

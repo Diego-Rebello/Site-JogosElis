@@ -490,6 +490,17 @@ const RECEITAS = {
     fonte.start(t0);
     fonte.stop(t0 + duracao + 0.02);
   },
+
+  // Batida macia na direção livre (P20): "boing" elástico e gentil.
+  boing: ctx => {
+    glissando(ctx, { de: 160, para: 340, duracao: 0.08, tipo: 'triangle', volume: 0.13, inicio: 0 });
+    glissando(ctx, { de: 320, para: 210, duracao: 0.11, tipo: 'triangle', volume: 0.11, inicio: 0.08 });
+  },
+
+  // Subir ou descer do meio-fio na direção livre (P20): "tum" discreto.
+  meioFio: ctx => {
+    glissando(ctx, { de: 120, para: 68, duracao: 0.065, tipo: 'sine', volume: 0.09, inicio: 0 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

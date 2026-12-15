@@ -21,17 +21,29 @@ import {
 import {
   alavancaAtiva, alvoAtualDe, blocosTocaveis, rotaAteAlvo, vezDoDino,
 } from '../jogo.js';
+import { tipoDaMissao } from '../missoes.js';
+import { aneisDaMissao } from '../chegada.js';
+import { direcaoDaSetaGuia, pontosDaTrilhaDeLuzinhas } from '../navegacao.js';
 import { limitesDoMapa } from '../mapa.js';
 import { DURACAO_CHOCAR_OVOS, INSTANTE_CASCA_ABRE } from '../parque/ninho.js';
 import { obterBrincadeira } from '../parque/registro.js';
 import { DESPEDIDA, DODOIS, LINHA_DO_TEMPO_DA_ENTREGA, luzesDeEmergencia, socorroTravaOCarro } from '../missoes/socorro.js';
 import {
-  calcularPoseCamera, calcularPoseEstacao, calcularPoseGeral, posicionarCamera,
+  FOV_PADRAO,
+  FOV_SEGUIR,
+  avancarEstadoCameraSeguir,
+  calcularPoseAcao,
+  calcularPoseCamera,
+  calcularPoseEstacao,
+  calcularPoseGeral,
+  posicionarCamera,
 } from './camera.js';
 import {
   definirPredioDaObraVisivel, restaurarPrediosDaObra, trocarVeiculo,
 } from './cidade.js';
-import { acenderSemaforo, criarTrilhaDeSetas, juntarPorMaterial } from './pecas.js';
+import {
+  acenderSemaforo, criarAnelNoChao, criarSetaGuia3D, criarTrilhaDeSetas, juntarPorMaterial,
+} from './pecas.js';
 import {
   COR_NOVA, ESCALA_ITEM_NO_CARRO, abrirPortasDoHospital, balaoDePensamento, criarBichinho,
   criarEstrela, criarEstrelasInstanciadas, criarItem, desenharCruz,
@@ -50,6 +62,7 @@ const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
 const ALTURA_PULO_BUZINA = 0.7;
 const DURACAO_BALANCO = 0.35;
+const DURACAO_BOING = 0.26;
 const DURACAO_SOBREVOO = 2.5;
 const DURACAO_CASA = 1.4;
 const DURACAO_ERRO = 0.5;
@@ -107,9 +120,24 @@ export function criarSincronizador({
   vista = 'jogo',
   reduzirMovimento = false,
   economica = false,
+  // Só DEV (`?alturaCamera=4`): altura da câmera de trás, para comparar na R-1.
+  alturaCameraSeguir,
 }) {
   const trilha = criarTrilhaDeSetas(64);
   cidade.raiz.add(trilha);
+
+  const setaGuia = criarSetaGuia3D();
+  cidade.raiz.add(setaGuia);
+  let anguloSetaGuia = Math.PI;
+  let setaGuiaEstavaVisivel = false;
+
+  const anelCerto = criarAnelNoChao({ cor: 0x22d36b, opacidade: 0.85 });
+  cidade.raiz.add(anelCerto);
+  const aneisErrados = Array.from({ length: 6 }, () => {
+    const a = criarAnelNoChao({ cor: 0xbae6fd, opacidade: 0.55 });
+    cidade.raiz.add(a);
+    return a;
+  });
 
   const dadosBaloes = new Map(mapa.baloes.map(b => [b.cor, b]));
   const basesCasas = new Map();
@@ -217,9 +245,12 @@ export function criarSincronizador({
   const escalaSeta = new THREE.Vector3(1, 1, 1);
 
   let focoAtual = null;
+  let modoCamera = 'atras';
+  let estadoCamSeguir = null;
   let inclinacaoAtual = 0;
   let puloTempo = -1;
   let balancoTempo = -1;
+  let boingTempo = -1;
   let sobrevooTempo = -1;
   let tempoAnimacao = 0;
   let larguraTela = 1366;
@@ -2251,8 +2282,23 @@ export function criarSincronizador({
     };
   }
 
-  function aplicarCamera(poseCarro, dt, { imediato = false, emParque = false, estacao = 'pulos' } = {}) {
+  function aplicarCamera(
+    poseCarro,
+    dt,
+    {
+      imediato = false,
+      emParque = false,
+      estacao = 'pulos',
+      direcaoLivre = false,
+      veiculo = 'carro',
+      estado = null,
+    } = {},
+  ) {
     if (vista !== 'jogo') {
+      if (camera.fov !== FOV_PADRAO) {
+        camera.fov = FOV_PADRAO;
+        camera.updateProjectionMatrix();
+      }
       posicionarCamera(camera, posicionarSol, {
         vista,
         mapa,
@@ -2263,6 +2309,66 @@ export function criarSincronizador({
         cena,
       });
       return;
+    }
+
+    if (direcaoLivre && !emParque && modoCamera === 'atras') {
+      if (camera.fov !== FOV_SEGUIR) {
+        camera.fov = FOV_SEGUIR;
+        camera.updateProjectionMatrix();
+      }
+      let poseAlvo = null;
+      const missaoAtiva = estado?.missoes?.[estado?.indiceMissao];
+      const defAtiva = tipoDaMissao(missaoAtiva?.tipo);
+      if (estado && (estado.acao || socorroTravaOCarro(estado)) && defAtiva?.enquadramentoDaAcao) {
+        const enquadramento = typeof defAtiva.enquadramentoDaAcao === 'function'
+          ? defAtiva.enquadramentoDaAcao(missaoAtiva, estado, mapa)
+          : defAtiva.enquadramentoDaAcao;
+        const pontoAlvo = enquadramento?.pontoAlvo || missaoAtiva?.lugar || null;
+        poseAlvo = calcularPoseAcao({
+          carro: {
+            x: poseCarro.x,
+            y: mapa.carroInicial.y,
+            z: poseCarro.z,
+            rumo: poseCarro.rotacaoY,
+          },
+          pontoAlvo,
+          enquadramento,
+          mapa,
+        });
+      }
+      estadoCamSeguir = avancarEstadoCameraSeguir(estadoCamSeguir, {
+        carro: {
+          x: poseCarro.x,
+          y: mapa.carroInicial.y,
+          z: poseCarro.z,
+          rumo: poseCarro.rotacaoY,
+        },
+        mapa,
+        veiculo,
+        dt,
+        imediato,
+        altura: alturaCameraSeguir,
+        poseAlvo,
+      });
+      const alcance = 110;
+      if (camera.far !== alcance) {
+        camera.far = alcance;
+        camera.updateProjectionMatrix();
+      }
+      if (cena?.fog) {
+        cena.fog.near = 55;
+        cena.fog.far = 105;
+      }
+      camera.up.set(0, 1, 0);
+      camera.position.set(estadoCamSeguir.posicao.x, estadoCamSeguir.posicao.y, estadoCamSeguir.posicao.z);
+      camera.lookAt(estadoCamSeguir.foco.x, estadoCamSeguir.foco.y, estadoCamSeguir.foco.z);
+      posicionarSol?.(estadoCamSeguir.foco, 18);
+      return;
+    }
+
+    if (camera.fov !== FOV_PADRAO) {
+      camera.fov = FOV_PADRAO;
+      camera.updateProjectionMatrix();
     }
 
     const limites = limitesDoMapa(mapa);
@@ -2311,7 +2417,7 @@ export function criarSincronizador({
     atualizarAlcanceENeblina(poseCam.distancia);
     camera.position.set(focoAtual.x + ox, focoAtual.y + oy, focoAtual.z + oz);
     camera.lookAt(focoAtual.x, focoAtual.y, focoAtual.z);
-    posicionarSol?.(focoAtual);
+    posicionarSol?.(focoAtual, 30);
   }
 
   function atualizarBaloes(estado, dt, tempoFixo, imediato) {
@@ -2516,7 +2622,10 @@ export function criarSincronizador({
     // hospital), a seta não serve mais e caía, em perspectiva, em cima do paciente e da maca.
     const socorroChegou = (alvo?.tipo === 'casaDoSocorro' && estado.acao?.acao === 'maca')
       || (alvo?.tipo === 'hospital' && socorroTravaOCarro(estado));
-    if (!alvo || socorroChegou) {
+    // Direção livre: na ação de 3 toques a câmera desce para o lado, e a seta verde do alvo (que
+    // no trilho fica bem acima, vista do alto) ficava na frente do caminhão e da mangueira.
+    const acaoNaCameraBaixa = estado.direcao === 'livre' && Boolean(estado.acao);
+    if (!alvo || socorroChegou || acaoNaCameraBaixa) {
       marcador.visible = false;
       return;
     }
@@ -2595,8 +2704,81 @@ export function criarSincronizador({
       marcador.userData.seta.position.y = 3.6 + puloSeta;
     }
 
+    const aneisLivres = estado.direcao === 'livre' ? aneisDaMissao(estado, mapa) : [];
+    const temAnelNoAlvo = aneisLivres.some(a => a.certo);
+    marcador.userData.anel.visible = !temAnelNoAlvo;
     marcador.userData.anel.position.y = 0.02;
     marcador.userData.anel.scale.setScalar(escalaAnel);
+  }
+
+  function atualizarAneisLivres(estado, t, imediato) {
+    if (estado.direcao !== 'livre' || sobrevooTempo >= 0) {
+      anelCerto.visible = false;
+      for (const a of aneisErrados) a.visible = false;
+      return;
+    }
+    const lista = aneisDaMissao(estado, mapa);
+    const certo = lista.find(a => a.certo) || null;
+    const errados = lista.filter(a => !a.certo);
+    const estatico = reduzirMovimento || imediato;
+
+    if (certo) {
+      anelCerto.visible = true;
+      anelCerto.position.set(certo.x, 0.08, certo.z);
+      const pulso = estatico ? 1 : 1 + 0.06 * Math.sin(t * 4.2);
+      anelCerto.scale.setScalar(certo.raio * pulso);
+    } else {
+      anelCerto.visible = false;
+    }
+
+    for (let i = 0; i < aneisErrados.length; i += 1) {
+      const a = aneisErrados[i];
+      if (i < errados.length) {
+        a.visible = true;
+        a.position.set(errados[i].x, 0.075, errados[i].z);
+        a.scale.setScalar(errados[i].raio);
+      } else {
+        a.visible = false;
+      }
+    }
+  }
+
+  const ALTURA_SETA_GUIA_VEICULO = Object.freeze({
+    carro: 2.45,
+    policia: 2.55,
+    bombeiros: 3.55,
+    betoneira: 3.6,
+    tanque: 3.45,
+    ambulancia: 3.45,
+  });
+
+  function atualizarSetaGuia(estado, pose, dt, t, imediato) {
+    if (estado.direcao !== 'livre' || sobrevooTempo >= 0) {
+      setaGuia.visible = false;
+      setaGuiaEstavaVisivel = false;
+      return;
+    }
+    const alvo = alvoAtualDe(estado, mapa);
+    const guia = direcaoDaSetaGuia(estado, alvo, mapa);
+    if (!guia.visivel) {
+      setaGuia.visible = false;
+      setaGuiaEstavaVisivel = false;
+      return;
+    }
+
+    const altBase = ALTURA_SETA_GUIA_VEICULO[estado.veiculo || 'carro'] ?? 2.95;
+    const flutuacao = (reduzirMovimento || imediato) ? 0 : Math.sin(t * 4) * 0.12;
+    setaGuia.position.set(pose.x, mapa.carroInicial.y + altBase + flutuacao, pose.z);
+
+    if (imediato || !setaGuiaEstavaVisivel || dt <= 0) {
+      anguloSetaGuia = guia.anguloMundo;
+    } else {
+      const diff = diferencaAngular(anguloSetaGuia, guia.anguloMundo);
+      anguloSetaGuia += diff * Math.min(1, dt * 10);
+    }
+    setaGuia.rotation.y = anguloSetaGuia;
+    setaGuia.visible = true;
+    setaGuiaEstavaVisivel = true;
   }
 
   function atualizarTrilha(estado) {
@@ -2610,6 +2792,26 @@ export function criarSincronizador({
     if (!rota || rota.pontos.length < 2) {
       trilha.visible = false;
       trilha.count = 0;
+      return;
+    }
+
+    if (estado.direcao === 'livre') {
+      const pontos = pontosDaTrilhaDeLuzinhas(rota, { alcanceMaximo: 30 });
+      for (let i = 0; i < pontos.length; i += 1) {
+        const pt = pontos[i];
+        eulerSeta.set(0, pt.angulo, 0);
+        quatSeta.setFromEuler(eulerSeta);
+        posSeta.set(pt.x, 0.095, pt.z);
+        const pulso = reduzirMovimento
+          ? 1
+          : 0.92 + 0.14 * Math.sin(tempoAnimacao * 4 - i * 0.55);
+        escalaSeta.setScalar(pulso);
+        matrizSeta.compose(posSeta, quatSeta, escalaSeta);
+        trilha.setMatrixAt(i, matrizSeta);
+      }
+      trilha.count = pontos.length;
+      trilha.visible = pontos.length > 0;
+      if (pontos.length > 0) trilha.instanceMatrix.needsUpdate = true;
       return;
     }
 
@@ -3216,6 +3418,21 @@ export function criarSincronizador({
     balancoTempo = 0;
   }
 
+  function dispararBoing() {
+    boingTempo = 0;
+  }
+
+  function definirModoCamera(modo) {
+    modoCamera = modo === 'alto' ? 'alto' : 'atras';
+    if (modoCamera === 'atras') estadoCamSeguir = null;
+    else focoAtual = null;
+    return modoCamera;
+  }
+
+  function obterModoCamera() {
+    return modoCamera;
+  }
+
   function dispararPegarBalao(cor) {
     const malhaBalao = cidade.dinamicos.baloes.get(cor);
     if (!malhaBalao) return;
@@ -3453,7 +3670,8 @@ export function criarSincronizador({
       carro.rotation.y = pose.rotacaoY + balancoY;
 
       const raioRodaMundo = (carro.userData.raioRoda || 0.3) * 1.2 || RAIO_RODA_BASE;
-      const anguloRoda = -(estado.carro.distanciaTotal || 0) / raioRodaMundo;
+      const odometro = estado.carro.odometroRoda ?? estado.carro.distanciaTotal ?? 0;
+      const anguloRoda = -odometro / raioRodaMundo;
       for (const roda of carro.userData.rodas) {
         roda.rotation.x = anguloRoda;
       }
@@ -3500,8 +3718,19 @@ export function criarSincronizador({
       };
     }
 
+    let fatorBoing = 1;
+    if (boingTempo >= 0) {
+      if (tempoFixo === null) boingTempo += dt;
+      if (boingTempo >= DURACAO_BOING) {
+        boingTempo = -1;
+      } else if (!reduzirMovimento) {
+        const kb = boingTempo / DURACAO_BOING;
+        fatorBoing = 1 - Math.sin(kb * Math.PI * 2) * (1 - kb) * 0.12;
+      }
+    }
+
     carro.position.y = mapa.carroInicial.y + pulo.altura;
-    aplicarEscalaCorpo(carro.userData.corpo, pulo.escalaY);
+    aplicarEscalaCorpo(carro.userData.corpo, pulo.escalaY * fatorBoing);
 
     if (tempoFixo === null) relogioBrinquedos += dt;
     const tBrinquedos = tempoFixo !== null ? tempoFixo : relogioBrinquedos;
@@ -3544,21 +3773,28 @@ export function criarSincronizador({
     atualizarNinho(estado, tBrinquedos);
     atualizarMusica(estado, dt, imediato);
     atualizarMarcador(estado, tempoFixo, imediato);
+    atualizarAneisLivres(estado, tBrinquedos, imediato && tempoFixo === null);
+    atualizarSetaGuia(estado, pose, dt, tBrinquedos, imediato && tempoFixo === null);
     atualizarTrilha(estado);
-    aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z } : pose, dt, {
+    aplicarCamera(entrandoGaragem ? { x: carro.position.x, z: carro.position.z, rotacaoY: carro.rotation.y } : pose, dt, {
       imediato,
       emParque: vezDoDino(estado),
       estacao: estacaoDaBrincadeira(estado),
+      direcaoLivre: estado.direcao === 'livre',
+      veiculo: tipoVeiculo,
+      estado,
     });
   }
 
   function reiniciar(estado, l, a) {
     puloTempo = -1;
     balancoTempo = -1;
+    boingTempo = -1;
     sobrevooTempo = -1;
     garagemTempo = -1;
     inclinacaoAtual = 0;
     focoAtual = null;
+    estadoCamSeguir = null;
     voosBalao.clear();
     baloesNaGaragem.clear();
     entregas.clear();
@@ -3602,6 +3838,10 @@ export function criarSincronizador({
     jatoTempo = 0;
     trilha.visible = false;
     trilha.count = 0;
+    setaGuia.visible = false;
+    setaGuiaEstavaVisivel = false;
+    anelCerto.visible = false;
+    for (const a of aneisErrados) a.visible = false;
     if (portaGaragem) {
       portaGaragem.scale.x = baseGaragemScaleX;
       portaGaragem.position.y = baseGaragemY;
@@ -3639,9 +3879,11 @@ export function criarSincronizador({
     if (a) alturaTela = a;
     const pose = poseDoCarro(estado, mapa);
     aplicarCamera(pose, 0, {
-      imediato: vista !== 'jogo',
+      imediato: vista !== 'jogo' || estado.direcao === 'livre',
       emParque: vezDoDino(estado),
       estacao: estacaoDaBrincadeira(estado),
+      direcaoLivre: estado.direcao === 'livre',
+      veiculo: estado.veiculo || 'carro',
     });
   }
 
@@ -3652,8 +3894,11 @@ export function criarSincronizador({
     iniciarSobrevoo,
     pularSobrevoo,
     estaEmSobrevoo,
+    definirModoCamera,
+    obterModoCamera,
     dispararPulo,
     dispararSemRua,
+    dispararBoing,
     dispararPegarBalao,
     dispararPegarItem,
     dispararEntregarItem,

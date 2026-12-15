@@ -17,6 +17,13 @@ export const missaoBuraco = registrarMissao({
   sorteiaLugar: true,
   alinhamentoParada: 'frente',
   folgaFrente: 1.5,
+  enquadramentoDaAcao: Object.freeze({
+    modo: 'rua',
+    distanciaLateral: 3.6,
+    distanciaFrontal: 5.2,
+    altura: 3.9,
+    alturaFoco: 0.9,
+  }),
   prepararMissao: ({
     estado,
     mapa = MAPA,

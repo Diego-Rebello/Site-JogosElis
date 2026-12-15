@@ -59,6 +59,8 @@ export const FALAS_FIXAS = Object.freeze({
   semRua: 'Por aí não tem rua.',
 });
 
+export const FALA_AJUDA_LIVRE = 'Segue a seta!';
+
 function escolher(lista, sortear = Math.random) {
   const indice = Math.min(lista.length - 1, Math.max(0, Math.floor(sortear() * lista.length)));
   return lista[indice];

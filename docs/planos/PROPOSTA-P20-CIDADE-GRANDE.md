@@ -450,6 +450,54 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
   captura.
 - **A5** Ajudas por nível (volante que endireita, curva redondinha, para no vermelho, freio de
   segurança) e verificação da fase.
+
+> **Revisão da Fase A (2026-12-15).** Feita pelo Gemini (A1–A5, sem commit), antes do plano de
+> execução e com a seção 7 em aberto: seguiu as recomendações (D3, D3b, D4, D5). Entra só no
+> Passeio livre com o carrinho, por um botão novo “Passear livre” no convite; o adulto escolhe
+> livre ou trilho e o acelerador nas configurações. Módulos puros `direcao.js` e `colisao.js`,
+> câmera de trás em `cena/camera.js`, tecla V e botão 🎥.
+> - Conferido: suíte inteira, typecheck e build; piloto no Chrome segurando teclas de verdade
+>   (largada, curva redondinha, batida, preso, V, troca livre → trilho sem recarregar); formas de
+>   colisão desenhadas sobre a cidade vista de cima (batem com prédios, lojas giradas, rio, ponte e
+>   barreiras); estresse no modelo com 300 passeios e 360 mil passos de teclas a esmo (3 níveis de
+>   ajuda × 3 aceleradores, `dt` irregular): nenhum carro dentro de parede (máximo 3 mm), no rio,
+>   fora do mapa ou com NaN.
+> - Corrigido na revisão (cada um com teste que falha no código de antes):
+>   - A câmera de trás atravessava o **semáforo** na curva (a caixa das luzes enchia um terço da
+>     tela) e podia parar dentro da copa de árvore grande ou de poste. Agora ela desvia deles como
+>     desvia dos prédios (`obstaculosVerticaisParaCamera`); passando reto pela faixa, não se mexe.
+>   - **“Voltar para a rua”** devolvia o carro virado para a barreira da rua interditada, e o
+>     primeiro ↑ prendia de novo. Agora ele volta na outra mão, virado para o lado aberto.
+>   - O botão “Voltar para a rua” aparecia **sem fala**. Agora a voz diz “Ficou preso? Aperta o
+>     botão azul para voltar para a rua!” e o botão atende **Enter**, como o “Baixar a ponte”.
+>   - Com a ponte erguida, **“Baixar a ponte”** só aparecia na cabeceira norte (a conta usava a
+>     distância até a alavanca): do lado do parque o carro ficava sem o botão. Agora aparece nas
+>     duas cabeceiras, como no trilho.
+> - Fica para o Diego e para a R-1:
+>   - **Desenho:** na câmera de trás chega a **175 chamadas** (orçamento 150; 27 são da sombra) e
+>     150 mil triângulos; na vista do alto, 149. Encurtar o alcance da câmera não muda nada: o
+>     excesso vem das quadras perto, que a vista deitada mostra mais. Medir com `?medir` no
+>     computador do Rael antes de mexer; a C5 trata o desempenho.
+>   - **Árvores da calçada** cobrem um pedaço do carro em alguns pontos, já na largada (captura
+>     `p20-fase-a-capturas/01`). Desviar a câmera de cada árvore faria ela pulsar a cada uma;
+>     esconder as de perto pede tirar as árvores dos setores juntados. Decidir no portão de captura.
+>   - Na **vista do alto (V)**, com o carro na grama atrás de uma casa, o telhado esconde o carro.
+>     No trilho isso não acontecia porque o carro nunca saía da rua (D10 da P18: sem silhueta).
+>   - As decisões D0–D14 seguem em aberto (menos a D3b, abaixo); esta Fase A faz as vezes do
+>     protótipo da D0.
+> - **Ajustes do Diego depois de dirigir (2026-12-15):**
+>   - **D3b decidida:** o carro só anda segurando ↑, em todos os níveis. Soltando, ele para em menos
+>     de 1 s (uns 3 m a 7 m/s). O acelerador automático fica como opção nas configurações do adulto.
+>   - **Colisão das árvores:** os arbustos (árvores pequenas) deixaram de ser sólidos e o carro passa
+>     por eles; nas árvores grandes, só o tronco segura (raio de 0,42 para 0,25 m).
+>   - DEV: `?alturaCamera=4` muda a altura da câmera de trás (padrão 3,2 m). Conferido: subir para 4
+>     ou 5 m **não** tira a árvore da largada da frente do carro; a saída seria a árvore ficar
+>     transparente (C5).
+> - **Como testar na R-1:** Passeio na Cidade → botão **“Passear livre”** no convite (só aparece
+>   com o carrinho). ↑ anda enquanto estiver seguro, ↓ freia e dá ré, ← → viram, **V** troca a
+>   câmera. Em Configurações do adulto: “Direção do Passeio na Cidade” (livre ou trilho) e
+>   “Acelerador na direção livre” (segurar ↑, que é o padrão, ou automático). Em DEV:
+>   `?nivel=livre&direcao=livre&ajudas=medio&acelerador=auto&camera=alto&alturaCamera=4`.
 - ✋ **Validação R-1 com o Rael**
 
 **Fase B — As missões de hoje na direção livre**
@@ -463,6 +511,58 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
   portão de captura.
 - **B5** Socorro (sentido de chegada, maca pela porta lateral) e bandido (prender a menos de 4 m).
 - **B6** Verificação da fase com pilotos que seguram teclas de verdade e conferem as falas.
+
+> **Revisão da Fase B (2026-12-15).** Feita pelo Gemini (B1–B6, sem commit, por cima da Fase A
+> também sem commit), ainda sem plano de execução e com a R-1 por fazer. Módulos puros
+> `chegada.js` (anéis, pose canônica, encaixe, guaxinim a ≤ 4 m) e `navegacao.js` (rota pelo
+> grafo, seta-guia, trilha de 30 m); câmera da ação por missão (`enquadramentoDaAcao`); pista na
+> borda para todas as missões; “Segue a seta!”. A direção livre agora vale para **todos os
+> passeios e os 6 veículos** (configuração do adulto, padrão livre); o Parque do Dino segue no
+> trilho.
+> - Conferido:
+>   - **Trilho intacto:** diferencial código do último commit × código novo, 400 rodadas
+>     (4 níveis, 6 veículos, parque), 3,2 mi de passos, zero diferença (antes e depois das
+>     correções). Suíte inteira, typecheck e build.
+>   - **Modelo, só com teclas:** piloto que segue a rota da seta-guia pela faixa da direita,
+>     tira o pé na curva e dá ré depois de bater (sem teleporte, ao contrário dos testes do
+>     Gemini, que põem o carro a 4 m do anel): 216 passeios (3 níveis × 6 veículos, plantões
+>     inteiros), **215 terminam**; o que sobra é o piloto rodando em volta do anel da chave, não
+>     o jogo. Mediana por missão de 10 s a 30 s.
+>   - **Chrome com teclas de verdade** e voz falsa que marca fala cortada: passeio inteiro com os
+>     6 veículos no curto, a ambulância no longo e o carrinho no médio e no longo. Todos terminam.
+>     As falas saem na ordem, sem atraso visível; só a fala do veículo no convite é cortada
+>     quando se clica no passeio logo em seguida (igual ao trilho).
+> - Corrigido na revisão (cada um com teste que falha no código de antes):
+>   - **Ambulância presa para sempre junto do paciente.** Chegando rente à calçada do lado
+>     dele, o freio de segurança a segurava a 3 m do paciente, fora do anel. Com ↑ apertado não
+>     contava como “preso” (sem “Voltar para a rua”) nem como inatividade (sem fala): o Rael
+>     ficaria ali sem nada acontecer. O piloto caiu nisso em 9 de 108 passeios. Agora a área em
+>     que o freio segura o carro diante do alvo da missão (paciente ou carro sem combustível)
+>     vale como chegada (`obstaculosVivosDaMissao` e `zonaViva` em `chegada.js`, uma lista só
+>     para o freio e para a chegada).
+>   - **Cavalete da rua sem saída tampando o carro:** virando encostado nele, a câmera de trás
+>     ia para o outro lado e a placa (2,4 m) enchia a tela. Agora a câmera desvia dele como
+>     desvia das casas.
+>   - **Seta verde do alvo na frente da ação:** na câmera da ação (mais baixa e de lado) a seta
+>     do marcador do trilho ficava na frente do caminhão e da mangueira (capturas `02` e `03`).
+>     Na direção livre ela some durante a ação, como já sumia no socorro (`10-revisao-...`).
+>   - **Seta-guia ilegível vista de trás:** deitada (inclinação 0,22), parecia uma placa laranja
+>     (capturas `01` e `08`). Com 0,55 ela se lê como seta apontando para a frente e para o lado
+>     (`09-revisao-...`).
+>   - Texto das configurações: falava só do “Passeio livre”; agora diz que vale para todos os
+>     passeios e veículos.
+> - Fica para o Diego (portão de captura e R-1/R-2):
+>   - A seta-guia **apontando para trás** (meia-volta) ainda é ambígua de trás. Opções: seta mais
+>     em pé, ou desenhada no chão à frente do carro.
+>   - O anel certo é verde e os errados azul-claro, sem a figura da missão que a seção 2.2 pede.
+>   - Na direção livre todas as falas entram na fila (nada é cortado). Com o piloto rápido, a
+>     fala da missão chegou a sair 3 s depois de ela já estar cumprida; com o Rael dirigindo
+>     devagar deve sumir, mas vale ouvir na R-1.
+>   - Na câmera da ação do caminhão-tanque, o carro sem combustível fica grande na frente da tela
+>     (captura `05`).
+>   - Os pendentes da Fase A continuam (175 chamadas na câmera de trás, árvore da calçada na
+>     largada, telhado na vista do alto) e a R-1 ainda não foi feita: a Fase B foi construída em
+>     cima de uma direção que o Rael ainda não testou.
 - ✋ **Validação R-2 com o Rael** (e decisão do Diego: o modo trilho fica ou sai)
 
 **Fase C — Cidade grande**
@@ -539,7 +639,7 @@ Marque a coluna “Decidido”. A recomendação está em **negrito**.
 | D1 | Mesmo jogo ou jogo novo? | **Mesmo jogo** (Passeio na Cidade), com o modo trilho nas configurações até a validação R-2 | jogo novo ao lado (seção 6) | |
 | D2 | Tamanho da cidade | **9 áreas, cerca de 7× a de hoje** (seção 2.1) | o mapa grande que já existe (48 quadras, 3,5×), com bairros | |
 | D3 | Ajudas por nível | **Curto:** todas. **Médio:** sem a curva redondinha. **Longo:** só paredes macias, freio de segurança e desatolar | todas sempre ligadas | |
-| D3b | Acelerador automático | **Ligado no curto e desligado no médio e no longo**, com troca nas configurações; ajustado na R-1 vendo o Rael jogar (os jogos de corrida dele aceleram sozinhos) | segurar ↑ em todos os níveis | |
+| D3b | Acelerador automático | **Ligado no curto e desligado no médio e no longo**, com troca nas configurações; ajustado na R-1 vendo o Rael jogar (os jogos de corrida dele aceleram sozinhos) | segurar ↑ em todos os níveis | **Segurar ↑ em todos os níveis** (Diego, 2026-12-15, depois de dirigir a Fase A): soltando, o carro para em menos de 1 s. O automático fica como opção nas configurações |
 | D4 | Pode subir na calçada e na grama? | **Pode**, mais devagar na grama | calçada sólida (mais “trilho”) | |
 | D5 | Câmera | **De trás como padrão, V troca para a do alto** | a do alto como padrão | |
 | D6 | Carro de passeio | **7.º veículo, “Carro da família”, com cor à escolha.** Pergunte ao Rael qual carro ele imagina (o da família?) | trocar só o visual do carrinho azul | |

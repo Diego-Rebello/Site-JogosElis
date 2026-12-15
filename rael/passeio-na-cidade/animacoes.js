@@ -100,6 +100,16 @@ export function estaNaCurva(carro, mapa = MAPA) {
  */
 export function poseDoCarro(estado, mapa = MAPA) {
   const { carro } = estado;
+  if (estado?.direcao === 'livre' && typeof carro?.x === 'number' && typeof carro?.z === 'number') {
+    const taxa = Number(carro.taxaGiro) || 0;
+    const inclinacao = Math.max(-INCLINACAO_MAXIMA, Math.min(INCLINACAO_MAXIMA, -taxa * 0.06));
+    return {
+      x: carro.x,
+      z: carro.z,
+      rotacaoY: carro.rumo ?? Math.PI,
+      inclinacao,
+    };
+  }
   const faixa = mapa.faixaDireita;
   const u2 = VETOR_POR_DIRECAO[carro.direcao] || VETOR_POR_DIRECAO.sul;
   const r2 = ladoDireito(u2.dx, u2.dz, faixa);
