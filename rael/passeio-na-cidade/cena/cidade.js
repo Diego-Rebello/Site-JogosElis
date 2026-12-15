@@ -176,7 +176,7 @@ function montarSetorQuadra(
 
   for (const item of quadra.construcoes) {
     const peca = criarConstrucao(item);
-    peca.position.set(item.x, 0.2, item.z);
+    peca.position.set(item.x, item.y ?? 0.2, item.z);
     peca.rotation.y = item.rotacaoY;
     const loteObra = item.tipo === 'predio'
       ? lotesObra.find(l => Math.hypot(l.x - item.x, l.z - item.z) < 0.35)

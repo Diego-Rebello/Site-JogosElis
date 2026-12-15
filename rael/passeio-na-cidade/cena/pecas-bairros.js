@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { COR, material, texturaDePlaca } from './materiais.js';
 import { caixa, criarCasa, criarPredio, malha } from './pecas.js';
-import { texturaDeFigura } from './pecas-cidade.js';
+import { texturaDeFigura, texturaDoHeliponto } from './pecas-cidade.js';
 
 export const COR_BAIRRO = Object.freeze({
   terra: 0xb98a5a,
@@ -134,11 +134,13 @@ function bolinha(raio, cor, detalhe = 0) {
 }
 
 /** Fileira de janelas (vidro com moldura) numa fachada de frente para +z. */
-function janelas(g, { largura, z, andares, alturaAndar = 2.2, base = 1.1, colunas, cor = COR.vidro, moldura = 0xffffff }) {
+function janelas(g, { largura, z, andares, alturaAndar = 2.2, base = 1.1, colunas, cor = COR.vidro, moldura = 0xffffff, vaoNoMeio = 0 }) {
   const n = colunas ?? Math.max(2, Math.floor(largura / 1.7));
   for (let a = 0; a < andares; a += 1) {
     for (let c = 0; c < n; c += 1) {
       const x = -largura / 2 + (largura / n) * (c + 0.5);
+      // `vaoNoMeio`: largura livre no meio da fachada (porta, placa).
+      if (Math.abs(x) < vaoNoMeio / 2 + 0.5) continue;
       const y = base + a * alturaAndar;
       const m = caixa(1.0, 1.0, 0.06, moldura);
       m.position.set(x, y, z);
@@ -250,7 +252,7 @@ registrarEspecial('escola', ({ largura = 16, profundidade = 8 }) => {
   faixa.castShadow = false;
   g.add(faixa);
   laje(g, largura, profundidade, altura, { caixaDagua: false });
-  janelas(g, { largura, z: profundidade / 2 + 0.03, andares: 2, base: 1.25, alturaAndar: 2.9 });
+  janelas(g, { largura, z: profundidade / 2 + 0.03, andares: 2, base: 1.25, alturaAndar: 2.9, vaoNoMeio: 4.2 });
   janelas(g, { largura, z: -profundidade / 2 - 0.03, andares: 2, base: 1.25, alturaAndar: 2.9 });
   // Entrada no meio: porta dupla azul e marquise.
   const porta = caixa(2.2, 2.2, 0.12, 0x2f6fe8);
@@ -440,6 +442,420 @@ registrarEspecial('totemDoPosto', ({ altura = 6 }) => {
   atras.rotation.y = Math.PI;
   atras.position.z = -0.16;
   g.add(placa, atras);
+  return g;
+});
+
+// ---------------------------------------------------------------------------------------------
+// Porto e Fábricas (C3)
+// ---------------------------------------------------------------------------------------------
+
+/** Galpão: paredes, faixa colorida, porta de enrolar grande e telhado em arco baixo. */
+registrarEspecial('galpao', ({ largura = 14, profundidade = 9, cor = 0xd9dee5, corFaixa = 0x4f86c6, altura = 5.5 }) => {
+  const g = new THREE.Group();
+  const corpo = caixa(largura, altura, profundidade, cor);
+  corpo.position.y = altura / 2;
+  const faixa = caixa(largura + 0.1, 0.6, profundidade + 0.1, corFaixa);
+  faixa.position.y = altura - 0.3;
+  g.add(corpo, faixa);
+  // Meia-volta de cilindro deitada no eixo x: o lado de x local positivo vira o de cima.
+  const teto = malha(
+    new THREE.CylinderGeometry(profundidade / 2 + 0.3, profundidade / 2 + 0.3, largura + 0.4, 14, 1, false, 0, Math.PI),
+    material(0x8a97a6, { side: THREE.DoubleSide }),
+  );
+  teto.rotation.z = Math.PI / 2;
+  teto.scale.set(0.35, 1, 1);
+  teto.position.y = altura;
+  g.add(teto);
+  const porta = caixa(Math.min(5, largura * 0.4), altura * 0.62, 0.12, 0x6b7b8c);
+  porta.position.set(0, altura * 0.31, profundidade / 2 + 0.06);
+  porta.castShadow = false;
+  g.add(porta);
+  for (let k = 0; k < 5; k += 1) {
+    const ripa = caixa(Math.min(5, largura * 0.4), 0.06, 0.14, 0x56636f);
+    ripa.position.set(0, altura * 0.12 * (k + 1), profundidade / 2 + 0.08);
+    ripa.castShadow = false;
+    g.add(ripa);
+  }
+  return g;
+});
+
+/** Silo da usina de concreto: tanque alto sobre pernas, funil e escada, com a faixa laranja. */
+registrarEspecial('siloDeConcreto', ({ raio = 2.6, altura = 14 }) => {
+  const g = new THREE.Group();
+  const corpoAltura = altura - 5;
+  const corpo = cilindro(raio, raio, corpoAltura, 0xe4e7eb, 16);
+  corpo.position.y = 5 + corpoAltura / 2;
+  const funil = cilindro(raio, 0.5, 2.2, 0xc9ccd1, 16);
+  funil.position.y = 3.9;
+  const faixa = cilindro(raio + 0.05, raio + 0.05, 1.1, 0xff8a1f, 16);
+  faixa.position.y = altura - 2.5;
+  const tampa = malha(new THREE.ConeGeometry(raio + 0.1, 1.2, 16), material(0xc9ccd1));
+  tampa.position.y = altura + 0.6;
+  g.add(corpo, funil, faixa, tampa);
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const perna = caixa(0.35, 5, 0.35, 0x6b7b8c);
+    perna.position.set(x * raio * 0.7, 2.5, z * raio * 0.7);
+    g.add(perna);
+  }
+  return g;
+});
+
+/** Esteira inclinada da usina (sem colisão: fica no alto). */
+registrarEspecial('esteira', ({ comprimento = 10, alturaFim = 9 }) => {
+  const g = new THREE.Group();
+  const inclinacao = Math.atan2(alturaFim, comprimento);
+  const viga = caixa(1.0, 0.5, Math.hypot(comprimento, alturaFim), 0xffcc1f);
+  viga.rotation.x = inclinacao;
+  viga.position.set(0, alturaFim / 2 + 0.4, 0);
+  g.add(viga);
+  for (const f of [0.25, 0.6]) {
+    const pe = caixa(0.25, alturaFim * f + 0.4, 0.25, 0x6b7b8c);
+    pe.position.set(0, (alturaFim * f + 0.4) / 2, comprimento * (0.5 - f));
+    g.add(pe);
+  }
+  return g;
+});
+
+/** Tanque branco de combustível com faixa vermelha e escadinha em volta. */
+registrarEspecial('tanqueDeCombustivel', ({ raio = 4, altura = 6 }) => {
+  const g = new THREE.Group();
+  const corpo = cilindro(raio, raio, altura, 0xf4f6f8, 20);
+  corpo.position.y = altura / 2;
+  const faixa = cilindro(raio + 0.05, raio + 0.05, 0.9, 0xe8333a, 20);
+  faixa.position.y = altura * 0.62;
+  const tampa = cilindro(raio * 0.85, raio, 0.6, 0xd9dde3, 20);
+  tampa.position.y = altura + 0.3;
+  const corrimao = malha(new THREE.TorusGeometry(raio - 0.1, 0.06, 6, 28), material(0xffcc1f));
+  corrimao.rotation.x = Math.PI / 2;
+  corrimao.position.y = altura + 0.9;
+  g.add(corpo, faixa, tampa, corrimao);
+  return g;
+});
+
+/** Fábrica: galpão de telhado em serra e chaminé listrada alta (marco do Porto). */
+registrarEspecial('fabrica', ({ largura = 20, profundidade = 10, altura = 6, alturaChamine = 18 }) => {
+  const g = new THREE.Group();
+  const corpo = caixa(largura, altura, profundidade, 0xc0573e);
+  corpo.position.y = altura / 2;
+  g.add(corpo);
+  const dentes = 4;
+  for (let k = 0; k < dentes; k += 1) {
+    const forma = new THREE.Shape();
+    forma.moveTo(0, 0);
+    forma.lineTo(largura / dentes, 0);
+    forma.lineTo(largura / dentes, 2);
+    forma.closePath();
+    const dente = malha(new THREE.ExtrudeGeometry(forma, { depth: profundidade, bevelEnabled: false }), material(0x8a97a6));
+    dente.position.set(-largura / 2 + (largura / dentes) * k, altura, -profundidade / 2);
+    g.add(dente);
+    const vidro = caixa(0.08, 1.7, profundidade - 0.4, COR.vidro, { roughness: 0.15, metalness: 0.1 });
+    vidro.position.set(-largura / 2 + (largura / dentes) * (k + 1) - 0.05, altura + 1, 0);
+    vidro.castShadow = false;
+    g.add(vidro);
+  }
+  janelas(g, { largura, z: profundidade / 2 + 0.03, andares: 1, base: 2.6, colunas: 6 });
+  const porta = caixa(3.6, 3.4, 0.12, 0x6b7b8c);
+  porta.position.set(largura * 0.3, 1.7, profundidade / 2 + 0.06);
+  g.add(porta);
+  const partes = 7;
+  for (let k = 0; k < partes; k += 1) {
+    const anel = cilindro(0.95, 1.05, alturaChamine / partes, k % 2 ? 0xffffff : 0xe8333a, 14);
+    anel.position.set(-largura * 0.32, (alturaChamine / partes) * (k + 0.5), -profundidade * 0.15);
+    g.add(anel);
+  }
+  const fumaca = bolinha(1.2, 0xf2f4f7, 1);
+  fumaca.position.set(-largura * 0.32, alturaChamine + 1.4, -profundidade * 0.15);
+  fumaca.castShadow = false;
+  const fumaca2 = bolinha(1.6, 0xf2f4f7, 1);
+  fumaca2.position.set(-largura * 0.32 + 1.2, alturaChamine + 3.0, -profundidade * 0.15);
+  fumaca2.castShadow = false;
+  g.add(fumaca, fumaca2);
+  return g;
+});
+
+const CORES_CONTEINER = [0xe8333a, 0x2f80ed, 0x2fbf5a, 0xff8a1f, 0xffcc1f, 0x8e5bd8];
+
+/** Pilha de contêineres coloridos (`colunas` × `andares`), de 6 m × 2,5 m cada. */
+registrarEspecial('conteineres', ({ colunas = 3, andares = 2, semente = 0 }) => {
+  const g = new THREE.Group();
+  let k = semente;
+  for (let c = 0; c < colunas; c += 1) {
+    for (let a = 0; a < andares - (c % 2 ? 1 : 0); a += 1) {
+      const cont = caixa(6, 2.5, 2.4, CORES_CONTEINER[(k += 1) % CORES_CONTEINER.length]);
+      cont.position.set(0, 1.25 + a * 2.55, -((colunas - 1) * 2.5) / 2 + c * 2.5);
+      g.add(cont);
+      for (const x of [-2.96, 2.96]) {
+        const porta = caixa(0.1, 2.3, 2.2, 0xf4f6f8);
+        porta.position.set(x, 1.25 + a * 2.55, -((colunas - 1) * 2.5) / 2 + c * 2.5);
+        porta.castShadow = false;
+        g.add(porta);
+      }
+    }
+  }
+  return g;
+});
+
+/** Guindaste do porto (marco): torre amarela, braço longo e gancho pendurado. */
+registrarEspecial('guindaste', ({ altura = 18, braco = 14 }) => {
+  const g = new THREE.Group();
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const perna = caixa(0.5, altura, 0.5, 0xffcc1f);
+    perna.position.set(x * 1.4, altura / 2, z * 1.4);
+    g.add(perna);
+  }
+  for (let y = 3; y < altura; y += 3) {
+    for (const [l, p, x, z] of [[3.3, 0.25, 0, 1.4], [3.3, 0.25, 0, -1.4], [0.25, 3.3, 1.4, 0], [0.25, 3.3, -1.4, 0]]) {
+      const trave = caixa(l, 0.25, p, 0xe8333a);
+      trave.position.set(x, y, z);
+      g.add(trave);
+    }
+  }
+  const cabine = caixa(3.4, 2.4, 3.4, 0xe8333a);
+  cabine.position.y = altura + 1.2;
+  const vidro = caixa(3.0, 1.0, 0.1, COR.vidro, { roughness: 0.15 });
+  vidro.position.set(0, altura + 1.6, 1.72);
+  g.add(cabine, vidro);
+  const lanca = caixa(1.0, 1.0, braco + 5, 0xffcc1f);
+  lanca.position.set(0, altura + 3, braco / 2 - 2.5);
+  const contrapeso = caixa(2.6, 1.6, 2.4, 0x6b7b8c);
+  contrapeso.position.set(0, altura + 3, -4.8);
+  const cabo = caixa(0.06, 7, 0.06, 0x2b2f36);
+  cabo.position.set(0, altura - 0.5, braco - 1.5);
+  cabo.castShadow = false;
+  const gancho = caixa(0.7, 0.7, 0.7, 0xe8333a);
+  gancho.position.set(0, altura - 4.2, braco - 1.5);
+  g.add(lanca, contrapeso, cabo, gancho);
+  return g;
+});
+
+/** Barco de carga parado no rio (sem colisão: o rio já segura). */
+registrarEspecial('barco', ({ comprimento = 12, cor = 0x2f80ed }) => {
+  const g = new THREE.Group();
+  const casco = caixa(comprimento, 1.4, 3.6, cor);
+  casco.position.y = -0.05;
+  const borda = caixa(comprimento + 0.1, 0.25, 3.7, 0xffffff);
+  borda.position.y = 0.7;
+  const proa = malha(new THREE.CylinderGeometry(1.8, 1.8, 1.4, 3, 1, false, -Math.PI / 6, (2 * Math.PI) / 3), material(cor));
+  proa.position.set(comprimento / 2, -0.05, 0);
+  proa.rotation.y = 0;
+  g.add(casco, borda, proa);
+  const ponte = caixa(2.6, 2.2, 2.8, 0xffffff);
+  ponte.position.set(-comprimento / 2 + 1.8, 1.9, 0);
+  const janelaBarco = caixa(2.0, 0.6, 2.9, COR.vidro, { roughness: 0.15 });
+  janelaBarco.position.set(-comprimento / 2 + 1.8, 2.4, 0);
+  g.add(ponte, janelaBarco);
+  for (let k = 0; k < 2; k += 1) {
+    const cont = caixa(3, 1.6, 2.6, CORES_CONTEINER[k + 1]);
+    cont.position.set(k ? 2.9 : -0.3, 1.5, 0);
+    g.add(cont);
+  }
+  return g;
+});
+
+/** Escritório baixo (guarita, administração) com placa opcional. */
+registrarEspecial('escritorio', ({ largura = 6, profundidade = 4, cor = 0xf4f6f8, corFaixa = 0x4f86c6, placa }) => {
+  const g = new THREE.Group();
+  const altura = 3;
+  const corpo = caixa(largura, altura, profundidade, cor);
+  corpo.position.y = altura / 2;
+  const faixa = caixa(largura + 0.1, 0.4, profundidade + 0.1, corFaixa);
+  faixa.position.y = altura - 0.2;
+  g.add(corpo, faixa);
+  laje(g, largura, profundidade, altura, { caixaDagua: false });
+  janelas(g, { largura, z: profundidade / 2 + 0.03, andares: 1, base: 1.5 });
+  if (placa) {
+    const p = placaNaParede(placa.texto, Math.min(largura * 0.8, 4.5), placa.cores);
+    p.position.set(0, altura + 1.0, profundidade / 2 - 0.2);
+    g.add(p);
+    const suporte = caixa(Math.min(largura * 0.8, 4.5), 1.6, 0.12, 0xffffff);
+    suporte.position.set(0, altura + 1.0, profundidade / 2 - 0.3);
+    g.add(suporte);
+  }
+  return g;
+});
+
+// ---------------------------------------------------------------------------------------------
+// Centro Alto (C3)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Prédio alto: faixas de vidro por andar (barato em triângulos), térreo com portaria e, se
+ * pedido, heliponto com o H no telhado.
+ */
+registrarEspecial('predioAlto', ({ largura = 10, profundidade = 10, andares = 6, cor = 0x9fd0e8, heliponto = false }) => {
+  const g = new THREE.Group();
+  const alturaAndar = 3;
+  const altura = alturaAndar * (andares + 1);
+  const corpo = caixa(largura, altura, profundidade, cor);
+  corpo.position.y = altura / 2;
+  g.add(corpo);
+  const vidro = material(COR.vidro, { roughness: 0.15, metalness: 0.1 });
+  for (let a = 1; a <= andares; a += 1) {
+    const y = a * alturaAndar + 1.5;
+    for (const [l, p, x, z] of [
+      [largura * 0.86, 0.1, 0, profundidade / 2 + 0.02],
+      [largura * 0.86, 0.1, 0, -profundidade / 2 - 0.02],
+      [0.1, profundidade * 0.86, largura / 2 + 0.02, 0],
+      [0.1, profundidade * 0.86, -largura / 2 - 0.02, 0],
+    ]) {
+      const faixa = malha(new THREE.BoxGeometry(l, 1.5, p), vidro);
+      faixa.position.set(x, y, z);
+      faixa.castShadow = false;
+      g.add(faixa);
+    }
+  }
+  const portaria = caixa(largura * 0.5, 2.4, 0.12, COR.vidro, { roughness: 0.15 });
+  portaria.position.set(0, 1.3, profundidade / 2 + 0.06);
+  const marquise = caixa(largura * 0.6, 0.25, 1.6, 0xffffff);
+  marquise.position.set(0, 2.8, profundidade / 2 + 0.8);
+  g.add(portaria, marquise);
+  laje(g, largura, profundidade, altura, { caixaDagua: !heliponto });
+  if (heliponto) {
+    const base = cilindro(Math.min(largura, profundidade) * 0.42, Math.min(largura, profundidade) * 0.42, 0.2, 0x5b6370, 24);
+    base.position.y = altura + 0.15;
+    const h = malha(
+      new THREE.CircleGeometry(Math.min(largura, profundidade) * 0.4, 32),
+      materialBasico(texturaDoHeliponto()),
+      { sombra: false },
+    );
+    h.rotation.x = -Math.PI / 2;
+    h.position.y = altura + 0.27;
+    g.add(base, h);
+  }
+  return g;
+});
+
+/** Torre do relógio (marco do Centro Alto): torre de tijolo, quatro relógios e telhado pontudo. */
+registrarEspecial('torreDoRelogio', ({ altura = 16, lado = 3.4 }) => {
+  const g = new THREE.Group();
+  const base = caixa(lado + 1.2, 1.2, lado + 1.2, 0xd9d2c4);
+  base.position.y = 0.6;
+  const corpo = caixa(lado, altura, lado, 0xc0573e);
+  corpo.position.y = altura / 2;
+  g.add(base, corpo);
+  for (let y = 3; y < altura - 3; y += 3) {
+    const friso = caixa(lado + 0.12, 0.25, lado + 0.12, 0xf4e6c8);
+    friso.position.y = y;
+    g.add(friso);
+  }
+  const topo = caixa(lado + 0.6, 3.2, lado + 0.6, 0xf4e6c8);
+  topo.position.y = altura + 1.6;
+  g.add(topo);
+  for (let k = 0; k < 4; k += 1) {
+    const relogio = discoDeFigura('relogio.svg', lado * 0.38, { borda: '#c0573e' });
+    const giro = (Math.PI / 2) * k;
+    relogio.position.set(Math.sin(giro) * (lado / 2 + 0.32), altura + 1.6, Math.cos(giro) * (lado / 2 + 0.32));
+    relogio.rotation.y = giro;
+    g.add(relogio);
+  }
+  const telhado = malha(new THREE.ConeGeometry(lado * 0.85, 4, 4), material(0x2f6fe8));
+  telhado.position.y = altura + 5.2;
+  telhado.rotation.y = Math.PI / 4;
+  const bola = bolinha(0.35, 0xffd23f, 1);
+  bola.position.y = altura + 7.4;
+  g.add(telhado, bola);
+  return g;
+});
+
+/** Chafariz redondo com água (sólido: o carro contorna). */
+registrarEspecial('chafariz', ({ raio = 3 }) => {
+  const g = new THREE.Group();
+  const borda = cilindro(raio, raio, 0.7, 0xe4ded3, 24);
+  borda.position.y = 0.35;
+  const agua = cilindro(raio - 0.3, raio - 0.3, 0.1, COR.agua, 24, { roughness: 0.15 });
+  agua.position.y = 0.66;
+  const coluna = cilindro(0.35, 0.5, 2.2, 0xe4ded3, 12);
+  coluna.position.y = 1.4;
+  const prato = cilindro(1.3, 0.6, 0.35, 0xe4ded3, 16);
+  prato.position.y = 2.5;
+  const jato = bolinha(0.6, 0xbfe6ff, 1);
+  jato.position.y = 3.1;
+  jato.castShadow = false;
+  g.add(borda, agua, coluna, prato, jato);
+  return g;
+});
+
+/** Banco de praça (sem colisão). */
+registrarEspecial('banco', () => {
+  const g = new THREE.Group();
+  const assento = caixa(1.8, 0.12, 0.5, COR_BAIRRO.madeira);
+  assento.position.y = 0.48;
+  const encosto = caixa(1.8, 0.45, 0.1, COR_BAIRRO.madeira);
+  encosto.position.set(0, 0.8, -0.22);
+  g.add(assento, encosto);
+  for (const x of [-0.75, 0.75]) {
+    const pe = caixa(0.1, 0.48, 0.45, 0x4a5160);
+    pe.position.set(x, 0.24, 0);
+    g.add(pe);
+  }
+  return g;
+});
+
+/** Quartel dos bombeiros: vermelho, três portões grandes, torre de secar mangueira e placa. */
+registrarEspecial('quartel', ({ largura = 15, profundidade = 9 }) => {
+  const g = new THREE.Group();
+  const altura = 6.4;
+  const corpo = caixa(largura, altura, profundidade, 0xd7262e);
+  corpo.position.y = altura / 2;
+  g.add(corpo);
+  const friso = caixa(largura + 0.1, 0.4, profundidade + 0.1, 0xffffff);
+  friso.position.y = 4.4;
+  g.add(friso);
+  laje(g, largura, profundidade, altura, { caixaDagua: false });
+  for (let k = 0; k < 3; k += 1) {
+    const x = -largura / 2 + (largura / 3) * (k + 0.5);
+    const portao = caixa(3.4, 3.6, 0.12, 0xf4f6f8);
+    portao.position.set(x, 1.8, profundidade / 2 + 0.06);
+    portao.castShadow = false;
+    g.add(portao);
+    for (let r = 1; r < 4; r += 1) {
+      const janelaPortao = caixa(2.8, 0.35, 0.14, COR.vidro, { roughness: 0.15 });
+      janelaPortao.position.set(x, 3.0, profundidade / 2 + 0.07);
+      janelaPortao.castShadow = false;
+      if (r === 1) g.add(janelaPortao);
+    }
+  }
+  const placa = placaNaParede('Bombeiros', 6.6, { borda: '#d7262e', cor: '#b01f26' });
+  placa.position.set(0, 5.4, profundidade / 2 + 0.07);
+  g.add(placa);
+  const torre = caixa(3, 10, 3, 0xd7262e);
+  torre.position.set(largura / 2 - 1.5, 5, -profundidade / 2 + 1.5);
+  const topoTorre = caixa(3.4, 0.5, 3.4, 0xffffff);
+  topoTorre.position.set(largura / 2 - 1.5, 10.25, -profundidade / 2 + 1.5);
+  const sirene = bolinha(0.4, 0xffcc1f, 1);
+  sirene.position.set(largura / 2 - 1.5, 10.8, -profundidade / 2 + 1.5);
+  g.add(torre, topoTorre, sirene);
+  return g;
+});
+
+/** Delegacia: azul e branca, placa POLÍCIA, giroflex no telhado e escada na entrada. */
+registrarEspecial('delegacia', ({ largura = 14, profundidade = 9 }) => {
+  const g = new THREE.Group();
+  const altura = 6.6;
+  const corpo = caixa(largura, altura, profundidade, 0xf4f6f8);
+  corpo.position.y = altura / 2;
+  const base = caixa(largura + 0.1, 1.2, profundidade + 0.1, 0x1d4f9c);
+  base.position.y = 0.6;
+  const faixa = caixa(largura + 0.1, 0.5, profundidade + 0.1, 0x2f6fe8);
+  faixa.position.y = altura - 0.25;
+  g.add(corpo, base, faixa);
+  laje(g, largura, profundidade, altura, { caixaDagua: false });
+  janelas(g, { largura, z: profundidade / 2 + 0.03, andares: 2, base: 2.0, alturaAndar: 2.6, vaoNoMeio: 5.6 });
+  const porta = caixa(2.4, 2.6, 0.12, 0x1d4f9c);
+  porta.position.set(0, 1.3, profundidade / 2 + 0.07);
+  const degrau = caixa(4, 0.3, 1.2, 0xe4ded3);
+  degrau.position.set(0, 0.15, profundidade / 2 + 0.6);
+  g.add(porta, degrau);
+  const placa = placaNaParede('Polícia', 5.4, { borda: '#1d4f9c', cor: '#1d4f9c' });
+  placa.position.set(0, 4.7, profundidade / 2 + 0.07);
+  g.add(placa);
+  const giroflexBase = caixa(1.6, 0.3, 0.8, 0x2b2f36);
+  giroflexBase.position.set(0, altura + 0.6, 0);
+  const luzA = bolinha(0.32, 0x2f6fe8, 1);
+  luzA.position.set(-0.45, altura + 0.95, 0);
+  const luzB = bolinha(0.32, 0xe8333a, 1);
+  luzB.position.set(0.45, altura + 0.95, 0);
+  g.add(giroflexBase, luzA, luzB);
   return g;
 });
 

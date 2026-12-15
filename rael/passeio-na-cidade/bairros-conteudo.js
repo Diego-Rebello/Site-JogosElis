@@ -177,14 +177,250 @@ const CONTEUDO_DA_VILA = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------
+// Ajudantes de calçada e fileiras (C3 em diante)
+// ---------------------------------------------------------------------------------------------
+
+const especial = (tipo, x, z, campos = {}) => ({ tipo, x, z, rotacaoY: 0, centrado: true, ...campos });
+
+/**
+ * Postes e árvores pequenas na calçada (as grandes tampam o carro na câmera de trás): um poste
+ * a cada `passoPoste` metros, arbustos no meio. `livre(x, z)` tira o que cair na frente de algo.
+ */
+function mobiliarioDeCalcada(quadra, { passo = 8, folhas = [0x4caf50, 0x5fbf4a], postes = true, livre = () => true } = {}) {
+  const { calcada: c, ruas } = quadra;
+  const arvores = [];
+  const lista = [];
+  let k = 0;
+  const lado = (x, z) => {
+    if (!livre(x, z)) return;
+    k += 1;
+    if (postes && k % 2 === 0) lista.push({ x: r2(x), y: 0.18, z: r2(z) });
+    else arvores.push({ x: r2(x), y: 0.18, z: r2(z), pequena: true, corFolha: folhas[k % folhas.length] });
+  };
+  if (ruas.sul) for (let x = c.x0 + 3; x < c.x1 - 2; x += passo) lado(x, c.z1 - 0.7);
+  if (ruas.norte) for (let x = c.x0 + 3; x < c.x1 - 2; x += passo) lado(x, c.z0 + 0.7);
+  if (ruas.oeste) for (let z = c.z0 + 4; z < c.z1 - 2; z += passo) lado(c.x0 + 0.7, z);
+  if (ruas.leste) for (let z = c.z0 + 4; z < c.z1 - 2; z += passo) lado(c.x1 - 0.7, z);
+  return { arvores, postes: lista };
+}
+
+/** Árvores grandes num retângulo (miolo de quadra, praça, fundo de lote), em grade com sacudida. */
+function bosque(ret, { passo = 6, semente = 1, folhas = [0x3f9e4f, 0x4caf50, 0x5fbf4a], pequenas = 0 } = {}) {
+  const sorte = sorteador(semente);
+  const lista = [];
+  for (let x = ret.x0 + passo / 2; x < ret.x1; x += passo) {
+    for (let z = ret.z0 + passo / 2; z < ret.z1; z += passo) {
+      lista.push({
+        x: r2(x + (sorte() - 0.5) * passo * 0.5),
+        y: 0.2,
+        z: r2(z + (sorte() - 0.5) * passo * 0.5),
+        pequena: sorte() < pequenas,
+        corFolha: folhas[Math.floor(sorte() * folhas.length)],
+      });
+    }
+  }
+  return lista;
+}
+
+/**
+ * Fileira de prédios altos de frente para uma rua: `zFrente` é a linha da fachada, `virada`
+ * 'sul' (rua ao sul, rotacaoY 0) ou 'norte' (rua ao norte, rotacaoY π).
+ */
+function fileiraDePredios(x0, x1, zFrente, virada, { semente = 1, cores, andares = [4, 8], fundo = [8, 10], vao = 1.6 } = {}) {
+  const sorte = sorteador(semente);
+  const lista = [];
+  let x = x0;
+  while (x < x1 - 6) {
+    const largura = Math.min(r2(7 + Math.floor(sorte() * 4)), r2(x1 - x));
+    const profundidade = fundo[0] + Math.floor(sorte() * (fundo[1] - fundo[0] + 1));
+    const nAndares = andares[0] + Math.floor(sorte() * (andares[1] - andares[0] + 1));
+    const z = virada === 'sul' ? zFrente - profundidade / 2 : zFrente + profundidade / 2;
+    lista.push(especial('predioAlto', r2(x + largura / 2), r2(z), {
+      rotacaoY: virada === 'sul' ? 0 : Math.PI,
+      largura,
+      profundidade,
+      andares: nAndares,
+      altura: 3 * (nAndares + 1) + 0.6,
+      cor: cores[Math.floor(sorte() * cores.length)],
+    }));
+    x += largura + vao;
+  }
+  return lista;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Porto e Fábricas (C3): x 48..132, z −48..12
+// ---------------------------------------------------------------------------------------------
+
+const PATIO = 0xc9ccd1;
+
+const CONTEUDO_DO_PORTO = {
+  // Usina de concreto (casa da betoneira): dois silos, esteira e escritório.
+  '6,2': quadra => ({
+    construcoes: [
+      especial('siloDeConcreto', 60, -36, { largura: 5.4, profundidade: 5.4, raio: 2.6, altura: 15 }),
+      especial('siloDeConcreto', 67, -36, { largura: 5.4, profundidade: 5.4, raio: 2.6, altura: 15 }),
+      especial('esteira', 63.5, -30.5, { largura: 1.2, profundidade: 6, comprimento: 6, alturaFim: 8, semColisao: true, semOclusao: true }),
+      especial('galpao', 79, -36, { largura: 12, profundidade: 9, cor: 0xe4e0d6, corFaixa: 0xff8a1f, altura: 6.6 }),
+      especial('escritorio', 79, -28.6, { largura: 7, profundidade: 4, corFaixa: 0xff8a1f, altura: 5.2, placa: { texto: 'Usina', cores: { borda: '#ff8a1f', cor: '#c4610f' } } }),
+    ],
+    pisos: [{ x0: 51.6, x1: 86.4, z0: -44.4, z1: -25.6, cor: PATIO }],
+    ...mobiliarioDeCalcada(quadra, { livre: (x, z) => !(z > -27 && x > 74 && x < 84) }),
+  }),
+  // Depósito de combustível (casa do caminhão-tanque): três tanques e escritório.
+  '7,2': quadra => ({
+    construcoes: [
+      especial('tanqueDeCombustivel', 102, -37.5, { largura: 8.2, profundidade: 8.2, raio: 4, altura: 7.6 }),
+      especial('tanqueDeCombustivel', 113, -37.5, { largura: 8.2, profundidade: 8.2, raio: 4, altura: 7.6 }),
+      especial('tanqueDeCombustivel', 124, -37.5, { largura: 8.2, profundidade: 8.2, raio: 4, altura: 7.6 }),
+      especial('escritorio', 103, -28.6, { largura: 7, profundidade: 4, corFaixa: 0xe8333a, altura: 5.2, placa: { texto: 'Combustível', cores: { borda: '#e8333a', cor: '#c8202a' } } }),
+    ],
+    pisos: [{ x0: 93.6, x1: 132, z0: -44.4, z1: -25.6, cor: PATIO }],
+    ...mobiliarioDeCalcada(quadra, { livre: (x, z) => !(z > -27 && x > 98 && x < 108) }),
+  }),
+  // Fábrica com a chaminé listrada (marco do Porto, 18 m).
+  '6,3': quadra => ({
+    construcoes: [
+      especial('fabrica', 68, -11, { largura: 20, profundidade: 10, altura: 8.6, alturaChamine: 18 }),
+    ],
+    pisos: [{ x0: 51.6, x1: 86.4, z0: -18.4, z1: -3.6, cor: PATIO }],
+    arvores: bosque({ x0: 52, x1: 57, z0: -17, z1: -5 }, { passo: 5, semente: 3 }),
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  // Galpões.
+  '7,3': quadra => ({
+    construcoes: [
+      especial('galpao', 103, -11.5, { largura: 14, profundidade: 9, cor: 0xd9dee5, corFaixa: 0x4f86c6, altura: 6.8 }),
+      especial('galpao', 121, -11.5, { largura: 14, profundidade: 9, cor: 0xe5e0d6, corFaixa: 0x2fbf5a, altura: 6.8 }),
+    ],
+    pisos: [{ x0: 93.6, x1: 132, z0: -18.4, z1: -3.6, cor: PATIO }],
+    ...mobiliarioDeCalcada(quadra),
+  }),
+  // Cais na beira do rio: contêineres.
+  '6,4': () => ({
+    construcoes: [
+      especial('conteineres', 58, 7.2, { largura: 6.2, profundidade: 5.2, colunas: 2, andares: 2, semente: 0, altura: 5.4 }),
+      especial('conteineres', 66, 7.2, { largura: 6.2, profundidade: 5.2, colunas: 2, andares: 3, semente: 2, altura: 8 }),
+      especial('conteineres', 80, 7.2, { largura: 6.2, profundidade: 5.2, colunas: 2, andares: 2, semente: 4, altura: 5.4 }),
+    ],
+    pisos: [{ x0: 51.6, x1: 86.4, z0: 3.6, z1: 10.8, cor: PATIO }],
+    arvores: [],
+    postes: [{ x: 73, y: 0.18, z: 2.9 }],
+  }),
+  // Guindaste do cais (outro marco, 18 m) e o barco de carga no rio.
+  '7,4': () => ({
+    construcoes: [
+      especial('guindaste', 112, 7.6, { largura: 3.4, profundidade: 3.4, altura: 22, braco: 12 }),
+      especial('barco', 112, 14.6, { y: -0.3, largura: 14, profundidade: 3.8, comprimento: 12, cor: 0x2f80ed, semColisao: true, semOclusao: true, naAgua: true }),
+      especial('conteineres', 100, 7.2, { largura: 6.2, profundidade: 5.2, colunas: 2, andares: 2, semente: 1, altura: 5.4 }),
+      especial('conteineres', 124, 7.2, { largura: 6.2, profundidade: 5.2, colunas: 2, andares: 3, semente: 3, altura: 8 }),
+    ],
+    pisos: [{ x0: 93.6, x1: 132, z0: 3.6, z1: 10.8, cor: PATIO }],
+    arvores: [],
+    postes: [{ x: 106, y: 0.18, z: 2.9 }, { x: 118, y: 0.18, z: 2.9 }],
+  }),
+};
+
+// ---------------------------------------------------------------------------------------------
+// Centro Alto (C3): x −48..48, z −132..−48
+// ---------------------------------------------------------------------------------------------
+
+const CORES_ALTAS = [0x9fd0e8, 0xc9b6e4, 0xf4b183, 0xa8d8a0, 0xf7d774, 0xd9dee5, 0xffd1e3];
+const PRACA = 0xe4ded3;
+
+const CONTEUDO_DO_CENTRO_ALTO = {
+  // Praça com a torre do relógio (marco, 16 m) e o chafariz.
+  '3,1': quadra => ({
+    construcoes: [
+      especial('torreDoRelogio', -11, -73, { largura: 4.6, profundidade: 4.6, altura: 24, lado: 3.4 }),
+      especial('chafariz', -11, -60.5, { largura: 6, profundidade: 6, raio: 3, altura: 3.6 }),
+      especial('banco', -15.5, -60.5, { largura: 1.8, profundidade: 0.5, rotacaoY: Math.PI / 2, semColisao: true, semOclusao: true }),
+      especial('banco', -6.5, -60.5, { largura: 1.8, profundidade: 0.5, rotacaoY: -Math.PI / 2, semColisao: true, semOclusao: true }),
+      especial('banco', -11, -66, { largura: 1.8, profundidade: 0.5, rotacaoY: Math.PI, semColisao: true, semOclusao: true }),
+      canteiro(-15, -79, 2.4, 0), canteiro(-7, -79, 2.4, 3), canteiro(-15, -54.5, 2.4, 1), canteiro(-7, -54.5, 2.4, 4),
+    ],
+    pisos: [{ x0: -18.4, x1: -3.6, z0: -86.4, z1: -51.6, cor: PRACA }],
+    arvores: [
+      ...[-84, -67, -52].flatMap(z => [{ x: -17, y: 0.2, z, pequena: false, corFolha: 0x3f9e4f }, { x: -5, y: 0.2, z, pequena: false, corFolha: 0x4caf50 }]),
+    ],
+    postes: [{ x: -11, y: 0.18, z: -52.3 }, { x: -11, y: 0.18, z: -85.7 }],
+  }),
+  // Quartel dos bombeiros (casa do caminhão de bombeiros) e prédios atrás.
+  '4,1': quadra => ({
+    construcoes: [
+      especial('quartel', 11, -58, { largura: 14.6, profundidade: 9, altura: 11.4 }),
+      ...fileiraDePredios(3.6, 18.4, -86.4, 'norte', { semente: 41, cores: CORES_ALTAS }),
+    ],
+    pisos: [{ x0: 3.6, x1: 18.4, z0: -53.5, z1: -51.6, cor: PATIO }],
+    ...mobiliarioDeCalcada(quadra, { livre: (x, z) => !(z > -52 && x > 3 && x < 19) }),
+  }),
+  // Delegacia (casa do carro de polícia) e prédios atrás.
+  '2,1': quadra => ({
+    construcoes: [
+      especial('delegacia', -35, -58, { largura: 14, profundidade: 9, altura: 8 }),
+      ...fileiraDePredios(-44.4, -25.6, -86.4, 'norte', { semente: 43, cores: CORES_ALTAS }),
+    ],
+    pisos: [],
+    ...mobiliarioDeCalcada(quadra, { livre: (x, z) => !(z > -52 && x > -38 && x < -32) }),
+  }),
+  '5,1': quadra => ({
+    construcoes: [
+      ...fileiraDePredios(25.6, 44.4, -51.6, 'sul', { semente: 45, cores: CORES_ALTAS }),
+      ...fileiraDePredios(25.6, 44.4, -86.4, 'norte', { semente: 47, cores: CORES_ALTAS }),
+    ],
+    ...mobiliarioDeCalcada(quadra),
+  }),
+  // Fileira norte, de frente para a rua z = −90; atrás, um bosque até a beira do mapa.
+  '2,0': quadra => ({
+    construcoes: fileiraDePredios(-44.4, -25.6, -93.6, 'sul', { semente: 51, cores: CORES_ALTAS }),
+    arvores: [...bosque({ x0: -44, x1: -26, z0: -131, z1: -108 }, { semente: 52 }), ...mobiliarioDeCalcada(quadra).arvores],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  '3,0': quadra => ({
+    construcoes: fileiraDePredios(-18.4, -3.6, -93.6, 'sul', { semente: 53, cores: CORES_ALTAS }),
+    arvores: [...bosque({ x0: -18, x1: -4, z0: -131, z1: -108 }, { semente: 54 }), ...mobiliarioDeCalcada(quadra).arvores],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  '4,0': quadra => ({
+    construcoes: fileiraDePredios(3.6, 18.4, -93.6, 'sul', { semente: 55, cores: CORES_ALTAS }),
+    arvores: [...bosque({ x0: 4, x1: 18, z0: -131, z1: -108 }, { semente: 56 }), ...mobiliarioDeCalcada(quadra).arvores],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+  // O prédio mais alto, com o H no telhado (heliponto da Fase E).
+  '5,0': quadra => ({
+    construcoes: [
+      especial('predioAlto', 35, -102, { largura: 14, profundidade: 14, andares: 8, altura: 27.6, cor: 0x9fd0e8, heliponto: true }),
+    ],
+    arvores: [...bosque({ x0: 26, x1: 44, z0: -131, z1: -112 }, { semente: 58 }), ...mobiliarioDeCalcada(quadra).arvores],
+    postes: mobiliarioDeCalcada(quadra).postes,
+  }),
+};
+
 /** Marco de cada bairro (o que se vê de longe; o minimapa usa). */
 export const MARCOS = Object.freeze({
   vila: Object.freeze({ tipo: 'cataVento', nome: 'cata-vento', x: -113, z: -11 }),
+  porto: Object.freeze({ tipo: 'guindaste', nome: 'guindaste', x: 112, z: 7.6 }),
+  centroAlto: Object.freeze({ tipo: 'torreDoRelogio', nome: 'torre do relógio', x: -11, z: -73 }),
+});
+
+/**
+ * Casas dos veículos (Fase F troca o veículo nelas): onde fica cada uma e o veículo de lá.
+ * A do carrinho é a garagem do Parque; a da ambulância, o hospital do Centro.
+ */
+export const CASAS_DOS_VEICULOS = Object.freeze({
+  // (x, z): onde o veículo para, 1,5 m na frente da porta; `rua`: o eixo da rua em frente.
+  bombeiros: Object.freeze({ lugar: 'quartel', x: 11, z: -52, rua: Object.freeze({ x: 11, z: -48 }) }),
+  policia: Object.freeze({ lugar: 'delegacia', x: -35, z: -52, rua: Object.freeze({ x: -35, z: -48 }) }),
+  betoneira: Object.freeze({ lugar: 'usina', x: 79, z: -25.1, rua: Object.freeze({ x: 79, z: -22 }) }),
+  caminhaoTanque: Object.freeze({ lugar: 'deposito', x: 103, z: -25.1, rua: Object.freeze({ x: 103, z: -22 }) }),
 });
 
 /** Conteúdo próprio por chave de quadra: `(quadra, alvos, area) => { construcoes, arvores, postes, pisos }`. */
 export const CONTEUDO_DAS_QUADRAS = Object.freeze({
   ...CONTEUDO_DA_VILA,
+  ...CONTEUDO_DO_PORTO,
+  ...CONTEUDO_DO_CENTRO_ALTO,
 });
 
 /** Lagos (água sólida): a Praia do Lago. */

@@ -18,6 +18,7 @@ import { criarEstadoDirecao, passoDaDirecao, superficieNoPonto } from '../rael/p
 import { montarPasseio, numerosDeCasa } from '../rael/passeio-na-cidade/missoes.js';
 import { numeroPorExtenso } from '../rael/passeio-na-cidade/missoes/registro.js';
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
+import { CASAS_DOS_VEICULOS, MARCOS } from '../rael/passeio-na-cidade/bairros-conteudo.js';
 
 const GRANDE = obterMapaGrande();
 const semAresta = lista => lista.map(({ aresta: _a, quadra: _q, ...resto }) => resto);
@@ -133,6 +134,12 @@ describe('Cidade Grande — mapa 3 × 3 (P20, Etapa C1)', () => {
       expect(r.z0, nome).toBeGreaterThanOrEqual(lim.zMin);
       expect(r.z1, nome).toBeLessThanOrEqual(lim.zMax);
       for (const rua of ruas) expect(sobrepoe(r, rua, 0.05), `${nome} na rua`).toBe(false);
+      // E nada sólido na calçada larga do cais nem fora do lote da quadra (com folga de 1,4 m).
+      // Só o barco fica na água, e inteiro dentro do rio.
+      if (c.naAgua) {
+        expect(r.z0 > GRANDE.rio.norte && r.z1 < GRANDE.rio.sul, `${nome} fora do rio`).toBe(true);
+        continue;
+      }
       expect(sobrepoe(r, rio), `${nome} no rio`).toBe(false);
       for (const lago of GRANDE.lagos) expect(sobrepoe(r, lago), `${nome} no lago`).toBe(false);
     }
@@ -219,5 +226,54 @@ describe('Cidade Grande — Vila das Flores e casas 6–10 (P20, Etapa C2)', () 
     // A cobertura do posto não segura o carro; a lojinha segura.
     expect(resolverColisao(mundo, -101, 7.2, RAIO_CARRO).bateu).toBe(false);
     expect(resolverColisao(mundo, -112, 7.4, RAIO_CARRO).bateu).toBe(true);
+  });
+});
+
+describe('Cidade Grande — Porto e Fábricas e Centro Alto (P20, Etapa C3)', () => {
+  const tiposDaArea = id => new Set(GRANDE.construcoes.filter(c => areaNoPonto(c.x, c.z)?.id === id).map(c => c.tipo));
+
+  it('o Porto tem a usina, o depósito de combustível, a fábrica, os galpões e o cais com guindaste', () => {
+    const tipos = tiposDaArea('porto');
+    for (const t of ['siloDeConcreto', 'tanqueDeCombustivel', 'fabrica', 'galpao', 'conteineres', 'guindaste']) {
+      expect(tipos.has(t), t).toBe(true);
+    }
+    expect(GRANDE.construcoes.filter(c => c.tipo === 'barco')).toHaveLength(1);
+  });
+
+  it('o Centro Alto tem a praça da torre do relógio, quartel, delegacia e o prédio do H', () => {
+    const tipos = tiposDaArea('centroAlto');
+    for (const t of ['torreDoRelogio', 'chafariz', 'quartel', 'delegacia', 'predioAlto']) {
+      expect(tipos.has(t), t).toBe(true);
+    }
+    const comH = GRANDE.construcoes.filter(c => c.heliponto);
+    expect(comH).toHaveLength(1);
+    expect(areaNoPonto(comH[0].x, comH[0].z)?.id).toBe('centroAlto');
+    // É o mais alto da cidade (o helicóptero da Fase E pousa lá).
+    const maisAlto = Math.max(...GRANDE.construcoes.filter(c => c.tipo === 'predioAlto').map(c => c.altura));
+    expect(comH[0].altura).toBe(maisAlto);
+  });
+
+  it('cada marco fica no seu bairro e é a peça mais alta de lá', () => {
+    for (const [area, marco] of Object.entries(MARCOS)) {
+      expect(areaNoPonto(marco.x, marco.z)?.id, area).toBe(area);
+      const peca = GRANDE.construcoes.find(c => c.tipo === marco.tipo && areaNoPonto(c.x, c.z)?.id === area);
+      expect(peca, area).toBeTruthy();
+      if (area !== 'centroAlto') {
+        const outras = GRANDE.construcoes.filter(c => areaNoPonto(c.x, c.z)?.id === area && c !== peca && !c.semOclusao);
+        for (const o of outras) expect((o.altura ?? 4.3) <= peca.altura, `${area}: ${o.tipo}`).toBe(true);
+      }
+    }
+  });
+
+  it('a casa de cada veículo tem a frente livre até a rua', () => {
+    const mundo = criarMundoDeColisao(GRANDE);
+    for (const [veiculo, casa] of Object.entries(CASAS_DOS_VEICULOS)) {
+      expect(superficieNoPonto(casa.rua.x, casa.rua.z, GRANDE), veiculo).toBe('rua');
+      const passos = 8;
+      for (let k = 0; k <= passos; k += 1) {
+        const z = casa.z + ((casa.rua.z - casa.z) * k) / passos;
+        expect(resolverColisao(mundo, casa.x, z, RAIO_CARRO).bateu, `${veiculo} (${casa.x}, ${z})`).toBe(false);
+      }
+    }
   });
 });
