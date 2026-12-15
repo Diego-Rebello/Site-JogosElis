@@ -4,6 +4,7 @@
 import { alturaDoTerreno, ilhaMaisProxima } from './mundo.js';
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ehNoite } from './amigos.js';
+import { CAPINZAL, CASINHA, NINHO_TARTARUGA, PISCINA } from './ilha-parte2.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 export const DISTANCIA_TELEPORTE = 150;
@@ -41,6 +42,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     noite: 'De noite tudo congela mais rápido.',
     misteriosa: 'Calor demais aqui… meus pés estão derretendo!',
     vulcao: 'Ufa, que calor aqui no vulcão!',
+    casinha: 'Fresquinho aqui. O meu filhote adora.',
   }),
   agua: Object.freeze({
     decolar: 'Se você cair no mar, eu mergulho junto!',
@@ -48,6 +50,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'Olha o mar! Quer mergulhar?',
     noite: 'De noite o mar fica escuro e calmo.',
     misteriosa: 'O mar aqui está morninho!',
+    recife: 'Os peixinhos já acharam os corais!',
   }),
   cristal: Object.freeze({
     decolar: 'Escuta o vento nas minhas asas!',
@@ -55,6 +58,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'O mar faz um chiado bem baixinho.',
     noite: 'De noite dá para ouvir as ondas de longe.',
     misteriosa: 'Escuta: a pedra nova estala quando esfria.',
+    cadeia: 'Ouviu? É a ilha cantando.',
   }),
   nuvem: Object.freeze({
     decolar: 'Mais alto! Lá em cima é o meu lugar.',
@@ -69,6 +73,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'A Lua puxa a água do mar. Por isso a maré sobe e desce.',
     noite: 'Agora é a minha hora! Olha a Lua.',
     misteriosa: 'Que lugar misterioso. Eu gosto!',
+    tartarugas: 'Foi aqui que as tartaruguinhas acharam o mar.',
   }),
 });
 
@@ -324,7 +329,24 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
   } else if (prox.d <= 1.1) {
     const ilhaId = prox.ilha?.id;
     const casa = ILHA_DE_CASA[companhia.amigoId];
-    if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
+    if (companhia.amigoId === 'agua' && estado?.ilhaNova?.parte2?.marcas?.includes?.('recife')
+      && Math.hypot(pos.x - PISCINA.x, pos.z - PISCINA.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'recife') {
+      gatilho = 'recife';
+    } else if (companhia.amigoId === 'cristal' && estado?.ilhaNova?.parte2?.marcas?.includes?.('cadeia')
+      && Math.hypot(pos.x - CAPINZAL.x, pos.z - CAPINZAL.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'cadeia') {
+      gatilho = 'cadeia';
+    } else if (companhia.amigoId === 'gelo' && estado?.ilhaNova?.parte2?.marcas?.includes?.('casinha')
+      && Math.hypot(pos.x - CASINHA.x, pos.z - CASINHA.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'casinha') {
+      gatilho = 'casinha';
+    } else if (companhia.amigoId === 'lua' && estado?.ilhaNova?.parte2?.marcas?.includes?.('tartarugas')
+      && ehNoite(estado?.relogio?.hora ?? 12)
+      && Math.hypot(pos.x - NINHO_TARTARUGA.x, pos.z - NINHO_TARTARUGA.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'tartarugas') {
+      gatilho = 'tartarugas';
+    } else if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
       gatilho = 'misteriosa';
     } else if (companhia.amigoId === 'gelo' && ilhaId === 'vulcao' && companhia.ultimaIlhaComentario !== 'vulcao') {
       gatilho = 'vulcao';
@@ -359,8 +381,8 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
     jaDecolar: atual.jaDecolar || gatilho === 'decolar',
     jaNoite: atual.jaNoite || gatilho === 'noite',
     tempoNoMar: gatilho === 'mar' ? 0 : tempoNoMar,
-    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao'].includes(gatilho)
-      ? (gatilho === 'misteriosa' ? 'misteriosa' : (gatilho === 'vulcao' ? 'vulcao' : ILHA_DE_CASA[companhia.amigoId]))
+    ultimaIlhaComentario: ['casa', 'misteriosa', 'vulcao', 'recife', 'cadeia', 'casinha'].includes(gatilho)
+      ? (['misteriosa', 'recife', 'cadeia', 'casinha', 'vulcao'].includes(gatilho) ? gatilho : ILHA_DE_CASA[companhia.amigoId])
       : atual.ultimaIlhaComentario,
   };
   return { companhia: atual, fala: texto };

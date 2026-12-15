@@ -1,7 +1,5 @@
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
-import {
-  FAIXA_DOS_OVOS, ILHA_MISTERIOSA, temperaturaDaAreia,
-} from './ilha-misteriosa.js';
+import { expansao } from './expansao-ponte.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
@@ -76,6 +74,13 @@ export function criarHud({
 
   function atualizarTermometro(estado, dt = 0, { forcar = false, temperaturaForcada = null, noAr = false } = {}) {
     if (!elTermometro) return;
+    const exp = expansao();
+    if (!exp?.ILHA_MISTERIOSA || !exp?.FAIXA_DOS_OVOS || !exp?.temperaturaDaAreia) {
+      elTermometro.hidden = true;
+      tempExibida = null;
+      return;
+    }
+    const { ILHA_MISTERIOSA, FAIXA_DOS_OVOS, temperaturaDaAreia } = exp;
     const il = estado?.ilhaNova;
     const p = estado?.posicao;
     const naIlha = p ? Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15 : false;
@@ -261,6 +266,9 @@ export function criarHud({
     termometroForcado = false,
     temperaturaForcada = null,
     termometroNoAr = false,
+    telaDev = '',
+    valorDev = null,
+    aoAcaoParte2 = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -270,6 +278,13 @@ export function criarHud({
       temperaturaForcada,
       noAr: termometroNoAr,
     });
+    const exp = expansao();
+    exp?.atualizarHudParte2?.(raiz, estado, {
+      telaDev,
+      valorDev,
+      aoAcaoParte2,
+    });
+    const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
 
@@ -345,7 +360,7 @@ export function criarHud({
     }
     if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
-      elIlha.textContent = `${ultimasIlha} de 13`;
+      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 26}`;
     }
 
     atualizarBussola(posicao.direcao);
@@ -409,7 +424,7 @@ export function criarHud({
     }
 
     if (elCorujaConversa && elCorujaTexto) {
-      if (conversaCoruja && !amigoBalaoAberto) {
+      if (conversaCoruja && !amigoBalaoAberto && !perguntaAberta) {
         elCorujaConversa.hidden = false;
         // Os amigos dragões falam nesta mesma caixa, com a figura e o nome deles
         const chaveFala = `${quemFala?.nome ?? ''}|${conversaCoruja}`;
@@ -426,7 +441,7 @@ export function criarHud({
         elCorujaConversa.hidden = true;
       }
       // A conversa e o balão do amigo ficam no lugar da pista: uma coisa por vez (1.1).
-      if (elPista) elPista.hidden = Boolean(conversaCoruja) || Boolean(amigoBalaoAberto);
+      if (elPista) elPista.hidden = Boolean(conversaCoruja) || Boolean(amigoBalaoAberto) || perguntaAberta;
     }
 
     // A dica do E e o aviso de cadeado ficam logo acima da caixa de baixo, sem se sobrepor.

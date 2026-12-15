@@ -1,32 +1,33 @@
 // ilha-nova.js — regras puras da Ilha Misteriosa: conclusão do jogo base, abertura e fases (PURO).
 
-import { LUGARES, quadradoDe } from './mundo.js';
-import { ENTRADAS_ORIGINAIS, ENTRADA_POR_ID } from './dados.js';
+import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
+import { ENTRADA_POR_ID } from './dados.js';
 import {
-  FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, LADOS, PRAIA_DO_BERCARIO,
-  RIACHO_DA_ILHA, alturaDaIlhaMisteriosa, serveParaOBercario, temperaturaDaAreia,
+  CHEGADA, FAIXA_DOS_OVOS, FUMAROLAS, ILHA_MISTERIOSA, LAGO_DA_CRATERA, LADOS, PRAIA_DO_BERCARIO,
+  RIACHO_DA_ILHA, alturaDaIlhaMisteriosa, ilhaMisteriosa, plantasDaIlha, serveParaOBercario, temperaturaDaAreia,
 } from './ilha-misteriosa.js';
+import {
+  ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+} from './ilha-nova-base.js';
+import { ilhaDaParte2 } from './ilha-parte2.js';
+import {
+  acaoParte2Perto, alvoDaParte2, aplicarSonoParte2, atualizarParte2, confirmarNomeFilhoteParte2,
+  diaDaProximaLuaCheia, dormirAteLuaCheia, ehDormirLuaCheia, escolherAmigoParte2, executarAcaoParte2,
+  leituraProfundimetro, leituraTermometroFrio, marcarQuemComeQuemVisto, normalizarParte2, opcoesLuaCheia,
+  parte1Completa, parte2Completa, posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, responderPerguntaFrio,
+  responderPerguntaLua, responderPerguntaSol, rotuloDormirParte2, sonoMudaChaoParte2, sonoMudaHistoriaParte2,
+  temPistaParte2, textoDaPistaParte2, tratarAcaoHudParte2,
+} from './parte2.js';
+import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
-import { ESTRELAS_DO_MUNDO } from './estrelas.js';
-import { SEGREDOS_DADOS } from './segredos.js';
-import { AMIGOS_IDS, ENTRADA_DO_AMIGO, NOME_AMIGO, ehNoite } from './amigos.js';
-import { PODERES_INFO } from './poderes.js';
-import { formatarFala } from './falas.js';
+import { AMIGOS_IDS, ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite } from './amigos.js';
+import { formatarFala, rumoPorExtenso } from './falas.js';
 
-export { ENTRADAS_ORIGINAIS };
-export const MIRANTES_IDS = Object.freeze(
-  LUGARES.filter(l => l.tipo === 'mirante').map(l => l.ilha),
-);
-export const PODERES_IDS = Object.freeze(PODERES_INFO.map(p => p.id));
-
-export const TOTAIS_JOGO_COMPLETO = Object.freeze({
-  estrelas: ESTRELAS_DO_MUNDO.length,
-  entradas: ENTRADAS_ORIGINAIS.length,
-  segredos: SEGREDOS_DADOS.length,
-  amigos: AMIGOS_IDS.length,
-  poderes: PODERES_IDS.length,
-  mirantes: MIRANTES_IDS.length,
-});
+export {
+  ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+};
 
 export const ORDEM_AMIGOS_PROLOGO = Object.freeze([
   'folha', 'gelo', 'agua', 'cristal', 'nuvem', 'lua', 'brasa',
@@ -59,28 +60,28 @@ export const OVOS_INFO = Object.freeze({
     precisa: 'uma piscina natural com vida',
     sinal: 'peixe',
     capitulo: 4,
-    deVerdade: 'Nas poças entre as rochas da maré moram peixinhos, crustáceos e algas.',
+    deVerdade: 'Corais, peixes e algas formam um recife: cada um ajuda o outro a viver.',
   }),
   cristal: Object.freeze({
     amigo: 'dragão-cristal',
     precisa: 'a ilha cantando',
     sinal: 'nota',
     capitulo: 5,
-    deVerdade: 'O vento soprando por fendas nas pedras faz sons graves e agudos como uma flauta natural.',
+    deVerdade: 'Sem o Sol, o capim não cresce; sem capim, não há gafanhoto; sem gafanhoto, o calango passa fome.',
   }),
   gelo: Object.freeze({
     amigo: 'dragão-gelo',
     precisa: 'frio, uns 4 °C',
     sinal: 'floco',
     capitulo: 6,
-    deVerdade: 'No alto das montanhas o ar é bem mais frio e pode nevar até perto do mar.',
+    deVerdade: 'A palha é cheia de ar, e o ar parado segura o frio. É por isso que o gelo coberto demora a derreter.',
   }),
   lua: Object.freeze({
     amigo: 'dragão-lua',
     precisa: 'uma noite de Lua cheia',
     sinal: 'lua-cheia',
     capitulo: 7,
-    deVerdade: 'A luz da Lua cheia vem do Sol batendo nela e ajuda animais noturnos a enxergar à noite.',
+    deVerdade: 'A luz da Lua cheia é a luz do Sol batendo nela. Numa praia escura, é ela que deixa o mar mais claro que a areia.',
   }),
 });
 
@@ -211,93 +212,6 @@ export const ETAPAS_POR_CAPITULO = Object.freeze({
   4: Object.freeze(['esperar']),
 });
 
-/** Estado inicial de `ilhaNova` antes da ilha abrir (seção 3.3). */
-export function criarEstadoIlhaNova() {
-  return {
-    aberta: false,
-    dia: null,
-    fase: 0,
-    capitulo: 0,
-    etapa: 'mar',
-    dados: {},
-    bercario: null,
-    filhotes: {},
-    terra: [],
-    mudas: [],
-    ciclo: [],
-  };
-}
-
-/** Confere as 9 condições do jogo completo usando os dados do jogo (seção 3.1). */
-export function jogoCompleto(estado) {
-  if (!estado || typeof estado !== 'object') return false;
-  if (estado.dragao?.idade !== 'adulto') return false;
-  if (estado.relogioFeito !== true || estado.festival !== true) return false;
-
-  const estrelas = new Set(Array.isArray(estado.estrelas) ? estado.estrelas : []);
-  if (!ESTRELAS_DO_MUNDO.every(e => estrelas.has(e.indice))) return false;
-
-  const caderno = estado.caderno && typeof estado.caderno === 'object' && !Array.isArray(estado.caderno)
-    ? estado.caderno
-    : null;
-  const descobertas = caderno
-    ? null
-    : new Set(Array.isArray(estado.descobertas) ? estado.descobertas : []);
-  if (!ENTRADAS_ORIGINAIS.every(e => (caderno ? Boolean(caderno[e.id]) : descobertas.has(e.id)))) {
-    return false;
-  }
-
-  const segredos = new Set(Array.isArray(estado.segredos) ? estado.segredos : []);
-  if (!SEGREDOS_DADOS.every(s => segredos.has(s.id))) return false;
-
-  if (!AMIGOS_IDS.every(id => estado.amigos?.[id]?.etapa === 'amigo')) return false;
-
-  const poderes = new Set(Array.isArray(estado.poderes) ? estado.poderes : []);
-  if (!PODERES_IDS.every(id => poderes.has(id))) return false;
-
-  const mirantes = new Set(Array.isArray(estado.mirantes) ? estado.mirantes : []);
-  if (!MIRANTES_IDS.every(id => mirantes.has(id))) return false;
-
-  return true;
-}
-
-/** Verdadeiro se o relógio cruzou as 6h da manhã entre `horaAntes` e `horaDepois`. */
-export function passouPelasSeis(horaAntes, horaDepois) {
-  if (!Number.isFinite(horaAntes) || !Number.isFinite(horaDepois)) return false;
-  const h1 = ((horaAntes % 24) + 24) % 24;
-  const h2 = ((horaDepois % 24) + 24) % 24;
-  if (h1 === h2) return false;
-  if (h1 < h2) return h1 < 6 && h2 >= 6;
-  return h1 < 6 || h2 >= 6;
-}
-
-export const FASE_MAX_PARTE_1 = 3;
-
-/**
- * Abre a Ilha Misteriosa no primeiro amanhecer (entre 6h e 7h30) em que `jogoCompleto(estado)` é verdade.
- * Dormir das 5h às 19h cruza as 6h no relógio, mas acorda à noite — então espera o próximo amanhecer.
- */
-export function abrirNoAmanhecer(estado, horaAntes, horaDepois) {
-  if (!estado || typeof estado !== 'object') return estado;
-  const atual = estado.ilhaNova ?? criarEstadoIlhaNova();
-  if (atual.aberta) return estado;
-  if (!passouPelasSeis(horaAntes, horaDepois)) return estado;
-  const h2 = ((horaDepois % 24) + 24) % 24;
-  if (!(h2 >= 6 && h2 < 7.5)) return estado;
-  if (!jogoCompleto(estado)) return estado;
-  const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
-  return {
-    ...estado,
-    ilhaNova: {
-      ...atual,
-      aberta: true,
-      dia,
-      capitulo: 0,
-      etapa: 'mar',
-    },
-  };
-}
-
 /** Regras de transição do prólogo (capítulo 0) a cada quadro (PURO). */
 export function atualizarPrologo(estado) {
   const il = estado?.ilhaNova;
@@ -388,6 +302,50 @@ export function retomarAoCarregar(estado) {
   }
   if (il.capitulo === 3 && il.etapa === 'ver' && il.dados?.chocouFolha) {
     return { ...estado, ilhaNova: { ...il, etapa: 'nome' } };
+  }
+  if (parte1Completa(il)) {
+    const p2 = il.parte2;
+    if ((p2?.capitulo === 4 || p2?.capitulo === 5) && p2.etapa === 'ovo') {
+      return {
+        ...estado,
+        ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome' } },
+      };
+    }
+    if (p2?.capitulo === 6 && p2.etapa === 'montar' && p2.marcas?.includes('casinha')) {
+      return {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'nome',
+            dados: { ...(p2.dados ?? {}), montando: false },
+          },
+        },
+      };
+    }
+    if (p2?.capitulo === 7 && p2.etapa === 'botar' && p2.dados?.botando) {
+      const dados = { ...(p2.dados ?? {}) };
+      delete dados.botando;
+      delete dados.tartaruga;
+      return {
+        ...estado,
+        ilhaNova: { ...il, parte2: { ...p2, etapa: 'pergunta', dados } },
+      };
+    }
+    if (p2?.capitulo === 7 && p2.etapa === 'noite' && (p2.dados?.todasNoMar || p2.marcas?.includes('tartarugas'))) {
+      return {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'nome',
+            dados: { ...(p2.dados ?? {}), luzAcesa: false },
+          },
+        },
+      };
+    }
   }
   return estado;
 }
@@ -714,6 +672,11 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     }
   }
 
+  if (parte1Completa(il)) {
+    const acaoP2 = acaoParte2Perto(estado, contexto);
+    if (acaoP2) return acaoP2;
+  }
+
   for (const esp of ['brasa', 'nuvem', 'folha']) {
     const f = il.filhotes?.[esp];
     if (!f) continue;
@@ -731,6 +694,9 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
 export function executarAcaoIlhaNova(estado, acao) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  if (parte1Completa(il) && !(acao.acao === 'brincar-filhote' && ['brasa', 'nuvem', 'folha'].includes(acao.especie))) {
+    return executarAcaoParte2(estado, acao);
+  }
   const p = estado.posicao;
   const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
   const quad = quadradoDe(p.x, p.z);
@@ -886,6 +852,9 @@ export function executarAcaoIlhaNova(estado, acao) {
 export function confirmarNomeFilhote(estado, especie, texto) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !NOMES_DE_FILHOTE[especie]) return { estado, eventos: [] };
+  if (['agua', 'cristal', 'gelo', 'lua'].includes(especie)) {
+    return confirmarNomeFilhoteParte2(estado, especie, texto);
+  }
   const dia = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
   const padrao = NOMES_DE_FILHOTE[especie][0];
   const nome = padrao ? normalizarFilhote(texto, padrao) : 'Faísca';
@@ -993,13 +962,16 @@ function difAnguloGraus(a, b) {
 }
 
 /** Atualiza toda a progressão por quadro da Ilha Misteriosa (Capítulos 0 a 3). */
-export function atualizarIlhaNova(estado, entrada = {}, dt = 0) {
+export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || estado?.etapa !== 'jogando') {
     return { estado, eventos: [] };
   }
   if (il.capitulo === 0) {
     return atualizarPrologo(estado);
+  }
+  if (parte1Completa(il)) {
+    return atualizarParte2(estado, entrada, dt, contexto);
   }
 
   const p = estado.posicao ?? { x: 0, y: 0, z: 0, modo: 'chao' };
@@ -1455,3 +1427,386 @@ export function etapaDepoisDeDormir(ilhaNova) {
   if (capitulo === 3 && etapa === 'dormir-verde') return 'ver';
   return etapa;
 }
+
+/** Acrescenta ao objeto da ilha os dados que camera, relva e espalhamento leem sem importar o pedaço. */
+export function enriquecerIlhaExtra(ilha) {
+  if (!ilha) return null;
+  return Object.freeze({
+    ...ilha,
+    chegada: CHEGADA,
+    praia: PRAIA_DO_BERCARIO,
+    semCapim: Object.freeze({
+      fumarolas: FUMAROLAS,
+      riacho: RIACHO_DA_ILHA,
+    }),
+    plantas: plantasDaIlha(ilha.fase ?? 0),
+  });
+}
+
+/** Cria a ilha extra pronta para `definirIlhasExtras` a partir de `estado.ilhaNova`. */
+export function criarIlhaExtra(ilhaNova) {
+  if (!ilhaNova?.aberta) return null;
+  if (parte1Completa(ilhaNova)) {
+    return enriquecerIlhaExtra(ilhaDaParte2(ilhaNova.parte2?.marcas ?? []));
+  }
+  const fase = Number.isInteger(ilhaNova.fase) ? Math.min(FASE_MAX_PARTE_1, Math.max(0, Math.floor(ilhaNova.fase))) : 0;
+  if (fase < 1) return null;
+  return enriquecerIlhaExtra(ilhaMisteriosa(fase));
+}
+
+const AMIGOS_SET = new Set(AMIGOS_IDS);
+const limparInt = (v, min, max, fallback) => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(v)));
+};
+const dentroDaIlhaNova = (x, z) => Number.isFinite(x)
+  && Number.isFinite(z)
+  && Math.hypot(x - ILHA_MISTERIOSA.x, z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
+
+/** Normalizador completo de `ilhaNova` (usado por `salvar.js` quando o pedaço já está carregado). */
+export function normalizarIlhaNovaCompleto(bruto, {
+  normalizarNome = normalizarFilhote,
+  limparDadosAmigo = d => (d && typeof d === 'object' && !Array.isArray(d) ? d : {}),
+} = {}) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto) || bruto.aberta !== true) {
+    return criarEstadoIlhaNova();
+  }
+  const dia = typeof bruto.dia === 'number' && Number.isFinite(bruto.dia)
+    ? limparInt(bruto.dia, 1, 9999, 1)
+    : null;
+  const fase = limparInt(bruto.fase, 0, FASE_MAX_PARTE_1, 0);
+  const capitulo = limparInt(bruto.capitulo, 0, 4, 0);
+  const etapasValidas = ETAPAS_POR_CAPITULO[capitulo] ?? ETAPAS_POR_CAPITULO[0];
+  const etapa = etapasValidas.includes(bruto.etapa) ? bruto.etapa : etapasValidas[0];
+
+  const bercario = bruto.bercario
+    && typeof bruto.bercario === 'object'
+    && !Array.isArray(bruto.bercario)
+    && dentroDaIlhaNova(bruto.bercario.x, bruto.bercario.z)
+    ? { x: arred1(bruto.bercario.x), z: arred1(bruto.bercario.z) }
+    : null;
+
+  const filhotes = {};
+  if (bruto.filhotes && typeof bruto.filhotes === 'object' && !Array.isArray(bruto.filhotes)) {
+    for (const [especie, info] of Object.entries(bruto.filhotes)) {
+      if (!AMIGOS_SET.has(especie) || !info || typeof info !== 'object' || Array.isArray(info)) continue;
+      filhotes[especie] = {
+        nome: normalizarNome(info.nome, NOMES_DE_FILHOTE[especie]?.[0] ?? 'Faísca'),
+        dia: limparInt(typeof info.dia === 'number' ? info.dia : Number(info.dia), 1, 9999, 1),
+      };
+    }
+  }
+
+  const terra = [];
+  if (Array.isArray(bruto.terra)) {
+    for (const ponto of bruto.terra) {
+      if (terra.length >= 3) break;
+      if (!ponto || typeof ponto !== 'object' || Array.isArray(ponto)) continue;
+      if (!dentroDaIlhaNova(ponto.x, ponto.z)) continue;
+      terra.push({ x: arred1(ponto.x), z: arred1(ponto.z) });
+    }
+  }
+
+  const mudas = [];
+  if (Array.isArray(bruto.mudas)) {
+    for (const item of bruto.mudas) {
+      if (mudas.length >= MAX_MUDAS_ILHA) break;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      if (!TIPOS_MUDA_VALIDOS.includes(item.tipo)) continue;
+      if (!dentroDaIlhaNova(item.x, item.z)) continue;
+      if (alturaDaIlhaMisteriosa(item.x, item.z) <= 0) continue;
+      if (!foraDoLagoERiacho(item.x, item.z)) continue;
+      mudas.push({ tipo: item.tipo, x: arred1(item.x), z: arred1(item.z) });
+    }
+  }
+
+  const cicloSet = new Set(
+    Array.isArray(bruto.ciclo) ? bruto.ciclo.filter(p => PASSOS_CICLO_VALIDOS.includes(p)) : [],
+  );
+  const ciclo = PASSOS_CICLO_VALIDOS.filter(p => cicloSet.has(p));
+
+  return {
+    aberta: true,
+    dia,
+    fase,
+    capitulo,
+    etapa,
+    dados: limparDadosAmigo(bruto.dados),
+    bercario,
+    filhotes,
+    terra,
+    mudas,
+    ciclo,
+    parte2: normalizarParte2(bruto.parte2, { limparDadosAmigo }),
+  };
+}
+
+/** Resolve os pontos 3D das entradas da aba “Ilha Misteriosa” para `caderno.js`. */
+export function pontosDaEntradaIlhaNova(o, contexto = null) {
+  if (!o) return [];
+  if (o.ponto === 'praia-bercario') {
+    return [{ x: PRAIA_DO_BERCARIO.x, y: Math.max(0, alturaDoTerreno(PRAIA_DO_BERCARIO.x, PRAIA_DO_BERCARIO.z)) + 1.0, z: PRAIA_DO_BERCARIO.z }];
+  }
+  if (o.ponto === 'fumarola') {
+    const f = FUMAROLAS[1];
+    return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 1.0, z: f.z }];
+  }
+  if (o.ponto === 'lago-cratera') {
+    return [{ x: LAGO_DA_CRATERA.x, y: LAGO_DA_CRATERA.nivel, z: LAGO_DA_CRATERA.z }];
+  }
+  if (o.ponto === 'boca-riacho') {
+    const [bx, bz] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
+    return [{ x: bx, y: Math.max(0, alturaDoTerreno(bx, bz)) + 1.0, z: bz }];
+  }
+
+  const il = contexto?.ilhaNova;
+  if (!il) return [];
+  if (o.ponto === 'bercario' && il.bercario) {
+    return [{ x: il.bercario.x, y: Math.max(0, alturaDoTerreno(il.bercario.x, il.bercario.z)) + 0.5, z: il.bercario.z }];
+  }
+  if (o.ponto === 'circulo-1' && il.terra?.[0]) {
+    const c = il.terra[0];
+    return [{ x: c.x, y: Math.max(0, alturaDoTerreno(c.x, c.z)) + 0.5, z: c.z }];
+  }
+  if (o.ponto === 'coco' && il.dados?.posCoco) {
+    const c = il.dados.posCoco;
+    return [{ x: c.x, y: c.y ?? 0.8, z: c.z }];
+  }
+  if (o.ponto === 'filhote-brasa' && il.filhotes?.brasa) {
+    const f = il.dados?.posFilhotes?.brasa ?? FUMAROLAS[1];
+    return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+  }
+  if (o.ponto === 'filhote-nuvem' && il.filhotes?.nuvem) {
+    const f = il.dados?.posFilhotes?.nuvem ?? LAGO_DA_CRATERA;
+    return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+  }
+  if (o.ponto === 'filhote-folha' && il.filhotes?.folha && il.terra?.[0]) {
+    const f = il.dados?.posFilhotes?.folha ?? il.terra[0];
+    return [{ x: f.x, y: Math.max(0, alturaDoTerreno(f.x, f.z)) + 0.8, z: f.z }];
+  }
+  return [];
+}
+
+function passoEfetivoIlha(estado) {
+  const il = estado?.ilhaNova;
+  if (!il?.aberta) return '0.mar';
+  const cap = il.capitulo ?? 0;
+  let etapa = il.etapa ?? 'mar';
+  const amigoCap = AMIGO_DO_CAPITULO[cap];
+  if (amigoCap && estado?.companhia !== amigoCap && ['medir', 'ovos', 'nuvens', 'folhas', 'sementes', 'plantar'].includes(etapa)) {
+    etapa = 'chamar';
+  }
+  return `${cap}.${etapa}`;
+}
+
+function chavePistaIlha(estado) {
+  const chave = passoEfetivoIlha(estado);
+  const cap = estado?.ilhaNova?.capitulo ?? 0;
+  const amigoCap = AMIGO_DO_CAPITULO[cap];
+  if (chave === `${cap}.chamar` && amigoCap && estado?.companhia === amigoCap) {
+    return `${cap}.voar`;
+  }
+  return chave;
+}
+
+export function temPistaIlha(estado) {
+  const il = estado?.ilhaNova;
+  if (parte1Completa(il)) return temPistaParte2(estado);
+  return Boolean(il?.aberta && (il.capitulo < 4 || !il.dados?.esperarVisto));
+}
+
+export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
+  if (parte1Completa(estado?.ilhaNova)) {
+    return alvoDaParte2(estado, { lugarPorId });
+  }
+  const chave = chavePistaIlha(estado);
+  const [bocaX, bocaZ] = RIACHO_DA_ILHA.pontos[RIACHO_DA_ILHA.pontos.length - 1];
+  const boca = { x: bocaX, z: bocaZ };
+  switch (chave) {
+    case '0.mar':
+      return { x: -330, y: 4, z: 470, nome: 'Mar borbulhando' };
+    case '0.dormir':
+    case '2.dormir':
+    case '3.dormir-terra':
+    case '3.dormir-verde':
+      return lugarPorId?.('ninho') ?? null;
+    case '0.ver':
+    case '1.voar':
+    case '2.voar':
+    case '3.voar':
+    case '3.ver':
+      return { x: CHEGADA.x, y: 12, z: CHEGADA.z, nome: 'Ilha Misteriosa' };
+    case '0.pousar':
+    case '1.medir':
+    case '1.ovos':
+    case '1.nome':
+      return { x: PRAIA_DO_BERCARIO.x, y: 3, z: PRAIA_DO_BERCARIO.z, nome: 'Praia do berçário' };
+    case '0.amigos':
+      return { x: CHEGADA.x, y: 4, z: CHEGADA.z, nome: 'Praia da Ilha Misteriosa' };
+    case '1.chamar': {
+      const p = POLEIROS_SANTUARIO.brasa;
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do brasa' };
+    }
+    case '2.chamar': {
+      const p = POLEIROS_SANTUARIO.nuvem;
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro do nuvem' };
+    }
+    case '2.nuvens': {
+      const pos = estado?.posicao ?? { x: ILHA_MISTERIOSA.x, z: ILHA_MISTERIOSA.z };
+      const abertas = (estado?.ilhaNova?.dados?.nuvens ?? []).filter(n => !n.parada);
+      let nuvem = abertas[0] ?? null;
+      let melhorD = Infinity;
+      for (const n of abertas) {
+        const d = Math.hypot(n.x - pos.x, n.z - pos.z);
+        if (d < melhorD) { melhorD = d; nuvem = n; }
+      }
+      return nuvem
+        ? { x: nuvem.x, y: nuvem.y ?? 70, z: nuvem.z, nome: 'Nuvem' }
+        : { x: ILHA_MISTERIOSA.x, y: 84, z: ILHA_MISTERIOSA.z, nome: 'Ilha Misteriosa' };
+    }
+    case '2.chuva':
+    case '2.nome':
+      return { x: ILHA_MISTERIOSA.x, y: 45, z: ILHA_MISTERIOSA.z, nome: 'Ilha Misteriosa' };
+    case '2.ver':
+      return { x: boca.x, y: 4, z: boca.z, nome: 'Boca do riacho' };
+    case '3.chamar': {
+      const p = POLEIROS_SANTUARIO.folha;
+      return { x: p.x, y: alturaDoTerreno(p.x, p.z) + 3, z: p.z, nome: 'Poleiro da folha' };
+    }
+    case '3.folhas': {
+      const dados = estado?.ilhaNova?.dados;
+      if (dados?.carregando === 'folhas' && Array.isArray(dados.circulos)) {
+        const falta = dados.circulos.find(c => !c.comFolhas) ?? dados.circulos[0];
+        if (falta) return { x: falta.x, y: 12, z: falta.z, nome: 'Círculo de pedras' };
+      }
+      return lugarPorId?.('circulo-de-cogumelos') ?? { x: CIRCULO_COGUMELOS.x, y: 4, z: CIRCULO_COGUMELOS.z, nome: 'Círculo de Cogumelos' };
+    }
+    case '3.sementes': {
+      const dados = estado?.ilhaNova?.dados;
+      const sem = dados?.sementes ?? {};
+      const nivelEst = estado?.nivel ?? 'aventura';
+      if (!sem.vento) {
+        return { x: DENTE_DE_LEAO_MADURO.x, y: 8, z: DENTE_DE_LEAO_MADURO.z, nome: 'Dente-de-leão' };
+      }
+      if (!sem.agua) {
+        return dados?.carregando === 'coco'
+          ? { x: BOCA_CORRENTEZA.x, y: 2, z: BOCA_CORRENTEZA.z, nome: 'Boca da correnteza' }
+          : { x: COCO_LAGOA.x, y: 4, z: COCO_LAGOA.z, nome: 'Coqueiro da Lagoa' };
+      }
+      if (nivelEst !== 'passeio' && !sem.bicho) {
+        if (dados?.carregando === 'fruta') {
+          const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
+          return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
+        }
+        return { x: FRUTA_TUCANO.x, y: 4, z: FRUTA_TUCANO.z, nome: 'Fruta do tucano' };
+      }
+      const terra0 = estado?.ilhaNova?.terra?.[0] ?? { x: -290.7, z: 399.2 };
+      return { x: terra0.x, y: 15, z: terra0.z, nome: 'Círculo de terra' };
+    }
+    case '3.plantar': {
+      const prox = proximaMuda(estado?.ilhaNova?.dados?.mudasFaltam);
+      if (prox === 'coqueiro') {
+        return { x: PRAIA_DO_BERCARIO.x, y: 3, z: PRAIA_DO_BERCARIO.z, nome: 'Areia perto do mar' };
+      }
+      const terra = estado?.ilhaNova?.terra ?? [];
+      const alvoTerra = prox === 'samambaia' && (estado?.nivel ?? 'aventura') === 'desafio'
+        ? (circuloMaisPertoDoRiacho(terra) ?? terra[0])
+        : terra[0];
+      return alvoTerra
+        ? { x: alvoTerra.x, y: 15, z: alvoTerra.z, nome: 'Círculo de terra' }
+        : { x: -290.7, y: 15, z: 399.2, nome: 'Círculo de terra' };
+    }
+    case '3.nome':
+      return { x: PRAIA_DO_BERCARIO.x, y: 4, z: PRAIA_DO_BERCARIO.z, nome: 'Ilha Misteriosa' };
+    case '4.esperar':
+    default:
+      return null;
+  }
+}
+
+export function textoDaPistaIlha(estado, nivelValido, { pos, alvo, rumoEntre } = {}) {
+  if (parte1Completa(estado?.ilhaNova)) {
+    return textoDaPistaParte2(estado, nivelValido, { pos, alvo, rumoEntre });
+  }
+  const chave = chavePistaIlha(estado);
+  const il = estado?.ilhaNova ?? {};
+  const modelo = PISTAS_ILHA_NOVA[chave] ?? PISTAS_ILHA_NOVA['4.esperar'];
+  const nuvensRest = (il.dados?.nuvens ?? []).filter(n => !n.parada).length;
+  const folhasRest = (il.dados?.circulos ?? []).filter(c => !c.comFolhas).length;
+  const mudasRest = Object.values(il.dados?.mudasFaltam ?? {}).reduce((s, v) => s + Math.max(0, v || 0), 0);
+  const nRest = chave === '3.folhas' ? folhasRest : (chave === '3.plantar' ? mudasRest : nuvensRest);
+  const textoBase = formatarFala(modelo, {
+    n: Math.max(1, nRest || 1),
+    faltam: sementesFaltamTexto(il.dados, nivelValido),
+  });
+  const nuvemUnicaDesafio = nivelValido === 'desafio' && chave === '2.nuvens' && nuvensRest === 1;
+  const texto = nuvemUnicaDesafio
+    ? 'Empurre as nuvens com a Rajada até o alto da Ilha Misteriosa. A última está a noroeste da ilha!'
+    : textoBase;
+  const alvoIlha = nuvemUnicaDesafio ? null : alvo;
+  const rumoIlha = alvoIlha && rumoEntre ? rumoPorExtenso(rumoEntre(pos, alvoIlha)) : null;
+  const quadIlha = alvoIlha ? quadradoDe(alvoIlha.x, alvoIlha.z) : null;
+  const textoNivel = nivelValido === 'aventura' && alvoIlha && !texto.includes(quadIlha)
+    ? `${texto} Quadrado ${quadIlha} (rumo ${rumoIlha}).`
+    : texto;
+  const yAlvo = alvoIlha ? (alvoIlha.y ?? Math.max(0, alturaDoTerreno(alvoIlha.x, alvoIlha.z)) + 4) : null;
+  return {
+    id: 'ilha',
+    texto: textoNivel,
+    guia: nivelValido === 'passeio' && alvoIlha ? { x: alvoIlha.x, y: yAlvo, z: alvoIlha.z } : null,
+    quadrado: nivelValido === 'desafio' || !alvoIlha ? null : quadIlha,
+    rumo: rumoIlha,
+    marco: nivelValido === 'desafio' || !alvoIlha ? null : {
+      x: alvoIlha.x,
+      z: alvoIlha.z,
+      figura: 'ilha',
+      rotulo: `${quadIlha} ?`,
+    },
+  };
+}
+
+registrarExpansaoPura({
+  ILHA_MISTERIOSA,
+  CHEGADA,
+  PRAIA_DO_BERCARIO,
+  FUMAROLAS,
+  RIACHO_DA_ILHA,
+  FAIXA_DOS_OVOS,
+  temperaturaDaAreia,
+  plantasDaIlha,
+  OVOS_INFO,
+  PISTAS_ILHA_NOVA,
+  criarIlhaExtra,
+  normalizarIlhaNovaCompleto,
+  pontosDaEntradaIlhaNova,
+  acaoIlhaNovaPerto,
+  executarAcaoIlhaNova,
+  atualizarIlhaNova,
+  temPistaIlha,
+  alvoDaIlhaNova,
+  textoDaPistaIlha,
+  criarEstadoParte2,
+  parte1Completa,
+  parte2Completa,
+  escolherAmigoParte2,
+  precisaConfirmarTrocaParte2,
+  atualizarParte2,
+  ilhaDaParte2,
+  leituraProfundimetro,
+  leituraTermometroFrio,
+  sonoMudaChaoParte2,
+  sonoMudaHistoriaParte2,
+  aplicarSonoParte2,
+  responderPerguntaSol,
+  responderPerguntaFrio,
+  responderPerguntaLua,
+  diaDaProximaLuaCheia,
+  opcoesLuaCheia,
+  ehDormirLuaCheia,
+  rotuloDormirParte2,
+  dormirAteLuaCheia,
+  tratarAcaoHudParte2,
+  marcarQuemComeQuemVisto,
+  confirmarNomeFilhote,
+  posicaoHomeFilhoteParte2,
+});

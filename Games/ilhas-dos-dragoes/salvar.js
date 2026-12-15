@@ -3,13 +3,8 @@
 import {
   ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
 } from './mundo.js';
-import {
-  ILHA_MISTERIOSA, alturaDaIlhaMisteriosa, ilhaMisteriosa,
-} from './ilha-misteriosa.js';
-import {
-  ETAPAS_POR_CAPITULO, FASE_MAX_PARTE_1, MAX_MUDAS_ILHA, NOMES_DE_FILHOTE, PASSOS_CICLO_VALIDOS, TIPOS_MUDA_VALIDOS,
-  criarEstadoIlhaNova, foraDoLagoERiacho,
-} from './ilha-nova.js';
+import { expansao } from './expansao-ponte.js';
+import { criarEstadoIlhaNova, normalizarIlhaNovaRaso } from './ilha-nova-base.js';
 import { definirMudasObstaculos } from './obstaculos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
@@ -89,82 +84,12 @@ function limparInteiro(v, min, max, fallback) {
   return limparNumero(Math.floor(v), min, max, fallback);
 }
 
-const arred1 = v => Math.round(v * 10) / 10;
-const dentroDaIlhaNova = (x, z) => Number.isFinite(x)
-  && Number.isFinite(z)
-  && Math.hypot(x - ILHA_MISTERIOSA.x, z - ILHA_MISTERIOSA.z) <= ILHA_MISTERIOSA.raio * 1.15;
-
 function normalizarIlhaNova(bruto) {
-  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto) || bruto.aberta !== true) {
-    return criarEstadoIlhaNova();
+  const fnCompleto = expansao()?.normalizarIlhaNovaCompleto;
+  if (fnCompleto) {
+    return fnCompleto(bruto, { normalizarNome, limparDadosAmigo });
   }
-  const dia = typeof bruto.dia === 'number' && Number.isFinite(bruto.dia)
-    ? limparInteiro(bruto.dia, 1, 9999, 1)
-    : null;
-  const fase = limparInteiro(bruto.fase, 0, FASE_MAX_PARTE_1, 0);
-  const capitulo = limparInteiro(bruto.capitulo, 0, 4, 0);
-  const etapasValidas = ETAPAS_POR_CAPITULO[capitulo] ?? ETAPAS_POR_CAPITULO[0];
-  const etapa = etapasValidas.includes(bruto.etapa) ? bruto.etapa : etapasValidas[0];
-
-  const bercario = bruto.bercario
-    && typeof bruto.bercario === 'object'
-    && !Array.isArray(bruto.bercario)
-    && dentroDaIlhaNova(bruto.bercario.x, bruto.bercario.z)
-    ? { x: arred1(bruto.bercario.x), z: arred1(bruto.bercario.z) }
-    : null;
-
-  const filhotes = {};
-  if (bruto.filhotes && typeof bruto.filhotes === 'object' && !Array.isArray(bruto.filhotes)) {
-    for (const [especie, info] of Object.entries(bruto.filhotes)) {
-      if (!AMIGOS_VALIDOS.has(especie) || !info || typeof info !== 'object' || Array.isArray(info)) continue;
-      filhotes[especie] = {
-        nome: normalizarNome(info.nome, NOMES_DE_FILHOTE[especie]?.[0] ?? 'Faísca'),
-        dia: limparInteiro(typeof info.dia === 'number' ? info.dia : Number(info.dia), 1, 9999, 1),
-      };
-    }
-  }
-
-  const terra = [];
-  if (Array.isArray(bruto.terra)) {
-    for (const ponto of bruto.terra) {
-      if (terra.length >= 3) break;
-      if (!ponto || typeof ponto !== 'object' || Array.isArray(ponto)) continue;
-      if (!dentroDaIlhaNova(ponto.x, ponto.z)) continue;
-      terra.push({ x: arred1(ponto.x), z: arred1(ponto.z) });
-    }
-  }
-
-  const mudas = [];
-  if (Array.isArray(bruto.mudas)) {
-    for (const item of bruto.mudas) {
-      if (mudas.length >= MAX_MUDAS_ILHA) break;
-      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-      if (!TIPOS_MUDA_VALIDOS.includes(item.tipo)) continue;
-      if (!dentroDaIlhaNova(item.x, item.z)) continue;
-      if (alturaDaIlhaMisteriosa(item.x, item.z) <= 0) continue;
-      if (!foraDoLagoERiacho(item.x, item.z)) continue;
-      mudas.push({ tipo: item.tipo, x: arred1(item.x), z: arred1(item.z) });
-    }
-  }
-
-  const cicloSet = new Set(
-    Array.isArray(bruto.ciclo) ? bruto.ciclo.filter(p => PASSOS_CICLO_VALIDOS.includes(p)) : [],
-  );
-  const ciclo = PASSOS_CICLO_VALIDOS.filter(p => cicloSet.has(p));
-
-  return {
-    aberta: true,
-    dia,
-    fase,
-    capitulo,
-    etapa,
-    dados: limparDadosAmigo(bruto.dados),
-    bercario,
-    filhotes,
-    terra,
-    mudas,
-    ciclo,
-  };
+  return normalizarIlhaNovaRaso(bruto);
 }
 
 /** Altura a partir da qual só se chega pela corrente de ar (o topo da ilha do céu mais baixa). */
@@ -419,10 +344,7 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   }
 
   const ilhasAntes = ilhasExtras();
-  const faseIlha = atual.ilhaNova?.aberta === true
-    ? limparInteiro(atual.ilhaNova.fase, 0, FASE_MAX_PARTE_1, 0)
-    : 0;
-  const extra = faseIlha >= 1 ? ilhaMisteriosa(faseIlha) : null;
+  const extra = expansao()?.criarIlhaExtra?.(atual.ilhaNova) ?? null;
   definirIlhasExtras(extra ? [extra] : []);
 
   try {

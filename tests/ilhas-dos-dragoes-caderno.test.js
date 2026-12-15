@@ -26,8 +26,8 @@ function contarFrases(texto) {
 }
 
 describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)', () => {
-  it('tem 109 entradas (96 originais em 8/20/18/16/10/24 + 13 na aba Ilha Misteriosa) com IDs únicos', () => {
-    expect(ENTRADAS).toHaveLength(109);
+  it('tem 122 entradas (96 originais em 8/20/18/16/10/24 + 26 na aba Ilha Misteriosa) com IDs únicos', () => {
+    expect(ENTRADAS).toHaveLength(122);
     const esperados = {
       dragoes: 8,
       lugares: 20,
@@ -35,14 +35,14 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
       plantas: 16,
       ceu: 10,
       segredos: 24,
-      misteriosa: 13,
+      misteriosa: 26,
     };
     for (const aba of ABAS_CADERNO) {
       const lista = ENTRADAS.filter(e => e.aba === aba.id);
       expect(lista).toHaveLength(esperados[aba.id]);
     }
     const ids = new Set(ENTRADAS.map(e => e.id));
-    expect(ids.size).toBe(109);
+    expect(ids.size).toBe(122);
 
     for (const e of ENTRADAS) {
       expect(e.nome.trim().length).toBeGreaterThan(0);

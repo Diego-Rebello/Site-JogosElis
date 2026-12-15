@@ -1778,4 +1778,350 @@ canvas#mundo {
   color: #2f9e98;
 }
 
+/* ================= PROFUNDÍMETRO (cap. 4) =================
+   Mesma caixa e mesmo lugar do termômetro (.termometro: à direita, de y = 116 até ~550 a 1366×768).
+   Uma coluna de água em pé: a superfície em cima (0 m) e o fundo embaixo (10 m). */
+.profundimetro__corpo {
+  position: relative;
+  width: 100px;
+  height: 214px;
+}
+
+.profundimetro__agua {
+  position: absolute;
+  left: 16px;
+  top: 6px;
+  width: 30px;
+  height: 200px;
+  border: 3px solid #8aa3b5;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: linear-gradient(#bfeff2 0%, #5fc4d8 35%, #1d6f93 75%, #0f3f63 100%);
+}
+
+/* Só no Passeio: a faixa boa para os corais, uma barra verde por cima da água. */
+.profundimetro__faixa {
+  position: absolute;
+  left: -9px;
+  width: 6px;
+  border-radius: 3px;
+  background: #3fae5a;
+}
+
+.profundimetro__superficie {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: -3px;
+  height: 4px;
+  background: #ffffff;
+}
+
+/* O ponteiro: uma seta que aponta para a coluna, na profundidade de agora. */
+.profundimetro__ponteiro {
+  position: absolute;
+  left: -10px;
+  width: 44px;
+  height: 6px;
+  border-radius: 3px;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.profundimetro__escala {
+  position: absolute;
+  left: 54px;
+  top: 6px;
+  width: 46px;
+  height: 200px;
+}
+
+.profundimetro__marca {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: #4a6478;
+}
+
+.profundimetro__marca::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: 5px;
+  background: #8aa3b5;
+}
+
+/* ================= ANOTAÇÕES DO FRIO (cap. 6) =================
+   À esquerda do termômetro (que vai de x = 1174 a 1350), na mesma altura. 280 px de largura. */
+.anotacoes {
+  position: absolute;
+  top: 116px;
+  right: 208px;
+  width: 280px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  color: var(--tinta);
+}
+
+.anotacoes__titulo {
+  font-family: var(--titulo);
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+
+.anotacoes__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 18px;
+}
+
+.anotacoes__tabela th,
+.anotacoes__tabela td {
+  padding: 4px 4px;
+  border-top: 2px dashed #e2d3b0;
+  text-align: right;
+}
+
+.anotacoes__tabela th:first-child {
+  text-align: left;
+  font-weight: 700;
+}
+
+.anotacoes__tabela thead th {
+  border-top: 0;
+  color: #4a6478;
+}
+
+.anotacoes__tabela td {
+  font-family: var(--titulo);
+  font-size: 20px;
+}
+
+/* ================= QUEM COME QUEM (cap. 5) ================= */
+.pagina--cadeia h2 {
+  margin-bottom: 6px;
+}
+
+.cadeia-lead {
+  margin: 0 0 18px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.cadeia {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cadeia__elo {
+  flex: none;
+  width: 80px;
+  height: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 14px;
+  background: #fdf4de;
+  border: 3px solid #e2c98e;
+  box-sizing: border-box;
+}
+
+.cadeia__elo img {
+  width: 52px;
+  height: 52px;
+}
+
+.cadeia__elo--vazio {
+  background: #f4efe4;
+  border-style: dashed;
+  border-color: #c9b48c;
+}
+
+.cadeia__interrogacao {
+  font-family: var(--titulo);
+  font-size: 40px;
+  line-height: 60px;
+  color: #b9a57c;
+}
+
+.cadeia__nome {
+  min-height: 20px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.cadeia__seta {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-family: var(--titulo);
+  font-size: 24px;
+  color: #b5651d;
+}
+
+.cadeia--pequena .cadeia__elo {
+  width: 76px;
+  height: 92px;
+}
+
+.cadeia--pequena .cadeia__elo img {
+  width: 46px;
+  height: 46px;
+}
+
+.cadeia-sub {
+  margin: 4px 0 8px;
+  font-family: var(--titulo);
+  font-size: 20px;
+}
+
+/* No Passeio, as 3 figuras para escolher quem vem depois. */
+.cadeia-opcoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cadeia-opcoes p {
+  width: 100%;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cadeia-opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  border: 3px solid #e2c98e;
+  background: #fffaf0;
+  font: 700 18px var(--corpo);
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.cadeia-opcao img {
+  width: 40px;
+  height: 40px;
+}
+
+.entrada__foto .cadeia-foto {
+  display: block;
+  width: 150px;
+  height: 150px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+/* ================= PERGUNTA (cap. 5 e 7): o balão da Coruja com 3 respostas ================= */
+.pergunta__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pergunta__botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.pergunta .pergunta__botao img {
+  width: 28px;
+  height: 28px;
+}
+
+.pergunta small {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  color: #4a6478;
+}
+
+/* ================= FAIXA DA LUA (cap. 7) =================
+   Em cima do balão (que vai de y ≈ 600 a 752), à esquerda, com a mesma largura (560 px). */
+.faixa-lua {
+  position: absolute;
+  left: 16px;
+  bottom: 186px;
+  width: 560px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  background: #1b2447;
+  color: #f4f1dc;
+  border-color: #495d9c;
+}
+
+.faixa-lua__titulo {
+  margin: 0 0 8px;
+  font-family: var(--titulo);
+  font-size: 20px;
+  font-weight: 400;
+  color: #fff0b3;
+}
+
+.faixa-lua__dias {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+
+.faixa-lua__dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(160, 180, 235, 0.35);
+}
+
+.faixa-lua__dia--hoje {
+  border-color: #ffe46b;
+  background: rgba(255, 240, 179, 0.16);
+}
+
+.faixa-lua__dia--cheia {
+  border-color: #7be08f;
+  box-shadow: 0 0 0 2px #7be08f;
+}
+
+.faixa-lua__num {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.faixa-lua__vazio {
+  font-family: var(--titulo);
+  font-size: 26px;
+  line-height: 40px;
+  color: #9bb0eb;
+}
+
 /* Só na referência: as telas não pegam clique. */

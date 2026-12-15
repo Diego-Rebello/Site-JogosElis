@@ -1140,7 +1140,10 @@ seguem sem esperar por ela. A Parte 1 foi para a `main` no mesmo dia, levando ju
 
 ## 6. Partes 2 e 3 (esboço)
 
-O plano detalhado sai depois da X-1, com o que a Elis mostrar.
+**A Parte 2 já tem plano próprio: [`PLANO-J16-EXPANSAO-PARTE2.md`](PLANO-J16-EXPANSAO-PARTE2.md)**, com a
+referência R2 em `j16-expansao-r2/` (2026-12-14; X-1 e X-2 dispensadas pelo Diego). Onde a tabela abaixo
+diz outra coisa (por exemplo, “fases 4 em diante”), vale o plano da Parte 2. A Parte 3 ganha o plano dela
+depois que a Parte 2 terminar.
 
 | Parte | O que entra | Precisa antes |
 |---|---|---|

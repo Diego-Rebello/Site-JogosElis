@@ -6,7 +6,7 @@ import {
   COR_CHAO, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio,
   ilhasExtras, inclinacao, ruido, todasAsIlhas, topoDaIlhaDoCeu,
 } from '../mundo.js';
-import { FUMAROLAS, RIACHO_DA_ILHA } from '../ilha-misteriosa.js';
+import { expansao } from '../expansao-ponte.js';
 import { CAMINHO_CACHOEIRA } from '../amigos.js';
 import { BICHOS_DADOS, posicaoDoBicho } from '../bichos.js';
 import { ENTRADAS } from '../dados.js';
@@ -93,7 +93,7 @@ let gradeProibida = null;
 let assinaturaGradeRelva = null;
 
 function assinaturaIlhasExtras() {
-  return ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
+  return ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}:${(i.marcas ?? []).join('+')}`).join(',');
 }
 
 const chaveGrade = (gx, gz) => gx * 4096 + gz;
@@ -154,16 +154,18 @@ function garantirGradeProibida() {
   for (const l of LUGARES) {
     if (l.plano) inserirDisco(grade, l.x, l.z, l.plano);
   }
+  const fumarolas = misteriosa?.semCapim?.fumarolas ?? expansao()?.FUMAROLAS ?? [];
   if ((misteriosa?.fase ?? 0) >= 1) {
-    for (const f of FUMAROLAS) {
+    for (const f of fumarolas) {
       inserirDisco(grade, f.x, f.z, 2.5);
     }
   }
 
   // 2. Fitas dos rios (geleira, riacho, cachoeira dos Picos e riacho da Ilha Misteriosa na fase >= 2)
   const rios = [RIOS.geleira, RIOS.riacho, CAMINHO_CACHOEIRA];
-  if ((misteriosa?.fase ?? 0) >= 2) {
-    rios.push(RIACHO_DA_ILHA);
+  const riachoIlha = misteriosa?.semCapim?.riacho ?? expansao()?.RIACHO_DA_ILHA ?? null;
+  if ((misteriosa?.fase ?? 0) >= 2 && riachoIlha) {
+    rios.push(riachoIlha);
   }
   for (const caminho of rios) {
     const curva = new THREE.CatmullRomCurve3(

@@ -7,10 +7,8 @@ import {
   FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
-import {
-  PISTAS_ILHA_NOVA, abrirNoAmanhecer, acaoIlhaNovaPerto, atualizarIlhaNova, atualizarPrologo,
-  executarAcaoIlhaNova,
-} from './ilha-nova.js';
+import { expansao } from './expansao-ponte.js';
+import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
   ENFEITES,
@@ -61,7 +59,6 @@ import {
   usarSoproLivre,
 } from './poderes.js';
 import { SEGREDO_POR_ID } from './segredos.js';
-import { criarEstadoIlhaNova } from './ilha-nova.js';
 
 export { escolherPoder };
 
@@ -368,7 +365,7 @@ export function acaoPerto(estado, contexto = {}) {
   // 4 (de lugar). Festival (com 7 amigos à noite) ou Descansar no Ninho
   if (festa) return { tipo: 'festival', rotulo: 'E: começar o Festival dos Dragões!' };
   if (acaoPoder) return acaoPoder;
-  const acaoIlha = acaoIlhaNovaPerto(estado, contexto);
+  const acaoIlha = expansao()?.acaoIlhaNovaPerto?.(estado, contexto) ?? null;
   if (acaoIlha) return acaoIlha;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
@@ -384,7 +381,7 @@ export function executarAcaoE(estado, contexto = {}) {
     return { estado, eventos: [], acao };
   }
   if (acao && acao.tipo === 'ilha') {
-    const res = executarAcaoIlhaNova(estado, acao, contexto);
+    const res = expansao()?.executarAcaoIlhaNova?.(estado, acao, contexto) ?? { estado, eventos: [] };
     return { estado: res.estado, eventos: res.eventos, acao };
   }
   if (acao && ['amigo', 'bloco', 'atividade', 'santuario'].includes(acao.tipo)) {
@@ -597,7 +594,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     idade: estado.dragao.idade,
     poderes: estado.poderes,
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando),
+    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
   });
 
@@ -637,7 +634,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     const aposAbrir = abrirNoAmanhecer(proximo, horaAntes, proximo.relogio.hora);
     if (!proximo.ilhaNova?.aberta && aposAbrir.ilhaNova?.aberta) {
       proximo = aposAbrir;
-      eventos.push({ tipo: 'ilhaAbriu', texto: PISTAS_ILHA_NOVA['0.mar'] });
+      eventos.push({ tipo: 'ilhaAbriu', texto: expansao()?.PISTAS_ILHA_NOVA?.['0.mar'] ?? PISTA_ILHA_ABRIU });
     }
   }
 
@@ -849,7 +846,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
   }
 
-  const resIlha = atualizarIlhaNova(proximo, entrada, dt, contexto);
+  const resIlha = expansao()?.atualizarIlhaNova?.(proximo, entrada, dt, contexto) ?? { estado: proximo, eventos: [] };
   proximo = resIlha.estado;
   if (resIlha.eventos.length > 0) {
     eventos.push(...resIlha.eventos);
