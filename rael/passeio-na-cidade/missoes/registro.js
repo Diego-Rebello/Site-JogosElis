@@ -10,9 +10,14 @@ export const NUMEROS_POR_EXTENSO = Object.freeze({
   3: 'três',
   4: 'quatro',
   5: 'cinco',
+  6: 'seis',
+  7: 'sete',
+  8: 'oito',
+  9: 'nove',
+  10: 'dez',
 });
 
-/** Devolve o número por extenso para a fala (1 a 5). */
+/** Devolve o número por extenso para a fala (1 a 10). */
 export function numeroPorExtenso(numero) {
   return NUMEROS_POR_EXTENSO[numero] || String(numero);
 }

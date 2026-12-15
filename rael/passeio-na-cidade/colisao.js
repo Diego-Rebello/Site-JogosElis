@@ -57,6 +57,7 @@ function construirFormasEstaticas(mapa) {
   };
 
   for (const c of mapa.construcoes || []) {
+    if (c.semColisao) continue; // canteiro, cobertura do posto, mastro: o carro passa
     addRet(retanguloDaConstrucao(c), c.tipo || 'construcao');
   }
   for (const l of mapa.lojas || []) {

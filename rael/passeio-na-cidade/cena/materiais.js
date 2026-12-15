@@ -106,10 +106,11 @@ export function texturaDeNumero(
   c.arc(128, 128, 104, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = cor;
-  c.font = `170px ${fonteDosNumeros}`;
+  // Dois algarismos (a casa 10 da Cidade Grande) cabem no círculo com a letra menor.
+  c.font = `${String(numero).length > 1 ? 128 : 170}px ${fonteDosNumeros}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText(String(numero), 128, 140);
+  c.fillText(String(numero), 128, String(numero).length > 1 ? 136 : 140);
   const textura = new THREE.CanvasTexture(tela);
   textura.colorSpace = THREE.SRGBColorSpace;
   textura.anisotropy = 4;

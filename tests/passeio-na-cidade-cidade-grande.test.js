@@ -15,6 +15,9 @@ import {
 } from '../rael/passeio-na-cidade/bairros.js';
 import { RAIO_CARRO, criarMundoDeColisao, resolverColisao } from '../rael/passeio-na-cidade/colisao.js';
 import { criarEstadoDirecao, passoDaDirecao, superficieNoPonto } from '../rael/passeio-na-cidade/direcao.js';
+import { montarPasseio, numerosDeCasa } from '../rael/passeio-na-cidade/missoes.js';
+import { numeroPorExtenso } from '../rael/passeio-na-cidade/missoes/registro.js';
+import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 
 const GRANDE = obterMapaGrande();
 const semAresta = lista => lista.map(({ aresta: _a, quadra: _q, ...resto }) => resto);
@@ -69,9 +72,14 @@ describe('Cidade Grande — mapa 3 × 3 (P20, Etapa C1)', () => {
   it('mantém o Centro de hoje sem mudar nenhuma coordenada', () => {
     const doCentro = GRANDE.construcoes.filter(c => c.x > -44.5 && c.x < 44.5 && c.z > -44.5 && c.z < 12);
     expect(doCentro).toEqual(MAPA.construcoes);
-    for (const campo of ['alvos', 'lojas', 'pontos', 'pocas', 'estrelas']) {
+    for (const campo of ['lojas', 'pontos', 'pocas', 'estrelas']) {
       expect(semAresta(GRANDE[campo]), campo).toEqual(semAresta(MAPA[campo]));
     }
+    // Os alvos de hoje continuam iguais; a cidade grande só acrescenta as casas 6–10 (C2).
+    const deHoje = new Set(MAPA.alvos.map(a => a.id));
+    expect(semAresta(GRANDE.alvos.filter(a => deHoje.has(a.id)))).toEqual(semAresta(MAPA.alvos));
+    expect(GRANDE.alvos.filter(a => !deHoje.has(a.id)).map(a => a.id))
+      .toEqual(['casa-6', 'casa-7', 'casa-8', 'casa-9', 'casa-10']);
     expect(GRANDE.hospital.x).toBe(MAPA.hospital.x);
     expect(GRANDE.lavaRapido).toEqual(MAPA.lavaRapido);
     for (const chave of ['carroInicial', 'semaforo', 'ponte', 'alavanca', 'portao', 'chave', 'garagem', 'rio']) {
@@ -168,5 +176,48 @@ describe('Cidade Grande — mapa 3 × 3 (P20, Etapa C1)', () => {
   it('a definição é congelada e o mapa é montado uma vez só', () => {
     expect(Object.isFrozen(DEFINICAO_CIDADE_GRANDE)).toBe(true);
     expect(obterMapaGrande()).toBe(GRANDE);
+  });
+});
+
+describe('Cidade Grande — Vila das Flores e casas 6–10 (P20, Etapa C2)', () => {
+  it('põe as casas 6–10 em fila depois da 5, viradas para a rua z = 0, na Vila das Flores', () => {
+    const casas = GRANDE.alvos.filter(a => a.tipo === 'casa');
+    expect(casas.map(c => c.numero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const novas = casas.filter(c => c.numero > 5);
+    for (const c of novas) {
+      expect(areaNoPonto(c.x, c.z)?.id).toBe('vila');
+      expect(c.parada).toEqual({ x: c.x, z: 0 });
+      expect(obterNo(c.aresta[0], GRANDE)).not.toBeNull();
+    }
+    // Cada número mais para o oeste que o anterior, como as casas 1–5.
+    const xs = casas.map(c => c.x);
+    for (let k = 1; k < xs.length; k += 1) expect(xs[k]).toBeLessThan(xs[k - 1]);
+  });
+
+  it('pede casas até 5 no curto e até 10 no médio e no longo; na cidade de hoje, como antes', () => {
+    expect(numerosDeCasa('curto', GRANDE)).toEqual([1, 2, 3, 4, 5]);
+    expect(numerosDeCasa('medio', GRANDE)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(numerosDeCasa('longo', GRANDE)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(numerosDeCasa('curto', MAPA)).toEqual([1, 2, 3]);
+    expect(numerosDeCasa('longo', MAPA)).toEqual([1, 2, 3, 4, 5]);
+    expect(['seis', 'sete', 'oito', 'nove', 'dez']).toEqual([6, 7, 8, 9, 10].map(numeroPorExtenso));
+    const passeios = Array.from({ length: 60 }, (_, k) => montarPasseio('longo', geradorComSemente(k + 1), { mapa: GRANDE }));
+    const pedidas = new Set(passeios.flatMap(p => p.missoes.filter(m => m.numero).map(m => m.numero)));
+    expect([...pedidas].some(n => n > 5)).toBe(true);
+  });
+
+  it('tem escola, posto, mercado e o cata-vento (marco), sem nada sólido na frente das casas', () => {
+    const tipos = new Set(GRANDE.construcoes.filter(c => areaNoPonto(c.x, c.z)?.id === 'vila').map(c => c.tipo));
+    for (const t of ['escola', 'mercado', 'lojaDoPosto', 'coberturaDoPosto', 'cataVento', 'parquinho']) {
+      expect(tipos.has(t), t).toBe(true);
+    }
+    const mundo = criarMundoDeColisao(GRANDE);
+    for (const c of GRANDE.alvos.filter(a => a.tipo === 'casa' && a.numero > 5)) {
+      // Faixa da casa (rua z = 0, lado sul) e a calçada na frente dela ficam livres.
+      expect(resolverColisao(mundo, c.x, 1.1, RAIO_CARRO).bateu, `casa ${c.numero}`).toBe(false);
+    }
+    // A cobertura do posto não segura o carro; a lojinha segura.
+    expect(resolverColisao(mundo, -101, 7.2, RAIO_CARRO).bateu).toBe(false);
+    expect(resolverColisao(mundo, -112, 7.4, RAIO_CARRO).bateu).toBe(true);
   });
 });
