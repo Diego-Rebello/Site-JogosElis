@@ -238,8 +238,8 @@ export const TEMPERATURA_DA_CASINHA = 4;
  * berçário, a uns 25 m), perto da água, onde a praia ainda é larga e mansa.
  */
 export const NINHO_TARTARUGA = Object.freeze({ ...pontoNoLado(LADOS.bercario - 12, 0.85), rumoDoMar: LADOS.bercario - 12 });
-/** A tartaruga-marinha que segue a Elis sai da Lagoa (a mesma do jogo, em bichos.js). */
-export const TARTARUGA_DA_LAGOA = Object.freeze({ x: 465, z: 235 });
+/** A tartaruga-marinha que segue a Elis sai da costa oeste da Lagoa (água aberta em F6, -4,88 m). */
+export const TARTARUGA_DA_LAGOA = Object.freeze({ x: 300, z: 265 });
 
 /**
  * Dias de Lua cheia (cada fase dura 2 dias; tempo.js faseDaLua: 2 = cheia): 1, 2, 9, 10, 17, 18…

@@ -13,11 +13,11 @@ import {
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
   acaoParte2Perto, alvoDaParte2, aplicarSonoParte2, atualizarParte2, confirmarNomeFilhoteParte2,
-  escolherAmigoParte2, executarAcaoParte2, leituraProfundimetro, leituraTermometroFrio,
-  marcarQuemComeQuemVisto, normalizarParte2, parte1Completa, parte2Completa,
-  posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, responderPerguntaFrio,
-  responderPerguntaSol, sonoMudaChaoParte2, sonoMudaHistoriaParte2, temPistaParte2,
-  textoDaPistaParte2, tratarAcaoHudParte2,
+  diaDaProximaLuaCheia, dormirAteLuaCheia, ehDormirLuaCheia, escolherAmigoParte2, executarAcaoParte2,
+  leituraProfundimetro, leituraTermometroFrio, marcarQuemComeQuemVisto, normalizarParte2, opcoesLuaCheia,
+  parte1Completa, parte2Completa, posicaoHomeFilhoteParte2, precisaConfirmarTrocaParte2, responderPerguntaFrio,
+  responderPerguntaLua, responderPerguntaSol, rotuloDormirParte2, sonoMudaChaoParte2, sonoMudaHistoriaParte2,
+  temPistaParte2, textoDaPistaParte2, tratarAcaoHudParte2,
 } from './parte2.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
@@ -320,6 +320,28 @@ export function retomarAoCarregar(estado) {
             ...p2,
             etapa: 'nome',
             dados: { ...(p2.dados ?? {}), montando: false },
+          },
+        },
+      };
+    }
+    if (p2?.capitulo === 7 && p2.etapa === 'botar' && p2.dados?.botando) {
+      const dados = { ...(p2.dados ?? {}) };
+      delete dados.botando;
+      delete dados.tartaruga;
+      return {
+        ...estado,
+        ilhaNova: { ...il, parte2: { ...p2, etapa: 'pergunta', dados } },
+      };
+    }
+    if (p2?.capitulo === 7 && p2.etapa === 'noite' && (p2.dados?.todasNoMar || p2.marcas?.includes('tartarugas'))) {
+      return {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'nome',
+            dados: { ...(p2.dados ?? {}), luzAcesa: false },
           },
         },
       };
@@ -1777,6 +1799,12 @@ registrarExpansaoPura({
   aplicarSonoParte2,
   responderPerguntaSol,
   responderPerguntaFrio,
+  responderPerguntaLua,
+  diaDaProximaLuaCheia,
+  opcoesLuaCheia,
+  ehDormirLuaCheia,
+  rotuloDormirParte2,
+  dormirAteLuaCheia,
   tratarAcaoHudParte2,
   marcarQuemComeQuemVisto,
   confirmarNomeFilhote,

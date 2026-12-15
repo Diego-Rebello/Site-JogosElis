@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCOS_GELEIRA } from '../amigos.js';
 import { ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO } from '../ilha-misteriosa.js';
 import {
-  CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, PISCINA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa,
+  CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, NINHO_TARTARUGA, PISCINA,
+  TARTARUGA_DA_LAGOA, TUBO, VIVEIRO, pedrasDoRecife, pedraBoa,
 } from '../ilha-parte2.js';
 import { posicaoHomeFilhoteParte2 } from '../parte2.js';
 import { animarBicho, criarBicho } from './bichos.js';
@@ -13,8 +14,9 @@ import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { ovoDaEspecie } from './pecas-ilha.js';
 import {
-  blocoDeGelo, bocaDoTubo, capimSeco, casinhaDeGelo, colunaDeBolhas, fardoDePalha,
-  nuvemDeGafanhotos, pedraDoRecife, piscinaNatural, viveiroDeCorais,
+  blocoDeGelo, bocaDoTubo, caminhoDeLuz, capimSeco, casinhaDeGelo, colunaDeBolhas,
+  fardoDePalha, ninhoDeTartaruga, nuvemDeGafanhotos, pedraDoRecife, piscinaNatural,
+  rastroDeTartaruga, viveiroDeCorais,
 } from './pecas-parte2.js';
 import { alga, rocha, samambaia } from './pecas.js';
 import { alturaDoTerreno, ilhasExtras } from '../mundo.js';
@@ -173,6 +175,11 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   raizGeleira.visible = false;
   cena.add(raizGeleira);
 
+  const raizTartaruga = new THREE.Group();
+  raizTartaruga.name = 'tartaruga-parte2';
+  raizTartaruga.visible = false;
+  cena.add(raizTartaruga);
+
   let grupoTubo = null;
   let grupoOvoTubo = null;
   let grupoRecife = null;
@@ -206,6 +213,17 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   let geleiraIniciada = false;
   let blocoNoAmigoGelo = null;
   let cenaOvoGelo = null;
+
+  let bichoTartaruga = null;
+  let grupoNinhoAberto = null;
+  let grupoNinhoFechado = null;
+  let grupoRastro = null;
+  let grupoTartaruguinhas = null;
+  const itensTartaruguinhas = [];
+  let luzLuaPonto = null;
+  let grupoCaminhoLuz = null;
+  let cenaTartarugaBotar = null;
+  let cenaOvoLua = null;
 
   const modelosFilhotes = new Map();
   const estatuasFilhotes = new Map();
@@ -631,7 +649,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido = false, ocultarEspecie = null } = {}) {
     const filhotes = estado?.ilhaNova?.filhotes ?? {};
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
-    for (const esp of ['agua', 'cristal', 'gelo']) {
+    for (const esp of ['agua', 'cristal', 'gelo', 'lua']) {
       const tem = Boolean(filhotes[esp]) && ocultarEspecie !== esp;
       const d = modelosFilhotes.get(esp);
       const est = estatuasFilhotes.get(esp);
@@ -673,6 +691,18 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
         rotY = pertoJog
           ? Math.atan2(pJog.x - fx, pJog.z - fz)
           : (movimentoReduzido ? (LADOS.sombra * GRAU) : -aFinal);
+      } else if (esp === 'lua') {
+        const N = NINHO_TARTARUGA;
+        const pL = fora(N, N.rumoDoMar - 45, 2.6);
+        const mar = fora(N, N.rumoDoMar, 34);
+        fx = pL.x;
+        fz = pL.z;
+        fy = chao(fx, fz);
+        const dJog = Math.hypot(pJog.x - fx, pJog.z - fz);
+        pertoJog = dJog < 10;
+        rotY = pertoJog
+          ? Math.atan2(pJog.x - fx, pJog.z - fz)
+          : Math.atan2(mar.x - fx, mar.z - fz);
       } else {
         const boca = fora(TUBO, LADOS.tubo, 2.2);
         fx = boca.x;
@@ -1064,11 +1094,330 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
+  function garantirNinhoTartaruga() {
+    if (grupoNinhoAberto && grupoNinhoFechado) return;
+    const N = NINHO_TARTARUGA;
+    const y0 = chao(N.x, N.z);
+    const relevo = (dx, dz) => chao(N.x + dx, N.z + dz) - y0;
+
+    const cruAb = new THREE.Group();
+    const na = ninhoDeTartaruga({ aberto: true, relevo });
+    na.position.set(N.x, y0, N.z);
+    cruAb.add(na);
+    grupoNinhoAberto = juntarPorMaterial(cruAb, { qualidade: modoQualidade, sombraNoBonito: true });
+    grupoNinhoAberto.name = 'ninho-tartaruga-aberto';
+    grupoNinhoAberto.visible = false;
+    raiz.add(grupoNinhoAberto);
+
+    const cruFe = new THREE.Group();
+    const nf = ninhoDeTartaruga({ aberto: false, relevo });
+    nf.position.set(N.x, y0, N.z);
+    cruFe.add(nf);
+    grupoNinhoFechado = juntarPorMaterial(cruFe, { qualidade: modoQualidade, sombraNoBonito: true });
+    grupoNinhoFechado.name = 'ninho-tartaruga-fechado';
+    grupoNinhoFechado.visible = false;
+    raiz.add(grupoNinhoFechado);
+
+    const doMar = fora(N, N.rumoDoMar, 13);
+    const giro = Math.atan2(N.x - doMar.x, N.z - doMar.z);
+    const cruRas = new THREE.Group();
+    const ras = rastroDeTartaruga(Math.hypot(doMar.x - N.x, doMar.z - N.z), relevo, giro);
+    ras.position.set(N.x, y0, N.z);
+    cruRas.add(ras);
+    grupoRastro = juntarPorMaterial(cruRas, { qualidade: modoQualidade, sombraNoBonito: false });
+    grupoRastro.name = 'rastro-tartaruga-parte2';
+    grupoRastro.visible = false;
+    raiz.add(grupoRastro);
+  }
+
+  function atualizarTartarugaAdulta(t, p2, { movimentoReduzido = false, vistaTartaruga = false } = {}) {
+    const emCenaBotar = Boolean(cenaTartarugaBotar?.grupo?.visible);
+    const emTart = !emCenaBotar && p2?.capitulo === 7 && p2.etapa === 'tartaruga';
+    const emBotar = !emCenaBotar && p2?.capitulo === 7 && p2.etapa === 'botar' && !p2.dados?.botando;
+    if (!vistaTartaruga && !emTart && !emBotar) {
+      raizTartaruga.visible = false;
+      return;
+    }
+    if (!bichoTartaruga) {
+      bichoTartaruga = criarBicho('tartaruga-marinha');
+      bichoTartaruga.raiz.scale.setScalar(1.5);
+      raizTartaruga.add(bichoTartaruga.raiz);
+    }
+    raizTartaruga.visible = true;
+    const N = NINHO_TARTARUGA;
+    if (vistaTartaruga) {
+      const doMar = fora(N, N.rumoDoMar, 13);
+      const tras = fora(N, N.rumoDoMar + 180, 0.5);
+      const alvo = { x: 2 * N.x - doMar.x, z: 2 * N.z - doMar.z };
+      bichoTartaruga.raiz.position.set(tras.x, chao(tras.x, tras.z) + 0.05, tras.z);
+      bichoTartaruga.raiz.rotation.y = Math.atan2(alvo.x - N.x, alvo.z - N.z);
+    } else if (emTart) {
+      const y = movimentoReduzido ? 0 : Math.sin(t * 1.8) * 0.06;
+      bichoTartaruga.raiz.position.set(TARTARUGA_DA_LAGOA.x, y, TARTARUGA_DA_LAGOA.z);
+      bichoTartaruga.raiz.rotation.y = Math.atan2(N.x - TARTARUGA_DA_LAGOA.x, N.z - TARTARUGA_DA_LAGOA.z);
+      if (!movimentoReduzido) animarBicho('tartaruga-marinha', bichoTartaruga, t);
+    } else {
+      const tp = p2.dados?.tartaruga ?? TARTARUGA_DA_LAGOA;
+      bichoTartaruga.raiz.position.set(tp.x, 0, tp.z);
+      bichoTartaruga.raiz.rotation.y = tp.rumo ?? 0;
+      if (!movimentoReduzido && !tp.esperando) animarBicho('tartaruga-marinha', bichoTartaruga, t * 1.3);
+    }
+  }
+
+  function atualizarTartaruguinhasELuz(t, p2, estado, posCamera, { movimentoReduzido = false, vistaTartaruguinhas = false } = {}) {
+    const N = NINHO_TARTARUGA;
+    const emNoite = !vistaTartaruguinhas && p2?.capitulo === 7 && p2.etapa === 'noite' && !p2.dados?.todasNoMar;
+    if (!vistaTartaruguinhas && !emNoite) {
+      if (grupoTartaruguinhas) grupoTartaruguinhas.visible = false;
+      if (luzLuaPonto) luzLuaPonto.visible = false;
+      if (grupoCaminhoLuz) grupoCaminhoLuz.visible = false;
+      return;
+    }
+
+    if (!grupoTartaruguinhas) {
+      grupoTartaruguinhas = new THREE.Group();
+      grupoTartaruguinhas.name = 'tartaruguinhas-parte2';
+      for (let i = 0; i < 10; i += 1) {
+        const b = criarBicho('tartaruga-marinha');
+        b.raiz.scale.setScalar(0.34);
+        const est = juntarPorMaterial(b.raiz.clone(), { qualidade: 'normal', sombraNoBonito: false });
+        est.visible = false;
+        grupoTartaruguinhas.add(b.raiz, est);
+        itensTartaruguinhas.push({ bicho: b, est });
+      }
+      raiz.add(grupoTartaruguinhas);
+    }
+    grupoTartaruguinhas.visible = true;
+
+    const distCam = posCamera ? Math.hypot(posCamera.x - N.x, posCamera.z - N.z) : 0;
+    const animar = vistaTartaruguinhas || (distCam <= DISTANCIA_ESTATUA && modoQualidade !== 'leve');
+    const ang = N.rumoDoMar * GRAU;
+    const lista = vistaTartaruguinhas
+      ? Array.from({ length: 10 }, (_, i) => {
+        const u = 0.1 + (i / 10) * 0.85;
+        const lado = (((i * 5) % 7) - 3) * 0.45;
+        return {
+          x: N.x + Math.cos(ang) * u * 9 - Math.sin(ang) * lado,
+          z: N.z + Math.sin(ang) * u * 9 + Math.cos(ang) * lado,
+          rumo: Math.atan2(Math.cos(ang), Math.sin(ang)) + Math.sin(i * 1.7) * 0.35,
+          ativa: true,
+          noMar: false,
+        };
+      })
+      : (p2?.dados?.tartaruguinhas ?? []);
+
+    for (let i = 0; i < 10; i += 1) {
+      const dado = lista[i];
+      const item = itensTartaruguinhas[i];
+      const vis = Boolean(dado && dado.ativa !== false && !dado.noMar);
+      item.bicho.raiz.visible = vis && animar;
+      item.est.visible = vis && !animar;
+      if (!vis) continue;
+      const yt = chao(dado.x, dado.z) + 0.02;
+      const rotY = dado.rumo ?? 0;
+      item.bicho.raiz.position.set(dado.x, yt, dado.z);
+      item.bicho.raiz.rotation.y = rotY;
+      item.est.position.set(dado.x, yt, dado.z);
+      item.est.rotation.y = rotY;
+      if (animar && !movimentoReduzido) {
+        animarBicho('tartaruga-marinha', item.bicho, t * 1.4 + i * 0.5);
+      }
+    }
+
+    const luzAtiva = vistaTartaruguinhas || Boolean(emNoite && p2?.dados?.luzAcesa);
+    if (!luzAtiva) {
+      if (luzLuaPonto) luzLuaPonto.visible = false;
+      if (grupoCaminhoLuz) grupoCaminhoLuz.visible = false;
+      return;
+    }
+
+    if (!luzLuaPonto) {
+      luzLuaPonto = new THREE.PointLight(0xcfe0ff, 60, 30, 1.4);
+      raiz.add(luzLuaPonto);
+    }
+    if (!grupoCaminhoLuz) {
+      const cruLuz = new THREE.Group();
+      cruLuz.add(caminhoDeLuz(27, 7));
+      grupoCaminhoLuz = juntarPorMaterial(cruLuz, { qualidade: 'normal', sombraNoBonito: false });
+      grupoCaminhoLuz.name = 'caminho-luz-lua';
+      raiz.add(grupoCaminhoLuz);
+    }
+
+    const de = fora(N, N.rumoDoMar, 7);
+    const para = vistaTartaruguinhas
+      ? fora(N, N.rumoDoMar, 34)
+      : { x: estado?.posicao?.x ?? N.x, z: estado?.posicao?.z ?? N.z };
+    const py = vistaTartaruguinhas ? 2.6 : (estado?.posicao?.y ?? 2);
+    const lx = vistaTartaruguinhas ? fora(N, N.rumoDoMar, 15).x : para.x;
+    const lz = vistaTartaruguinhas ? fora(N, N.rumoDoMar, 15).z : para.z;
+    luzLuaPonto.position.set(lx, py + 1, lz);
+    luzLuaPonto.visible = true;
+
+    const comp = Math.max(8, Math.hypot(para.x - de.x, para.z - de.z));
+    grupoCaminhoLuz.position.set(de.x, 0, de.z);
+    grupoCaminhoLuz.rotation.y = Math.atan2(de.x - para.x, de.z - para.z);
+    grupoCaminhoLuz.scale.set(1, 1, vistaTartaruguinhas ? 1 : Math.min(1.5, comp / 27));
+    grupoCaminhoLuz.visible = true;
+  }
+
+  function garantirCenaTartarugaBotar() {
+    if (cenaTartarugaBotar) return cenaTartarugaBotar;
+    const grupo = new THREE.Group();
+    grupo.name = 'cena-tartaruga-botar';
+    grupo.visible = false;
+
+    const N = NINHO_TARTARUGA;
+    const y0 = chao(N.x, N.z);
+    const relevo = (dx, dz) => chao(N.x + dx, N.z + dz) - y0;
+    const ninho = juntarPorMaterial(ninhoDeTartaruga({ aberto: true, relevo }), { qualidade: modoQualidade, sombraNoBonito: true });
+    ninho.position.set(N.x, y0, N.z);
+    grupo.add(ninho);
+
+    const doMar = fora(N, N.rumoDoMar, 13);
+    const giroRas = Math.atan2(N.x - doMar.x, N.z - doMar.z);
+    const rastro = juntarPorMaterial(
+      rastroDeTartaruga(Math.hypot(doMar.x - N.x, doMar.z - N.z), relevo, giroRas),
+      { qualidade: modoQualidade, sombraNoBonito: false },
+    );
+    rastro.position.set(N.x, y0, N.z);
+    grupo.add(rastro);
+
+    const tart = criarBicho('tartaruga-marinha');
+    tart.raiz.scale.setScalar(1.5);
+    grupo.add(tart.raiz);
+
+    const lua = montarDragao({ especie: 'lua', idade: 1 });
+    grupo.add(lua.raiz);
+
+    cena.add(grupo);
+    cenaTartarugaBotar = { grupo, tart, lua, rastro, ninho };
+    return cenaTartarugaBotar;
+  }
+
+  function atualizarCenaTartarugaBotar(t, tempo, { ativo = false } = {}) {
+    if (!ativo) {
+      if (cenaTartarugaBotar) cenaTartarugaBotar.grupo.visible = false;
+      return;
+    }
+    const c = garantirCenaTartarugaBotar();
+    c.grupo.visible = true;
+    const N = NINHO_TARTARUGA;
+    const doMar = fora(N, N.rumoDoMar, 13);
+    const tras = fora(N, N.rumoDoMar + 180, 0.5);
+    const posLua = fora(N, N.rumoDoMar + 180 + 50, 6);
+    const giroPara = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+
+    c.lua.raiz.position.set(posLua.x, chao(posLua.x, posLua.z), posLua.z);
+    c.lua.raiz.rotation.y = giroPara(posLua.x, posLua.z, N.x, N.z);
+    aplicarPose(c.lua, 'parado', t);
+
+    if (tempo < 4) {
+      const u = Math.max(0, Math.min(1, tempo / 4));
+      const tx = doMar.x + (tras.x - doMar.x) * u;
+      const tz = doMar.z + (tras.z - doMar.z) * u;
+      c.tart.raiz.position.set(tx, chao(tx, tz) + 0.05, tz);
+      c.tart.raiz.rotation.y = giroPara(doMar.x, doMar.z, N.x, N.z);
+      animarBicho('tartaruga-marinha', c.tart, t);
+      c.ninho.visible = false;
+    } else if (tempo < 8.5) {
+      c.tart.raiz.position.set(tras.x, chao(tras.x, tras.z) + 0.05, tras.z);
+      c.tart.raiz.rotation.y = giroPara(doMar.x, doMar.z, N.x, N.z);
+      c.ninho.visible = tempo >= 6;
+    } else {
+      const u = Math.max(0, Math.min(1, (tempo - 8.5) / 3.5));
+      const tx = tras.x + (doMar.x - tras.x) * u;
+      const tz = tras.z + (doMar.z - tras.z) * u;
+      c.tart.raiz.position.set(tx, Math.max(-0.5, chao(tx, tz) + 0.05 - u * 0.4), tz);
+      c.tart.raiz.rotation.y = giroPara(tras.x, tras.z, doMar.x, doMar.z);
+      animarBicho('tartaruga-marinha', c.tart, t);
+      c.ninho.visible = true;
+    }
+  }
+
+  function garantirCenaOvoLua() {
+    if (cenaOvoLua) return cenaOvoLua;
+    const grupo = new THREE.Group();
+    grupo.name = 'cena-ovo-lua';
+    grupo.visible = false;
+
+    const N = NINHO_TARTARUGA;
+    const posOvo = fora(N, N.rumoDoMar - 45, 2.6);
+    const ovo = ovoDaEspecie('lua', 0.95);
+    ovo.position.set(posOvo.x, chao(posOvo.x, posOvo.z) + 0.02, posOvo.z);
+    grupo.add(ovo);
+
+    const adulto = montarDragao({ especie: 'lua', idade: 1 });
+    const ovoPatas = ovoDaEspecie('lua', 0.82);
+    ovoPatas.position.set(0, -adulto.parametros.P.corpoAlt * 0.25, adulto.parametros.P.corpoComp * 0.82);
+    adulto.partes.corpoG.add(ovoPatas);
+    grupo.add(adulto.raiz);
+
+    const filhote = montarDragao({ especie: 'lua', idade: 0 });
+    filhote.raiz.visible = false;
+    grupo.add(filhote.raiz);
+
+    cena.add(grupo);
+    cenaOvoLua = { grupo, ovo, ovoPatas, adulto, filhote, posOvo };
+    return cenaOvoLua;
+  }
+
+  function atualizarCenaOvoLua(t, tempo, estado, _posCam, { ativo = false } = {}) {
+    if (!ativo) {
+      if (cenaOvoLua) cenaOvoLua.grupo.visible = false;
+      return;
+    }
+    const c = garantirCenaOvoLua();
+    c.grupo.visible = true;
+
+    const N = NINHO_TARTARUGA;
+    const b = estado?.ilhaNova?.bercario ?? PRAIA_DO_BERCARIO;
+    const yB = chao(b.x, b.z);
+    const destAdulto = fora(N, N.rumoDoMar - 70, 4);
+    const yDest = chao(destAdulto.x, destAdulto.z);
+    const E = fora(N, N.rumoDoMar + 180 - 35, 6.5);
+    const giroPara = (ax, az, bx, bz) => Math.atan2(bx - ax, bz - az);
+
+    if (tempo < 4.5) {
+      const u = Math.min(1, Math.max(0, tempo / 4.5));
+      const s = u * u * (3 - 2 * u);
+      const ax = b.x + (destAdulto.x - b.x) * s;
+      const ay = (yB + 2) + (yDest - (yB + 2)) * s + Math.sin(u * Math.PI) * 14;
+      const az = b.z + (destAdulto.z - b.z) * s;
+      c.adulto.raiz.position.set(ax, ay, az);
+      c.adulto.raiz.rotation.y = giroPara(b.x, b.z, destAdulto.x, destAdulto.z);
+      aplicarPose(c.adulto, 'voando', t, { noAr: true });
+      c.ovoPatas.visible = true;
+      c.ovo.visible = false;
+      c.filhote.raiz.visible = false;
+    } else if (tempo < 8.2) {
+      c.adulto.raiz.position.set(destAdulto.x, yDest, destAdulto.z);
+      c.adulto.raiz.rotation.y = giroPara(destAdulto.x, destAdulto.z, E.x, E.z);
+      aplicarPose(c.adulto, 'parado', t);
+      c.ovoPatas.visible = false;
+      c.ovo.visible = true;
+      const bal = tempo >= 6.2 ? Math.sin(t * 24) * 0.25 * Math.min(1, (tempo - 6.2) / 1.5) : 0;
+      c.ovo.rotation.z = bal;
+      c.filhote.raiz.visible = false;
+    } else {
+      c.adulto.raiz.position.set(destAdulto.x, yDest, destAdulto.z);
+      c.adulto.raiz.rotation.y = giroPara(destAdulto.x, destAdulto.z, E.x, E.z);
+      aplicarPose(c.adulto, 'feliz', t);
+      c.ovoPatas.visible = false;
+      c.ovo.visible = false;
+      c.filhote.raiz.visible = true;
+      c.filhote.raiz.position.set(c.posOvo.x, chao(c.posOvo.x, c.posOvo.z), c.posOvo.z);
+      c.filhote.raiz.rotation.y = giroPara(c.posOvo.x, c.posOvo.z, E.x, E.z);
+      aplicarPose(c.filhote, 'feliz', t);
+    }
+  }
+
   // ---- As cenas da Parte 2: a câmera e as peças ficam aqui, no pedaço; o tela.js só chama. ----
   const CENAS = {
     'ovo-agua': { duracao: 10, casca: 8.2 },
     'ovo-cristal': { duracao: 12, casca: 10.7 },
     'ovo-gelo': { duracao: 6.5, casca: 4.8 },
+    'tartaruga-botar': { duracao: 12, casca: null },
+    'ovo-lua': { duracao: 10, casca: 8.2 },
   };
 
   /** Duração (s) de uma cena da Parte 2, ou null se o tipo não é dela. */
@@ -1129,8 +1478,28 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
       olharDe(camera, [camX, Math.max(chao(camX, camZ), yE) + 3, camZ], [K.x, chao(K.x, K.z) + 1.3, K.z]);
       atualizarCenaOvoGelo(t, tempo, { ativo: true });
       casca = { x: K.x, y: chao(K.x, K.z) + 0.5, z: K.z };
+    } else if (tipo === 'tartaruga-botar') {
+      const N = NINHO_TARTARUGA;
+      const deRef = fora(N, N.rumoDoMar + 180, 7);
+      const n = Math.hypot(N.x - deRef.x, N.z - deRef.z) || 1;
+      const fx = (N.x - deRef.x) / n;
+      const fz = (N.z - deRef.z) / n;
+      const camX = deRef.x - fx * 5 - fz * 2;
+      const camZ = deRef.z - fz * 5 + fx * 2;
+      const yRef = chao(deRef.x, deRef.z);
+      olharDe(camera, [camX, Math.max(chao(camX, camZ), yRef) + 3.6, camZ], [N.x, chao(N.x, N.z) + 1.0, N.z]);
+      atualizarCenaTartarugaBotar(t, tempo, { ativo: true });
+      return { casca: null };
+    } else if (tipo === 'ovo-lua') {
+      const N = NINHO_TARTARUGA;
+      const camP = fora(N, N.rumoDoMar, 12);
+      const yN = chao(N.x, N.z);
+      olharDe(camera, [camP.x, Math.max(0, chao(camP.x, camP.z)) + 3.6, camP.z], [N.x, yN + 1.0, N.z]);
+      atualizarCenaOvoLua(t, tempo, estado, null, { ativo: true });
+      const o = fora(N, N.rumoDoMar - 45, 2.6);
+      casca = { x: o.x, y: chao(o.x, o.z) + 0.3, z: o.z };
     }
-    return { casca: tempo >= cfg.casca ? casca : null };
+    return { casca: cfg.casca !== null && tempo >= cfg.casca ? casca : null };
   }
 
   /** Esconde as peças de todas as cenas da Parte 2 (fim ou pulo da cena). */
@@ -1138,6 +1507,8 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     atualizarCenaOvoAgua(0, 0, null, null, { ativo: false });
     atualizarCenaOvoCristal(0, 0, null, null, { ativo: false });
     atualizarCenaOvoGelo(0, 0, { ativo: false });
+    atualizarCenaTartarugaBotar(0, 0, { ativo: false });
+    atualizarCenaOvoLua(0, 0, null, null, { ativo: false });
   }
 
   function atualizar(t, estado, posCamera, {
@@ -1148,19 +1519,22 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     vistaTubo = false,
     vistaCasinha = false,
     vistaCasinhaBlocos = false,
+    vistaTartaruga = false,
+    vistaTartaruguinhas = false,
     modeloCristal = null,
     modeloGelo = null,
     ocultarFilhoteEspecie = null,
   } = {}) {
     ultimoT = t;
     const ativa = parte2AtivaNoMundo() || vistaRecife || vistaPiscina || vistaCadeia
-      || vistaTubo || vistaCasinha || vistaCasinhaBlocos;
+      || vistaTubo || vistaCasinha || vistaCasinhaBlocos || vistaTartaruga || vistaTartaruguinhas;
     if (!ativa) {
       raiz.visible = false;
       raizViveiro.visible = false;
       raizGafCasa.visible = false;
       raizSeguindo.visible = false;
       raizGeleira.visible = false;
+      raizTartaruga.visible = false;
       return;
     }
     const p2 = estado?.ilhaNova?.parte2;
@@ -1178,6 +1552,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     atualizarGafCasa(t, p2, posCamera, { movimentoReduzido });
     atualizarSeguindoParte2(t, p2, modeloCristal, { movimentoReduzido });
     atualizarGeleiraParte2(p2, posCamera, modeloGelo);
+    atualizarTartarugaAdulta(t, p2, { movimentoReduzido, vistaTartaruga });
 
     const dist = posCamera
       ? Math.hypot(posCamera.x - ILHA_MISTERIOSA.x, posCamera.z - ILHA_MISTERIOSA.z)
@@ -1199,6 +1574,16 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
     atualizarPeixesPiscina(t, posCamera, { movimentoReduzido, vistaPiscina });
     atualizarCadeiaCapinzal(t, p2, posCamera, estado?.nivel ?? 'aventura', { movimentoReduzido, vistaCadeia });
     atualizarCasinhaParte2(p2, estado, { vistaCasinha, vistaCasinhaBlocos });
+    garantirNinhoTartaruga();
+    const emCenaTart = Boolean(cenaTartarugaBotar?.grupo?.visible);
+    const temMarcaTart = marcas.includes('tartarugas');
+    const mostraNinhoAb = !emCenaTart && vistaTartaruga;
+    const mostraNinhoFe = !emCenaTart && !mostraNinhoAb
+      && (vistaTartaruguinhas || temMarcaTart || Boolean(p2?.ninho) || (p2?.capitulo === 7 && ['pergunta', 'dormir', 'noite', 'nome'].includes(p2.etapa)));
+    if (grupoNinhoAberto) grupoNinhoAberto.visible = mostraNinhoAb;
+    if (grupoNinhoFechado) grupoNinhoFechado.visible = mostraNinhoFe;
+    if (grupoRastro) grupoRastro.visible = !emCenaTart && vistaTartaruga;
+    atualizarTartaruguinhasELuz(t, p2, estado, posCamera, { movimentoReduzido, vistaTartaruguinhas });
     atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido, ocultarEspecie: ocultarFilhoteEspecie });
     raiz.visible = true;
   }
@@ -1206,7 +1591,7 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   function aplicarQualidade(q) {
     modoQualidade = q;
     const bon = q === 'bonito';
-    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira]) {
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira, raizTartaruga]) {
       r.traverse((o) => {
         if (o.isMesh && o.userData.podeSombraNoBonito) {
           o.castShadow = bon;
@@ -1216,21 +1601,15 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function descartar() {
-    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira]) {
+    for (const r of [raiz, raizViveiro, raizGafCasa, raizSeguindo, raizGeleira, raizTartaruga]) {
       limparGrupo(r);
       cena.remove(r);
     }
-    if (cenaOvoAgua) {
-      limparGrupo(cenaOvoAgua.grupo);
-      cena.remove(cenaOvoAgua.grupo);
-    }
-    if (cenaOvoCristal) {
-      limparGrupo(cenaOvoCristal.grupo);
-      cena.remove(cenaOvoCristal.grupo);
-    }
-    if (cenaOvoGelo) {
-      limparGrupo(cenaOvoGelo.grupo);
-      cena.remove(cenaOvoGelo.grupo);
+    for (const c of [cenaOvoAgua, cenaOvoCristal, cenaOvoGelo, cenaTartarugaBotar, cenaOvoLua]) {
+      if (c) {
+        limparGrupo(c.grupo);
+        cena.remove(c.grupo);
+      }
     }
     for (const d of modelosFilhotes.values()) cena.remove(d.raiz);
     for (const e of estatuasFilhotes.values()) cena.remove(e);

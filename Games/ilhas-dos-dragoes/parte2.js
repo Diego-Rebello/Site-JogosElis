@@ -14,7 +14,7 @@ import {
   BLOCOS_DA_CASINHA, CADEIA, CADEIA_DESAFIO, CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, FAIXA_DOS_CORAIS,
   LUGARES_DO_FRIO, MARCAS_DA_PARTE_2, MUDAS_DE_CORAL, NINHO_TARTARUGA, PISCINA,
   PROFUNDIDADES_DAS_PEDRAS, TARTARUGA_DA_LAGOA, TEMPERATURA_DA_CASINHA, TUBO, VIVEIRO, pedraBoa, pedrasDoRecife,
-  profundidade,
+  profundidade, proximaLuaCheia,
 } from './ilha-parte2.js';
 import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
 
@@ -67,6 +67,11 @@ export const FALAS_PARTE_2 = Object.freeze({
   cap6PalhaEmCima: 'A palha segura o frio dentro. Era assim que guardavam gelo antes da geladeira!',
   cap6MaisFrioErrado: 'Olhe a tabela “O que eu medi”: qual lugar teve o menor número?',
   cap6MaisFrioCerto: 'Isso! A encosta da sombra é o lugar mais frio. Agora vamos buscar palha!',
+  cap7Seguindo: 'Ela está vindo! Nade devagar, ela é calma.',
+  cap7Botar: 'Ela cavou um buraco e pôs os ovos. Agora volta para o mar. Ela não cuida do ninho: os filhotes se viram sozinhos.',
+  cap7PerguntaErrada: 'Conte de 2 em 2: cada Lua dura 2 dias.',
+  cap7SemLuz: 'Elas estão perdidas! Procuram o lado mais claro. Acenda a sua Luz por cima do mar!',
+  cap7NoMar: 'Foram todas! Boa viagem, tartaruguinhas!',
   depoisNome: '{filhote}! Que nome lindo.',
 });
 
@@ -636,9 +641,158 @@ export function responderPerguntaFrio(estado, lugarId) {
   };
 }
 
+export function diaDaProximaLuaCheia(hoje = 1) {
+  const h = Math.max(1, Math.floor(hoje));
+  return proximaLuaCheia(h + 1);
+}
+
+export function opcoesLuaCheia(hoje = 12) {
+  const h = Math.max(1, Math.floor(hoje));
+  const certa = diaDaProximaLuaCheia(h);
+  const cand = [certa - 3, certa, certa + 4];
+  if (cand[0] <= h) cand[0] = certa + 2;
+  return [...new Set(cand)].sort((a, b) => a - b);
+}
+
+export function responderPerguntaLua(estado, diaEscolhido) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il)) return { estado, eventos: [] };
+  const p2 = obterParte2(il);
+  if (p2.capitulo !== 7 || p2.etapa !== 'pergunta') return { estado, eventos: [] };
+
+  const hoje = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  const certa = diaDaProximaLuaCheia(hoje);
+  const falanteLua = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.lua];
+  if (Number(diaEscolhido) === certa) {
+    return {
+      estado: {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'dormir',
+            dados: {
+              ...(p2.dados ?? {}),
+              diaLuaCheia: certa,
+              erroLua: false,
+            },
+          },
+        },
+      },
+      eventos: [
+        { tipo: 'descartarFala', chave: 'pergunta-lua' },
+        { tipo: 'som', som: 'acerto' },
+        { tipo: 'salvar' },
+      ],
+    };
+  }
+  return {
+    estado: {
+      ...estado,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          dados: { ...(p2.dados ?? {}), erroLua: true },
+        },
+      },
+    },
+    eventos: [
+      { tipo: 'falaIlha', texto: FALAS_PARTE_2.cap7PerguntaErrada, falante: falanteLua, chave: 'pergunta-lua', duracao: 0 },
+      { tipo: 'som', som: 'erro' },
+    ],
+  };
+}
+
+export function ehDormirLuaCheia(ilhaNova) {
+  if (!parte1Completa(ilhaNova)) return false;
+  const p2 = obterParte2(ilhaNova);
+  return p2.capitulo === 7 && p2.etapa === 'dormir';
+}
+
+export function rotuloDormirParte2(ilhaNova) {
+  return ehDormirLuaCheia(ilhaNova) ? 'Dormir até a noite da Lua cheia' : '';
+}
+
+function lugarNaPraiaDoNinho() {
+  const ang = ((NINHO_TARTARUGA.rumoDoMar + 150) * Math.PI) / 180;
+  const x = NINHO_TARTARUGA.x + Math.cos(ang) * 5;
+  const z = NINHO_TARTARUGA.z + Math.sin(ang) * 5;
+  const marAng = (NINHO_TARTARUGA.rumoDoMar * Math.PI) / 180;
+  const mx = NINHO_TARTARUGA.x + Math.cos(marAng) * 20;
+  const mz = NINHO_TARTARUGA.z + Math.sin(marAng) * 20;
+  const direcao = (((Math.atan2(mx - x, -(mz - z)) * 180) / Math.PI) + 360) % 360;
+  return {
+    x: arred1(x),
+    y: Math.max(0, alturaDoTerreno(x, z)),
+    z: arred1(z),
+    direcao,
+    modo: 'chao',
+  };
+}
+
+function criarTartaruguinhasIniciais() {
+  return Array.from({ length: 10 }, (_, id) => {
+    const a = id * 2.3;
+    const r = 0.25 + (id % 3) * 0.2;
+    return {
+      id,
+      x: arred1(NINHO_TARTARUGA.x + Math.cos(a) * r),
+      z: arred1(NINHO_TARTARUGA.z + Math.sin(a) * r),
+      rumo: NINHO_TARTARUGA.rumoDoMar,
+      saiEm: Math.round(id * 0.9 * 10) / 10,
+      ativa: id === 0,
+      noMar: false,
+    };
+  });
+}
+
+export function dormirAteLuaCheia(estado, dormirFn) {
+  const il = estado?.ilhaNova;
+  if (!parte1Completa(il)) return estado;
+  const p2 = obterParte2(il);
+  const alvoDia = p2.dados?.diaLuaCheia ?? diaDaProximaLuaCheia(estado.relogio?.dia ?? 1);
+  let cur = estado;
+  for (let i = 0; i < 32; i += 1) {
+    const dAtual = cur.relogio?.dia ?? 1;
+    const hAtual = cur.relogio?.hora ?? 9;
+    if (dAtual > alvoDia || (dAtual === alvoDia && hAtual >= 19)) break;
+    const res = dormirFn ? dormirFn(cur) : null;
+    if (!res?.estado) break;
+    cur = res.estado;
+  }
+  const diaFinal = Math.max(alvoDia, cur.relogio?.dia ?? alvoDia);
+  const ilCur = cur.ilhaNova ?? il;
+  const p2Cur = obterParte2(ilCur);
+  return {
+    ...cur,
+    relogio: { dia: diaFinal, hora: 19.5 },
+    posicao: lugarNaPraiaDoNinho(),
+    companhia: 'lua',
+    ilhaNova: {
+      ...ilCur,
+      parte2: {
+        ...p2Cur,
+        etapa: 'noite',
+        dados: {
+          ...(p2Cur.dados ?? {}),
+          luzAcesa: false,
+          avisouSemLuz: false,
+          tempoSemLuz: 0,
+          tempoNoite: 0,
+          todasNoMar: false,
+          tartaruguinhas: criarTartaruguinhasIniciais(),
+        },
+      },
+    },
+  };
+}
+
 export function tratarAcaoHudParte2(estado, tipo, valor) {
   if (tipo === 'pergunta-sol') return responderPerguntaSol(estado, valor);
   if (tipo === 'pergunta-frio') return responderPerguntaFrio(estado, valor);
+  if (tipo === 'pergunta-lua') return responderPerguntaLua(estado, valor);
   return { estado, eventos: [] };
 }
 
@@ -1045,6 +1199,209 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
     return { estado: proximo, eventos };
   }
 
+  // ---- Capítulo 7: tartaruga seguindo ----
+  if (p2.capitulo === 7 && p2.etapa === 'botar' && !p2.dados?.botando) {
+    const dSec = Math.min(0.25, Math.max(0, dt || 0));
+    const tart = p2.dados?.tartaruga ?? { x: TARTARUGA_DA_LAGOA.x, z: TARTARUGA_DA_LAGOA.z, rumo: 0, esperando: false };
+    const distP = Math.hypot(p.x - tart.x, p.z - tart.z);
+    const pertoDoNinhoJogador = Math.hypot(p.x - NINHO_TARTARUGA.x, p.z - NINHO_TARTARUGA.z) <= 20 && (p.y ?? 0) <= 2.5;
+    const naAgua = p.modo === 'nadando' || p.modo === 'mergulho' || pertoDoNinhoJogador;
+    if (!naAgua || distP > 80) {
+      if (!tart.esperando) {
+        proximo = {
+          ...proximo,
+          ilhaNova: {
+            ...il,
+            parte2: { ...p2, dados: { ...(p2.dados ?? {}), tartaruga: { ...tart, esperando: true } } },
+          },
+        };
+      }
+      return { estado: proximo, eventos };
+    }
+    const angMar = (NINHO_TARTARUGA.rumoDoMar * Math.PI) / 180;
+    const radP = ((p.direcao ?? 0) * Math.PI) / 180;
+    const alvoX = pertoDoNinhoJogador
+      ? NINHO_TARTARUGA.x + Math.cos(angMar) * 6
+      : p.x - Math.sin(radP) * 3;
+    const alvoZ = pertoDoNinhoJogador
+      ? NINHO_TARTARUGA.z + Math.sin(angMar) * 6
+      : p.z + Math.cos(radP) * 3;
+    const dx = alvoX - tart.x;
+    const dz = alvoZ - tart.z;
+    const dAlvo = Math.hypot(dx, dz);
+    let nx = tart.x;
+    let nz = tart.z;
+    let rumo = tart.rumo ?? 0;
+    if (dAlvo > 0.25 && dSec > 0) {
+      const baseAng = Math.atan2(dx, dz);
+      const passoMax = Math.min(dAlvo, 15 * dSec);
+      const desvios = [0, 0.55, -0.55, 1.05, -1.05, 1.5, -1.5];
+      for (const dev of desvios) {
+        const a = baseAng + dev;
+        const cx = tart.x + Math.sin(a) * passoMax;
+        const cz = tart.z + Math.cos(a) * passoMax;
+        if (alturaDoTerreno(cx, cz) < -0.2) {
+          nx = cx;
+          nz = cz;
+          rumo = a;
+          break;
+        }
+      }
+    }
+    const esperando = false;
+    if (Math.hypot(nx - NINHO_TARTARUGA.x, nz - NINHO_TARTARUGA.z) <= 12) {
+      const falanteLua = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.lua];
+      proximo = {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            ninho: { dia },
+            dados: {
+              ...(p2.dados ?? {}),
+              tartaruga: { x: arred1(nx), z: arred1(nz), rumo, esperando },
+              botando: true,
+            },
+          },
+        },
+      };
+      const resN = descobrir(proximo, 'ninho-de-tartaruga', { dia, quadrado: quadradoDe(NINHO_TARTARUGA.x, NINHO_TARTARUGA.z) });
+      if (resN.nova) {
+        proximo = resN.estado;
+        eventos.push({ tipo: 'descoberta', id: 'ninho-de-tartaruga', entrada: resN.entrada });
+      }
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap7Botar, falante: falanteLua });
+      eventos.push({ tipo: 'cenaIlha', cena: 'tartaruga-botar' });
+      eventos.push({ tipo: 'salvar' });
+      return { estado: proximo, eventos };
+    }
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          dados: { ...(p2.dados ?? {}), tartaruga: { x: nx, z: nz, rumo, esperando } },
+        },
+      },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  // ---- Capítulo 7: tartaruguinhas e Luz da lua ----
+  if (p2.capitulo === 7 && p2.etapa === 'noite' && !p2.dados?.todasNoMar) {
+    const dSec = Math.min(0.25, Math.max(0, dt || 0));
+    const dados = p2.dados ?? {};
+    const lista = Array.isArray(dados.tartaruguinhas) && dados.tartaruguinhas.length === 10
+      ? dados.tartaruguinhas
+      : criarTartaruguinhasIniciais();
+    const tempoNoite = (dados.tempoNoite ?? 0) + dSec;
+    const distNinho = Math.hypot(p.x - NINHO_TARTARUGA.x, p.z - NINHO_TARTARUGA.z);
+    const luzEfetiva = Boolean(dados.luzAcesa) && distNinho <= 25 && (p.y ?? 0) <= 15 && alturaDoTerreno(p.x, p.z) < -0.05;
+    let tempoSemLuz = luzEfetiva ? 0 : (dados.tempoSemLuz ?? 0) + dSec;
+    let avisouSemLuz = Boolean(dados.avisouSemLuz);
+    const falanteLua = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.lua];
+    if (!luzEfetiva && !avisouSemLuz && tempoSemLuz >= 6) {
+      avisouSemLuz = true;
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap7SemLuz, falante: falanteLua });
+    }
+
+    const angMar = (NINHO_TARTARUGA.rumoDoMar * Math.PI) / 180;
+    const dirMarY = Math.atan2(Math.cos(angMar), Math.sin(angMar));
+    const marAlvoX = luzEfetiva ? p.x : NINHO_TARTARUGA.x + Math.cos(angMar) * 14;
+    const marAlvoZ = luzEfetiva ? p.z : NINHO_TARTARUGA.z + Math.sin(angMar) * 14;
+
+    const atualizadas = lista.map((t) => {
+      if (t.noMar) return t;
+      const ativa = tempoNoite >= (t.saiEm ?? 0);
+      if (!ativa || dSec <= 0) return { ...t, ativa };
+      if (luzEfetiva) {
+        const dx = marAlvoX - t.x;
+        const dz = marAlvoZ - t.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const passo = Math.min(d, 1.2 * dSec);
+        const nx = t.x + (dx / d) * passo;
+        const nz = t.z + (dz / d) * passo;
+        const rumo = Math.atan2(dx, dz);
+        const noMar = alturaDoTerreno(nx, nz) <= -0.5;
+        return { ...t, ativa: true, x: nx, z: nz, rumo, noMar };
+      }
+      // Sem a Luz: rondam devagar perto do ninho (sempre <= 2,2 m).
+      const ang = tempoNoite * 0.9 + t.id * 1.4;
+      const rad = 0.8 + (t.id % 3) * 0.45;
+      const alvoX = NINHO_TARTARUGA.x + Math.cos(ang) * rad;
+      const alvoZ = NINHO_TARTARUGA.z + Math.sin(ang) * rad;
+      const dx = alvoX - t.x;
+      const dz = alvoZ - t.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const passo = Math.min(d, 0.7 * dSec);
+      let nx = t.x + (dx / d) * passo;
+      let nz = t.z + (dz / d) * passo;
+      const dn = Math.hypot(nx - NINHO_TARTARUGA.x, nz - NINHO_TARTARUGA.z);
+      if (dn > 2.2) {
+        nx = NINHO_TARTARUGA.x + ((nx - NINHO_TARTARUGA.x) / dn) * 2.2;
+        nz = NINHO_TARTARUGA.z + ((nz - NINHO_TARTARUGA.z) / dn) * 2.2;
+      }
+      if (alturaDoTerreno(nx, nz) <= -0.45) {
+        return { ...t, ativa: true, rumo: dirMarY };
+      }
+      return { ...t, ativa: true, x: nx, z: nz, rumo: Math.atan2(dx, dz) };
+    });
+
+    const todasNoMar = atualizadas.every(t => t.noMar);
+    if (todasNoMar) {
+      const marcas = (p2.marcas ?? []).includes('tartarugas') ? (p2.marcas ?? []) : [...(p2.marcas ?? []), 'tartarugas'];
+      const ovosProntos = [...new Set([...(il.dados?.ovosProntos ?? []), 'lua'])];
+      proximo = {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          dados: { ...(il.dados ?? {}), ovosProntos },
+          parte2: {
+            ...p2,
+            marcas,
+            dados: {
+              ...dados,
+              tempoNoite,
+              tempoSemLuz,
+              avisouSemLuz,
+              todasNoMar: true,
+              tartaruguinhas: atualizadas,
+            },
+          },
+        },
+      };
+      const resT = descobrir(proximo, 'tartaruguinhas', { dia, quadrado: quadradoDe(NINHO_TARTARUGA.x, NINHO_TARTARUGA.z) });
+      if (resT.nova) {
+        proximo = resT.estado;
+        eventos.push({ tipo: 'descoberta', id: 'tartaruguinhas', entrada: resT.entrada });
+      }
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap7NoMar, falante: falanteLua });
+      eventos.push({ tipo: 'cenaIlha', cena: 'ovo-lua', especie: 'lua' });
+      eventos.push({ tipo: 'salvar' });
+      return { estado: proximo, eventos };
+    }
+
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...il,
+        parte2: {
+          ...p2,
+          dados: {
+            ...dados,
+            tempoNoite,
+            tempoSemLuz,
+            avisouSemLuz,
+            tartaruguinhas: atualizadas,
+          },
+        },
+      },
+    };
+    return { estado: proximo, eventos };
+  }
+
   return { estado: proximo, eventos };
 }
 
@@ -1156,6 +1513,20 @@ export function acaoParte2Perto(estado, contexto = {}) {
       const chaoCas = Math.max(0, alturaDoTerreno(CASINHA.x, CASINHA.z));
       if (Math.hypot(p.x - CASINHA.x, p.z - CASINHA.z) <= 6 && (p.y ?? 0) - chaoCas <= 5) {
         return { tipo: 'ilha', acao: 'montar-casinha', rotulo: 'E: cobrir a casinha com palha' };
+      }
+    }
+  }
+
+  if (p2.capitulo === 7 && estado.companhia === 'lua') {
+    if (p2.etapa === 'tartaruga') {
+      const naAguaTart = p.modo === 'nadando' || (p.modo === 'mergulho' && (p.y ?? 0) >= -2);
+      if (naAguaTart && Math.hypot(p.x - TARTARUGA_DA_LAGOA.x, p.z - TARTARUGA_DA_LAGOA.z) <= 6) {
+        return { tipo: 'ilha', acao: 'chamar-tartaruga', rotulo: 'E: chamar a tartaruga' };
+      }
+    }
+    if (p2.etapa === 'noite' && !dados.luzAcesa && !dados.todasNoMar) {
+      if (Math.hypot(p.x - NINHO_TARTARUGA.x, p.z - NINHO_TARTARUGA.z) <= 80 && (p.y ?? 0) <= 25) {
+        return { tipo: 'ilha', acao: 'acender-luz-lua', rotulo: 'E: acender a Luz da lua' };
       }
     }
   }
@@ -1487,6 +1858,49 @@ export function executarAcaoParte2(estado, acao) {
     return { estado: proximo, eventos };
   }
 
+  if (acao.acao === 'chamar-tartaruga' && p2.capitulo === 7 && p2.etapa === 'tartaruga') {
+    const falanteLua = ENTRADA_POR_ID[ENTRADA_DO_AMIGO.lua];
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_PARTE_2.cap7Seguindo, falante: falanteLua });
+    eventos.push({ tipo: 'som', som: 'acerto' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            etapa: 'botar',
+            dados: {
+              ...(p2.dados ?? {}),
+              tartaruga: { x: TARTARUGA_DA_LAGOA.x, z: TARTARUGA_DA_LAGOA.z, rumo: 0, esperando: false },
+              botando: false,
+            },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
+  if (acao.acao === 'acender-luz-lua' && p2.capitulo === 7 && p2.etapa === 'noite' && !p2.dados?.luzAcesa) {
+    eventos.push({ tipo: 'som', som: 'poder' });
+    eventos.push({ tipo: 'salvar' });
+    return {
+      estado: {
+        ...proximo,
+        ilhaNova: {
+          ...il,
+          parte2: {
+            ...p2,
+            dados: { ...(p2.dados ?? {}), luzAcesa: true, tempoSemLuz: 0 },
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
   if (acao.acao === 'brincar-filhote') {
     const home = posicaoHomeFilhoteParte2(acao.especie);
     eventos.push({
@@ -1504,7 +1918,8 @@ export function executarAcaoParte2(estado, acao) {
 export function sonoMudaChaoParte2(ilhaNova) {
   if (!parte1Completa(ilhaNova)) return false;
   const p2 = obterParte2(ilhaNova);
-  return p2.capitulo === 4 && p2.etapa === 'dormir' && !(p2.marcas ?? []).includes('recife');
+  return (p2.capitulo === 4 && p2.etapa === 'dormir' && !(p2.marcas ?? []).includes('recife'))
+    || (p2.capitulo === 7 && p2.etapa === 'dormir');
 }
 
 /** Verdadeiro quando o sono avança uma etapa da história da Parte 2. */
@@ -1606,10 +2021,20 @@ export function fecharCenaParte2(estado, tipo) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il)) return { estado, nome: null };
   const p2 = obterParte2(il);
-  const especie = { 'ovo-agua': 'agua', 'ovo-cristal': 'cristal', 'ovo-gelo': 'gelo' }[tipo];
+  if (tipo === 'tartaruga-botar') {
+    const dados = { ...(p2.dados ?? {}) };
+    delete dados.botando;
+    delete dados.tartaruga;
+    return {
+      estado: { ...estado, ilhaNova: { ...il, parte2: { ...p2, etapa: 'pergunta', dados } } },
+      nome: null,
+    };
+  }
+  const especie = { 'ovo-agua': 'agua', 'ovo-cristal': 'cristal', 'ovo-gelo': 'gelo', 'ovo-lua': 'lua' }[tipo];
   if (!especie) return { estado, nome: null };
   const dados = { ...(p2.dados ?? {}) };
   if (tipo === 'ovo-gelo') delete dados.montando;
+  if (tipo === 'ovo-lua') delete dados.luzAcesa;
   return {
     estado: { ...estado, ilhaNova: { ...il, parte2: { ...p2, etapa: 'nome', dados } } },
     nome: especie,
@@ -1737,6 +2162,10 @@ export function alvoDaParte2(estado, { lugarPorId } = {}) {
     case '7.tartaruga':
       return { x: TARTARUGA_DA_LAGOA.x, y: 2, z: TARTARUGA_DA_LAGOA.z, nome: 'Lagoa de Cristal' };
     case '7.botar':
+      if (p2.dados?.tartaruga?.esperando) {
+        return { x: p2.dados.tartaruga.x, y: 1, z: p2.dados.tartaruga.z, nome: 'Tartaruga esperando' };
+      }
+      return { x: NINHO_TARTARUGA.x, y: Math.max(0, alturaDoTerreno(NINHO_TARTARUGA.x, NINHO_TARTARUGA.z)) + 2, z: NINHO_TARTARUGA.z, nome: 'Praia do ninho' };
     case '7.pergunta':
     case '7.noite':
     case '7.nome':
@@ -1781,6 +2210,9 @@ export function textoDaPistaParte2(estado, nivelValido = 'aventura', { pos, alvo
     textoBase = bicho === 'beija-flor'
       ? 'Leve o beija-flor até uma flor ou o capinzal da Ilha Misteriosa!'
       : `Leve o ${NOME_BICHO_CADEIA[bicho] ?? bicho} até o capinzal da Ilha Misteriosa!`;
+  } else if (p2.capitulo === 7 && p2.etapa === 'botar' && p2.dados?.tartaruga?.esperando) {
+    const tPos = p2.dados.tartaruga;
+    textoBase = `A tartaruga ficou esperando no quadrado ${quadradoDe(tPos.x, tPos.z)}. Entre na água!`;
   } else {
     const chave = `${p2.capitulo}.${p2.etapa}`;
     const modelo = PISTAS_PARTE_2[chave] ?? PISTAS_PARTE_2['p2.hub'];

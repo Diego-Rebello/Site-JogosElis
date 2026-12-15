@@ -4,7 +4,7 @@
 import { alturaDoTerreno, ilhaMaisProxima } from './mundo.js';
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ehNoite } from './amigos.js';
-import { CAPINZAL, CASINHA, PISCINA } from './ilha-parte2.js';
+import { CAPINZAL, CASINHA, NINHO_TARTARUGA, PISCINA } from './ilha-parte2.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 export const DISTANCIA_TELEPORTE = 150;
@@ -73,6 +73,7 @@ export const COMENTARIOS_COMPANHIA = Object.freeze({
     mar: 'A Lua puxa a água do mar. Por isso a maré sobe e desce.',
     noite: 'Agora é a minha hora! Olha a Lua.',
     misteriosa: 'Que lugar misterioso. Eu gosto!',
+    tartarugas: 'Foi aqui que as tartaruguinhas acharam o mar.',
   }),
 });
 
@@ -340,6 +341,11 @@ export function verificarComentarioCompanhia(companhia, estado, dt, { emCena = f
       && Math.hypot(pos.x - CASINHA.x, pos.z - CASINHA.z) <= 45
       && companhia.ultimaIlhaComentario !== 'casinha') {
       gatilho = 'casinha';
+    } else if (companhia.amigoId === 'lua' && estado?.ilhaNova?.parte2?.marcas?.includes?.('tartarugas')
+      && ehNoite(estado?.relogio?.hora ?? 12)
+      && Math.hypot(pos.x - NINHO_TARTARUGA.x, pos.z - NINHO_TARTARUGA.z) <= 45
+      && companhia.ultimaIlhaComentario !== 'tartarugas') {
+      gatilho = 'tartarugas';
     } else if (ilhaId === 'misteriosa' && companhia.ultimaIlhaComentario !== 'misteriosa') {
       gatilho = 'misteriosa';
     } else if (companhia.amigoId === 'gelo' && ilhaId === 'vulcao' && companhia.ultimaIlhaComentario !== 'vulcao') {

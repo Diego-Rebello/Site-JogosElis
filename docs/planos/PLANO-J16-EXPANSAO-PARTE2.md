@@ -699,6 +699,13 @@ tartaruguinhas e a Luz, nome e filhote.
 
 **Piloto C4.**
 
+**Feito em 2026-12-14.**
+- **Nota sobre a coordenada da tartaruga:** `TARTARUGA_DA_LAGOA` foi ajustada para `{ x: 300, z: 265 }` (costa oeste externa da Lagoa, quadrado F6, profundidade −4,88 m) tanto em `Games/ilhas-dos-dragoes/ilha-parte2.js` quanto em `docs/planos/j16-expansao-r2/ilha-parte2.js`, pois `{ x: 465, z: 235 }` ficava presa dentro do anel fechado do atol da Lagoa (+8,45 m no ponto mais baixo), impedindo seguir nadando em mar aberto até a Ilha Misteriosa.
+- Implementado o Capítulo 7 completo (seção 3.8 e Apêndices A.2/A.3/B/C): regras puras em `parte2.js` e `ilha-nova.js` (`7.voar → 7.tartaruga`, chamada com E a ≤ 6 m, `7.botar` com tartaruga seguindo a ≤ 80 m apenas no mar e pausando ao voar até encostar a ≤ 12 m do `NINHO_TARTARUGA`, gravação de `ninho = { dia }`, descoberta `ninho-de-tartaruga`, `diaDaProximaLuaCheia`, `opcoesLuaCheia`, `responderPerguntaLua` com erro sem avançar, `dormirAteLuaCheia` via `dormirNoNinho` N vezes parando às 19h30 do dia certo, `7.noite` com 10 tartaruguinhas ficando a ≤ 2,2 m sem a Luz e indo ao mar em `<= 40 s` com a Luz da lua acesa, cenas `tartaruga-botar` e `ovo-lua`, nomeação de `Luar` com marca `tartarugas`); comentário da Lua à noite no ninho em `companhia.js`; UI em SVG seguro contra CSP da `#hud-faixa-lua` nos 3 níveis (`passeio`, `aventura`, `desafio`) e botão de dormir até a Lua cheia em `parte2-telas.js`; peças/cenas 3D em `cena/ilha-parte2.js` (`tartaruga-marinha` 1,5×, ninho aberto/fechado, rastro, 10 filhotes 0,34× estátua > 16 m, `PointLight` 0xcfe0ff + `caminhoDeLuz`, cenas `tartaruga-botar` 12 s e `ovo-lua` 10 s / casca 8,2 s, filhote `lua` na praia) + ganchos mínimos e vistas dev `tartaruga`/`tartaruguinhas`/`?tela=lua-cheia` em `tela.js` e `cena/ilha-nova.js`.
+- `npm run typecheck` limpo; `npm test`: **110 arquivos verdes, 1 pulado** (`salvo-elis`), **1.133 testes verdes, 1 pulado** (inclui `tests/ilhas-dos-dragoes-parte2-2f.test.js` com caminho marítimo contínuo, perseguição real com `passo()`, 16 dias de Lua cheia, N sonos até 19h30 e tartaruguinhas sem/com Luz).
+- `npm run build`: `ilhas-dos-dragoes` **156,91 kB gzip** (456,71 kB), `expansao` **62,58 kB gzip** (184,94 kB), SW 402 itens; `npm run conferir` limpo (**33 páginas, 0 com erro**).
+- `?medir` (`?passo=p2.7.nome`, vista `geral`): Normal **135 chamadas · 215.406 triângulos · 4,48 ms** / Bonito **144 chamadas · 213.976 triângulos · 4,29 ms**, 0 erros. Capturas `tartaruga`, `tartaruguinhas` e 3× `lua-cheia` (`passeio`, `aventura`, `desafio`; faixa `y 440–582`, balão `y 576–752`, 3 botões alinhados `h: 52`, `x2 <= 364`, 0 erros) conferidas lado a lado com a R2. Piloto C4 no Desafio com teclas reais concluiu do sono noturno ao Santuário até `Luar` (`feitos: [7]`, `marcas: ['tartarugas']`, `cadernoNinho: true`, `cadernoTartaruguinhas: true`, `cadernoFilhote: true`, 0 erros de console).
+
 ### Etapa 2G — Fechamento da Parte 2
 
 1. **O caderno completo:** as 13 entradas, a página dos ovos com os 7 filhotes e os textos do
@@ -895,7 +902,7 @@ Medidos com `ilhaDaParte2(['recife'])` ligado (2026-12-14).
 | `CAPIM_SECO` (raio 6) | −316,3; 405,4 | 25,8 | C7 |
 | `CAPINZAL` (raio 7) | −255,6; 467,4 | 20,5 | C7 |
 | `NINHO_TARTARUGA` (o mar a −48°) | −261,7; 394,2 | 0,6 | C6 |
-| `TARTARUGA_DA_LAGOA` | 465; 235 | −4,6 | G6 |
+| `TARTARUGA_DA_LAGOA` | 300; 265 | −4,9 | F6 |
 | Casa do gafanhoto | 40; 300 | 22,1 | E6 |
 
 **As 12 pedras do recife** (prof. em m; boa no Aventura = ✓; no Desafio, a de 2,2 m não serve):

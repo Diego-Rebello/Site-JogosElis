@@ -7,8 +7,10 @@ import {
 } from './ilha-parte2.js';
 import { quadradoDe } from './mundo.js';
 import {
-  CASA_BEIJA_FLOR, FALAS_PARTE_2, leituraProfundimetro, leituraTermometroFrio,
+  CASA_BEIJA_FLOR, FALAS_PARTE_2, diaDaProximaLuaCheia, leituraProfundimetro, leituraTermometroFrio,
+  opcoesLuaCheia,
 } from './parte2.js';
+import { faseDaLua } from './tempo.js';
 import { tocar } from '../../shared/sons.js';
 
 const FUNDO_ESCALA_PROF = 10;
@@ -33,16 +35,25 @@ const PERGUNTA_FRIO_OPCOES = [
   ['sul', 'floco', 'Encosta da sombra'],
 ];
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 let elPergunta = null;
 let elPerguntaImg = null;
 let elPerguntaSpeaker = null;
 let elPerguntaCorpoTexto = null;
+let elPerguntaSmall = null;
 let elPerguntaRow = null;
 let botoesPergunta = [];
 let focoPerguntaIdx = 0;
 let cbAcaoParte2 = null;
 let perguntaAberta = false;
 let assinaturaPergunta = '';
+let dormirLuaDispensado = false;
+
+let elFaixaLua = null;
+let elFaixaLuaTitulo = null;
+let elFaixaLuaDias = null;
+let assinaturaFaixaLua = '';
 
 function sincronizarFocoPergunta() {
   botoesPergunta.forEach((b, i) => {
@@ -68,7 +79,8 @@ function garantirPerguntaParte2(hudRaiz) {
   const p = document.createElement('p');
   elPerguntaSpeaker = document.createElement('b');
   elPerguntaCorpoTexto = document.createTextNode('');
-  p.append(elPerguntaSpeaker, elPerguntaCorpoTexto);
+  elPerguntaSmall = document.createElement('small');
+  p.append(elPerguntaSpeaker, elPerguntaCorpoTexto, ' ', elPerguntaSmall);
 
   elPerguntaRow = document.createElement('div');
   elPerguntaRow.className = 'pergunta__botoes';
@@ -103,12 +115,99 @@ export function tratarTeclaParte2(e) {
   return false;
 }
 
-function configurarBalaoPergunta(hudRaiz, { tipo, figura, falante, ariaLabel, texto, opcoes, forcada = false }) {
+function criarSvgFaseLua(f) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('width', '40');
+  svg.setAttribute('height', '40');
+  svg.setAttribute('aria-hidden', 'true');
+  const disco = document.createElementNS(SVG_NS, 'circle');
+  disco.setAttribute('cx', '32');
+  disco.setAttribute('cy', '32');
+  disco.setAttribute('r', '26');
+  disco.setAttribute('fill', '#21294b');
+  disco.setAttribute('stroke', '#8da0d8');
+  disco.setAttribute('stroke-width', '2.5');
+  svg.append(disco);
+  if (f === 1 || f === 3) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', f === 1 ? 'M 32 7 A 25 25 0 0 0 32 57 Z' : 'M 32 7 A 25 25 0 0 1 32 57 Z');
+    path.setAttribute('fill', '#fff0b3');
+    svg.append(path);
+  } else if (f === 2) {
+    const circ = document.createElementNS(SVG_NS, 'circle');
+    circ.setAttribute('cx', '32');
+    circ.setAttribute('cy', '32');
+    circ.setAttribute('r', '25');
+    circ.setAttribute('fill', '#fff0b3');
+    svg.append(circ);
+  }
+  return svg;
+}
+
+function garantirFaixaLua(hudRaiz) {
+  if (elFaixaLua && elFaixaLua.parentElement === hudRaiz) return elFaixaLua;
+  elFaixaLua = document.createElement('section');
+  elFaixaLua.id = 'hud-faixa-lua';
+  elFaixaLua.className = 'faixa-lua painel';
+  elFaixaLua.dataset.ref = 'faixa-lua';
+  elFaixaLua.setAttribute('aria-label', 'As próximas noites');
+  elFaixaLua.hidden = true;
+
+  elFaixaLuaTitulo = document.createElement('h3');
+  elFaixaLuaTitulo.className = 'faixa-lua__titulo';
+  elFaixaLuaDias = document.createElement('ol');
+  elFaixaLuaDias.className = 'faixa-lua__dias';
+
+  elFaixaLua.append(elFaixaLuaTitulo, elFaixaLuaDias);
+  hudRaiz.append(elFaixaLua);
+  return elFaixaLua;
+}
+
+function atualizarFaixaLuaHud(hudRaiz, { ativa, hoje, cheia, nivel }) {
+  if (!ativa && !elFaixaLua) return;
+  const faixa = garantirFaixaLua(hudRaiz);
+  faixa.hidden = !ativa;
+  if (!ativa) {
+    assinaturaFaixaLua = '';
+    return;
+  }
+  const ass = `${hoje}|${cheia}|${nivel}`;
+  if (ass === assinaturaFaixaLua) return;
+  assinaturaFaixaLua = ass;
+
+  elFaixaLuaTitulo.textContent = `Calendário da Lua · hoje é o dia ${hoje}`;
+  const passeio = nivel === 'passeio';
+  const desafio = nivel === 'desafio';
+  const itens = Array.from({ length: 8 }, (_, i) => {
+    const d = hoje + i;
+    const li = document.createElement('li');
+    li.className = 'faixa-lua__dia';
+    if (d === hoje) li.classList.add('faixa-lua__dia--hoje');
+    if (passeio && d === cheia) li.classList.add('faixa-lua__dia--cheia');
+    const num = document.createElement('span');
+    num.className = 'faixa-lua__num';
+    num.textContent = d === hoje ? 'hoje' : `dia ${d}`;
+    li.append(num);
+    if (!desafio) {
+      li.append(criarSvgFaseLua(faseDaLua(d)));
+    } else {
+      const vazio = document.createElement('span');
+      vazio.className = 'faixa-lua__vazio';
+      vazio.textContent = '?';
+      li.append(vazio);
+    }
+    return li;
+  });
+  elFaixaLuaDias.replaceChildren(...itens);
+}
+
+function configurarBalaoPergunta(hudRaiz, { tipo, figura, falante, ariaLabel, texto, subtexto = '', opcoes, forcada = false }) {
   const box = garantirPerguntaParte2(hudRaiz);
   box.hidden = false;
   box.setAttribute('aria-label', ariaLabel);
 
-  const ass = `${tipo}|${opcoes.map(o => o[0]).join(',')}`;
+  const ass = `${tipo}|${falante}|${opcoes.map(o => o[0]).join(',')}`;
   if (ass !== assinaturaPergunta) {
     assinaturaPergunta = ass;
     elPerguntaImg.src = `/figuras/dragoes/${figura}.svg`;
@@ -128,6 +227,10 @@ function configurarBalaoPergunta(hudRaiz, { tipo, figura, falante, ariaLabel, te
       btn.addEventListener('click', () => {
         focoPerguntaIdx = idx;
         sincronizarFocoPergunta();
+        if (tipo === 'dormir-lua' && valor === 'agora-nao') {
+          dormirLuaDispensado = true;
+          return;
+        }
         cbAcaoParte2?.(tipo, valor);
       });
       return btn;
@@ -136,6 +239,10 @@ function configurarBalaoPergunta(hudRaiz, { tipo, figura, falante, ariaLabel, te
     focoPerguntaIdx = 0;
   }
   elPerguntaCorpoTexto.textContent = texto;
+  if (elPerguntaSmall) {
+    elPerguntaSmall.hidden = !subtexto;
+    elPerguntaSmall.textContent = subtexto;
+  }
   if (forcada) {
     botoesPergunta.forEach(b => b.classList.remove('aviso-botao--foco'));
   } else {
@@ -148,11 +255,22 @@ function atualizarPerguntaParte2(hudRaiz, estado, opts = {}) {
   const p2 = estado?.ilhaNova?.parte2;
   const telaDev = opts.telaDev || '';
   const forcadaSol = Boolean(opts.perguntaSolForcada) || telaDev === 'pergunta-sol';
-  const ativaSol = forcadaSol || (p2?.capitulo === 5 && p2?.etapa === 'pergunta');
-  const ativaFrio = !ativaSol && p2?.capitulo === 6 && p2?.etapa === 'medir'
+  const forcadaLua = telaDev === 'lua-cheia';
+  const ativaSol = forcadaSol || (!telaDev && p2?.capitulo === 5 && p2?.etapa === 'pergunta');
+  const ativaFrio = !ativaSol && !forcadaLua && !telaDev && p2?.capitulo === 6 && p2?.etapa === 'medir'
     && Boolean(p2?.dados?.perguntaFrio) && estado?.companhia === 'gelo';
+  const ativaLua = forcadaLua || (!telaDev && p2?.capitulo === 7 && p2?.etapa === 'pergunta');
+  if (p2?.capitulo !== 7 || p2?.etapa !== 'dormir') dormirLuaDispensado = false;
+  const ativaDormirLua = !ativaLua && !telaDev && !dormirLuaDispensado && p2?.capitulo === 7 && p2?.etapa === 'dormir';
 
-  perguntaAberta = ativaSol || ativaFrio;
+  const nivel = estado?.nivel ?? 'aventura';
+  const hoje = forcadaLua
+    ? (opts.valorDev ? Math.max(1, Math.floor(Number(opts.valorDev))) : 12)
+    : Math.max(1, Math.floor(estado?.relogio?.dia ?? 1));
+  const cheia = diaDaProximaLuaCheia(hoje);
+  atualizarFaixaLuaHud(hudRaiz, { ativa: ativaLua, hoje, cheia, nivel });
+
+  perguntaAberta = ativaSol || ativaFrio || ativaLua || ativaDormirLua;
   if (!perguntaAberta) {
     if (elPergunta) elPergunta.hidden = true;
     assinaturaPergunta = '';
@@ -181,6 +299,35 @@ function atualizarPerguntaParte2(hudRaiz, estado, opts = {}) {
       ariaLabel: 'Pergunta do dragão-gelo',
       texto: erro ? FALAS_PARTE_2.cap6MaisFrioErrado : 'Qual foi o lugar mais frio?',
       opcoes: PERGUNTA_FRIO_OPCOES,
+    });
+  } else if (ativaLua) {
+    const erro = !forcadaLua && Boolean(p2?.dados?.erroLua);
+    const anotada = Math.max(1, cheia - 8);
+    const dica = nivel === 'desafio'
+      ? `No caderno: Lua cheia no dia ${anotada}. Cada fase dura 2 dias.`
+      : 'Cada fase da Lua dura 2 dias.';
+    const opcoes = opcoesLuaCheia(hoje).map(d => [String(d), null, `Dia ${d}`]);
+    configurarBalaoPergunta(hudRaiz, {
+      tipo: 'pergunta-lua',
+      figura: 'lua',
+      falante: 'Dragão-lua',
+      ariaLabel: 'Pergunta do dragão-lua',
+      texto: erro ? FALAS_PARTE_2.cap7PerguntaErrada : 'O meu ovo só choca em noite de Lua cheia. Em que dia vai ser?',
+      subtexto: erro ? '' : dica,
+      opcoes,
+      forcada: forcadaLua,
+    });
+  } else if (ativaDormirLua) {
+    configurarBalaoPergunta(hudRaiz, {
+      tipo: 'dormir-lua',
+      figura: 'lua',
+      falante: 'Dragão-lua',
+      ariaLabel: 'Dormir até a Lua cheia',
+      texto: 'Pronto! Quer descansar até a noite da Lua cheia?',
+      opcoes: [
+        ['1', 'lua-cheia', 'Dormir até a noite da Lua cheia'],
+        ['agora-nao', null, 'Agora não'],
+      ],
     });
   }
 }
