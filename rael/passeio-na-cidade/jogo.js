@@ -778,6 +778,112 @@ function localizarProximoAlvoNoTrecho(estado, carro, missao, baloesNoCarro, mapa
   return aFrente.find(item => item.certo) || null;
 }
 
+const zerarCamposDeAjuda = () => ({
+  tentativas: 0,
+  ajudaVisivel: false,
+  inativo: 0,
+  inatividadeAvisada: false,
+});
+
+/**
+ * Aplica a chegada do veículo a um alvo ou nó terminal de missão (sem mutar o estado recebido).
+ * Reutilizada tanto pelo movimento por trilhos quanto pela direção livre.
+ */
+export function aoChegarNoAlvo(estado, alvo, mapa = MAPA, { missao } = {}) {
+  const missaoAtual = missao ?? missaoAtualDe(estado);
+  const def = tipoDaMissao(missaoAtual?.tipo);
+  if (!alvo || !missaoAtual || !def) {
+    return { estado, eventos: [] };
+  }
+
+  if (def.noDeChegada && alvoEhCerto(alvo, missaoAtual, estado)) {
+    const res = def.aoParar(estado, missaoAtual, alvo, mapa);
+    return {
+      estado: {
+        ...estado,
+        indiceMissao: res.estado.indiceMissao,
+        concluido: res.estado.concluido,
+        ...zerarCamposDeAjuda(),
+      },
+      eventos: [...(res.eventos || [])],
+    };
+  }
+
+  const eventos = [{ tipo: 'paradaNoAlvo', alvo }];
+  if (alvoEhCerto(alvo, missaoAtual, estado)) {
+    const res = def.aoParar(estado, missaoAtual, alvo, mapa);
+    let proximoEstado = {
+      ...estado,
+      baloesNoCarro: [...(res.estado.baloesNoCarro || [])],
+      baloesEntregues: [...(res.estado.baloesEntregues || [])],
+      itens: [...(res.estado.itens || [])],
+      passageiro: 'passageiro' in res.estado
+        ? (res.estado.passageiro ? { ...res.estado.passageiro } : null)
+        : estado.passageiro,
+      sujo: typeof res.estado.sujo === 'boolean' ? res.estado.sujo : estado.sujo,
+      lavando: typeof res.estado.lavando === 'boolean' ? res.estado.lavando : estado.lavando,
+      feitos: { ...(estado.feitos || {}), ...(res.estado.feitos || {}) },
+      portao: { ...(estado.portao || {}), ...(res.estado.portao || {}) },
+      acao: res.estado.acao ?? estado.acao,
+      bandido: res.estado.bandido ?? estado.bandido,
+      bandidoNoBanco: res.estado.bandidoNoBanco ?? estado.bandidoNoBanco,
+      obra: res.estado.obra ?? estado.obra,
+      obrasFeitas: res.estado.obrasFeitas ? [...res.estado.obrasFeitas] : estado.obrasFeitas,
+      socorro: 'socorro' in res.estado
+        ? (res.estado.socorro ? { ...res.estado.socorro } : null)
+        : estado.socorro,
+      missoes: res.estado.missoes || estado.missoes,
+      sirene: typeof res.estado.sirene === 'number' ? res.estado.sirene : estado.sirene,
+    };
+    if (res.eventos?.length) eventos.push(...res.eventos);
+    if (res.cumprida) {
+      eventos.push({ tipo: 'alvoCerto', missao: missaoAtual, alvo: res.alvo ?? alvo });
+      eventos.push({ tipo: 'missaoCumprida', missao: missaoAtual, indice: proximoEstado.indiceMissao || 0 });
+      proximoEstado = {
+        ...proximoEstado,
+        indiceMissao: (proximoEstado.indiceMissao || 0) + 1,
+        ...zerarCamposDeAjuda(),
+      };
+      const prep = prepararMissaoAtual(proximoEstado, mapa);
+      proximoEstado = prep.estado;
+      if (prep.eventos?.length) eventos.push(...prep.eventos);
+    } else if (res.zerarAjuda) {
+      proximoEstado = {
+        ...proximoEstado,
+        ...zerarCamposDeAjuda(),
+      };
+    }
+    return { estado: proximoEstado, eventos };
+  }
+
+  const tentativas = (estado.tentativas || 0) + 1;
+  let ajudaVisivel = Boolean(estado.ajudaVisivel);
+  eventos.push({
+    tipo: 'alvoErrado',
+    missao: missaoAtual,
+    alvo,
+    tentativas,
+  });
+  if (tentativas >= 2 && !ajudaVisivel) {
+    ajudaVisivel = true;
+    eventos.push({
+      tipo: 'mostrarAjuda',
+      missao: missaoAtual,
+      motivo: 'tentativas',
+    });
+  }
+  return {
+    estado: {
+      ...estado,
+      tentativas,
+      ajudaVisivel,
+      inativo: 0,
+      inatividadeAvisada: false,
+    },
+    eventos,
+  };
+}
+
 /**
  * Avança o estado do passeio por `dt` segundos com base na entrada do jogador.
  * Devolve `{ estado, eventos }` sem mutar o estado recebido.
@@ -889,6 +995,63 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
     indiceMissao += 1;
     zerarAjuda();
     prepararProximaSePreciso();
+  };
+  const aplicarChegada = (alvo, missao) => {
+    const res = aoChegarNoAlvo({
+      ...estado,
+      missoes,
+      indiceMissao,
+      carro,
+      ponte,
+      portao,
+      baloesNoCarro,
+      baloesEntregues,
+      itens,
+      passageiro,
+      sujo,
+      lavando,
+      acao,
+      bandido,
+      bandidoNoBanco,
+      obra,
+      obrasFeitas,
+      socorro,
+      sirene,
+      historico,
+      tentativas,
+      ajudaVisivel,
+      inativo,
+      inatividadeAvisada,
+      blocos: espelharBlocos(brincadeira, blocosBase),
+      brincadeira,
+      feitos,
+      concluido,
+    }, alvo, mapa, { missao });
+    const prox = res.estado;
+    baloesNoCarro.splice(0, baloesNoCarro.length, ...(prox.baloesNoCarro || []));
+    baloesEntregues.splice(0, baloesEntregues.length, ...(prox.baloesEntregues || []));
+    itens.splice(0, itens.length, ...(prox.itens || []));
+    passageiro = prox.passageiro ? { ...prox.passageiro } : null;
+    sujo = Boolean(prox.sujo);
+    lavando = Boolean(prox.lavando);
+    Object.assign(feitos, prox.feitos);
+    Object.assign(portao, prox.portao);
+    acao = prox.acao ?? null;
+    bandido = prox.bandido ?? null;
+    bandidoNoBanco = Boolean(prox.bandidoNoBanco);
+    obra = prox.obra ?? null;
+    obrasFeitas = [...(prox.obrasFeitas || [])];
+    socorro = prox.socorro ? { ...prox.socorro } : null;
+    missoes = prox.missoes;
+    sirene = prox.sirene ?? 0;
+    historico = prox.historico || {};
+    indiceMissao = prox.indiceMissao;
+    concluido = Boolean(prox.concluido);
+    tentativas = prox.tentativas;
+    ajudaVisivel = Boolean(prox.ajudaVisivel);
+    inativo = prox.inativo;
+    inatividadeAvisada = Boolean(prox.inatividadeAvisada);
+    if (res.eventos?.length) eventos.push(...res.eventos);
   };
   const tentarAbrirPortao = motivo => {
     if (portao.aberto || portao.abrindo) return;
@@ -1343,76 +1506,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
       const alvoParado = proximoAlvo.alvo;
       carro.paradoNoAlvo = alvoParado.id;
       carro.setaRetidaAoParar = segurando ? seta : null;
-      eventos.push({ tipo: 'paradaNoAlvo', alvo: alvoParado });
-
-      const estadoAntesParar = {
-        ...estado,
-        missoes,
-        indiceMissao,
-        carro,
-        ponte,
-        portao,
-        baloesNoCarro,
-        baloesEntregues,
-        itens,
-        passageiro,
-        sujo,
-        lavando,
-        acao,
-        bandido,
-        bandidoNoBanco,
-        obra,
-        obrasFeitas,
-        socorro,
-        sirene,
-        blocos: espelharBlocos(brincadeira, blocosBase),
-        feitos,
-        concluido,
-      };
-      if (alvoEhCerto(alvoParado, missaoAntesDoPasso, estadoAntesParar)) {
-        const missao = missaoAntesDoPasso;
-        const def = tipoDaMissao(missao.tipo);
-        const res = def.aoParar(estadoAntesParar, missao, alvoParado, mapa);
-        baloesNoCarro.splice(0, baloesNoCarro.length, ...(res.estado.baloesNoCarro || []));
-        baloesEntregues.splice(0, baloesEntregues.length, ...(res.estado.baloesEntregues || []));
-        itens.splice(0, itens.length, ...(res.estado.itens || []));
-        if ('passageiro' in res.estado) {
-          passageiro = res.estado.passageiro ? { ...res.estado.passageiro } : null;
-        }
-        if (typeof res.estado.sujo === 'boolean') sujo = res.estado.sujo;
-        if (typeof res.estado.lavando === 'boolean') lavando = res.estado.lavando;
-        Object.assign(feitos, res.estado.feitos);
-        Object.assign(portao, res.estado.portao);
-        acao = res.estado.acao ?? acao;
-        bandido = res.estado.bandido ?? bandido;
-        bandidoNoBanco = res.estado.bandidoNoBanco ?? bandidoNoBanco;
-        obra = res.estado.obra ?? obra;
-        if (res.estado.obrasFeitas) obrasFeitas = [...res.estado.obrasFeitas];
-        if ('socorro' in res.estado) socorro = res.estado.socorro ? { ...res.estado.socorro } : null;
-        if (res.estado.missoes) missoes = res.estado.missoes;
-        if (typeof res.estado.sirene === 'number') sirene = res.estado.sirene;
-        if (res.eventos?.length) eventos.push(...res.eventos);
-        if (res.cumprida) cumprirMissao(missao, res.alvo ?? alvoParado);
-        else if (res.zerarAjuda) zerarAjuda();
-      } else {
-        tentativas += 1;
-        inativo = 0;
-        inatividadeAvisada = false;
-        eventos.push({
-          tipo: 'alvoErrado',
-          missao: missaoAntesDoPasso,
-          alvo: alvoParado,
-          tentativas,
-        });
-        if (tentativas >= 2 && !ajudaVisivel) {
-          ajudaVisivel = true;
-          eventos.push({
-            tipo: 'mostrarAjuda',
-            missao: missaoAntesDoPasso,
-            motivo: 'tentativas',
-          });
-        }
-      }
+      aplicarChegada(alvoParado, missaoAntesDoPasso);
     } else if (carro.trecho.distancia >= carro.trecho.comprimento) {
       const excesso = carro.trecho.distancia - carro.trecho.comprimento;
       const noChegada = carro.trecho.para;
@@ -1427,29 +1521,7 @@ export function avancarPasseio(estado, dt, entrada = {}, mapa = MAPA) {
         carro.pedido = null;
         carro.alvoIgnorado = null;
 
-        const alvoChegada = alvoDoTipo(defChegada.tipo);
-        const res = defChegada.aoParar(
-          {
-            ...estado,
-            indiceMissao,
-            carro,
-            ponte,
-            portao,
-            baloesNoCarro,
-            baloesEntregues,
-            blocos: espelharBlocos(brincadeira, blocosBase),
-            brincadeira,
-            feitos,
-            concluido,
-          },
-          missaoAntesDoPasso,
-          alvoChegada,
-          mapa,
-        );
-        if (res.eventos?.length) eventos.push(...res.eventos);
-        indiceMissao = res.estado.indiceMissao;
-        concluido = res.estado.concluido;
-        zerarAjuda();
+        aplicarChegada(alvoDoTipo(defChegada.tipo), missaoAntesDoPasso);
       } else if (proximaSeta && saidasProx[proximaSeta]) {
         const proxSaida = saidasProx[proximaSeta];
         const novoComp = comprimentoEntreNos(noChegada, proxSaida.no, mapa);

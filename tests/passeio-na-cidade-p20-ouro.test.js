@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { MAPA } from '../rael/passeio-na-cidade/mapa.js';
 import {
   alavancaAtiva,
+  aoChegarNoAlvo,
   avancarPasseio,
   blocosTocaveis,
+  criarEstadoInicial,
   criarPasseio,
   rotaAteAlvo,
 } from '../rael/passeio-na-cidade/jogo.js';
@@ -415,4 +417,102 @@ describe('Passeio na Cidade — teste de ouro P20 (Etapa 0A)', () => {
     const diferenca = primeiraDiferenca(esperado, atual);
     expect(diferenca, diferenca || '').toBeNull();
   }, 60000);
+});
+
+describe('aoChegarNoAlvo — contrato unitário (Etapa 0B)', () => {
+  it('cumpre missão comum em alvo certo, zera ajuda e não muta o estado recebido', () => {
+    const casa2 = MAPA.alvos.find(a => a.tipo === 'casa' && a.numero === 2);
+    const base = criarEstadoInicial({
+      nivel: 'curto',
+      missoes: [{ tipo: 'casa', numero: 2 }, { tipo: 'garagem' }],
+    });
+    const inicial = {
+      ...base,
+      tentativas: 1,
+      ajudaVisivel: true,
+      inativo: 15,
+      inatividadeAvisada: true,
+    };
+
+    const res = aoChegarNoAlvo(inicial, casa2, MAPA);
+
+    expect(inicial.indiceMissao).toBe(0);
+    expect(inicial.feitos.casas).toEqual([]);
+    expect(res.estado.indiceMissao).toBe(1);
+    expect(res.estado.feitos.casas).toEqual([2]);
+    expect(res.estado.tentativas).toBe(0);
+    expect(res.estado.ajudaVisivel).toBe(false);
+    expect(res.estado.inativo).toBe(0);
+    expect(res.estado.inatividadeAvisada).toBe(false);
+    expect(res.eventos.map(e => e.tipo)).toEqual(['paradaNoAlvo', 'alvoCerto', 'missaoCumprida']);
+  });
+
+  it('abre ação de 3 passos sem avançar indiceMissao quando a missão pede ação (incêndio)', () => {
+    const estado = criarPasseio({
+      nivel: 'curto',
+      veiculo: 'bombeiros',
+      sortear: geradorComSemente(7930),
+      mapa: MAPA,
+    });
+    const missao = estado.missoes[0];
+    const res = aoChegarNoAlvo({ ...estado, tentativas: 1, ajudaVisivel: true }, missao.lugar, MAPA);
+
+    expect(res.estado.indiceMissao).toBe(0);
+    expect(res.estado.acao).toMatchObject({ acao: 'agua', passo: 0 });
+    expect(res.estado.tentativas).toBe(0);
+    expect(res.estado.ajudaVisivel).toBe(false);
+    expect(res.eventos.map(e => e.tipo)).toEqual(['paradaNoAlvo', 'acaoPedida']);
+  });
+
+  it('registra erro de alvo e dispara mostrarAjuda na segunda tentativa errada', () => {
+    const casa1 = MAPA.alvos.find(a => a.tipo === 'casa' && a.numero === 1);
+    const inicial = criarEstadoInicial({
+      nivel: 'curto',
+      missoes: [{ tipo: 'casa', numero: 2 }, { tipo: 'garagem' }],
+    });
+
+    const primeiroErro = aoChegarNoAlvo(inicial, casa1, MAPA);
+    expect(primeiroErro.estado.indiceMissao).toBe(0);
+    expect(primeiroErro.estado.tentativas).toBe(1);
+    expect(primeiroErro.estado.ajudaVisivel).toBe(false);
+    expect(primeiroErro.eventos.map(e => e.tipo)).toEqual(['paradaNoAlvo', 'alvoErrado']);
+
+    const segundoErro = aoChegarNoAlvo(primeiroErro.estado, casa1, MAPA);
+    expect(segundoErro.estado.tentativas).toBe(2);
+    expect(segundoErro.estado.ajudaVisivel).toBe(true);
+    expect(segundoErro.eventos.map(e => e.tipo)).toEqual(['paradaNoAlvo', 'alvoErrado', 'mostrarAjuda']);
+    expect(segundoErro.eventos[2].motivo).toBe('tentativas');
+  });
+
+  it('conclui na garagem via noDeChegada sem duplicar paradaNoAlvo', () => {
+    const garagem = MAPA.alvos.find(a => a.tipo === 'garagem');
+    const inicial = criarEstadoInicial({
+      nivel: 'curto',
+      missoes: [{ tipo: 'garagem' }],
+    });
+
+    const res = aoChegarNoAlvo(inicial, garagem, MAPA);
+
+    expect(res.estado.concluido).toBe(true);
+    expect(res.estado.indiceMissao).toBe(1);
+    expect(res.eventos.map(e => e.tipo)).toEqual([
+      'paradaNoAlvo',
+      'alvoCerto',
+      'missaoCumprida',
+      'passeioConcluido',
+    ]);
+  });
+
+  it('devolve estado intacto e sem eventos para entrada defensiva (alvo null ou sem missão)', () => {
+    const garagem = MAPA.alvos.find(a => a.tipo === 'garagem');
+    const inicial = criarEstadoInicial({
+      nivel: 'curto',
+      missoes: [{ tipo: 'casa', numero: 1 }],
+    });
+
+    expect(aoChegarNoAlvo(inicial, null, MAPA)).toEqual({ estado: inicial, eventos: [] });
+
+    const semMissao = { ...inicial, missoes: [], indiceMissao: 0 };
+    expect(aoChegarNoAlvo(semMissao, garagem, MAPA)).toEqual({ estado: semMissao, eventos: [] });
+  });
 });
