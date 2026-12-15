@@ -43,6 +43,16 @@ import {
 } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
 import { COR_BAIRRO, criarConstrucao, criarPiso, criarPonteFixa } from './pecas-bairros.js';
+import {
+  atualizarNiveisDeDetalhe,
+  juntarVersoesSimplesNumLote,
+  montarVersaoSimples,
+  retanguloQueCobre,
+} from './detalhe.js';
+import { retanguloDaConstrucao } from '../mapa.js';
+
+/** Cidade grande (P20): o mapa tem bairros. A cidade de hoje e o mapa 8 × 6 não têm. */
+const ehCidadeGrande = mapa => Boolean(mapa.areas?.length);
 
 const dentroDeAlgum = (x, z, regioes) => (regioes || []).some(
   r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1,
@@ -365,7 +375,7 @@ function montarSetoresRuas(mapa, limites) {
       }
     }
 
-    setores.push(juntarSetor(`faixa-rua-${j}`, bruto));
+    setores.push(...juntarPorRegiao(mapa, `faixa-rua-${j}`, semSombraNaCidadeGrande(mapa, bruto)));
   }
 
   const brutoParqueRua = new THREE.Group();
@@ -423,7 +433,7 @@ function montarSetorRuasSul(mapa, { asfalto, amarelo, branco }) {
       }
     }
   }
-  return juntarSetor('ruas-sul', bruto);
+  return juntarSetor('ruas-sul', semSombraNaCidadeGrande(mapa, bruto));
 }
 
 /** Pontes fixas da cidade grande (concreto, sem alavanca). */
@@ -488,14 +498,44 @@ function montarSetorExtra(extra) {
 
 /** Cavalete, cones e placa em cada rua sem saída, todos num setor só (poucas chamadas). */
 function montarSetorInterdicoes(mapa) {
-  const bruto = new THREE.Group();
+  // Na cidade grande os cavaletes ficam espalhados pelo mapa todo: um setor por região de
+  // 66 m, para o three descartar os que estão fora da tela (e fora da sombra).
+  const regiao = item => (ehCidadeGrande(mapa) ? `${Math.floor((item.x + 200) / 66)}-${Math.floor((item.z + 200) / 66)}` : 'todas');
+  const grupos = new Map();
   for (const item of mapa.interdicoes) {
+    const chave = regiao(item);
+    if (!grupos.has(chave)) grupos.set(chave, new THREE.Group());
     const peca = criarInterdicao({ meiaRua: mapa.meiaRua, giroPlaca: Math.PI - item.giroY });
     peca.position.set(item.x, 0.06, item.z);
     peca.rotation.y = item.giroY;
-    bruto.add(peca);
+    grupos.get(chave).add(peca);
   }
-  return juntarSetor('interdicoes', bruto);
+  if (!ehCidadeGrande(mapa)) return juntarSetor('interdicoes', grupos.get('todas') || new THREE.Group());
+  const setor = new THREE.Group();
+  setor.name = 'interdicoes';
+  for (const [chave, bruto] of grupos) setor.add(juntarSetor(`interdicoes-${chave}`, bruto));
+  return setor;
+}
+
+/**
+ * Cidade grande: em vez de um setor para a faixa toda (264 m de ponta a ponta), um por coluna
+ * de bairros (oeste, meio, leste), para o three descartar o que fica fora da tela.
+ */
+function juntarPorRegiao(mapa, nome, bruto) {
+  if (!ehCidadeGrande(mapa)) return [juntarSetor(nome, bruto)];
+  const colunas = new Map();
+  for (const filho of [...bruto.children]) {
+    const coluna = filho.position.x < -48 ? 'oeste' : filho.position.x > 48 ? 'leste' : 'meio';
+    if (!colunas.has(coluna)) colunas.set(coluna, new THREE.Group());
+    colunas.get(coluna).add(filho);
+  }
+  return [...colunas].map(([coluna, grupo]) => juntarSetor(`${nome}-${coluna}`, grupo));
+}
+
+/** Cidade grande: o que é pintado no chão (faixas, tracejado) não faz sombra (nem entra no passe dela). */
+function semSombraNaCidadeGrande(mapa, bruto) {
+  if (ehCidadeGrande(mapa)) bruto.traverse(o => { o.castShadow = false; });
+  return bruto;
 }
 
 function montarSetorRio(mapa, limites) {
@@ -693,8 +733,14 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
   torresPonte.position.copy(ponte.position);
   setorPonte.add(torresPonte);
 
+  // Cidade grande (C5): versão simples das quadras e áreas longe da câmera.
+  const niveisDeDetalhe = ehCidadeGrande(mapa) ? montarNiveisDeDetalhe(mapa, setorQuadras, setoresExtras, lotesObra) : [];
+  const loteSimples = niveisDeDetalhe.length ? juntarVersoesSimplesNumLote(niveisDeDetalhe) : null;
+
   grupoSetores.add(
     ...setorQuadras,
+    ...niveisDeDetalhe.map(n => n.simples),
+    ...(loteSimples ? [loteSimples] : []),
     ...setorRuas,
     setorInterdicoes,
     setorRio,
@@ -787,6 +833,7 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
       lagos: setorLagos,
       extras: setoresExtras,
     },
+    niveisDeDetalhe,
     dinamicos: {
       carro,
       grupoDinamicos,
@@ -809,6 +856,54 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
       garagem,
     },
   };
+}
+
+/** Uma versão simples por quadra e por área fora da grade, com o retângulo que ela ocupa. */
+function montarNiveisDeDetalhe(mapa, setorQuadras, setoresExtras, lotesObra) {
+  const deObra = c => c.tipo === 'predio' && lotesObra.some(l => Math.hypot(l.x - c.x, l.z - c.z) < 0.35);
+  const niveis = mapa.quadras.map((q, i) => {
+    const { calcada: c, lote: l } = q;
+    const chao = q.semCalcada
+      ? [{ ...c, y: 0.17, altura: 0.04, cor: COR.quintal }]
+      : [{ ...c, y: 0, altura: 0.18, cor: COR.calcada }, { ...l, y: 0.18, altura: 0.03, cor: COR.quintal }];
+    return {
+      cheio: setorQuadras[i],
+      simples: montarVersaoSimples(q.id, {
+        chao,
+        pisos: q.pisos || [],
+        construcoes: q.construcoes.filter(x => !deObra(x)),
+        lojas: (mapa.lojas || []).filter(x => x.quadra === q.chave),
+        hospital: mapa.hospital?.quadra === q.chave ? mapa.hospital : null,
+        arvores: q.arvores,
+        criarCompleto: criarConstrucao,
+      }),
+      ret: c,
+    };
+  });
+  (mapa.extras || []).forEach((e, i) => {
+    const ret = retanguloQueCobre([
+      ...e.construcoes.map(retanguloDaConstrucao),
+      ...(e.pisos || []),
+      ...e.arvores,
+    ]);
+    niveis.push({
+      cheio: setoresExtras[i],
+      simples: montarVersaoSimples(`extra-${e.id}`, {
+        pisos: e.pisos || [], construcoes: e.construcoes, arvores: e.arvores, criarCompleto: criarConstrucao,
+      }),
+      ret,
+    });
+  });
+  return niveis;
+}
+
+/**
+ * Antes de cada quadro: quadras longe da câmera (no chão) mostram a versão simples. Sem efeito
+ * na cidade de hoje (não tem níveis). Devolve quantas ficaram simples.
+ */
+export function atualizarDetalheDaCidade(cidade, camera) {
+  if (!cidade?.niveisDeDetalhe?.length || !camera) return 0;
+  return atualizarNiveisDeDetalhe(cidade.niveisDeDetalhe, camera.position);
 }
 
 /** Esconde ou mostra o prédio original de um lote de obra (`obra-1`..`obra-4`). */

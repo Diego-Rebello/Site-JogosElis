@@ -19,7 +19,12 @@ import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
 import { poseDoCarro } from './animacoes.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
-import { aplicarEstadoVisual, definirQualidadeDaCidade, montarCidade } from './cena/cidade.js';
+import {
+  aplicarEstadoVisual,
+  atualizarDetalheDaCidade,
+  definirQualidadeDaCidade,
+  montarCidade,
+} from './cena/cidade.js';
 import { criarAvaliadorDeQualidade, criarMedidorDeQuadros } from './cena/desempenho.js';
 import { aguardarFiguras } from './cena/pecas-cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
@@ -137,6 +142,8 @@ const cameraDev = ['atras', 'alto'].includes(cameraParam) ? cameraParam : null;
 // `?alturaCamera=4`: altura da câmera de trás em metros (padrão 3,2), para comparar na R-1.
 const alturaCameraBruta = Number(opcoesDev?.get('alturaCamera'));
 const alturaCameraDev = alturaCameraBruta >= 1 && alturaCameraBruta <= 12 ? alturaCameraBruta : undefined;
+// `?detalhe=cheio`: cidade grande sem a versão simples das quadras longe (capturas de cima).
+const detalheCheioDev = opcoesDev?.get('detalhe') === 'cheio';
 // `?trecho=x22z0,x0z0,12`: põe o carro nesse trecho, a essa distância do primeiro nó (capturas).
 const trechoDev = (opcoesDev?.get('trecho') || '').split(',');
 const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
@@ -2061,6 +2068,10 @@ async function garantirRenderizador() {
       qualidade: qualidadeAtual,
     });
     renderizador.cena.add(cidade.raiz);
+    // Cidade grande (C5): troca as quadras longe pela versão simples antes de cada quadro.
+    if (cidade.niveisDeDetalhe?.length && !detalheCheioDev) {
+      renderizador.cena.onBeforeRender = (_r, _c, cam) => atualizarDetalheDaCidade(cidade, cam);
+    }
     sincronizador = criarSincronizador({
       cidade,
       camera: renderizador.camera,
