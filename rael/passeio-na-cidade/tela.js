@@ -67,8 +67,9 @@ import { falaMusicaCerta, falaMusicaErrada } from './parque/musica.js';
 import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho.js';
 import { geradorComSemente } from './sorteio.js';
 import {
-  FALAS_VEICULOS, ehVeiculoDeTrabalho, ehVeiculoValido, lerVeiculoSalvo, obterVeiculo, salvarVeiculo,
-  veiculoDaBusca,
+  FALAS_VEICULOS, ehCorDaFamiliaValida, ehVeiculoDeTrabalho, ehVeiculoValido,
+  lerCorDaFamilia, lerVeiculoSalvo, miniaturaDoVeiculo, obterCorDaFamilia, obterVeiculo,
+  salvarCorDaFamilia, salvarVeiculo, veiculoDaBusca, veiculoDisponivel,
 } from './veiculos.js';
 
 montarCabecalho('Passeio na Cidade');
@@ -85,6 +86,9 @@ const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
 const veiculoParam = opcoesDev?.get('veiculo');
 const veiculoDev = ehVeiculoValido(veiculoParam) ? veiculoParam : null;
+// `?cor=azul`: cor do carro da família (só DEV; no jogo vem do seletor do convite).
+const corParam = opcoesDev?.get('cor');
+const corDev = ehCorDaFamiliaValida(corParam) ? corParam : null;
 const missaoParam = opcoesDev?.get('missao');
 const missaoDev = missaoParam && tipoDaMissao(missaoParam) ? missaoParam : null;
 const brincadeiraDev = opcoesDev?.get('brincadeira') || null;
@@ -198,6 +202,13 @@ if (!veiculoDev && veiculoBusca) {
   }
 }
 let configuracoes = obterConfiguracoes();
+let corDaFamiliaAtual = corDev || lerCorDaFamilia(window.localStorage);
+/** Direção do jogo agora (configuração do adulto ou `?direcao=` em DEV). */
+function direcaoAtual() {
+  return direcaoDev || configuracoes.direcaoCidade || 'livre';
+}
+// O carro da família só anda na direção livre: no modo trilho, quem estava nele volta ao carrinho.
+if (!veiculoDisponivel(veiculoAtual, direcaoAtual())) veiculoAtual = 'carro';
 // P20, Fase C: a direção livre anda na Cidade Grande; o modo trilho (configuração do adulto)
 // continua na cidade de hoje, igual a antes. Em DEV: `?mapa=grande`, `?mapa=hoje` e
 // `?mapa=8x6` (o mapa de teste antigo, sem bairros).
@@ -378,13 +389,15 @@ function registrarLugarNoHistorico(tipo, id) {
 }
 
 function criarEstadoParaInicio(nivel, modo = 'passeio') {
-  const veiculo = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
-  const usarDirecaoLivre = modo !== 'parque'
-    && (direcaoDev || configuracoes.direcaoCidade || 'livre') === 'livre';
+  const usarDirecaoLivre = modo !== 'parque' && direcaoAtual() === 'livre';
+  const escolhido = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
+  const veiculo = veiculoDisponivel(escolhido, usarDirecaoLivre ? 'livre' : 'trilho') ? escolhido : 'carro';
+  const corDaFamilia = veiculo === 'familia' ? corDaFamiliaAtual : null;
   if (parado && !missaoDev && !nivelDev && !brincadeiraDev && modo !== 'parque') {
     return aplicarBrinquedosDev(criarEstadoInicial({
       nivel,
       veiculo,
+      corDaFamilia,
       direcao: usarDirecaoLivre ? 'livre' : 'trilho',
       aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
       nivelAjudas: ajudasDev || 'curto',
@@ -398,6 +411,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
     nivel,
     modo,
     veiculo,
+    corDaFamilia,
     direcao: usarDirecaoLivre ? 'livre' : 'trilho',
     aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
     nivelAjudas: ajudasDev || (nivel === 'livre' ? 'curto' : nivel),
@@ -717,14 +731,30 @@ const ROTULOS_NIVEL = Object.freeze({ curto: 'curto', medio: 'médio', longo: 'l
 function atualizarVeiculosNoConvite() {
   const info = obterVeiculo(veiculoAtual);
   const trabalho = ehVeiculoDeTrabalho(veiculoAtual);
+  const miniatura = miniaturaDoVeiculo(veiculoAtual, corDaFamiliaAtual);
   const figuraConvite = $('convite-figura');
   const figuraFim = $('fim-figura');
-  if (figuraConvite) figuraConvite.src = info.miniatura;
-  if (figuraFim) figuraFim.src = info.miniatura;
+  if (figuraConvite) figuraConvite.src = miniatura;
+  if (figuraFim) figuraFim.src = miniatura;
 
   for (const cartao of document.querySelectorAll('#lista-veiculos [data-veiculo]')) {
     const selecionado = cartao.dataset.veiculo === veiculoAtual;
     cartao.setAttribute('aria-pressed', String(selecionado));
+    // P20, D1: o carro da família só aparece com a direção livre (configuração do adulto).
+    cartao.hidden = !veiculoDisponivel(cartao.dataset.veiculo, direcaoAtual());
+    if (cartao.dataset.veiculo === 'familia') {
+      const img = cartao.querySelector('img');
+      const src = miniaturaDoVeiculo('familia', corDaFamiliaAtual);
+      if (img && !img.src.endsWith(src)) img.src = src;
+    }
+  }
+  const cores = $('cores-familia');
+  if (cores) {
+    cores.hidden = veiculoAtual !== 'familia';
+    for (const botao of cores.querySelectorAll('[data-cor]')) {
+      botao.setAttribute('aria-checked', String(botao.dataset.cor === corDaFamiliaAtual));
+      botao.tabIndex = botao.dataset.cor === corDaFamiliaAtual ? 0 : -1;
+    }
   }
 
   for (const id of BOTOES_DE_NIVEL) {
@@ -752,7 +782,7 @@ function atualizarBotaoBuzina() {
 }
 
 function selecionarVeiculo(id, { falar = true } = {}) {
-  if (!ehVeiculoValido(id)) return;
+  if (!ehVeiculoValido(id) || !veiculoDisponivel(id, direcaoAtual())) return;
   veiculoAtual = salvarVeiculo(id, window.localStorage);
   atualizarVeiculosNoConvite();
   if (falar && faseDaTela === 'convite') {
@@ -764,6 +794,21 @@ function selecionarVeiculo(id, { falar = true } = {}) {
         if (faseDaTela === 'convite') falarSequencia([fala]);
       });
     }
+  }
+}
+
+/** Escolhe a cor do carro da família (seletor do convite) e diz o nome dela. */
+function selecionarCorDaFamilia(id, { falar = true } = {}) {
+  if (!ehCorDaFamiliaValida(id)) return;
+  corDaFamiliaAtual = salvarCorDaFamilia(id, window.localStorage);
+  atualizarVeiculosNoConvite();
+  if (falar && faseDaTela === 'convite') {
+    const fala = obterCorDaFamilia(corDaFamiliaAtual).fala;
+    $('texto-convite-fala').textContent = fala;
+    $('texto-convite-fala').hidden = false;
+    preparar().then(() => {
+      if (faseDaTela === 'convite') falarSequencia([fala]);
+    });
   }
 }
 
@@ -1331,7 +1376,7 @@ function mostrarFim() {
     ? 'Tchau, dino! Até a próxima!'
     : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
       ? FALAS_VEICULOS.garagemPlantao
-      : FALA_FIM_PADRAO);
+      : (estadoJogo.veiculo === 'familia' ? FALAS_VEICULOS.garagemDaFamilia : FALA_FIM_PADRAO));
 
   const figurinha = $('figurinha');
   const id = premioDoPasseio?.figurinha;
@@ -2120,6 +2165,7 @@ async function garantirRenderizador() {
   if (!cidade) {
     cidade = montarCidade(mapaAtual, {
       veiculo: estadoJogo.veiculo || veiculoAtual,
+      corDaFamilia: estadoJogo.corDaFamilia || corDaFamiliaAtual,
       economica: qualidadeAtual === 'economica',
     });
     await aguardarFiguras();
@@ -2301,7 +2347,7 @@ function narrarLargadaSePuder() {
   const missaoInicial = missaoAtualDe(estadoJogo);
   const largada = estadoJogo.modo === 'parque'
     ? 'Vamos brincar no parque do dino!'
-    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+    : ((ehVeiculoDeTrabalho(estadoJogo.veiculo) || estadoJogo.veiculo === 'familia')
       ? (FALAS_VEICULOS.largada[estadoJogo.veiculo] || FALAS_FIXAS.largada)
       : FALAS_FIXAS.largada);
   const falas = missaoInicial
@@ -2424,9 +2470,25 @@ cartoesVeiculos.forEach((cartao, indice) => {
     if (evento.key === 'ArrowRight' || evento.key === 'ArrowLeft') {
       evento.preventDefault();
       const delta = evento.key === 'ArrowRight' ? 1 : -1;
-      const proximo = cartoesVeiculos[(indice + delta + cartoesVeiculos.length) % cartoesVeiculos.length];
+      const visiveis = cartoesVeiculos.filter(c => !c.hidden);
+      const atual = Math.max(0, visiveis.indexOf(cartoesVeiculos[indice]));
+      const proximo = visiveis[(atual + delta + visiveis.length) % visiveis.length];
       proximo?.focus();
     }
+  });
+});
+
+// Seletor de cor do carro da família: clique, ou setas ← → (grupo de rádio).
+const botoesDeCor = [...document.querySelectorAll('#cores-familia [data-cor]')];
+botoesDeCor.forEach((botao, indice) => {
+  botao.addEventListener('click', () => selecionarCorDaFamilia(botao.dataset.cor));
+  botao.addEventListener('keydown', evento => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(evento.key)) return;
+    evento.preventDefault();
+    const delta = (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') ? 1 : -1;
+    const proximo = botoesDeCor[(indice + delta + botoesDeCor.length) % botoesDeCor.length];
+    selecionarCorDaFamilia(proximo.dataset.cor);
+    proximo.focus();
   });
 });
 

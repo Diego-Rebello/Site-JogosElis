@@ -11,13 +11,13 @@ import {
 } from './mapa.js';
 import { duracaoCaminhadaDino, estaNaCurva } from './animacoes.js';
 import {
-  CORES_BALAO, alvoDaMissao, ehMesmoTipoDeMissao, montarModoParque, montarPasseio, tipoDaMissao,
+  CORES_BALAO, alvoDaMissao, ehMesmoTipoDeMissao, montarDiaDaFamilia, montarModoParque, montarPasseio, tipoDaMissao,
 } from './missoes.js';
 import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/pulos.js';
 import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
 import { geradorComSemente } from './sorteio.js';
 import {
-  ehVeiculoDeTrabalho, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
+  ehCarroDePasseio, ehVeiculoDeTrabalho, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
 } from './veiculos.js';
 import { socorroTravaOCarro } from './missoes/socorro.js';
 import { prenderBandido } from './missoes/bandido.js';
@@ -334,6 +334,7 @@ export function criarEstadoInicial({
   nivel = 'curto',
   modo = 'passeio',
   veiculo = 'carro',
+  corDaFamilia = null,
   direcao = 'trilho',
   aceleradorAuto = 'padrao',
   nivelAjudas = null,
@@ -352,6 +353,8 @@ export function criarEstadoInicial({
     nivel,
     modo,
     veiculo,
+    // Só o carro da família tem cor (P20, D1): os outros estados ficam iguais aos de antes.
+    ...(veiculo === 'familia' ? { corDaFamilia: corDaFamilia || 'vermelho' } : {}),
     ...(ehLivre ? {
       direcao: 'livre',
       aceleradorAuto,
@@ -489,6 +492,7 @@ export function criarPasseio({
   nivel = 'curto',
   modo = 'passeio',
   veiculo = 'carro',
+  corDaFamilia = null,
   direcao = 'trilho',
   aceleradorAuto = 'padrao',
   nivelAjudas = null,
@@ -515,7 +519,9 @@ export function criarPasseio({
       ? montarModoParque(nivel, sortear)
       : (ehVeiculoDeTrabalho(veiculoEfetivo)
         ? montarPlantao(veiculoEfetivo, nivel, sortear)
-        : montarPasseio(nivel, sortear, { mapa, historico })));
+        : (veiculoEfetivo === 'familia'
+          ? montarDiaDaFamilia(nivel, sortear, { mapa, historico })
+          : montarPasseio(nivel, sortear, { mapa, historico }))));
   // Depois de montar o passeio, para não mudar as missões sorteadas com a mesma semente.
   const semente = Math.floor(sortear() * 4294967296) >>> 0;
   let historicoInicial = historico && typeof historico === 'object' ? { ...historico } : {};
@@ -535,6 +541,7 @@ export function criarPasseio({
     nivel: plano.nivel,
     modo: modoParque ? 'parque' : 'passeio',
     veiculo: veiculoEfetivo,
+    corDaFamilia,
     direcao: modoParque ? 'trilho' : direcao,
     aceleradorAuto,
     nivelAjudas,
@@ -1270,8 +1277,12 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
     brincadeira = null;
   }
 
+  // Missão que segura o carro sem ação de 3 toques (a escolha do sorvete no drive-thru, P20 D4).
+  const missaoTrava = missaoAgora();
+  const travadoPelaMissao = Boolean(tipoDaMissao(missaoTrava?.tipo)?.travaOCarro?.(missaoTrava, estado));
   const travadoParaDirigir = Boolean(
-    concluido || acao || socorroTravaOCarro({ socorro }) || brincadeira?.ativo || brincadeira?.pulo,
+    concluido || acao || socorroTravaOCarro({ socorro }) || brincadeira?.ativo || brincadeira?.pulo
+    || travadoPelaMissao,
   );
 
   if (carro.encaixe) {
@@ -1329,7 +1340,7 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
 
     const estadoParaVel = { ...estado, carro, sujo, lavando };
     const fatorMissao = tipoDaMissao(missaoDir?.tipo)?.fatorVelocidade?.(missaoDir, estadoParaVel, mapa) ?? 1;
-    const fatorLivre = (estado.nivel === 'livre' && (estado.veiculo || 'carro') === 'carro')
+    const fatorLivre = (estado.nivel === 'livre' && ehCarroDePasseio(estado.veiculo || 'carro'))
       ? (tipoDaMissao('lavaRapido')?.fatorVelocidade?.(null, estadoParaVel, mapa) ?? 1)
       : 1;
     const fatorVelocidade = Math.min(fatorMissao, fatorLivre);
@@ -1510,7 +1521,7 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
         cumprirMissao(missaoAvancar, resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo));
       }
     }
-  } else if (estado.nivel === 'livre' && (estado.veiculo || 'carro') === 'carro') {
+  } else if (estado.nivel === 'livre' && ehCarroDePasseio(estado.veiculo || 'carro')) {
     for (const tipoAmbiente of ['lama', 'lavaRapido']) {
       const defAmbiente = tipoDaMissao(tipoAmbiente);
       const resAmb = defAmbiente?.avancarLivre?.({
@@ -1535,7 +1546,8 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
   const esperandoBrinquedo = Boolean(
     carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo
     || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao
-    || socorroTravaOCarro({ socorro }),
+    || socorroTravaOCarro({ socorro })
+    || tipoDaMissao(missaoAtual?.tipo)?.travaOCarro?.(missaoAtual, estado),
   );
   const houveAcao = eventos.length > 0 || Boolean(entrada?.tocou) || Boolean(entrada?.acaoToque)
     || Boolean(entrada?.cuidado) || Boolean(entradaDir?.frente || entradaDir?.tras || entradaDir?.esquerda || entradaDir?.direita);

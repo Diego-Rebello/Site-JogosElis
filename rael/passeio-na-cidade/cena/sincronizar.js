@@ -57,6 +57,7 @@ import {
   posicionarMangueira,
 } from './pecas-missoes.js';
 import { abrirPortaLateral, abrirPortas, descartarObjeto3D, piscarLuzes } from './veiculos.js';
+import { criarVisualDaFamilia } from './familia-visual.js';
 
 const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -301,6 +302,8 @@ export function criarSincronizador({
   let combustivelVisual = null; // { chave, indice, lugar, direcaoCarro, grupo, balao, medidor, mangueira, mangaChave }
   const carrosSaindo = [];
   let fioCimento = null;
+  // Carro da família (P20, Fase D): pisca, porta-malas, sacolas, passageiros e sorvete.
+  const visualDaFamilia = criarVisualDaFamilia({ cidade, grupoMissoes, mapa, reduzirMovimento });
 
   function limparFioCimento() {
     if (!fioCimento) return;
@@ -3638,11 +3641,16 @@ export function criarSincronizador({
     if (a) alturaTela = a;
 
     const tipoVeiculo = estado.veiculo || 'carro';
-    if (cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo) {
+    const corDoCarro = tipoVeiculo === 'familia' ? (estado.corDaFamilia || null) : null;
+    if (
+      cidade.dinamicos.carro?.userData?.tipo !== tipoVeiculo
+      || (corDoCarro && cidade.dinamicos.carro?.userData?.cor !== corDoCarro)
+    ) {
       limparBagageiroVisual();
       limparPassageiroCarroVisual();
+      visualDaFamilia.limpar();
       brilhoCarroTempo = -1;
-      trocarVeiculo(cidade, tipoVeiculo);
+      trocarVeiculo(cidade, tipoVeiculo, { corDaFamilia: corDoCarro });
     }
 
     const pose = poseDoCarro(estado, mapa);
@@ -3767,6 +3775,7 @@ export function criarSincronizador({
     const fioEmUso = atualizarObra(estado, dt, imediato);
     atualizarBuraco(estado, dt, imediato, fioEmUso);
     atualizarCombustivel(estado, dt, tBrinquedos, imediato);
+    visualDaFamilia.atualizar(estado, dt, { tempoFixo, imediato });
     atualizarLanche(estado, tBrinquedos, imediato);
     atualizarEsconde(estado);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
@@ -3832,6 +3841,7 @@ export function criarSincronizador({
     limparObrasVisuais();
     limparBuracoVisual();
     limparCombustivelVisual();
+    visualDaFamilia.limpar();
     limparSocorroVisual();
     limparDespedidaHospital();
     limparFioCimento();

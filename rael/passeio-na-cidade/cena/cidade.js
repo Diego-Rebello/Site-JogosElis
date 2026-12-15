@@ -653,7 +653,7 @@ function montarSetorParque(mapa, raizDinamicos) {
 }
 
 /** Monta toda a cidade 3D a partir do mapa e devolve `{ raiz, setores, dinamicos }`. */
-export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false } = {}) {
+export function montarCidade(mapa = MAPA, { veiculo = 'carro', corDaFamilia = null, economica = false } = {}) {
   const limites = limitesDoMapa(mapa);
   const raiz = new THREE.Group();
   raiz.name = `cidade-${mapa.nome}`;
@@ -753,7 +753,7 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
     ...setoresExtras,
   );
 
-  const carro = criarVeiculo(veiculo);
+  const carro = criarVeiculo(veiculo, { corDaFamilia });
   carro.scale.setScalar(1.2);
   carro.position.set(mapa.carroInicial.x, mapa.carroInicial.y, mapa.carroInicial.z);
   carro.rotation.y = mapa.carroInicial.rotacaoY;
@@ -919,12 +919,17 @@ export function restaurarPrediosDaObra(cidade) {
   for (const predio of mapa.values()) predio.visible = true;
 }
 
-/** Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do anterior. */
-export function trocarVeiculo(cidade, tipo = 'carro') {
+/**
+ * Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do
+ * anterior. No carro da família, trocar só a cor também troca o modelo.
+ */
+export function trocarVeiculo(cidade, tipo = 'carro', { corDaFamilia = null } = {}) {
   const atual = cidade?.dinamicos?.carro;
   if (!atual) return null;
-  if (atual.userData?.tipo === tipo) return atual;
-  const novo = criarVeiculo(tipo);
+  if (atual.userData?.tipo === tipo && (tipo !== 'familia' || atual.userData?.cor === (corDaFamilia || atual.userData?.cor))) {
+    return atual;
+  }
+  const novo = criarVeiculo(tipo, { corDaFamilia });
   novo.scale.setScalar(1.2);
   novo.position.copy(atual.position);
   novo.rotation.copy(atual.rotation);

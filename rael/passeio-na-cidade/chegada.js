@@ -106,7 +106,8 @@ export function distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, est
     });
   }
   const veiculo = estado?.veiculo || 'carro';
-  const alinhamento = def?.alinhamentoParada || (veiculo !== 'carro' && alvo?.tipo === 'casa' ? 'frente' : null);
+  const carroDePasseio = veiculo === 'carro' || veiculo === 'familia';
+  const alinhamento = def?.alinhamentoParada || (!carroDePasseio && alvo?.tipo === 'casa' ? 'frente' : null);
   if (alinhamento === 'frente') {
     const folga = def?.folgaFrente || 0;
     return Math.max(0.1, Math.min(comprimento - 0.1, distEixo - frenteDoVeiculo(veiculo) - folga));
@@ -124,6 +125,22 @@ export function distanciaDeParadaDoAlvo(alvo, distEixo, comprimento, missao, est
  */
 export function poseCanonicoDoAlvo(alvo, missao, estado, mapa = MAPA) {
   if (!alvo?.parada) return null;
+  // Alvo fora da rua (vaga, bomba do posto, guichê): poses prontas; vale a de rumo mais perto.
+  if (Array.isArray(alvo.poses) && alvo.poses.length) {
+    const rumoAtual = normalizarAngulo(estado?.carro?.rumo ?? Math.PI);
+    const melhor = alvo.poses.reduce((m, p) => (
+      Math.abs(diferencaAngular(rumoAtual, p.rumo)) < Math.abs(diferencaAngular(rumoAtual, m.rumo)) ? p : m
+    ));
+    return {
+      x: melhor.x,
+      z: melhor.z,
+      rumo: normalizarAngulo(melhor.rumo),
+      direcao: direcaoCardeal(-Math.sin(melhor.rumo), -Math.cos(melhor.rumo)),
+      de: null,
+      para: null,
+      distAlvo: 0,
+    };
+  }
   const faixa = mapa.faixaDireita ?? 1.1;
   const opcoesCol = {
     ponteBaixa: estado?.ponte?.baixa ?? true,
@@ -224,6 +241,7 @@ export function aneisDaMissao(estado, mapa = MAPA) {
   const missao = estado.missoes?.[estado.indiceMissao];
   const def = tipoDaMissao(missao?.tipo);
   if (!missao || !def) return [];
+  if (def.travaOCarro?.(missao, estado)) return [];
 
   if (def.estacionaNoParque) {
     const noParque = obterNo(NO_PARQUE, mapa);
@@ -267,6 +285,8 @@ export function aneisDaMissao(estado, mapa = MAPA) {
   }
 
   const candidatos = candidatosDoMapaComBaloes(estado, mapa);
+  // Alvos que só a missão conhece (as vagas do estacionamento, por exemplo).
+  if (typeof def.candidatos === 'function') candidatos.push(...(def.candidatos(missao, estado, mapa) || []));
   const alvoMissao = alvoAtualParaAnel(missao, estado, mapa);
   if (alvoMissao?.parada && !candidatos.some(c => c.id === alvoMissao.id)) {
     candidatos.push(alvoMissao);
@@ -280,15 +300,17 @@ export function aneisDaMissao(estado, mapa = MAPA) {
     if (!def.paraEm(missao, alvo, estado)) continue;
     vistos.add(alvo.id);
     const certo = Boolean(def.ehCerto(missao, alvo, estado));
-    const raio = def.tipo === 'combustivel'
+    const raio = alvo.raioAnel ?? def.raioAnel ?? (def.tipo === 'combustivel'
       ? RAIO_ANEL_COMBUSTIVEL
-      : (TIPOS_ANEL_TRABALHO.has(def.tipo) ? RAIO_ANEL_TRABALHO : RAIO_ANEL_PADRAO);
-    const usarFrente = TIPOS_USAR_FRENTE.has(def.tipo);
+      : (TIPOS_ANEL_TRABALHO.has(def.tipo) ? RAIO_ANEL_TRABALHO : RAIO_ANEL_PADRAO));
+    const usarFrente = alvo.usarFrente ?? (alvo.anel ? false : (def.usarFrente ?? TIPOS_USAR_FRENTE.has(def.tipo)));
+    // O anel fica na `parada` (na rua) ou, nos alvos fora da rua, no `anel` (meio da vaga).
+    const centro = alvo.anel || alvo.parada;
     aneis.push({
       id: alvo.id,
       alvo,
-      x: alvo.parada.x,
-      z: alvo.parada.z,
+      x: centro.x,
+      z: centro.z,
       raio,
       certo,
       usarFrente,

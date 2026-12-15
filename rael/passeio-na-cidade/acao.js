@@ -16,6 +16,8 @@ export const INTERVALO_SEGURAR_ACAO = 0.9;
 export const TEMPO_LEMBRETE_ACAO = 8;
 
 export const FALAS_LEMBRETE_ACAO = Object.freeze({
+  gasolina: 'Aperta o botão para encher o tanque!',
+  sacolas: 'Aperta o botão das sacolas!',
   agua: 'Aperta o botão da água!',
   cimento: 'Aperta o botão do cimento!',
   combustivel: 'Aperta o botão para abastecer!',
@@ -23,17 +25,29 @@ export const FALAS_LEMBRETE_ACAO = Object.freeze({
 });
 
 export const BOTOES_ACAO = Object.freeze({
+  gasolina: Object.freeze({ icone: '⛽', label: 'Encher', ariaLabel: 'Encher o tanque' }),
+  sacolas: Object.freeze({ icone: '🛍️', label: 'Sacola', ariaLabel: 'Pôr uma sacola no porta-malas' }),
   agua: Object.freeze({ icone: '🔥💧', label: 'Água', ariaLabel: 'Jogar água' }),
   cimento: Object.freeze({ icone: '🪣', label: 'Cimento', ariaLabel: 'Despejar cimento' }),
   combustivel: Object.freeze({ icone: '⛽', label: 'Abastecer', ariaLabel: 'Abastecer combustível' }),
   maca: Object.freeze({ icone: '🚑', label: 'Maca', ariaLabel: 'Pegar o paciente com a maca' }),
 });
 
-/** Cria o estado inicial da ação pendente (ou em andamento, via `?acao=`). */
-export function criarAcao(acao, { passoInicial = 0, animando = 0 } = {}) {
-  const passo = Math.max(0, Math.min(PASSOS_ACAO, Math.floor(passoInicial) || 0));
+/** Quantos passos a ação tem: 3 (como sempre) ou o `total` dela (as sacolas do mercado). */
+export function passosDaAcao(acao) {
+  return acao?.total || PASSOS_ACAO;
+}
+
+/**
+ * Cria o estado inicial da ação pendente (ou em andamento, via `?acao=`). `total` muda o número
+ * de passos (P20, D3: uma sacola por toque); com 3 o estado fica igual ao de antes.
+ */
+export function criarAcao(acao, { passoInicial = 0, animando = 0, total = PASSOS_ACAO } = {}) {
+  const totalSeguro = Math.max(1, Math.floor(total) || PASSOS_ACAO);
+  const passo = Math.max(0, Math.min(totalSeguro, Math.floor(passoInicial) || 0));
   return {
     acao,
+    ...(totalSeguro !== PASSOS_ACAO ? { total: totalSeguro } : {}),
     passo,
     animando: Math.max(0, Number(animando) || 0),
     guardado: 0,
@@ -55,9 +69,10 @@ export function avancarAcao(acaoAtual, dt, entrada = {}) {
   const eventos = [];
   const toque = Boolean(entrada?.acaoToque);
   const segurando = Boolean(entrada?.acaoSegurando);
+  const total = passosDaAcao(acao);
 
   const iniciarPasso = () => {
-    if (acao.passo >= PASSOS_ACAO) return false;
+    if (acao.passo >= total) return false;
     acao.passo += 1;
     acao.animando = DURACAO_PASSO_ACAO;
     acao.parado = 0;
@@ -65,7 +80,7 @@ export function avancarAcao(acaoAtual, dt, entrada = {}) {
       tipo: 'acaoPasso',
       acao: acao.acao,
       passo: acao.passo,
-      total: PASSOS_ACAO,
+      total,
     });
     return true;
   };
@@ -74,14 +89,14 @@ export function avancarAcao(acaoAtual, dt, entrada = {}) {
     acao.parado = 0;
     acao.segurandoTempo = 0;
     if (acao.animando > 0) {
-      if (acao.passo < PASSOS_ACAO) acao.guardado = 1;
+      if (acao.passo < total) acao.guardado = 1;
     } else {
       iniciarPasso();
     }
   } else if (segurando) {
     acao.parado = 0;
     acao.segurandoTempo += dtSeguro;
-    if (acao.segurandoTempo + 1e-6 >= INTERVALO_SEGURAR_ACAO && acao.passo < PASSOS_ACAO) {
+    if (acao.segurandoTempo + 1e-6 >= INTERVALO_SEGURAR_ACAO && acao.passo < total) {
       acao.segurandoTempo -= INTERVALO_SEGURAR_ACAO;
       if (acao.animando <= 0) iniciarPasso();
       else acao.guardado = 1;
@@ -94,7 +109,7 @@ export function avancarAcao(acaoAtual, dt, entrada = {}) {
     acao.animando = Math.max(0, acao.animando - dtSeguro);
     if (acao.animando <= 1e-9) {
       acao.animando = 0;
-      if (acao.passo >= PASSOS_ACAO) {
+      if (acao.passo >= total) {
         eventos.push({ tipo: 'acaoConcluida', acao: acao.acao });
         return { acao: null, eventos };
       }

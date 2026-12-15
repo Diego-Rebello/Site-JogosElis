@@ -70,12 +70,15 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
       betoneira: 'Plantão da betoneira! Vamos construir.',
       tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
       ambulancia: 'Plantão da ambulância! Vamos cuidar de quem precisa.',
+      familia: 'Dia da família! Vamos passear de carro.',
     });
     expect(FALAS_LEMBRETE_ACAO).toEqual({
       agua: 'Aperta o botão da água!',
       cimento: 'Aperta o botão do cimento!',
       combustivel: 'Aperta o botão para abastecer!',
       maca: 'Aperta o botão da maca!',
+      gasolina: 'Aperta o botão para encher o tanque!',
+      sacolas: 'Aperta o botão das sacolas!',
     });
 
     const garagem = { tipo: 'garagem' };

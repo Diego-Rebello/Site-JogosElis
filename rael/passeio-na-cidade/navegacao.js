@@ -149,6 +149,8 @@ export function calcularRotaLivre(estado, alvo, mapa = MAPA) {
     }
     adicionarPonto(pontos, alvo.parada);
   }
+  // Alvo fora da rua (vaga, bomba, guichê): a rota termina no meio do anel, saindo da rua.
+  if (alvo.anel) adicionarPonto(pontos, alvo.anel);
 
   let comprimentoTotal = 0;
   for (let i = 0; i < pontos.length - 1; i += 1) {

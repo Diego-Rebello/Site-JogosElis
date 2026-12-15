@@ -13,6 +13,7 @@ import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/combustivel.js';
 import './missoes/estrelas.js';
+import { montarDiaDaFamilia } from './missoes/familia.js';
 import { ESTRELAS_POR_NIVEL } from './missoes/estrelas.js';
 import './missoes/garagem.js';
 import './missoes/incendio.js';
@@ -37,6 +38,7 @@ export {
   balaoJaNoCarro,
   ehMesmoTipoDeMissao,
   listarTiposDeMissao,
+  montarDiaDaFamilia,
   montarModoParque,
   numeroPorExtenso,
   registrarMissao,
