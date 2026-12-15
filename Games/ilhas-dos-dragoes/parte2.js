@@ -171,6 +171,14 @@ export const PISTAS_PARTE_2 = Object.freeze({
   'p2.fim': 'Os 7 filhotes nasceram! A ilha está cheia de vida.',
 });
 
+/** Variantes das pistas do A.1, escolhidas pela situação (revisão da 2E e da 2F). */
+export const PISTAS_VARIANTES_PARTE_2 = Object.freeze({
+  '6.medir-passeio': 'Meça o frio na praia e na encosta da sombra. Onde o ovo do gelo vai ficar?',
+  '6.medir-noite': 'Agora falta medir de noite. Durma no Ninho até a noite e meça de novo.',
+  '6.medir-dia': 'Agora falta medir de dia. Durma no Ninho até de manhã e meça de novo.',
+  '7.botar-rota': 'Leve a tartaruga pelo mar, por fora da Ilha do Ninho, até a praia de areia preta.',
+});
+
 const CAPITULOS_SET = new Set(CAPITULOS_PARTE_2);
 const MARCAS_SET = new Set(MARCAS_DA_PARTE_2);
 const LUGARES_FRIO_SET = new Set(LUGARES_DO_FRIO.map(l => l.id));
@@ -752,7 +760,10 @@ export function dormirAteLuaCheia(estado, dormirFn) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il)) return estado;
   const p2 = obterParte2(il);
-  const alvoDia = p2.dados?.diaLuaCheia ?? diaDaProximaLuaCheia(estado.relogio?.dia ?? 1);
+  let alvoDia = p2.dados?.diaLuaCheia ?? diaDaProximaLuaCheia(estado.relogio?.dia ?? 1);
+  const diaAgora = Math.max(1, Math.floor(estado.relogio?.dia ?? 1));
+  // Se ela ficou acordada até o dia respondido passar, o sono vai até a próxima Lua cheia.
+  if (diaAgora > alvoDia) alvoDia = proximaLuaCheia(diaAgora);
   let cur = estado;
   for (let i = 0; i < 32; i += 1) {
     const dAtual = cur.relogio?.dia ?? 1;
@@ -763,12 +774,15 @@ export function dormirAteLuaCheia(estado, dormirFn) {
     cur = res.estado;
   }
   const diaFinal = Math.max(alvoDia, cur.relogio?.dia ?? alvoDia);
+  const horaCur = cur.relogio?.hora ?? 0;
   const ilCur = cur.ilhaNova ?? il;
   const p2Cur = obterParte2(ilCur);
   return {
     ...cur,
-    relogio: { dia: diaFinal, hora: 19.5 },
-    posicao: lugarNaPraiaDoNinho(),
+    // Nunca volta o relógio: se já passou das 19h30 do dia certo, fica a hora de agora.
+    relogio: { dia: diaFinal, hora: diaFinal === cur.relogio?.dia && horaCur > 19.5 ? horaCur : 19.5 },
+    // Espalha a posição de antes: o passo() precisa de vy, velocidade e o resto (sem eles, y vira NaN no voo).
+    posicao: { ...(cur.posicao ?? {}), ...lugarNaPraiaDoNinho(), velocidade: 0, vy: 0 },
     companhia: 'lua',
     ilhaNova: {
       ...ilCur,
@@ -777,7 +791,9 @@ export function dormirAteLuaCheia(estado, dormirFn) {
         etapa: 'noite',
         dados: {
           ...(p2Cur.dados ?? {}),
+          diaLuaCheia: diaFinal,
           luzAcesa: false,
+          ultimaLuz: null,
           avisouSemLuz: false,
           tempoSemLuz: 0,
           tempoNoite: 0,
@@ -1309,14 +1325,27 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
 
     const angMar = (NINHO_TARTARUGA.rumoDoMar * Math.PI) / 180;
     const dirMarY = Math.atan2(Math.cos(angMar), Math.sin(angMar));
-    const marAlvoX = luzEfetiva ? p.x : NINHO_TARTARUGA.x + Math.cos(angMar) * 14;
-    const marAlvoZ = luzEfetiva ? p.z : NINHO_TARTARUGA.z + Math.sin(angMar) * 14;
+    // O mar fica claro onde a Luz passou: depois de acesa, elas seguem o último ponto que ela iluminou,
+    // mesmo quando ela passa voando e se afasta (voando não dá para ficar parada em cima do mar).
+    const ultimaLuz = luzEfetiva
+      ? { x: arred1(p.x), z: arred1(p.z) }
+      : (dados.luzAcesa ? (dados.ultimaLuz ?? null) : null);
+    let marAlvoX = 0;
+    let marAlvoZ = 0;
+    if (ultimaLuz) {
+      // O alvo passa 8 m do ponto claro, mar adentro: quem chega ao ponto na beira da água continua até o fundo.
+      const lx = ultimaLuz.x - NINHO_TARTARUGA.x;
+      const lz = ultimaLuz.z - NINHO_TARTARUGA.z;
+      const ld = Math.hypot(lx, lz) || 1;
+      marAlvoX = ultimaLuz.x + (lx / ld) * 8;
+      marAlvoZ = ultimaLuz.z + (lz / ld) * 8;
+    }
 
     const atualizadas = lista.map((t) => {
       if (t.noMar) return t;
       const ativa = tempoNoite >= (t.saiEm ?? 0);
       if (!ativa || dSec <= 0) return { ...t, ativa };
-      if (luzEfetiva) {
+      if (ultimaLuz) {
         const dx = marAlvoX - t.x;
         const dz = marAlvoZ - t.z;
         const d = Math.hypot(dx, dz) || 1;
@@ -1366,6 +1395,7 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
               tempoNoite,
               tempoSemLuz,
               avisouSemLuz,
+              ultimaLuz,
               todasNoMar: true,
               tartaruguinhas: atualizadas,
             },
@@ -1394,6 +1424,7 @@ export function atualizarParte2(estado, _entrada = {}, dt = 0, contexto = {}) {
             tempoNoite,
             tempoSemLuz,
             avisouSemLuz,
+            ultimaLuz,
             tartaruguinhas: atualizadas,
           },
         },
@@ -2065,6 +2096,54 @@ function amigoPausadoNaParte2(estado, p2) {
   return estado?.companhia !== amigoCap ? amigoCap : null;
 }
 
+/**
+ * O caminho de mar da Lagoa até o ninho, por fora da Ilha do Ninho (o mesmo do teste da 2F). A linha reta
+ * atravessa 210 m da Ilha do Ninho: quem segue a seta sai da água e a tartaruga para.
+ */
+export const ROTA_DA_TARTARUGA = Object.freeze([
+  Object.freeze({ x: TARTARUGA_DA_LAGOA.x, z: TARTARUGA_DA_LAGOA.z }),
+  Object.freeze({ x: 275, z: 280 }),
+  Object.freeze({ x: 200, z: 455 }),
+  Object.freeze({ x: 60, z: 480 }),
+  Object.freeze({ x: -80, z: 470 }),
+  Object.freeze({ x: -180, z: 440 }),
+  Object.freeze({ x: -253, z: 385 }),
+]);
+
+/** Verdadeiro quando a reta de `a` até a praia do ninho é toda de mar (os últimos 15 m são a areia). */
+function marAteONinho(a) {
+  const n = NINHO_TARTARUGA;
+  const dist = Math.hypot(n.x - a.x, n.z - a.z);
+  for (let s = 0; s <= dist - 15; s += 8) {
+    const u = s / dist;
+    if (alturaDoTerreno(a.x + (n.x - a.x) * u, a.z + (n.z - a.z) * u) > -0.2) return false;
+  }
+  return true;
+}
+
+/** Para onde nadar com a tartaruga: o ninho, se a reta é de mar; senão, o fim do trecho da rota em que ela está. */
+export function proximoPontoDaTartaruga(pos) {
+  if (!pos || marAteONinho(pos)) return null;
+  const R = ROTA_DA_TARTARUGA;
+  let melhor = 0;
+  let melhorD = Infinity;
+  for (let i = 0; i < R.length - 1; i += 1) {
+    const a = R[i];
+    const b = R[i + 1];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const u = Math.max(0, Math.min(1, ((pos.x - a.x) * abx + (pos.z - a.z) * abz) / (abx * abx + abz * abz)));
+    const d = Math.hypot(pos.x - (a.x + abx * u), pos.z - (a.z + abz * u));
+    if (d < melhorD) {
+      melhorD = d;
+      melhor = i;
+    }
+  }
+  let alvo = melhor + 1;
+  if (alvo < R.length - 1 && Math.hypot(pos.x - R[alvo].x, pos.z - R[alvo].z) <= 20) alvo += 1;
+  return R[alvo];
+}
+
 export function alvoDaParte2(estado, { lugarPorId } = {}) {
   const il = estado?.ilhaNova;
   if (!parte1Completa(il)) return null;
@@ -2165,6 +2244,10 @@ export function alvoDaParte2(estado, { lugarPorId } = {}) {
       if (p2.dados?.tartaruga?.esperando) {
         return { x: p2.dados.tartaruga.x, y: 1, z: p2.dados.tartaruga.z, nome: 'Tartaruga esperando' };
       }
+      {
+        const pontoRota = proximoPontoDaTartaruga(estado?.posicao);
+        if (pontoRota) return { x: pontoRota.x, y: 1, z: pontoRota.z, nome: 'Mar' };
+      }
       return { x: NINHO_TARTARUGA.x, y: Math.max(0, alturaDoTerreno(NINHO_TARTARUGA.x, NINHO_TARTARUGA.z)) + 2, z: NINHO_TARTARUGA.z, nome: 'Praia do ninho' };
     case '7.pergunta':
     case '7.noite':
@@ -2213,9 +2296,22 @@ export function textoDaPistaParte2(estado, nivelValido = 'aventura', { pos, alvo
   } else if (p2.capitulo === 7 && p2.etapa === 'botar' && p2.dados?.tartaruga?.esperando) {
     const tPos = p2.dados.tartaruga;
     textoBase = `A tartaruga ficou esperando no quadrado ${quadradoDe(tPos.x, tPos.z)}. Entre na água!`;
+  } else if (p2.capitulo === 7 && p2.etapa === 'botar' && proximoPontoDaTartaruga(pos ?? estado?.posicao)) {
+    textoBase = PISTAS_VARIANTES_PARTE_2['7.botar-rota'];
   } else {
-    const chave = `${p2.capitulo}.${p2.etapa}`;
-    const modelo = PISTAS_PARTE_2[chave] ?? PISTAS_PARTE_2['p2.hub'];
+    let chave = `${p2.capitulo}.${p2.etapa}`;
+    if (chave === '6.medir' && !p2.dados?.perguntaFrio) {
+      // Quando as medidas desta hora acabaram, a seta vai para o Ninho: o texto diz por quê.
+      const periodo = periodoDoDiaFrio(estado?.relogio?.hora ?? 12);
+      const medidas = p2.medidas ?? [];
+      if (faltamMedidasFrio(medidas, nivelValido).length > 0
+        && faltamMedidasFrio(medidas, nivelValido, periodo).length === 0) {
+        chave = periodo === 'dia' ? '6.medir-noite' : '6.medir-dia';
+      } else if (nivelValido === 'passeio') {
+        chave = '6.medir-passeio';
+      }
+    }
+    const modelo = PISTAS_VARIANTES_PARTE_2[chave] ?? PISTAS_PARTE_2[chave] ?? PISTAS_PARTE_2['p2.hub'];
     const proxBicho = proximoBichoDaCadeia(p2, nivelValido) ?? 'gafanhoto';
     // O elo antes do próximo, e não o último trazido: no Desafio o beija-flor pode vir antes.
     const ultimo = proxBicho === 'beija-flor' ? 'flor' : (CADEIA[CADEIA.indexOf(proxBicho) - 1] ?? 'capim');

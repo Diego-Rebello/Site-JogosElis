@@ -680,6 +680,17 @@ mecânica de hoje), casinha, 4 °C, nome e filhote.
 - `npm run build`: `ilhas-dos-dragoes` **156,72 kB gzip** (456,07 kB), `expansao` **56,65 kB gzip** (164,55 kB), SW 402 itens; `npm run conferir` limpo (**33 páginas, 0 com erro**).
 - `?medir` (`?passo=p2.6.nome`): geral Normal **137 chamadas · 216.298 triângulos** / Bonito **147 chamadas · 217.018 triângulos**; casinha Normal **76 chamadas · 128.180 triângulos** / Bonito **76 chamadas · 128.180 triângulos**, 0 erros. Capturas (`casinha`, `casinha-blocos`, `termometro-frio` em `passeio` e `aventura` com `term x 1174–1350 y 116–573` e `anot x 878–1158`, todos os números 20 px) conferidas lado a lado com a R2. Piloto C3 no Desafio com teclas reais concluiu do Santuário à nomeação (`Geada`, `feitos: [6]`, `marcas: ['casinha']`, 2 entradas novas no caderno) com 0 erros de console.
 
+**Revisão do Claude (2026-12-15):**
+- Conferido: leitura por lugar e hora (raio de 10 m, “—” fora), `chave: 'termometro'`, a pergunta do Desafio,
+  os 2 fardos, as viagens (2, 2 e 3, com o gelo levando um bloco), o ovo que sai do berçário no 1.º bloco, os
+  4 °C, o nome e o filhote em volta da casinha. A marca `casinha` acende no `montar` e **não recarrega** (a nota
+  acima fala em “recarga”, mas o código está certo). O teste carrega com `passo()` da Geleira à casinha.
+- **Corrigido:** acabadas as medidas de dia no Aventura e no Desafio, a seta ia para o Ninho e o texto continuava
+  “Meça o frio em cada lugar, de dia e de noite”, sem dizer que era para dormir até a noite. Agora o texto troca
+  para “Agora falta medir de noite. Durma no Ninho até a noite e meça de novo.” (e o de dia, se for o contrário).
+  No Passeio, que só mede de dia, o texto pede “a praia e a encosta da sombra”. Os textos novos ficam em
+  `PISTAS_VARIANTES_PARTE_2`, para a tabela do A.1 não mudar.
+
 ### Etapa 2F — Capítulo 7
 
 Seção 3.8 inteira: tartaruga seguindo, botar, pergunta, dormir até a Lua cheia, a noite, as
@@ -706,6 +717,35 @@ tartaruguinhas e a Luz, nome e filhote.
 - `npm run build`: `ilhas-dos-dragoes` **156,91 kB gzip** (456,71 kB), `expansao` **62,58 kB gzip** (184,94 kB), SW 402 itens; `npm run conferir` limpo (**33 páginas, 0 com erro**).
 - `?medir` (`?passo=p2.7.nome`, vista `geral`): Normal **135 chamadas · 215.406 triângulos · 4,48 ms** / Bonito **144 chamadas · 213.976 triângulos · 4,29 ms**, 0 erros. Capturas `tartaruga`, `tartaruguinhas` e 3× `lua-cheia` (`passeio`, `aventura`, `desafio`; faixa `y 440–582`, balão `y 576–752`, 3 botões alinhados `h: 52`, `x2 <= 364`, 0 erros) conferidas lado a lado com a R2. Piloto C4 no Desafio com teclas reais concluiu do sono noturno ao Santuário até `Luar` (`feitos: [7]`, `marcas: ['tartarugas']`, `cadernoNinho: true`, `cadernoTartaruguinhas: true`, `cadernoFilhote: true`, 0 erros de console).
 
+**Revisão do Claude (2026-12-15):**
+- Conferido: a troca da tartaruga para (300; 265) **estava certa**. Enchendo a água a partir de (465; 235), ela
+  fica num anel fechado do atol (2.523 células de 3 m, nenhuma passa de 121 m). Também conferidos: o E a ≤ 6 m
+  nadando, a tartaruga que espera quando ela voa, a cena de botar, a pergunta (`proximaLuaCheia(hoje + 1)`), o sono
+  que alterna dia → 19h → manhã até as 19h de Lua cheia, o recarregar, a cena do ovo e o nome.
+- **Corrigido:**
+  1. **As tartaruguinhas quase não chegavam ao mar com ela voando.** A pista diz “voe baixo por cima do mar”, mas
+     voando sem freio ela passa e se afasta. Fora dos 25 m, as que já tinham andado voltavam para a roda do ninho.
+     Num piloto com passadas baixas, só 3 de 10 chegaram em 3 minutos. Agora o mar fica claro onde a Luz passou
+     (`dados.ultimaLuz`): depois de acesa, elas seguem o último ponto iluminado, 8 m mar adentro. Com passadas,
+     as 10 chegam em 10,7 s, o mesmo tempo de quando ela fica parada nadando. Sem acender a Luz, ou com ela na
+     areia, elas continuam perto do ninho.
+  2. **A seta do `7.botar` atravessava a Ilha do Ninho.** A reta da Lagoa ao ninho tem 210 m de terra. Seguindo a
+     seta, ela saía da água, a tartaruga parava e a pista dizia “Entre na água!”: no piloto, 15 minutos sem
+     chegar. Agora, enquanto a reta até a praia não for toda de mar, a seta aponta o próximo ponto de
+     `ROTA_DA_TARTARUGA` (a rota do teste, por fora da ilha), e o texto diz “pelo mar, por fora da Ilha do Ninho”.
+     Seguindo a seta, ela chega em 206 s nadando e 104 s mergulhando, sem pisar em terra.
+  3. **`dormirAteLuaCheia` trocava a `posicao` inteira** por `{ x, y, z, direcao, modo }`. Sem `vy` e
+     `velocidade`, o `passo()` seguinte em voo dava `y = NaN`. Agora espalha a posição de antes, como a cena da
+     piscina.
+  4. **Se ela ficasse acordada até o dia respondido passar**, o sono ia para as 19h30 de um dia sem Lua cheia. Agora
+     vai até a próxima Lua cheia, e o relógio nunca volta.
+- **Para o Diego decidir:** nadar é lento (3 m/s; mergulhando, 6 m/s). Levar a tartaruga da Lagoa ao ninho leva
+  **3,5 minutos nadando** ou **1 min 45 s mergulhando**. Se for longo demais para a Elis, dá para a tartaruga
+  seguir também com ela voando baixo (até uns 3 m da água). Hoje o plano diz “só no mar”.
+- **Para medir no i3:** a `PointLight` da Luz da lua (e a do tubo, do cap. 5) liga com `visible`. No three, isso
+  muda o número de luzes e recompila os shaders da tela na 1.ª vez. Se travar ao acender a Luz, trocar por
+  intensidade 0, como em `lugares.js`.
+
 ### Etapa 2G — Fechamento da Parte 2
 
 1. **O caderno completo:** as 13 entradas, a página dos ovos com os 7 filhotes e os textos do
@@ -730,6 +770,16 @@ tartaruguinhas e a Luz, nome e filhote.
   - `piscina` Normal **153 chamadas · 252.806 triângulos · 4,72 ms** / Bonito **170 chamadas · 257.636 triângulos · 4,84 ms** (≤ 260 / ≤ 280 mil).
 - Captura `geral-parte2.jpg` conferida lado a lado com `docs/planos/j16-expansao-r2/capturas/geral.jpg` (0 erros).
 - Piloto CSP em `dist/` servido com `dist/_headers` usando 4 salvos novos no meio de cada capítulo (`cap4-recife`, `cap5-cantar`, `cap6-gelo`, `cap7-noite`): todos carregaram o pedaço `expansao` (HTTP 200) com `csp: []` e 0 erros no console.
+
+**Revisão do Claude (2026-12-15):**
+- Conferido: as 26 entradas com os textos do Apêndice B, os 4 “De verdade” dos ovos, a ordem 7 → 5 → 4 → 6 até
+  `parte2Completa`, a pista `p2.fim`, a ida e volta no `salvar.js`, e a vista `geral-parte2` com `?passo=p2.fim`.
+  O ponta a ponta teleporta entre os lugares; quem anda de verdade com `passo()` são os testes de cada capítulo e
+  o teste novo da revisão.
+- Teste novo: `tests/ilhas-dos-dragoes-parte2-revisao-2e-2g.test.js` (a seta da tartaruga com `passo()`, as
+  tartaruguinhas com ela voando, o sono depois do dia passar e as pistas do cap. 6).
+- Depois da revisão: `npm test` **1.140 testes verdes, 1 pulado**; `npm run typecheck` limpo; JS principal
+  **156,91 kB** (igual), pedaço `expansao` **63,24 kB**.
 
 **Aceite:** o Diego decide se a Parte 2 vai para a `main`. O `?medir` continua até o fim da Parte 3.
 
