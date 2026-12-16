@@ -26,6 +26,7 @@ export const FALAS_LEMBRETE_ACAO = Object.freeze({
   balde: 'Aperta o botão da água!',
   gancho: 'Aperta o botão do gancho!',
   soltar: 'Aperta o botão para soltar a caixa!',
+  foto: 'Aperta o botão da foto!',
 });
 
 export const BOTOES_ACAO = Object.freeze({
@@ -39,6 +40,7 @@ export const BOTOES_ACAO = Object.freeze({
   balde: Object.freeze({ icone: '🔥💧', label: 'Água', ariaLabel: 'Soltar a água do balde' }),
   gancho: Object.freeze({ icone: '📦', label: 'Gancho', ariaLabel: 'Descer o gancho para pegar a caixa' }),
   soltar: Object.freeze({ icone: '📦', label: 'Soltar', ariaLabel: 'Soltar a caixa' }),
+  foto: Object.freeze({ icone: '📷', label: 'Foto', ariaLabel: 'Tirar a foto' }),
 });
 
 /** Quantos passos a ação tem: 3 (como sempre) ou o `total` dela (as sacolas do mercado). */

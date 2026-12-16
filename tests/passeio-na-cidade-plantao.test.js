@@ -84,6 +84,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
       balde: 'Aperta o botão da água!',
       gancho: 'Aperta o botão do gancho!',
       soltar: 'Aperta o botão para soltar a caixa!',
+      foto: 'Aperta o botão da foto!',
     });
 
     const garagem = { tipo: 'garagem' };

@@ -1510,3 +1510,28 @@ dialog.consultorio::backdrop {
   border-color: #ff6fa8;
   box-shadow: 0 8px 0 #b8457a, 0 16px 36px rgba(15, 23, 42, 0.35);
 }
+
+/* Clarão da foto do helicóptero (P20, E5). */
+.flash-foto {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash-foto--ativo {
+  animation: flash-foto 0.6s ease-out;
+}
+
+@keyframes flash-foto {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-foto--ativo {
+    animation-duration: 0.3s;
+  }
+}

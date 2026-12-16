@@ -53,6 +53,9 @@ import { sacolasPorExtenso } from './missoes/mercado.js';
 import { FALAS_RESGATE } from './missoes/resgate.js';
 import { FALAS_BALDE } from './missoes/balde.js';
 import { FALAS_ENTREGA } from './missoes/entrega.js';
+import { FALAS_HOLOFOTE } from './missoes/holofote.js';
+import { FALAS_ARGOLAS } from './missoes/argolas.js';
+import { FALAS_FOTO } from './missoes/foto.js';
 import {
   falaDicaDoSorvete, falaErroDoSorvete, falaPedidoDoSorvete, obterSabor,
 } from './missoes/sorveteria.js';
@@ -1723,6 +1726,11 @@ const REACOES = Object.freeze({
   },
   pousoDisponivel: (evento, ctx) => {
     if (estadoJogo.acao) return;
+    // A voz só chama para pousar no H que a missão pede (o hospital do gatinho, o heliporto no
+    // fim); passando por outro H, o botão aparece e o H brilha, sem fala.
+    const missaoVoo = missaoAtualDe(estadoJogo);
+    const hDaMissao = tipoDaMissao(missaoVoo?.tipo)?.helipontoAlvo?.(missaoVoo, estadoJogo) ?? null;
+    if (missaoVoo && hDaMissao !== evento.heliponto) return;
     if (falaDoVooLiberada(`pouso-${evento.heliponto}`, 15)) {
       tocar('pop');
       ctx.falas.push(`Chegamos ${nomeDoHelipontoComDe(evento.heliponto)}! Aperta Espaço para pousar no H!`);
@@ -1813,6 +1821,7 @@ const REACOES = Object.freeze({
       balde: 'Em cima do fogo! Aperta o botão da água!',
       gancho: 'Em cima da caixa! Aperta o botão do gancho!',
       soltar: FALAS_ENTREGA.chegou,
+      foto: FALAS_FOTO.pronto,
       gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
       sacolas: `O porta-malas abriu! Aperta o botão para pôr ${sacolasPorExtenso(evento.missao?.numero || 1).toLowerCase()}!`,
     };
@@ -1880,6 +1889,9 @@ const REACOES = Object.freeze({
       }
     } else if (evento.acao === 'soltar') {
       tocar('mola');
+    } else if (evento.acao === 'foto') {
+      tocar('clique');
+      dispararFlashDaFoto();
     }
   },
   obraSubiu: (evento, ctx) => {
@@ -1908,6 +1920,30 @@ const REACOES = Object.freeze({
   caixaNoGancho: (evento, ctx) => {
     ctx.atualizouPainel = true;
     ctx.falas.push(FALAS_ENTREGA.pegou(evento.destino || {}));
+  },
+  moitaVazia: (_evento, ctx) => {
+    tocar('clique');
+    ctx.falas.push(FALAS_HOLOFOTE.vazia);
+  },
+  guaxinimAchado: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.falas.push(FALAS_HOLOFOTE.achou);
+  },
+  policiaVindo: () => {
+    tocar('sirenePolicia');
+  },
+  voltaComALuz: (_evento, ctx) => {
+    ctx.falas.push(FALAS_HOLOFOTE.volta);
+  },
+  argolaPassou: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.contagem = true;
+    ctx.falas.push(FALAS_ARGOLAS.conta(evento.numero));
+  },
+  viraParaOMarco: (evento, ctx) => {
+    ctx.falas.push(FALAS_FOTO.vira(evento.marco));
   },
   pareAquiNoAr: (_evento, ctx) => {
     ctx.falas.push(FALAS_RESGATE.pareAqui);
@@ -2149,6 +2185,15 @@ function processarEventos(eventos) {
 }
 
 /** O veículo do Rael para o trânsito: onde está e um raio que cobre a lataria. */
+/** Clarão branco rápido quando o helicóptero tira a foto da cidade (E5). */
+function dispararFlashDaFoto() {
+  const el = $('flash-foto');
+  if (!el) return;
+  el.classList.remove('flash-foto--ativo');
+  void el.offsetWidth;
+  el.classList.add('flash-foto--ativo');
+}
+
 /** Espaço ou botão “Pousar”: perto de um H pousa; pousado, lembra de decolar. */
 function pedirPouso() {
   const fase = estadoJogo.carro?.fase;

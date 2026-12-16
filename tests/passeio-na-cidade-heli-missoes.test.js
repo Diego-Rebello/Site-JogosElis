@@ -8,6 +8,10 @@ import { FALAS_RESGATE } from '../rael/passeio-na-cidade/missoes/resgate.js';
 import { aguaMaisPerto, lugaresDoFogo, pontosDeAgua } from '../rael/passeio-na-cidade/missoes/balde.js';
 import { destinosDaEntrega, lugarDaCaixa } from '../rael/passeio-na-cidade/missoes/entrega.js';
 import { aguaEmbaixo } from '../rael/passeio-na-cidade/helicoptero.js';
+import { AREAS_DO_ESCONDE, RAIO_DA_LUZ, moitasDaArea } from '../rael/passeio-na-cidade/missoes/holofote.js';
+import { ARGOLAS_POR_NIVEL, CIRCUITOS, argolasDoCircuito } from '../rael/passeio-na-cidade/missoes/argolas.js';
+import { marcosDaCidade, posicaoParaAFoto } from '../rael/passeio-na-cidade/missoes/foto.js';
+import { superficieNoPonto } from '../rael/passeio-na-cidade/direcao.js';
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 import { CHAMADOS_DO_HELICOPTERO, montarPlantao } from '../rael/passeio-na-cidade/veiculos.js';
 
@@ -15,14 +19,15 @@ const mapa = obterMapaGrande();
 const DT = 1 / 30;
 
 /** Plantão do helicóptero já na missão `tipo`. */
-function plantaoNaMissao(tipo, { nivel = 'curto', semente = 7, lugarForcado = null } = {}) {
+function plantaoNaMissao(tipo, { nivel = 'curto', semente = 7, lugarForcado = null, certa = null } = {}) {
   const estado = criarPasseio({
     nivel, veiculo: 'helicoptero', direcao: 'livre', mapa, sortear: geradorComSemente(semente),
   });
   const est = pularParaMissao(estado, tipo, mapa);
-  const missao = lugarForcado
-    ? tipoDaMissao(tipo).prepararMissao({ mapa, lugarForcado })
+  let missao = lugarForcado
+    ? tipoDaMissao(tipo).prepararMissao({ estado: est, mapa, lugarForcado })
     : est.missoes[est.indiceMissao];
+  if (certa !== null) missao = { ...missao, certa };
   // Só esta missão e a volta ao heliporto (o plantão sorteia a ordem dos chamados).
   return { ...est, missoes: [missao, { tipo: 'heliporto' }], indiceMissao: 0 };
 }
@@ -283,4 +288,135 @@ describe('P20 E4 — entrega pendurada', () => {
       expect(r.estado.feitos.entregasNoAr).toBe(1);
     });
   }
+});
+
+describe('P20 E5 — ajudar a polícia com o holofote', () => {
+  it('cada área tem três moitas na grama, longe uma da outra, com caminho livre para a polícia', () => {
+    for (const area of AREAS_DO_ESCONDE) {
+      const moitas = moitasDaArea(area, mapa);
+      expect(moitas, area.id).toHaveLength(3);
+      for (const m of moitas) {
+        expect(alturaDoChaoEm(m.x, m.z, mapa, 1.6), area.id).toBeLessThanOrEqual(0.3);
+        expect(superficieNoPonto(m.x, m.z, mapa), area.id).toBe('grama');
+        expect(Math.hypot(m.policia.x1 - m.x, m.policia.z1 - m.z)).toBeCloseTo(2.5, 5);
+        for (let t = 0; t <= 1; t += 0.05) {
+          const x = m.policia.x0 + (m.policia.x1 - m.policia.x0) * t;
+          const z = m.policia.z0 + (m.policia.z1 - m.policia.z0) * t;
+          expect(alturaDoChaoEm(x, z, mapa, 1.3), area.id).toBeLessThanOrEqual(0.3);
+        }
+      }
+      for (let i = 0; i < 3; i += 1) {
+        const a = moitas[i];
+        const b = moitas[(i + 1) % 3];
+        expect(Math.hypot(a.x - b.x, a.z - b.z), area.id).toBeGreaterThan(2 * RAIO_DA_LUZ + 2);
+      }
+    }
+  });
+
+  it('procura nas moitas: a vazia avisa uma vez; na certa o guaxinim aparece e a polícia chega', () => {
+    for (const area of AREAS_DO_ESCONDE) {
+      // O guaxinim na moita mais longe do heliporto; primeiro ele vai na mais perto (vazia).
+      const inicio = plantaoNaMissao('holofote', { lugarForcado: area.id });
+      const dist = m => Math.hypot(m.x - inicio.carro.x, m.z - inicio.carro.z);
+      const ordem = [0, 1, 2].sort((a, b) => dist(inicio.missoes[0].moitas[a]) - dist(inicio.missoes[0].moitas[b]));
+      const [vazia, , certa] = ordem;
+      let est = plantaoNaMissao('holofote', { lugarForcado: area.id, certa });
+      const def = tipoDaMissao('holofote');
+      const moitas = est.missoes[0].moitas;
+      let r = pilotar(est, moitas[vazia], { tocar: false, segundos: 60, ate: e => (e.missoes[0].vistas || []).includes(vazia) });
+      expect(tipos(r.eventos), area.id).toContain('moitaVazia');
+      r = pilotar(r.estado, moitas[certa], { tocar: false, segundos: 60, ate: e => e.missoes[0].fase === 'segurar' });
+      expect(tipos(r.eventos).filter(t => t === 'moitaVazia').length, area.id).toBeLessThanOrEqual(2);
+      expect(tipos(r.eventos), area.id).toContain('guaxinimAchado');
+      est = r.estado;
+      expect(def.alvoAtual(est.missoes[0], est, mapa)).toMatchObject({ x: moitas[certa].x, z: moitas[certa].z });
+      // Parado perto dele com a luz: em ~5 s a polícia chega.
+      r = pilotar(est, moitas[certa], { tocar: false, segundos: 12, ate: e => e.indiceMissao > 0 });
+      expect(tipos(r.eventos), area.id).toContain('policiaVindo');
+      expect(tipos(r.eventos), area.id).toContain('missaoCumprida');
+      expect(r.segundos, area.id).toBeLessThan(9);
+      expect(r.estado.feitos.holofotes).toBe(1);
+    }
+  });
+
+  it('saindo de perto, a polícia espera e a voz pede para voltar', () => {
+    const est = plantaoNaMissao('holofote', { lugarForcado: 'parque', certa: 0 });
+    const m0 = est.missoes[0].moitas[0];
+    let r = pilotar(est, m0, { tocar: false, segundos: 60, ate: e => e.missoes[0].fase === 'segurar' });
+    r = pilotar(r.estado, { x: m0.x + 40, z: m0.z }, { tocar: false, segundos: 8 });
+    expect(tipos(r.eventos)).toContain('voltaComALuz');
+    expect(r.estado.indiceMissao).toBe(0);
+    expect(r.estado.missoes[0].policia).toBeLessThan(1);
+  });
+});
+
+describe('P20 E5 — argolas no céu', () => {
+  it('5, 6 e 8 argolas (curto, médio, longo); circuitos sobre lugares abertos', () => {
+    expect([ARGOLAS_POR_NIVEL.curto, ARGOLAS_POR_NIVEL.medio, ARGOLAS_POR_NIVEL.longo]).toEqual([5, 6, 8]);
+    for (const nivel of ['curto', 'medio', 'longo']) {
+      const est = plantaoNaMissao('argolas', { nivel, lugarForcado: 'praia' });
+      expect(est.missoes[0].argolas).toHaveLength(ARGOLAS_POR_NIVEL[nivel]);
+    }
+    for (const c of CIRCUITOS) {
+      for (const a of argolasDoCircuito(c, 8, mapa)) {
+        // Na altura de voo dali e com o aro acima do que houver embaixo.
+        expect(a.y - 3.6, c.id).toBeGreaterThan(alturaDoChaoEm(a.x, a.z, mapa, 3.6));
+      }
+    }
+  });
+
+  for (const circuito of CIRCUITOS) {
+    it(`passa pelas argolas em ordem, contando (${circuito.id})`, () => {
+      let est = plantaoNaMissao('argolas', { nivel: 'longo', lugarForcado: circuito.id });
+      const def = tipoDaMissao('argolas');
+      const eventos = [];
+      for (let k = 0; k < 8; k += 1) {
+        const alvo = def.alvoAtual(est.missoes[0], est, mapa);
+        const r = pilotar(est, alvo, { tocar: false, segundos: 60, ate: (e, ev) => ev.some(x => x.tipo === 'argolaPassou') });
+        eventos.push(...r.eventos);
+        est = r.estado;
+      }
+      const passou = eventos.filter(e => e.tipo === 'argolaPassou').map(e => e.numero);
+      expect(passou).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(tipos(eventos)).toContain('missaoCumprida');
+      expect(est.feitos.argolas).toBe(1);
+    });
+  }
+});
+
+describe('P20 E5 — foto da cidade', () => {
+  it('os 7 marcos; perto, parado e olhando para ele, a foto é pedida e vai para as marcas', () => {
+    const marcos = marcosDaCidade(mapa);
+    expect(marcos).toHaveLength(7);
+    for (const marco of marcos) {
+      let est = plantaoNaMissao('foto', { lugarForcado: marco.id });
+      expect(est.missoes[0].lugar.id).toBe(marco.id);
+      // Para a 25 m do marco, vindo de onde estiver (o piloto chega de frente para ele).
+      const d = Math.hypot(marco.x - est.carro.x, marco.z - est.carro.z);
+      const ponto = { x: marco.x - ((marco.x - est.carro.x) / d) * 25, z: marco.z - ((marco.z - est.carro.z) / d) * 25 };
+      let r = pilotar(est, ponto, { tocar: false, segundos: 90, ate: e => Boolean(e.acao) });
+      expect(r.estado.acao, marco.id).toMatchObject({ acao: 'foto', total: 1 });
+      expect(posicaoParaAFoto(r.estado.carro, marco).olhando, marco.id).toBe(true);
+      r = pilotar(r.estado, r.estado.carro, { segundos: 4, ate: e => e.indiceMissao > 0 });
+      expect(tipos(r.eventos), marco.id).toContain('missaoCumprida');
+      expect(r.estado.feitos.fotos, marco.id).toEqual([marco.tipo]);
+    }
+  });
+
+  it('perto mas de costas: a voz pede para virar (uma vez) e a foto espera', () => {
+    const marco = marcosDaCidade(mapa).find(m => m.tipo === 'farol');
+    let est = plantaoNaMissao('foto', { lugarForcado: marco.id });
+    // Coloca o helicóptero parado a 20 m, de costas para o farol.
+    const rumoDeCostas = Math.atan2(-(est.carro.x - marco.x), -(est.carro.z - marco.z));
+    est = { ...est, carro: { ...est.carro, fase: 'voando', heliponto: null, helice: 1, x: marco.x - 20, z: marco.z, y: 20, velocidade: 0, rumo: Math.atan2(1, 0) } };
+    void rumoDeCostas;
+    let eventos = [];
+    for (let i = 0; i < 30; i += 1) {
+      const r = avancarPasseio(est, DT, {}, mapa);
+      est = r.estado;
+      eventos.push(...r.eventos);
+    }
+    expect(tipos(eventos).filter(t => t === 'viraParaOMarco')).toHaveLength(1);
+    expect(est.acao).toBe(null);
+  });
 });

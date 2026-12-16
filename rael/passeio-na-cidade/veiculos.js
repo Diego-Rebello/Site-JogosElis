@@ -276,7 +276,7 @@ export function montarPlantao(veiculo, nivel = 'curto', _sortear = Math.random) 
 }
 
 /** Chamados do plantão do helicóptero (Etapas E3 a E5). */
-export const CHAMADOS_DO_HELICOPTERO = Object.freeze(['resgate', 'balde', 'entrega']);
+export const CHAMADOS_DO_HELICOPTERO = Object.freeze(['resgate', 'balde', 'entrega', 'holofote', 'argolas', 'foto']);
 
 function montarChamadosDoHelicoptero(nivel, sortear = Math.random) {
   const n = [2, 3, 4][QUANTIDADE_POR_NIVEL[nivel] ?? 0];

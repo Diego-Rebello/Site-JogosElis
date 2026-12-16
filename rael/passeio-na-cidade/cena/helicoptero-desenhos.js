@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { material } from './materiais.js';
 import { caixa, criarAnelNoChao, juntarPorMaterial } from './pecas.js';
 import { criarBichinho } from './pecas-cidade.js';
-import { animarFumacaDoFogo, criarFogo, definirFogo } from './pecas-missoes.js';
+import { animarFumacaDoFogo, criarFogo, criarGuaxinim, definirFogo } from './pecas-missoes.js';
+import { criarVeiculo, piscarLuzes } from './veiculos.js';
 import { registrarDesenhoDoHelicoptero } from './helicoptero-visual.js';
 
 const COR_GATINHO = 0xf2a03d;
@@ -184,5 +185,108 @@ registrarDesenhoDoHelicoptero('caixa', {
     }
     obj.position.set(d.x, d.y, d.z);
     obj.rotation.set(0, 0, 0);
+  },
+});
+
+// --- E5: polícia com o holofote -------------------------------------------------------------
+
+// Moita redonda (o guaxinim pode estar atrás de qualquer uma); balança com a luz em cima.
+registrarDesenhoDoHelicoptero('moita', {
+  criar() {
+    const g = new THREE.Group();
+    const bruto = new THREE.Group();
+    const verde = material(0x3f9e4f, { roughness: 0.85 });
+    const claro = material(0x5cbf5a, { roughness: 0.85 });
+    for (const [x, y, z, r, m] of [
+      [0, 0.75, 0, 1.0, verde], [-0.75, 0.55, 0.2, 0.75, claro], [0.75, 0.55, -0.1, 0.8, claro],
+      [0.1, 0.5, 0.7, 0.7, verde], [-0.2, 0.55, -0.7, 0.7, claro],
+    ]) {
+      const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
+      bola.position.set(x, y, z);
+      bola.castShadow = true;
+      bruto.add(bola);
+    }
+    g.add(juntarPorMaterial(bruto));
+    return g;
+  },
+  atualizar(obj, d, { tempo, reduzirMovimento }) {
+    obj.position.set(d.x, d.y, d.z);
+    const balanca = d.iluminada && !reduzirMovimento ? Math.sin(tempo * 14) * 0.08 : 0;
+    obj.rotation.set(0, 0, balanca);
+    obj.scale.setScalar(d.vazia ? 0.92 : 1);
+  },
+});
+
+// Círculo de luz no chão, embaixo do helicóptero (o holofote).
+registrarDesenhoDoHelicoptero('luzNoChao', {
+  criar() {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.42, depthWrite: false });
+    mat.userData.proprio = true;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(3.6, 32), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 3;
+    return m;
+  },
+  atualizar(obj, d) {
+    obj.position.set(d.x, d.y + 0.08, d.z);
+  },
+});
+
+// O guaxinim achado: sai de trás da moita com o bolo e acena para a luz.
+registrarDesenhoDoHelicoptero('guaxinimAchado', {
+  permanece: 4,
+  criar() {
+    const g = criarGuaxinim({ bracosParaCima: true });
+    g.scale.setScalar(1.15);
+    return g;
+  },
+  atualizar(obj, d, { tempo, estado, reduzirMovimento }) {
+    const c = estado.carro || {};
+    obj.position.set(d.x + 1.2, d.y + (reduzirMovimento ? 0 : Math.abs(Math.sin(tempo * 4)) * 0.15), d.z);
+    obj.rotation.set(0, Math.atan2(-(c.x - d.x), -(c.z - d.z)), 0);
+  },
+});
+
+// O carro da polícia chegando (a sirene pisca).
+registrarDesenhoDoHelicoptero('carroDaPolicia', {
+  permanece: 4,
+  criar() {
+    return criarVeiculo('policia');
+  },
+  atualizar(obj, d, { tempo, reduzirMovimento }) {
+    obj.position.set(d.x, 0.06, d.z);
+    obj.rotation.set(0, d.rumo || 0, 0);
+    piscarLuzes(obj, tempo, Boolean(d.sirene), { estatico: reduzirMovimento });
+  },
+});
+
+// --- E5: argolas no céu ---------------------------------------------------------------------
+
+// Argola colorida em pé, virada para o caminho; a próxima brilha e pulsa; as já passadas somem.
+registrarDesenhoDoHelicoptero('argola', {
+  criar(d) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: d.cor, emissive: d.cor, emissiveIntensity: 0.25, roughness: 0.4 });
+    mat.userData.proprio = true;
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.32, 10, 40), mat);
+    g.add(aro);
+    g.userData.aro = aro;
+    return g;
+  },
+  atualizar(obj, d, { tempo, reduzirMovimento }) {
+    obj.position.set(d.x, d.y, d.z);
+    // O aro (plano xy) de frente para o caminho: girar pelo rumo deixa o furo na direção do voo.
+    obj.rotation.set(0, d.rumo || 0, 0);
+    const mat = obj.userData.aro.material;
+    if (d.estado === 'passou') {
+      obj.visible = false;
+      return;
+    }
+    const proxima = d.estado === 'proxima';
+    const pulso = proxima && !reduzirMovimento ? 1 + Math.sin(tempo * 5) * 0.06 : 1;
+    obj.scale.setScalar(pulso);
+    mat.emissiveIntensity = proxima ? 0.75 : 0.15;
+    mat.transparent = !proxima;
+    mat.opacity = proxima ? 1 : 0.55;
   },
 });

@@ -30,6 +30,7 @@ export const missaoHeliporto = registrarMissao({
   falaAcerto: () => FALAS_VEICULOS.heliportoNoFim,
   falaErro: () => null,
   alvoAtual: (_missao, _estado, mapa = MAPA) => alvoDoHeliponto('heliporto', mapa),
+  helipontoAlvo: () => 'heliporto',
   paraEm: () => false,
   ehCerto: () => false,
   aoParar: () => null,
