@@ -13,7 +13,9 @@ import { avancarAcaoNoAr, mudarMissaoAtual, pedirAcaoNoAr } from './helicoptero-
 import { registrarMissao } from './registro.js';
 
 /** Perto do marco: entre 8 e 40 m dele, na horizontal. */
-export const DISTANCIA_DA_FOTO = Object.freeze({ min: 8, max: 40 });
+export /** O marco sorteado fica a mais disto do helicóptero (senão a foto sai sem voar). */
+const MARCO_LONGE = 45;
+const DISTANCIA_DA_FOTO = Object.freeze({ min: 8, max: 40 });
 /** Olhando para ele: a frente do helicóptero a até 50° da direção do marco. */
 export const ANGULO_DA_FOTO = (50 * Math.PI) / 180;
 const VELOCIDADE_PARADO = 1.6;
@@ -72,13 +74,19 @@ export const missaoFoto = registrarMissao({
   duracaoEstimada: 45,
   voa: true,
   sorteiaLugar: true,
-  prepararMissao: ({ mapa = MAPA, sortear = Math.random, historico = {}, lugarForcado = null } = {}) => {
+  prepararMissao: ({ estado = null, mapa = MAPA, sortear = Math.random, historico = {}, lugarForcado = null } = {}) => {
     const marcos = marcosDaCidade(mapa);
     let marco = lugarForcado ? marcos.find(m => m.id === lugarForcado || m.tipo === lugarForcado) : null;
     if (!marco) {
+      // Longe de onde ele está: a torre de controle, do lado do heliporto, saía na hora.
+      const carro = estado?.carro;
+      const longe = carro
+        ? marcos.filter(m => Math.hypot(m.x - carro.x, m.z - carro.z) > MARCO_LONGE)
+        : marcos;
+      const opcoes = longe.length ? longe : marcos;
       const recentes = new Set(historico?.foto || []);
-      const livres = marcos.filter(m => !recentes.has(m.id));
-      marco = criarSorteio(sortear).escolher(livres.length ? livres : marcos);
+      const livres = opcoes.filter(m => !recentes.has(m.id));
+      marco = criarSorteio(sortear).escolher(livres.length ? livres : opcoes);
     }
     return { tipo: 'foto', lugar: marco, preparada: true };
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIMIAR_DO_DETALHE,
   atualizarNiveisDeDetalhe,
+  corNaVersaoSimples,
   distanciaAoRetangulo,
   retanguloQueCobre,
 } from '../rael/passeio-na-cidade/cena/detalhe.js';
@@ -54,5 +55,33 @@ describe('Versão simples das quadras longe (P20, C5)', () => {
     atualizarNiveisDeDetalhe([n], { x: 0, z: 0 });
     atualizarNiveisDeDetalhe([n], { x: 1, z: 0 });
     expect(chamadas).toBe(1);
+  });
+});
+
+describe('Cores da versão simples (P20, E6)', () => {
+  it('guarda-sol e barraca guardam o número da listra: a caixa simples não fica preta', () => {
+    expect(corNaVersaoSimples({ tipo: 'guardaSol', cor: 0 })).toBe(0xe8333a);
+    expect(corNaVersaoSimples({ tipo: 'guardaSol', cor: 1 })).toBe(0x2f80ed);
+    expect(corNaVersaoSimples({ tipo: 'guardaSol', cor: 2 })).toBe(0xffcc1f);
+    expect(corNaVersaoSimples({ tipo: 'barraca', cor: 3 })).toBe(0x2fbf5a);
+    expect(corNaVersaoSimples({ tipo: 'barraca' })).toBe(0xe8333a);
+    expect(corNaVersaoSimples({ tipo: 'predio', cor: 0x123456 })).toBe(0x123456);
+  });
+
+  it('nenhuma construção da cidade grande sai preta (ou quase) na versão simples', async () => {
+    const { obterMapaGrande } = await import('../rael/passeio-na-cidade/bairros.js');
+    const mapa = obterMapaGrande();
+    const todas = [
+      ...(mapa.quadras || []).flatMap(q => q.construcoes || []),
+      ...(mapa.extras || []).flatMap(e => e.construcoes || []),
+    ];
+    expect(todas.length).toBeGreaterThan(50);
+    const escuras = todas.filter(c => {
+      if (c.tipo === 'helipontoNoChao' || c.tipo === 'pista') return false;
+      const cor = corNaVersaoSimples(c);
+      const r = (cor >> 16) & 255; const g = (cor >> 8) & 255; const b = cor & 255;
+      return r + g + b < 60;
+    }).map(c => `${c.tipo} ${c.x},${c.z}`);
+    expect(escuras).toEqual([]);
   });
 });

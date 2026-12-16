@@ -1149,7 +1149,10 @@ function preencherIconeDaMissao(iconeEl, missao) {
 }
 
 function atualizarPainelDaMissao() {
-  const missao = missaoAtualDe(estadoJogo);
+  // O plantão do helicóptero termina no heliporto (os outros passeios, na garagem).
+  const ultima = (estadoJogo.missoes || []).at(-1);
+  const fimNoHeliporto = estadoJogo.concluido && ultima?.tipo === 'heliporto';
+  const missao = fimNoHeliporto ? ultima : missaoAtualDe(estadoJogo);
   const iconeEl = $('missao-icone');
   const textoEl = $('missao-texto');
   const progressoEl = $('progresso-missoes');
@@ -1158,7 +1161,7 @@ function atualizarPainelDaMissao() {
   preencherIconeDaMissao(iconeEl, missao);
 
   const titulo = estadoJogo.concluido
-    ? 'Garagem'
+    ? (fimNoHeliporto ? textoDaMissao(ultima) : 'Garagem')
     : (estadoJogo.nivel === 'livre' ? 'Passeio livre' : textoDaMissao(missao));
   textoEl.textContent = titulo;
 
@@ -1556,6 +1559,12 @@ function feitosDoPasseio(estado) {
     amiguinhos: Number(feitos.amiguinhos) || 0,
     vovo: Number(feitos.vovo) || 0,
     sorvetes: Number(feitos.sorvetes) || 0,
+    resgates: Number(feitos.resgates) || 0,
+    incendiosDoAlto: Number(feitos.incendiosDoAlto) || 0,
+    entregasNoAr: Number(feitos.entregasNoAr) || 0,
+    holofotes: Number(feitos.holofotes) || 0,
+    argolas: Number(feitos.argolas) || 0,
+    fotos: Array.isArray(feitos.fotos) ? [...feitos.fotos] : [],
   };
 }
 

@@ -660,3 +660,26 @@ describe('Conquistas — P20 Etapa D5: marcas do Dia da família', () => {
     });
   });
 });
+
+describe('Conquistas — P20 Etapa E6: marcas do helicóptero', () => {
+  it('soma resgates, incêndios do alto, entregas no ar, holofotes e argolas e junta as fotos sem repetir', () => {
+    const arm = criarArmazenamento();
+    registrarRodada(PASSEIO, {
+      feitos: { resgates: 1, incendiosDoAlto: 1, argolas: 1, fotos: ['farol'] },
+    }, arm);
+    registrarRodada(PASSEIO, {
+      feitos: { resgates: 2, entregasNoAr: 1, holofotes: 1, fotos: ['farol', 'guindaste', 'discoVoador'] },
+    }, arm);
+    expect(obterEstado(arm).marcas[PASSEIO]).toMatchObject({
+      resgates: 3, incendiosDoAlto: 1, entregasNoAr: 1, holofotes: 1, argolas: 1, fotos: ['farol', 'guindaste'],
+    });
+  });
+
+  it('a lista de marcos das marcas é a mesma de MARCOS do Passeio', async () => {
+    const { MARCOS } = await import('../rael/passeio-na-cidade/bairros-conteudo.js');
+    const arm = criarArmazenamento();
+    const todos = Object.values(MARCOS).map(m => m.tipo);
+    registrarRodada(PASSEIO, { feitos: { fotos: todos } }, arm);
+    expect(obterEstado(arm).marcas[PASSEIO].fotos).toEqual(todos);
+  });
+});

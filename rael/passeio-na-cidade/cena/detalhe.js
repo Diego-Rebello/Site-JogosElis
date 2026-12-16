@@ -55,6 +55,22 @@ const COR_SIMPLES = Object.freeze({
   chafariz: 0xd9d2c4,
 });
 
+/**
+ * Peças cujo `cor` é o número da cor numa paleta (o guarda-sol e a barraca listrados), não a cor
+ * em si: a versão simples usa a primeira cor da listra (0, 1 e 2 lidos como cor davam preto).
+ */
+const COR_POR_INDICE = Object.freeze({
+  guardaSol: [0xe8333a, 0x2f80ed, 0xffcc1f],
+  barraca: [0xe8333a, 0x2f80ed, 0xffcc1f, 0x2fbf5a],
+});
+
+/** A cor da caixa de uma construção na versão simples. */
+export function corNaVersaoSimples(c) {
+  const paleta = COR_POR_INDICE[c.tipo];
+  if (paleta) return paleta[(Number(c.cor) || 0) % paleta.length];
+  return c.cor ?? c.corParede ?? COR_SIMPLES[c.tipo] ?? 0xe4e0d6;
+}
+
 /** Marcos dos bairros: continuam completos de longe (são o que se vê de longe). */
 export const MARCOS_COMPLETOS = new Set(['cataVento', 'guindaste', 'torreDoRelogio', 'rodaGigante', 'caixaDaguaAlta', 'farol', 'torreDeControle']);
 
@@ -62,7 +78,7 @@ export const MARCOS_COMPLETOS = new Set(['cataVento', 'guindaste', 'torreDoRelog
 const ALTURA_SIMPLES = Object.freeze({ estadio: 4.8, cercaDeMadeira: 1.1, plantacao: 0.4, laguinho: 0.1, pista: 0.06, helipontoNoChao: 0.1 });
 
 /** Peças que somem na versão simples (pequenas demais para se ver de longe). */
-const SEM_VERSAO_SIMPLES = new Set(['canteiro', 'banco', 'mastro', 'vaca', 'biruta', 'esteira', 'totemDoPosto', 'pier', 'barco', 'barcoAVela']);
+const SEM_VERSAO_SIMPLES = new Set(['canteiro', 'banco', 'mastro', 'vaca', 'biruta', 'esteira', 'totemDoPosto', 'pier', 'barco', 'barcoAVela', 'guardaSol']);
 
 function caixaSimples(ret, y0, altura, cor) {
   const largura = Math.max(0.2, ret.x1 - ret.x0);
@@ -108,7 +124,7 @@ export function montarVersaoSimples(nome, {
       bruto.add(caixaSimples(telhado, y0 + 2.6, 1.3, c.corTelhado ?? 0xe2553f));
       continue;
     }
-    const cor = c.cor ?? c.corParede ?? COR_SIMPLES[c.tipo] ?? 0xe4e0d6;
+    const cor = corNaVersaoSimples(c);
     // Peças baixas e chatas (pista, plantação) viram só um tapete; as altas, uma caixa cheia.
     bruto.add(caixaSimples(ret, y0, Math.max(0.05, altura), cor));
   }

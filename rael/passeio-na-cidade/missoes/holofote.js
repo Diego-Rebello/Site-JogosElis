@@ -23,6 +23,12 @@ const ALTURA_MAXIMA_DA_LUZ = 16;
 /** Segurando a luz: perto (6 m) e devagar; a polícia leva 5 s para chegar. */
 const RAIO_SEGURAR = 6;
 const VELOCIDADE_SEGURAR = 2.5;
+/**
+ * A voz só pede para voltar quando ele saiu de verdade: depois de ter começado a segurar e se
+ * afastado, ou depois de 4 s sem conseguir segurar (achando o guaxinim em velocidade, ele ainda
+ * está freando por cima da moita, e o aviso atropelava o “Achei o guaxinim!”).
+ */
+const TEMPO_ATE_AVISAR_VOLTA = 4;
 export const TEMPO_DA_POLICIA = 5;
 /** O carro da polícia vem de 25 m e para a 2,5 m do guaxinim. */
 const CAMINHO_DA_POLICIA = 25;
@@ -189,8 +195,13 @@ export const missaoHolofote = registrarMissao({
       && Math.abs(carro.velocidade || 0) <= VELOCIDADE_SEGURAR;
     if (!segurando) {
       if (missao.avisouVolta) return null;
+      const semSegurar = (missao.semSegurar || 0) + dt;
+      const saiu = (missao.policia || 0) > 0 && Math.hypot(carro.x - m.x, carro.z - m.z) > RAIO_SEGURAR;
+      if (!saiu && semSegurar < TEMPO_ATE_AVISAR_VOLTA) {
+        return { estado: { missoes: mudarMissaoAtual(estado, { semSegurar }) }, eventos: [], cumprida: false };
+      }
       return {
-        estado: { missoes: mudarMissaoAtual(estado, { avisouVolta: true }) },
+        estado: { missoes: mudarMissaoAtual(estado, { avisouVolta: true, semSegurar: 0 }) },
         eventos: [{ tipo: 'voltaComALuz', missao }],
         cumprida: false,
       };
@@ -205,7 +216,7 @@ export const missaoHolofote = registrarMissao({
       };
     }
     return {
-      estado: { missoes: mudarMissaoAtual(estado, { policia, avisouVolta: false }) },
+      estado: { missoes: mudarMissaoAtual(estado, { policia, avisouVolta: false, semSegurar: 0 }) },
       eventos: missao.policia ? [] : [{ tipo: 'policiaVindo', missao }],
       cumprida: false,
     };

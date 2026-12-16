@@ -749,6 +749,108 @@ a ordem de D e E, e a D9, a D10 e a D11 mexem na Fase F.
 - **E6** Plantão do helicóptero e verificação da fase.
 - ✋ **Validação R-4 com o Rael**
 
+> **Execução da Fase E (2026-12-15 e 16).** Feita por mim (Claude), uma etapa por commit na
+> branch `p20-cidade-grande`, sem push: E1 `f035782`, E2 `68acbe3`, E3 `7de2b44`, E4 `02dc9a8`,
+> E5 `86fd54f` e E6 (este bloco). Segui as recomendações D7 (altura automática; Q e E só no
+> longo) e D8 (os 5 helipontos).
+>
+> **Como ficou:**
+> - **Voo** (`helicoptero.js`, puro): ↑ no H decola (sobe reto 3 m antes de andar) e voa a 16 m.
+>   Ele sobe sozinho por cima do que estiver embaixo e à frente. Se o caminho for mais alto, para
+>   no ar subindo, e por isso nunca entra num prédio. Soltando ↑, para no ar em cerca de 1,3 s.
+>   Espaço, a até 7 m de um H, leva ao meio do H e desce sozinho.
+> - **Helipontos:** heliporto do Aeroportinho, telhado do hospital, topo do prédio mais alto, H
+>   novo no telhado do quartel e H novo no gramado do Parque do Dino. O H de onde ele acabou de
+>   decolar não se anuncia. A voz só anuncia o H que a missão pede (os outros mostram o botão,
+>   em silêncio).
+> - **Câmera:** 14 m atrás e 6 m acima. Perto de um H, ou em cima do lugar da missão, sobe e olha
+>   para baixo. Durante a cesta e o gancho, fica de lado, com o helicóptero e o telhado juntos.
+> - **Plantão:** 2, 3 ou 4 chamados (curto, médio, longo), sorteados sem repetir entre os 6, e no
+>   fim a volta ao heliporto. O painel e a tela do fim mostram o heliporto.
+> - **Resgate:** gatinho laranja num dos 11 prédios altos sem H do Centro Alto, sem repetir os
+>   últimos. Perto, o helicóptero desce até 4,5 m do telhado. Parado em cima, 3 toques na cesta
+>   (desce, o gatinho pula, sobe). Depois ele leva o gatinho ao H do hospital e pousa.
+> - **Balde:** fogo num telhado alto, no celeiro ou no galpão do Sítio. Com o balde vazio, a seta
+>   mostra a água livre mais perto (rio, lago da praia ou laguinho). Em cima da água ele desce
+>   sozinho e o balde enche. Parado em cima do fogo, 3 toques apagam, com a água saindo do balde
+>   até o fogo.
+> - **Entrega:** caixa em cima dos contêineres do Porto, fora do guindaste. Vai para o Sítio
+>   (celeiro ou casa do vovô) ou para o telhado de um prédio alto. São 3 toques no gancho, a
+>   viagem com a caixa pendurada e 1 toque para soltar.
+> - **Holofote:** o guaxinim pega um bolo e se esconde numa de 3 moitas, numa de 5 áreas de grama.
+>   A luz que passa numa moita vazia avisa (uma vez por moita). Na certa o guaxinim aparece, e
+>   com a luz em cima dele, parado, o carro da polícia chega em 5 s por um caminho livre.
+> - **Argolas:** 5, 6 ou 8 argolas (curto, médio, longo) na praia, no parque ou no Aeroportinho,
+>   contadas em voz alta (“Uma! Duas!…”). A próxima brilha, as seguintes ficam translúcidas e
+>   as já passadas somem.
+> - **Foto:** um dos 7 marcos, longe de onde ele está. A 8–40 m, parado e de frente para o marco,
+>   o botão da foto aparece: clique, clarão e a foto nas marcas. De costas, a voz pede para virar.
+>
+> **Decisões que tomei e que o Diego deve conferir:**
+> - **Voa a 16 m** (a proposta dizia uns 18 m). No longo, Q e E escolhem 10, 16 ou 24 m.
+> - **Névoa igual à do carro** (55–110 m), não em 180 m: lá de cima a cidade já passa de 150
+>   chamadas (ver Desempenho) e afastar a névoa pioraria.
+> - **Foto dos 7 marcos dos bairros** (cata-vento, guindaste, torre do relógio, roda-gigante,
+>   caixa-d’água, torre de controle e farol), no lugar da “estátua do dino”, que não é um marco.
+>   O marco sorteado fica a mais de 45 m do helicóptero: a torre de controle, do lado do
+>   heliporto, saía sem voar.
+> - **Holofote com guaxinim e bolo**, como o bandido do carro da polícia, mas sem reaproveitar
+>   `bandido.js`: a busca do alto é outra (luz nas moitas, não perseguição na rua).
+> - **A voz só pede “volta com a luz”** depois que ele já começou a segurar e se afastou, ou
+>   depois de 4 s sem conseguir segurar. Achando o guaxinim em velocidade, ele ainda freia por
+>   cima da moita, e o aviso atropelava o “Achei o guaxinim!”.
+> - **Marcas do helicóptero guardadas desde já:** resgates, incêndios do alto, entregas no ar,
+>   holofotes, argolas e a lista das fotos (tipos de marco, sem repetir). São para as conquistas
+>   da F6 e para a página das fotos no álbum. Nenhuma conquista nova foi criada.
+> - **Guarda-sol fora da versão simples:** o `cor` dele (e o da barraca da feira) é o número da
+>   listra, e a versão simples lia 0, 1 e 2 como cor: caixas pretas na praia, bem visíveis lá de
+>   cima. A barraca agora usa a cor da listra; o guarda-sol, pequeno, some de longe como os
+>   bancos e os barcos (defeito da C5).
+>
+> **Desempenho**, Chrome sem janela, medido a cada 0,5 s durante plantões inteiros: média de
+> 106 a 121 chamadas; pico de 192 a 224 chamadas e de 170 a 213 mil triângulos; 23 a 32% das
+> amostras acima de 150. Os picos são logo depois da decolagem, a 16 m, olhando para o Centro e
+> a Vila. Na pose do pior pico (197 chamadas), a cidade soma 186: 96 do grupo das quadras e 85
+> do grupo das peças vivas (números das casas, dino, luzes, o próprio helicóptero). Só as
+> interdições custam 23 (cada região de 66 m custa 3 chamadas, e lá de cima entram várias de uma
+> vez). Juntar as interdições em
+> regiões maiores economiza chamadas no voo, mas desenha mais triângulos na vista do carro. Fica
+> para a G1, medindo no computador do Rael. O JS do Passeio foi de 498 kB (161 kB com gzip) para
+> 550 kB (178 kB).
+>
+> **Verificação:**
+> - **Piloto de modelo** (`tests/passeio-na-cidade-heli-missoes.test.js`), só com as setas e o
+>   Espaço, nunca dentro de uma construção: cada missão em todos os lugares dela (11 prédios, 5
+>   áreas de moitas, 3 circuitos, 7 marcos, Sítio e telhado na entrega) e 18 plantões inteiros
+>   desde o convite (curto, médio e longo, 6 sementes cada). Todos terminam no heliporto, com as
+>   marcas batendo com os chamados, em 72 a 144 s.
+> - **Chrome**, desde o convite, só com teclas de verdade (setas e Espaço), sem teleporte:
+>   plantão longo (entrega, 8 argolas, balde, foto do farol, heliporto) em 134 s, médio (resgate,
+>   entrega, balde, heliporto) em 113 s e 6 curtos, que juntos cobrem os 6 chamados. Sem erro no
+>   console (só o aviso de sempre do service worker no `localhost`). As falas saíram na ordem.
+>   A única cortada é a do cartão do helicóptero, porque o roteiro clica no nível 0,4 s depois.
+>
+> **Portões de captura** (para o Diego aprovar), em `docs/planos/p20-fase-e-capturas/`:
+> - `e2-*`: convite com 8 cartões, decolagem, os 5 H, o helicóptero da referência;
+> - `e3-*`: resgate do gatinho (de longe, cesta, pulo, hospital);
+> - `e4-*`: balde (água, fogo, chuva) e entrega (gancho, viagem, soltar);
+> - `e5-*`: holofote (moita vazia, guaxinim, polícia), argolas e foto;
+> - `e6-*`: plantão longo inteiro no Chrome, holofote, resgate, painel e tela do fim, praia de
+>   longe sem as caixas pretas.
+>
+> A referência renderizada fica em `docs/planos/p20-fase-e-referencia/` (`?vista=`): miniatura,
+> heli, heli-lado, cesta, balde, holofote, helipontos, quartel e veiculos-jogo.
+>
+> **Pendentes:**
+> - **Validação R-4 com o Rael:** decolar, pousar e parar em cima, sozinho.
+> - Medir no computador do Rael (G1), com os picos de chamadas do voo.
+> - A página do álbum com as fotos dos marcos (as marcas já guardam quais foram tiradas).
+> - De longe, os coqueiros viram postes verdes (só o tronco). Vale um ajuste junto com a arte de
+>   primeira mão da Fase D.
+> - Numa captura de chegada ao prédio ao lado da torre do relógio apareceram blocos escuros na
+>   base da torre (devem ser os canteiros na sombra). Não se repetiu em três tentativas.
+> - A R-1 continua não feita.
+
 **Fase F — Cidade aberta**
 - **F1** `cidade-aberta.js`: chamados espalhados com balão alto, no lugar do Passeio livre.
 - **F2** Troca de veículo na casa de cada um, com animação e fala.

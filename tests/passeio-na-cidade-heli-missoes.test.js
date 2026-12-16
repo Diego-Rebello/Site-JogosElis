@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { obterMapaGrande } from '../rael/passeio-na-cidade/bairros.js';
 import { ALTURA_DO_GUINCHO, alturaDoChaoEm, helipontosDoMapa, obterHeliponto } from '../rael/passeio-na-cidade/helicoptero.js';
-import { avancarPasseio, criarPasseio, pularParaMissao } from '../rael/passeio-na-cidade/jogo.js';
+import { alvoAtualDe, avancarPasseio, criarPasseio, pularParaMissao } from '../rael/passeio-na-cidade/jogo.js';
 import { tipoDaMissao } from '../rael/passeio-na-cidade/missoes.js';
 import { alturaDoTelhado, prediosAltosDoMapa } from '../rael/passeio-na-cidade/missoes/helicoptero-comum.js';
 import { FALAS_RESGATE } from '../rael/passeio-na-cidade/missoes/resgate.js';
@@ -44,12 +44,14 @@ function conferirNuncaDentro(c) {
  * parar no ar. `pousar` aperta Espaço quando o H do ponto fica disponível; `tocar` aperta o
  * botão da ação a cada 0,5 s.
  */
-function pilotar(estado, ponto, { segundos = 90, ate, pousar = false, tocar = true } = {}) {
+function pilotar(estado, pontoOuFuncao, { segundos = 90, ate, pousar = false, tocar = true } = {}) {
   let est = estado;
   const eventos = [];
   let t = 0;
   for (let i = 0; i < segundos / DT; i += 1) {
     const c = est.carro;
+    const ponto = typeof pontoOuFuncao === 'function' ? pontoOuFuncao(est) : pontoOuFuncao;
+    const querPousar = typeof pousar === 'function' ? pousar(est) : pousar;
     const dx = ponto.x - c.x;
     const dz = ponto.z - c.z;
     const d = Math.hypot(dx, dz);
@@ -65,7 +67,7 @@ function pilotar(estado, ponto, { segundos = 90, ate, pousar = false, tocar = tr
       direcaoLivre.frente = Math.abs(diff) < 0.6 && d > 1.2 + Math.abs(c.velocidade) * 0.75;
     }
     const entrada = { direcaoLivre };
-    if (pousar && c.fase === 'voando' && c.pousoPossivel && d < 3) entrada.pousar = true;
+    if (querPousar && c.fase === 'voando' && c.pousoPossivel && d < 3) entrada.pousar = true;
     if (tocar && est.acao && i % 15 === 0) entrada.acaoToque = true;
     const r = avancarPasseio(est, DT, entrada, mapa);
     est = r.estado;
@@ -348,6 +350,25 @@ describe('P20 E5 — ajudar a polícia com o holofote', () => {
     expect(r.estado.indiceMissao).toBe(0);
     expect(r.estado.missoes[0].policia).toBeLessThan(1);
   });
+
+  it('achando o guaxinim em velocidade, não pede para voltar enquanto freia por cima da moita', () => {
+    const est = plantaoNaMissao('holofote', { lugarForcado: 'parque', certa: 0 });
+    const m0 = est.missoes[0].moitas[0];
+    // Passa reto por cima da moita (sem frear) e só então volta para ela.
+    const longe = { x: m0.x + (m0.x - est.carro.x) * 3, z: m0.z + (m0.z - est.carro.z) * 3 };
+    let r = pilotar(est, longe, { tocar: false, segundos: 60, ate: e => e.missoes[0].fase === 'segurar' });
+    expect(Math.abs(r.estado.carro.velocidade)).toBeGreaterThan(2.5);
+    r = pilotar(r.estado, m0, { tocar: false, segundos: 12, ate: e => e.indiceMissao > 0 });
+    expect(tipos(r.eventos)).not.toContain('voltaComALuz');
+    expect(tipos(r.eventos)).toContain('missaoCumprida');
+
+    // Já segurando, se afasta: aí sim a voz pede para voltar, na hora.
+    let s = pilotar(est, m0, { tocar: false, segundos: 60, ate: e => e.missoes[0].fase === 'segurar' });
+    s = pilotar(s.estado, m0, { tocar: false, segundos: 6, ate: e => e.missoes[0].policia > 0.3 });
+    s = pilotar(s.estado, { x: m0.x + 40, z: m0.z }, { tocar: false, segundos: 3, ate: (_e, evs) => evs.some(ev => ev.tipo === 'voltaComALuz') });
+    expect(tipos(s.eventos)).toContain('voltaComALuz');
+    expect(s.segundos).toBeLessThan(2.5);
+  });
 });
 
 describe('P20 E5 — argolas no céu', () => {
@@ -403,6 +424,21 @@ describe('P20 E5 — foto da cidade', () => {
     }
   });
 
+  it('o marco sorteado fica longe do helicóptero (a torre de controle não sai saindo do heliporto)', () => {
+    const def = tipoDaMissao('foto');
+    const h = obterHeliponto('heliporto', mapa);
+    const inicio = plantaoNaMissao('foto');
+    const est = { ...inicio, carro: { ...inicio.carro, x: h.x, z: h.z } };
+    const vistos = new Set();
+    for (let k = 0; k < 60; k += 1) {
+      const m = def.prepararMissao({ estado: est, mapa, sortear: geradorComSemente(k + 1) });
+      vistos.add(m.lugar.tipo);
+      expect(Math.hypot(m.lugar.x - est.carro.x, m.lugar.z - est.carro.z)).toBeGreaterThan(45);
+    }
+    expect(vistos.has('torreDeControle')).toBe(false);
+    expect(vistos.size).toBe(6);
+  });
+
   it('perto mas de costas: a voz pede para virar (uma vez) e a foto espera', () => {
     const marco = marcosDaCidade(mapa).find(m => m.tipo === 'farol');
     let est = plantaoNaMissao('foto', { lugarForcado: marco.id });
@@ -419,4 +455,70 @@ describe('P20 E5 — foto da cidade', () => {
     expect(tipos(eventos).filter(t => t === 'viraParaOMarco')).toHaveLength(1);
     expect(est.acao).toBe(null);
   });
+});
+
+describe('P20 E6 — plantão do helicóptero inteiro', () => {
+  /**
+   * Piloto que joga o plantão como sai do convite (sem pular missão nem teleporte): segue o
+   * alvo da missão atual; no holofote olha as moitas em ordem; na foto para a 25 m do marco,
+   * de frente; pousa quando a missão pede um H.
+   */
+  function jogarPlantao(nivel, semente) {
+    let est = criarPasseio({ nivel, veiculo: 'helicoptero', direcao: 'livre', mapa, sortear: geradorComSemente(semente) });
+    const pedidos = est.missoes.map(m => tipoDaMissao(m.tipo).falaPedido(m));
+    const paradasDaFoto = new Map();
+    const alvo = e => {
+      const m = e.missoes[e.indiceMissao];
+      if (m?.tipo === 'holofote') {
+        if (m.fase === 'segurar') return m.moitas[m.certa];
+        return m.moitas[m.moitas.findIndex((_, i) => !(m.vistas || []).includes(i))] || m.moitas[m.certa];
+      }
+      if (m?.tipo === 'foto') {
+        if (!paradasDaFoto.has(e.indiceMissao)) {
+          const d = Math.hypot(m.lugar.x - e.carro.x, m.lugar.z - e.carro.z);
+          const k = Math.min(25, d - 1) / d;
+          paradasDaFoto.set(e.indiceMissao, { x: m.lugar.x - (m.lugar.x - e.carro.x) * k, z: m.lugar.z - (m.lugar.z - e.carro.z) * k });
+        }
+        return paradasDaFoto.get(e.indiceMissao);
+      }
+      return alvoAtualDe(e, mapa) || e.carro;
+    };
+    const pousar = e => {
+      const m = e.missoes[e.indiceMissao];
+      return Boolean(m && tipoDaMissao(m.tipo).helipontoAlvo?.(m, e));
+    };
+    const r = pilotar(est, alvo, { segundos: 1200, pousar, ate: e => e.concluido });
+    return { ...r, pedidos, tiposDoPlantao: est.missoes.map(m => m.tipo) };
+  }
+
+  const NIVEIS = { curto: 2, medio: 3, longo: 4 };
+  const tempos = [];
+  afterAll(() => { if (process.env.TEMPOS_DO_PLANTAO) console.log(tempos.join('\n')); });
+  for (const [nivel, n] of Object.entries(NIVEIS)) {
+    it(`${nivel}: ${n} chamados e o heliporto, jogados do começo ao fim em várias sementes`, () => {
+      for (const semente of [1, 2, 3, 4, 5, 6]) {
+        const r = jogarPlantao(nivel, semente);
+        const quem = `${nivel}/${semente}: ${r.tiposDoPlantao.join(',')}`;
+        expect(r.tiposDoPlantao, quem).toHaveLength(n + 1);
+        expect(r.tiposDoPlantao.at(-1), quem).toBe('heliporto');
+        expect(new Set(r.tiposDoPlantao.slice(0, -1)).size, quem).toBe(n);
+        for (const t of r.tiposDoPlantao.slice(0, -1)) expect(CHAMADOS_DO_HELICOPTERO, quem).toContain(t);
+        for (const fala of r.pedidos) expect(typeof fala === 'string' && fala.length > 10, quem).toBe(true);
+        expect(r.estado.concluido, quem).toBe(true);
+        expect(tipos(r.eventos).filter(t => t === 'missaoCumprida'), quem).toHaveLength(n + 1);
+        expect(tipos(r.eventos), quem).toContain('passeioConcluido');
+        // As marcas do helicóptero batem com os chamados do plantão.
+        const f = r.estado.feitos;
+        const conta = t => r.tiposDoPlantao.filter(x => x === t).length;
+        expect(f.resgates || 0, quem).toBe(conta('resgate'));
+        expect(f.incendiosDoAlto || 0, quem).toBe(conta('balde'));
+        expect(f.entregasNoAr || 0, quem).toBe(conta('entrega'));
+        expect(f.holofotes || 0, quem).toBe(conta('holofote'));
+        expect(f.argolas || 0, quem).toBe(conta('argolas'));
+        expect((f.fotos || []).length, quem).toBe(conta('foto'));
+        expect(r.segundos, quem).toBeLessThan(60 * (n + 2));
+        tempos.push(`${quem} → ${Math.round(r.segundos)} s`);
+      }
+    });
+  }
 });
