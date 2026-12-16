@@ -25,6 +25,8 @@ const CHAVE = 'jogos-elis:descobertas';
 export const ALTERNATIVAS_VALIDAS = [2, 3, 4];
 export const VOZES_VALIDAS = ['auto', 'gravada', 'sintetizada', 'sem-fala'];
 export const LABIRINTOS_VALIDOS = ['aventura', 'classico'];
+export const DIRECOES_CIDADE_VALIDAS = ['livre', 'trilho'];
+export const ACELERADORES_CIDADE_VALIDOS = ['padrao', 'auto', 'manual'];
 export const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 const PADRAO = Object.freeze({
@@ -34,6 +36,8 @@ const PADRAO = Object.freeze({
   tema: 'tudo',
   voz: 'auto',
   labirinto: 'aventura',
+  direcaoCidade: 'livre',
+  aceleradorCidade: 'padrao',
 });
 
 /** Vogais, letras do primeiro nome e um pequeno conjunto frequente. */
@@ -110,6 +114,12 @@ export function obterEstado(armazenamento = armazenamentoPadrao()) {
     tema: typeof salvo.tema === 'string' && salvo.tema ? salvo.tema : PADRAO.tema,
     voz: VOZES_VALIDAS.includes(salvo.voz) ? salvo.voz : PADRAO.voz,
     labirinto: LABIRINTOS_VALIDOS.includes(salvo.labirinto) ? salvo.labirinto : PADRAO.labirinto,
+    direcaoCidade: DIRECOES_CIDADE_VALIDAS.includes(salvo.direcaoCidade)
+      ? salvo.direcaoCidade
+      : PADRAO.direcaoCidade,
+    aceleradorCidade: ACELERADORES_CIDADE_VALIDOS.includes(salvo.aceleradorCidade)
+      ? salvo.aceleradorCidade
+      : PADRAO.aceleradorCidade,
     letras: normalizarLetras(salvo.letras, nome),
     atividades: salvo.atividades && typeof salvo.atividades === 'object' ? salvo.atividades : {},
     figurinhas: Array.isArray(salvo.figurinhas) ? salvo.figurinhas.filter(id => typeof id === 'string') : [],
@@ -142,8 +152,12 @@ function lerConquistas(salvo) {
 
 /** As preferências do adulto, sem o progresso junto. */
 export function obterConfiguracoes(armazenamento = armazenamentoPadrao()) {
-  const { nome, alternativas, tema, voz, labirinto, letras } = obterEstado(armazenamento);
-  return { nome, alternativas, tema, voz, labirinto, letras };
+  const {
+    nome, alternativas, tema, voz, labirinto, direcaoCidade, aceleradorCidade, letras,
+  } = obterEstado(armazenamento);
+  return {
+    nome, alternativas, tema, voz, labirinto, direcaoCidade, aceleradorCidade, letras,
+  };
 }
 
 /** Salva o que veio, mantém o resto e devolve as preferências que ficaram valendo. */
@@ -157,13 +171,23 @@ export function salvarConfiguracoes(novas = {}, armazenamento = armazenamentoPad
     tema: typeof novas.tema === 'string' && novas.tema ? novas.tema : estado.tema,
     voz: VOZES_VALIDAS.includes(novas.voz) ? novas.voz : estado.voz,
     labirinto: LABIRINTOS_VALIDOS.includes(novas.labirinto) ? novas.labirinto : estado.labirinto,
+    direcaoCidade: DIRECOES_CIDADE_VALIDAS.includes(novas.direcaoCidade)
+      ? novas.direcaoCidade
+      : estado.direcaoCidade,
+    aceleradorCidade: ACELERADORES_CIDADE_VALIDOS.includes(novas.aceleradorCidade)
+      ? novas.aceleradorCidade
+      : estado.aceleradorCidade,
   };
   if (Object.hasOwn(novas, 'letras')) {
     atualizado.letras = normalizarLetras(novas.letras, atualizado.nome);
   }
   gravar(atualizado, armazenamento);
-  const { nome, tema, voz, labirinto, letras } = atualizado;
-  return { nome, alternativas: atualizado.alternativas, tema, voz, labirinto, letras };
+  const {
+    nome, tema, voz, labirinto, direcaoCidade, aceleradorCidade, letras,
+  } = atualizado;
+  return {
+    nome, alternativas: atualizado.alternativas, tema, voz, labirinto, direcaoCidade, aceleradorCidade, letras,
+  };
 }
 
 /**

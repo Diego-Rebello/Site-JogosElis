@@ -73,6 +73,64 @@ body a {
   transform: translateY(-4px);
 }
 
+/* Cor do carro da família (P20, D1): bolinhas grandes, a escolhida com aro amarelo. */
+.cores-familia {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 2px auto 6px;
+}
+
+.cores-familia[hidden] {
+  display: none;
+}
+
+.cor-familia {
+  width: 46px;
+  height: 46px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  background: var(--cor);
+  box-shadow: 0 0 0 3px #cbd5e1, 0 4px 0 #94a3b8;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.cor-familia:hover {
+  box-shadow: 0 0 0 3px #eab308, 0 4px 0 #94a3b8;
+}
+
+.cor-familia:focus-visible {
+  outline: 3px solid #0f5aa8;
+  outline-offset: 4px;
+}
+
+.cor-familia[aria-checked='true'] {
+  box-shadow: 0 0 0 5px #facc15, 0 0 0 9px rgba(250, 204, 21, 0.45), 0 6px 0 #ca8a04;
+  transform: translateY(-3px) scale(1.08);
+}
+
+.veiculo-cartao[hidden] {
+  display: none;
+}
+
+/* Com o 7.º e o 8.º cartão (carro da família e helicóptero, só na direção livre), todos cabem numa linha só. */
+@media (min-width: 761px) {
+  .veiculos {
+    flex-wrap: nowrap;
+    gap: 8px;
+    /* Sem isto a fileira de 8 cresce até o conteúdo e passa da borda do painel. */
+    width: 100%;
+    min-width: 0;
+  }
+
+  .veiculo-cartao {
+    width: 116px;
+    flex: 0 1 116px;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 760px) {
   .veiculos {
     max-width: 340px;
@@ -187,6 +245,24 @@ body a {
   background: #0d5c56;
 }
 
+.nivel--livre {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 380px);
+  min-height: 72px;
+  margin: 0 auto;
+  border: 4px solid transparent;
+  background: #0369a1;
+  box-shadow: 0 4px 0 #075985;
+  white-space: nowrap;
+}
+
+.nivel--livre:hover {
+  background: #0284c7;
+}
+
 .niveis .nivel.nivel--destaque {
   border-color: #facc15;
   box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.5), 0 4px 0 rgba(0, 0, 0, 0.35);
@@ -259,8 +335,15 @@ body a {
   min-width: 72px;
   min-height: 72px;
   padding: 0;
+  flex-direction: column;
+  gap: 2px;
   font-size: 1.75rem;
   border-radius: 18px;
+}
+
+#trocar-camera[aria-pressed='true'] {
+  background-color: #075985;
+  box-shadow: 0 2px 0 #0c4a6e, 0 0 0 3px #facc15;
 }
 
 .painel button:disabled,
@@ -465,6 +548,40 @@ body a {
   font-weight: 700;
 }
 
+/* Minimapa da cidade grande (minimapa.js): redondo, no canto de cima à esquerda. */
+.minimapa {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 3;
+  width: 150px;
+  height: 150px;
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgba(7, 89, 133, 0.35);
+  background: #bfe8a6;
+  pointer-events: none;
+}
+
+.minimapa[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 600px) {
+  .minimapa {
+    width: 108px;
+    height: 108px;
+    border-width: 3px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  .minimapa {
+    top: auto;
+    bottom: 120px;
+  }
+}
+
 /* Pista do incêndio: círculo com o fogo e fumacinhas subindo, na borda da tela, e uma seta
    apontando para a casa em chamas (tela.js, atualizarPistaDoFogo). */
 .pista-fogo {
@@ -485,12 +602,58 @@ body a {
 .pista-fogo__icone {
   position: absolute;
   inset: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 56px;
   height: 56px;
   padding: 7px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 4px #f97316, 0 4px 10px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+}
+
+.pista-fogo__icone > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pista-fogo--missao .pista-fogo__fumaca {
+  display: none;
+}
+
+.pista-fogo--missao .pista-fogo__icone {
+  padding: 6px;
+  box-shadow: 0 0 0 4px #0ea5e9, 0 4px 10px rgba(15, 23, 42, 0.35);
+}
+
+.pista-fogo--missao .pista-fogo__seta::after {
+  border-left-color: #0ea5e9;
+}
+
+.pista-fogo--missao .icone-casa {
+  gap: 2px;
+}
+
+.pista-fogo--missao .icone-casa img {
+  width: 22px;
+  height: 22px;
+}
+
+.pista-fogo--missao .icone-casa__numero {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  font-size: 0.9rem;
+}
+
+.pista-fogo--missao .icone-balao {
+  width: 20px;
+  height: 24px;
+  margin-bottom: 5px;
 }
 
 .pista-fogo__seta {
@@ -708,6 +871,81 @@ body a {
 .botao--baixar-ponte:active {
   transform: translateX(-50%) translateY(3px);
   box-shadow: 0 2px 0 #8f1a20;
+}
+
+.botao--voltar-rua {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  transform: translateX(-50%);
+  min-height: 80px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  border: 4px solid #fde047;
+  background-color: #0284c7;
+  box-shadow: 0 5px 0 #075985, 0 8px 18px rgba(15, 23, 42, 0.28);
+  font-size: 1.35rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.botao--voltar-rua:hover {
+  background-color: #0369a1;
+}
+
+.botao--voltar-rua:active {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 2px 0 #075985;
+}
+
+/* --- Pousar o helicóptero (P20, Fase E): aparece voando perto de um H ------ */
+
+.botao--pousar {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  transform: translateX(-50%);
+  min-height: 80px;
+  padding: 12px 30px;
+  border-radius: 999px;
+  border: 4px solid #fde047;
+  background-color: #2b2f36;
+  box-shadow: 0 5px 0 #0f1115, 0 8px 18px rgba(15, 23, 42, 0.28);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+  animation: pousar-pulsa 1.1s ease-in-out infinite;
+}
+
+.pousar__h {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 6px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+.botao--pousar:hover {
+  background-color: #1d2026;
+}
+
+.botao--pousar:active {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 2px 0 #0f1115;
+  animation: none;
+}
+
+@keyframes pousar-pulsa {
+  50% { box-shadow: 0 5px 0 #0f1115, 0 0 0 8px rgba(253, 224, 71, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao--pousar { animation: none; }
 }
 
 /* --- Blocos do parque (pulos do dino) ------------------------------------- */
@@ -1005,8 +1243,13 @@ body a {
   .botao--seta,
   .botao--buzina,
   .niveis .nivel,
-  .veiculo-cartao {
+  .veiculo-cartao,
+  .cor-familia {
     transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .cor-familia[aria-checked='true'] {
+    transform: none;
   }
 
   .botao--seta-ajuda,
@@ -1240,5 +1483,55 @@ dialog.consultorio::backdrop {
 
   .consultorio__opcoes {
     gap: 12px;
+  }
+}
+
+/* --- Drive-thru da sorveteria (P20, D4): três casquinhas, uma por cor -------------------- */
+
+.sorveteria__figura {
+  width: 72px;
+  height: 72px;
+}
+
+.sorveteria__cone {
+  width: 54px;
+  height: 72px;
+}
+
+.sorveteria__opcao {
+  gap: 2px;
+}
+
+.sorveteria__nome {
+  font-size: 0.86rem;
+}
+
+.sorveteria .consultorio__cartao {
+  border-color: #ff6fa8;
+  box-shadow: 0 8px 0 #b8457a, 0 16px 36px rgba(15, 23, 42, 0.35);
+}
+
+/* Clarão da foto do helicóptero (P20, E5). */
+.flash-foto {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash-foto--ativo {
+  animation: flash-foto 0.6s ease-out;
+}
+
+@keyframes flash-foto {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-foto--ativo {
+    animation-duration: 0.3s;
   }
 }

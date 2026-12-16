@@ -137,6 +137,27 @@ export const missaoSocorro = registrarMissao({
   familia: 'trabalho',
   duracaoEstimada: 55,
   sorteiaLugar: true,
+  enquadramentoDaAcao: (missao, estado, mapa = MAPA) => {
+    const fase = estado?.socorro?.fase;
+    if (fase === 'entregando' || fase === 'consulta') {
+      return {
+        modo: 'lote',
+        pontoAlvo: mapa?.hospital?.entrada || mapa?.hospital || null,
+        distanciaLateral: 5.0,
+        distanciaFrontal: 5.2,
+        altura: 4.2,
+        alturaFoco: 1.5,
+      };
+    }
+    return {
+      modo: 'lote',
+      pontoAlvo: missao?.lugar?.paciente || missao?.lugar || null,
+      distanciaLateral: 5.0,
+      distanciaFrontal: 5.2,
+      altura: 4.0,
+      alturaFoco: 1.2,
+    };
+  },
   // Nos dois sentidos, a ambulância para com o bico 1 m antes do paciente (ou da porta do
   // hospital), sem passar do anel; a maca sai pela porta lateral e vai até ele.
   distanciaDeParada: (missao, alvo, estado, { distEixo, comprimento }) => {

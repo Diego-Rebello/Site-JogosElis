@@ -24,6 +24,13 @@ export const missaoIncendio = registrarMissao({
   duracaoEstimada: 45,
   sorteiaLugar: true,
   alinhamentoParada: 'frente',
+  enquadramentoDaAcao: Object.freeze({
+    modo: 'lote',
+    distanciaLateral: 4.5,
+    distanciaFrontal: 5.5,
+    altura: 4.2,
+    alturaFoco: 2.0,
+  }),
   prepararMissao: ({
     estado,
     mapa = MAPA,

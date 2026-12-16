@@ -30,6 +30,13 @@ export const missaoCombustivel = registrarMissao({
   duracaoEstimada: 40,
   sorteiaLugar: true,
   alinhamentoParada: 'frente',
+  enquadramentoDaAcao: Object.freeze({
+    modo: 'rua',
+    distanciaLateral: 4.2,
+    distanciaFrontal: 5.2,
+    altura: 4.0,
+    alturaFoco: 1.5,
+  }),
   // Vindo por trás (mesma faixa), a frente do tanque para a 3 m do centro do carro parado:
   // ~1,5 m de vão, como na referência (com 1,9 a cabine tampava a traseira do carro na câmera do
   // jogo). Vindo de frente (outra faixa), para a 1,9 m, ao lado. As duas ≤ 3 m do carro (1.3).

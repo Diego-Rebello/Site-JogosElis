@@ -45,6 +45,19 @@
           <button class="veiculo-cartao" type="button" data-veiculo="ambulancia" aria-label="Ambulância" aria-pressed="false">
             <img src="/figuras/cidade/veiculos/ambulancia.png" alt="" aria-hidden="true" width="116" height="77">
           </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="familia" aria-label="Carro da família" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/familia-vermelho.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+          <button class="veiculo-cartao" type="button" data-veiculo="helicoptero" aria-label="Helicóptero de resgate" aria-pressed="false">
+            <img src="/figuras/cidade/veiculos/helicoptero.png" alt="" aria-hidden="true" width="116" height="77">
+          </button>
+        </div>
+        <div class="cores-familia" id="cores-familia" role="radiogroup" aria-label="Cor do carro da família" hidden>
+          <button class="cor-familia" type="button" role="radio" data-cor="vermelho" aria-label="Vermelho" aria-checked="true" style="--cor: #d8262f"></button>
+          <button class="cor-familia" type="button" role="radio" data-cor="prata" aria-label="Prata" aria-checked="false" style="--cor: #b9c2cc"></button>
+          <button class="cor-familia" type="button" role="radio" data-cor="preto" aria-label="Preto" aria-checked="false" style="--cor: #2a2e35"></button>
+          <button class="cor-familia" type="button" role="radio" data-cor="branco" aria-label="Branco" aria-checked="false" style="--cor: #f3f5f8"></button>
+          <button class="cor-familia" type="button" role="radio" data-cor="azul" aria-label="Azul-marinho" aria-checked="false" style="--cor: #1f3a7a"></button>
         </div>
         <div class="niveis" role="group" aria-label="Escolha o tamanho do passeio">
           <button class="botao botao--gigante nivel nivel--curto" id="passeio-curto" type="button" data-nivel="curto">
@@ -60,6 +73,9 @@
             <span class="nivel__estrelas" aria-hidden="true">🦕</span> Parque do Dino
           </button>
         </div>
+        <button class="botao botao--gigante nivel nivel--livre" id="convite-passeio-livre" type="button">
+          <span class="nivel__estrelas" aria-hidden="true">🏙️</span> Passear livre
+        </button>
         <ul class="faixa-conquistas" id="faixa-conquistas" aria-label="Conquistas do Passeio na Cidade: toque para ouvir" hidden></ul>
         <p class="convite__texto" id="texto-convite-fala" hidden></p>
         <p class="convite__texto" id="aviso-voz" hidden></p>
@@ -68,6 +84,7 @@
       <div class="tela tela-passeio" id="tela-passeio" hidden>
         <div class="palco" id="palco" tabindex="-1">
           <canvas class="palco__canvas" id="cidade" role="img" aria-label="Cidade em 3D do Passeio na Cidade">Cidade em 3D do Passeio na Cidade.</canvas>
+          <div class="flash-foto" id="flash-foto" aria-hidden="true"></div>
 
           <div class="painel" id="painel">
             <div class="missao-cartao" id="missao-cartao">
@@ -77,6 +94,10 @@
             </div>
 
             <div class="painel__acoes">
+              <button class="botao botao--painel" id="trocar-camera" type="button" aria-label="Trocar para vista do alto" aria-pressed="false" aria-keyshortcuts="V" hidden>
+                <span aria-hidden="true">🎥</span>
+                <span class="botao__tecla" aria-hidden="true">V</span>
+              </button>
               <button class="botao botao--painel" id="repetir" type="button" aria-label="Ouvir de novo" disabled>🔊</button>
               <button class="botao botao--painel" id="tela-cheia" type="button" aria-label="Entrar em tela cheia" aria-pressed="false" hidden>⛶</button>
               <button class="botao botao--painel" id="pausar" type="button" aria-label="Pausar o passeio">⏸</button>
@@ -88,15 +109,19 @@
             <span class="roteiro__fala" id="roteiro-fala"></span>
           </div>
 
+          <!-- Minimapa da cidade grande (P20, C7): o veículo no meio, o alvo piscando. -->
+          <canvas class="minimapa" id="minimapa" width="300" height="300" aria-hidden="true" hidden></canvas>
           <div class="retorno" id="retorno" aria-live="polite"></div>
           <div class="medidor-dev" id="medidor-dev" aria-hidden="true" hidden></div>
-          <!-- Pista do incêndio: fogo com fumaça na borda da tela, apontando para a casa quando ela está fora. -->
+          <!-- Pista na borda da tela: aponta para o alvo da missão atual quando ele está fora da vista. -->
           <div class="pista-fogo" id="pista-fogo" aria-hidden="true" hidden>
             <span class="pista-fogo__seta" id="pista-fogo-seta"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--1"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--2"></span>
             <span class="pista-fogo__fumaca pista-fogo__fumaca--3"></span>
-            <img class="pista-fogo__icone" src="/figuras/cidade/fogo.svg" alt="" width="40" height="40">
+            <span class="pista-fogo__icone" id="pista-fogo-icone">
+              <img src="/figuras/cidade/fogo.svg" alt="" width="40" height="40">
+            </span>
           </div>
 
           <button class="botao botao--acao" id="botao-acao" type="button" aria-label="Jogar água" hidden>
@@ -113,6 +138,16 @@
           <button class="botao botao--baixar-ponte" id="baixar-ponte" type="button" hidden>
             <span aria-hidden="true">👇</span> Baixar a ponte
             <span class="botao__tecla" aria-hidden="true">Enter</span>
+          </button>
+
+          <button class="botao botao--voltar-rua" id="voltar-rua" type="button" aria-keyshortcuts="Enter" hidden>
+            <span aria-hidden="true">↩️</span> Voltar para a rua
+            <span class="botao__tecla" aria-hidden="true">Enter</span>
+          </button>
+
+          <button class="botao botao--pousar" id="pousar" type="button" aria-keyshortcuts="Space" hidden>
+            <span class="pousar__h" aria-hidden="true">H</span> Pousar
+            <span class="botao__tecla" aria-hidden="true">Espaço</span>
           </button>
 
           <div class="blocos-botoes" id="blocos-botoes" role="group" aria-label="Blocos do parque: toque no número para o dino pular" hidden>
@@ -194,6 +229,39 @@
         </button>
         <button class="consultorio__opcao" type="button" data-cuidado="termometro">
           <img src="/figuras/cidade/termometro.svg" alt="" aria-hidden="true">Termômetro<span class="consultorio__tecla" aria-hidden="true">3</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="consultorio sorveteria" id="sorveteria" closedby="none" aria-labelledby="sorveteria-pergunta">
+    <div class="consultorio__cartao">
+      <img class="sorveteria__figura" src="/figuras/cidade/sorvete.svg" alt="" aria-hidden="true">
+      <h2 class="consultorio__pergunta" id="sorveteria-pergunta" tabindex="-1" autofocus>Escolhe o sorvete</h2>
+      <div class="consultorio__opcoes" role="group" aria-label="Escolha o sorvete">
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">1</span>
+        </button>
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">2</span>
+        </button>
+        <button class="consultorio__opcao sorveteria__opcao" type="button" data-sorvete="rosa" style="--sabor: #ff8fc8">
+          <svg class="sorveteria__cone" viewBox="0 0 60 80" aria-hidden="true">
+            <path d="M14 34 L30 78 L46 34 Z" fill="#e3a857" stroke="#9a6a2c" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M18 44 L40 40 M22 56 L37 52 M20 38 L34 62 M30 36 L40 50" stroke="#9a6a2c" stroke-width="1.6" fill="none"/>
+            <circle cx="30" cy="24" r="17" fill="var(--sabor)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+            <circle cx="24" cy="18" r="4" fill="rgba(255,255,255,.55)"/>
+          </svg><span class="sorveteria__nome">Rosa</span><span class="consultorio__tecla" aria-hidden="true">3</span>
         </button>
       </div>
     </div>

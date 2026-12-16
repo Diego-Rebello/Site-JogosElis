@@ -3,7 +3,7 @@ import { numeroPorExtenso, registrarMissao } from './registro.js';
 
 export const missaoCasa = registrarMissao({
   tipo: 'casa',
-  veiculos: ['carro'],
+  veiculos: ['carro', 'familia'],
   familia: 'casa',
   // Medição com robô (20 sementes): média 4,4 s; com folga da criança: 25 s (Etapa E1).
   duracaoEstimada: 25,

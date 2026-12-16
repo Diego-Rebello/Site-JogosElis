@@ -4,7 +4,7 @@
  * para manter o orçamento por quadro abaixo de 150 chamadas mesmo em mapas grandes.
  */
 import * as THREE from 'three';
-import { MAPA, limitesDoMapa } from '../mapa.js';
+import { FOLGA_DAS_PONTES_FIXAS, MAPA, limitesDoMapa } from '../mapa.js';
 import { COR, material } from './materiais.js';
 import {
   acenderSemaforo,
@@ -13,7 +13,6 @@ import {
   criarArvore,
   criarBalao,
   criarBlocoDePular,
-  criarCasa,
   criarCerca,
   criarChave,
   criarGaragem,
@@ -22,7 +21,6 @@ import {
   criarPonte,
   criarPortao,
   criarPoste,
-  criarPredio,
   criarSemaforo,
   juntarPorMaterial,
   malha,
@@ -44,6 +42,21 @@ import {
   criarNinho,
 } from './pecas-parque.js';
 import { criarVeiculo, descartarObjeto3D } from './veiculos.js';
+import { COR_BAIRRO, criarConstrucao, criarPiso, criarPonteFixa } from './pecas-bairros.js';
+import {
+  atualizarNiveisDeDetalhe,
+  juntarVersoesSimplesNumLote,
+  montarVersaoSimples,
+  retanguloQueCobre,
+} from './detalhe.js';
+import { retanguloDaConstrucao } from '../mapa.js';
+
+/** Cidade grande (P20): o mapa tem bairros. A cidade de hoje e o mapa 8 × 6 não têm. */
+const ehCidadeGrande = mapa => Boolean(mapa.areas?.length);
+
+const dentroDeAlgum = (x, z, regioes) => (regioes || []).some(
+  r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1,
+);
 
 function juntarSetor(nome, grupoBruto) {
   const setor = juntarPorMaterial(grupoBruto, { ignorarDinamicos: true });
@@ -53,6 +66,14 @@ function juntarSetor(nome, grupoBruto) {
 
 function adicionarCalcadaEQuintal(grupo, quadra) {
   const { calcada: c, lote: l } = quadra;
+  if (quadra.semCalcada) {
+    // Sítio do Vovô: sem meio-fio nem calçada, só grama até a estrada de terra.
+    const gramado = caixa(c.x1 - c.x0, 0.04, c.z1 - c.z0, COR.quintal);
+    gramado.position.set((c.x0 + c.x1) / 2, 0.19, (c.z0 + c.z1) / 2);
+    gramado.castShadow = false;
+    grupo.add(gramado);
+    return;
+  }
   const meio = caixa(c.x1 - c.x0, 0.16, c.z1 - c.z0, COR.meioFio);
   meio.position.set((c.x0 + c.x1) / 2, 0.08, (c.z0 + c.z1) / 2);
   meio.castShadow = false;
@@ -169,10 +190,11 @@ function montarSetorQuadra(
 ) {
   const bruto = new THREE.Group();
   adicionarCalcadaEQuintal(bruto, quadra);
+  for (const piso of quadra.pisos || []) bruto.add(criarPiso({ ...piso, y: piso.y ?? 0.21 }));
 
   for (const item of quadra.construcoes) {
-    const peca = item.tipo === 'predio' ? criarPredio(item) : criarCasa(item);
-    peca.position.set(item.x, 0.2, item.z);
+    const peca = criarConstrucao(item);
+    peca.position.set(item.x, item.y ?? 0.2, item.z);
     peca.rotation.y = item.rotacaoY;
     const loteObra = item.tipo === 'predio'
       ? lotesObra.find(l => Math.hypot(l.x - item.x, l.z - item.z) < 0.35)
@@ -269,7 +291,12 @@ function adicionarFaixaDePedestre(grupo, x, z, ao, mat) {
 }
 
 function montarSetoresRuas(mapa, limites) {
-  const asfalto = material(COR.asfalto, { roughness: 0.92 });
+  const asfaltoBase = material(COR.asfalto, { roughness: 0.92 });
+  const terra = material(COR_BAIRRO.terra, { roughness: 0.95 });
+  const regioesDeTerra = mapa.trechosDeTerra || [];
+  const ehTerra = (x, z) => dentroDeAlgum(x, z, regioesDeTerra);
+  const asfaltoEm = (x, z) => (ehTerra(x, z) ? terra : asfaltoBase);
+  const asfalto = asfaltoBase;
   const branco = material(COR.faixaBranca, { roughness: 0.6 });
   const amarelo = material(COR.faixaAmarela, { roughness: 0.6 });
   const meiaRua = mapa.meiaRua;
@@ -286,9 +313,10 @@ function montarSetoresRuas(mapa, limites) {
     const bruto = new THREE.Group();
 
     for (const x of mapa.ruasX) {
-      const rua = malha(new THREE.BoxGeometry(meiaRua * 2, 0.06, z1 - z0), asfalto, { sombra: false });
+      const rua = malha(new THREE.BoxGeometry(meiaRua * 2, 0.06, z1 - z0), asfaltoEm(x, (z0 + z1) / 2), { sombra: false });
       rua.position.set(x, 0.03, (z0 + z1) / 2);
       bruto.add(rua);
+      if (ehTerra(x, (z0 + z1) / 2)) continue;
       adicionarFaixasTracejadas(bruto, {
         x,
         inicio: z0,
@@ -302,27 +330,38 @@ function montarSetoresRuas(mapa, limites) {
 
     if (j < mapa.ruasZ.length) {
       const z = mapa.ruasZ[j];
-      const ruaZ = malha(
-        new THREE.BoxGeometry(limites.largura, 0.061, meiaRua * 2),
-        asfalto,
-        { sombra: false },
-      );
-      ruaZ.position.set(limites.centroX, 0.031, z);
-      bruto.add(ruaZ);
-      adicionarFaixasTracejadas(bruto, {
-        z,
-        inicio: limites.xMin,
-        fim: limites.xMax,
-        ao: 'x',
-        cruzamentos: mapa.ruasX,
-        meiaRua,
-        mat: amarelo,
-      });
+      // Com estradas de terra, a rua é cortada nos cruzamentos e cada pedaço tem o seu piso.
+      const cortes = regioesDeTerra.length
+        ? [limites.xMin, ...mapa.ruasX, limites.xMax]
+        : [limites.xMin, limites.xMax];
+      for (let k = 0; k < cortes.length - 1; k += 1) {
+        const xa = cortes[k];
+        const xb = cortes[k + 1];
+        const meioX = (xa + xb) / 2;
+        const ruaZ = malha(
+          new THREE.BoxGeometry(xb - xa, 0.061, meiaRua * 2),
+          asfaltoEm(meioX, z),
+          { sombra: false },
+        );
+        ruaZ.position.set(meioX, 0.031, z);
+        bruto.add(ruaZ);
+        if (ehTerra(meioX, z)) continue;
+        adicionarFaixasTracejadas(bruto, {
+          z,
+          inicio: xa,
+          fim: xb,
+          ao: 'x',
+          cruzamentos: mapa.ruasX,
+          meiaRua,
+          mat: amarelo,
+        });
+      }
 
       for (const x of mapa.ruasX) {
-        const quadrado = malha(new THREE.BoxGeometry(meiaRua * 2, 0.064, meiaRua * 2), asfalto, { sombra: false });
+        const quadrado = malha(new THREE.BoxGeometry(meiaRua * 2, 0.064, meiaRua * 2), asfaltoEm(x, z), { sombra: false });
         quadrado.position.set(x, 0.033, z);
         bruto.add(quadrado);
+        if (ehTerra(x, z)) continue;
         adicionarFaixaDePedestre(bruto, x, z + meiaRua + 0.9, 'z', branco);
         adicionarFaixaDePedestre(bruto, x, z - meiaRua - 0.9, 'z', branco);
         adicionarFaixaDePedestre(bruto, x + meiaRua + 0.9, z, 'x', branco);
@@ -336,7 +375,7 @@ function montarSetoresRuas(mapa, limites) {
       }
     }
 
-    setores.push(juntarSetor(`faixa-rua-${j}`, bruto));
+    setores.push(...juntarPorRegiao(mapa, `faixa-rua-${j}`, semSombraNaCidadeGrande(mapa, bruto)));
   }
 
   const brutoParqueRua = new THREE.Group();
@@ -349,19 +388,154 @@ function montarSetoresRuas(mapa, limites) {
   brutoParqueRua.add(ruaParque);
   setores.push(juntarSetor('rua-parque', brutoParqueRua));
 
+  const setorSul = montarSetorRuasSul(mapa, { asfalto, amarelo, branco });
+  if (setorSul) setores.push(setorSul);
+
   return setores;
+}
+
+/**
+ * Ruas ao sul do rio (cidade grande): cada segmento vai de ponta a ponta, mais 3,5 m depois de
+ * uma ponta sem saída (onde fica o cavalete). A rua que sai de uma ponte fixa começa na margem.
+ */
+function montarSetorRuasSul(mapa, { asfalto, amarelo, branco }) {
+  const ruas = mapa.ruasSul || [];
+  if (!ruas.length) return null;
+  const meiaRua = mapa.meiaRua;
+  const bruto = new THREE.Group();
+  const pontas = new Set((mapa.interdicoes || []).map(i => i.no));
+  const extra = id => (pontas.has(id) ? 3.6 : meiaRua);
+
+  for (const r of ruas) {
+    if (r.x !== undefined) {
+      const z0 = r.z0 - (r.z0 <= mapa.rio.sul + 1e-6 ? 0.4 : extra(`x${r.x}z${r.z0}`));
+      const z1 = r.z1 + extra(`x${r.x}z${r.z1}`);
+      const rua = malha(new THREE.BoxGeometry(meiaRua * 2, 0.06, z1 - z0), asfalto, { sombra: false });
+      rua.position.set(r.x, 0.03, (z0 + z1) / 2);
+      bruto.add(rua);
+      adicionarFaixasTracejadas(bruto, {
+        x: r.x, inicio: z0, fim: z1, ao: 'z', cruzamentos: ruas.filter(h => h.z !== undefined).map(h => h.z), meiaRua, mat: amarelo,
+      });
+    } else {
+      const x0 = r.x0 - extra(`x${r.x0}z${r.z}`);
+      const x1 = r.x1 + extra(`x${r.x1}z${r.z}`);
+      const rua = malha(new THREE.BoxGeometry(x1 - x0, 0.061, meiaRua * 2), asfalto, { sombra: false });
+      rua.position.set((x0 + x1) / 2, 0.031, r.z);
+      bruto.add(rua);
+      const cruzamentos = ruas.filter(v => v.x !== undefined && v.x > r.x0 && v.x < r.x1).map(v => v.x);
+      adicionarFaixasTracejadas(bruto, {
+        z: r.z, inicio: x0, fim: x1, ao: 'x', cruzamentos, meiaRua, mat: amarelo,
+      });
+      for (const x of cruzamentos) {
+        adicionarFaixaDePedestre(bruto, x, r.z + meiaRua + 0.9, 'z', branco);
+        adicionarFaixaDePedestre(bruto, x + meiaRua + 0.9, r.z, 'x', branco);
+        adicionarFaixaDePedestre(bruto, x - meiaRua - 0.9, r.z, 'x', branco);
+      }
+    }
+  }
+  return juntarSetor('ruas-sul', semSombraNaCidadeGrande(mapa, bruto));
+}
+
+/** Pontes fixas da cidade grande (concreto, sem alavanca). */
+function montarSetorPontesFixas(mapa) {
+  if (!mapa.pontesFixas?.length) return null;
+  const bruto = new THREE.Group();
+  const vao = mapa.rio.sul - mapa.rio.norte;
+  for (const p of mapa.pontesFixas) {
+    const ponte = criarPonteFixa({ vao, meiaRua: mapa.meiaRua, folga: FOLGA_DAS_PONTES_FIXAS });
+    ponte.position.set(p.x, 0.06, mapa.rio.norte);
+    bruto.add(ponte);
+  }
+  return juntarSetor('pontes-fixas', bruto);
+}
+
+/** Lagos: água (como a do rio) e uma borda de areia de 2 m. */
+function montarSetorLagos(mapa) {
+  if (!mapa.lagos?.length) return null;
+  const bruto = new THREE.Group();
+  // Água por cima do chão (o lago não afunda o terreno), opaca para não brigar com a do rio.
+  const aguaMat = material(COR.agua, { roughness: 0.12, metalness: 0.05 });
+  for (const l of mapa.lagos) {
+    const agua = malha(new THREE.BoxGeometry(l.x1 - l.x0, 0.08, l.z1 - l.z0), aguaMat, { sombra: false });
+    agua.position.set((l.x0 + l.x1) / 2, 0.05, (l.z0 + l.z1) / 2);
+    bruto.add(agua);
+    if (l.areia !== false) {
+      for (const [x0, x1, z0, z1] of [
+        [l.x0 - 2, l.x1 + 2, l.z0 - 2, l.z0],
+        [l.x0 - 2, l.x1 + 2, l.z1, l.z1 + 2],
+        [l.x0 - 2, l.x0, l.z0, l.z1],
+        [l.x1, l.x1 + 2, l.z0, l.z1],
+      ]) {
+        bruto.add(criarPiso({ x0, x1, z0, z1, cor: COR_BAIRRO.areia, y: 0.03 }));
+      }
+    }
+  }
+  return juntarSetor('lagos', bruto);
+}
+
+/** Uma área fora da grade (ao sul do rio): pisos, construções, árvores e postes num setor só. */
+function montarSetorExtra(extra) {
+  const bruto = new THREE.Group();
+  for (const piso of extra.pisos || []) bruto.add(criarPiso(piso));
+  for (const item of extra.construcoes || []) {
+    const peca = criarConstrucao(item);
+    peca.position.set(item.x, item.y ?? 0.2, item.z);
+    peca.rotation.y = item.rotacaoY || 0;
+    bruto.add(peca);
+  }
+  for (const item of extra.arvores || []) {
+    const a = criarArvore(item);
+    a.position.set(item.x, item.y, item.z);
+    bruto.add(a);
+  }
+  for (const item of extra.postes || []) {
+    const p = criarPoste();
+    p.position.set(item.x, item.y, item.z);
+    bruto.add(p);
+  }
+  return juntarSetor(`extra-${extra.id}`, bruto);
 }
 
 /** Cavalete, cones e placa em cada rua sem saída, todos num setor só (poucas chamadas). */
 function montarSetorInterdicoes(mapa) {
-  const bruto = new THREE.Group();
+  // Na cidade grande os cavaletes ficam espalhados pelo mapa todo: um setor por região de
+  // 66 m, para o three descartar os que estão fora da tela (e fora da sombra).
+  const regiao = item => (ehCidadeGrande(mapa) ? `${Math.floor((item.x + 200) / 66)}-${Math.floor((item.z + 200) / 66)}` : 'todas');
+  const grupos = new Map();
   for (const item of mapa.interdicoes) {
+    const chave = regiao(item);
+    if (!grupos.has(chave)) grupos.set(chave, new THREE.Group());
     const peca = criarInterdicao({ meiaRua: mapa.meiaRua, giroPlaca: Math.PI - item.giroY });
     peca.position.set(item.x, 0.06, item.z);
     peca.rotation.y = item.giroY;
-    bruto.add(peca);
+    grupos.get(chave).add(peca);
   }
-  return juntarSetor('interdicoes', bruto);
+  if (!ehCidadeGrande(mapa)) return juntarSetor('interdicoes', grupos.get('todas') || new THREE.Group());
+  const setor = new THREE.Group();
+  setor.name = 'interdicoes';
+  for (const [chave, bruto] of grupos) setor.add(juntarSetor(`interdicoes-${chave}`, bruto));
+  return setor;
+}
+
+/**
+ * Cidade grande: em vez de um setor para a faixa toda (264 m de ponta a ponta), um por coluna
+ * de bairros (oeste, meio, leste), para o three descartar o que fica fora da tela.
+ */
+function juntarPorRegiao(mapa, nome, bruto) {
+  if (!ehCidadeGrande(mapa)) return [juntarSetor(nome, bruto)];
+  const colunas = new Map();
+  for (const filho of [...bruto.children]) {
+    const coluna = filho.position.x < -48 ? 'oeste' : filho.position.x > 48 ? 'leste' : 'meio';
+    if (!colunas.has(coluna)) colunas.set(coluna, new THREE.Group());
+    colunas.get(coluna).add(filho);
+  }
+  return [...colunas].map(([coluna, grupo]) => juntarSetor(`${nome}-${coluna}`, grupo));
+}
+
+/** Cidade grande: o que é pintado no chão (faixas, tracejado) não faz sombra (nem entra no passe dela). */
+function semSombraNaCidadeGrande(mapa, bruto) {
+  if (ehCidadeGrande(mapa)) bruto.traverse(o => { o.castShadow = false; });
+  return bruto;
 }
 
 function montarSetorRio(mapa, limites) {
@@ -375,7 +549,7 @@ function montarSetorRio(mapa, limites) {
   chaoNorte.position.set(limites.centroX, -0.2, (mapa.rio.norte + limites.zMin - margem) / 2);
   chaoNorte.castShadow = false;
 
-  const chaoSul = caixa(larguraTotal, 0.4, compSul, COR.gramaParque);
+  const chaoSul = caixa(larguraTotal, 0.4, compSul, mapa.corChaoSul ?? COR.gramaParque);
   chaoSul.position.set(limites.centroX, -0.2, (mapa.rio.sul + limites.zMax + margem) / 2);
   chaoSul.castShadow = false;
 
@@ -407,7 +581,15 @@ function montarSetorParque(mapa, raizDinamicos) {
   bruto.add(quintalParque);
 
   for (const c of mapa.cercas) {
-    bruto.add(criarCerca(c.x0, c.x1, c.z));
+    if (c.x !== undefined) {
+      // Cerca norte-sul: a mesma cerca, girada 90° (o x local vira o z do mundo).
+      const cerca = criarCerca(c.z0, c.z1, 0);
+      cerca.rotation.y = -Math.PI / 2;
+      cerca.position.x = c.x;
+      bruto.add(cerca);
+    } else {
+      bruto.add(criarCerca(c.x0, c.x1, c.z));
+    }
   }
 
   for (const item of p.arvores) {
@@ -471,7 +653,7 @@ function montarSetorParque(mapa, raizDinamicos) {
 }
 
 /** Monta toda a cidade 3D a partir do mapa e devolve `{ raiz, setores, dinamicos }`. */
-export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false } = {}) {
+export function montarCidade(mapa = MAPA, { veiculo = 'carro', corDaFamilia = null, economica = false } = {}) {
   const limites = limitesDoMapa(mapa);
   const raiz = new THREE.Group();
   raiz.name = `cidade-${mapa.nome}`;
@@ -503,6 +685,9 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
   const setorRio = montarSetorRio(mapa, limites);
   const setorInterdicoes = montarSetorInterdicoes(mapa);
   const { setorParque, garagem } = montarSetorParque(mapa, grupoDinamicos);
+  const setorPontesFixas = montarSetorPontesFixas(mapa);
+  const setorLagos = montarSetorLagos(mapa);
+  const setoresExtras = (mapa.extras || []).map(montarSetorExtra);
 
   let setorPocas = null;
   if (mapa.pocas?.length) {
@@ -548,8 +733,14 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
   torresPonte.position.copy(ponte.position);
   setorPonte.add(torresPonte);
 
+  // Cidade grande (C5): versão simples das quadras e áreas longe da câmera.
+  const niveisDeDetalhe = ehCidadeGrande(mapa) ? montarNiveisDeDetalhe(mapa, setorQuadras, setoresExtras, lotesObra) : [];
+  const loteSimples = niveisDeDetalhe.length ? juntarVersoesSimplesNumLote(niveisDeDetalhe) : null;
+
   grupoSetores.add(
     ...setorQuadras,
+    ...niveisDeDetalhe.map(n => n.simples),
+    ...(loteSimples ? [loteSimples] : []),
     ...setorRuas,
     setorInterdicoes,
     setorRio,
@@ -557,9 +748,12 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
     setorParque,
     ...(setorPocas ? [setorPocas] : []),
     ...(setorLavaRapido ? [setorLavaRapido] : []),
+    ...(setorPontesFixas ? [setorPontesFixas] : []),
+    ...(setorLagos ? [setorLagos] : []),
+    ...setoresExtras,
   );
 
-  const carro = criarVeiculo(veiculo);
+  const carro = criarVeiculo(veiculo, { corDaFamilia });
   carro.scale.setScalar(1.2);
   carro.position.set(mapa.carroInicial.x, mapa.carroInicial.y, mapa.carroInicial.z);
   carro.rotation.y = mapa.carroInicial.rotacaoY;
@@ -635,7 +829,11 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
       parque: setorParque,
       pocas: setorPocas,
       lavaRapido: setorLavaRapido,
+      pontesFixas: setorPontesFixas,
+      lagos: setorLagos,
+      extras: setoresExtras,
     },
+    niveisDeDetalhe,
     dinamicos: {
       carro,
       grupoDinamicos,
@@ -660,6 +858,54 @@ export function montarCidade(mapa = MAPA, { veiculo = 'carro', economica = false
   };
 }
 
+/** Uma versão simples por quadra e por área fora da grade, com o retângulo que ela ocupa. */
+function montarNiveisDeDetalhe(mapa, setorQuadras, setoresExtras, lotesObra) {
+  const deObra = c => c.tipo === 'predio' && lotesObra.some(l => Math.hypot(l.x - c.x, l.z - c.z) < 0.35);
+  const niveis = mapa.quadras.map((q, i) => {
+    const { calcada: c, lote: l } = q;
+    const chao = q.semCalcada
+      ? [{ ...c, y: 0.17, altura: 0.04, cor: COR.quintal }]
+      : [{ ...c, y: 0, altura: 0.18, cor: COR.calcada }, { ...l, y: 0.18, altura: 0.03, cor: COR.quintal }];
+    return {
+      cheio: setorQuadras[i],
+      simples: montarVersaoSimples(q.id, {
+        chao,
+        pisos: q.pisos || [],
+        construcoes: q.construcoes.filter(x => !deObra(x)),
+        lojas: (mapa.lojas || []).filter(x => x.quadra === q.chave),
+        hospital: mapa.hospital?.quadra === q.chave ? mapa.hospital : null,
+        arvores: q.arvores,
+        criarCompleto: criarConstrucao,
+      }),
+      ret: c,
+    };
+  });
+  (mapa.extras || []).forEach((e, i) => {
+    const ret = retanguloQueCobre([
+      ...e.construcoes.map(retanguloDaConstrucao),
+      ...(e.pisos || []),
+      ...e.arvores,
+    ]);
+    niveis.push({
+      cheio: setoresExtras[i],
+      simples: montarVersaoSimples(`extra-${e.id}`, {
+        pisos: e.pisos || [], construcoes: e.construcoes, arvores: e.arvores, criarCompleto: criarConstrucao,
+      }),
+      ret,
+    });
+  });
+  return niveis;
+}
+
+/**
+ * Antes de cada quadro: quadras longe da câmera (no chão) mostram a versão simples. Sem efeito
+ * na cidade de hoje (não tem níveis). Devolve quantas ficaram simples.
+ */
+export function atualizarDetalheDaCidade(cidade, camera) {
+  if (!cidade?.niveisDeDetalhe?.length || !camera) return 0;
+  return atualizarNiveisDeDetalhe(cidade.niveisDeDetalhe, camera.position);
+}
+
 /** Esconde ou mostra o prédio original de um lote de obra (`obra-1`..`obra-4`). */
 export function definirPredioDaObraVisivel(cidade, loteId, visivel) {
   const predio = cidade?.dinamicos?.prediosObra?.get(loteId);
@@ -673,12 +919,17 @@ export function restaurarPrediosDaObra(cidade) {
   for (const predio of mapa.values()) predio.visible = true;
 }
 
-/** Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do anterior. */
-export function trocarVeiculo(cidade, tipo = 'carro') {
+/**
+ * Troca o modelo 3D do veículo ativo na cidade descartando geometrias e materiais próprios do
+ * anterior. No carro da família, trocar só a cor também troca o modelo.
+ */
+export function trocarVeiculo(cidade, tipo = 'carro', { corDaFamilia = null } = {}) {
   const atual = cidade?.dinamicos?.carro;
   if (!atual) return null;
-  if (atual.userData?.tipo === tipo) return atual;
-  const novo = criarVeiculo(tipo);
+  if (atual.userData?.tipo === tipo && (tipo !== 'familia' || atual.userData?.cor === (corDaFamilia || atual.userData?.cor))) {
+    return atual;
+  }
+  const novo = criarVeiculo(tipo, { corDaFamilia });
   novo.scale.setScalar(1.2);
   novo.position.copy(atual.position);
   novo.rotation.copy(atual.rotation);

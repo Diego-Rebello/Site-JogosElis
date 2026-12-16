@@ -17,24 +17,48 @@ import {
 } from '../../shared/fala.js';
 import { tocar } from '../../shared/sons.js';
 import { carregarFonte } from './cena/materiais.js';
+import { poseDoCarro } from './animacoes.js';
 import { VISTAS_VALIDAS } from './cena/camera.js';
-import { aplicarEstadoVisual, definirQualidadeDaCidade, montarCidade } from './cena/cidade.js';
+import { avancarTransito, criarTransito, obstaculosDoTransito } from './transito.js';
+import { atualizarTransito3D, criarTransito3D } from './cena/transito-3d.js';
+import { obstaculosVivosDaMissao } from './chegada.js';
+import { desenharMinimapa, minimapaVisivel } from './minimapa.js';
+import { MARCOS } from './bairros-conteudo.js';
+import { RAIO_CARRO } from './colisao.js';
+import {
+  aplicarEstadoVisual,
+  atualizarDetalheDaCidade,
+  definirQualidadeDaCidade,
+  montarCidade,
+} from './cena/cidade.js';
 import { criarAvaliadorDeQualidade, criarMedidorDeQuadros } from './cena/desempenho.js';
 import { aguardarFiguras } from './cena/pecas-cidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarSincronizador } from './cena/sincronizar.js';
 import {
-  DURACAO_PULO_DINO, alavancaAtiva, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
-  criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis,
+  DURACAO_PULO_DINO, alavancaAtiva, alvoAtualDe, avancarPasseio, blocosTocaveis, carroNaCabeceiraDaPonte,
+  criarEstadoInicial, criarPasseio, missaoAtualDe, pularParaMissao, rotaAteAlvo, saidasDisponiveis, vezDoDino,
 } from './jogo.js';
 import { DEFINICAO_GRANDE, MAPA, criarMapa, saidasDoNo } from './mapa.js';
+import { AREAS, obterMapaGrande } from './bairros.js';
 import {
-  FALAS_FIXAS, FALAS_SEMAFORO, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado, falaDoPulo,
-  textoDaMissao, tipoDaMissao,
+  FALAS_FIXAS, FALAS_SEMAFORO, FALA_AJUDA_LIVRE, falaDaMissao, falaDeAcerto, falaDeErro, falaDePuloErrado,
+  falaDoPulo, textoDaMissao, tipoDaMissao,
 } from './missoes.js';
 import { CONTAGEM_FEMININA } from './missoes/estrelas.js';
 import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
+import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
+import { sacolasPorExtenso } from './missoes/mercado.js';
+import { FALAS_RESGATE } from './missoes/resgate.js';
+import { FALAS_BALDE } from './missoes/balde.js';
+import { FALAS_ENTREGA } from './missoes/entrega.js';
+import { FALAS_HOLOFOTE } from './missoes/holofote.js';
+import { FALAS_ARGOLAS } from './missoes/argolas.js';
+import { FALAS_FOTO } from './missoes/foto.js';
+import {
+  falaDicaDoSorvete, falaErroDoSorvete, falaPedidoDoSorvete, obterSabor,
+} from './missoes/sorveteria.js';
 import {
   DODOIS,
   alvoDoHospital,
@@ -42,6 +66,7 @@ import {
   falaDicaConsultorio,
   falaErroConsultorio,
   falaPerguntaConsultorio,
+  socorroTravaOCarro,
 } from './missoes/socorro.js';
 import {
   BOTOES_ACAO, FALAS_LEMBRETE_ACAO, criarAcao,
@@ -53,8 +78,9 @@ import { falaMusicaCerta, falaMusicaErrada } from './parque/musica.js';
 import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho.js';
 import { geradorComSemente } from './sorteio.js';
 import {
-  FALAS_VEICULOS, ehVeiculoDeTrabalho, ehVeiculoValido, lerVeiculoSalvo, obterVeiculo, salvarVeiculo,
-  veiculoDaBusca,
+  FALAS_VEICULOS, ehCorDaFamiliaValida, ehVeiculoDeTrabalho, ehVeiculoQueVoa, ehVeiculoValido,
+  lerCorDaFamilia, lerVeiculoSalvo, miniaturaDoVeiculo, obterCorDaFamilia, obterVeiculo,
+  salvarCorDaFamilia, salvarVeiculo, veiculoDaBusca, veiculoDisponivel,
 } from './veiculos.js';
 
 montarCabecalho('Passeio na Cidade');
@@ -71,6 +97,9 @@ const nivelParam = opcoesDev?.get('nivel');
 const nivelDev = ['curto', 'medio', 'longo', 'livre'].includes(nivelParam) ? nivelParam : null;
 const veiculoParam = opcoesDev?.get('veiculo');
 const veiculoDev = ehVeiculoValido(veiculoParam) ? veiculoParam : null;
+// `?cor=azul`: cor do carro da família (só DEV; no jogo vem do seletor do convite).
+const corParam = opcoesDev?.get('cor');
+const corDev = ehCorDaFamiliaValida(corParam) ? corParam : null;
 const missaoParam = opcoesDev?.get('missao');
 const missaoDev = missaoParam && tipoDaMissao(missaoParam) ? missaoParam : null;
 const brincadeiraDev = opcoesDev?.get('brincadeira') || null;
@@ -100,7 +129,6 @@ const acaoDev = acaoBruta !== null && acaoBruta !== undefined && acaoBruta !== '
 const vistaParam = opcoesDev?.get('vista');
 const vistaDev = VISTAS_VALIDAS.includes(vistaParam) ? vistaParam : 'jogo';
 const mapaParam = opcoesDev?.get('mapa');
-const mapaAtual = mapaParam === 'grande' ? criarMapa(DEFINICAO_GRANDE) : MAPA;
 const numeroDev = (nome, padrao) => (
   opcoesDev?.has(nome) ? Math.min(1, Math.max(0, Number(opcoesDev.get(nome)) || 0)) : padrao
 );
@@ -124,6 +152,21 @@ const sementeDev = sementeBruta !== null && sementeBruta !== undefined
   ? Number(sementeBruta)
   : null;
 const lugarDev = opcoesDev?.get('lugar') || null;
+const direcaoParam = opcoesDev?.get('direcao');
+const direcaoDev = ['livre', 'trilho'].includes(direcaoParam) ? direcaoParam : null;
+const aceleradorParam = opcoesDev?.get('acelerador');
+const aceleradorDev = ['padrao', 'auto', 'manual'].includes(aceleradorParam) ? aceleradorParam : null;
+const ajudasParam = opcoesDev?.get('ajudas');
+const ajudasDev = ['curto', 'medio', 'longo'].includes(ajudasParam) ? ajudasParam : null;
+const cameraParam = opcoesDev?.get('camera');
+const cameraDev = ['atras', 'alto'].includes(cameraParam) ? cameraParam : null;
+// `?alturaCamera=4`: altura da câmera de trás em metros (padrão 3,2), para comparar na R-1.
+const alturaCameraBruta = Number(opcoesDev?.get('alturaCamera'));
+const alturaCameraDev = alturaCameraBruta >= 1 && alturaCameraBruta <= 12 ? alturaCameraBruta : undefined;
+// `?detalhe=cheio`: cidade grande sem a versão simples das quadras longe (capturas de cima).
+const detalheCheioDev = opcoesDev?.get('detalhe') === 'cheio';
+// `?transito=0`: cidade grande sem os carros do trânsito (capturas e pilotos de teste).
+const semTransitoDev = opcoesDev?.get('transito') === '0';
 // `?trecho=x22z0,x0z0,12`: põe o carro nesse trecho, a essa distância do primeiro nó (capturas).
 const trechoDev = (opcoesDev?.get('trecho') || '').split(',');
 const CHAVE_HISTORICO_LUGARES = 'passeio-na-cidade:lugares';
@@ -170,10 +213,55 @@ if (!veiculoDev && veiculoBusca) {
   }
 }
 let configuracoes = obterConfiguracoes();
+let corDaFamiliaAtual = corDev || lerCorDaFamilia(window.localStorage);
+/** Direção do jogo agora (configuração do adulto ou `?direcao=` em DEV). */
+function direcaoAtual() {
+  return direcaoDev || configuracoes.direcaoCidade || 'livre';
+}
+// O carro da família só anda na direção livre: no modo trilho, quem estava nele volta ao carrinho.
+if (!veiculoDisponivel(veiculoAtual, direcaoAtual())) veiculoAtual = 'carro';
+// P20, Fase C: a direção livre anda na Cidade Grande; o modo trilho (configuração do adulto)
+// continua na cidade de hoje, igual a antes. Em DEV: `?mapa=grande`, `?mapa=hoje` e
+// `?mapa=8x6` (o mapa de teste antigo, sem bairros).
+function tipoDeMapa() {
+  if (mapaParam === '8x6' || mapaParam === 'grande' || mapaParam === 'hoje') return mapaParam;
+  return direcaoAtual() === 'livre' ? 'grande' : 'hoje';
+}
+const tipoDoMapaAtual = tipoDeMapa();
+const mapaAtual = tipoDoMapaAtual === '8x6'
+  ? criarMapa(DEFINICAO_GRANDE)
+  : tipoDoMapaAtual === 'grande' ? obterMapaGrande() : MAPA;
 definirPreferencia(configuracoes.voz);
+
+/**
+ * Relê a configuração do adulto, que pode mudar com o Passeio aberto (voltar da página de
+ * configurações pelo bfcache, ou outra aba). A cidade, o trânsito e o minimapa foram montados
+ * para o mapa de agora: se a direção nova pede o outro mapa, recarrega a página. Devolve `true`
+ * quando vai recarregar (quem chamou não segue).
+ */
+function releConfiguracoes() {
+  configuracoes = obterConfiguracoes();
+  definirPreferencia(configuracoes.voz);
+  if (tipoDeMapa() !== tipoDoMapaAtual) {
+    location.reload();
+    return true;
+  }
+  if (!veiculoDisponivel(veiculoAtual, direcaoAtual())) veiculoAtual = 'carro';
+  return false;
+}
+
+/** No convite ou no fim, ao voltar para a página: confere a configuração e os cartões. */
+function conferirConfiguracoesForaDoPasseio() {
+  if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
+  if (releConfiguracoes()) return;
+  atualizarVeiculosNoConvite();
+}
 
 let renderizador = null;
 let cidade = null;
+/** Trânsito leve da cidade grande (P20, C6): estado de `transito.js` e o desenho dele. */
+let transito = null;
+let transito3D = null;
 let sincronizador = null;
 let estadoJogo = criarEstadoInicial({ nivel: nivelAtual });
 let larguraPalco = 1366;
@@ -209,11 +297,23 @@ let setaPonteiro = null;
 let ponteiroAtivoId = null;
 let toquePendente = null;
 let toqueAlvoPendente = null;
+let toqueFrentePendente = false;
+let toqueTrasPendente = false;
+let desatolarPendente = false;
+let ultimoSomBoing = -Infinity;
 let sirenePendente = false;
 let acaoToquePendente = false;
 let acaoPonteiroAtivo = false;
 let acaoTeclaSegurada = false;
 let cuidadoPendente = null;
+/** Sorvete escolhido no drive-thru (P20, D4), entregue ao jogo no próximo quadro. */
+let sorvetePendente = null;
+// Helicóptero (P20, Fase E): Espaço/botão “Pousar” e, no longo, Q (sobe) e E (desce).
+let pousarPendente = false;
+let subirPendente = false;
+let descerPendente = false;
+const ultimasFalasDoVoo = new Map();
+let fechamentoDaSorveteriaPedido = false;
 const CUIDADOS_TECLA = Object.freeze(['curativo', 'gelo', 'termometro']);
 let ultimoLembreteBloqueio = -Infinity;
 
@@ -282,6 +382,20 @@ function aplicarBrinquedosDev(estado) {
         : null,
     };
   }
+  if (resultado.direcao === 'livre' && resultado.carro?.trecho) {
+    const p = poseDoCarro({ ...resultado, direcao: 'trilho' }, mapaAtual);
+    resultado = {
+      ...resultado,
+      carro: {
+        ...resultado.carro,
+        no: null,
+        trecho: null,
+        x: p.x,
+        z: p.z,
+        rumo: p.rotacaoY,
+      },
+    };
+  }
   return resultado;
 }
 
@@ -318,9 +432,20 @@ function registrarLugarNoHistorico(tipo, id) {
 }
 
 function criarEstadoParaInicio(nivel, modo = 'passeio') {
-  const veiculo = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
+  const usarDirecaoLivre = modo !== 'parque' && direcaoAtual() === 'livre';
+  const escolhido = modo === 'parque' ? 'carro' : (veiculoDev || veiculoAtual || 'carro');
+  const veiculo = veiculoDisponivel(escolhido, usarDirecaoLivre ? 'livre' : 'trilho') ? escolhido : 'carro';
+  const corDaFamilia = veiculo === 'familia' ? corDaFamiliaAtual : null;
   if (parado && !missaoDev && !nivelDev && !brincadeiraDev && modo !== 'parque') {
-    return aplicarBrinquedosDev(criarEstadoInicial({ nivel, veiculo }));
+    return aplicarBrinquedosDev(criarEstadoInicial({
+      nivel,
+      veiculo,
+      corDaFamilia,
+      direcao: usarDirecaoLivre ? 'livre' : 'trilho',
+      aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
+      nivelAjudas: ajudasDev || 'curto',
+      mapa: mapaAtual,
+    }));
   }
   const sortear = sementeDev !== null
     ? geradorComSemente(sementeDev)
@@ -329,6 +454,11 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
     nivel,
     modo,
     veiculo,
+    corDaFamilia,
+    direcao: usarDirecaoLivre ? 'livre' : 'trilho',
+    aceleradorAuto: aceleradorDev || configuracoes.aceleradorCidade || 'padrao',
+    nivelAjudas: ajudasDev || (nivel === 'livre' ? 'curto' : nivel),
+    mapa: mapaAtual,
     sortear,
     historico: lerHistoricoDeLugares(),
     lugarForcado: lugarDev,
@@ -366,9 +496,34 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
   // `lugarSorteado`: grava aqui o histórico do estado (o lido do localStorage mais esse sorteio).
   salvarHistoricoDeLugares(estado.historico);
   const missao = missaoAtualDe(estado);
-  const posicionarNoAlvo = acaoDev !== null
+  // P20, Fase D: missão do Carro da família com lugar fora da rua (posto, vaga, drive-thru): com
+  // `?acao=N` o carro já começa encaixado na pose do lugar, com a ação no passo N.
+  const defDaFamilia = missao && tipoDaMissao(missao.tipo)?.familia === 'familia' ? tipoDaMissao(missao.tipo) : null;
+  if (defDaFamilia && acaoDev !== null && estado.direcao === 'livre') {
+    const alvo = defDaFamilia.alvoAtual?.(missao, estado, mapaAtual);
+    const pose = alvo?.poses?.[0];
+    if (pose) {
+      estado = {
+        ...estado,
+        carro: { ...estado.carro, x: pose.x, z: pose.z, rumo: pose.rumo, velocidade: 0, paradoNoAlvo: alvo.id },
+      };
+      const parou = defDaFamilia.aoParar?.(estado, missao, alvo);
+      if (parou?.estado) estado = parou.estado;
+      if (estado.acao) {
+        estado = {
+          ...estado,
+          acao: criarAcao(estado.acao.acao, {
+            passoInicial: acaoDev,
+            animando: acaoDev > 0 ? 0.5 : 0,
+            total: estado.acao.total,
+          }),
+        };
+      }
+    }
+  }
+  const posicionarNoAlvo = !defDaFamilia && (acaoDev !== null
     || Boolean(missao?.tipo === 'socorro' && (socorroDev?.modo === 'entregando' || socorroDev?.modo === 'curado' || socorroDev?.modo === 'consulta'))
-    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja'));
+    || (parado && (missao?.tipo === 'buraco' || missao?.tipo === 'combustivel' || missao?.tipo === 'loja')));
   if (posicionarNoAlvo) {
     const alvo = (missao?.tipo === 'socorro' && missao.aBordo) ? alvoDoHospital(mapaAtual) : missao?.lugar;
     if (alvo?.aresta && alvo?.parada) {
@@ -624,7 +779,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
 
 function definirInerteDaCena(ativo) {
   for (const id of [
-    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'blocos-botoes', 'brincadeira-botoes',
+    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'voltar-rua', 'pousar', 'blocos-botoes', 'brincadeira-botoes',
   ]) {
     const el = $(id);
     if (el) el.inert = ativo;
@@ -644,14 +799,30 @@ const ROTULOS_NIVEL = Object.freeze({ curto: 'curto', medio: 'médio', longo: 'l
 function atualizarVeiculosNoConvite() {
   const info = obterVeiculo(veiculoAtual);
   const trabalho = ehVeiculoDeTrabalho(veiculoAtual);
+  const miniatura = miniaturaDoVeiculo(veiculoAtual, corDaFamiliaAtual);
   const figuraConvite = $('convite-figura');
   const figuraFim = $('fim-figura');
-  if (figuraConvite) figuraConvite.src = info.miniatura;
-  if (figuraFim) figuraFim.src = info.miniatura;
+  if (figuraConvite) figuraConvite.src = miniatura;
+  if (figuraFim) figuraFim.src = miniatura;
 
   for (const cartao of document.querySelectorAll('#lista-veiculos [data-veiculo]')) {
     const selecionado = cartao.dataset.veiculo === veiculoAtual;
     cartao.setAttribute('aria-pressed', String(selecionado));
+    // P20, D1: o carro da família só aparece com a direção livre (configuração do adulto).
+    cartao.hidden = !veiculoDisponivel(cartao.dataset.veiculo, direcaoAtual());
+    if (cartao.dataset.veiculo === 'familia') {
+      const img = cartao.querySelector('img');
+      const src = miniaturaDoVeiculo('familia', corDaFamiliaAtual);
+      if (img && !img.src.endsWith(src)) img.src = src;
+    }
+  }
+  const cores = $('cores-familia');
+  if (cores) {
+    cores.hidden = veiculoAtual !== 'familia';
+    for (const botao of cores.querySelectorAll('[data-cor]')) {
+      botao.setAttribute('aria-checked', String(botao.dataset.cor === corDaFamiliaAtual));
+      botao.tabIndex = botao.dataset.cor === corDaFamiliaAtual ? 0 : -1;
+    }
   }
 
   for (const id of BOTOES_DE_NIVEL) {
@@ -665,6 +836,8 @@ function atualizarVeiculosNoConvite() {
       botao.innerHTML = `<span class="nivel__estrelas" aria-hidden="true">${estrelas}</span> Passeio ${rotulo}`;
     }
   }
+  const botaoLivre = $('convite-passeio-livre');
+  if (botaoLivre) botaoLivre.hidden = trabalho;
 }
 
 function atualizarBotaoBuzina() {
@@ -677,7 +850,7 @@ function atualizarBotaoBuzina() {
 }
 
 function selecionarVeiculo(id, { falar = true } = {}) {
-  if (!ehVeiculoValido(id)) return;
+  if (!ehVeiculoValido(id) || !veiculoDisponivel(id, direcaoAtual())) return;
   veiculoAtual = salvarVeiculo(id, window.localStorage);
   atualizarVeiculosNoConvite();
   if (falar && faseDaTela === 'convite') {
@@ -689,6 +862,21 @@ function selecionarVeiculo(id, { falar = true } = {}) {
         if (faseDaTela === 'convite') falarSequencia([fala]);
       });
     }
+  }
+}
+
+/** Escolhe a cor do carro da família (seletor do convite) e diz o nome dela. */
+function selecionarCorDaFamilia(id, { falar = true } = {}) {
+  if (!ehCorDaFamiliaValida(id)) return;
+  corDaFamiliaAtual = salvarCorDaFamilia(id, window.localStorage);
+  atualizarVeiculosNoConvite();
+  if (falar && faseDaTela === 'convite') {
+    const fala = obterCorDaFamilia(corDaFamiliaAtual).fala;
+    $('texto-convite-fala').textContent = fala;
+    $('texto-convite-fala').hidden = false;
+    preparar().then(() => {
+      if (faseDaTela === 'convite') falarSequencia([fala]);
+    });
   }
 }
 
@@ -779,6 +967,8 @@ function falaDaMissaoAgora(missao) {
     proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
     socorro: estadoJogo.socorro,
     veiculo: estadoJogo.veiculo,
+    indiceMissao: estadoJogo.indiceMissao,
+    carro: estadoJogo.carro,
   });
 }
 
@@ -839,6 +1029,59 @@ function destacarDicaConsultorio(cuidado) {
   }
 }
 
+/** Abre o drive-thru com as três casquinhas (`opcoes`: ids de `SABORES`). */
+function abrirSorveteria(opcoes = [], pedido = null) {
+  const dialogo = $('sorveteria');
+  if (!dialogo) return;
+  const botoes = [...dialogo.querySelectorAll('.sorveteria__opcao')];
+  botoes.forEach((botao, i) => {
+    const sabor = obterSabor(opcoes[i]);
+    botao.hidden = !sabor;
+    if (!sabor) return;
+    botao.dataset.sorvete = sabor.id;
+    botao.style.setProperty('--sabor', sabor.css);
+    botao.setAttribute('aria-label', `Sorvete ${sabor.nome}`);
+    botao.querySelector('.sorveteria__nome').textContent = sabor.nome;
+    botao.classList.remove('consultorio__opcao--dica');
+  });
+  const pergunta = $('sorveteria-pergunta');
+  if (pergunta) pergunta.textContent = pedido ? falaPedidoDoSorvete(pedido) : 'Escolhe o sorvete';
+  if (!dialogo.open) {
+    if (typeof dialogo.showModal === 'function') dialogo.showModal();
+    else dialogo.setAttribute('open', '');
+  }
+  // Como no consultório: o foco vai para a pergunta, para o Espaço ainda apertado não escolher.
+  pergunta?.focus({ preventScroll: true });
+}
+
+function fecharSorveteria() {
+  const dialogo = $('sorveteria');
+  sorvetePendente = null;
+  if (!dialogo?.open) return;
+  fechamentoDaSorveteriaPedido = true;
+  if (typeof dialogo.close === 'function') dialogo.close();
+  else dialogo.removeAttribute('open');
+}
+
+function destacarDicaSorvete(pedido) {
+  for (const botao of $('sorveteria')?.querySelectorAll('.sorveteria__opcao') || []) {
+    botao.classList.toggle('consultorio__opcao--dica', botao.dataset.sorvete === pedido);
+  }
+}
+
+function escolhendoSorvete(estado = estadoJogo) {
+  const m = missaoAtualDe(estado);
+  return m?.tipo === 'sorveteria' && m.fase === 'escolhendo' ? m : null;
+}
+
+/** Reabre o drive-thru da missão atual (depois da pausa ou de um fechamento inesperado). */
+function reabrirSorveteriaDaMissao() {
+  const m = escolhendoSorvete();
+  if (!m) return;
+  abrirSorveteria(m.opcoes, m.pedido);
+  if (m.dicaEmitida) destacarDicaSorvete(m.pedido);
+}
+
 function repetirMissaoAtual() {
   if ($('repetir').disabled) return;
   if (estadoJogo.acao) {
@@ -854,6 +1097,11 @@ function repetirMissaoAtual() {
   }
   if (estadoJogo.socorro?.fase === 'entregando') {
     narrarSequencia(['Chegamos no hospital!']);
+    return;
+  }
+  const sorvete = escolhendoSorvete();
+  if (sorvete) {
+    narrarSequencia([falaPedidoDoSorvete(sorvete.pedido)]);
     return;
   }
   const missao = missaoAtualDe(estadoJogo);
@@ -925,7 +1173,10 @@ function preencherIconeDaMissao(iconeEl, missao) {
 }
 
 function atualizarPainelDaMissao() {
-  const missao = missaoAtualDe(estadoJogo);
+  // O plantão do helicóptero termina no heliporto (os outros passeios, na garagem).
+  const ultima = (estadoJogo.missoes || []).at(-1);
+  const fimNoHeliporto = estadoJogo.concluido && ultima?.tipo === 'heliporto';
+  const missao = fimNoHeliporto ? ultima : missaoAtualDe(estadoJogo);
   const iconeEl = $('missao-icone');
   const textoEl = $('missao-texto');
   const progressoEl = $('progresso-missoes');
@@ -934,7 +1185,7 @@ function atualizarPainelDaMissao() {
   preencherIconeDaMissao(iconeEl, missao);
 
   const titulo = estadoJogo.concluido
-    ? 'Garagem'
+    ? (fimNoHeliporto ? textoDaMissao(ultima) : 'Garagem')
     : (estadoJogo.nivel === 'livre' ? 'Passeio livre' : textoDaMissao(missao));
   textoEl.textContent = titulo;
 
@@ -1012,23 +1263,72 @@ function limparEntradas() {
   ponteiroAtivoId = null;
   toquePendente = null;
   toqueAlvoPendente = null;
+  toqueFrentePendente = false;
+  toqueTrasPendente = false;
+  desatolarPendente = false;
   acaoToquePendente = false;
   acaoPonteiroAtivo = false;
   acaoTeclaSegurada = false;
   cuidadoPendente = null;
 }
 
+const ROTULOS_SETA_LIVRE = Object.freeze({
+  cima: 'Acelerar',
+  baixo: 'Frear ou dar ré',
+  esquerda: 'Virar para a esquerda',
+  direita: 'Virar para a direita',
+});
+
+const ROTULOS_SETA_TRILHO = Object.freeze({
+  cima: 'Ir para cima',
+  baixo: 'Ir para baixo',
+  esquerda: 'Ir para a esquerda',
+  direita: 'Ir para a direita',
+});
+
+function atualizarBotaoCamera() {
+  const botao = $('trocar-camera');
+  if (!botao) return;
+  const mostrar = faseDaTela === 'passeio'
+    && estadoJogo.direcao === 'livre'
+    && vistaDev === 'jogo'
+    && !estadoJogo.concluido;
+  botao.hidden = !mostrar;
+  if (!mostrar) return;
+  const modo = sincronizador?.obterModoCamera?.() || 'atras';
+  const alto = modo === 'alto';
+  botao.setAttribute('aria-pressed', String(alto));
+  botao.setAttribute('aria-label', alto ? 'Trocar para câmera de trás' : 'Trocar para vista do alto');
+}
+
+function alternarModoCamera() {
+  if (faseDaTela !== 'passeio' || estadoJogo.direcao !== 'livre' || vistaDev !== 'jogo') return;
+  const atual = sincronizador?.obterModoCamera?.() || 'atras';
+  sincronizador?.definirModoCamera(atual === 'atras' ? 'alto' : 'atras');
+  tocar('clique');
+  atualizarBotaoCamera();
+  sincronizador?.atualizar(estadoJogo, 0, {
+    larguraTela: larguraPalco,
+    alturaTela: alturaPalco,
+    imediato: true,
+  });
+}
+
 function atualizarBotoesSeta() {
   const emChegada = faseDaTela === 'chegada' || estadoJogo.concluido;
   const disponiveis = saidasDisponiveis(estadoJogo, mapaAtual);
-  const setaAjuda = (!emChegada && estadoJogo.ajudaVisivel)
+  const setaAjuda = (!emChegada && estadoJogo.ajudaVisivel && estadoJogo.direcao !== 'livre')
     ? rotaAteAlvo(estadoJogo, mapaAtual)?.proximaSeta || null
     : null;
+  const rotulos = estadoJogo.direcao === 'livre' ? ROTULOS_SETA_LIVRE : ROTULOS_SETA_TRILHO;
 
   for (const direcao of DIRECOES) {
     const botao = $(`seta-${direcao}`);
     const desabilitado = emChegada || !disponiveis[direcao];
     if (botao.disabled !== desabilitado) botao.disabled = desabilitado;
+    if (botao.getAttribute('aria-label') !== rotulos[direcao]) {
+      botao.setAttribute('aria-label', rotulos[direcao]);
+    }
     botao.classList.toggle('botao--seta-ajuda', !desabilitado && direcao === setaAjuda);
     if (desabilitado && setaPonteiro === direcao) {
       setaPonteiro = null;
@@ -1037,6 +1337,31 @@ function atualizarBotoesSeta() {
   }
   $('buzina').disabled = emChegada;
   $('pausar').disabled = emChegada;
+
+  const botaoVoltarRua = $('voltar-rua');
+  if (botaoVoltarRua) {
+    const mostrarVoltar = faseDaTela === 'passeio'
+      && !emChegada
+      && estadoJogo.direcao === 'livre'
+      && Boolean(estadoJogo.carro?.preso)
+      && !estadoJogo.acao
+      && !estadoJogo.carro?.encaixe
+      && !estadoJogo.brincadeira?.ativo
+      && !socorroTravaOCarro(estadoJogo);
+    if (botaoVoltarRua.hidden === mostrarVoltar) botaoVoltarRua.hidden = !mostrarVoltar;
+  }
+  atualizarBotaoCamera();
+
+  // “Pousar” (helicóptero): voando, perto de um H, sem ação da missão.
+  const botaoPousar = $('pousar');
+  if (botaoPousar) {
+    const mostrarPousar = faseDaTela === 'passeio'
+      && !emChegada
+      && estadoJogo.carro?.fase === 'voando'
+      && Boolean(estadoJogo.carro?.pousoPossivel)
+      && !estadoJogo.acao;
+    if (botaoPousar.hidden === mostrarPousar) botaoPousar.hidden = !mostrarPousar;
+  }
 
   // “Baixar a ponte” só aparece com o carro parado na cabeceira, na missão da ponte.
   const mostrarBaixar = faseDaTela === 'passeio'
@@ -1191,9 +1516,11 @@ function mostrarFim() {
   definirInerteDaCena(false);
   $('texto-fim').textContent = estadoJogo.modo === 'parque'
     ? 'Tchau, dino! Até a próxima!'
-    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
-      ? FALAS_VEICULOS.garagemPlantao
-      : FALA_FIM_PADRAO);
+    : (ehVeiculoQueVoa(estadoJogo.veiculo)
+      ? FALAS_VEICULOS.heliportoNoFim
+      : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+        ? FALAS_VEICULOS.garagemPlantao
+        : (estadoJogo.veiculo === 'familia' ? FALAS_VEICULOS.garagemDaFamilia : FALA_FIM_PADRAO)));
 
   const figurinha = $('figurinha');
   const id = premioDoPasseio?.figurinha;
@@ -1250,6 +1577,18 @@ function feitosDoPasseio(estado) {
     musicas: Number(feitos.musicas) || 0,
     pacientes: Number(feitos.pacientes) || 0,
     consultas: Number(feitos.consultas) || 0,
+    tanquesCheios: Number(feitos.tanquesCheios) || 0,
+    sacolas: Number(feitos.sacolas) || 0,
+    vagas: Array.isArray(feitos.vagas) ? [...feitos.vagas] : [],
+    amiguinhos: Number(feitos.amiguinhos) || 0,
+    vovo: Number(feitos.vovo) || 0,
+    sorvetes: Number(feitos.sorvetes) || 0,
+    resgates: Number(feitos.resgates) || 0,
+    incendiosDoAlto: Number(feitos.incendiosDoAlto) || 0,
+    entregasNoAr: Number(feitos.entregasNoAr) || 0,
+    holofotes: Number(feitos.holofotes) || 0,
+    argolas: Number(feitos.argolas) || 0,
+    fotos: Array.isArray(feitos.fotos) ? [...feitos.fotos] : [],
   };
 }
 
@@ -1285,7 +1624,7 @@ function iniciarChegadaNaGaragem(missao) {
   atualizarBotoesSeta();
   atualizarPainelDaMissao();
   sincronizador?.pularSobrevoo();
-  sincronizador?.dispararEntradaGaragem();
+  if (missao?.tipo !== 'heliporto') sincronizador?.dispararEntradaGaragem();
   tocar('vitoria');
   lancarConfete();
 
@@ -1376,13 +1715,80 @@ const REACOES = Object.freeze({
     }
   },
   esperandoSinal: (_evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.espera);
   },
   contagemSinal: (evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.contagem[evento.numero - 1]);
   },
   sinalVerde: (_evento, ctx) => {
+    if (estadoJogo.direcao === 'livre') ctx.contagem = true;
     ctx.falas.push(FALAS_SEMAFORO.verde);
+  },
+  elogioSemaforo: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Muito bem! Você parou no sinal vermelho!');
+  },
+  colisaoMacia: () => {
+    const agora = performance.now();
+    if (agora - ultimoSomBoing >= 350) {
+      ultimoSomBoing = agora;
+      tocar('boing');
+    }
+    sincronizador?.dispararBoing();
+  },
+  avisoBatidas: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Opa! Vamos pela rua.');
+  },
+  meioFio: () => {
+    tocar('meioFio');
+  },
+  ficouPreso: (_evento, ctx) => {
+    ctx.contagem = true;
+    ctx.falas.push('Ficou preso? Aperta o botão azul para voltar para a rua!');
+  },
+  voltouParaRua: () => {
+    tocar('mola');
+  },
+  // --- Helicóptero (P20, Fase E) ---
+  decolou: (_evento, ctx) => {
+    tocar('mola');
+    if (falaDoVooLiberada('decolou', 20)) ctx.falas.push('Decolando! Segura a seta para cima para voar.');
+  },
+  pousoDisponivel: (evento, ctx) => {
+    if (estadoJogo.acao) return;
+    // A voz só chama para pousar no H que a missão pede (o hospital do gatinho, o heliporto no
+    // fim); passando por outro H, o botão aparece e o H brilha, sem fala.
+    const missaoVoo = missaoAtualDe(estadoJogo);
+    const hDaMissao = tipoDaMissao(missaoVoo?.tipo)?.helipontoAlvo?.(missaoVoo, estadoJogo) ?? null;
+    if (missaoVoo && hDaMissao !== evento.heliponto) return;
+    if (falaDoVooLiberada(`pouso-${evento.heliponto}`, 15)) {
+      tocar('pop');
+      ctx.falas.push(`Chegamos ${nomeDoHelipontoComDe(evento.heliponto)}! Aperta Espaço para pousar no H!`);
+    }
+  },
+  pousando: () => {
+    tocar('clique');
+  },
+  pousou: (evento, ctx) => {
+    tocar('clanc');
+    if (estadoJogo.concluido) return;
+    // Pousou onde a missão pedia: a fala de acerto da missão já conta o que aconteceu.
+    if (ctx.eventos?.some(e => e.tipo === 'missaoCumprida')) return;
+    ctx.falas.push(`Pousou ${nomeDoHelipontoComEm(evento.heliponto)}!`);
+  },
+  semHelipontoPerto: (_evento, ctx) => {
+    tocar('clique');
+    if (falaDoVooLiberada('semH', 8)) ctx.falas.push('Para pousar, voa até um H!');
+  },
+  bordaDaCidade: (_evento, ctx) => {
+    if (falaDoVooLiberada('borda', 10)) ctx.falas.push('Aqui é o fim da cidade! Vira para voltar.');
+  },
+  alturaDoVoo: (evento, ctx) => {
+    tocar('pop');
+    ctx.falas.push({ baixo: 'Voando baixinho!', medio: 'Altura do meio!', alto: 'Lá no alto!' }[evento.banda] || '');
   },
   ponteLevantada: (evento, ctx) => {
     if (evento.motivo === 'seta') {
@@ -1428,6 +1834,9 @@ const REACOES = Object.freeze({
   },
   inatividade: (evento, ctx) => {
     ctx.falas.push(falaDaMissaoAgora(evento.missao));
+    if (estadoJogo.direcao === 'livre' && !vezDoDino(estadoJogo)) {
+      ctx.falas.push(FALA_AJUDA_LIVRE);
+    }
   },
   lugarSorteado: evento => {
     registrarLugarNoHistorico(evento.missaoTipo, evento.lugarId);
@@ -1441,6 +1850,13 @@ const REACOES = Object.freeze({
         : 'Achamos o buraco! Aperta o botão do cimento!',
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
       maca: 'Chegamos! Aperta o botão da maca!',
+      cesta: 'Achamos o gatinho! Aperta o botão da cesta!',
+      balde: 'Em cima do fogo! Aperta o botão da água!',
+      gancho: 'Em cima da caixa! Aperta o botão do gancho!',
+      soltar: FALAS_ENTREGA.chegou,
+      foto: FALAS_FOTO.pronto,
+      gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
+      sacolas: `O porta-malas abriu! Aperta o botão para pôr ${sacolasPorExtenso(evento.missao?.numero || 1).toLowerCase()}!`,
     };
     ctx.falas.push(falas[evento.acao] || FALAS_LEMBRETE_ACAO[evento.acao]);
   },
@@ -1459,6 +1875,14 @@ const REACOES = Object.freeze({
       tocar('mola');
       if (evento.passo === 1) ctx.falas.push('Enchendo!');
       else if (evento.passo === 2) ctx.falas.push('Quase cheio!');
+    } else if (evento.acao === 'gasolina') {
+      tocar(evento.passo === 3 ? 'despejo' : 'mola');
+      const fala = FALAS_PASSO_GASOLINA[evento.passo - 1];
+      if (fala) ctx.falas.push(fala);
+    } else if (evento.acao === 'sacolas') {
+      tocar('pop');
+      const palavra = CONTAGEM_FEMININA[evento.passo - 1];
+      if (palavra) ctx.falas.push(`${palavra}!`);
     } else if (evento.acao === 'maca') {
       const nomeBicho = BICHOS[missaoAtualDe(estadoJogo)?.bicho]?.nome || 'bichinho';
       if (evento.passo === 1) {
@@ -1470,6 +1894,37 @@ const REACOES = Object.freeze({
       } else if (evento.passo === 3) {
         tocar('mola');
       }
+    } else if (evento.acao === 'cesta') {
+      if (evento.passo === 1) {
+        tocar('mola');
+        ctx.falas.push('A cesta está descendo!');
+      } else if (evento.passo === 2) {
+        tocar('pop');
+        ctx.falas.push('Pula, gatinho!');
+      } else if (evento.passo === 3) {
+        tocar('mola');
+        ctx.falas.push('Sobe, cesta!');
+      }
+    } else if (evento.acao === 'balde') {
+      tocar('jato');
+      if (evento.passo === 1) ctx.falas.push('Água!');
+      else if (evento.passo === 2) ctx.falas.push('Está quase apagando!');
+    } else if (evento.acao === 'gancho') {
+      if (evento.passo === 1) {
+        tocar('mola');
+        ctx.falas.push('O gancho está descendo!');
+      } else if (evento.passo === 2) {
+        tocar('clanc');
+        ctx.falas.push('Prendeu a caixa!');
+      } else if (evento.passo === 3) {
+        tocar('mola');
+        ctx.falas.push('Sobe!');
+      }
+    } else if (evento.acao === 'soltar') {
+      tocar('mola');
+    } else if (evento.acao === 'foto') {
+      tocar('clique');
+      dispararFlashDaFoto();
     }
   },
   obraSubiu: (evento, ctx) => {
@@ -1485,6 +1940,47 @@ const REACOES = Object.freeze({
   },
   acaoConcluida: () => {},
   pacienteNaMaca: () => {},
+  gatinhoNaCesta: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('vitoria');
+    ctx.falas.push(FALAS_RESGATE.pegou);
+  },
+  baldeCheio: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.falas.push(FALAS_BALDE.cheio);
+  },
+  caixaNoGancho: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    ctx.falas.push(FALAS_ENTREGA.pegou(evento.destino || {}));
+  },
+  moitaVazia: (_evento, ctx) => {
+    tocar('clique');
+    ctx.falas.push(FALAS_HOLOFOTE.vazia);
+  },
+  guaxinimAchado: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.falas.push(FALAS_HOLOFOTE.achou);
+  },
+  policiaVindo: () => {
+    tocar('sirenePolicia');
+  },
+  voltaComALuz: (_evento, ctx) => {
+    ctx.falas.push(FALAS_HOLOFOTE.volta);
+  },
+  argolaPassou: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.contagem = true;
+    ctx.falas.push(FALAS_ARGOLAS.conta(evento.numero));
+  },
+  viraParaOMarco: (evento, ctx) => {
+    ctx.falas.push(FALAS_FOTO.vira(evento.marco));
+  },
+  pareAquiNoAr: (_evento, ctx) => {
+    ctx.falas.push(FALAS_RESGATE.pareAqui);
+  },
   pacienteNaAmbulancia: (evento, ctx) => {
     ctx.atualizouPainel = true;
     const nomeBicho = BICHOS[evento.bicho]?.nome || 'bichinho';
@@ -1494,6 +1990,37 @@ const REACOES = Object.freeze({
     ctx.falas.push('Chegamos no hospital!');
   },
   pacienteEntrou: () => {},
+  sorvetePedido: (evento, ctx) => {
+    if (!evento.repetida) {
+      tocar('mola');
+      abrirSorveteria(evento.opcoes, evento.pedido);
+    }
+    ctx.falas.push(falaPedidoDoSorvete(evento.pedido));
+  },
+  sorveteErrado: (evento, ctx) => {
+    ctx.falas.push(falaErroDoSorvete(evento.tocado, evento.pedido));
+  },
+  sorveteDica: (evento, ctx) => {
+    destacarDicaSorvete(evento.pedido);
+    ctx.falas.push(falaDicaDoSorvete(evento.pedido));
+  },
+  sorveteCerto: () => {
+    tocar('acerto');
+    fecharSorveteria();
+    focarPalco();
+  },
+  amiguinhoEntrou: () => {
+    tocar('pop');
+  },
+  amiguinhosNaEscola: () => {
+    tocar('vitoria');
+  },
+  vovoEntrou: () => {
+    tocar('pop');
+  },
+  vovoEmCasa: () => {
+    tocar('vitoria');
+  },
   consultaPedida: (evento, ctx) => {
     if (!evento.repetida) abrirConsultorio(evento.bicho, evento.dodoi);
     ctx.falas.push(falaPerguntaConsultorio(evento.bicho, evento.dodoi));
@@ -1590,7 +2117,9 @@ const REACOES = Object.freeze({
     // Nos blocos não há trilha: a ajuda é o bloco certo brilhando, e a voz repete o pedido.
     const nosBlocos = Boolean(tipoDaMissao(evento.missao?.tipo)?.estacionaNoParque)
       && Boolean(estadoJogo.brincadeira?.ativo ?? estadoJogo.blocos?.ativo);
-    if (!nosBlocos) ctx.falas.push(FALAS_FIXAS.ajuda);
+    if (!nosBlocos) {
+      ctx.falas.push(estadoJogo.direcao === 'livre' ? FALA_AJUDA_LIVRE : FALAS_FIXAS.ajuda);
+    }
     if (evento.motivo === 'inatividade' || nosBlocos) {
       ctx.falas.push(falaDaMissaoAgora(evento.missao));
     }
@@ -1666,14 +2195,15 @@ const REACOES = Object.freeze({
     if (evento.modo === 'parque') {
       iniciarFimModoParque([...ctx.falas, 'Tchau, dino! Até a próxima!']);
     } else {
-      iniciarChegadaNaGaragem({ tipo: 'garagem' });
+      // O helicóptero termina pousado no heliporto (sem entrar na garagem).
+      iniciarChegadaNaGaragem({ tipo: ehVeiculoQueVoa(estadoJogo.veiculo) ? 'heliporto' : 'garagem' });
     }
   },
 });
 
 function processarEventos(eventos) {
   if (!eventos.length) return;
-  const ctx = { falas: [], atualizouPainel: false, parar: false, contagem: false };
+  const ctx = { falas: [], atualizouPainel: false, parar: false, contagem: false, eventos };
 
   for (const evento of eventos) {
     REACOES[evento.tipo]?.(evento, ctx);
@@ -1683,8 +2213,93 @@ function processarEventos(eventos) {
   if (ctx.atualizouPainel) atualizarPainelDaMissao();
   const falas = ctx.falas.filter(Boolean);
   if (!falas.length) return;
-  if (ctx.contagem || contagemFalando) narrarContagem(falas);
+  if (ctx.contagem || contagemFalando || estadoJogo.direcao === 'livre') narrarContagem(falas);
   else narrarSequencia(falas);
+}
+
+/** O veículo do Rael para o trânsito: onde está e um raio que cobre a lataria. */
+/** Clarão branco rápido quando o helicóptero tira a foto da cidade (E5). */
+function dispararFlashDaFoto() {
+  const el = $('flash-foto');
+  if (!el) return;
+  el.classList.remove('flash-foto--ativo');
+  void el.offsetWidth;
+  el.classList.add('flash-foto--ativo');
+}
+
+/** Espaço ou botão “Pousar”: perto de um H pousa; pousado, lembra de decolar. */
+function pedirPouso() {
+  const fase = estadoJogo.carro?.fase;
+  if (fase === 'pousado') {
+    if (falaDoVooLiberada('decolar', 8)) narrarSequencia(['Aperta a seta para cima para voar!']).catch(() => {});
+    return;
+  }
+  if (fase === 'voando') pousarPendente = true;
+}
+
+/** Fala do voo que não repete antes de `segundos` (decolar, pousar, borda da cidade…). */
+function falaDoVooLiberada(tipo, segundos) {
+  const agora = performance.now();
+  if (agora - (ultimasFalasDoVoo.get(tipo) ?? -1e9) < segundos * 1000) return false;
+  ultimasFalasDoVoo.set(tipo, agora);
+  return true;
+}
+
+const NOMES_DOS_HELIPONTOS = Object.freeze({
+  heliporto: ['no heliporto', 'ao heliporto'],
+  hospital: ['no hospital', 'ao hospital'],
+  predioAlto: ['no prédio mais alto', 'ao prédio mais alto'],
+  quartel: ['no quartel dos bombeiros', 'ao quartel dos bombeiros'],
+  parque: ['no Parque do Dino', 'ao Parque do Dino'],
+});
+function nomeDoHelipontoComEm(id) {
+  return NOMES_DOS_HELIPONTOS[id]?.[0] || 'no H';
+}
+function nomeDoHelipontoComDe(id) {
+  return NOMES_DOS_HELIPONTOS[id]?.[1] || 'ao H';
+}
+
+function raelParaOTransito() {
+  const carro = estadoJogo.carro;
+  if (!Number.isFinite(carro?.x) || !Number.isFinite(carro?.z)) return null;
+  // O helicóptero no ar não atrapalha o trânsito (pousado no heliporto, também não: fica fora da rua).
+  if (carro.fase) return null;
+  const info = obterVeiculo(estadoJogo.veiculo || 'carro');
+  const escala = Math.max(1, ((info?.frente || 1.56) + (info?.traseira || 1.56)) / 3.12);
+  return { x: carro.x, z: carro.z, raio: RAIO_CARRO * escala };
+}
+
+const MARCOS_NO_MINIMAPA = Object.freeze(Object.entries(MARCOS).map(([area, m]) => Object.freeze({
+  x: m.x,
+  z: m.z,
+  cor: AREAS.find(a => a.id === area)?.cor || '#ffffff',
+})));
+let tempoDoMinimapa = 0;
+
+/** Minimapa da cidade grande (C7): redesenha a cada quadro, só na direção livre. */
+function atualizarMinimapa(dt) {
+  const tela = $('minimapa');
+  if (!tela) return;
+  const visivel = minimapaVisivel({ mapa: mapaAtual, direcao: estadoJogo.direcao, fase: faseDaTela })
+    && !sincronizador?.estaEmSobrevoo?.();
+  if (tela.hidden === visivel) tela.hidden = !visivel;
+  if (!visivel) return;
+  tempoDoMinimapa += dt;
+  const ctx = tela.getContext('2d');
+  if (!ctx) return;
+  const carro = estadoJogo.carro;
+  const bloqueado = estadoJogo.concluido || estadoJogo.brincadeira?.ativo;
+  const alvo = bloqueado ? null : alvoAtualDe(estadoJogo, mapaAtual);
+  const rota = bloqueado ? null : rotaAteAlvo(estadoJogo, mapaAtual);
+  desenharMinimapa(ctx, {
+    lado: tela.width,
+    mapa: mapaAtual,
+    carro: { x: carro.x, z: carro.z, rumo: carro.rumo },
+    alvo: alvo ? (alvo.parada || alvo) : null,
+    rota: rota?.pontos || null,
+    marcos: MARCOS_NO_MINIMAPA,
+    tempo: tempoDoMinimapa,
+  });
 }
 
 function aoQuadro(dt = 0) {
@@ -1708,19 +2323,46 @@ function aoQuadro(dt = 0) {
     const acaoToque = acaoToquePendente;
     const acaoSegurando = acaoPonteiroAtivo || acaoTeclaSegurada;
     const cuidado = cuidadoPendente;
+    const sorvete = sorvetePendente;
+    const direcaoLivre = estadoJogo.direcao === 'livre'
+      ? {
+          frente: teclasSeguradas.includes('cima') || setaPonteiro === 'cima',
+          tras: teclasSeguradas.includes('baixo') || setaPonteiro === 'baixo',
+          esquerda: teclasSeguradas.includes('esquerda') || setaPonteiro === 'esquerda',
+          direita: teclasSeguradas.includes('direita') || setaPonteiro === 'direita',
+          toqueFrente: toqueFrentePendente,
+          toqueTras: toqueTrasPendente,
+          desatolar: desatolarPendente,
+        }
+      : null;
+    const voo = { pousar: pousarPendente, subir: subirPendente, descer: descerPendente };
     const entrada = toquePendente
-      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado }
-      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado };
+      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre, ...voo }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre, ...voo };
+    pousarPendente = false;
+    subirPendente = false;
+    descerPendente = false;
     toquePendente = null;
     toqueAlvoPendente = null;
+    toqueFrentePendente = false;
+    toqueTrasPendente = false;
+    desatolarPendente = false;
     sirenePendente = false;
     acaoToquePendente = false;
     cuidadoPendente = null;
+    sorvetePendente = null;
 
-    if (entrada.seta || entrada.tocou) {
+    if (entrada.seta || entrada.tocou || direcaoLivre?.frente || direcaoLivre?.tras || direcaoLivre?.esquerda || direcaoLivre?.direita) {
       sincronizador?.pularSobrevoo();
     }
 
+    if (transito) {
+      avancarTransito(transito, dt, {
+        rael: raelParaOTransito(),
+        obstaculos: obstaculosVivosDaMissao(estadoJogo.missoes?.[estadoJogo.indiceMissao]),
+      });
+      entrada.transito = obstaculosDoTransito(transito);
+    }
     const { estado: proximoEstado, eventos } = avancarPasseio(estadoJogo, dt, entrada, mapaAtual);
     estadoJogo = proximoEstado;
     processarEventos(eventos);
@@ -1731,6 +2373,8 @@ function aoQuadro(dt = 0) {
     larguraTela: larguraPalco,
     alturaTela: alturaPalco,
   });
+  atualizarTransito3D(transito3D, faseDaTela === 'passeio' ? transito : null);
+  atualizarMinimapa(dt);
   atualizarPistaDoFogo();
   const cortina = $('cortina-esconde');
   if (cortina) cortina.style.opacity = String(estadoJogo.brincadeira?.escuro || 0);
@@ -1740,22 +2384,42 @@ function aoQuadro(dt = 0) {
 // Folgas da pista do fogo nas bordas da tela (px): em cima fica o cartão da missão e as falas;
 // embaixo, a buzina e as setas.
 const PISTA_FOGO_MARGEM = Object.freeze({ lados: 68, cima: 150, baixo: 120 });
+let ultimaAssinaturaPista = '';
 
 /**
- * Incêndio: quando a casa em chamas está fora da tela, mostra o fogo na borda, do lado dela,
- * com uma seta apontando. Some quando a casa aparece (aí a fumaça já mostra onde é).
+ * Pista na borda da tela: no incêndio, mostra o fogo com fumaça; na direção livre, vale
+ * para todas as missões (casa, balão, loja, hospital, guaxinim, etc.) quando o alvo está
+ * fora da tela, e some quando o alvo entra em vista.
  */
 function atualizarPistaDoFogo() {
   const pista = $('pista-fogo');
   if (!pista) return;
   const missao = faseDaTela === 'passeio' ? missaoAtualDe(estadoJogo) : null;
-  const casa = missao?.tipo === 'incendio' ? missao.lugar : null;
-  const ponto = casa && !estadoJogo.acao && sincronizador && !sincronizador.estaEmSobrevoo()
-    ? sincronizador.projetarNaTela(casa.x, 2.5, casa.z)
+  const ehIncendio = missao?.tipo === 'incendio';
+  const bloqueada = !missao
+    || estadoJogo.concluido
+    || Boolean(estadoJogo.acao)
+    || Boolean(estadoJogo.brincadeira?.ativo)
+    || socorroTravaOCarro(estadoJogo)
+    || Boolean(tipoDaMissao(missao?.tipo)?.travaOCarro?.(missao, estadoJogo))
+    || !sincronizador
+    || sincronizador.estaEmSobrevoo();
+
+  let alvo = null;
+  if (!bloqueada) {
+    if (ehIncendio) alvo = missao.lugar;
+    else if (estadoJogo.direcao === 'livre') alvo = alvoAtualDe(estadoJogo, mapaAtual);
+  }
+
+  const posAlvo = alvo ? (alvo.parada || alvo) : null;
+  const pxAlvo = posAlvo?.x;
+  const pzAlvo = posAlvo?.z;
+  const ponto = (Number.isFinite(pxAlvo) && Number.isFinite(pzAlvo))
+    ? sincronizador.projetarNaTela(pxAlvo, ehIncendio ? 2.5 : 1.8, pzAlvo)
     : null;
   const largura = larguraPalco || 0;
   const altura = alturaPalco || 0;
-  if (!ponto || !largura || !altura) {
+  if (!ponto || !Number.isFinite(ponto.x) || !Number.isFinite(ponto.y) || !largura || !altura) {
     pista.hidden = true;
     return;
   }
@@ -1773,6 +2437,29 @@ function atualizarPistaDoFogo() {
     pista.hidden = true;
     return;
   }
+
+  pista.classList.toggle('pista-fogo--missao', !ehIncendio);
+  const iconePista = $('pista-fogo-icone');
+  if (iconePista) {
+    const assinatura = ehIncendio
+      ? 'incendio'
+      : `${missao.tipo}:${missao.cor || ''}:${missao.numero || ''}:${missao.item || ''}:${missao.loja || ''}:${missao.bicho || ''}:${estadoJogo.passageiro?.destino || ''}:${Boolean(missao.aBordo)}:${(estadoJogo.baloesNoCarro || []).length}`;
+    if (assinatura !== ultimaAssinaturaPista) {
+      ultimaAssinaturaPista = assinatura;
+      if (ehIncendio) {
+        iconePista.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = '/figuras/cidade/fogo.svg';
+        img.alt = '';
+        img.width = 40;
+        img.height = 40;
+        iconePista.appendChild(img);
+      } else {
+        preencherIconeDaMissao(iconePista, missao);
+      }
+    }
+  }
+
   // Leva o ponto, pela reta que sai do meio da tela, até a borda da área livre.
   const escalaX = px === 0 ? Infinity : limX / Math.abs(px);
   const escalaY = py === 0 ? Infinity : (py < 0 ? limCima : limBaixo) / Math.abs(py);
@@ -1841,6 +2528,7 @@ async function garantirRenderizador() {
   if (!cidade) {
     cidade = montarCidade(mapaAtual, {
       veiculo: estadoJogo.veiculo || veiculoAtual,
+      corDaFamilia: estadoJogo.corDaFamilia || corDaFamiliaAtual,
       economica: qualidadeAtual === 'economica',
     });
     await aguardarFiguras();
@@ -1851,6 +2539,14 @@ async function garantirRenderizador() {
       qualidade: qualidadeAtual,
     });
     renderizador.cena.add(cidade.raiz);
+    if (mapaAtual.areas?.length) {
+      transito3D = criarTransito3D();
+      renderizador.cena.add(transito3D.raiz);
+    }
+    // Cidade grande (C5): troca as quadras longe pela versão simples antes de cada quadro.
+    if (cidade.niveisDeDetalhe?.length && !detalheCheioDev) {
+      renderizador.cena.onBeforeRender = (_r, _c, cam) => atualizarDetalheDaCidade(cidade, cam);
+    }
     sincronizador = criarSincronizador({
       cidade,
       camera: renderizador.camera,
@@ -1860,6 +2556,7 @@ async function garantirRenderizador() {
       vista: vistaDev,
       reduzirMovimento,
       economica: qualidadeAtual === 'economica',
+      alturaCameraSeguir: alturaCameraDev,
     });
     renderizador.definirAoRedimensionar((largura, altura) => {
       larguraPalco = largura;
@@ -1874,7 +2571,9 @@ async function garantirRenderizador() {
       camera: renderizador.camera,
       cidade,
       mapa: mapaAtual,
+      sincronizador,
       obterEstado: () => estadoJogo,
+      obterTransito: () => transito,
     };
   }
   return renderizador;
@@ -1886,12 +2585,20 @@ function focarPalco() {
 
 async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = {}) {
   if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
+  // Antes de montar o estado: a direção e o acelerador valem já nesta rodada.
+  if (releConfiguracoes()) return;
   const geracao = ++geracaoDoPasseio;
 
   nivelAtual = nivel;
   modoAtual = modo;
   faseDaTela = 'passeio';
   estadoJogo = criarEstadoParaInicio(nivel, modo);
+  transito = estadoJogo.direcao === 'livre' && !semTransitoDev
+    ? criarTransito(mapaAtual, {
+      semente: sementeDev ?? Math.floor(Math.random() * 1e9),
+      longeDe: estadoJogo.carro,
+    })
+    : null;
   avisouSemRua = false;
   rodadaRegistrada = false;
   premioDoPasseio = null;
@@ -1902,9 +2609,9 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   geracaoEmPreparo = geracao;
   pausaPendente = false;
   largadaPendente = false;
+  filaDaContagem = [];
+  contagemFalando = false;
   limparEntradas();
-  configuracoes = obterConfiguracoes();
-  definirPreferencia(configuracoes.voz);
   limparTextoNarrado();
 
   if (!automatico) tocar('clique');
@@ -1937,6 +2644,11 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   }
 
   instancia.redimensionar();
+  if (estadoJogo.direcao === 'livre') {
+    sincronizador?.definirModoCamera(cameraDev || 'atras');
+  } else {
+    sincronizador?.definirModoCamera('alto');
+  }
   sincronizador?.reiniciar(estadoJogo, larguraPalco, alturaPalco);
   atualizarBotaoBuzina();
   atualizarBotoesSeta();
@@ -1949,6 +2661,8 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
     } else {
       fecharConsultorio();
     }
+    if (escolhendoSorvete()) reabrirSorveteriaDaMissao();
+    else fecharSorveteria();
     if (socorroDev?.modo === 'curado') {
       const mCurado = missaoAtualDe(estadoJogo);
       const dodoiCurado = dodoiDev || mCurado?.dodoi;
@@ -1968,7 +2682,7 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
     return;
   }
 
-  if (vistaDev === 'jogo' && estadoJogo.modo !== 'parque' && !brincadeiraDev) {
+  if (vistaDev === 'jogo' && estadoJogo.modo !== 'parque' && !brincadeiraDev && estadoJogo.direcao !== 'livre') {
     sincronizador?.iniciarSobrevoo();
   }
 
@@ -1998,13 +2712,14 @@ function narrarLargadaSePuder() {
   const missaoInicial = missaoAtualDe(estadoJogo);
   const largada = estadoJogo.modo === 'parque'
     ? 'Vamos brincar no parque do dino!'
-    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+    : ((ehVeiculoDeTrabalho(estadoJogo.veiculo) || estadoJogo.veiculo === 'familia')
       ? (FALAS_VEICULOS.largada[estadoJogo.veiculo] || FALAS_FIXAS.largada)
       : FALAS_FIXAS.largada);
   const falas = missaoInicial
     ? [largada, falaDaMissaoAgora(missaoInicial)]
     : [largada];
-  narrarSequencia(falas);
+  if (estadoJogo.direcao === 'livre') narrarContagem(falas);
+  else narrarSequencia(falas);
 }
 
 function pausar() {
@@ -2013,15 +2728,20 @@ function pausar() {
     // O palco ainda está sendo montado: a pausa entra assim que ele ficar pronto.
     pausaPendente = true;
     limparEntradas();
+    filaDaContagem = [];
+    contagemFalando = false;
     pararFala();
     return;
   }
   pausaPendente = false;
   faseDaTela = 'pausa';
   limparEntradas();
+  filaDaContagem = [];
+  contagemFalando = false;
   renderizador?.parar();
   pararFala();
   fecharConsultorio();
+  fecharSorveteria();
   $('tela-pausa').hidden = false;
   definirInerteDaCena(true);
   atualizarBotaoRepetir();
@@ -2037,6 +2757,7 @@ function continuar() {
   atualizarBotaoRepetir();
   focarPalco();
   if (estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
+  reabrirSorveteriaDaMissao();
   if (!parado) renderizador?.iniciar(aoQuadro);
   narrarLargadaSePuder();
 }
@@ -2045,12 +2766,15 @@ function voltarAoConvite() {
   geracaoDoPasseio += 1;
   pausaPendente = false;
   largadaPendente = false;
+  filaDaContagem = [];
+  contagemFalando = false;
   clearTimeout(temporizadorPerdaContexto);
   temporizadorPerdaContexto = null;
   limparEntradas();
   renderizador?.parar();
   pararFala();
   fecharConsultorio();
+  fecharSorveteria();
   limparTextoNarrado();
   faseDaTela = 'convite';
   $('tela-pausa').hidden = true;
@@ -2114,9 +2838,25 @@ cartoesVeiculos.forEach((cartao, indice) => {
     if (evento.key === 'ArrowRight' || evento.key === 'ArrowLeft') {
       evento.preventDefault();
       const delta = evento.key === 'ArrowRight' ? 1 : -1;
-      const proximo = cartoesVeiculos[(indice + delta + cartoesVeiculos.length) % cartoesVeiculos.length];
+      const visiveis = cartoesVeiculos.filter(c => !c.hidden);
+      const atual = Math.max(0, visiveis.indexOf(cartoesVeiculos[indice]));
+      const proximo = visiveis[(atual + delta + visiveis.length) % visiveis.length];
       proximo?.focus();
     }
+  });
+});
+
+// Seletor de cor do carro da família: clique, ou setas ← → (grupo de rádio).
+const botoesDeCor = [...document.querySelectorAll('#cores-familia [data-cor]')];
+botoesDeCor.forEach((botao, indice) => {
+  botao.addEventListener('click', () => selecionarCorDaFamilia(botao.dataset.cor));
+  botao.addEventListener('keydown', evento => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(evento.key)) return;
+    evento.preventDefault();
+    const delta = (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') ? 1 : -1;
+    const proximo = botoesDeCor[(indice + delta + botoesDeCor.length) % botoesDeCor.length];
+    selecionarCorDaFamilia(proximo.dataset.cor);
+    proximo.focus();
   });
 });
 
@@ -2127,6 +2867,9 @@ for (const id of BOTOES_DE_NIVEL) {
 }
 $('modo-parque')?.addEventListener('click', () => {
   iniciarPasseio(nivelAtual, { modo: 'parque' });
+});
+$('convite-passeio-livre')?.addEventListener('click', () => {
+  iniciarPasseio('livre', { modo: 'passeio' });
 });
 
 /** Alvo 3D tocável sob o ponteiro (hoje só a alavanca), ou null. */
@@ -2184,6 +2927,20 @@ $('pausar').addEventListener('click', pausar);
 $('continuar').addEventListener('click', continuar);
 $('voltar-convite-pausa').addEventListener('click', voltarAoConvite);
 $('tela-cheia').addEventListener('click', alternarTelaCheia);
+$('trocar-camera')?.addEventListener('click', () => {
+  alternarModoCamera();
+  focarPalco();
+});
+$('pousar')?.addEventListener('click', () => {
+  if (faseDaTela !== 'passeio') return;
+  pedirPouso();
+  focarPalco();
+});
+$('voltar-rua')?.addEventListener('click', () => {
+  if (faseDaTela !== 'passeio') return;
+  desatolarPendente = true;
+  focarPalco();
+});
 $('repetir').addEventListener('click', repetirMissaoAtual);
 
 $('consultorio')?.addEventListener('cancel', evento => evento.preventDefault());
@@ -2197,6 +2954,20 @@ $('consultorio')?.addEventListener('close', () => {
   }
   if (faseDaTela === 'passeio' && estadoJogo.socorro?.fase === 'consulta') reabrirConsultorioDaMissao();
 });
+$('sorveteria')?.addEventListener('cancel', evento => evento.preventDefault());
+$('sorveteria')?.addEventListener('close', () => {
+  if (fechamentoDaSorveteriaPedido) {
+    fechamentoDaSorveteriaPedido = false;
+    return;
+  }
+  if (faseDaTela === 'passeio') reabrirSorveteriaDaMissao();
+});
+for (const botao of $('sorveteria')?.querySelectorAll('.sorveteria__opcao') || []) {
+  botao.addEventListener('click', () => {
+    if (faseDaTela !== 'passeio') return;
+    sorvetePendente = botao.dataset.sorvete || null;
+  });
+}
 for (const botao of $('consultorio')?.querySelectorAll('.consultorio__opcao') || []) {
   botao.addEventListener('click', () => {
     if (faseDaTela !== 'passeio') return;
@@ -2225,6 +2996,8 @@ for (const direcao of DIRECOES) {
     ponteiroAtivoId = evento.pointerId;
     setaPonteiro = direcao;
     toquePendente = direcao;
+    if (direcao === 'cima') toqueFrentePendente = true;
+    else if (direcao === 'baixo') toqueTrasPendente = true;
   });
   botao.addEventListener('pointerup', encerrarPonteiro);
   botao.addEventListener('pointercancel', encerrarPonteiro);
@@ -2277,6 +3050,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     limparEntradas();
     pausar();
+  } else {
+    conferirConfiguracoesForaDoPasseio();
   }
 });
 
@@ -2290,6 +3065,15 @@ window.addEventListener('pageshow', evento => {
   // Voltou do bfcache no meio da entrada na garagem: a rodada já foi guardada,
   // então leva direto ao fim (figurinha e conquistas novas).
   if (evento.persisted && faseDaTela === 'chegada') mostrarFim();
+  // O adulto pode ter mudado a direção ou o acelerador na página de configurações.
+  if (evento.persisted) conferirConfiguracoesForaDoPasseio();
+});
+
+// Configurações mudadas em outra aba (o evento só chega às outras abas).
+window.addEventListener('storage', evento => {
+  if (evento.key === null || evento.key === 'jogos-elis:descobertas') {
+    conferirConfiguracoesForaDoPasseio();
+  }
 });
 
 window.addEventListener('keydown', evento => {
@@ -2299,6 +3083,22 @@ window.addEventListener('keydown', evento => {
   const tecla = evento.key.toLowerCase();
 
   if (faseDaTela === 'passeio') {
+    if ($('sorveteria')?.open) {
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+      } else if ((evento.code === 'Space' || evento.key === 'Enter') && evento.repeat) {
+        evento.preventDefault();
+      } else if (!evento.repeat && /^[123]$/.test(evento.key)) {
+        evento.preventDefault();
+        const botao = $('sorveteria').querySelectorAll('.sorveteria__opcao')[Number(evento.key) - 1];
+        if (botao && !botao.hidden) sorvetePendente = botao.dataset.sorvete || null;
+      } else if (tecla === 'r' && !evento.repeat && !$('repetir').disabled) {
+        repetirMissaoAtual();
+      } else if (tecla === 'p' && !evento.repeat) {
+        pausar();
+      }
+      return;
+    }
     if ($('consultorio')?.open) {
       if (evento.key === 'Escape') {
         evento.preventDefault();
@@ -2327,13 +3127,25 @@ window.addEventListener('keydown', evento => {
         if (indice >= 0) teclasSeguradas.splice(indice, 1);
         teclasSeguradas.push(direcao);
         toquePendente = direcao;
+        if (direcao === 'cima') toqueFrentePendente = true;
+        else if (direcao === 'baixo') toqueTrasPendente = true;
       }
+    } else if (tecla === 'v' && !evento.repeat && estadoJogo.direcao === 'livre' && vistaDev === 'jogo') {
+      evento.preventDefault();
+      alternarModoCamera();
     } else if (estadoJogo.acao && (evento.code === 'Space' || tecla === 'enter')) {
       evento.preventDefault();
       if (!evento.repeat) {
         acaoTeclaSegurada = true;
         acaoToquePendente = true;
       }
+    } else if (ehVeiculoQueVoa(estadoJogo.veiculo) && evento.code === 'Space') {
+      // Helicóptero: Espaço pousa no H (perto de um); a buzina fica só no B.
+      evento.preventDefault();
+      if (!evento.repeat) pedirPouso();
+    } else if (ehVeiculoQueVoa(estadoJogo.veiculo) && (tecla === 'q' || tecla === 'e') && !evento.repeat) {
+      if (tecla === 'q') subirPendente = true;
+      else descerPendente = true;
     } else if ((tecla === 'b' || evento.code === 'Space') && !evento.repeat) {
       buzinar();
     } else if (tecla === 'enter' && !evento.repeat && !$('baixar-ponte').hidden
@@ -2341,6 +3153,10 @@ window.addEventListener('keydown', evento => {
       // Quem joga só com o teclado baixa a ponte sem precisar do mouse.
       evento.preventDefault();
       $('baixar-ponte').click();
+    } else if (tecla === 'enter' && !evento.repeat && !$('voltar-rua').hidden
+      && document.activeElement !== $('voltar-rua')) {
+      evento.preventDefault();
+      $('voltar-rua').click();
     } else if (/^[1-6]$/.test(evento.key) && !evento.repeat) {
       // Teclas 1 a 6 = tocar no bloco ou alvo da brincadeira ativa no parque.
       if (blocosTocaveis(estadoJogo, mapaAtual)) {

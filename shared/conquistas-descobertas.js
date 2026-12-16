@@ -135,6 +135,10 @@ const passeio = contexto => contexto.marcas?.[PASSEIO] || {};
 const CASAS_DA_CIDADE = [1, 2, 3, 4, 5];
 const VEICULOS_DA_CIDADE = ['bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia'];
 const LOJAS_DA_CIDADE = ['bolo', 'pizzaria', 'padaria', 'frutas'];
+/** Figuras das vagas do estádio (P20, carro da família). */
+const VAGAS_COM_FIGURA = ['circulo', 'triangulo', 'quadrado', 'estrela', 'coracao'];
+/** Marcos que o helicóptero fotografa (P20, Fase E): os tipos de `MARCOS` do Passeio. */
+const MARCOS_DA_CIDADE = ['cataVento', 'guindaste', 'torreDoRelogio', 'rodaGigante', 'caixaDaguaAlta', 'torreDeControle', 'farol'];
 const listaUnica = (lista, permitidos) => (
   Array.isArray(lista)
     ? [...new Set(lista.filter(item => permitidos.includes(item)))]
@@ -403,6 +407,26 @@ function acumularPasseio(anterior = {}, feitos = {}) {
     musicas: numero(anterior.musicas) + numero(feitos.musicas),
     pacientes: numero(anterior.pacientes) + numero(feitos.pacientes),
     consultas: numero(anterior.consultas) + numero(feitos.consultas),
+    // P20, Dia da família: guardados desde já para as conquistas da Fase F.
+    tanquesCheios: numero(anterior.tanquesCheios) + numero(feitos.tanquesCheios),
+    sacolas: numero(anterior.sacolas) + numero(feitos.sacolas),
+    vagas: listaUnica(
+      [...(Array.isArray(anterior.vagas) ? anterior.vagas : []), ...(Array.isArray(feitos.vagas) ? feitos.vagas : [])],
+      VAGAS_COM_FIGURA,
+    ),
+    amiguinhos: numero(anterior.amiguinhos) + numero(feitos.amiguinhos),
+    vovo: numero(anterior.vovo) + numero(feitos.vovo),
+    sorvetes: numero(anterior.sorvetes) + numero(feitos.sorvetes),
+    // P20, helicóptero: também para as conquistas da Fase F (e as fotos, para o álbum).
+    resgates: numero(anterior.resgates) + numero(feitos.resgates),
+    incendiosDoAlto: numero(anterior.incendiosDoAlto) + numero(feitos.incendiosDoAlto),
+    entregasNoAr: numero(anterior.entregasNoAr) + numero(feitos.entregasNoAr),
+    holofotes: numero(anterior.holofotes) + numero(feitos.holofotes),
+    argolas: numero(anterior.argolas) + numero(feitos.argolas),
+    fotos: listaUnica(
+      [...(Array.isArray(anterior.fotos) ? anterior.fotos : []), ...(Array.isArray(feitos.fotos) ? feitos.fotos : [])],
+      MARCOS_DA_CIDADE,
+    ),
   };
 }
 

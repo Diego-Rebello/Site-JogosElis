@@ -18,15 +18,20 @@ function mesmaAresta(a, b) {
 
 function dentroDoPortico(estado, mapa = MAPA) {
   const lava = mapa.lavaRapido;
+  if (!lava) return false;
+  if (estado?.direcao === 'livre') {
+    const pose = poseDoCarro(estado, mapa);
+    return Math.abs(pose.x - lava.x) <= (mapa.meiaRua ?? 2.2) && Math.abs(pose.z - lava.z) <= MEIO_PORTICO;
+  }
   const trecho = estado?.carro?.trecho;
-  if (!lava || !trecho || !mesmaAresta([trecho.de, trecho.para], lava.aresta)) return false;
+  if (!trecho || !mesmaAresta([trecho.de, trecho.para], lava.aresta)) return false;
   const pose = poseDoCarro(estado, mapa);
   return Math.abs(pose.z - lava.z) <= MEIO_PORTICO;
 }
 
 export const missaoLavaRapido = registrarMissao({
   tipo: 'lavaRapido',
-  veiculos: ['carro'],
+  veiculos: ['carro', 'familia'],
   familia: 'lavaRapido',
   // Medição com robô (20 sementes): média 11,6 s; com folga da criança: 40 s (Etapa E1).
   duracaoEstimada: 40,

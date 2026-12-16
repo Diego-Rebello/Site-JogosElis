@@ -4,6 +4,7 @@
  *
  * Módulo puro: sem three, sem DOM.
  */
+import { VELOCIDADE_LIVRE_POR_NIVEL } from '../direcao.js';
 import { VELOCIDADE_POR_NIVEL } from '../jogo.js';
 import { MAPA, ehNoDePassagem, obterNo, saidasDoNo } from '../mapa.js';
 import { CANDIDATOS, criarSorteio, distanciaPelaRota } from '../sorteio.js';
@@ -52,6 +53,8 @@ function bloquearAresta(aresta, estado) {
 /** Velocidade do guaxinim (× a do carro): foge mais rápido, cansado fica fácil de alcançar. */
 export const FATOR_FUGA = 1.15;
 export const FATOR_CANSADO = 0.6;
+export const FATOR_FUGA_LIVRE = 0.95;
+export const FATOR_CANSADO_LIVRE = 0.55;
 /** Pego quando o guaxinim fica a ≤ 1 m da frente do carro (pela rua), em qualquer ponto da fuga. */
 export const DISTANCIA_PEGA = 1.0;
 /** Na rota sorteada ele não passa a menos disto (pela rua) de onde a polícia está. */
@@ -275,7 +278,18 @@ function mesmaRua(aresta, de, para) {
 }
 
 /** O carro está andando para longe do guaxinim (virou para o lado errado). */
-function carroAfastandoDoGuaxinim(carro, alvoBandido, mapa) {
+function carroAfastandoDoGuaxinim(carro, alvoBandido, mapa, direcao = 'trilho') {
+  if (direcao === 'livre') {
+    if (!carro || (carro.velocidade || 0) <= 0.6 || !alvoBandido?.parada) return false;
+    const dx = alvoBandido.parada.x - carro.x;
+    const dz = alvoBandido.parada.z - carro.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-4) return false;
+    const rumo = carro.rumo ?? Math.PI;
+    const fx = -Math.sin(rumo);
+    const fz = -Math.cos(rumo);
+    return (fx * dx + fz * dz) / dist < -0.5;
+  }
   const trecho = carro?.trecho;
   if (!trecho || !alvoBandido?.parada) return false;
   if (mesmaRua(alvoBandido.aresta, trecho.de, trecho.para)) {
@@ -294,6 +308,38 @@ function carroAfastandoDoGuaxinim(carro, alvoBandido, mapa) {
 
 function idDaFuga(casa, rota) {
   return `${casa.id}:${rota.nos.join('>')}`;
+}
+
+export function prenderBandido(estado, missao, alvoAtual) {
+  const itens = [...(estado.itens || [])];
+  if (!itens.includes('bolo')) itens.push('bolo');
+  const missoes = [...(estado.missoes || [])];
+  const indice = estado.indiceMissao || 0;
+  const jaTemDevolucao = missoes[indice + 1]?.tipo === 'levar'
+    && missoes[indice + 1]?.item === 'bolo';
+  if (!jaTemDevolucao) {
+    missoes.splice(indice + 1, 0, {
+      tipo: 'levar',
+      item: 'bolo',
+      numero: missao.casaNumero,
+      preparada: true,
+    });
+  }
+  const feitos = { ...(estado.feitos || {}), bandidos: (estado.feitos?.bandidos || 0) + 1 };
+  return {
+    estado: {
+      ...estado,
+      bandido: null,
+      bandidoNoBanco: true,
+      itens,
+      missoes,
+      feitos,
+      sirene: Math.max(estado.sirene || 0, 3),
+    },
+    eventos: [{ tipo: 'bandidoPego', missao }],
+    cumprida: true,
+    alvo: alvoAtual,
+  };
 }
 
 export const missaoBandido = registrarMissao({
@@ -402,39 +448,24 @@ export const missaoBandido = registrarMissao({
     const distRota = distanciaPelaRota(estado.carro, alvoAtual, opcoesRota);
     const frente = frenteDoVeiculo(estado.veiculo || 'policia');
 
-    // Pego assim que a frente do carro encosta nele, em qualquer rua: o carro nunca passa por
-    // dentro do guaxinim.
-    if (distRota - frente <= DISTANCIA_PEGA) {
-      atual.fase = 'pego';
-      const itens = [...(estado.itens || [])];
-      if (!itens.includes('bolo')) itens.push('bolo');
-      const missoes = [...(estado.missoes || [])];
-      const jaTemDevolucao = missoes[estado.indiceMissao + 1]?.tipo === 'levar'
-        && missoes[estado.indiceMissao + 1]?.item === 'bolo';
-      if (!jaTemDevolucao) {
-        missoes.splice(estado.indiceMissao + 1, 0, {
-          tipo: 'levar',
-          item: 'bolo',
-          numero: missao.casaNumero,
-          preparada: true,
-        });
-      }
-      const feitos = { ...(estado.feitos || {}), bandidos: (estado.feitos?.bandidos || 0) + 1 };
-      eventos.push({ tipo: 'bandidoPego', missao });
+    const ehLivre = estado.direcao === 'livre';
+    if (ehLivre && estado.carro?.encaixe?.tipo === 'bandido') {
+      atual.fase = 'esperando';
       return {
         estado: {
           ...estado,
-          bandido: null,
-          bandidoNoBanco: true,
-          itens,
-          missoes,
-          feitos,
-          sirene: Math.max(estado.sirene || 0, 3),
+          bandido: atual,
+          sirene: Math.max(estado.sirene || 0, 0.5),
         },
-        eventos,
-        cumprida: true,
-        alvo: alvoAtual,
+        eventos: [],
+        cumprida: false,
       };
+    }
+
+    // Pego assim que a frente do carro encosta nele, em qualquer rua: o carro nunca passa por
+    // dentro do guaxinim. (Na direção livre, o encaixe lateral a <= 4 m chama `prenderBandido`.)
+    if (!ehLivre && distRota - frente <= DISTANCIA_PEGA) {
+      return prenderBandido(estado, missao, alvoAtual);
     }
 
     // Chegando ao fim da rota: escolhe a próxima rua (nunca um beco) e continua fugindo.
@@ -445,7 +476,7 @@ export const missaoBandido = registrarMissao({
     const noFim = atual.s >= atual.rota.comprimentoTotal - 0.05;
 
     // Erro de direção: o carro virou para o lado errado e está se afastando pela rota.
-    const afastando = carroAfastandoDoGuaxinim(estado.carro, alvoAtual, mapa);
+    const afastando = carroAfastandoDoGuaxinim(estado.carro, alvoAtual, mapa, estado.direcao);
     if (afastando && !atual.errouUltimoTrecho) {
       atual.errouUltimoTrecho = true;
       atual.fase = 'esperando';
@@ -485,8 +516,13 @@ export const missaoBandido = registrarMissao({
       atual.fase = 'esperando';
     } else {
       atual.fase = 'fugindo';
-      const fator = atual.cansado ? FATOR_CANSADO : FATOR_FUGA;
-      const vel = fator * (VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto);
+      const fator = ehLivre
+        ? (atual.cansado ? FATOR_CANSADO_LIVRE : FATOR_FUGA_LIVRE)
+        : (atual.cansado ? FATOR_CANSADO : FATOR_FUGA);
+      const velBase = ehLivre
+        ? (VELOCIDADE_LIVRE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_LIVRE_POR_NIVEL.curto)
+        : (VELOCIDADE_POR_NIVEL[estado.nivel] ?? VELOCIDADE_POR_NIVEL.curto);
+      const vel = fator * velBase;
       atual.s = Math.min(atual.rota.comprimentoTotal, atual.s + vel * dt);
       if (!atual.avisouCorreu) {
         atual.avisouCorreu = true;

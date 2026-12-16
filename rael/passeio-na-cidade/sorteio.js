@@ -6,6 +6,7 @@
 import {
   MAPA, NO_LARGADA, caminhoMaisCurto, obterNo, pontosDeCalcada, pontosDeRua, saidasDoNo,
 } from './mapa.js';
+import { projetarNaArestaMaisPerto } from './navegacao.js';
 
 /** Gerador pseudoaleatório determinístico mulberry32 (seção 1.2). */
 export function geradorComSemente(semente) {
@@ -300,6 +301,24 @@ function pontosDeOrigem(origem, mapa) {
       },
     ];
   }
+  if (typeof origem.x === 'number' && typeof origem.z === 'number') {
+    const proj = projetarNaArestaMaisPerto(origem.x, origem.z, mapa);
+    if (!proj) return [{ no: NO_LARGADA, dist: 0, ponto: obterNo(NO_LARGADA, mapa) }];
+    return [
+      {
+        no: proj.aresta[0],
+        dist: proj.distDe + proj.distAteAresta,
+        ponto: proj.ponto,
+        aresta: proj.aresta,
+      },
+      {
+        no: proj.aresta[1],
+        dist: proj.distPara + proj.distAteAresta,
+        ponto: proj.ponto,
+        aresta: proj.aresta,
+      },
+    ];
+  }
   return [];
 }
 
@@ -419,6 +438,19 @@ function passaFiltroAsfaltoVisivel(tipo, alvo, mapa, pontasNorte) {
   return true;
 }
 
+/** Distâncias pela rota (m) do filtro 2 na cidade de hoje. */
+export const DISTANCIAS_DA_CIDADE = Object.freeze({
+  min: 18, max: 70, minReserva: 10, maxReserva: 120, preferidoMin: 25, preferidoMax: 50,
+});
+
+/**
+ * Na cidade grande (P20, C7): até uns 160 m pela rota (cerca de 25 s dirigindo), com
+ * preferência pelo meio-termo, para as missões levarem o Rael aos outros bairros.
+ */
+export const DISTANCIAS_DA_CIDADE_GRANDE = Object.freeze({
+  min: 20, max: 160, minReserva: 10, maxReserva: 260, preferidoMin: 40, preferidoMax: 120,
+});
+
 /**
  * Sorteia um lugar para a missão `tipo` aplicando os 6 filtros da seção 1.2.
  * Devolve `null` se nenhum candidato passar nos filtros.
@@ -493,17 +525,19 @@ export function sortearLugar(tipo, contexto = {}) {
 
   if (!comDistancia.length) return null;
 
-  // Filtro 2: nem perto, nem longe demais (18-70 m; fallback 10-120 m)
-  let escolhidos = comDistancia.filter(x => x.dist >= 18 - 1e-6 && x.dist <= 70 + 1e-6);
+  // Filtro 2: nem perto, nem longe demais. Na cidade de hoje, 18-70 m (fallback 10-120 m);
+  // na cidade grande, a cidade toda (P20, C7).
+  const faixa = mapa.areas?.length ? DISTANCIAS_DA_CIDADE_GRANDE : DISTANCIAS_DA_CIDADE;
+  let escolhidos = comDistancia.filter(x => x.dist >= faixa.min - 1e-6 && x.dist <= faixa.max + 1e-6);
   if (!escolhidos.length) {
-    escolhidos = comDistancia.filter(x => x.dist >= 10 - 1e-6 && x.dist <= 120 + 1e-6);
+    escolhidos = comDistancia.filter(x => x.dist >= faixa.minReserva - 1e-6 && x.dist <= faixa.maxReserva + 1e-6);
   }
   if (!escolhidos.length) return null;
 
   const { escolherComPeso } = criarSorteio(sortear);
   const escolhido = escolherComPeso(
     escolhidos,
-    x => (x.dist >= 25 - 1e-6 && x.dist <= 50 + 1e-6 ? 3 : 1),
+    x => (x.dist >= faixa.preferidoMin - 1e-6 && x.dist <= faixa.preferidoMax + 1e-6 ? 3 : 1),
   );
   return escolhido ? escolhido.item : null;
 }

@@ -12,20 +12,34 @@ import './missoes/buraco.js';
 import './missoes/casa.js';
 import './missoes/chave.js';
 import './missoes/combustivel.js';
+import './missoes/escola.js';
+import './missoes/estacionar.js';
 import './missoes/estrelas.js';
+import { montarDiaDaFamilia } from './missoes/familia.js';
 import { ESTRELAS_POR_NIVEL } from './missoes/estrelas.js';
 import './missoes/garagem.js';
+import './missoes/heliporto.js';
+import './missoes/resgate.js';
+import './missoes/balde.js';
+import './missoes/entrega.js';
+import './missoes/holofote.js';
+import './missoes/argolas.js';
+import './missoes/foto.js';
 import './missoes/incendio.js';
 import './missoes/lama.js';
 import './missoes/lavaRapido.js';
 import { balaoJaNoCarro } from './missoes/levar.js';
 import './missoes/loja.js';
+import './missoes/mercado.js';
 import './missoes/obra.js';
 import { montarModoParque } from './missoes/parque.js';
 import './missoes/passageiro.js';
 import './missoes/ponte.js';
 import './missoes/portao.js';
+import './missoes/posto.js';
 import './missoes/socorro.js';
+import './missoes/sorveteria.js';
+import './missoes/vovo.js';
 import {
   NUMEROS_POR_EXTENSO, ehMesmoTipoDeMissao, listarTiposDeMissao, numeroNoComeco,
   numeroPorExtenso, registrarMissao, tipoDaMissao,
@@ -37,6 +51,7 @@ export {
   balaoJaNoCarro,
   ehMesmoTipoDeMissao,
   listarTiposDeMissao,
+  montarDiaDaFamilia,
   montarModoParque,
   numeroPorExtenso,
   registrarMissao,
@@ -45,6 +60,18 @@ export {
 
 export const CASAS_CURTO = Object.freeze([1, 2, 3]);
 export const CASAS_COMPLETO = Object.freeze([1, 2, 3, 4, 5]);
+
+/**
+ * Números de casa que o passeio pode pedir. Na cidade de hoje (casas 1–5), como sempre; na
+ * Cidade Grande (casas 1–10, P20 C2), o curto vai até 5 e o médio e o longo até 10.
+ */
+export function numerosDeCasa(nivel, mapa = MAPA) {
+  const numeros = (mapa?.alvos || []).filter(a => a.tipo === 'casa').map(a => a.numero);
+  const maior = numeros.length ? Math.max(...numeros) : 5;
+  if (maior <= 5) return nivel === 'curto' ? CASAS_CURTO : CASAS_COMPLETO;
+  const ate = nivel === 'curto' ? 5 : maior;
+  return Object.freeze(numeros.filter(n => n <= ate).sort((a, b) => a - b));
+}
 /** Quantos blocos o dino pula em cada passeio (seção 2.5): 1-2-3 no curto, 1 a 5 nos outros. */
 export const BLOCOS_POR_NIVEL = Object.freeze({ curto: 3, medio: 5, longo: 5 });
 /** Famílias que entram em todo passeio do nível (revisão da Fase E: balão sempre no curto). */
@@ -58,6 +85,8 @@ export const FALAS_FIXAS = Object.freeze({
   ajuda: 'Siga as setinhas verdes!',
   semRua: 'Por aí não tem rua.',
 });
+
+export const FALA_AJUDA_LIVRE = 'Segue a seta!';
 
 function escolher(lista, sortear = Math.random) {
   const indice = Math.min(lista.length - 1, Math.max(0, Math.floor(sortear() * lista.length)));
@@ -173,7 +202,7 @@ function tentarMontarPasseio(nivel, sortear, contexto = {}) {
   const duracaoCauda = duracaoEstimadaDoPasseio(cauda);
 
   const coresLivres = [...CORES_BALAO];
-  const numerosLivres = [...(nivel === 'curto' ? CASAS_CURTO : CASAS_COMPLETO)];
+  const numerosLivres = [...numerosDeCasa(nivel, mapa)];
   const ocupados = [...(contexto.ocupados || [])];
   const ocupadosBalao = [...(contexto.ocupados || [])];
   const baloesLugares = {};

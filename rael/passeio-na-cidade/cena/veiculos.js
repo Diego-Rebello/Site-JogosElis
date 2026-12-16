@@ -8,6 +8,9 @@ import { COR, material, texturaDeHalo, texturaDeListras } from './materiais.js';
 import { caixa, caixaRedonda, criarCarrinho, juntarPorMaterial, malha } from './pecas.js';
 import { criarAcessoriosDoCarro } from './pecas-cidade.js';
 import { PORTA_LATERAL_DA_AMBULANCIA } from '../mapa.js';
+import { obterCorDaFamilia } from '../veiculos.js';
+import { criarCarroDaFamilia } from './familia-3d.js';
+import { criarHelicoptero } from './helicoptero-3d.js';
 
 export const COR_VEICULO = Object.freeze({
   bombeiro: 0xe02a2a,
@@ -656,8 +659,16 @@ export function abrirPortaLateral(ambulancia, lado, quanto) {
   porta.pivo.rotation.y = -s * q * 1.75;
 }
 
-/** Cria o modelo 3D de um dos 6 veículos (mantendo `criarCarrinho` para o azul). */
-export function criarVeiculo(tipo = 'carro') {
+/**
+ * Cria o modelo 3D de um dos 8 veículos (mantendo `criarCarrinho` para o azul). O carro da
+ * família sai na cor escolhida (`corDaFamilia`, id de `CORES_DA_FAMILIA`).
+ */
+export function criarVeiculo(tipo = 'carro', { corDaFamilia = null } = {}) {
+  if (tipo === 'familia') {
+    const cor = obterCorDaFamilia(corDaFamilia);
+    return criarCarroDaFamilia(cor.cor, { idCor: cor.id });
+  }
+  if (tipo === 'helicoptero') return criarHelicoptero();
   if (tipo === 'bombeiros') return criarCaminhaoDeBombeiros();
   if (tipo === 'policia') return criarCarroDePolicia();
   if (tipo === 'betoneira') return criarBetoneira();
