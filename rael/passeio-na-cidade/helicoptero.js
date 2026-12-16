@@ -250,16 +250,23 @@ export function alturaDesejada(estado, mapa = MAPA, { pontosBaixos = [] } = {}) 
   const v = estado.velocidade || 0;
   const alcance = 5 + Math.abs(v) * 2.4;
   const sentido = v < -0.1 ? -1 : 1;
-  let chao = alturaDoChaoEm(estado.x, estado.z, mapa, RAIO_HELI + 0.6);
+  let chaoFrente = 0;
   for (let d = 2.5; d <= alcance + 1e-6; d += 2.5) {
-    chao = Math.max(chao, alturaDoChaoEm(estado.x + fx * d * sentido, estado.z + fz * d * sentido, mapa, RAIO_HELI + 0.6));
+    chaoFrente = Math.max(chaoFrente, alturaDoChaoEm(estado.x + fx * d * sentido, estado.z + fz * d * sentido, mapa, RAIO_HELI + 0.6));
   }
+  const chao = Math.max(alturaDoChaoEm(estado.x, estado.z, mapa, RAIO_HELI + 0.6), chaoFrente);
   const seguro = chao + FOLGA_DO_VOO;
   for (const p of pontosBaixos) {
-    if (Math.hypot(estado.x - p.x, estado.z - p.z) > p.raio) continue;
-    // O ponto baixo só vale se o que está ali embaixo deixar (nunca abaixo do chão + 1,6 m).
+    // `agua: true` vale em cima de qualquer água (o balde enche); os outros são um círculo.
+    const dentro = p.agua
+      ? Boolean(aguaEmbaixo(estado.x, estado.z, mapa))
+      : Math.hypot(estado.x - p.x, estado.z - p.z) <= p.raio;
+    if (!dentro) continue;
+    // O ponto baixo só vale se o que está ali embaixo deixar (nunca abaixo do chão + 1,6 m) e,
+    // andando, se o que vem à frente deixar (sobe antes do prédio vizinho ou da árvore da margem).
     const chaoAqui = alturaDoChaoEm(estado.x, estado.z, mapa, 1.2);
-    return Math.max(p.altura, chaoAqui + 1.6);
+    const frente = Math.abs(v) > 0.3 ? chaoFrente + FOLGA_DO_VOO : 0;
+    return Math.max(p.altura, chaoAqui + 1.6, frente);
   }
   return Math.max(banda, seguro);
 }

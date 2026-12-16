@@ -5,6 +5,9 @@ import { avancarPasseio, criarPasseio, pularParaMissao } from '../rael/passeio-n
 import { tipoDaMissao } from '../rael/passeio-na-cidade/missoes.js';
 import { alturaDoTelhado, prediosAltosDoMapa } from '../rael/passeio-na-cidade/missoes/helicoptero-comum.js';
 import { FALAS_RESGATE } from '../rael/passeio-na-cidade/missoes/resgate.js';
+import { aguaMaisPerto, lugaresDoFogo, pontosDeAgua } from '../rael/passeio-na-cidade/missoes/balde.js';
+import { destinosDaEntrega, lugarDaCaixa } from '../rael/passeio-na-cidade/missoes/entrega.js';
+import { aguaEmbaixo } from '../rael/passeio-na-cidade/helicoptero.js';
 import { geradorComSemente } from '../rael/passeio-na-cidade/sorteio.js';
 import { CHAMADOS_DO_HELICOPTERO, montarPlantao } from '../rael/passeio-na-cidade/veiculos.js';
 
@@ -17,9 +20,11 @@ function plantaoNaMissao(tipo, { nivel = 'curto', semente = 7, lugarForcado = nu
     nivel, veiculo: 'helicoptero', direcao: 'livre', mapa, sortear: geradorComSemente(semente),
   });
   const est = pularParaMissao(estado, tipo, mapa);
-  if (!lugarForcado) return est;
-  const forcada = tipoDaMissao(tipo).prepararMissao({ mapa, lugarForcado });
-  return { ...est, missoes: est.missoes.map((m, i) => (i === est.indiceMissao ? forcada : m)) };
+  const missao = lugarForcado
+    ? tipoDaMissao(tipo).prepararMissao({ mapa, lugarForcado })
+    : est.missoes[est.indiceMissao];
+  // Só esta missão e a volta ao heliporto (o plantão sorteia a ordem dos chamados).
+  return { ...est, missoes: [missao, { tipo: 'heliporto' }], indiceMissao: 0 };
 }
 
 /** Nunca dentro de uma construção (fora o H de onde decola ou onde pousa). */
@@ -124,9 +129,9 @@ describe('P20 E3 — resgate no telhado', () => {
     expect(Math.hypot(est.carro.x - lugar.x, est.carro.z - lugar.z)).toBeLessThanOrEqual(4.5);
 
     // 2) Parado no ar durante a ação: as setas não mexem nele.
-    const antes = { x: est.carro.x, z: est.carro.z };
-    const preso = avancarPasseio(est, 0.5, { direcaoLivre: { frente: true } }, mapa).estado;
-    expect(Math.hypot(preso.carro.x - antes.x, preso.carro.z - antes.z)).toBeLessThan(0.05);
+    const comSeta = avancarPasseio(est, 0.5, { direcaoLivre: { frente: true, esquerda: true } }, mapa).estado;
+    const semSeta = avancarPasseio(est, 0.5, {}, mapa).estado;
+    expect(comSeta.carro).toMatchObject({ x: semSeta.carro.x, z: semSeta.carro.z, rumo: semSeta.carro.rumo });
 
     // 3) A cesta desce até o telhado no 1.º toque.
     const v1 = avancarPasseio(est, DT, { acaoToque: true }, mapa).estado;
@@ -149,7 +154,8 @@ describe('P20 E3 — resgate no telhado', () => {
     expect(def.visualDoHelicoptero(est.missoes[est.indiceMissao], est, mapa).desenhos[0].naCesta).toBe(1);
 
     // 5) Pousa no hospital: missão cumprida, marca de resgate.
-    r = pilotar(est, hospital, { pousar: true, ate: e => e.indiceMissao > 0 });
+    const i0 = est.indiceMissao;
+    r = pilotar(est, hospital, { pousar: true, ate: e => e.indiceMissao > i0 });
     est = r.estado;
     expect(tipos(r.eventos)).toContain('missaoCumprida');
     expect(est.feitos.resgates).toBe(1);
@@ -177,4 +183,104 @@ describe('P20 E3 — resgate no telhado', () => {
     const r = pilotar(est, lugar, { tocar: false, ate: e => Boolean(e.acao) });
     expect(tipos(r.eventos).filter(t => t === 'pareAquiNoAr').length).toBeLessThanOrEqual(1);
   });
+});
+
+describe('P20 E4 — balde no incêndio', () => {
+  it('o fogo fica num telhado alto ou no Sítio; há água livre no rio, no lago e no laguinho', () => {
+    const lugares = lugaresDoFogo(mapa);
+    expect(lugares.some(l => l.onde === 'celeiro')).toBe(true);
+    expect(lugares.filter(l => l.onde === 'predio').length).toBeGreaterThanOrEqual(8);
+    const aguas = new Set(pontosDeAgua(mapa).map(p => p.agua));
+    expect([...aguas].sort()).toEqual(['lago-da-praia', 'laguinho', 'rio']);
+    for (const p of pontosDeAgua(mapa)) {
+      expect(aguaEmbaixo(p.x, p.z, mapa)).toBeTruthy();
+      expect(alturaDoChaoEm(p.x, p.z, mapa, 3.2)).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('balde vazio: a seta mostra a água mais perto; passando baixinho em cima dela, enche', () => {
+    let est = plantaoNaMissao('balde');
+    const def = tipoDaMissao('balde');
+    let m = est.missoes[est.indiceMissao];
+    expect(m.fase).toBe('agua');
+    const agua = def.alvoAtual(m, est, mapa);
+    expect(agua).toMatchObject({ tipo: 'agua' });
+    expect(agua).toEqual(aguaMaisPerto(est.carro, mapa));
+    const r = pilotar(est, agua, { tocar: false, ate: e => e.missoes[e.indiceMissao].fase === 'fogo' });
+    est = r.estado;
+    m = est.missoes[est.indiceMissao];
+    expect(m.fase).toBe('fogo');
+    expect(tipos(r.eventos)).toContain('baldeCheio');
+    expect(est.carro.y).toBeLessThanOrEqual(6);
+    expect(def.alvoAtual(m, est, mapa)).toEqual(m.lugar);
+    expect(def.visualDoHelicoptero(m, est, mapa).balde.cheio).toBe(true);
+  });
+
+  it('cheio, voa até o fogo, para em cima e apaga em 3 toques', () => {
+    for (const lugar of lugaresDoFogo(mapa)) {
+      let est = plantaoNaMissao('balde', { lugarForcado: lugar.id });
+      const agua = aguaMaisPerto(est.carro, mapa);
+      est = pilotar(est, agua, { tocar: false, ate: e => e.missoes[e.indiceMissao].fase === 'fogo' }).estado;
+      let r = pilotar(est, lugar, { tocar: false, ate: e => Boolean(e.acao) });
+      expect(r.estado.acao?.acao, lugar.id).toBe('balde');
+      expect(r.estado.carro.y - lugar.y, lugar.id).toBeGreaterThan(4);
+      const i0 = r.estado.indiceMissao;
+      r = pilotar(r.estado, r.estado.carro, { segundos: 10, ate: e => e.indiceMissao > i0 });
+      expect(tipos(r.eventos).filter(t => t === 'acaoPasso'), lugar.id).toHaveLength(3);
+      expect(tipos(r.eventos), lugar.id).toContain('missaoCumprida');
+      expect(r.estado.feitos.incendiosDoAlto, lugar.id).toBe(1);
+    }
+  });
+});
+
+describe('P20 E4 — entrega pendurada', () => {
+  it('a caixa fica em cima dos contêineres fora do guindaste; destinos no Sítio e no Centro Alto', () => {
+    const caixa = lugarDaCaixa(mapa);
+    expect(caixa).toMatchObject({ x: 66, z: 7.2 });
+    expect(caixa.y).toBeGreaterThan(5);
+    const destinos = destinosDaEntrega(mapa);
+    for (const d of destinos.filter(x => x.id.startsWith('sitio'))) {
+      expect(d.y).toBeLessThanOrEqual(0.5);
+      expect(alturaDoChaoEm(d.x, d.z, mapa, 3)).toBeLessThanOrEqual(0.5);
+      expect(aguaEmbaixo(d.x, d.z, mapa)).toBe(null);
+    }
+    expect(destinos.filter(x => !x.id.startsWith('sitio')).length).toBeGreaterThanOrEqual(8);
+    // Sorteios: os dois grupos aparecem.
+    const def = tipoDaMissao('entrega');
+    const sortear = geradorComSemente(9);
+    const ids = Array.from({ length: 12 }, () => def.prepararMissao({ mapa, sortear }).lugar.id);
+    expect(ids.some(id => id.startsWith('sitio'))).toBe(true);
+    expect(ids.some(id => id.startsWith('predio'))).toBe(true);
+  });
+
+  for (const destinoId of ['sitio-celeiro', 'sitio-casa', null]) {
+    it(`gancho em 3 toques, leva pendurada e solta com 1 toque (${destinoId || 'telhado'})`, () => {
+      const destino = destinoId
+        ? destinosDaEntrega(mapa).find(d => d.id === destinoId)
+        : destinosDaEntrega(mapa).find(d => d.id.startsWith('predio'));
+      let est = plantaoNaMissao('entrega', { lugarForcado: destino.id });
+      const def = tipoDaMissao('entrega');
+      const caixa = est.missoes[est.indiceMissao].caixa;
+      let r = pilotar(est, caixa, { tocar: false, ate: e => Boolean(e.acao) });
+      expect(r.estado.acao?.acao).toBe('gancho');
+      // Com o gancho descendo, a seta e a câmera continuam na caixa (não no destino).
+      const mg = r.estado.missoes[r.estado.indiceMissao];
+      expect(def.alvoAtual(mg, r.estado, mapa)).toEqual(caixa);
+      expect(def.enquadramentoDaAcao(mg, r.estado, mapa).pontoAlvo).toEqual(caixa);
+      expect(def.pontosBaixos(mg, r.estado, mapa)[0]).toMatchObject({ x: caixa.x, z: caixa.z });
+      r = pilotar(r.estado, r.estado.carro, { segundos: 10, ate: e => e.missoes[e.indiceMissao].fase === 'levar' });
+      expect(tipos(r.eventos)).toContain('caixaNoGancho');
+      est = r.estado;
+      const m = est.missoes[est.indiceMissao];
+      expect(def.alvoAtual(m, est, mapa)).toEqual(destino);
+      expect(def.visualDoHelicoptero(m, est, mapa)).toMatchObject({ semCesta: true });
+      r = pilotar(est, destino, { tocar: false, ate: e => Boolean(e.acao) });
+      expect(r.estado.acao).toMatchObject({ acao: 'soltar', total: 1 });
+      const i0 = r.estado.indiceMissao;
+      r = pilotar(r.estado, r.estado.carro, { segundos: 5, ate: e => e.indiceMissao > i0 });
+      expect(tipos(r.eventos).filter(t => t === 'acaoPasso')).toHaveLength(1);
+      expect(tipos(r.eventos)).toContain('missaoCumprida');
+      expect(r.estado.feitos.entregasNoAr).toBe(1);
+    });
+  }
 });

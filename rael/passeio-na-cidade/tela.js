@@ -51,6 +51,8 @@ import { BICHOS } from './missoes/passageiro.js';
 import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
 import { sacolasPorExtenso } from './missoes/mercado.js';
 import { FALAS_RESGATE } from './missoes/resgate.js';
+import { FALAS_BALDE } from './missoes/balde.js';
+import { FALAS_ENTREGA } from './missoes/entrega.js';
 import {
   falaDicaDoSorvete, falaErroDoSorvete, falaPedidoDoSorvete, obterSabor,
 } from './missoes/sorveteria.js';
@@ -1808,6 +1810,9 @@ const REACOES = Object.freeze({
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
       maca: 'Chegamos! Aperta o botão da maca!',
       cesta: 'Achamos o gatinho! Aperta o botão da cesta!',
+      balde: 'Em cima do fogo! Aperta o botão da água!',
+      gancho: 'Em cima da caixa! Aperta o botão do gancho!',
+      soltar: FALAS_ENTREGA.chegou,
       gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
       sacolas: `O porta-malas abriu! Aperta o botão para pôr ${sacolasPorExtenso(evento.missao?.numero || 1).toLowerCase()}!`,
     };
@@ -1858,6 +1863,23 @@ const REACOES = Object.freeze({
         tocar('mola');
         ctx.falas.push('Sobe, cesta!');
       }
+    } else if (evento.acao === 'balde') {
+      tocar('jato');
+      if (evento.passo === 1) ctx.falas.push('Água!');
+      else if (evento.passo === 2) ctx.falas.push('Está quase apagando!');
+    } else if (evento.acao === 'gancho') {
+      if (evento.passo === 1) {
+        tocar('mola');
+        ctx.falas.push('O gancho está descendo!');
+      } else if (evento.passo === 2) {
+        tocar('clanc');
+        ctx.falas.push('Prendeu a caixa!');
+      } else if (evento.passo === 3) {
+        tocar('mola');
+        ctx.falas.push('Sobe!');
+      }
+    } else if (evento.acao === 'soltar') {
+      tocar('mola');
     }
   },
   obraSubiu: (evento, ctx) => {
@@ -1877,6 +1899,15 @@ const REACOES = Object.freeze({
     ctx.atualizouPainel = true;
     tocar('vitoria');
     ctx.falas.push(FALAS_RESGATE.pegou);
+  },
+  baldeCheio: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('pop');
+    ctx.falas.push(FALAS_BALDE.cheio);
+  },
+  caixaNoGancho: (evento, ctx) => {
+    ctx.atualizouPainel = true;
+    ctx.falas.push(FALAS_ENTREGA.pegou(evento.destino || {}));
   },
   pareAquiNoAr: (_evento, ctx) => {
     ctx.falas.push(FALAS_RESGATE.pareAqui);

@@ -36,6 +36,7 @@ export function criarVisualDoHelicoptero({ cidade, grupoMissoes, mapa, reduzirMo
   let sombra = null;
   let aneis = null; // Map id → { anel, heliponto }
   const extras = new Map(); // peças das missões, por chave
+  const ultimoUso = new Map(); // chave → tempo em que a missão desenhou a peça pela última vez
 
   function garantirSombra() {
     if (sombra) return sombra;
@@ -125,6 +126,8 @@ export function criarVisualDoHelicoptero({ cidade, grupoMissoes, mapa, reduzirMo
     // Peças comuns das missões: cesta (guincho), balde e holofote.
     const pecas = def?.visualDoHelicoptero?.(missao, estado, mapa) || {};
     posicionarCesta(heli, pecas.cesta ? pecas.cesta / ESCALA : 0);
+    // A entrega usa o guincho sem a cesta: a caixa vai no gancho.
+    heli.userData.cesta.visible = !pecas.semCesta;
     if (pecas.balde) {
       posicionarBalde(heli, pecas.balde.comprimento / ESCALA, { cheio: pecas.balde.cheio, visivel: true });
     } else {
@@ -138,11 +141,17 @@ export function criarVisualDoHelicoptero({ cidade, grupoMissoes, mapa, reduzirMo
       const fabrica = FABRICAS.get(desenho.tipo);
       if (!fabrica) continue;
       const obj = peca(desenho.chave, () => fabrica.criar(desenho));
+      obj.userData.fabrica = fabrica;
       usadas.add(desenho.chave);
+      ultimoUso.set(desenho.chave, tempo);
       fabrica.atualizar?.(obj, desenho, { tempo, heli, estado, reduzirMovimento, imediato });
     }
+    // Peça que a missão parou de desenhar some, ou fica onde estava por `permanece` segundos
+    // (a caixa entregue fica no chão um pouco depois da missão acabar).
     for (const [chave, obj] of extras) {
-      if (!usadas.has(chave)) obj.visible = false;
+      if (usadas.has(chave)) continue;
+      const fica = obj.userData.fabrica?.permanece || 0;
+      obj.visible = obj.visible && tempo - (ultimoUso.get(chave) ?? -Infinity) < fica;
     }
   }
 
@@ -152,6 +161,7 @@ export function criarVisualDoHelicoptero({ cidade, grupoMissoes, mapa, reduzirMo
       descartarObjeto3D(obj);
     }
     extras.clear();
+    ultimoUso.clear();
     esconder();
   }
 

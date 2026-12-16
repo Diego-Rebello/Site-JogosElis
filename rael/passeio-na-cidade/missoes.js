@@ -20,6 +20,8 @@ import { ESTRELAS_POR_NIVEL } from './missoes/estrelas.js';
 import './missoes/garagem.js';
 import './missoes/heliporto.js';
 import './missoes/resgate.js';
+import './missoes/balde.js';
+import './missoes/entrega.js';
 import './missoes/incendio.js';
 import './missoes/lama.js';
 import './missoes/lavaRapido.js';

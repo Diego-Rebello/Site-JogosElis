@@ -75,9 +75,9 @@ function suave(t) {
 }
 
 /** Começa a ação de 3 toques parado no ar (o helicóptero fica pairando até ela acabar). */
-export function pedirAcaoNoAr(estado, missao, acao, alvo, mudanca = {}) {
+export function pedirAcaoNoAr(estado, missao, acao, alvo, mudanca = {}, { total } = {}) {
   return {
-    estado: { acao: criarAcao(acao), missoes: mudarMissaoAtual(estado, mudanca) },
+    estado: { acao: criarAcao(acao, total ? { total } : {}), missoes: mudarMissaoAtual(estado, mudanca) },
     eventos: [{ tipo: 'acaoPedida', acao, missao, alvo }],
     cumprida: false,
   };

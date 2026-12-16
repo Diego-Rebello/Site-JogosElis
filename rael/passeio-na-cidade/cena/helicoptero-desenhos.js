@@ -4,8 +4,10 @@
  * desenho.
  */
 import * as THREE from 'three';
-import { criarAnelNoChao } from './pecas.js';
+import { material } from './materiais.js';
+import { caixa, criarAnelNoChao, juntarPorMaterial } from './pecas.js';
 import { criarBichinho } from './pecas-cidade.js';
+import { animarFumacaDoFogo, criarFogo, definirFogo } from './pecas-missoes.js';
 import { registrarDesenhoDoHelicoptero } from './helicoptero-visual.js';
 
 const COR_GATINHO = 0xf2a03d;
@@ -15,6 +17,8 @@ const ESCALA_GATINHO_NA_CESTA = 0.55;
 const ALTURA_DO_PULO = 1.3;
 
 const v = new THREE.Vector3();
+const dirAgua = new THREE.Vector3();
+const PARA_BAIXO = new THREE.Vector3(0, -1, 0);
 
 /** Onde a cesta do guincho está agora (mundo), ou null se ela estiver recolhida. */
 function posicaoDaCesta(heli) {
@@ -94,5 +98,91 @@ registrarDesenhoDoHelicoptero('anelNoAlvo', {
     obj.position.set(d.x, d.y + 0.05, d.z);
     obj.scale.setScalar((d.raio || 2.5) * (1 + pulso));
     obj.visible = true;
+  },
+});
+
+// Fogo no telhado (E4): o mesmo fogo da missão dos bombeiros, diminuindo a cada toque do balde.
+registrarDesenhoDoHelicoptero('fogoNoAlto', {
+  criar() {
+    return criarFogo();
+  },
+  atualizar(obj, d, { tempo, reduzirMovimento, imediato }) {
+    obj.position.set(d.x, d.y, d.z);
+    definirFogo(obj, d.quanto ?? 1);
+    animarFumacaDoFogo(obj, tempo, { parado: reduzirMovimento || imediato });
+  },
+});
+
+// Água caindo do balde até o fogo (enquanto um toque anima).
+registrarDesenhoDoHelicoptero('chuvaDoBalde', {
+  criar() {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, opacity: 0.55, depthWrite: false });
+    mat.userData.proprio = true;
+    const geo = new THREE.CylinderGeometry(0.35, 1.4, 1, 14, 1, true);
+    geo.translate(0, -0.5, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = 4;
+    return m;
+  },
+  atualizar(obj, d, { heli, tempo, reduzirMovimento }) {
+    const balde = heli?.userData?.balde;
+    if (!balde) return;
+    balde.updateWorldMatrix(true, false);
+    const p = balde.getWorldPosition(v);
+    // A água sai do balde e vai até o fogo (de lado, se ele parou um pouco fora).
+    dirAgua.set((d.ateX ?? p.x) - p.x, d.ateY - p.y, (d.ateZ ?? p.z) - p.z);
+    const altura = Math.max(0.5, dirAgua.length());
+    obj.position.set(p.x, p.y, p.z);
+    obj.quaternion.setFromUnitVectors(PARA_BAIXO, dirAgua.normalize());
+    obj.scale.set(1, altura, 1);
+    obj.material.opacity = reduzirMovimento ? 0.5 : 0.45 + Math.sin(tempo * 18) * 0.08;
+  },
+});
+
+const ALTURA_CAIXA = 1.1;
+
+// Caixa de madeira da entrega (E4): em cima dos contêineres; presa, no gancho do guincho.
+registrarDesenhoDoHelicoptero('caixa', {
+  permanece: 6,
+  criar() {
+    const g = new THREE.Group();
+    const bruto = new THREE.Group();
+    const madeira = material(0xc98b4a, { roughness: 0.85 });
+    const escura = material(0x8a5a2b, { roughness: 0.85 });
+    const corpo = caixa(ALTURA_CAIXA, ALTURA_CAIXA, ALTURA_CAIXA, madeira);
+    corpo.position.y = ALTURA_CAIXA / 2;
+    bruto.add(corpo);
+    // Ripas nas bordas e um X na frente e atrás (cara de caixa de entrega).
+    const l = ALTURA_CAIXA + 0.04;
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const ripa = caixa(0.1, l, 0.1, escura);
+      ripa.position.set(x * ALTURA_CAIXA / 2, ALTURA_CAIXA / 2, z * ALTURA_CAIXA / 2);
+      bruto.add(ripa);
+    }
+    for (const lado of [-1, 1]) {
+      for (const giro of [0.785, -0.785]) {
+        const x = caixa(1.35, 0.1, 0.05, escura);
+        x.position.set(0, ALTURA_CAIXA / 2, lado * (ALTURA_CAIXA / 2 + 0.02));
+        x.rotation.z = giro;
+        bruto.add(x);
+      }
+    }
+    const fita = caixa(0.24, 0.02, ALTURA_CAIXA + 0.02, material(0xe8333a));
+    fita.position.y = ALTURA_CAIXA + 0.01;
+    bruto.add(fita);
+    g.add(juntarPorMaterial(bruto));
+    return g;
+  },
+  atualizar(obj, d, { heli, estado }) {
+    const c = estado.carro || {};
+    const gancho = d.presa ? posicaoDaCesta(heli) : null;
+    if (gancho) {
+      // A tampa encosta no gancho (onde a cesta ficaria).
+      obj.position.set(gancho.x, gancho.y + 0.05 - ALTURA_CAIXA, gancho.z);
+      obj.rotation.set(0, c.rumo || 0, 0);
+      return;
+    }
+    obj.position.set(d.x, d.y, d.z);
+    obj.rotation.set(0, 0, 0);
   },
 });
