@@ -14,6 +14,20 @@ export const CAMERA_SEGUIR_BASE = Object.freeze({
   miraFrente: 4.0,
   miraAltura: 1.0,
 });
+/** Câmera do helicóptero: 14 m atrás, 6 m acima, olhando um pouco para baixo. */
+export const CAMERA_DO_HELICOPTERO = Object.freeze({
+  distancia: 14,
+  altura: 6,
+  miraFrente: 8,
+  miraAltura: -2.5,
+});
+/** Perto de um H (dá para pousar) ou pousando: mais alta e olhando para baixo, para ver o H. */
+export const CAMERA_DO_HELICOPTERO_NO_POUSO = Object.freeze({
+  distancia: 12,
+  altura: 10,
+  miraFrente: 1,
+  miraAltura: -5,
+});
 export const VISTAS_VALIDAS = Object.freeze(['jogo', 'geral', 'perto', 'ponte', 'parque']);
 
 const OCLUSAO_POR_MAPA = new WeakMap();
@@ -496,10 +510,16 @@ export function calcularPoseSeguir({
   const fz = -Math.cos(rumo);
   const cy = carro.y ?? 0.06;
 
-  const dist = CAMERA_SEGUIR_BASE.distancia * escala;
-  const alt = altura * escala;
-  const miraFrente = CAMERA_SEGUIR_BASE.miraFrente;
-  const miraAltura = CAMERA_SEGUIR_BASE.miraAltura;
+  // Helicóptero (P20, Fase E): de trás e mais alta, olhando um pouco para baixo, para ver o
+  // helicóptero, a sombra dele no chão e a cidade à frente.
+  const voa = Boolean(info.voa);
+  const camVoo = (carro.pousoPossivel && carro.fase === 'voando') || carro.fase === 'pousando'
+    ? CAMERA_DO_HELICOPTERO_NO_POUSO
+    : CAMERA_DO_HELICOPTERO;
+  const dist = voa ? camVoo.distancia : CAMERA_SEGUIR_BASE.distancia * escala;
+  const alt = voa ? camVoo.altura : altura * escala;
+  const miraFrente = voa ? camVoo.miraFrente : CAMERA_SEGUIR_BASE.miraFrente;
+  const miraAltura = voa ? camVoo.miraAltura : CAMERA_SEGUIR_BASE.miraAltura;
 
   const origem = { x: carro.x, y: cy + 1.0, z: carro.z };
   const desejada = {

@@ -114,11 +114,14 @@ body a {
   display: none;
 }
 
-/* Com o 7.º cartão (carro da família, só na direção livre), os sete cabem numa linha só. */
+/* Com o 7.º e o 8.º cartão (carro da família e helicóptero, só na direção livre), todos cabem numa linha só. */
 @media (min-width: 761px) {
   .veiculos {
     flex-wrap: nowrap;
     gap: 8px;
+    /* Sem isto a fileira de 8 cresce até o conteúdo e passa da borda do painel. */
+    width: 100%;
+    min-width: 0;
   }
 
   .veiculo-cartao {
@@ -894,6 +897,55 @@ body a {
 .botao--voltar-rua:active {
   transform: translateX(-50%) translateY(3px);
   box-shadow: 0 2px 0 #075985;
+}
+
+/* --- Pousar o helicóptero (P20, Fase E): aparece voando perto de um H ------ */
+
+.botao--pousar {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  transform: translateX(-50%);
+  min-height: 80px;
+  padding: 12px 30px;
+  border-radius: 999px;
+  border: 4px solid #fde047;
+  background-color: #2b2f36;
+  box-shadow: 0 5px 0 #0f1115, 0 8px 18px rgba(15, 23, 42, 0.28);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+  animation: pousar-pulsa 1.1s ease-in-out infinite;
+}
+
+.pousar__h {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 6px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+.botao--pousar:hover {
+  background-color: #1d2026;
+}
+
+.botao--pousar:active {
+  transform: translateX(-50%) translateY(3px);
+  box-shadow: 0 2px 0 #0f1115;
+  animation: none;
+}
+
+@keyframes pousar-pulsa {
+  50% { box-shadow: 0 5px 0 #0f1115, 0 0 0 8px rgba(253, 224, 71, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao--pousar { animation: none; }
 }
 
 /* --- Blocos do parque (pulos do dino) ------------------------------------- */

@@ -232,6 +232,22 @@ describe('P20 E1 — helipontos e pouso no H com Espaço', () => {
     });
   }
 
+  it('logo depois de decolar, o H de onde saiu não se anuncia (só depois de sair e voltar)', () => {
+    const h = obterHeliponto('heliporto', mapa);
+    let s = criarEstadoHelicoptero(mapa);
+    // Decola e para no ar em cima do próprio H.
+    const subida = voar(s, (_e, i) => (i === 0 ? { frente: true } : {}), 6);
+    s = subida.estado;
+    expect(s.fase).toBe('voando');
+    expect(s.pousoPossivel).toBe('heliporto');
+    expect(subida.eventos.filter(e => e.tipo === 'pousoDisponivel')).toEqual([]);
+    // Sai do raio e volta: agora anuncia.
+    const ida = voar(s, { frente: true }, 3);
+    expect(Math.hypot(ida.estado.x - h.x, ida.estado.z - h.z)).toBeGreaterThan(RAIO_POUSO_DISPONIVEL);
+    const volta = voar(ida.estado, pilotoAte(h, { raio: 2 }), 30);
+    expect(volta.eventos).toContainEqual({ tipo: 'pousoDisponivel', heliponto: 'heliporto' });
+  });
+
   it('pousado num telhado, ↑ decola de novo sem atravessar o prédio', () => {
     const h = obterHeliponto('quartel', mapa);
     let s = criarEstadoHelicoptero(mapa, { heliponto: 'quartel' });

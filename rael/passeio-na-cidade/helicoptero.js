@@ -276,6 +276,7 @@ export function criarEstadoHelicoptero(mapa = MAPA, { heliponto = 'heliporto', x
     helice: 0,
     pouso: null,
     pousoPossivel: null,
+    decolouDe: null,
     arfagem: 0,
     rolagem: 0,
     tempoNaBorda: 0,
@@ -325,6 +326,7 @@ export function passoDoHelicoptero(estadoBase, entrada = {}, dt = 0, contexto = 
   }
   if (s.fase === 'pousado' && (ent.frente || ent.toqueFrente)) {
     s.fase = 'decolando';
+    s.decolouDe = s.heliponto;
     s.heliponto = null;
     eventos.push({ tipo: 'decolou' });
   }
@@ -466,11 +468,13 @@ export function passoDoHelicoptero(estadoBase, entrada = {}, dt = 0, contexto = 
     e.rolagem = aproximar(e.rolagem || 0, 0.18 * (e.taxaGiro / GIRO_HELI) * Math.min(1, Math.abs(v) / 3 + 0.3), h * 0.9);
   }
 
-  // Pouso disponível: o H mais perto, voando.
+  // Pouso disponível: o H mais perto, voando. O H de onde acabou de decolar não se anuncia
+  // (o botão aparece, mas a fala só depois de sair do raio e voltar).
   const perto = s.fase === 'voando' ? helipontoPerto(s.x, s.z, mapa) : null;
   const antes = estadoBase.pousoPossivel || null;
   s.pousoPossivel = perto ? perto.id : null;
-  if (s.pousoPossivel && s.pousoPossivel !== antes) {
+  if (s.decolouDe && s.fase === 'voando' && s.pousoPossivel !== s.decolouDe) s.decolouDe = null;
+  if (s.pousoPossivel && s.pousoPossivel !== antes && s.pousoPossivel !== s.decolouDe) {
     eventos.push({ tipo: 'pousoDisponivel', heliponto: s.pousoPossivel });
   }
   return { estado: s, eventos };

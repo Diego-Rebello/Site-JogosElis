@@ -71,6 +71,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
       tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
       ambulancia: 'Plantão da ambulância! Vamos cuidar de quem precisa.',
       familia: 'Dia da família! Vamos passear de carro.',
+      helicoptero: 'Plantão do helicóptero! Aperta a seta para cima para decolar.',
     });
     expect(FALAS_LEMBRETE_ACAO).toEqual({
       agua: 'Aperta o botão da água!',

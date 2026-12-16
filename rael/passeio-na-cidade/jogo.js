@@ -17,8 +17,9 @@ import { DURACAO_FESTA_DINO, DURACAO_PULO_DINO, numeroDoBloco } from './parque/p
 import { obterBrincadeira, sortearDaBrincadeira } from './parque/registro.js';
 import { geradorComSemente } from './sorteio.js';
 import {
-  ehCarroDePasseio, ehVeiculoDeTrabalho, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
+  ehCarroDePasseio, ehVeiculoDeTrabalho, ehVeiculoQueVoa, frenteDoVeiculo, montarPlantao, traseiraDoVeiculo,
 } from './veiculos.js';
+import { criarEstadoHelicoptero, passoDoHelicoptero } from './helicoptero.js';
 import { socorroTravaOCarro } from './missoes/socorro.js';
 import { prenderBandido } from './missoes/bandido.js';
 import { criarEstadoDirecao, diferencaAngular, passoDaDirecao } from './direcao.js';
@@ -379,7 +380,8 @@ export function criarEstadoInicial({
       alvoIgnorado: null,
       setaRetidaAoParar: null,
       paradoNoSinal: false,
-      ...(ehLivre ? criarEstadoDirecao(mapa) : {}),
+      // O helicóptero (P20, Fase E) começa pousado no heliporto, com o estado do voo.
+      ...(ehLivre ? (ehVeiculoQueVoa(veiculo) ? criarEstadoHelicoptero(mapa) : criarEstadoDirecao(mapa)) : {}),
     },
     // Começa verde: o primeiro toque na largada já passa pelo cruzamento.
     semaforo: { cor: 'verde', tempo: 0, avisado: false, tempoAviso: 0, espera: null },
@@ -687,6 +689,11 @@ function pontoDeParadaNaRua(estado, alvo, de, para, direcao, mapa, comprimento =
  */
 export function rotaAteAlvo(estado, mapa = MAPA) {
   const alvo = alvoAtualDe(estado, mapa);
+  if (alvo && estado?.direcao === 'livre' && estado.carro?.fase) {
+    // Helicóptero: linha reta até o alvo (minimapa e pista na borda).
+    const rota = calcularRotaLivre(estado, alvo, mapa);
+    return rota ? { pontos: rota.pontos, proximaSeta: null, alvo } : null;
+  }
   if (!alvo || !alvo.aresta || !alvo.parada) return null;
 
   if (estado?.direcao === 'livre') {
@@ -1285,7 +1292,33 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
     || travadoPelaMissao,
   );
 
-  if (carro.encaixe) {
+  if (ehVeiculoQueVoa(estado.veiculo)) {
+    // Helicóptero (P20, Fase E): voo com altura automática; sem anel nem encaixe. As missões
+    // dele olham o voo no `avancar` (pairando sobre o lugar, pousado num H). Com a missão
+    // segurando (ação de 3 toques), ele paira no lugar.
+    const missaoVoo = missaoAgora();
+    const defVoo = tipoDaMissao(missaoVoo?.tipo);
+    const pontosBaixos = defVoo?.pontosBaixos?.(missaoVoo, fotografarEstado(), mapa) || [];
+    const resVoo = passoDoHelicoptero(carro, {
+      ...entradaDir,
+      pousar: Boolean(entrada?.pousar),
+      subir: Boolean(entrada?.subir),
+      descer: Boolean(entrada?.descer),
+    }, dtSeguro, {
+      mapa,
+      nivel: estado.nivel || 'curto',
+      pontosBaixos,
+      parado: travadoParaDirigir,
+    });
+    const deltaOdo = Math.abs((resVoo.estado.odometroRoda || 0) - (carro.odometroRoda || 0));
+    carro = {
+      ...carro,
+      ...resVoo.estado,
+      distanciaTotal: (carro.distanciaTotal || 0) + deltaOdo,
+      direcao: direcaoCardealDoRumo(resVoo.estado.rumo),
+    };
+    eventos.push(...resVoo.eventos);
+  } else if (carro.encaixe) {
     if ((carro.encaixe.missaoIndice ?? indiceMissao) !== indiceMissao) {
       carro.encaixe = null;
     } else {
@@ -1519,6 +1552,18 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
       if (resAvancar.eventos?.length) eventos.push(...resAvancar.eventos);
       if (resAvancar.cumprida) {
         cumprirMissao(missaoAvancar, resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo));
+      } else if (resAvancar.concluir) {
+        // Última missão que fecha o passeio sozinha (o pouso no heliporto, P20 E2), como a garagem.
+        const alvoFim = resAvancar.alvo ?? alvoDoTipo(missaoAvancar.tipo);
+        eventos.push(
+          { tipo: 'paradaNoAlvo', alvo: alvoFim },
+          { tipo: 'alvoCerto', missao: missaoAvancar, alvo: alvoFim },
+          { tipo: 'missaoCumprida', missao: missaoAvancar, indice: indiceMissao },
+          { tipo: 'passeioConcluido', nivel: estado.nivel },
+        );
+        indiceMissao = missoes.length;
+        concluido = true;
+        zerarAjuda();
       }
     }
   } else if (estado.nivel === 'livre' && ehCarroDePasseio(estado.veiculo || 'carro')) {
@@ -1542,7 +1587,8 @@ function avancarPasseioLivre(estado, dtSeguro, entrada = {}, mapa = MAPA) {
 
   // --- Inatividade (12 s fala, 24 s trilha + seta) ----------------------------------
   const missaoAtual = missaoAgora();
-  const emMovimento = Math.abs(carro.velocidade || 0) > 0.2 || Boolean(carro.encaixe);
+  const emMovimento = Math.abs(carro.velocidade || 0) > 0.2 || Boolean(carro.encaixe)
+    || carro.fase === 'decolando' || carro.fase === 'pousando';
   const esperandoBrinquedo = Boolean(
     carro.paradoNoSinal || ponte.descendo || ponte.subindo || portao.abrindo
     || brincadeira?.pulo || defBrincadeiraAtiva?.ocupada?.(brincadeira) || acao

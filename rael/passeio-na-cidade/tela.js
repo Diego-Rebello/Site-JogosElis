@@ -72,7 +72,7 @@ import { falaMusicaCerta, falaMusicaErrada } from './parque/musica.js';
 import { falaNinhoCerto, falaNinhoErrado, falaNinhoPedido } from './parque/ninho.js';
 import { geradorComSemente } from './sorteio.js';
 import {
-  FALAS_VEICULOS, ehCorDaFamiliaValida, ehVeiculoDeTrabalho, ehVeiculoValido,
+  FALAS_VEICULOS, ehCorDaFamiliaValida, ehVeiculoDeTrabalho, ehVeiculoQueVoa, ehVeiculoValido,
   lerCorDaFamilia, lerVeiculoSalvo, miniaturaDoVeiculo, obterCorDaFamilia, obterVeiculo,
   salvarCorDaFamilia, salvarVeiculo, veiculoDaBusca, veiculoDisponivel,
 } from './veiculos.js';
@@ -278,6 +278,11 @@ let acaoTeclaSegurada = false;
 let cuidadoPendente = null;
 /** Sorvete escolhido no drive-thru (P20, D4), entregue ao jogo no próximo quadro. */
 let sorvetePendente = null;
+// Helicóptero (P20, Fase E): Espaço/botão “Pousar” e, no longo, Q (sobe) e E (desce).
+let pousarPendente = false;
+let subirPendente = false;
+let descerPendente = false;
+const ultimasFalasDoVoo = new Map();
 let fechamentoDaSorveteriaPedido = false;
 const CUIDADOS_TECLA = Object.freeze(['curativo', 'gelo', 'termometro']);
 let ultimoLembreteBloqueio = -Infinity;
@@ -744,7 +749,7 @@ function criarEstadoParaInicio(nivel, modo = 'passeio') {
 
 function definirInerteDaCena(ativo) {
   for (const id of [
-    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'voltar-rua', 'blocos-botoes', 'brincadeira-botoes',
+    'painel', 'controles', 'buzina', 'botao-acao', 'cidade', 'baixar-ponte', 'voltar-rua', 'pousar', 'blocos-botoes', 'brincadeira-botoes',
   ]) {
     const el = $(id);
     if (el) el.inert = ativo;
@@ -932,6 +937,8 @@ function falaDaMissaoAgora(missao) {
     proximoBloco: estadoJogo.brincadeira?.proximo || estadoJogo.blocos?.proximo || 1,
     socorro: estadoJogo.socorro,
     veiculo: estadoJogo.veiculo,
+    indiceMissao: estadoJogo.indiceMissao,
+    carro: estadoJogo.carro,
   });
 }
 
@@ -1312,6 +1319,17 @@ function atualizarBotoesSeta() {
   }
   atualizarBotaoCamera();
 
+  // “Pousar” (helicóptero): voando, perto de um H, sem ação da missão.
+  const botaoPousar = $('pousar');
+  if (botaoPousar) {
+    const mostrarPousar = faseDaTela === 'passeio'
+      && !emChegada
+      && estadoJogo.carro?.fase === 'voando'
+      && Boolean(estadoJogo.carro?.pousoPossivel)
+      && !estadoJogo.acao;
+    if (botaoPousar.hidden === mostrarPousar) botaoPousar.hidden = !mostrarPousar;
+  }
+
   // “Baixar a ponte” só aparece com o carro parado na cabeceira, na missão da ponte.
   const mostrarBaixar = faseDaTela === 'passeio'
     && alavancaAtiva(estadoJogo, mapaAtual)
@@ -1465,9 +1483,11 @@ function mostrarFim() {
   definirInerteDaCena(false);
   $('texto-fim').textContent = estadoJogo.modo === 'parque'
     ? 'Tchau, dino! Até a próxima!'
-    : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
-      ? FALAS_VEICULOS.garagemPlantao
-      : (estadoJogo.veiculo === 'familia' ? FALAS_VEICULOS.garagemDaFamilia : FALA_FIM_PADRAO));
+    : (ehVeiculoQueVoa(estadoJogo.veiculo)
+      ? FALAS_VEICULOS.heliportoNoFim
+      : (ehVeiculoDeTrabalho(estadoJogo.veiculo)
+        ? FALAS_VEICULOS.garagemPlantao
+        : (estadoJogo.veiculo === 'familia' ? FALAS_VEICULOS.garagemDaFamilia : FALA_FIM_PADRAO)));
 
   const figurinha = $('figurinha');
   const id = premioDoPasseio?.figurinha;
@@ -1565,7 +1585,7 @@ function iniciarChegadaNaGaragem(missao) {
   atualizarBotoesSeta();
   atualizarPainelDaMissao();
   sincronizador?.pularSobrevoo();
-  sincronizador?.dispararEntradaGaragem();
+  if (missao?.tipo !== 'heliporto') sincronizador?.dispararEntradaGaragem();
   tocar('vitoria');
   lancarConfete();
 
@@ -1692,6 +1712,37 @@ const REACOES = Object.freeze({
   },
   voltouParaRua: () => {
     tocar('mola');
+  },
+  // --- Helicóptero (P20, Fase E) ---
+  decolou: (_evento, ctx) => {
+    tocar('mola');
+    if (falaDoVooLiberada('decolou', 20)) ctx.falas.push('Decolando! Segura a seta para cima para voar.');
+  },
+  pousoDisponivel: (evento, ctx) => {
+    if (estadoJogo.acao) return;
+    if (falaDoVooLiberada(`pouso-${evento.heliponto}`, 15)) {
+      tocar('pop');
+      ctx.falas.push(`Chegamos ${nomeDoHelipontoComDe(evento.heliponto)}! Aperta Espaço para pousar no H!`);
+    }
+  },
+  pousando: () => {
+    tocar('clique');
+  },
+  pousou: (evento, ctx) => {
+    tocar('clanc');
+    if (estadoJogo.concluido) return;
+    ctx.falas.push(`Pousou ${nomeDoHelipontoComEm(evento.heliponto)}!`);
+  },
+  semHelipontoPerto: (_evento, ctx) => {
+    tocar('clique');
+    if (falaDoVooLiberada('semH', 8)) ctx.falas.push('Para pousar, voa até um H!');
+  },
+  bordaDaCidade: (_evento, ctx) => {
+    if (falaDoVooLiberada('borda', 10)) ctx.falas.push('Aqui é o fim da cidade! Vira para voltar.');
+  },
+  alturaDoVoo: (evento, ctx) => {
+    tocar('pop');
+    ctx.falas.push({ baixo: 'Voando baixinho!', medio: 'Altura do meio!', alto: 'Lá no alto!' }[evento.banda] || '');
   },
   ponteLevantada: (evento, ctx) => {
     if (evento.motivo === 'seta') {
@@ -2021,7 +2072,8 @@ const REACOES = Object.freeze({
     if (evento.modo === 'parque') {
       iniciarFimModoParque([...ctx.falas, 'Tchau, dino! Até a próxima!']);
     } else {
-      iniciarChegadaNaGaragem({ tipo: 'garagem' });
+      // O helicóptero termina pousado no heliporto (sem entrar na garagem).
+      iniciarChegadaNaGaragem({ tipo: ehVeiculoQueVoa(estadoJogo.veiculo) ? 'heliporto' : 'garagem' });
     }
   },
 });
@@ -2043,9 +2095,43 @@ function processarEventos(eventos) {
 }
 
 /** O veículo do Rael para o trânsito: onde está e um raio que cobre a lataria. */
+/** Espaço ou botão “Pousar”: perto de um H pousa; pousado, lembra de decolar. */
+function pedirPouso() {
+  const fase = estadoJogo.carro?.fase;
+  if (fase === 'pousado') {
+    if (falaDoVooLiberada('decolar', 8)) narrarSequencia(['Aperta a seta para cima para voar!']).catch(() => {});
+    return;
+  }
+  if (fase === 'voando') pousarPendente = true;
+}
+
+/** Fala do voo que não repete antes de `segundos` (decolar, pousar, borda da cidade…). */
+function falaDoVooLiberada(tipo, segundos) {
+  const agora = performance.now();
+  if (agora - (ultimasFalasDoVoo.get(tipo) ?? -1e9) < segundos * 1000) return false;
+  ultimasFalasDoVoo.set(tipo, agora);
+  return true;
+}
+
+const NOMES_DOS_HELIPONTOS = Object.freeze({
+  heliporto: ['no heliporto', 'ao heliporto'],
+  hospital: ['no hospital', 'ao hospital'],
+  predioAlto: ['no prédio mais alto', 'ao prédio mais alto'],
+  quartel: ['no quartel dos bombeiros', 'ao quartel dos bombeiros'],
+  parque: ['no Parque do Dino', 'ao Parque do Dino'],
+});
+function nomeDoHelipontoComEm(id) {
+  return NOMES_DOS_HELIPONTOS[id]?.[0] || 'no H';
+}
+function nomeDoHelipontoComDe(id) {
+  return NOMES_DOS_HELIPONTOS[id]?.[1] || 'ao H';
+}
+
 function raelParaOTransito() {
   const carro = estadoJogo.carro;
   if (!Number.isFinite(carro?.x) || !Number.isFinite(carro?.z)) return null;
+  // O helicóptero no ar não atrapalha o trânsito (pousado no heliporto, também não: fica fora da rua).
+  if (carro.fase) return null;
   const info = obterVeiculo(estadoJogo.veiculo || 'carro');
   const escala = Math.max(1, ((info?.frente || 1.56) + (info?.traseira || 1.56)) / 3.12);
   return { x: carro.x, z: carro.z, raio: RAIO_CARRO * escala };
@@ -2117,9 +2203,13 @@ function aoQuadro(dt = 0) {
           desatolar: desatolarPendente,
         }
       : null;
+    const voo = { pousar: pousarPendente, subir: subirPendente, descer: descerPendente };
     const entrada = toquePendente
-      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre }
-      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre };
+      ? { seta: toquePendente, segurando: false, tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre, ...voo }
+      : { seta: setaSegurada, segurando: Boolean(setaSegurada), tocou, sirene, acaoToque, acaoSegurando, cuidado, sorvete, direcaoLivre, ...voo };
+    pousarPendente = false;
+    subirPendente = false;
+    descerPendente = false;
     toquePendente = null;
     toqueAlvoPendente = null;
     toqueFrentePendente = false;
@@ -2709,6 +2799,11 @@ $('trocar-camera')?.addEventListener('click', () => {
   alternarModoCamera();
   focarPalco();
 });
+$('pousar')?.addEventListener('click', () => {
+  if (faseDaTela !== 'passeio') return;
+  pedirPouso();
+  focarPalco();
+});
 $('voltar-rua')?.addEventListener('click', () => {
   if (faseDaTela !== 'passeio') return;
   desatolarPendente = true;
@@ -2901,6 +2996,13 @@ window.addEventListener('keydown', evento => {
         acaoTeclaSegurada = true;
         acaoToquePendente = true;
       }
+    } else if (ehVeiculoQueVoa(estadoJogo.veiculo) && evento.code === 'Space') {
+      // Helicóptero: Espaço pousa no H (perto de um); a buzina fica só no B.
+      evento.preventDefault();
+      if (!evento.repeat) pedirPouso();
+    } else if (ehVeiculoQueVoa(estadoJogo.veiculo) && (tecla === 'q' || tecla === 'e') && !evento.repeat) {
+      if (tecla === 'q') subirPendente = true;
+      else descerPendente = true;
     } else if ((tecla === 'b' || evento.code === 'Space') && !evento.repeat) {
       buzinar();
     } else if (tecla === 'enter' && !evento.repeat && !$('baixar-ponte').hidden

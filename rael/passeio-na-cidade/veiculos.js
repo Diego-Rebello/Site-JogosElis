@@ -111,6 +111,23 @@ export const VEICULOS = Object.freeze([
     soLivre: true,
     missoes: Object.freeze(['familia']),
   }),
+  // P20, Fase E: helicóptero de resgate vermelho e branco, com altura automática (helicoptero.js).
+  // Faz o plantão do helicóptero (resgate no telhado, balde no incêndio, entregas…) e só existe
+  // na direção livre (Cidade Grande), porque os helipontos e as missões ficam nos bairros.
+  Object.freeze({
+    id: 'helicoptero',
+    nome: 'Helicóptero de resgate',
+    icone: '🚁',
+    miniatura: '/figuras/cidade/veiculos/helicoptero.png',
+    som: 'buzina',
+    sirene: false,
+    frente: 2.9,
+    traseira: 3.6,
+    trabalho: true,
+    soLivre: true,
+    voa: true,
+    missoes: Object.freeze(['helicoptero']),
+  }),
 ]);
 
 const POR_ID = new Map(VEICULOS.map(v => [v.id, v]));
@@ -124,6 +141,7 @@ export const FALAS_VEICULOS = Object.freeze({
     tanque: 'Caminhão-tanque! Vamos abastecer!',
     ambulancia: 'Ambulância! Ni-nó, ni-nó!',
     familia: 'Carro da família! Escolha a cor!',
+    helicoptero: 'Helicóptero de resgate! Vamos voar!',
   }),
   largada: Object.freeze({
     bombeiros: 'Plantão dos bombeiros! Vamos ajudar a cidade.',
@@ -132,11 +150,14 @@ export const FALAS_VEICULOS = Object.freeze({
     tanque: 'Plantão do caminhão-tanque! Vamos abastecer.',
     ambulancia: 'Plantão da ambulância! Vamos cuidar de quem precisa.',
     familia: 'Dia da família! Vamos passear de carro.',
+    helicoptero: 'Plantão do helicóptero! Aperta a seta para cima para decolar.',
   }),
   fimDoUltimoPedido: 'Plantão terminado! Vamos voltar para a garagem.',
   garagemPlantao: 'Que plantão! Você ajudou a cidade inteira!',
   fimDoDiaDaFamilia: 'Que dia! Agora leve o carro para a garagem!',
   garagemDaFamilia: 'Chegamos em casa! Que dia gostoso em família!',
+  fimDoPlantaoNoAr: 'Plantão terminado! Vamos voltar para o heliporto do Aeroportinho.',
+  heliportoNoFim: 'Pousou no heliporto! Que plantão lá no alto!',
 });
 
 export function ehVeiculoValido(id) {
@@ -150,6 +171,11 @@ export function obterVeiculo(id = 'carro') {
 /** Veículo com plantão de chamados (bombeiros, polícia, betoneira, tanque e ambulância). */
 export function ehVeiculoDeTrabalho(id) {
   return Boolean(obterVeiculo(id).trabalho);
+}
+
+/** O veículo voa (o helicóptero): física de voo, helipontos e câmera alta em vez de ruas. */
+export function ehVeiculoQueVoa(id) {
+  return Boolean(obterVeiculo(id).voa);
 }
 
 /** Carro de passeio (o carrinho azul ou o carro da família): sem sirene nem plantão. */
@@ -235,6 +261,9 @@ export function montarPlantao(veiculo, nivel = 'curto', _sortear = Math.random) 
   } else if (id === 'ambulancia') {
     const n = [2, 3, 4][idx];
     missoes = Array.from({ length: n }, () => ({ tipo: 'socorro' }));
+  } else if (id === 'helicoptero') {
+    // O plantão do helicóptero termina pousando no heliporto (não na garagem).
+    return { nivel, missoes: [...montarChamadosDoHelicoptero(nivel, _sortear), { tipo: 'heliporto' }], baloesVisiveis: [], ponteBaixa: true, portaoAberto: true };
   }
   missoes.push({ tipo: 'garagem' });
   return {
@@ -244,6 +273,19 @@ export function montarPlantao(veiculo, nivel = 'curto', _sortear = Math.random) 
     ponteBaixa: true,
     portaoAberto: true,
   };
+}
+
+/** Chamados do plantão do helicóptero (as missões chegam nas Etapas E3 a E5). */
+export const CHAMADOS_DO_HELICOPTERO = [];
+
+function montarChamadosDoHelicoptero(nivel, sortear = Math.random) {
+  const n = [2, 3, 4][QUANTIDADE_POR_NIVEL[nivel] ?? 0];
+  const tipos = [...CHAMADOS_DO_HELICOPTERO];
+  for (let i = tipos.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(sortear() * (i + 1));
+    [tipos[i], tipos[j]] = [tipos[j], tipos[i]];
+  }
+  return tipos.slice(0, n).map(tipo => ({ tipo }));
 }
 
 export function frenteDoVeiculo(id = 'carro') {

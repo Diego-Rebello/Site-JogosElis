@@ -58,6 +58,8 @@ import {
 } from './pecas-missoes.js';
 import { abrirPortaLateral, abrirPortas, descartarObjeto3D, piscarLuzes } from './veiculos.js';
 import { criarVisualDaFamilia } from './familia-visual.js';
+import { criarVisualDoHelicoptero } from './helicoptero-visual.js';
+import './helicoptero-desenhos.js';
 
 const RAIO_RODA_BASE = 0.3 * 1.2;
 const DURACAO_PULO = 1.0;
@@ -304,6 +306,8 @@ export function criarSincronizador({
   let fioCimento = null;
   // Carro da família (P20, Fase D): pisca, porta-malas, sacolas, passageiros e sorvete.
   const visualDaFamilia = criarVisualDaFamilia({ cidade, grupoMissoes, mapa, reduzirMovimento });
+  // Helicóptero de resgate (P20, Fase E): altura, hélice, sombra, helipontos e peças das missões.
+  const visualDoHelicoptero = criarVisualDoHelicoptero({ cidade, grupoMissoes, mapa, reduzirMovimento });
 
   function limparFioCimento() {
     if (!fioCimento) return;
@@ -2314,6 +2318,7 @@ export function criarSincronizador({
       return;
     }
 
+    const voa = Boolean(estado?.carro?.fase);
     if (direcaoLivre && !emParque && modoCamera === 'atras') {
       if (camera.fov !== FOV_SEGUIR) {
         camera.fov = FOV_SEGUIR;
@@ -2330,7 +2335,7 @@ export function criarSincronizador({
         poseAlvo = calcularPoseAcao({
           carro: {
             x: poseCarro.x,
-            y: mapa.carroInicial.y,
+            y: voa ? (estado?.carro?.y ?? mapa.carroInicial.y) : mapa.carroInicial.y,
             z: poseCarro.z,
             rumo: poseCarro.rotacaoY,
           },
@@ -2342,9 +2347,10 @@ export function criarSincronizador({
       estadoCamSeguir = avancarEstadoCameraSeguir(estadoCamSeguir, {
         carro: {
           x: poseCarro.x,
-          y: mapa.carroInicial.y,
+          y: voa ? (estado?.carro?.y ?? mapa.carroInicial.y) : mapa.carroInicial.y,
           z: poseCarro.z,
           rumo: poseCarro.rotacaoY,
+          ...(voa ? { fase: estado.carro.fase, pousoPossivel: estado.carro.pousoPossivel } : {}),
         },
         mapa,
         veiculo,
@@ -2353,14 +2359,15 @@ export function criarSincronizador({
         altura: alturaCameraSeguir,
         poseAlvo,
       });
-      const alcance = 110;
+      // Do alto (helicóptero) se vê mais longe: a névoa vai a uns 180 m.
+      const alcance = voa ? 200 : 110;
       if (camera.far !== alcance) {
         camera.far = alcance;
         camera.updateProjectionMatrix();
       }
       if (cena?.fog) {
-        cena.fog.near = 55;
-        cena.fog.far = 105;
+        cena.fog.near = voa ? 95 : 55;
+        cena.fog.far = voa ? 180 : 105;
       }
       camera.up.set(0, 1, 0);
       camera.position.set(estadoCamSeguir.posicao.x, estadoCamSeguir.posicao.y, estadoCamSeguir.posicao.z);
@@ -2640,7 +2647,18 @@ export function criarSincronizador({
     const puloSeta = estatico ? 0 : Math.abs(Math.sin(t * (ajuda ? 4.2 : 3))) * (ajuda ? 0.65 : 0.5);
     const escalaAnel = estatico ? 1 : (ajuda ? 1.25 : 1) + (ajuda ? 0.2 : 0.12) * Math.sin(t * 4);
 
-    if (alvo.tipo === 'bloco' && estado.blocos?.ativo) {
+    if (estado.carro?.fase) {
+      // Helicóptero (P20, Fase E): seta alta em cima do alvo (no telhado, no H, na água…), que
+      // se vê de longe; some quando ele já está em cima.
+      const pos = alvo.parada || alvo;
+      const perto = Math.hypot((estado.carro.x ?? 0) - pos.x, (estado.carro.z ?? 0) - pos.z) < 7;
+      if (perto) {
+        marcador.visible = false;
+        return;
+      }
+      marcador.position.set(pos.x, (alvo.y ?? 0.1) + 0.02, pos.z);
+      marcador.userData.seta.position.y = 6 + puloSeta;
+    } else if (alvo.tipo === 'bloco' && estado.blocos?.ativo) {
       // Estacionado no parque: a seta só aparece como ajuda, em cima do bloco certo.
       const peca = pecaPorBloco.get(alvo.numero);
       const dados = dadosBlocos.get(alvo.numero);
@@ -2709,7 +2727,7 @@ export function criarSincronizador({
 
     const aneisLivres = estado.direcao === 'livre' ? aneisDaMissao(estado, mapa) : [];
     const temAnelNoAlvo = aneisLivres.some(a => a.certo);
-    marcador.userData.anel.visible = !temAnelNoAlvo;
+    marcador.userData.anel.visible = !temAnelNoAlvo && !(estado.carro?.fase && alvo.tipo === 'heliponto');
     marcador.userData.anel.position.y = 0.02;
     marcador.userData.anel.scale.setScalar(escalaAnel);
   }
@@ -2753,6 +2771,7 @@ export function criarSincronizador({
     betoneira: 3.6,
     tanque: 3.45,
     ambulancia: 3.45,
+    helicoptero: 3.4,
   });
 
   function atualizarSetaGuia(estado, pose, dt, t, imediato) {
@@ -2771,7 +2790,9 @@ export function criarSincronizador({
 
     const altBase = ALTURA_SETA_GUIA_VEICULO[estado.veiculo || 'carro'] ?? 2.95;
     const flutuacao = (reduzirMovimento || imediato) ? 0 : Math.sin(t * 4) * 0.12;
-    setaGuia.position.set(pose.x, mapa.carroInicial.y + altBase + flutuacao, pose.z);
+    // No helicóptero, a seta fica acima da hélice (a câmera vem de cima).
+    const yBase = estado.carro?.fase ? (estado.carro.y ?? 0) : mapa.carroInicial.y;
+    setaGuia.position.set(pose.x, yBase + altBase + flutuacao, pose.z);
 
     if (imediato || !setaGuiaEstavaVisivel || dt <= 0) {
       anguloSetaGuia = guia.anguloMundo;
@@ -2785,7 +2806,8 @@ export function criarSincronizador({
   }
 
   function atualizarTrilha(estado) {
-    if (!estado.ajudaVisivel || estado.concluido || sobrevooTempo >= 0) {
+    // O helicóptero voa reto: a trilha de luzinhas no chão não ajuda (fica a seta e o anel do H).
+    if (!estado.ajudaVisivel || estado.concluido || sobrevooTempo >= 0 || estado.carro?.fase) {
       trilha.visible = false;
       trilha.count = 0;
       return;
@@ -3649,6 +3671,7 @@ export function criarSincronizador({
       limparBagageiroVisual();
       limparPassageiroCarroVisual();
       visualDaFamilia.limpar();
+      visualDoHelicoptero.limpar();
       brilhoCarroTempo = -1;
       trocarVeiculo(cidade, tipoVeiculo, { corDaFamilia: corDoCarro });
     }
@@ -3776,6 +3799,7 @@ export function criarSincronizador({
     atualizarBuraco(estado, dt, imediato, fioEmUso);
     atualizarCombustivel(estado, dt, tBrinquedos, imediato);
     visualDaFamilia.atualizar(estado, dt, { tempoFixo, imediato });
+    visualDoHelicoptero.atualizar(estado, dt, { tempoFixo, imediato });
     atualizarLanche(estado, tBrinquedos, imediato);
     atualizarEsconde(estado);
     atualizarBlocosEDino(estado, dt, tBrinquedos, imediato);
@@ -3842,6 +3866,7 @@ export function criarSincronizador({
     limparBuracoVisual();
     limparCombustivelVisual();
     visualDaFamilia.limpar();
+    visualDoHelicoptero.limpar();
     limparSocorroVisual();
     limparDespedidaHospital();
     limparFioCimento();

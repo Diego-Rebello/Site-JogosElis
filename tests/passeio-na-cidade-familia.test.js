@@ -120,7 +120,8 @@ function armazenamento() {
 
 describe('Passeio na Cidade — P20 D1: carro da família', () => {
   it('é o 7.º veículo: de passeio, não de trabalho, só na direção livre', () => {
-    expect(VEICULOS).toHaveLength(7);
+    // Depois dele vem o helicóptero (8.º, Fase E).
+    expect(VEICULOS).toHaveLength(8);
     expect(VEICULOS[6].id).toBe('familia');
     expect(ehVeiculoDeTrabalho('familia')).toBe(false);
     expect(ehCarroDePasseio('familia')).toBe(true);

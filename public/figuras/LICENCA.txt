@@ -43,6 +43,13 @@ do repositório oficial, no commit aeb8bb3a59e2de39c754ac79180c8131c906acea
   1F475.svg  →  cidade/vovo.svg          (P20, Fase D)
   1F366.svg  →  cidade/sorvete.svg       (P20, Fase D)
   1F9D2.svg  →  cidade/crianca.svg       (P20, Fase D)
+  1F681.svg  →  cidade/helicoptero.svg   (P20, Fase E)
+  1F431.svg  →  cidade/gatinho.svg       (P20, Fase E)
+  1FAA3.svg  →  cidade/balde.svg         (P20, Fase E)
+  1F4E6.svg  →  cidade/caixa.svg         (P20, Fase E)
+  2B55.svg   →  cidade/argola.svg        (P20, Fase E)
+  1F4F7.svg  →  cidade/camera.svg        (P20, Fase E)
+  1F526.svg  →  cidade/lanterna.svg      (P20, Fase E)
 
 Fica na subpasta, fora do catálogo de shared/catalogo-figuras.js, para não
 entrar nas brincadeiras de palavras. Nenhum desenho foi alterado.

@@ -92,6 +92,15 @@ export function projetarNaArestaMaisPerto(
 const DIST_FORA_DA_RUA = 3.2;
 
 export function calcularRotaLivre(estado, alvo, mapa = MAPA) {
+  // Helicóptero (P20, Fase E): voa reto, sem ruas. A rota é a linha até o alvo.
+  if (estado?.carro?.fase && !estado.concluido && alvo) {
+    const destino = alvo.parada || alvo;
+    const cxV = estado.carro.x;
+    const czV = estado.carro.z;
+    if (!Number.isFinite(cxV) || !Number.isFinite(czV) || !Number.isFinite(destino?.x)) return null;
+    const comprimentoTotal = Math.hypot(destino.x - cxV, destino.z - czV);
+    return { pontos: [{ x: cxV, z: czV }, { x: destino.x, z: destino.z }], comprimentoTotal, voo: true };
+  }
   if (!estado || estado.concluido || !alvo?.parada || !alvo?.aresta) return null;
   const cx = estado.carro?.x;
   const cz = estado.carro?.z;

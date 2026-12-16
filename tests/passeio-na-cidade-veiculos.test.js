@@ -25,7 +25,7 @@ describe('Passeio na Cidade — veículos de trabalho e escolha no convite (Etap
   });
 
   it('confere frenteDoVeiculo, traseiraDoVeiculo e propriedades da seção 2.4 e P19 A1', () => {
-    expect(VEICULOS.map(v => v.id)).toEqual(['carro', 'bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia', 'familia']);
+    expect(VEICULOS.map(v => v.id)).toEqual(['carro', 'bombeiros', 'policia', 'betoneira', 'tanque', 'ambulancia', 'familia', 'helicoptero']);
 
     expect(frenteDoVeiculo('carro')).toBe(1.56);
     expect(traseiraDoVeiculo('carro')).toBe(1.56);
