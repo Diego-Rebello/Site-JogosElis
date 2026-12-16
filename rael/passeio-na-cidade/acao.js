@@ -22,6 +22,7 @@ export const FALAS_LEMBRETE_ACAO = Object.freeze({
   cimento: 'Aperta o botão do cimento!',
   combustivel: 'Aperta o botão para abastecer!',
   maca: 'Aperta o botão da maca!',
+  cesta: 'Aperta o botão da cesta!',
 });
 
 export const BOTOES_ACAO = Object.freeze({
@@ -31,6 +32,7 @@ export const BOTOES_ACAO = Object.freeze({
   cimento: Object.freeze({ icone: '🪣', label: 'Cimento', ariaLabel: 'Despejar cimento' }),
   combustivel: Object.freeze({ icone: '⛽', label: 'Abastecer', ariaLabel: 'Abastecer combustível' }),
   maca: Object.freeze({ icone: '🚑', label: 'Maca', ariaLabel: 'Pegar o paciente com a maca' }),
+  cesta: Object.freeze({ icone: '🧺', label: 'Cesta', ariaLabel: 'Descer a cesta do helicóptero' }),
 });
 
 /** Quantos passos a ação tem: 3 (como sempre) ou o `total` dela (as sacolas do mercado). */

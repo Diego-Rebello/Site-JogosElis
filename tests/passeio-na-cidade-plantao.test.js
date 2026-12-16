@@ -80,6 +80,7 @@ describe('Passeio na Cidade — plantões e falas da Fase B (Etapa B6)', () => {
       maca: 'Aperta o botão da maca!',
       gasolina: 'Aperta o botão para encher o tanque!',
       sacolas: 'Aperta o botão das sacolas!',
+      cesta: 'Aperta o botão da cesta!',
     });
 
     const garagem = { tipo: 'garagem' };

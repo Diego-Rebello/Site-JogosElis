@@ -2549,7 +2549,7 @@ export function pularParaMissao(estado, tipo, mapa = MAPA, { lugarForcado = null
       if (tipo === 'chave') extraEstado.portao = { aberto: false, comChave: false, progresso: 0, abrindo: false };
       if (tipo === 'portao') extraEstado.portao = { aberto: false, comChave: true, progresso: 0, abrindo: false };
     }
-    const extras = [missaoInjetada, { tipo: 'garagem' }];
+    const extras = [missaoInjetada, { tipo: ehVeiculoQueVoa(estado.veiculo) ? 'heliporto' : 'garagem' }];
     const estadoComMissao = { ...estado, ...extraEstado, missoes: extras, indiceMissao: 0 };
     const prep = prepararMissaoAtual(estadoComMissao, mapa, { lugarForcado });
     return pularParaMissao(prep.estado, tipo, mapa, { lugarForcado });

@@ -21,7 +21,10 @@ export const CAMERA_DO_HELICOPTERO = Object.freeze({
   miraFrente: 8,
   miraAltura: -2.5,
 });
-/** Perto de um H (dá para pousar) ou pousando: mais alta e olhando para baixo, para ver o H. */
+/**
+ * Perto de um H (dá para pousar), pousando ou em cima do lugar da missão: mais alta e olhando
+ * para baixo, para ver o H (ou o gatinho no telhado).
+ */
 export const CAMERA_DO_HELICOPTERO_NO_POUSO = Object.freeze({
   distancia: 12,
   altura: 10,
@@ -513,7 +516,7 @@ export function calcularPoseSeguir({
   // Helicóptero (P20, Fase E): de trás e mais alta, olhando um pouco para baixo, para ver o
   // helicóptero, a sombra dele no chão e a cidade à frente.
   const voa = Boolean(info.voa);
-  const camVoo = (carro.pousoPossivel && carro.fase === 'voando') || carro.fase === 'pousando'
+  const camVoo = (carro.pousoPossivel && carro.fase === 'voando') || carro.fase === 'pousando' || carro.cameraDeCima
     ? CAMERA_DO_HELICOPTERO_NO_POUSO
     : CAMERA_DO_HELICOPTERO;
   const dist = voa ? camVoo.distancia : CAMERA_SEGUIR_BASE.distancia * escala;

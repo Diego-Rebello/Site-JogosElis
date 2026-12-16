@@ -50,6 +50,7 @@ import { INFO_LOJAS } from './missoes/loja.js';
 import { BICHOS } from './missoes/passageiro.js';
 import { FALAS_PASSO_GASOLINA } from './missoes/posto.js';
 import { sacolasPorExtenso } from './missoes/mercado.js';
+import { FALAS_RESGATE } from './missoes/resgate.js';
 import {
   falaDicaDoSorvete, falaErroDoSorvete, falaPedidoDoSorvete, obterSabor,
 } from './missoes/sorveteria.js';
@@ -1731,6 +1732,8 @@ const REACOES = Object.freeze({
   pousou: (evento, ctx) => {
     tocar('clanc');
     if (estadoJogo.concluido) return;
+    // Pousou onde a missão pedia: a fala de acerto da missão já conta o que aconteceu.
+    if (ctx.eventos?.some(e => e.tipo === 'missaoCumprida')) return;
     ctx.falas.push(`Pousou ${nomeDoHelipontoComEm(evento.heliponto)}!`);
   },
   semHelipontoPerto: (_evento, ctx) => {
@@ -1804,6 +1807,7 @@ const REACOES = Object.freeze({
         : 'Achamos o buraco! Aperta o botão do cimento!',
       combustivel: 'Achamos o carro! Aperta o botão para abastecer!',
       maca: 'Chegamos! Aperta o botão da maca!',
+      cesta: 'Achamos o gatinho! Aperta o botão da cesta!',
       gasolina: 'Chegamos no posto! Aperta o botão para encher o tanque!',
       sacolas: `O porta-malas abriu! Aperta o botão para pôr ${sacolasPorExtenso(evento.missao?.numero || 1).toLowerCase()}!`,
     };
@@ -1843,6 +1847,17 @@ const REACOES = Object.freeze({
       } else if (evento.passo === 3) {
         tocar('mola');
       }
+    } else if (evento.acao === 'cesta') {
+      if (evento.passo === 1) {
+        tocar('mola');
+        ctx.falas.push('A cesta está descendo!');
+      } else if (evento.passo === 2) {
+        tocar('pop');
+        ctx.falas.push('Pula, gatinho!');
+      } else if (evento.passo === 3) {
+        tocar('mola');
+        ctx.falas.push('Sobe, cesta!');
+      }
     }
   },
   obraSubiu: (evento, ctx) => {
@@ -1858,6 +1873,14 @@ const REACOES = Object.freeze({
   },
   acaoConcluida: () => {},
   pacienteNaMaca: () => {},
+  gatinhoNaCesta: (_evento, ctx) => {
+    ctx.atualizouPainel = true;
+    tocar('vitoria');
+    ctx.falas.push(FALAS_RESGATE.pegou);
+  },
+  pareAquiNoAr: (_evento, ctx) => {
+    ctx.falas.push(FALAS_RESGATE.pareAqui);
+  },
   pacienteNaAmbulancia: (evento, ctx) => {
     ctx.atualizouPainel = true;
     const nomeBicho = BICHOS[evento.bicho]?.nome || 'bichinho';
@@ -2080,7 +2103,7 @@ const REACOES = Object.freeze({
 
 function processarEventos(eventos) {
   if (!eventos.length) return;
-  const ctx = { falas: [], atualizouPainel: false, parar: false, contagem: false };
+  const ctx = { falas: [], atualizouPainel: false, parar: false, contagem: false, eventos };
 
   for (const evento of eventos) {
     REACOES[evento.tipo]?.(evento, ctx);

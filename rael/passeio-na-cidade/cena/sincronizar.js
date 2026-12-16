@@ -2350,7 +2350,12 @@ export function criarSincronizador({
           y: voa ? (estado?.carro?.y ?? mapa.carroInicial.y) : mapa.carroInicial.y,
           z: poseCarro.z,
           rumo: poseCarro.rotacaoY,
-          ...(voa ? { fase: estado.carro.fase, pousoPossivel: estado.carro.pousoPossivel } : {}),
+          ...(voa ? {
+            fase: estado.carro.fase,
+            pousoPossivel: estado.carro.pousoPossivel,
+            // Perto do lugar da missão (o gatinho no telhado) ou na ação: a câmera olha para baixo.
+            cameraDeCima: Boolean(estado.acao || defAtiva?.cameraDeCima?.(missaoAtiva, estado, mapa)),
+          } : {}),
         },
         mapa,
         veiculo,

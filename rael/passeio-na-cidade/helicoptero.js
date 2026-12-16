@@ -36,6 +36,12 @@ export const RAIO_HELI = 2.6;
 export const ALTURA_PARA_ANDAR = 3;
 /** Distância (horizontal) do H em que o pouso fica disponível. */
 export const RAIO_POUSO_DISPONIVEL = 7;
+/**
+ * Quanto o cabo do guincho precisa a mais que a altura do helicóptero para a cesta encostar no
+ * que está embaixo (o guincho sai 1,94 m acima do ponto de apoio e a cesta mede 0,5 m; modelo
+ * em escala 1,2). A cena usa o mesmo número.
+ */
+export const ALTURA_DO_GUINCHO = 1.44;
 export const VELOCIDADE_APROXIMAR_POUSO = 4.5;
 export const DESCIDA_POUSO = 3.2;
 export const TEMPO_GIRAR_HELICE = 0.8;
