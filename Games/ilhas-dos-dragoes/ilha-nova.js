@@ -398,6 +398,10 @@ export function posicaoHomeFilhote(especie, ilhaNova = null) {
 /** Onde fica cada peça e ponto-chave do Cap. 3 (terra e sementes). */
 export const CIRCULO_COGUMELOS = Object.freeze({ x: -355, z: 145 });
 export const DENTE_DE_LEAO_MADURO = Object.freeze({ x: -117.0, z: 298.3 });
+/** O sopro das sementes: pousado a até 5 m do dente-de-leão, com a Rajada a ±35° do sudoeste. */
+export const SOPRO_DENTE = Object.freeze({ raio: 5, rumo: 225, folga: 35 });
+/** De até onde aparece o aviso do dente-de-leão no lugar do E (e a que altura, voando). */
+const AVISO_DENTE = Object.freeze({ raio: 15, altura: 15 });
 export const COCO_LAGOA = Object.freeze({ x: 322.2, z: 251.5 });
 export const BOCA_CORRENTEZA = Object.freeze({ x: 250, z: 330 });
 export const FRUTA_TUCANO = Object.freeze({ x: -340, z: 75 });
@@ -661,6 +665,8 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
           }
         }
       }
+      const avisoDente = avisoDoDenteDeLeao(estado);
+      if (avisoDente) return avisoDente;
     } else if (il.etapa === 'plantar' && p.modo === 'chao') {
       const distIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z);
       if (distIlha <= ILHA_MISTERIOSA.raio * 1.15) {
@@ -688,6 +694,29 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     }
   }
   return null;
+}
+
+/**
+ * O sopro do dente-de-leão é com a Rajada (R), não com o E, e no chão o R não tinha som nem
+ * efeito: o aviso no lugar do E diz o que falta (pousar, chegar perto, virar para o sudoeste).
+ */
+function avisoDoDenteDeLeao(estado) {
+  const dados = estado.ilhaNova?.dados ?? {};
+  if (dados.sementes?.vento || dados.ventoVoando) return null;
+  if (!estado.poderes?.includes?.('rajada')) return null;
+  const p = estado.posicao;
+  const dist = Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z);
+  if (dist > AVISO_DENTE.raio) return null;
+  const aviso = rotulo => ({ tipo: 'ilha', acao: 'dica-dente', rotulo });
+  if (p.modo !== 'chao') {
+    const altura = (p.y ?? 0) - alturaDoTerreno(p.x, p.z);
+    return altura <= AVISO_DENTE.altura ? aviso('Pouse do lado do dente-de-leão') : null;
+  }
+  if (dist > SOPRO_DENTE.raio) return aviso('Chegue mais perto do dente-de-leão');
+  if (difAnguloGraus(p.direcao ?? 0, SOPRO_DENTE.rumo) > SOPRO_DENTE.folga) {
+    return aviso('Vire para o sudoeste (SO) e aperte R');
+  }
+  return aviso('R: soprar o dente-de-leão');
 }
 
 /** Executa a ação E da Ilha Misteriosa. */
@@ -750,6 +779,11 @@ export function executarAcaoIlhaNova(estado, acao) {
     }
     eventos.push({ tipo: 'salvar' });
     return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'dica-dente' && il.capitulo === 3 && il.etapa === 'sementes') {
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.denteDeLeao, falante: falanteFolha });
+    return { estado, eventos };
   }
 
   if (acao.acao === 'pegar-coco' && il.capitulo === 3 && il.etapa === 'sementes') {
@@ -1283,7 +1317,7 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
     if (!sem.vento && !dados.ventoVoando && estado.companhia === 'folha' && p.modo === 'chao') {
       const distDente = Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z);
       const temRajada = Boolean(entrada?.rajada) && Boolean(estado.poderes?.includes?.('rajada'));
-      if (distDente <= 5 && temRajada && difAnguloGraus(p.direcao ?? 0, 225) <= 35) {
+      if (distDente <= SOPRO_DENTE.raio && temRajada && difAnguloGraus(p.direcao ?? 0, SOPRO_DENTE.rumo) <= SOPRO_DENTE.folga) {
         const dest = terra[0] ?? ILHA_MISTERIOSA;
         dados = {
           ...dados,

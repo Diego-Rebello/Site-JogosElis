@@ -4291,6 +4291,18 @@ async function iniciarJogo() {
           tocar('rajada');
           ultimoSomRajada = t;
         }
+        // No chão a Rajada não acelera nada, mas sopra (o dente-de-leão do Cap. 3 é soprado assim):
+        // sem som nem vento ela achava que o R não funcionava fora do voo.
+        if (entrada.rajada && estado.poderes?.includes('rajada') && p.modo === 'chao' && dt > 0 && t - ultimoSomRajada >= 0.6) {
+          tocar('rajada');
+          ultimoSomRajada = t;
+          tempoSoprando = 0.65;
+          const radR = (p.direcao * Math.PI) / 180;
+          const dirR = { x: Math.sin(radR), y: 0.05, z: -Math.cos(radR) };
+          const bocaR = new THREE.Vector3(p.x + dirR.x * 1.4, p.y + 1.4, p.z + dirR.z * 1.4);
+          if (dragaoJogador?.partes?.boca) dragaoJogador.partes.boca.getWorldPosition(bocaR);
+          efeitos.dispararSopro('rajada', bocaR, dirR, { doJogador: true });
+        }
 
         if (!controlesLivres) {
           const movRed = estado.opcoes?.movimentoReduzido
