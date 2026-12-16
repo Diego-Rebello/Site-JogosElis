@@ -136,11 +136,18 @@ export function criarSincronizador({
 
   const anelCerto = criarAnelNoChao({ cor: 0x22d36b, opacidade: 0.85 });
   cidade.raiz.add(anelCerto);
-  const aneisErrados = Array.from({ length: 6 }, () => {
-    const a = criarAnelNoChao({ cor: 0xbae6fd, opacidade: 0.55 });
-    cidade.raiz.add(a);
-    return a;
-  });
+  // Anéis claros dos lugares errados: começam com 6 e crescem quando a missão tem mais (na
+  // cidade grande, as casas 1–10 dão 9 e o estacionamento do mercado, 7). Todo anel que conta
+  // como lugar errado precisa aparecer.
+  const aneisErrados = [];
+  function garantirAneisErrados(quantos) {
+    while (aneisErrados.length < quantos) {
+      const a = criarAnelNoChao({ cor: 0xbae6fd, opacidade: 0.55 });
+      cidade.raiz.add(a);
+      aneisErrados.push(a);
+    }
+  }
+  garantirAneisErrados(6);
 
   const dadosBaloes = new Map(mapa.baloes.map(b => [b.cor, b]));
   const basesCasas = new Map();
@@ -2746,6 +2753,7 @@ export function criarSincronizador({
     const lista = aneisDaMissao(estado, mapa);
     const certo = lista.find(a => a.certo) || null;
     const errados = lista.filter(a => !a.certo);
+    garantirAneisErrados(errados.length);
     const estatico = reduzirMovimento || imediato;
 
     if (certo) {

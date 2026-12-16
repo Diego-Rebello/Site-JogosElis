@@ -223,15 +223,39 @@ if (!veiculoDisponivel(veiculoAtual, direcaoAtual())) veiculoAtual = 'carro';
 // P20, Fase C: a direção livre anda na Cidade Grande; o modo trilho (configuração do adulto)
 // continua na cidade de hoje, igual a antes. Em DEV: `?mapa=grande`, `?mapa=hoje` e
 // `?mapa=8x6` (o mapa de teste antigo, sem bairros).
-function escolherMapa() {
-  if (mapaParam === '8x6') return criarMapa(DEFINICAO_GRANDE);
-  if (mapaParam === 'grande') return obterMapaGrande();
-  if (mapaParam === 'hoje') return MAPA;
-  const direcao = direcaoDev || configuracoes.direcaoCidade || 'livre';
-  return direcao === 'livre' ? obterMapaGrande() : MAPA;
+function tipoDeMapa() {
+  if (mapaParam === '8x6' || mapaParam === 'grande' || mapaParam === 'hoje') return mapaParam;
+  return direcaoAtual() === 'livre' ? 'grande' : 'hoje';
 }
-const mapaAtual = escolherMapa();
+const tipoDoMapaAtual = tipoDeMapa();
+const mapaAtual = tipoDoMapaAtual === '8x6'
+  ? criarMapa(DEFINICAO_GRANDE)
+  : tipoDoMapaAtual === 'grande' ? obterMapaGrande() : MAPA;
 definirPreferencia(configuracoes.voz);
+
+/**
+ * Relê a configuração do adulto, que pode mudar com o Passeio aberto (voltar da página de
+ * configurações pelo bfcache, ou outra aba). A cidade, o trânsito e o minimapa foram montados
+ * para o mapa de agora: se a direção nova pede o outro mapa, recarrega a página. Devolve `true`
+ * quando vai recarregar (quem chamou não segue).
+ */
+function releConfiguracoes() {
+  configuracoes = obterConfiguracoes();
+  definirPreferencia(configuracoes.voz);
+  if (tipoDeMapa() !== tipoDoMapaAtual) {
+    location.reload();
+    return true;
+  }
+  if (!veiculoDisponivel(veiculoAtual, direcaoAtual())) veiculoAtual = 'carro';
+  return false;
+}
+
+/** No convite ou no fim, ao voltar para a página: confere a configuração e os cartões. */
+function conferirConfiguracoesForaDoPasseio() {
+  if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
+  if (releConfiguracoes()) return;
+  atualizarVeiculosNoConvite();
+}
 
 let renderizador = null;
 let cidade = null;
@@ -2561,6 +2585,8 @@ function focarPalco() {
 
 async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = {}) {
   if (faseDaTela !== 'convite' && faseDaTela !== 'fim') return;
+  // Antes de montar o estado: a direção e o acelerador valem já nesta rodada.
+  if (releConfiguracoes()) return;
   const geracao = ++geracaoDoPasseio;
 
   nivelAtual = nivel;
@@ -2586,8 +2612,6 @@ async function iniciarPasseio(nivel, { automatico = false, modo = 'passeio' } = 
   filaDaContagem = [];
   contagemFalando = false;
   limparEntradas();
-  configuracoes = obterConfiguracoes();
-  definirPreferencia(configuracoes.voz);
   limparTextoNarrado();
 
   if (!automatico) tocar('clique');
@@ -3026,6 +3050,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     limparEntradas();
     pausar();
+  } else {
+    conferirConfiguracoesForaDoPasseio();
   }
 });
 
@@ -3039,6 +3065,15 @@ window.addEventListener('pageshow', evento => {
   // Voltou do bfcache no meio da entrada na garagem: a rodada já foi guardada,
   // então leva direto ao fim (figurinha e conquistas novas).
   if (evento.persisted && faseDaTela === 'chegada') mostrarFim();
+  // O adulto pode ter mudado a direção ou o acelerador na página de configurações.
+  if (evento.persisted) conferirConfiguracoesForaDoPasseio();
+});
+
+// Configurações mudadas em outra aba (o evento só chega às outras abas).
+window.addEventListener('storage', evento => {
+  if (evento.key === null || evento.key === 'jogos-elis:descobertas') {
+    conferirConfiguracoesForaDoPasseio();
+  }
 });
 
 window.addEventListener('keydown', evento => {

@@ -11,7 +11,7 @@ import {
   pontoDeRuaMaisPerto,
   resolverColisao,
 } from './colisao.js';
-import { frenteDoVeiculo } from './veiculos.js';
+import { frenteDoVeiculo, traseiraDoVeiculo } from './veiculos.js';
 
 export const PASSO_DIRECAO = 0.05;
 export const VELOCIDADE_LIVRE_POR_NIVEL = Object.freeze({
@@ -273,8 +273,81 @@ function alinharNaRua(x, z, rumo, dt, mapa) {
   return normalizarAngulo(rumo + diff * (1 - Math.exp(-5.0 * dt)));
 }
 
-function freioDeSegurancaAtivo(x, z, rumo, sinal, velocidade, obstaculosVivos) {
+/**
+ * Centros dos círculos de colisão ao longo do eixo do veículo (distância do centro, + à frente).
+ * O carrinho é um círculo só, como sempre foi; os veículos mais compridos ganham um círculo na
+ * frente e outro atrás, deslocados do quanto o bico e a traseira passam dos do carrinho. Assim o
+ * bico do caminhão encosta na parede do mesmo jeito que o do carrinho, em vez de entrar nela.
+ */
+export function circulosDoVeiculo(veiculo = 'carro') {
+  const frente = Math.max(0, frenteDoVeiculo(veiculo) - frenteDoVeiculo('carro'));
+  const tras = Math.max(0, traseiraDoVeiculo(veiculo) - traseiraDoVeiculo('carro'));
+  const offsets = [0];
+  if (frente > 0.05) offsets.push(frente);
+  if (tras > 0.05) offsets.push(-tras);
+  return offsets;
+}
+
+/**
+ * Resolve a colisão do veículo inteiro (vários círculos presos ao mesmo eixo, de rumo fixo):
+ * empurra o centro até nenhum círculo ficar dentro de nada. Com um círculo só, é exatamente
+ * `resolverColisao`.
+ */
+function resolverColisaoDoVeiculo(mundo, x, z, rumo, offsets, opcoes) {
+  if (offsets.length === 1) return resolverColisao(mundo, x, z, RAIO_CARRO, opcoes);
+  const fx = -Math.sin(rumo);
+  const fz = -Math.cos(rumo);
+  let px = x;
+  let pz = z;
+  let bateu = false;
+  let sumNx = 0;
+  let sumNz = 0;
+  let maxPen = 0;
+  let tipo = null;
+  for (let iter = 0; iter < 3; iter += 1) {
+    let moveu = false;
+    for (const d of offsets) {
+      const cx = px + fx * d;
+      const cz = pz + fz * d;
+      const col = resolverColisao(mundo, cx, cz, RAIO_CARRO, opcoes);
+      if (!col.bateu) continue;
+      const dx = col.x - cx;
+      const dz = col.z - cz;
+      const empurrao = Math.hypot(dx, dz);
+      bateu = true;
+      if (empurrao > 1e-6) {
+        px += dx;
+        pz += dz;
+        moveu = true;
+        sumNx += dx;
+        sumNz += dz;
+      } else {
+        sumNx += col.normalX * col.profundidade;
+        sumNz += col.normalZ * col.profundidade;
+      }
+      if (col.profundidade >= maxPen) {
+        maxPen = col.profundidade;
+        tipo = col.tipo;
+      }
+    }
+    if (!moveu) break;
+  }
+  const norma = Math.hypot(sumNx, sumNz);
+  return {
+    x: px,
+    z: pz,
+    bateu,
+    normalX: norma > 1e-6 ? sumNx / norma : 0,
+    normalZ: norma > 1e-6 ? sumNz / norma : 0,
+    profundidade: maxPen,
+    tipo,
+  };
+}
+
+function freioDeSegurancaAtivo(x, z, rumo, sinal, velocidade, obstaculosVivos, offsets = [0]) {
   if (!obstaculosVivos?.length || !sinal) return false;
+  // Conta do círculo da ponta que vai na frente (o bico, ou a traseira na ré).
+  const alcance = sinal > 0 ? Math.max(...offsets) : -Math.min(...offsets);
   const fx = -Math.sin(rumo) * sinal;
   const fz = -Math.cos(rumo) * sinal;
   const rx = Math.cos(rumo);
@@ -289,7 +362,8 @@ function freioDeSegurancaAtivo(x, z, rumo, sinal, velocidade, obstaculosVivos) {
     const frente = dx * fx + dz * fz;
     const lateral = Math.abs(dx * rx + dz * rz);
     const raioObs = obs.raio ?? 0.6;
-    if (lateral < RAIO_CARRO + raioObs + 0.25 && frente > 0 && frente <= RAIO_CARRO + raioObs + margemFrente) {
+    if (lateral < RAIO_CARRO + raioObs + 0.25 && frente > 0
+      && frente <= alcance + RAIO_CARRO + raioObs + margemFrente) {
       return true;
     }
   }
@@ -368,6 +442,7 @@ export function passoDaDirecao(estadoBase, entrada = {}, dt = 0, contexto = {}) 
   const linha = contexto.linhaSemaforo || null;
   const semaforo = contexto.semaforo || null;
   const frenteCarro = frenteDoVeiculo(veiculo);
+  const offsetsColisao = circulosDoVeiculo(veiculo);
   let avisouSinal = false;
 
   for (let i = 0; i < passos; i += 1) {
@@ -422,7 +497,9 @@ export function passoDaDirecao(estadoBase, entrada = {}, dt = 0, contexto = {}) 
       ? Math.sign(s.velocidade)
       : (tras ? -1 : ((frente || s.marchaAuto) ? 1 : 0));
     const freioVivo = ajudas.freioSeguranca
-      && freioDeSegurancaAtivo(s.x, s.z, s.rumo, sinalMovimento, s.velocidade, contexto.obstaculosVivos);
+      && freioDeSegurancaAtivo(
+        s.x, s.z, s.rumo, sinalMovimento, s.velocidade, contexto.obstaculosVivos, offsetsColisao,
+      );
 
     // 3. Aceleração, freio e ré
     if (bloqueadoNoSinal) {
@@ -528,7 +605,7 @@ export function passoDaDirecao(estadoBase, entrada = {}, dt = 0, contexto = {}) 
     const nx = s.x + fx * s.velocidade * h;
     const nz = s.z + fz * s.velocidade * h;
 
-    const col = resolverColisao(mundo, nx, nz, RAIO_CARRO, {
+    const col = resolverColisaoDoVeiculo(mundo, nx, nz, s.rumo, offsetsColisao, {
       ponteBaixa, portaoAberto, circulos: contexto.circulosDinamicos,
     });
     const dxEfetivo = col.x - s.x;

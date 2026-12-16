@@ -8,10 +8,12 @@ import {
   VELOCIDADE_LIVRE_POR_NIVEL,
   VELOCIDADE_RE,
   ajudasDoNivel,
+  circulosDoVeiculo,
   criarEstadoDirecao,
   diferencaAngular,
   passoDaDirecao,
 } from '../rael/passeio-na-cidade/direcao.js';
+import { frenteDoVeiculo } from '../rael/passeio-na-cidade/veiculos.js';
 
 function simular(estadoInicial, entradaFn, segundos, contexto = {}) {
   let est = estadoInicial;
@@ -189,5 +191,44 @@ describe('Passeio na Cidade — direção livre e ajudas (Etapas A1 e A5)', () =
     const solto = passoDaDirecao(presoRes.estado, { desatolar: true }, 0.05, { nivel: 'curto' });
     expect(solto.estado.preso).toBe(false);
     expect(solto.eventos.some(e => e.tipo === 'voltouParaRua')).toBe(true);
+  });
+});
+
+describe('Passeio na Cidade — veículos compridos não entram nas paredes (revisão da P20)', () => {
+  it('o carrinho segue com um círculo só; os compridos ganham frente e traseira', () => {
+    expect(circulosDoVeiculo('carro')).toEqual([0]);
+    expect(circulosDoVeiculo('policia')).toEqual([0]);
+    expect(circulosDoVeiculo('bombeiros')).toHaveLength(3);
+    expect(Math.max(...circulosDoVeiculo('ambulancia'))).toBeCloseTo(2.53 - 1.56, 5);
+    expect(Math.min(...circulosDoVeiculo('betoneira'))).toBeCloseTo(-(3.09 - 1.56), 5);
+  });
+
+  it('de frente para a casa, o bico de cada veículo para no mesmo lugar que o do carrinho', () => {
+    const bicoParado = veiculo => {
+      const inicio = criarEstadoDirecao(MAPA, { x: -10.5, z: -1.5, rumo: Math.PI });
+      const { estado } = simular(inicio, { frente: true }, 2.5, { nivel: 'longo', veiculo });
+      expect(estado.velocidade).toBeCloseTo(0, 1);
+      return estado.z + frenteDoVeiculo(veiculo);
+    };
+    const bicoDoCarro = bicoParado('carro');
+    for (const veiculo of ['bombeiros', 'ambulancia', 'familia', 'betoneira', 'tanque']) {
+      expect(Math.abs(bicoParado(veiculo) - bicoDoCarro), veiculo).toBeLessThan(0.1);
+    }
+  });
+
+  it('o freio de segurança segura o caminhão pelo bico, como segura o carrinho', () => {
+    const obstaculo = [{ x: -1.1, z: -28, raio: 0.7 }];
+    const folgaDoBico = veiculo => {
+      const inicio = criarEstadoDirecao(MAPA, { x: -1.1, z: -10, rumo: 0 });
+      const { estado } = simular(inicio, { frente: true }, 5, {
+        nivel: 'longo', veiculo, obstaculosVivos: obstaculo,
+      });
+      expect(estado.velocidade).toBeCloseTo(0, 1);
+      return (estado.z - frenteDoVeiculo(veiculo)) - (-28);
+    };
+    const doCarro = folgaDoBico('carro');
+    for (const veiculo of ['bombeiros', 'ambulancia', 'betoneira']) {
+      expect(folgaDoBico(veiculo), veiculo).toBeGreaterThan(doCarro - 0.15);
+    }
   });
 });
