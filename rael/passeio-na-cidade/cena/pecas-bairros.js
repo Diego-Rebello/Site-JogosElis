@@ -893,7 +893,7 @@ registrarEspecial('banco', () => {
 });
 
 /** Quartel dos bombeiros: vermelho, três portões grandes, torre de secar mangueira e placa. */
-registrarEspecial('quartel', ({ largura = 15, profundidade = 9 }) => {
+registrarEspecial('quartel', ({ largura = 15, profundidade = 9, heliponto = false }) => {
   const g = new THREE.Group();
   const altura = 6.4;
   const corpo = caixa(largura, altura, profundidade, 0xd7262e);
@@ -926,6 +926,17 @@ registrarEspecial('quartel', ({ largura = 15, profundidade = 9 }) => {
   const sirene = bolinha(0.4, 0xffcc1f, 1);
   sirene.position.set(largura / 2 - 1.5, 10.8, -profundidade / 2 + 1.5);
   g.add(torre, topoTorre, sirene);
+  if (heliponto) {
+    // H no telhado, do lado oposto da torre (helicoptero.js usa o mesmo lugar: largura/2 − 4,2).
+    const x = -(largura / 2 - 4.2);
+    const base = cilindro(3.2, 3.2, 0.1, 0x5b6370, 24);
+    base.position.set(x, altura + 0.08, 0.4);
+    base.castShadow = false;
+    const h = malha(new THREE.CircleGeometry(3, 32), materialBasico(texturaDoHeliponto()), { sombra: false });
+    h.rotation.x = -Math.PI / 2;
+    h.position.set(x, altura + 0.14, 0.4);
+    g.add(base, h);
+  }
   return g;
 });
 

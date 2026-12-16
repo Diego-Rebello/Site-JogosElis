@@ -253,8 +253,10 @@ describe('Cidade Grande — Porto e Fábricas e Centro Alto (P20, Etapa C3)', ()
     for (const t of ['torreDoRelogio', 'chafariz', 'quartel', 'delegacia', 'predioAlto']) {
       expect(tipos.has(t), t).toBe(true);
     }
-    const comH = GRANDE.construcoes.filter(c => c.heliponto);
+    // O prédio do H e, desde a E2, o telhado do quartel (os 5 helipontos da D8).
+    const comH = GRANDE.construcoes.filter(c => c.heliponto && c.tipo === 'predioAlto');
     expect(comH).toHaveLength(1);
+    expect(GRANDE.construcoes.filter(c => c.heliponto).map(c => c.tipo).sort()).toEqual(['predioAlto', 'quartel']);
     expect(areaNoPonto(comH[0].x, comH[0].z)?.id).toBe('centroAlto');
     // É o mais alto da cidade (o helicóptero da Fase E pousa lá).
     const maisAlto = Math.max(...GRANDE.construcoes.filter(c => c.tipo === 'predioAlto').map(c => c.altura));
@@ -332,8 +334,10 @@ describe('Cidade Grande — Feira, Sítio, Praia e Aeroportinho (P20, Etapa C4)'
     const terminal = GRANDE.construcoes.find(c => c.tipo === 'terminal');
     expect(terminal.rotacaoY).toBeCloseTo(Math.PI);
     expect(retanguloDaConstrucao(terminal).z0 - 30).toBeLessThan(5);
-    // Só um H de pouso no chão (o do telhado é o do Centro Alto).
-    expect(GRANDE.construcoes.filter(c => c.tipo === 'helipontoNoChao')).toHaveLength(1);
+    // Dois H de pouso no chão (E2): o do Aeroportinho e o do gramado do Parque do Dino.
+    const noChao = GRANDE.construcoes.filter(c => c.tipo === 'helipontoNoChao');
+    expect(noChao.map(c => c.idHeliponto).sort()).toEqual(['heliporto', 'parque']);
+    expect(areaNoPonto(noChao.find(c => c.idHeliponto === 'heliporto').x, 40)?.id).toBe('aeroporto');
   });
 
   it('a Praia do Lago tem areia, farol, píer, quiosque, guarda-sóis, coqueiros e barquinhos no lago', () => {

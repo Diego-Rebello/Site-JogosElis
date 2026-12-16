@@ -349,7 +349,7 @@ const CONTEUDO_DO_CENTRO_ALTO = {
   // Quartel dos bombeiros (casa do caminhão de bombeiros) e prédios atrás.
   '4,1': quadra => ({
     construcoes: [
-      especial('quartel', 11, -58, { largura: 14.6, profundidade: 9, altura: 11.4 }),
+      especial('quartel', 11, -58, { largura: 14.6, profundidade: 9, altura: 11.4, heliponto: true }),
       ...fileiraDePredios(3.6, 18.4, -86.4, 'norte', { semente: 41, cores: CORES_ALTAS }),
     ],
     pisos: [{ x0: 3.6, x1: 18.4, z0: -53.5, z1: -51.6, cor: PATIO }],
@@ -540,7 +540,7 @@ const AEROPORTINHO = {
     especial('torreDeControle', -82, 38.5, { largura: 5, profundidade: 5, altura: 18 }),
     especial('galpao', -64, 39.5, { largura: 12, profundidade: 9, rotacaoY: Math.PI, cor: 0xe4e8ee, corFaixa: 0x2f80ed, altura: 6.8 }),
     especial('pista', -90, 56, { largura: 76, profundidade: 10, altura: 0.1, semColisao: true, semOclusao: true }),
-    especial('helipontoNoChao', -122, 40, { largura: 8.6, profundidade: 8.6, raio: 4, altura: 0.2, semColisao: true, semOclusao: true }),
+    especial('helipontoNoChao', -122, 40, { largura: 8.6, profundidade: 8.6, raio: 4, altura: 0.2, semColisao: true, semOclusao: true, idHeliponto: 'heliporto', nomeHeliponto: 'o heliporto' }),
     especial('aviao', -94, 46.5, { largura: 8.2, profundidade: 8, altura: 2.9 }),
     especial('aviao', -68, 47, { largura: 8.2, profundidade: 8, rotacaoY: Math.PI, cor: 0xfff3d6, corFaixa: 0x2f80ed, altura: 2.9 }),
     especial('biruta', -54, 46, { largura: 0.4, profundidade: 0.4, altura: 5.2, semColisao: true, semOclusao: true }),
@@ -587,6 +587,20 @@ const MATA_ATRAS_DO_PARQUE = {
   postes: [],
 };
 
+/**
+ * Heliponto no gramado do Parque do Dino (P20, E2), no canto livre do leste do parque, longe das
+ * brincadeiras e das árvores: só o helicóptero chega nele (o parque é cercado).
+ */
+const HELIPONTO_DO_PARQUE = {
+  id: 'heliponto-parque',
+  construcoes: [
+    especial('helipontoNoChao', 32, 28, { largura: 8.6, profundidade: 8.6, raio: 3.6, altura: 0.2, semColisao: true, semOclusao: true, idHeliponto: 'parque', nomeHeliponto: 'o Parque do Dino' }),
+  ],
+  pisos: [],
+  arvores: [],
+  postes: [],
+};
+
 /** Marco de cada bairro (o que se vê de longe; o minimapa usa). */
 export const MARCOS = Object.freeze({
   vila: Object.freeze({ tipo: 'cataVento', nome: 'cata-vento', x: -113, z: -11 }),
@@ -625,6 +639,6 @@ export const LAGOS_DA_CIDADE_GRANDE = Object.freeze([
 ]);
 
 /** Áreas fora da grade de quadras (ao sul do rio). */
-export const EXTRAS_DA_CIDADE_GRANDE = Object.freeze([AEROPORTINHO, PRAIA_DO_LAGO, MATA_ATRAS_DO_PARQUE]);
+export const EXTRAS_DA_CIDADE_GRANDE = Object.freeze([AEROPORTINHO, PRAIA_DO_LAGO, MATA_ATRAS_DO_PARQUE, HELIPONTO_DO_PARQUE]);
 
 export { CORES_PADRAO };
