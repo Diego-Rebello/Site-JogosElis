@@ -172,7 +172,7 @@ function cartaoFinal() {
 
 // ---- A página “Passeios” do caderno (F10): os carimbos de cada filhote ----
 const CARIMBOS = {
-  brasa: ['pinguim', 'tucano', 'peixe-palhaco'], nuvem: ['arvore-oca'], folha: [], agua: ['foca', 'cogumelo-gigante'],
+  brasa: ['pinguim', 'besouro-bombardeiro', 'coral'], nuvem: ['arvore-oca'], folha: [], agua: ['foca', 'circulo-de-cogumelos'],
   cristal: [], gelo: ['tatu-bola'], lua: [],
 };
 function passeios() {
@@ -198,7 +198,7 @@ function passeios() {
         <div class="entrada__foto"><span class="carimbo carimbo--grande"><img src="${FIG(e.figura)}" alt=""></span></div>
         <h3>Faísca viu o ${e.nome.toLowerCase()}!</h3>
         <p>No dia 52, vocês voaram juntos até a Geleira. A Faísca soltou uma faisquinha de alegria, e o pinguim nem ligou.</p>
-        <p class="curiosidade"><b>Pedido de hoje: </b>Neblina quer ver o tucano.</p>
+        <p class="curiosidade"><b>Pedido de hoje: </b>Neblina quer ver o ipê-amarelo.</p>
         <div class="onde-achei"><span class="selo"><img src="${FIG('ilha')}" alt=""> Picos Gelados</span><span class="selo"><img src="${FIG('mapa')}" alt=""> Quadrado G3</span></div>
       </section>
     </div>

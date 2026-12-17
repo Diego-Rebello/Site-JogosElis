@@ -4,7 +4,9 @@ Alvo visual da Parte 3 da Ilha Misteriosa ([proposta](../PROPOSTA-J16-EXPANSAO-P
 2026-12-17). **Não é o jogo:** é uma página que monta as cenas com as peças do jogo e mostra as telas novas em
 DOM/CSS. As etapas 3A–3G copiam daqui as regras, as peças e as medidas, e comparam o resultado com as capturas.
 
-Feita e conferida pelo Claude em 2026-12-17. **Esperando o aceite do Diego** (portão da R3).
+Feita e conferida pelo Claude em 2026-12-17. **Aprovada pelo Diego em 2026-12-17.** Depois do aceite, o Claude
+corrigiu o lugar do círculo de pouso, a palmeira do cochilo e os carimbos de exemplo da página “Passeios”
+(itens 1 e 2 abaixo; os carimbos agora são só de pedidos possíveis, seção 3.10 do plano).
 
 ## Como abrir
 
