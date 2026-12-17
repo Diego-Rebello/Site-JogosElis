@@ -4,7 +4,7 @@ import {
   topoDaIlhaDoCeu,
 } from '../Games/ilhas-dos-dragoes/mundo.js';
 import {
-  DADOS_IDADE, criarEstadoDoVoo, passoDoVoo,
+  DADOS_IDADE, FATOR_CORRIDA, criarEstadoDoVoo, passoDoVoo,
 } from '../Games/ilhas-dos-dragoes/voo.js';
 
 describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
@@ -279,5 +279,25 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
       }).estadoDoVoo;
       expect(s.y).toBeGreaterThanOrEqual(alturaDoTerreno(s.x, s.z) - 1e-4);
     }
+  });
+
+  it('no chão, andar segurando a Rajada corre 2,2× mais rápido; sem a Rajada, parado ou de ré, não muda', () => {
+    const chao = criarEstadoDoVoo({ x: -48, y: 12, z: 238, direcao: 0, modo: 'chao' });
+    const ctx = { alturaDoChao: 12, idade: 'adulto', poderes: ['rajada'] };
+    const vel = (entrada, contexto = ctx) => passoDoVoo(chao, entrada, 0.05, contexto).estadoDoVoo.velocidade;
+    const andar = DADOS_IDADE.adulto.andar;
+
+    expect(vel({ frente: true })).toBeCloseTo(andar, 5);
+    expect(vel({ frente: true, rajada: true })).toBeCloseTo(andar * FATOR_CORRIDA, 5);
+    expect(vel({ frente: true, rajada: true }, { ...ctx, poderes: [] })).toBeCloseTo(andar, 5);
+    expect(vel({ frente: true, rajada: true }, { ...ctx, idade: 'filhote' })).toBeCloseTo(DADOS_IDADE.filhote.andar, 5);
+    expect(vel({ rajada: true })).toBe(0);
+    expect(vel({ freio: true, rajada: true })).toBeCloseTo(-andar * 0.45, 5);
+
+    // Correndo, continua no chão e anda a distância da corrida
+    let s = chao;
+    for (let i = 0; i < 20; i += 1) s = passoDoVoo(s, { frente: true, rajada: true }, 0.05, ctx).estadoDoVoo;
+    expect(s.modo).toBe('chao');
+    expect(238 - s.z).toBeCloseTo(andar * FATOR_CORRIDA, 1);
   });
 });

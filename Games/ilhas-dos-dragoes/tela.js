@@ -63,7 +63,7 @@ import {
   apagarMundo,
   TAMANHO_MAXIMO_SALVO,
 } from './salvar.js';
-import { DADOS_IDADE, poseDoVoo } from './voo.js';
+import { DADOS_IDADE, FATOR_CORRIDA, poseDoVoo } from './voo.js';
 import { criarMedidorQualidadeAuto, atualizarMedidorQualidadeAuto } from './qualidade.js';
 import { criarRenderizador } from './cena/renderizador.js';
 import { criarCeu } from './cena/ceu.js';
@@ -3770,6 +3770,7 @@ async function iniciarJogo() {
 
   let ultimoSomAsa = -1;
   let ultimoSomRajada = -1;
+  let fasePassoJogador = 0;
 
   rend.iniciar(camera, cena, (dt, t) => {
     if (controlesLivres) controlesLivres.update();
@@ -4274,12 +4275,17 @@ async function iniciarJogo() {
           : (tempoFeliz > 0 && p.modo === 'chao'
             ? 'feliz'
             : (carregandoAlgo ? 'carregando' : poseBase));
+        // Passadas no ritmo da velocidade: correndo com a Rajada, as pernas aceleram junto.
+        const andarBase = DADOS_IDADE[estado.dragao.idade]?.andar ?? 4.5;
+        const ritmoPasso = Math.min(FATOR_CORRIDA, Math.max(1, Math.abs(p.velocidade ?? 0) / andarBase));
+        fasePassoJogador = (fasePassoJogador + dt * 7 * ritmoPasso) % (Math.PI * 200);
         aplicarPose(dragaoJogador, pose, t, {
           inclinacao: p.inclinacao,
           subida: p.subida,
           noAr: p.modo === 'voo',
           andando: p.modo === 'chao' && Math.abs(p.velocidade ?? 0) > 0.3,
           planando: poseBase === 'planando',
+          fasePasso: fasePassoJogador,
         });
         suavizarTrocaDePose(dragaoJogador, `${pose} ${p.modo} ${poseBase === 'planando'}`, dt);
 
@@ -4291,9 +4297,10 @@ async function iniciarJogo() {
           tocar('rajada');
           ultimoSomRajada = t;
         }
-        // No chão a Rajada não acelera nada, mas sopra (o dente-de-leão do Cap. 3 é soprado assim):
-        // sem som nem vento ela achava que o R não funcionava fora do voo.
-        if (entrada.rajada && estado.poderes?.includes('rajada') && p.modo === 'chao' && dt > 0 && t - ultimoSomRajada >= 0.6) {
+        // No chão: andando, a Rajada faz correr (voo.js); parado, ela sopra (o dente-de-leão do
+        // Cap. 3 é soprado assim). Sem som nem vento ela achava que o R não funcionava fora do voo.
+        const paradoNoChao = p.modo === 'chao' && Math.abs(p.velocidade ?? 0) < 0.3;
+        if (entrada.rajada && estado.poderes?.includes('rajada') && paradoNoChao && dt > 0 && t - ultimoSomRajada >= 0.6) {
           tocar('rajada');
           ultimoSomRajada = t;
           tempoSoprando = 0.65;

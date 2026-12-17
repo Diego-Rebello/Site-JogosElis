@@ -774,8 +774,11 @@ const Q_ERGUE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 
 const Q_ASA_DOBRADA = Q_ERGUE.clone().multiply(Q_PARA_FORA).multiply(Q_DOBRA);
 
 export function aplicarPose(dragao, pose, t, {
-  inclinacao = 0, subida = 0, noAr: noArOpt = false, andando = false, planando = false,
+  inclinacao = 0, subida = 0, noAr: noArOpt = false, andando = false, planando = false, fasePasso = null,
 } = {}) {
+  // A fase das passadas: quem chama pode acumular uma própria, para as pernas acelerarem na corrida
+  // sem pular de posição na troca de ritmo.
+  const passo = fasePasso ?? t * 7;
   const { corpoG, elosDoPescoco, cabeca, olhos, elosDaCauda, pernas, asas } = dragao.partes;
   const { alturaDoCorpo, P } = dragao.parametros;
   const carregando = pose === 'carregando';
@@ -818,8 +821,8 @@ export function aplicarPose(dragao, pose, t, {
       p.canela.rotation.x = p.frente ? -1.1 : 0.6;
     } else if (pose === 'andando' || (carregando && andando)) {
       const fase = (p.lado > 0 ? 0 : Math.PI) + (p.frente ? Math.PI : 0);
-      p.quadril.rotation.x = Math.sin(t * 7 + fase) * 0.45;
-      p.canela.rotation.x = Math.max(0, -Math.sin(t * 7 + fase)) * 0.5;
+      p.quadril.rotation.x = Math.sin(passo + fase) * 0.45;
+      p.canela.rotation.x = Math.max(0, -Math.sin(passo + fase)) * 0.5;
     } else if (pose === 'sentado') {
       p.quadril.rotation.x = p.frente ? 0 : -1.2;
       p.canela.rotation.x = p.frente ? 0 : 1.2;
@@ -828,7 +831,7 @@ export function aplicarPose(dragao, pose, t, {
       p.canela.rotation.x = 0;
     }
   }
-  if (pose === 'andando' || (carregando && andando && !noAr)) corpoG.position.y += Math.abs(Math.sin(t * 7)) * 0.04;
+  if (pose === 'andando' || (carregando && andando && !noAr)) corpoG.position.y += Math.abs(Math.sin(passo)) * 0.04;
   if (pose === 'sentado') {
     corpoG.position.y -= P.perna * 0.45;
     corpoG.rotation.x = -0.35;

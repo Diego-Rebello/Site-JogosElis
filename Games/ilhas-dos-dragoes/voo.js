@@ -71,6 +71,9 @@ export const DADOS_IDADE = Object.freeze({
   }),
 });
 
+/** No chão, segurar a Rajada (R) andando para a frente faz o dragão correr (2,2× o andar). */
+export const FATOR_CORRIDA = 2.2;
+
 export function criarEstadoDoVoo({
   x = -48,
   y = 0,
@@ -385,7 +388,9 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       virarSuave(s, giroEntrada, dados.giroChao, CURVA.chao, h);
       if (querFrente) {
         const fator = impulso > 0.1 ? impulso : 1;
-        s.velocidade = dados.andar * fator * fatorCarga;
+        // Na hora de decolar (Espaço) não corre: o salto sai do mesmo lugar de sempre.
+        const corrida = querRajada && !querSubir ? FATOR_CORRIDA : 1;
+        s.velocidade = dados.andar * fator * fatorCarga * corrida;
         s.tempoParado = 0;
       } else if (querFreio) {
         s.velocidade = -dados.andar * 0.45 * fatorCarga;
