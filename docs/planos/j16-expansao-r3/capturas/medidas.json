@@ -2,14 +2,14 @@
   "licao-1": {
     "busca": "?vista=licao-1",
     "chamadas": 580,
-    "triangulos": 456096,
+    "triangulos": 458608,
     "caixas": {},
     "erros": []
   },
   "licao-1-passeio": {
     "busca": "?vista=licao-1&nivel=passeio",
-    "chamadas": 620,
-    "triangulos": 457536,
+    "chamadas": 628,
+    "triangulos": 474366,
     "caixas": {},
     "erros": []
   },
@@ -22,22 +22,22 @@
   },
   "licao-3": {
     "busca": "?vista=licao-3",
-    "chamadas": 489,
-    "triangulos": 332443,
+    "chamadas": 483,
+    "triangulos": 332253,
     "caixas": {},
     "erros": []
   },
   "cochilo": {
     "busca": "?vista=cochilo",
-    "chamadas": 301,
-    "triangulos": 349926,
+    "chamadas": 370,
+    "triangulos": 533798,
     "caixas": {},
     "erros": []
   },
   "voo-v": {
     "busca": "?vista=voo-v",
     "chamadas": 620,
-    "triangulos": 503355,
+    "triangulos": 503067,
     "caixas": {},
     "erros": []
   },
@@ -65,7 +65,7 @@
   "tela-licao-1": {
     "busca": "?vista=licao-1&tela=licao",
     "chamadas": 580,
-    "triangulos": 456096,
+    "triangulos": 458608,
     "caixas": {
       "hud": {
         "x": 0,
@@ -121,8 +121,8 @@
   },
   "tela-licao-3": {
     "busca": "?vista=licao-3&tela=licao&licao=3",
-    "chamadas": 489,
-    "triangulos": 332443,
+    "chamadas": 483,
+    "triangulos": 332253,
     "caixas": {
       "hud": {
         "x": 0,
@@ -179,7 +179,7 @@
   "tela-bando": {
     "busca": "?vista=voo-v&tela=bando",
     "chamadas": 620,
-    "triangulos": 503355,
+    "triangulos": 503067,
     "caixas": {
       "hud": {
         "x": 0,

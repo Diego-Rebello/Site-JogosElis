@@ -11,15 +11,15 @@ import { montarDragao } from '../../../Games/ilhas-dos-dragoes/cena/dragao-pele.
 import { criarEspalhamento } from '../../../Games/ilhas-dos-dragoes/cena/espalhar.js';
 import { criarIlhaNovaCena } from '../../../Games/ilhas-dos-dragoes/cena/ilha-nova.js';
 import { criarLugares } from '../../../Games/ilhas-dos-dragoes/cena/lugares.js';
-import { anelDeVento, palmeira } from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
+import { anelDeVento } from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { criarRelva } from '../../../Games/ilhas-dos-dragoes/cena/relva.js';
 import { criarTerreno } from '../../../Games/ilhas-dos-dragoes/cena/terreno.js';
 import { POLEIROS_SANTUARIO } from '../../../Games/ilhas-dos-dragoes/amigos.js';
 import { ILHA_MISTERIOSA, LADOS } from '../../../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
 import { ilhaDaParte2 } from '../../../Games/ilhas-dos-dragoes/ilha-parte2.js';
 import {
-  CIRCULO_DE_POUSO, ESPACO_NA_FILA, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, PRIMEIRO_PODER, RAIO_DO_CIRCULO,
-  SANTUARIO, aneisDaLicao, lugarNoSantuario, posicaoNoV,
+  ESPACO_NA_FILA, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, PRIMEIRO_PODER, RAIO_DO_CIRCULO,
+  SANTUARIO, aneisDaLicao, escolherCirculoDePouso, lugarNoSantuario, posicaoNoV,
 } from './ilha-parte3.js';
 import { circuloDePouso, estouroDeFogos, poleiro, primeiroPoder, zzz } from './pecas-parte3.js';
 import { montarTela } from './telas.js';
@@ -39,7 +39,9 @@ const relevoEm = (cx, cz) => (dx, dz) => chao(cx + dx, cz + dz) - chao(cx, cz);
 // As cores do dragão-coral da Elis (jogo salvo de 2026-12-16)
 const CORES_ELIS = { corpo: 0x2b8fb9, barriga: 0x3fb7b0, asa: 0x3fb7b0 };
 
-const CP = { ...CIRCULO_DE_POUSO, y: chao(CIRCULO_DE_POUSO.x, CIRCULO_DE_POUSO.z) };
+// O círculo como o jogo vai escolher (sem mudas: a R3 mostra a ilha sem os coqueiros da Elis)
+const CIRCULO = escolherCirculoDePouso([], nivel);
+const CP = { ...CIRCULO, y: chao(CIRCULO.x, CIRCULO.z) };
 const paraFora = { x: Math.cos((LADOS.bercario + 10) * GRAU), z: Math.sin((LADOS.bercario + 10) * GRAU) };
 
 /** Um ponto a `s` metros do começo de uma linha de pontos `{x, y, z}` (e a direção ali). */
@@ -80,9 +82,9 @@ function fila(pts, s, { quantos = 7, pular = [], pose = 'voando' } = {}) {
 
 function montarVistas() {
   const V = {};
-  const aneis1 = aneisDaLicao(1, nivel, chao);
-  const aneis2 = aneisDaLicao(2, nivel, chao);
-  const aneis3 = aneisDaLicao(3, nivel, chao);
+  const aneis1 = aneisDaLicao(1, nivel, chao, CIRCULO);
+  const aneis2 = aneisDaLicao(2, nivel, chao, CIRCULO);
+  const aneis3 = aneisDaLicao(3, nivel, chao, CIRCULO);
   {
     // Lição 1: ela já pousou no círculo; 3 filhotes pousaram atrás dela e 4 ainda descem do anel.
     const A = aneis1[0];
@@ -291,11 +293,11 @@ if (V.circulo) {
 });
 let luaDormindo = null;
 if (V.palmeira) {
+  // A palmeira já está na ilha (espalhamento: y = chão − 0,1, giro = índice × 1,7, escala 1); aqui só o topo dela.
   const P = PALMEIRA_DO_COCHILO;
-  const y0 = chao(P.x, P.z);
-  const giro = Math.atan2(C.x - P.x, C.z - P.z) + Math.PI / 2; // a copa pende para o mar
-  const pal = por(palmeira(), P.x, y0 - 0.1, P.z, giro);
-  pal.scale.setScalar(1.3);
+  const pal = new THREE.Object3D();
+  pal.position.set(P.x, chao(P.x, P.z) - 0.1, P.z);
+  pal.rotation.y = P.giro;
   if (V.luaNaPalmeira) {
     pal.updateMatrixWorld(true);
     const topo = new THREE.Vector3(1.2, 5.25, 0).applyMatrix4(pal.matrixWorld);

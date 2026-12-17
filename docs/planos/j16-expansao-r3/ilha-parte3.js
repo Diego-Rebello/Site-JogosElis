@@ -3,7 +3,9 @@
 // Medido em 2026-12-17 com o relevo da ilha com as 4 marcas da Parte 2 (ilhaDaParte2 com recife,
 // cadeia, casinha e tartarugas): é a ilha que a Elis terá quando a Parte 3 abrir.
 
-import { ILHA_MISTERIOSA, LADOS } from '../../../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
+import {
+  FUMAROLAS, ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO, alturaDaIlhaMisteriosa, plantasDaIlha,
+} from '../../../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
 import { POLEIROS_SANTUARIO } from '../../../Games/ilhas-dos-dragoes/amigos.js';
 
 const C = ILHA_MISTERIOSA;
@@ -27,11 +29,61 @@ export const ORDEM_DOS_FILHOTES = Object.freeze(['brasa', 'nuvem', 'folha', 'agu
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * O círculo de pouso: na praia do berçário (lado −26°, 0,80 raio), a 16,7 m do meio da praia e a
- * 12 m ou mais do ninho da tartaruga, do capinzal e das 3 fumarolas. Chão a 2,9 m; o declive é de
- * ~1,4 m em 4 m (a praia toda é assim), por isso a peça acompanha o relevo.
+ * O lugar PREFERIDO do círculo de pouso: na praia do berçário (lado −26°, 0,80 raio), a 16,7 m do meio
+ * da praia. O lugar de verdade sai de `escolherCirculoDePouso` (abaixo): há uma palmeira fixa da ilha a
+ * 4,4 m deste ponto, e a Elis pode ter plantado coqueiros na praia.
  */
 export const CIRCULO_DE_POUSO = Object.freeze({ ...pontoNoLado(LADOS.bercario + 10, 0.8) });
+
+/** Folga (m) entre a borda do maior círculo do nível e qualquer planta ou muda. */
+const FOLGA_DO_CIRCULO = 1;
+/** O maior raio que o círculo pode ter em cada nível (no Desafio ele cresce até o da Aventura). */
+const RAIO_MAXIMO = Object.freeze({ passeio: 8, aventura: 5, desafio: 5 });
+
+function declive(x, z) {
+  const hx = alturaDaIlhaMisteriosa(x + 1.5, z) - alturaDaIlhaMisteriosa(x - 1.5, z);
+  const hz = alturaDaIlhaMisteriosa(x, z + 1.5) - alturaDaIlhaMisteriosa(x, z - 1.5);
+  return Math.hypot(hx, hz) / 3;
+}
+
+/**
+ * Escolhe o lugar do círculo de pouso UMA vez (o jogo guarda em `parte3.circulo` e não muda mais).
+ * Candidatos: a praia da ilha inteira, a cada 2,5°, de 0,66 a 0,90 raio. Vale o primeiro, do mais
+ * perto do preferido para o mais longe, que tenha:
+ *  - chão entre 0,8 m e 4 m (areia, fora d'água) e declive até 0,4;
+ *  - nenhuma planta fixa da ilha (`plantasDaIlha(3)`, menos os dentes-de-leão) nem muda dela (`mudas`) a menos do maior raio
+ *    do nível + 1 m (9 m no Passeio, 6 m na Aventura e no Desafio): o círculo cresce sem engolir nada;
+ *  - fumarolas a mais de 3 m da borda do círculo grande (o vapor não cobre o pouso) e 8 m ou mais do
+ *    meio da praia do berçário.
+ * Sem nenhum com a folga toda, devolve o de areia com mais espaço em volta (teste: com as mudas que dá
+ * para plantar — no máximo 3 coqueiros —, sempre há um com a folga toda).
+ */
+export function escolherCirculoDePouso(mudas = [], nivel = 'aventura') {
+  // Os dentes-de-leão são florzinhas rentes ao chão: podem ficar dentro do círculo.
+  const ocupados = [...plantasDaIlha(3).filter(p => p.tipo !== 'denteLeao'), ...(Array.isArray(mudas) ? mudas : [])];
+  const raioLivre = (RAIO_MAXIMO[nivel] ?? RAIO_MAXIMO.aventura) + FOLGA_DO_CIRCULO;
+  const candidatos = [];
+  for (let g = 0; g < 360; g += 2.5) {
+    for (let d = 0.66; d <= 0.901; d += 0.02) {
+      candidatos.push(pontoNoLado(LADOS.bercario + 10 + g, d));
+    }
+  }
+  candidatos.sort((a, b) => Math.hypot(a.x - CIRCULO_DE_POUSO.x, a.z - CIRCULO_DE_POUSO.z)
+    - Math.hypot(b.x - CIRCULO_DE_POUSO.x, b.z - CIRCULO_DE_POUSO.z));
+  let reserva = null;
+  let folgaDaReserva = -1;
+  for (const p of candidatos) {
+    const h = alturaDaIlhaMisteriosa(p.x, p.z);
+    if (h < 0.8 || h > 4 || declive(p.x, p.z) > 0.4) continue;
+    if (FUMAROLAS.some(f => Math.hypot(f.x - p.x, f.z - p.z) < raioLivre + 3)) continue;
+    if (Math.hypot(PRAIA_DO_BERCARIO.x - p.x, PRAIA_DO_BERCARIO.z - p.z) < 8) continue;
+    const folga = Math.min(Infinity, ...ocupados.map(o => Math.hypot(o.x - p.x, o.z - p.z)));
+    if (folga >= raioLivre) return Object.freeze({ ...p });
+    if (folga > folgaDaReserva) { reserva = p; folgaDaReserva = folga; }
+  }
+  // Nenhum com a folga toda: o de areia que tem mais espaço em volta.
+  return Object.freeze({ ...(reserva ?? CIRCULO_DE_POUSO) });
+}
 
 /** Raio do círculo em que vale o pouso (m). No Desafio, depois de 3 tentativas, vira o da Aventura. */
 export const RAIO_DO_CIRCULO = Object.freeze({ passeio: 8, aventura: 5, desafio: 3.5 });
@@ -52,11 +104,13 @@ const ESCADA = Object.freeze({ passeio: [12, 6], aventura: [16, 5], desafio: [22
  *  - lição 2: a escada em volta da cratera, alto e baixo alternados (3 no Passeio, 4 nos outros);
  *  - lição 3: a volta na ilha, sobre o mar (4 no Passeio, 6 nos outros), e o pouso no círculo.
  */
-export function aneisDaLicao(licao, nivel = 'aventura', chao = () => 0) {
+export function aneisDaLicao(licao, nivel = 'aventura', chao = () => 0, circulo = CIRCULO_DE_POUSO) {
   const n = nivel in RAIO_DO_CIRCULO ? nivel : 'aventura';
+  const ladoDoCirculo = Math.atan2(circulo.z - C.z, circulo.x - C.x) / GRAU;
   let pontos;
   if (licao === 1) {
-    const p = pontoNoLado(LADOS.bercario + 10, 1.12);
+    // sobre o mar, na frente do círculo (no mesmo lado da ilha), 7 m acima do chão de lá
+    const p = pontoNoLado(ladoDoCirculo, 1.12);
     pontos = [{ ...p, y: Math.max(0, chao(p.x, p.z)) + 7 }];
   } else if (licao === 2) {
     const [alto, baixo] = ESCADA[n];
@@ -69,18 +123,28 @@ export function aneisDaLicao(licao, nivel = 'aventura', chao = () => 0) {
     const passo = n === 'passeio' ? 90 : 60;
     const total = 360 / passo;
     pontos = Array.from({ length: total }, (_, i) => {
-      const p = pontoNoLado(LADOS.bercario + 10 + passo * (i + 0.5), 1.1);
+      const p = pontoNoLado(ladoDoCirculo + passo * (i + 0.5), 1.1);
       return { ...p, y: i % 2 ? 16 : 11 };
     });
   }
   return pontos.map((p, i) => {
-    const ant = i > 0 ? pontos[i - 1] : CIRCULO_DE_POUSO;
+    const ant = i > 0 ? pontos[i - 1] : circulo;
     return Object.freeze({ x: p.x, y: arred1(p.y), z: p.z, giro: Math.atan2(p.x - ant.x, p.z - ant.z) });
   });
 }
 
-/** A palmeira em que o filhote da lua cochila na lição 3 (na costa sul, no caminho da volta). */
-export const PALMEIRA_DO_COCHILO = Object.freeze({ ...pontoNoLado(LADOS.sombra + 32, 0.82) });
+/**
+ * A palmeira em que o filhote da lua cochila na lição 3: uma das 8 palmeiras fixas da praia
+ * (`plantasDaIlha(3)`, índice `indice`), a 9 m (Passeio) a 12 m (Desafio) do caminho dos anéis.
+ * Não é peça nova: o jogo já desenha esta palmeira (espalhamento, `giro = indice × 1,7`).
+ * (A primeira escolha, no lado da sombra, ficava 5,5 m debaixo d'água.)
+ */
+export const PALMEIRA_DO_COCHILO = (() => {
+  const lista = plantasDaIlha(3);
+  const indice = lista.findIndex(p => p.tipo === 'palmeira' && Math.hypot(p.x + 260.5, p.z - 549.9) < 0.5);
+  const p = lista[indice];
+  return Object.freeze({ x: p.x, z: p.z, indice, giro: indice * 1.7 });
+})();
 
 /** Distância (m) entre um filhote e o da frente, na fila pelo rastro dela. */
 export const ESPACO_NA_FILA = 3.6;

@@ -100,11 +100,16 @@ tecla pendurada embaixo, M, C e P; é assim no jogo de hoje.)
 ## O que a R3 mostrou (vale para o plano)
 
 1. **A palmeira do cochilo estava no mar.** Em `pontoNoLado(sombra + 32, 0.93)` o chão fica 5,5 m abaixo da
-   água. Agora é 0,82 (chão a uns 2 m, na areia). Regra para a 3B: todo ponto fixo da Parte 3 tem teste de
-   que o chão ali fica acima de 0,8 m.
-2. **O círculo do Passeio (8 m) engole palmeiras.** As palmeiras e os coqueiros que a Elis plantou na praia
-   podem cair dentro do círculo. Regra para a 3B: antes de pôr o círculo, procurar entre 3 pontos candidatos o
-   primeiro sem muda nem palmeira no raio do nível + 1 m; um teste confere isso com o jogo salvo da Elis.
+   água. Corrigido: o cochilo agora usa uma das 8 palmeiras fixas da praia (`plantasDaIlha(3)`, a de
+   (−260,5; 549,9)), que o jogo já desenha. Não há palmeira nova, e o topo dela sai do mesmo giro do
+   espalhamento (`índice × 1,7`). Regra para a 3B: todo ponto fixo da Parte 3 tem teste de que o chão ali
+   fica acima de 0,8 m.
+2. **O círculo do Passeio (8 m) engolia palmeiras.** O ponto fixo antigo ficava a 4,4 m de uma palmeira.
+   Corrigido: `escolherCirculoDePouso(mudas, nivel)` procura na praia inteira, do mais perto do ponto
+   preferido para o mais longe, o primeiro lugar de areia sem planta fixa nem muda até o raio máximo do
+   nível + 1 m, longe das fumarolas e do berçário. O jogo escolhe uma vez e guarda. Medido com sorteios de
+   coqueiros como a Elis pode plantar (1 no Passeio e na Aventura, 3 no Desafio): 1.500 de 1.500 com lugar
+   livre, a até 20 m do preferido. Os anéis da lição 1 e o começo da volta da lição 3 seguem o círculo.
 3. **O rumo da pista da lição 3 tem de ser calculado.** Um texto fixo (“sudoeste”) estava errado para a
    posição dela. A pista usa `rumoEntre` (pistas.js), como as outras pistas do jogo.
 4. **O filhote dormindo fecha os olhos.** O jogo já tem o piscar (`olho.scale.y = 0.12`,
