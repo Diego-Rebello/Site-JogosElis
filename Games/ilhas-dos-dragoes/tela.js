@@ -43,7 +43,7 @@ import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
 import {
   AVISOS, FALAS_COMECAR, FALAS_FESTIVAL, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
-import { ABAS_CADERNO, ENTRADA_POR_ID } from './dados.js';
+import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
 import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
 import { alternarAlfinete } from './mapa.js';
@@ -138,6 +138,7 @@ let opcoesDev = {
   profundidadeForcada: null,
   noAr: false,
   especie: '',
+  tempoFesta: null,
 };
 
 if (import.meta.env.DEV) {
@@ -158,7 +159,7 @@ if (import.meta.env.DEV) {
   const diaNum = diaStr !== null && Number.isFinite(Number(diaStr)) ? Number(diaStr) : null;
   const horaFaixa = relogioNum !== null
     ? (relogioNum >= 19 || relogioNum < 5 ? 'noite' : (relogioNum >= 16.5 ? 'tarde' : 'dia'))
-    : (horaStr || (vista === 'noite' || vista === 'festival' || vista === 'cartao-festival' || vista === 'tartaruguinhas'
+    : (horaStr || (vista === 'noite' || vista === 'festival' || vista === 'cartao-festival' || vista === 'tartaruguinhas' || url.get('passo') === 'p3.festa'
       ? 'noite'
       : (vista === 'canion' || vista === 'vulcao' || vista === 'tartaruga' ? 'tarde' : 'dia')));
   opcoesDev = {
@@ -193,6 +194,7 @@ if (import.meta.env.DEV) {
     profundidadeForcada: url.has('profundidade') ? Number(url.get('profundidade')) : null,
     noAr: url.has('noAr'),
     especie: url.get('especie') || '',
+    tempoFesta: url.has('t') ? Number(url.get('t')) : null,
   };
 } else if (new URLSearchParams(window.location.search).has('medir')) {
   // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
@@ -305,6 +307,8 @@ async function iniciarJogo() {
     }
   }
   const expInicial = expansao();
+  let bandoParte3 = null;
+  let passoP3EmMedida = false;
 
   let estado;
   if (import.meta.env.DEV && opcoesDev.estadoDemo) {
@@ -469,6 +473,150 @@ async function iniciarJogo() {
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo && expInicial) {
       const partesPasso = opcoesDev.passo.split('.');
+      const ehParte3Passo = partesPasso[0] === 'p3';
+      if (ehParte3Passo) {
+        const subP3 = partesPasso[1] || 'abertura';
+        const nivelPasso = opcoesDev.nivel || 'desafio';
+        faseDev = opcoesDev.ilha ?? 3;
+        const circsCap3 = expInicial.calcularCirculosDeTerra(expInicial.PRAIA_DO_BERCARIO, nivelPasso === 'passeio' ? 2 : 3);
+        const circuloP3 = expInicial.escolherCirculoDePouso([], nivelPasso);
+        const sant = expInicial.SANTUARIO;
+        const etapaP3Map = {
+          abertura: 'abertura',
+          'escola-1': 'escola',
+          'escola-3': 'escola',
+          'grande-voo': 'grande-voo',
+          'esperar-noite': 'esperar-noite',
+          festa: 'festa',
+          fim: 'fim',
+        };
+        const etapaP3 = etapaP3Map[subP3] ?? 'abertura';
+        const horaPasso = opcoesDev.relogioNum ?? (subP3 === 'festa' ? 21 : (subP3 === 'esperar-noite' ? 14 : 10));
+        const rumoGraus = (ax, az, bx, bz) => (((Math.atan2(bx - ax, -(bz - az)) * 180) / Math.PI) + 360) % 360;
+
+        let posX = opcoesDev.em?.x ?? sant.x;
+        let posZ = opcoesDev.em?.z ?? (sant.z + 10);
+        let posY = opcoesDev.em?.y;
+        let dirPasso = opcoesDev.direcao ?? 0;
+        let modoPasso = posY !== undefined ? 'voo' : 'chao';
+
+        if (!opcoesDev.em) {
+          if (subP3 === 'abertura') {
+            const cIlha = expInicial.ILHA_MISTERIOSA;
+            const dxM = circuloP3.x - cIlha.x;
+            const dzM = circuloP3.z - cIlha.z;
+            const nM = Math.hypot(dxM, dzM) || 1;
+            const ux = dxM / nM;
+            const uz = dzM / nM;
+            posX = circuloP3.x + ux * 1.0;
+            posZ = circuloP3.z + uz * 1.0;
+            dirPasso = rumoGraus(posX, posZ, circuloP3.x - ux * 5, circuloP3.z - uz * 5);
+            modoPasso = 'chao';
+          } else if (subP3 === 'grande-voo') {
+            const u = 0.42;
+            posX = circuloP3.x + (sant.x - circuloP3.x) * u;
+            posZ = circuloP3.z + (sant.z - circuloP3.z) * u;
+            posY = 34;
+            dirPasso = rumoGraus(posX, posZ, sant.x, sant.z);
+            modoPasso = 'voo';
+          } else if (subP3 === 'escola-1' || subP3 === 'escola-3') {
+            const licaoP3 = subP3 === 'escola-3' ? 3 : 1;
+            const aneisTmp = expInicial.aneisDaLicao(licaoP3, nivelPasso, () => 0, circuloP3);
+            const dePt = aneisTmp[0];
+            const paraPt = licaoP3 === 3 ? aneisTmp[1] : circuloP3;
+            posX = (dePt.x + paraPt.x) * 0.5;
+            posZ = (dePt.z + paraPt.z) * 0.5;
+            posY = (dePt.y ?? 7) + 2;
+            dirPasso = rumoGraus(dePt.x, dePt.z, paraPt.x, paraPt.z);
+            modoPasso = 'voo';
+          } else if (subP3 === 'festa') {
+            posX = sant.x;
+            posZ = sant.z + 3;
+            dirPasso = rumoGraus(posX, posZ, sant.x + 15, sant.z + 15);
+            modoPasso = 'chao';
+          } else {
+            posX = sant.x;
+            posZ = sant.z + 10;
+            dirPasso = rumoGraus(posX, posZ, sant.x, sant.z);
+            modoPasso = 'chao';
+          }
+        }
+
+        const misteriosaIniciais = ENTRADAS.filter(e => e.aba === 'misteriosa');
+        const todasIniciaisP3 = [...ENTRADAS_ORIGINAIS, ...misteriosaIniciais];
+        estado = criarEstado({
+          etapa: 'jogando',
+          idade: opcoesDev.idade || 'adulto',
+          poderes: [...PODERES_IDS],
+          nivel: nivelPasso,
+          x: posX,
+          z: posZ,
+          y: posY,
+          direcao: dirPasso,
+          modo: modoPasso,
+        });
+        estado = {
+          ...estado,
+          relogio: { dia: opcoesDev.diaNum ?? 26, hora: horaPasso },
+          estrelas: ESTRELAS_DO_MUNDO.map(e => e.indice),
+          caderno: Object.fromEntries(todasIniciaisP3.map(e => [e.id, { dia: e.aba === 'misteriosa' ? 20 : 12, quadrado: e.aba === 'misteriosa' ? 'C7' : 'D6' }])),
+          descobertas: todasIniciaisP3.map(e => e.id),
+          mirantes: [...MIRANTES_IDS],
+          amigos: Object.fromEntries(AMIGOS_IDS.map(id => [id, { etapa: 'amigo', passo: 3, dados: {} }])),
+          companhia: null,
+          segredos: SEGREDOS_DADOS.map(s => s.id),
+          relogioFeito: true,
+          festival: true,
+          progressoTutorial: { andou: true, decolou: true, voou: true, pousouNoCampo: true, falouCoruja: true },
+          opcoes: { ...estado.opcoes, qualidade: opcoesDev.qualidade || estado.opcoes.qualidade },
+          ilhaNova: {
+            ...estado.ilhaNova,
+            aberta: true,
+            dia: 20,
+            fase: 3,
+            capitulo: 4,
+            etapa: 'esperar',
+            bercario: { x: expInicial.PRAIA_DO_BERCARIO.x, z: expInicial.PRAIA_DO_BERCARIO.z },
+            filhotes: {
+              brasa: { nome: 'Fagulha', dia: 20 },
+              nuvem: { nome: 'Garoa', dia: 20 },
+              folha: { nome: 'Broto', dia: 21 },
+              agua: { nome: 'Marola', dia: 21 },
+              cristal: { nome: 'Quartzo', dia: 22 },
+              gelo: { nome: 'Geada', dia: 23 },
+              lua: { nome: 'Luar', dia: 25 },
+            },
+            terra: circsCap3,
+            ciclo: ['evaporacao', 'nuvem', 'chuva', 'rio'],
+            dados: {},
+            parte2: {
+              ...expInicial.criarEstadoParte2(),
+              capitulo: null,
+              etapa: null,
+              feitos: [4, 5, 6, 7],
+              marcas: ['recife', 'cadeia', 'casinha', 'tartarugas'],
+              recife: [0, 2, 4, 5, 7],
+              ninho: { dia: 16 },
+            },
+            parte3: {
+              ...expInicial.criarEstadoParte3(),
+              etapa: etapaP3,
+              diaAbre: 26,
+              licao: subP3 === 'escola-3' ? 3 : 1,
+              anel: 0,
+              emAula: subP3 === 'escola-1' || subP3 === 'escola-3',
+              circulo: { x: circuloP3.x, z: circuloP3.z },
+            },
+          },
+        };
+        const pistaP3 = pistaAtual(estado);
+        estado = {
+          ...estado,
+          pistaAtual: pistaP3,
+          pistaTexto: textoDaPista(pistaP3, estado, estado.nivel).texto,
+        };
+        passoP3EmMedida = subP3 === 'escola-1' || subP3 === 'escola-3' || subP3 === 'grande-voo';
+      } else {
       const ehParte2Passo = partesPasso[0] === 'p2';
       const capStr = ehParte2Passo ? partesPasso[1] : partesPasso[0];
       const etStr = ehParte2Passo ? partesPasso[2] : partesPasso[1];
@@ -585,6 +733,7 @@ async function iniciarJogo() {
           parte2: parte2Passo,
         },
       };
+      }
     } else if (faseDev !== null && expInicial) {
       if (estado.etapa === 'inicio') {
         const ninhoBase = LUGARES.find(l => l.id === 'ninho');
@@ -697,6 +846,51 @@ async function iniciarJogo() {
             y: Math.max(0, alturaDoTerreno(estado.posicao.x, estado.posicao.z)),
           },
         };
+      }
+      if (import.meta.env.DEV && opcoesDev.passo.startsWith('p3.')) {
+        const subP3 = opcoesDev.passo.split('.')[1] || '';
+        const p3Atual = estado.ilhaNova?.parte3;
+        if (subP3 === 'escola-1' || subP3 === 'escola-3' || subP3 === 'grande-voo') {
+          const ordem = expInicial.ordemDaFila(estado.ilhaNova);
+          const posAlvo = estado.posicao;
+          const rad = (posAlvo.direcao * Math.PI) / 180;
+          const fx = Math.sin(rad);
+          const fz = -Math.cos(rad);
+          if (subP3 === 'grande-voo') {
+            let b = expInicial.criarBando(ordem, {
+              x: posAlvo.x, y: posAlvo.y, z: posAlvo.z, giro: expInicial.giroDaDirecao(posAlvo.direcao), pose: 'voando',
+            });
+            for (let k = 0; k < 80; k += 1) {
+              b = expInicial.passoDoBando(b, posAlvo, 1 / 30, { modo: 'v', chao: alturaDoTerreno });
+            }
+            bandoParte3 = b;
+          } else {
+            const inicioLider = {
+              ...posAlvo,
+              x: posAlvo.x - fx * 35,
+              z: posAlvo.z - fz * 35,
+            };
+            let b = expInicial.criarBando(ordem, {
+              x: inicioLider.x, y: inicioLider.y, z: inicioLider.z, giro: expInicial.giroDaDirecao(posAlvo.direcao), pose: 'voando',
+            });
+            const passos = 45;
+            for (let k = 1; k <= passos; k += 1) {
+              const u = k / passos;
+              const cur = {
+                ...posAlvo,
+                x: inicioLider.x + (posAlvo.x - inicioLider.x) * u,
+                y: inicioLider.y + (posAlvo.y - inicioLider.y) * u,
+                z: inicioLider.z + (posAlvo.z - inicioLider.z) * u,
+                velocidade: 20,
+              };
+              b = expInicial.passoDoBando(b, cur, 1 / 30, { modo: 'fila', chao: alturaDoTerreno });
+            }
+            bandoParte3 = b;
+          }
+        } else if (p3Atual?.etapa === 'abertura') {
+          const yChao = Math.max(0, alturaDoTerreno(estado.posicao.x, estado.posicao.z));
+          estado = { ...estado, posicao: { ...estado.posicao, y: yChao } };
+        }
       }
     }
   }
@@ -855,6 +1049,7 @@ async function iniciarJogo() {
   });
   let ilhaNovaCena = null;
   let ilhaParte2Cena = null;
+  let ilhaParte3Cena = null;
   function garantirIlhaNovaCena() {
     const exp = expansao();
     if (!ilhaNovaCena && exp?.criarIlhaNovaCena) {
@@ -862,6 +1057,9 @@ async function iniciarJogo() {
     }
     if (!ilhaParte2Cena && exp?.criarIlhaParte2Cena) {
       ilhaParte2Cena = exp.criarIlhaParte2Cena(cena, { qualidade: rend.qualidade });
+    }
+    if (!ilhaParte3Cena && exp?.criarIlhaParte3Cena) {
+      ilhaParte3Cena = exp.criarIlhaParte3Cena(cena, { qualidade: rend.qualidade });
     }
     return ilhaNovaCena;
   }
@@ -1917,6 +2115,7 @@ async function iniciarJogo() {
       posFilhotes: {
         ...(ilhaNovaCena?.posicoesFilhotes?.() ?? {}),
         ...(ilhaParte2Cena?.posicoesFilhotes?.() ?? {}),
+        ...(ilhaParte3Cena?.posicoesFilhotes?.() ?? {}),
       },
     };
   }
@@ -1999,6 +2198,7 @@ async function iniciarJogo() {
     terreno.aplicarQualidade(qReal);
     ilhaNovaCena?.aplicarQualidade?.(qReal);
     ilhaParte2Cena?.aplicarQualidade?.(qReal);
+    ilhaParte3Cena?.aplicarQualidade?.(qReal);
   }
 
   function medirQualidadeAutomatica(dt) {
@@ -3104,7 +3304,7 @@ async function iniciarJogo() {
     for (const param of [
       'ilha', 'passo', 'vista', 'em', 'direcao', 'idade', 'poderes', 'amigos',
       'hora', 'dia', 'estado', 'nivel', 'pista', 'relogio', 'olhar', 'enfeite', 'arcoiris',
-      'companhia', 'tela',
+      'companhia', 'tela', 't',
     ]) {
       u.searchParams.delete(param);
     }
@@ -3883,17 +4083,23 @@ async function iniciarJogo() {
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
         relva.atualizar(t, aoLadoDe('ninho'), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua)) {
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua || opcoesDev.passo.startsWith('p3.'))) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
-        aplicarPose(dragaoJogador, estado.festivalEmCurso ? 'feliz' : (estado.posicao.modo === 'chao' ? 'parado' : 'voando'), t, { inclinacao: -0.12 });
-        if (estado.festivalEmCurso) {
-          controleCamera.atualizarFestival(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'), { movimentoReduzido: true });
-          efeitos.atualizarFestivalFogos(estado.tempoFestival ?? opcoesDev.tempo, aoLadoDe('ninho'));
-          ceu.iluminarFesta(POLEIROS_SANTUARIO[momentoDoFestival(estado.tempoFestival ?? opcoesDev.tempo).amigo]?.angulo);
+        const p3FestaParado = estado.ilhaNova?.parte3?.etapa === 'festa';
+        const tempoFestaParado = opcoesDev.tempoFesta ?? 38;
+        aplicarPose(dragaoJogador, estado.festivalEmCurso || p3FestaParado ? 'feliz' : (estado.posicao.modo === 'chao' ? 'parado' : 'voando'), t, { inclinacao: -0.12 });
+        if (estado.festivalEmCurso || p3FestaParado) {
+          const tfP = estado.festivalEmCurso ? (estado.tempoFestival ?? opcoesDev.tempo) : tempoFestaParado;
+          controleCamera.atualizarFestival(tfP, aoLadoDe('ninho'), { movimentoReduzido: true });
+          efeitos.atualizarFestivalFogos(tfP, aoLadoDe('ninho'));
+          const espAtivo = p3FestaParado
+            ? expansao()?.momentoDaFesta?.(tfP)?.especie
+            : momentoDoFestival(tfP).amigo;
+          ceu.iluminarFesta(POLEIROS_SANTUARIO[espAtivo]?.angulo);
           dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
-          if (hudFestivalPular) hudFestivalPular.hidden = false;
+          if (hudFestivalPular && estado.festivalEmCurso) hudFestivalPular.hidden = false;
         } else if (opcoesDev.olharLua) {
           const p = estado.posicao;
           const vL = direcaoDaLua(estado.relogio?.hora ?? 21);
@@ -3908,10 +4114,12 @@ async function iniciarJogo() {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
+        const amigoDaVezParado = p3FestaParado ? (expansao()?.momentoDaFesta?.(tempoFestaParado)?.especie ?? null) : null;
         amigosCena.atualizar(t, estado, camera.position, {
           qualidade: rend.qualidade,
           companhiaEstado,
           companhiaVolta,
+          amigoDaVez: amigoDaVezParado,
         });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
@@ -3927,6 +4135,11 @@ async function iniciarJogo() {
           vistaTartaruguinhas: import.meta.env.DEV && opcoesDev.vista === 'tartaruguinhas',
           modeloCristal: amigosCena?.obterModelo?.('cristal') ?? null,
           modeloGelo: amigosCena?.obterModelo?.('gelo') ?? null,
+        });
+        ilhaParte3Cena?.atualizar?.(t, estado, camera.position, {
+          movimentoReduzido: movReduzido(),
+          bando: bandoParte3,
+          tempoFesta: p3FestaParado ? tempoFestaParado : null,
         });
         efeitos.atualizar(t, estado, {
           hora: estado.relogio?.hora ?? 9,
@@ -4136,6 +4349,7 @@ async function iniciarJogo() {
             movimentoReduzido: movRed,
             ocultarFilhoteEspecie: ilhaParte2Cena?.duracaoDaCena?.(cenaIlhaAtiva.tipo) ? cenaIlhaAtiva.especie : null,
           });
+          ilhaParte3Cena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movRed, bando: bandoParte3 });
           segredosCena.atualizar(t, estado, camera.position);
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 9,
@@ -4168,7 +4382,7 @@ async function iniciarJogo() {
           return;
         }
 
-        const entrada = lerEntrada();
+        const entrada = import.meta.env.DEV && passoP3EmMedida && opcoesDev.medir ? {} : lerEntrada();
         camera.getWorldDirection(dirCamVec);
         const dirSol = dirSolAtual();
         if (estado.posicao.modo !== 'chao' || marcoPorPosicao(estado.posicao.x, estado.posicao.z) < 0) {
@@ -4176,6 +4390,7 @@ async function iniciarJogo() {
         }
         medirQualidadeAutomatica(dt);
         const posicoesBichos = bichos.atualizar(t, estado, camera.position);
+        const posAntesMedida = import.meta.env.DEV && passoP3EmMedida && opcoesDev.medir ? estado.posicao : null;
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
           dirCamera: { x: dirCamVec.x, y: dirCamVec.y, z: dirCamVec.z },
@@ -4185,6 +4400,7 @@ async function iniciarJogo() {
           posFilhotes: {
             ...(ilhaNovaCena?.posicoesFilhotes?.() ?? {}),
             ...(ilhaParte2Cena?.posicoesFilhotes?.() ?? {}),
+            ...(ilhaParte3Cena?.posicoesFilhotes?.() ?? {}),
           },
           direcoesCeu: {
             sol: dirSol,
@@ -4199,7 +4415,7 @@ async function iniciarJogo() {
           ultimoMarcoRelogio,
           leve: rend.qualidade === 'leve',
         });
-        estado = res.estado;
+        estado = posAntesMedida ? { ...res.estado, posicao: posAntesMedida } : res.estado;
         sincronizarAmbienteDoTempo(t);
         hud.avancarAvisos(dt);
 
@@ -4223,10 +4439,16 @@ async function iniciarJogo() {
           const pv = expLoop.passoDaCompanhia(companhiaVolta, estado.posicao, dt);
           companhiaVolta = pv.chegouEmCasa ? null : pv.companhia;
         }
+        const p3FestaLoop = import.meta.env.DEV && opcoesDev.passo === 'p3.festa';
+        const tempoFestaLoop = opcoesDev.tempoFesta ?? 38;
+        const amigoDaVezLoop = (p3FestaLoop || estado.ilhaNova?.parte3?.etapa === 'festa')
+          ? (expLoop?.momentoDaFesta?.(tempoFestaLoop)?.especie ?? null)
+          : null;
         amigosCena.atualizar(t, estado, camera.position, {
           qualidade: rend.qualidade,
           companhiaEstado,
           companhiaVolta,
+          amigoDaVez: amigoDaVezLoop,
         });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
@@ -4234,6 +4456,11 @@ async function iniciarJogo() {
           movimentoReduzido: movReduzido(),
           modeloCristal: amigosCena?.obterModelo?.('cristal') ?? null,
           modeloGelo: amigosCena?.obterModelo?.('gelo') ?? null,
+        });
+        ilhaParte3Cena?.atualizar?.(t, estado, camera.position, {
+          movimentoReduzido: movReduzido(),
+          bando: bandoParte3,
+          tempoFesta: p3FestaLoop ? tempoFestaLoop : null,
         });
 
         const p = estado.posicao;
@@ -4311,7 +4538,13 @@ async function iniciarJogo() {
           efeitos.dispararSopro('rajada', bocaR, dirR, { doJogador: true });
         }
 
-        if (!controlesLivres) {
+        if (import.meta.env.DEV && opcoesDev.passo === 'p3.festa') {
+          const tfFesta = opcoesDev.tempoFesta ?? 38;
+          const ninhoCentro = aoLadoDe('ninho');
+          controleCamera.atualizarFestival(tfFesta, ninhoCentro, { movimentoReduzido: true });
+          efeitos.atualizarFestivalFogos(tfFesta, ninhoCentro);
+          ceu.iluminarFesta(POLEIROS_SANTUARIO[expLoop?.momentoDaFesta?.(tfFesta)?.especie]?.angulo);
+        } else if (!controlesLivres) {
           const movRed = estado.opcoes?.movimentoReduzido
             || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed });

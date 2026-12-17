@@ -8,7 +8,7 @@ import {
 } from './ilha-misteriosa.js';
 import {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, criarEstadoParte3, jogoCompleto, passouPelasSeis,
 } from './ilha-nova-base.js';
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
@@ -19,6 +19,10 @@ import {
   responderPerguntaLua, responderPerguntaSol, rotuloDormirParte2, sonoMudaChaoParte2, sonoMudaHistoriaParte2,
   temPistaParte2, textoDaPistaParte2, tratarAcaoHudParte2,
 } from './parte2.js';
+import {
+  abrirParte3SeNaHora, acaoParte3Perto, alvoDaParte3, atualizarParte3, executarAcaoParte3,
+  normalizarParte3, parte3Aberta, temPistaParte3, textoDaPistaParte3,
+} from './parte3.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
 import { AMIGOS_IDS, ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite } from './amigos.js';
@@ -26,7 +30,7 @@ import { formatarFala, rumoPorExtenso } from './falas.js';
 
 export {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, criarEstadoParte3, jogoCompleto, passouPelasSeis,
 };
 
 export const ORDEM_AMIGOS_PROLOGO = Object.freeze([
@@ -678,6 +682,9 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     }
   }
 
+  if (parte3Aberta(il)) {
+    return acaoParte3Perto(estado, contexto);
+  }
   if (parte1Completa(il)) {
     const acaoP2 = acaoParte2Perto(estado, contexto);
     if (acaoP2) return acaoP2;
@@ -720,9 +727,12 @@ function avisoDoDenteDeLeao(estado) {
 }
 
 /** Executa a ação E da Ilha Misteriosa. */
-export function executarAcaoIlhaNova(estado, acao) {
+export function executarAcaoIlhaNova(estado, acao, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  if (parte3Aberta(il)) {
+    return executarAcaoParte3(estado, acao, contexto);
+  }
   if (parte1Completa(il) && !(acao.acao === 'brincar-filhote' && ['brasa', 'nuvem', 'folha'].includes(acao.especie))) {
     return executarAcaoParte2(estado, acao);
   }
@@ -1003,6 +1013,9 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
   }
   if (il.capitulo === 0) {
     return atualizarPrologo(estado);
+  }
+  if (parte2Completa(il)) {
+    return atualizarParte3(estado, entrada, dt, contexto);
   }
   if (parte1Completa(il)) {
     return atualizarParte2(estado, entrada, dt, contexto);
@@ -1559,6 +1572,8 @@ export function normalizarIlhaNovaCompleto(bruto, {
   );
   const ciclo = PASSOS_CICLO_VALIDOS.filter(p => cicloSet.has(p));
 
+  const parte2 = normalizarParte2(bruto.parte2, { limparDadosAmigo });
+  const parte2Ok = parte2Completa({ aberta: true, capitulo, etapa, parte2, filhotes });
   return {
     aberta: true,
     dia,
@@ -1571,7 +1586,8 @@ export function normalizarIlhaNovaCompleto(bruto, {
     terra,
     mudas,
     ciclo,
-    parte2: normalizarParte2(bruto.parte2, { limparDadosAmigo }),
+    parte2,
+    parte3: normalizarParte3(bruto.parte3, { limparDadosAmigo, parte2Ok, filhotes }),
   };
 }
 
@@ -1645,11 +1661,15 @@ function chavePistaIlha(estado) {
 
 export function temPistaIlha(estado) {
   const il = estado?.ilhaNova;
+  if (parte2Completa(il)) return temPistaParte3(estado);
   if (parte1Completa(il)) return temPistaParte2(estado);
   return Boolean(il?.aberta && (il.capitulo < 4 || !il.dados?.esperarVisto));
 }
 
 export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
+  if (parte2Completa(estado?.ilhaNova)) {
+    return alvoDaParte3(estado, { lugarPorId });
+  }
   if (parte1Completa(estado?.ilhaNova)) {
     return alvoDaParte2(estado, { lugarPorId });
   }
@@ -1759,6 +1779,9 @@ export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
 }
 
 export function textoDaPistaIlha(estado, nivelValido, { pos, alvo, rumoEntre } = {}) {
+  if (parte2Completa(estado?.ilhaNova)) {
+    return textoDaPistaParte3(estado, nivelValido, { pos, alvo, rumoEntre });
+  }
   if (parte1Completa(estado?.ilhaNova)) {
     return textoDaPistaParte2(estado, nivelValido, { pos, alvo, rumoEntre });
   }
@@ -1820,8 +1843,10 @@ registrarExpansaoPura({
   alvoDaIlhaNova,
   textoDaPistaIlha,
   criarEstadoParte2,
+  criarEstadoParte3,
   parte1Completa,
   parte2Completa,
+  abrirParte3SeNaHora,
   escolherAmigoParte2,
   precisaConfirmarTrocaParte2,
   atualizarParte2,

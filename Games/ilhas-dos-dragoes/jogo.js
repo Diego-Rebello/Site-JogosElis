@@ -478,12 +478,15 @@ export function dormirNoNinho(estado) {
     relogio: { dia: res.dia, hora: res.hora },
   };
   const aposAbrir = abrirNoAmanhecer(depoisClock, horaAntes, res.hora);
-  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(aposAbrir?.ilhaNova?.aberta);
+  const resP3 = expansao()?.abrirParte3SeNaHora?.(aposAbrir);
+  const estadoFinal = resP3?.estado ?? aposAbrir;
+  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
-    estado: aposAbrir,
+    estado: estadoFinal,
     ate: res.ate,
     dia: res.dia,
     abriuIlha,
+    abriuParte3: Boolean(resP3?.abriu),
   };
 }
 

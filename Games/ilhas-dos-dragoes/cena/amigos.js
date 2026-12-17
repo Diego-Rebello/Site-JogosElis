@@ -25,6 +25,7 @@ const DISTANCIA_ESTATUA = 16;
 export function criarAmigosCena(cena) {
   const modelos = new Map();
   const estatuas = new Map();
+  const estatuasFeliz = new Map();
   const voos = new Map();
   const brincadeiras = new Map();
   let ultimoTempo = -1;
@@ -91,6 +92,17 @@ export function criarAmigosCena(cena) {
     return estatuas.get(id);
   }
 
+  function obterEstatuaFeliz(id, d) {
+    if (!estatuasFeliz.has(id)) {
+      aplicarPose(d, 'feliz', 0.4);
+      const e = estatuaDoDragao(d);
+      for (const m of e.children) m.receiveShadow = false;
+      cena.add(e);
+      estatuasFeliz.set(id, e);
+    }
+    return estatuasFeliz.get(id);
+  }
+
   function iniciarVoo(especie, de, para, posCam, dirCam) {
     if (!de || !para) return;
     if (posCam && dirCam) {
@@ -119,17 +131,19 @@ export function criarAmigosCena(cena) {
   }
 
   function renderizarModeloOuEstatua(id, {
-    px, py, pz, rotY, pose, tempoPose, opcoesPose, distCam, usarEstatua, sombraInteiro, sombraEstatua, girarX = 0,
+    px, py, pz, rotY, pose, tempoPose, opcoesPose, distCam, usarEstatua, usarEstatuaFeliz = false, sombraInteiro, sombraEstatua, girarX = 0,
   }) {
     const d = obterModelo(id);
     if (usarEstatua) {
       d.raiz.visible = false;
-      const e = obterEstatua(id, d);
+      const e = usarEstatuaFeliz ? obterEstatuaFeliz(id, d) : obterEstatua(id, d);
       e.visible = true;
       for (const m of e.children) m.castShadow = sombraEstatua;
       e.position.set(px, py, pz);
       e.rotation.set(girarX, rotY, 0);
-      e.scale.y = 1 + Math.sin(tempoPose * 2) * 0.012;
+      e.scale.y = usarEstatuaFeliz
+        ? 1 + Math.sin(tempoPose * 5) * 0.025
+        : 1 + Math.sin(tempoPose * 2) * 0.012;
       return;
     }
     d.raiz.visible = true;
@@ -151,10 +165,12 @@ export function criarAmigosCena(cena) {
     companhiaEstado = null,
     companhiaVolta = null,
     ocultarTodos = false,
+    amigoDaVez = null,
   } = {}) {
     if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando' || ocultarTodos) {
       for (const m of modelos.values()) m.raiz.visible = false;
       for (const e of estatuas.values()) e.visible = false;
+      for (const e of estatuasFeliz.values()) e.visible = false;
       haloDica.visible = false;
       if (grupoAneis) {
         for (const m of aneisBase) m.visible = false;
@@ -174,13 +190,16 @@ export function criarAmigosCena(cena) {
     const idadeJogador = estado?.dragao?.idade ?? 'filhote';
     const hora = estado?.relogio?.hora ?? 9;
     const ehNoite = hora >= 19 || hora < 5;
+    const emFestaParte3 = estado?.ilhaNova?.parte3?.etapa === 'festa';
+    const emFesta = Boolean(estado?.festivalEmCurso || emFestaParte3);
     let mostrouHalo = false;
 
     for (const e of estatuas.values()) e.visible = false;
+    for (const e of estatuasFeliz.values()) e.visible = false;
     for (const id of AMIGOS_IDS) {
-      const emCompanhia = !estado?.festivalEmCurso
+      const emCompanhia = !emFesta
         && (companhiaEstado?.amigoId === id || companhiaVolta?.amigoId === id);
-      if (emCompanhia || (id === 'lua' && !estado?.festivalEmCurso && (!ehNoite || idadeJogador === 'filhote'))) {
+      if (emCompanhia || (id === 'lua' && !emFesta && (!ehNoite || idadeJogador === 'filhote'))) {
         const m = modelos.get(id);
         if (m) m.raiz.visible = false;
         continue;
@@ -203,7 +222,7 @@ export function criarAmigosCena(cena) {
         // cada um dança no seu tempo
         tempoPose = t + AMIGOS_IDS.indexOf(id) * 0.37;
         if (brincadeiras.has(id)) pose = 'soprando';
-        else pose = estado?.festivalEmCurso ? 'feliz' : 'sentado';
+        else pose = emFesta ? 'feliz' : 'sentado';
       } else if (id === 'folha') {
         const tempoVoo = info.dados?.tempoVoo ?? 0;
         if (tempoVoo > 0 && info.dados?.vooDe && info.dados?.vooPara) {
@@ -265,6 +284,7 @@ export function criarAmigosCena(cena) {
 
       const d = obterModelo(id);
       const rotFinal = (noSantuario || id !== 'folha' || info.dados?.tempoVoo > 0) ? rotY : 0.4;
+      const usarEstatuaFesta = emFestaParte3 && noSantuario && id !== amigoDaVez;
       renderizarModeloOuEstatua(id, {
         px,
         py,
@@ -274,9 +294,10 @@ export function criarAmigosCena(cena) {
         tempoPose,
         opcoesPose,
         distCam,
-        usarEstatua: pose === 'sentado' && distCam > DISTANCIA_ESTATUA,
+        usarEstatua: usarEstatuaFesta || (pose === 'sentado' && distCam > DISTANCIA_ESTATUA),
+        usarEstatuaFeliz: usarEstatuaFesta,
         sombraInteiro: distCam <= 55,
-        sombraEstatua: distCam <= 32,
+        sombraEstatua: usarEstatuaFesta ? false : distCam <= 32,
       });
     }
 
