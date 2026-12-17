@@ -20,6 +20,14 @@ const GRAUS_PARA_RAD = Math.PI / 180;
 export const ALTURA_FREIO_POUSO = 8;
 /** Velocidade a que o Shift perto do chão leva o dragão (menor que os 6 m/s do pouso). */
 export const VELOCIDADE_POUSO = 4;
+/**
+ * Aproximação do pouso: descendo com Shift (sem W), abaixo desta altura a velocidade para a frente
+ * já vai caindo aos poucos, da de cruzeiro (aqui) até a de pouso (em ALTURA_FREIO_POUSO). Antes ela
+ * chegava a 20 m/s até os 8 m e passava do lugar que queria.
+ */
+export const ALTURA_APROXIMACAO = 25;
+/** Nos últimos metros, com Shift, a descida diminui até este mínimo (m/s): dá tempo de acertar o lugar. */
+export const DESCIDA_MINIMA_POUSO = 3;
 
 /** Está na região das Ilhas do Céu, onde o teto de voo é mais alto para quem subiu pela corrente? */
 export function dentroDaZonaDoCeu(x, z) {
@@ -502,14 +510,17 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       // Shift perto do chão (até 8 m) também freia até a velocidade de pouso, para que a pista
       // “chegue devagar perto do chão e segure Shift” funcione só com o Shift (1.3, regra 1).
       const chaoAqui = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
-      const pertoDoChao = chaoAqui > 0 && s.y - chaoAqui <= ALTURA_FREIO_POUSO;
+      const alturaSobreChao = s.y - chaoAqui;
+      const pertoDoChao = chaoAqui > 0 && alturaSobreChao <= ALTURA_FREIO_POUSO;
+      const pousando = querDescer && !querFrente && chaoAqui > 0 && alturaSobreChao <= ALTURA_APROXIMACAO;
       if (querRajada) {
         velAlvo = dados.rajada * fatorCarga;
       } else if (querFreio) {
         velAlvo = 0;
         fatorVel = 1 - Math.exp(-3 * h);
-      } else if (querDescer && pertoDoChao && !querFrente) {
-        velAlvo = VELOCIDADE_POUSO;
+      } else if (pousando) {
+        const k = limitar((alturaSobreChao - ALTURA_FREIO_POUSO) / (ALTURA_APROXIMACAO - ALTURA_FREIO_POUSO), 0, 1);
+        velAlvo = Math.min(velAlvo, VELOCIDADE_POUSO + (velAlvo - VELOCIDADE_POUSO) * k);
         fatorVel = 1 - Math.exp(-3 * h);
       } else if (querFrente) {
         const razao = impulso > 0.1 ? impulso : 1;
@@ -539,6 +550,10 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       } else {
         s.tempoSemSubir += h;
         if (querDescer) vyAlvo = -dados.descer;
+        // Pousando, nos últimos metros desce cada vez mais devagar
+        if (querDescer && pertoDoChao && !querFrente && !querRajada) {
+          vyAlvo = -Math.max(DESCIDA_MINIMA_POUSO, dados.descer * (alturaSobreChao / ALTURA_FREIO_POUSO));
+        }
       }
       if (!naCorrente) {
         s.vy += (vyAlvo - s.vy) * (1 - Math.exp(-6 * h));
