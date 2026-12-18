@@ -551,6 +551,55 @@ no Bonito, ao lado das da R3.
 
 **Piloto C1:** da abertura ao fim da lição 3, com teclas, no Desafio.
 
+**Feito em 2026-12-17/18** (Gemini começou; o Claude terminou e revisou):
+- `cena/pecas-parte3.js` copiado da R3 sem `poleiro()` (teste compara o texto); `parte3.css` no fim de
+  `ilhas-dos-dragoes.css`; `parte3-telas.js` com o painel “Escola de voo” pelo gancho do `hud.js`.
+- `parte3.js`: as 3 lições inteiras (E para começar, fila, anéis sem impulso, círculo com tentativas e
+  crescer no Desafio, gelo, lua na palmeira, brasa, falas com o limite do Q13, Q14) e a entrada “Primeiro voo”;
+  as 3 entradas novas em `dados.js` (aba de 26 para 29) e os testes de contagem atualizados.
+- `cena/ilha-parte3.js`: círculo (com a animação de crescer), anéis (próximo dourado), filhotes inteiros e
+  estátua, “z z” e olhos fechados no cochilo; `tela.js`: a cena `p3-abertura`, o `dispensarCompanhia` e os
+  `?passo=p3.escola-2` e `p3.cochilo`, mais `&cam=x,y,z&mira=x,y,z&fov=` para capturar com a câmera da R3.
+- `tests/ilhas-dos-dragoes-parte3-3b.test.js`: o robô com `passo()` faz abertura e as 3 lições nos 3 níveis;
+  pouso fora, fila esticada, gelo, lua, Q14, círculo (300 sorteios), pontos acima da água e Q13.
+
+**Revisão do Claude (2026-12-18):**
+- **Corrigido:**
+  1. **Os filhotes pulavam para a praia no fim das lições 1 e 2.** O bando era apagado e eles reapareciam nos
+     lugares da praia num quadro só (do círculo, ou de onde ela pousou na lição 2, que pode ser do outro lado
+     da ilha). Agora voltam voando (`passoDoBando` no modo `pousar`), e a lição seguinte começa de onde eles
+     estão. Teste novo: nenhum salto maior que 2,5 m num quadro (1 m do voo + o afastamento entre filhotes).
+  2. **O aviso do cochilo só aparecia depois dos anéis.** O plano (3.5) pede o aviso na hora: a pista da
+     lição 3 ganha “O {lua} ficou dormindo numa palmeira!” assim que ele dorme, e continua apontando o anel.
+     Teste novo nos 3 níveis.
+  3. **A fila tampava a tela em voo.** A R3 só tinha câmeras de fora; com a câmera do jogo (16 m atrás e um
+     pouco à direita), os 2 primeiros filhotes ficavam entre a câmera e o dragão dela, por cima do corpo.
+     Agora a cena desenha a fila 2,4 m à esquerda e 0,6 m abaixo do caminho dela (`DESVIO_DA_FILA`), e volta
+     ao rastro aos poucos no pouso. Só o desenho: `bando.js` e os testes da fila não mudam, e 2,4 m ainda
+     passa por dentro do anel (5,5 m). Na captura `tela-licao-3`, o dragão dela aparece inteiro.
+- **Piloto C1** (Chrome sem janela, teclas de verdade por CDP, Desafio, qualidade Leve): da abertura à
+  `grande-voo` em 6 min, sem erro no console. Pousou a 1,5 m do centro na lição 1 (sem errar); o gelo recusou o
+  anel 3 e foi na 2.ª passagem; a lua dormiu e acordou com E a 5 m da palmeira; a entrada “Primeiro voo”
+  entrou no caderno.
+- **Capturas** em `docs/planos/j16-expansao-r3/jogo-3b/` (Bonito, 1366 × 768), lado a lado com as da R3:
+  círculo, fila, anéis, painel e cochilo batem. As vistas com a câmera da R3 não medem o jogo; com a câmera
+  do jogo, no Bonito:
+
+  | Ponto | Chamadas | Triângulos | Sem a Parte 3 (mesmo lugar) |
+  |---|---|---|---|
+  | lição 1, perto do círculo | 168 | 271.595 | — |
+  | lição 2, na escada | 137 | 241.398 | — |
+  | lição 3, sobre o mar a noroeste | 231 | 395.510 | 186 · 363.106 |
+  | cochilo, perto da palmeira | 236 | 308.980 | 156 · 261.298 |
+
+  As chamadas ficam no teto (≤ 260). **Os triângulos passam de 280 mil em 2 pontos, mas o excesso já existe sem
+  a Parte 3:** dali se vê a ilha inteira com a Parte 2 completa (363 mil). A Parte 3 soma 32 a 48 mil. Fica para
+  a medida no i3 (3G); se pesar, a ordem de corte de 3.13 começa pelos filhotes.
+- `npm test` **1.339 verdes, 1 pulado**; `npm run typecheck` limpo; `npm run build`: principal **158,01 kB**
+  gzip, `expansao` **79,67 kB**; `npm run conferir`: **33 páginas, 0 com erro**.
+- **A 3A não tem nota de “Feito” nem revisão minha** (commit `b67e0c6`, do Gemini): as medidas da 3A (3.13)
+  não foram anotadas no plano.
+
 ### Etapa 3C — O grande voo
 
 Seção 3.7: o V, o painel “O bando”, o limite de 24 m/s sem Rajada, a fala do R, as pistas por nível, a

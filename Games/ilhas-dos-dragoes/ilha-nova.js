@@ -21,7 +21,7 @@ import {
 } from './parte2.js';
 import {
   abrirParte3SeNaHora, acaoParte3Perto, alvoDaParte3, atualizarParte3, executarAcaoParte3,
-  normalizarParte3, parte3Aberta, temPistaParte3, textoDaPistaParte3,
+  fecharCenaParte3, normalizarParte3, parte3Aberta, temPistaParte3, textoDaPistaParte3,
 } from './parte3.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
@@ -1847,6 +1847,7 @@ registrarExpansaoPura({
   parte1Completa,
   parte2Completa,
   abrirParte3SeNaHora,
+  fecharCenaParte3,
   escolherAmigoParte2,
   precisaConfirmarTrocaParte2,
   atualizarParte2,

@@ -1,5 +1,10 @@
-// parte3.js — estado, abertura, pistas e regras puras da Parte 3 (“Os filhotes voam”) (PURO: sem three, sem DOM).
+// parte3.js — estado, abertura, escola de voo, pistas e regras puras da Parte 3 (“Os filhotes voam”) (PURO: sem three, sem DOM).
 
+import { ENTRADA_DO_AMIGO } from './amigos.js';
+import {
+  DISTANCIA_TELEPORTE, criarBando, distanciaNaFila, giroDaDirecao, passoDoBando, pisoSeguro,
+} from './bando.js';
+import { descobrir } from './caderno.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
 import {
@@ -7,7 +12,8 @@ import {
 } from './ilha-misteriosa.js';
 import { criarEstadoParte3 } from './ilha-nova-base.js';
 import {
-  CIRCULO_DE_POUSO, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, SANTUARIO, escolherCirculoDePouso,
+  CIRCULO_DE_POUSO, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, RAIO_DO_ANEL, RAIO_DO_CIRCULO,
+  SANTUARIO, TENTATIVAS_ANTES_DE_CRESCER, aneisDaLicao, escolherCirculoDePouso,
 } from './ilha-parte3.js';
 import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
 import { parte2Completa } from './parte2.js';
@@ -24,6 +30,31 @@ export const ETAPAS_PARTE_3 = Object.freeze([
 ]);
 
 export const MAX_CARIMBOS_POR_FILHOTE = 12;
+export const DISTANCIA_ABANDONO_ILHA = ILHA_MISTERIOSA.raio + 150;
+export const FILA_ESTICADA_LIMITE = 60;
+export const COOLDOWN_FALA_FILHOTE = 6;
+export const COOLDOWN_FALA_ESPERA = 20;
+
+export const FIGURA_DA_ESPECIE = Object.freeze({
+  brasa: 'fogo',
+  nuvem: 'nuvem',
+  folha: 'pinheiro',
+  agua: 'gota',
+  cristal: 'cristal',
+  gelo: 'floco',
+  lua: 'lua',
+});
+
+export const TITULOS_LICAO = Object.freeze({
+  1: 'Decolar e pousar',
+  2: 'Subir e descer',
+  3: 'Curvas',
+});
+
+export const FALANTE_FILHOTES = Object.freeze({
+  nome: 'Os filhotes',
+  figura: 'dragao',
+});
 
 export const PISTAS_PARTE_3 = Object.freeze({
   'p3.esperar': Object.freeze({
@@ -95,6 +126,7 @@ export const PISTAS_PARTE_3 = Object.freeze({
 
 const ESPECIES_SET = new Set(ORDEM_DOS_FILHOTES);
 const CHAVES_PROIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
+const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
 const arred1 = v => Math.round(v * 10) / 10;
 
 const limparInt = (v, min, max, fallback) => {
@@ -201,6 +233,9 @@ export function normalizarParte3(bruto, {
   const tentativas = limparInt(bruto.tentativas, 0, 99, 0);
   const cresceu = bruto.cresceu === true;
   const dados = limparDadosAmigo(bruto.dados);
+  if (etapa === 'abertura' && dados.aberturaDisparada) {
+    delete dados.aberturaDisparada;
+  }
 
   const pedidoFeito = typeof bruto.pedidoFeito === 'number' && Number.isFinite(bruto.pedidoFeito)
     ? limparInt(bruto.pedidoFeito, 1, 9999, 1)
@@ -246,6 +281,115 @@ export function normalizarParte3(bruto, {
     carimbos,
     passeio,
   };
+}
+
+/** Falante do filhote a partir do nome salvo. */
+export function falanteFilhote(il, especie) {
+  return {
+    nome: il?.filhotes?.[especie]?.nome ?? especie,
+    figura: FIGURA_DA_ESPECIE[especie] ?? 'dragao',
+  };
+}
+
+/** Raio efetivo do círculo de pouso considerando o crescimento no Desafio. */
+export function raioEfetivoCirculo(nivel = 'aventura', cresceu = false) {
+  if (nivel === 'desafio' && cresceu) return RAIO_DO_CIRCULO.aventura;
+  return RAIO_DO_CIRCULO[nivel] ?? RAIO_DO_CIRCULO.aventura;
+}
+
+/** Posição exata do topo da `PALMEIRA_DO_COCHILO` (igual à R3 `cena.js:298-304`). */
+export function topoPalmeiraCochilo() {
+  const P = PALMEIRA_DO_COCHILO;
+  const yBase = chao(P.x, P.z) - 0.1;
+  return {
+    x: P.x + 1.2 * Math.cos(P.giro),
+    y: yBase + 5.25 + 0.1,
+    z: P.z - 1.2 * Math.sin(P.giro),
+    giro: Math.atan2(P.x - ILHA_MISTERIOSA.x, P.z - ILHA_MISTERIOSA.z),
+  };
+}
+
+/** Índice do anel mais alto da lição (onde o filhote do gelo hesita na lição 2). */
+export function indiceAnelMaisAlto(aneis = []) {
+  let melhor = 0;
+  let maxY = -Infinity;
+  aneis.forEach((a, i) => {
+    if ((a?.y ?? 0) > maxY) {
+      maxY = a?.y ?? 0;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
+/** Índice do anel mais próximo da `PALMEIRA_DO_COCHILO` (onde o filhote da lua sai na lição 3). */
+export function indiceAnelCochilo(aneis = []) {
+  let melhor = 0;
+  let menorD = Infinity;
+  aneis.forEach((a, i) => {
+    const d = Math.hypot((a?.x ?? 0) - PALMEIRA_DO_COCHILO.x, (a?.z ?? 0) - PALMEIRA_DO_COCHILO.z);
+    if (d < menorD) {
+      menorD = d;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
+/** Destinos fixos dos 7 filhotes ao pousarem dentro do círculo (≥ 2,4 m entre si, dentro do raio). */
+export function posicoesNoCirculo(circulo = CIRCULO_DE_POUSO, ordem = ORDEM_DOS_FILHOTES, raio = RAIO_DO_CIRCULO.desafio) {
+  const c = circulo ?? CIRCULO_DE_POUSO;
+  const r = Math.min(Math.max(2.9, raio - 0.6), 3.2);
+  const ladoMar = Math.atan2(c.x - ILHA_MISTERIOSA.x, c.z - ILHA_MISTERIOSA.z);
+  const saida = {};
+  ordem.forEach((esp, i) => {
+    const ang = ladoMar + Math.PI + (i * Math.PI * 2) / ordem.length;
+    const x = c.x + Math.sin(ang) * r;
+    const z = c.z + Math.cos(ang) * r;
+    saida[esp] = {
+      x: arred1(x),
+      y: chao(x, z),
+      z: arred1(z),
+      giro: Math.atan2(c.x - x, c.z - z),
+    };
+  });
+  return saida;
+}
+
+const ROTULOS_ESCOLA = Object.freeze({
+  praia: 'na praia',
+  voando: 'voando',
+  pousou: 'pousou!',
+  esperando: 'esperando',
+  cochilando: 'cochilando…',
+});
+
+/** Lista ordenada com o estado visual de cada filhote para o painel “Escola de voo”. */
+export function estadoFilhotesEscola(estado) {
+  const il = estado?.ilhaNova;
+  const p3 = obterParte3(il);
+  const ordem = ordemDaFila(il);
+  const dados = p3.dados ?? {};
+  const pousados = new Set(dados.pousados ?? []);
+  const idxGelo = ordem.indexOf('gelo');
+  const geloEsperando = Boolean(p3.emAula && p3.licao === 2 && dados.geloRecusou && !dados.geloConseguiu);
+  const luaCochilando = Boolean(p3.emAula && p3.licao === 3 && dados.luaDormindo && !dados.luaAcordou);
+
+  return ordem.map((esp, idx) => {
+    let est = 'praia';
+    if (p3.emAula) {
+      if (luaCochilando && esp === 'lua') est = 'cochilando';
+      else if (geloEsperando && idxGelo >= 0 && idx >= idxGelo) est = 'esperando';
+      else if (pousados.has(esp)) est = 'pousou';
+      else est = 'voando';
+    }
+    return {
+      especie: esp,
+      nome: il?.filhotes?.[esp]?.nome ?? esp,
+      estado: est,
+      rotulo: ROTULOS_ESCOLA[est],
+    };
+  });
 }
 
 /**
@@ -319,23 +463,686 @@ export function posicoesNaPraiaParte3(circulo = CIRCULO_DE_POUSO, ordem = ORDEM_
   return saida;
 }
 
-/** Atualização por quadro da Parte 3 (abertura na 3A; escola/voo/festa/passeios nas 3B–3E). */
-export function atualizarParte3(estado, _entrada = {}, _dt = 0, _contexto = {}) {
+/** Transição ao terminar uma cena da Parte 3 (`p3-abertura` -> `escola`, lição 1). */
+export function fecharCenaParte3(estado, tipo) {
+  const il = estado?.ilhaNova;
+  if (!parte2Completa(il)) return { estado, eventos: [] };
+  const p3 = obterParte3(il);
+  if (tipo === 'p3-abertura') {
+    const circulo = p3.circulo ?? escolherCirculoDePouso(il.mudas ?? [], estado?.nivel ?? 'aventura');
+    const proximo = {
+      ...estado,
+      ilhaNova: {
+        ...il,
+        parte3: {
+          ...p3,
+          etapa: 'escola',
+          licao: 1,
+          anel: 0,
+          emAula: false,
+          circulo: { x: circulo.x, z: circulo.z },
+          tentativas: 0,
+          cresceu: false,
+          dados: {},
+        },
+      },
+    };
+    return {
+      estado: proximo,
+      eventos: [
+        { tipo: 'falaIlha', texto: 'A gente quer voar igual a você! Ensina?', falante: FALANTE_FILHOTES },
+        { tipo: 'salvar' },
+      ],
+    };
+  }
+  return { estado, eventos: [] };
+}
+
+function obterCirculoAtual(estado, il, p3) {
+  return p3.circulo ?? escolherCirculoDePouso(il.mudas ?? [], estado?.nivel ?? 'aventura');
+}
+
+function moverParaPonto(atual, alvo, vel, dt, poseNoFim = 'sentado') {
+  const dx = alvo.x - atual.x;
+  const dy = alvo.y - atual.y;
+  const dz = alvo.z - atual.z;
+  const d = Math.hypot(dx, dy, dz);
+  if (d <= 0.6) {
+    return {
+      x: alvo.x,
+      y: alvo.y,
+      z: alvo.z,
+      giro: Number.isFinite(alvo.giro) ? alvo.giro : atual.giro,
+      pose: poseNoFim,
+    };
+  }
+  const av = Math.min(d, vel * Math.max(0.001, dt));
+  const u = av / d;
+  return {
+    x: atual.x + dx * u,
+    y: Math.max(pisoSeguro(atual.x + dx * u, atual.z + dz * u), atual.y + dy * u),
+    z: atual.z + dz * u,
+    giro: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : atual.giro,
+    pose: 'voando',
+  };
+}
+
+function construirRetidosEscola(p3, ordem, aneis, bando, circulo, nivel, dt) {
+  const dados = p3.dados ?? {};
+  const retidos = {};
+
+  if (p3.licao === 2 && dados.geloRecusou && !dados.geloConseguiu) {
+    const idxAlto = indiceAnelMaisAlto(aneis);
+    const anelAlto = aneis[idxAlto];
+    if (anelAlto) {
+      const fx = Math.sin(anelAlto.giro);
+      const fz = Math.cos(anelAlto.giro);
+      const idxGelo = ordem.indexOf('gelo');
+      for (let k = Math.max(0, idxGelo); k < ordem.length; k += 1) {
+        const esp = ordem[k];
+        const j = k - Math.max(0, idxGelo);
+        const distAntes = 8 + j * 3.2;
+        const rx = anelAlto.x - fx * distAntes;
+        const rz = anelAlto.z - fz * distAntes;
+        const ry = Math.max(pisoSeguro(rx, rz), anelAlto.y);
+        retidos[esp] = { x: rx, y: ry, z: rz, giro: anelAlto.giro, pose: 'planando' };
+      }
+    }
+  }
+
+  if (p3.licao === 3 && dados.luaDormindo && !dados.luaAcordou) {
+    const topo = topoPalmeiraCochilo();
+    const atualLua = bando?.filhotes?.lua;
+    if (atualLua) {
+      retidos.lua = moverParaPonto(atualLua, topo, 20, dt, 'sentado');
+    } else {
+      retidos.lua = { ...topo, pose: 'sentado' };
+    }
+  }
+
+  if (dados.pousandoNoCirculo) {
+    const raio = raioEfetivoCirculo(nivel, p3.cresceu);
+    const destinos = posicoesNoCirculo(circulo, ordem, raio);
+    const pousadosSet = new Set(dados.pousados ?? []);
+    const liberados = Math.min(ordem.length, Math.floor(dados.tempoPouso ?? 0) + 1);
+    const dxMar = circulo.x - ILHA_MISTERIOSA.x;
+    const dzMar = circulo.z - ILHA_MISTERIOSA.z;
+    const nMar = Math.hypot(dxMar, dzMar) || 1;
+    const ux = dxMar / nMar;
+    const uz = dzMar / nMar;
+    const yC = chao(circulo.x, circulo.z);
+
+    ordem.forEach((esp, idx) => {
+      if (esp === 'lua' && p3.licao === 3 && dados.luaDormindo && !dados.luaAcordou) return;
+      if (pousadosSet.has(esp)) {
+        retidos[esp] = { ...destinos[esp], pose: 'sentado' };
+        return;
+      }
+      if (idx >= liberados) {
+        const slotEspera = idx - liberados + 1;
+        const distMar = raio + 2 + slotEspera * 2.8;
+        const ex = circulo.x + ux * distMar;
+        const ez = circulo.z + uz * distMar;
+        const ey = Math.max(pisoSeguro(ex, ez), yC + 3.0 + slotEspera * 1.1);
+        const giro = Math.atan2(circulo.x - ex, circulo.z - ez);
+        const atual = bando?.filhotes?.[esp];
+        retidos[esp] = atual
+          ? moverParaPonto(atual, { x: ex, y: ey, z: ez, giro }, 18, dt, 'planando')
+          : { x: ex, y: ey, z: ez, giro, pose: 'planando' };
+      }
+    });
+  }
+
+  return retidos;
+}
+
+function falaInicialDaLicao(licao, il) {
+  if (licao === 1) return { texto: 'Eu primeiro! Eu primeiro!', falante: falanteFilhote(il, 'brasa') };
+  if (licao === 2) return { texto: 'Subir e descer? Igual nuvem!', falante: falanteFilhote(il, 'nuvem') };
+  return { texto: 'Vamos dar a volta na ilha inteira!', falante: falanteFilhote(il, 'folha') };
+}
+
+/** Atualização por quadro da Parte 3 (abertura e Escola de Voo na 3B). */
+export function atualizarParte3(estado, _entrada = {}, dt = 0, _contexto = {}) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il) || estado?.etapa !== 'jogando') {
     return { estado, eventos: [] };
   }
   const ab = abrirParte3SeNaHora(estado);
-  return { estado: ab.estado, eventos: ab.eventos };
+  let proximo = ab.estado;
+  const eventos = [...ab.eventos];
+
+  const ilAtual = proximo.ilhaNova;
+  const p3 = obterParte3(ilAtual);
+  const p = proximo.posicao;
+  if (!p) return { estado: proximo, eventos };
+
+  const nivel = proximo.nivel ?? 'aventura';
+  const circulo = obterCirculoAtual(proximo, ilAtual, p3);
+  const ordem = ordemDaFila(ilAtual);
+
+  if (p3.etapa === 'abertura') {
+    if (!p3.dados?.aberturaDisparada && Math.hypot(p.x - circulo.x, p.z - circulo.z) <= 40) {
+      proximo = {
+        ...proximo,
+        ilhaNova: {
+          ...ilAtual,
+          parte3: {
+            ...p3,
+            dados: { ...(p3.dados ?? {}), aberturaDisparada: true },
+          },
+        },
+      };
+      eventos.push({ tipo: 'cenaIlha', cena: 'p3-abertura' });
+    }
+    return { estado: proximo, eventos };
+  }
+
+  // Entre as lições, os filhotes voltam voando para a praia (sem pular de onde pousaram).
+  if (p3.etapa === 'escola' && !p3.emAula && proximo.bandoParte3) {
+    const dtVolta = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
+    const posPraiaVolta = posicoesNaPraiaParte3(circulo, ordem);
+    const b = passoDoBando(proximo.bandoParte3, p, dtVolta, {
+      modo: 'pousar',
+      chao: alturaDoTerreno,
+      destinos: posPraiaVolta,
+    });
+    const chegaram = ordem.every((esp) => {
+      const f = b.filhotes?.[esp];
+      const d = posPraiaVolta[esp];
+      return f && d && f.pose === 'sentado' && Math.hypot(f.x - d.x, f.z - d.z) <= 0.7;
+    });
+    return { estado: { ...proximo, bandoParte3: chegaram ? null : b }, eventos };
+  }
+
+  if (p3.etapa !== 'escola' || !p3.emAula) {
+    return { estado: proximo, eventos };
+  }
+
+  // Q14: sair para longe da ilha (> 150 m da praia) devolve os filhotes à praia sem punição.
+  if (Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z) > DISTANCIA_ABANDONO_ILHA) {
+    proximo = {
+      ...proximo,
+      bandoParte3: null,
+      ilhaNova: {
+        ...ilAtual,
+        parte3: {
+          ...p3,
+          emAula: false,
+          anel: 0,
+          dados: {},
+        },
+      },
+    };
+    eventos.push({ tipo: 'descartarFala', chave: 'p3-espera' });
+    eventos.push({ tipo: 'salvar' });
+    return { estado: proximo, eventos };
+  }
+
+  const dtLimpo = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
+  const dados = { ...(p3.dados ?? {}) };
+  const tempoAula = (dados.tempoAula ?? 0) + dtLimpo;
+  dados.tempoAula = tempoAula;
+  if (!Number.isFinite(dados.ultimaFalaFilhote)) dados.ultimaFalaFilhote = 0;
+  if (!Number.isFinite(dados.ultimaFalaEspera)) dados.ultimaFalaEspera = -999;
+
+  const posPraia = posicoesNaPraiaParte3(circulo, ordem);
+  let bando = proximo.bandoParte3 ?? criarBando(ordem, posPraia);
+  const aneis = aneisDaLicao(p3.licao, nivel, alturaDoTerreno, circulo);
+
+  const retidos = construirRetidosEscola(p3, ordem, aneis, bando, circulo, nivel, dtLimpo);
+
+  // Avança o movimento do bando segundo o estado atual da lição.
+  if (dados.pousandoNoCirculo) {
+    dados.tempoPouso = (dados.tempoPouso ?? 0) + dtLimpo;
+    const raio = raioEfetivoCirculo(nivel, p3.cresceu);
+    const destinos = posicoesNoCirculo(circulo, ordem, raio);
+    bando = passoDoBando(bando, p, dtLimpo, {
+      modo: 'pousar',
+      chao: alturaDoTerreno,
+      retidos,
+      destinos,
+    });
+
+    const pousados = [...(dados.pousados ?? [])];
+    const pousadosSet = new Set(pousados);
+    const liberados = Math.min(ordem.length, Math.floor(dados.tempoPouso) + 1);
+    ordem.forEach((esp, idx) => {
+      if (pousadosSet.has(esp) || idx >= liberados) return;
+      if (esp === 'lua' && p3.licao === 3 && dados.luaDormindo && !dados.luaAcordou) return;
+      const f = bando.filhotes?.[esp];
+      const dest = destinos[esp];
+      if (!f || !dest) return;
+      const dist = Math.hypot(f.x - dest.x, f.z - dest.z);
+      const dy = Math.abs(f.y - dest.y);
+      if (dist <= 1.2 && dy <= 1.5 && (f.pose === 'sentado' || dados.tempoPouso >= idx + 1.2)) {
+        pousados.push(esp);
+        pousadosSet.add(esp);
+      }
+    });
+    dados.pousados = pousados;
+
+    if (pousadosSet.size === ordem.length) {
+      if (p3.licao === 1) {
+        const dia = Math.max(1, Math.floor(proximo.relogio?.dia ?? 1));
+        const quad = quadradoDe(p.x, p.z);
+        const rDesc = descobrir(proximo, 'primeiro-voo', { dia, quadrado: quad });
+        proximo = rDesc.estado;
+        if (rDesc.nova) {
+          eventos.push({ tipo: 'descoberta', id: 'primeiro-voo', entrada: rDesc.entrada });
+        }
+        eventos.push({ tipo: 'falaIlha', texto: 'A gente voou! A gente voou!', falante: FALANTE_FILHOTES });
+        eventos.push({ tipo: 'som', som: 'vitoria' });
+        eventos.push({ tipo: 'salvar' });
+        proximo = {
+          ...proximo,
+          bandoParte3: bando,
+          ilhaNova: {
+            ...proximo.ilhaNova,
+            parte3: {
+              ...p3,
+              licao: 2,
+              anel: 0,
+              emAula: false,
+              tentativas: 0,
+              dados: {},
+            },
+          },
+        };
+        return { estado: proximo, eventos };
+      }
+
+      // Fim da lição 3 -> entra no Grande Voo (3C).
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: 'Agora a gente quer mostrar para os nossos pais!',
+        falante: FALANTE_FILHOTES,
+      });
+      eventos.push({ tipo: 'som', som: 'vitoria' });
+      eventos.push({ tipo: 'salvar' });
+      proximo = {
+        ...proximo,
+        bandoParte3: bando,
+        ilhaNova: {
+          ...proximo.ilhaNova,
+          parte3: {
+            ...p3,
+            etapa: 'grande-voo',
+            anel: 0,
+            emAula: false,
+            dados: {},
+          },
+        },
+      };
+      return { estado: proximo, eventos };
+    }
+
+    dados.modoAnterior = p.modo;
+    proximo = {
+      ...proximo,
+      bandoParte3: bando,
+      ilhaNova: { ...ilAtual, parte3: { ...p3, dados } },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  if (dados.pousandoNaIlha) {
+    dados.tempoPouso = (dados.tempoPouso ?? 0) + dtLimpo;
+    const giroLider = giroDaDirecao(p.direcao ?? 0);
+    const destinos = {};
+    ordem.forEach((esp, idx) => {
+      const ang = giroLider + Math.PI + ((idx - 3) * 0.42);
+      const dist = 4.5 + (idx % 2) * 1.4;
+      const tx = p.x + Math.sin(ang) * dist;
+      const tz = p.z + Math.cos(ang) * dist;
+      destinos[esp] = { x: tx, y: chao(tx, tz), z: tz, giro: Math.atan2(p.x - tx, p.z - tz) };
+    });
+    bando = passoDoBando(bando, p, dtLimpo, {
+      modo: 'pousar',
+      chao: alturaDoTerreno,
+      destinos,
+    });
+    const todosSentados = ordem.every(esp => bando.filhotes?.[esp]?.pose === 'sentado');
+    if (todosSentados || dados.tempoPouso >= 3.5) {
+      eventos.push({ tipo: 'som', som: 'vitoria' });
+      eventos.push({ tipo: 'salvar' });
+      proximo = {
+        ...proximo,
+        bandoParte3: bando,
+        ilhaNova: {
+          ...ilAtual,
+          parte3: {
+            ...p3,
+            licao: 3,
+            anel: 0,
+            emAula: false,
+            tentativas: 0,
+            dados: {},
+          },
+        },
+      };
+      return { estado: proximo, eventos };
+    }
+    dados.modoAnterior = p.modo;
+    proximo = {
+      ...proximo,
+      bandoParte3: bando,
+      ilhaNova: { ...ilAtual, parte3: { ...p3, dados } },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  bando = passoDoBando(bando, p, dtLimpo, {
+    modo: 'fila',
+    chao: alturaDoTerreno,
+    retidos,
+  });
+
+  // Verificação de fila esticada (FILA_ESTICADA = 60 m pelo rastro até o 1.º filhote ativo).
+  const primeiroAtivo = ordem.find(e => !retidos[e]);
+  const ultimoAtivo = [...ordem].reverse().find(e => !retidos[e]);
+  const distFila = primeiroAtivo ? distanciaNaFila(bando, primeiroAtivo) : 0;
+  const esticada = distFila > FILA_ESTICADA_LIMITE;
+  if (esticada) {
+    dados.filaEsticada = true;
+    if (
+      ultimoAtivo
+      && tempoAula - dados.ultimaFalaEspera >= COOLDOWN_FALA_ESPERA
+      && tempoAula - dados.ultimaFalaFilhote >= COOLDOWN_FALA_FILHOTE
+    ) {
+      dados.vezesEsticou = (dados.vezesEsticou ?? 0) + 1;
+      dados.ultimaFalaEspera = tempoAula;
+      dados.ultimaFalaFilhote = tempoAula;
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: 'Espera a gente!',
+        falante: falanteFilhote(ilAtual, ultimoAtivo),
+        chave: 'p3-espera',
+      });
+    }
+  } else if (distFila <= FILA_ESTICADA_LIMITE - 5) {
+    dados.filaEsticada = false;
+  }
+
+  let novoAnel = p3.anel;
+  let novasTentativas = p3.tentativas ?? 0;
+  let novoCresceu = Boolean(p3.cresceu);
+
+  // Passagem pelos anéis (sem impulso, Q4).
+  if (novoAnel < aneis.length) {
+    const a = aneis[novoAnel];
+    const dAnel = Math.hypot(p.x - a.x, (p.y ?? 0) - a.y, p.z - a.z);
+    if (p3.licao === 2 && dados.geloRecusou && !dados.geloConseguiu && dAnel > RAIO_DO_ANEL + 2) {
+      dados.geloSaiuDoAnel = true;
+    }
+    if (dAnel <= RAIO_DO_ANEL && !esticada) {
+      const idxAlto = indiceAnelMaisAlto(aneis);
+      if (p3.licao === 2 && novoAnel === idxAlto && !dados.geloRecusou) {
+        dados.geloRecusou = true;
+        dados.geloSaiuDoAnel = false;
+        dados.ultimaFalaFilhote = tempoAula;
+        eventos.push({
+          tipo: 'falaIlha',
+          texto: 'Tá muito alto! Passa de novo comigo?',
+          falante: falanteFilhote(ilAtual, 'gelo'),
+          chave: 'p3-gelo',
+        });
+      } else if (p3.licao === 2 && dados.geloRecusou && !dados.geloConseguiu && novoAnel === idxAlto) {
+        if (dados.geloSaiuDoAnel) {
+          dados.geloConseguiu = true;
+          novoAnel += 1;
+          dados.ultimaFalaFilhote = tempoAula;
+          eventos.push({ tipo: 'anelPassado', anel: novoAnel - 1 });
+          eventos.push({
+            tipo: 'falaIlha',
+            texto: 'Consegui!',
+            falante: falanteFilhote(ilAtual, 'gelo'),
+            chave: 'p3-gelo',
+          });
+        }
+      } else {
+        if (p3.licao === 3 && novoAnel === indiceAnelCochilo(aneis) && !dados.luaDormindo && !dados.luaAcordou) {
+          dados.luaDormindo = true;
+        }
+        novoAnel += 1;
+        eventos.push({ tipo: 'anelPassado', anel: novoAnel - 1 });
+
+        if (tempoAula - dados.ultimaFalaFilhote >= COOLDOWN_FALA_FILHOTE) {
+          if (p3.licao >= 2 && !dados.falouCristal && novoAnel >= 1) {
+            dados.falouCristal = true;
+            dados.ultimaFalaFilhote = tempoAula;
+            eventos.push({
+              tipo: 'falaIlha',
+              texto: 'Olha como o anel brilha!',
+              falante: falanteFilhote(ilAtual, 'cristal'),
+              prioridade: 'companhia',
+              chave: 'p3-ambiente',
+            });
+          } else if ((p3.licao === 1 || p3.licao === 3) && !dados.falouAgua) {
+            dados.falouAgua = true;
+            dados.ultimaFalaFilhote = tempoAula;
+            eventos.push({
+              tipo: 'falaIlha',
+              texto: 'Eu prefiro mergulhar!',
+              falante: falanteFilhote(ilAtual, 'agua'),
+              prioridade: 'companhia',
+              chave: 'p3-ambiente',
+            });
+          }
+        }
+      }
+    }
+  } else {
+    // Todos os anéis foram passados: verifica pouso no chão.
+    const pousouAgora = p.modo === 'chao' && dados.modoAnterior !== 'chao';
+    if (pousouAgora) {
+      if (p3.licao === 2) {
+        if (dentroDaIlha(p.x, p.z)) {
+          dados.pousandoNaIlha = true;
+          dados.tempoPouso = 0;
+        }
+      } else {
+        const raio = raioEfetivoCirculo(nivel, novoCresceu);
+        const distCirc = Math.hypot(p.x - circulo.x, p.z - circulo.z);
+        if (distCirc <= raio) {
+          dados.pousandoNoCirculo = true;
+          dados.tempoPouso = 0;
+          dados.pousados = [];
+          if (p3.licao === 3 && dados.luaDormindo && !dados.luaAcordou) {
+            dados.esperandoLuaNoCirculo = true;
+            dados.ultimaFalaFilhote = tempoAula;
+            eventos.push({
+              tipo: 'falaIlha',
+              texto: formatarFala('Cadê o {lua}? Ele ficou na palmeira!', {
+                lua: ilAtual.filhotes?.lua?.nome ?? 'Lua',
+              }),
+              falante: falanteFilhote(ilAtual, ordem[0]),
+              chave: 'p3-cade-lua',
+            });
+          }
+        } else {
+          novasTentativas += 1;
+          if (novasTentativas === 1 && !dados.falouFora) {
+            dados.falouFora = true;
+            dados.ultimaFalaFilhote = tempoAula;
+            eventos.push({
+              tipo: 'falaIlha',
+              texto: 'Pousa no círculo, a gente quer ver!',
+              falante: falanteFilhote(ilAtual, ordem[0]),
+              chave: 'p3-pouso-fora',
+            });
+          }
+          if (nivel === 'desafio' && !novoCresceu && novasTentativas >= TENTATIVAS_ANTES_DE_CRESCER) {
+            novoCresceu = true;
+          }
+        }
+      }
+    }
+  }
+
+  dados.modoAnterior = p.modo;
+  proximo = {
+    ...proximo,
+    bandoParte3: bando,
+    ilhaNova: {
+      ...ilAtual,
+      parte3: {
+        ...p3,
+        anel: novoAnel,
+        tentativas: novasTentativas,
+        cresceu: novoCresceu,
+        dados,
+      },
+    },
+  };
+  return { estado: proximo, eventos };
 }
 
-/** Ações de interação E da Parte 3 (3B–3E). */
-export function acaoParte3Perto(_estado, _contexto = {}) {
+/** Ações de interação E da Parte 3 (3B: começar lição e acordar a lua na palmeira). */
+export function acaoParte3Perto(estado, contexto = {}) {
+  const il = estado?.ilhaNova;
+  if (!parte2Completa(il)) return null;
+  const p3 = obterParte3(il);
+  const p = estado?.posicao;
+  if (!p) return null;
+
+  if (p3.etapa !== 'escola') return null;
+
+  if (!p3.emAula) {
+    const circulo = obterCirculoAtual(estado, il, p3);
+    const ordem = ordemDaFila(il);
+    const posPraia = posicoesNaPraiaParte3(circulo, ordem);
+    let maisPerto = null;
+    let menorDist = Infinity;
+    for (const esp of ordem) {
+      if (!il.filhotes?.[esp]) continue;
+      const posF = contexto.posFilhotes?.[esp] ?? posPraia[esp];
+      if (!posF) continue;
+      const d = Math.hypot(p.x - posF.x, p.z - posF.z);
+      const chaoF = chao(posF.x, posF.z);
+      if (d <= 5.5 && (p.y ?? 0) - chaoF <= 4 && d < menorDist) {
+        menorDist = d;
+        maisPerto = esp;
+      }
+    }
+    if (maisPerto) {
+      return {
+        tipo: 'ilha',
+        acao: 'comecar-licao',
+        especie: maisPerto,
+        licao: p3.licao,
+        rotulo: `E: começar a lição ${p3.licao}`,
+      };
+    }
+    return null;
+  }
+
+  if (p3.licao === 3 && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {
+    const topo = topoPalmeiraCochilo();
+    const dHoriz = Math.hypot(p.x - topo.x, p.z - topo.z);
+    const dy = Math.abs((p.y ?? 0) - topo.y);
+    if (dHoriz <= 7 && dy <= 6) {
+      const nomeLua = il.filhotes?.lua?.nome ?? 'Lua';
+      return {
+        tipo: 'ilha',
+        acao: 'acordar-lua',
+        especie: 'lua',
+        rotulo: `E: acordar ${nomeLua}`,
+      };
+    }
+  }
+
   return null;
 }
 
-/** Execução das ações E da Parte 3 (3B–3E). */
-export function executarAcaoParte3(estado, _acao, _contexto = {}) {
+/** Execução das ações E da Parte 3 (3B). */
+export function executarAcaoParte3(estado, acao, _contexto = {}) {
+  const il = estado?.ilhaNova;
+  if (!parte2Completa(il) || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  const p3 = obterParte3(il);
+  if (p3.etapa !== 'escola') return { estado, eventos: [] };
+
+  if (acao.acao === 'comecar-licao' && !p3.emAula) {
+    const ordem = ordemDaFila(il);
+    const circulo = obterCirculoAtual(estado, il, p3);
+    const posPraia = posicoesNaPraiaParte3(circulo, ordem);
+    const eventos = [];
+    let proximo = estado;
+
+    if (estado.companhia) {
+      const amigoAnt = estado.companhia;
+      proximo = { ...proximo, companhia: null };
+      eventos.push({ tipo: 'dispensarCompanhia', amigo: amigoAnt });
+      eventos.push({
+        tipo: 'falaIlha',
+        texto: 'Hoje a aula é dos filhotes. Até depois!',
+        falante: ENTRADA_POR_ID[ENTRADA_DO_AMIGO[amigoAnt]],
+      });
+    }
+
+    const falaInicio = falaInicialDaLicao(p3.licao, il);
+    eventos.push({ tipo: 'falaIlha', texto: falaInicio.texto, falante: falaInicio.falante });
+    eventos.push({ tipo: 'som', som: 'clique' });
+
+    const bando = criarBando(ordem, estado.bandoParte3?.filhotes ?? posPraia);
+    proximo = {
+      ...proximo,
+      bandoParte3: bando,
+      ilhaNova: {
+        ...il,
+        parte3: {
+          ...p3,
+          anel: 0,
+          emAula: true,
+          tentativas: 0,
+          dados: {
+            tempoAula: 0,
+            modoAnterior: estado.posicao?.modo ?? 'chao',
+            pousandoNoCirculo: false,
+            pousandoNaIlha: false,
+            pousados: [],
+            tempoPouso: 0,
+            geloRecusou: false,
+            geloSaiuDoAnel: false,
+            geloConseguiu: false,
+            luaDormindo: false,
+            luaAcordou: false,
+            esperandoLuaNoCirculo: false,
+            vezesEsticou: 0,
+            filaEsticada: false,
+            falouFora: false,
+            falouAgua: false,
+            falouCristal: false,
+            ultimaFalaFilhote: 0,
+            ultimaFalaEspera: -999,
+          },
+        },
+      },
+    };
+    return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'acordar-lua' && p3.emAula && p3.licao === 3 && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {
+    const dados = { ...(p3.dados ?? {}), luaDormindo: false, luaAcordou: true };
+    const eventos = [
+      { tipo: 'falaIlha', texto: 'Ops! Já acabou?', falante: falanteFilhote(il, 'lua'), chave: 'p3-lua' },
+      { tipo: 'som', som: 'acerto' },
+    ];
+    return {
+      estado: {
+        ...estado,
+        ilhaNova: {
+          ...il,
+          parte3: {
+            ...p3,
+            dados,
+          },
+        },
+      },
+      eventos,
+    };
+  }
+
   return { estado, eventos: [] };
 }
 
@@ -347,16 +1154,33 @@ export function alvoDaParte3(estado, { lugarPorId: _lugarPorId } = {}) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il)) return null;
   const p3 = obterParte3(il);
-  const c = p3.circulo ?? PRAIA_DO_BERCARIO;
+  const c = obterCirculoAtual(estado, il, p3);
+  const nivel = estado?.nivel ?? 'aventura';
   switch (p3.etapa) {
     case 'esperar':
       return null;
     case 'abertura':
-    case 'escola':
-      if (p3.etapa === 'escola' && p3.emAula && p3.licao === 3 && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {
-        return { x: PALMEIRA_DO_COCHILO.x, y: 6, z: PALMEIRA_DO_COCHILO.z, nome: 'Palmeira do cochilo' };
+      return { x: c.x, y: chao(c.x, c.z) + 3, z: c.z, nome: 'Praia do berçário' };
+    case 'escola': {
+      if (!p3.emAula) {
+        return { x: c.x, y: chao(c.x, c.z) + 3, z: c.z, nome: 'Praia do berçário' };
       }
-      return { x: c.x, y: 3, z: c.z, nome: 'Praia do berçário' };
+      const aneis = aneisDaLicao(p3.licao, nivel, alturaDoTerreno, c);
+      if (
+        p3.licao === 3
+        && p3.dados?.luaDormindo
+        && !p3.dados?.luaAcordou
+        && (p3.anel >= aneis.length || p3.dados?.esperandoLuaNoCirculo)
+      ) {
+        const topo = topoPalmeiraCochilo();
+        return { x: topo.x, y: topo.y, z: topo.z, nome: 'Palmeira do cochilo' };
+      }
+      if (p3.anel < aneis.length) {
+        const a = aneis[p3.anel];
+        return { x: a.x, y: a.y, z: a.z, nome: `Anel ${p3.anel + 1}` };
+      }
+      return { x: c.x, y: chao(c.x, c.z) + 3, z: c.z, nome: 'Círculo de pouso' };
+    }
     case 'grande-voo':
     case 'esperar-noite':
       return { x: SANTUARIO.x, y: 12, z: SANTUARIO.z, nome: 'Santuário do Ninho' };
@@ -371,30 +1195,60 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
   const il = estado?.ilhaNova;
   const p3 = obterParte3(il);
   const nivel = nivelValido in PISTAS_PARTE_3['p3.abertura'] ? nivelValido : 'aventura';
+  const c = obterCirculoAtual(estado, il, p3);
+  const aneis = p3.etapa === 'escola' ? aneisDaLicao(p3.licao, nivel, alturaDoTerreno, c) : [];
 
   let chave = 'p3.esperar';
-  if (p3.etapa === 'abertura') chave = 'p3.abertura';
-  else if (p3.etapa === 'escola') chave = p3.emAula ? `p3.licao${p3.licao}` : 'p3.escola.comecar';
-  else if (p3.etapa === 'grande-voo') chave = 'p3.grande-voo';
-  else if (p3.etapa === 'chegada' || p3.etapa === 'esperar-noite') chave = 'p3.esperar-noite';
-  else if (p3.etapa === 'festa' || p3.etapa === 'fim') chave = 'p3.fim';
+  if (p3.etapa === 'abertura') {
+    chave = 'p3.abertura';
+  } else if (p3.etapa === 'escola') {
+    if (!p3.emAula) {
+      chave = 'p3.escola.comecar';
+    } else if (p3.licao === 2 && p3.dados?.geloRecusou && !p3.dados?.geloConseguiu) {
+      chave = 'p3.licao2.gelo';
+    } else if (
+      p3.licao === 3
+      && p3.dados?.luaDormindo
+      && !p3.dados?.luaAcordou
+      && (p3.anel >= aneis.length || p3.dados?.esperandoLuaNoCirculo)
+    ) {
+      chave = 'p3.licao3.lua';
+    } else if (p3.dados?.filaEsticada && (p3.dados?.vezesEsticou ?? 0) >= 2) {
+      chave = 'p3.fila';
+    } else {
+      chave = `p3.licao${p3.licao}`;
+    }
+  } else if (p3.etapa === 'grande-voo') {
+    chave = 'p3.grande-voo';
+  } else if (p3.etapa === 'chegada' || p3.etapa === 'esperar-noite') {
+    chave = 'p3.esperar-noite';
+  } else if (p3.etapa === 'festa' || p3.etapa === 'fim') {
+    chave = 'p3.fim';
+  }
 
   const alvoReal = alvo ?? alvoDaParte3(estado);
   const posReal = pos ?? estado?.posicao ?? null;
   const rumoSigla = alvoReal && posReal
-    ? (rumoEntre ? rumoEntre(posReal, alvoReal) : rumoDe((Math.atan2(alvoReal.x - posReal.x, -(alvoReal.z - posReal.z)) * 180) / Math.PI))
+    ? (rumoEntre
+      ? rumoEntre(posReal, alvoReal)
+      : rumoDe((Math.atan2(alvoReal.x - posReal.x, -(alvoReal.z - posReal.z)) * 180) / Math.PI))
     : null;
   const rumo = rumoSigla ? rumoPorExtenso(rumoSigla) : null;
   const quad = alvoReal ? quadradoDe(alvoReal.x, alvoReal.z) : null;
+  const faltam = Math.max(1, aneis.length - (p3.anel ?? 0));
 
   const modelo = PISTAS_PARTE_3[chave]?.[nivel] ?? PISTAS_PARTE_3['p3.esperar'].aventura;
-  const texto = formatarFala(modelo, {
+  let texto = formatarFala(modelo, {
     n: p3.licao ?? 1,
-    k: 1,
+    k: faltam,
     rumo: rumo ?? 'nordeste',
     lua: il?.filhotes?.lua?.nome ?? 'Lua',
   });
-  const yAlvo = alvoReal ? (alvoReal.y ?? Math.max(0, alturaDoTerreno(alvoReal.x, alvoReal.z)) + 4) : null;
+  // Plano 3.5, lição 3: o aviso do cochilo aparece na hora, junto com a pista dos anéis.
+  if (chave === 'p3.licao3' && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {
+    texto += ` ${formatarFala('O {lua} ficou dormindo numa palmeira!', { lua: il?.filhotes?.lua?.nome ?? 'Lua' })}`;
+  }
+  const yAlvo = alvoReal ? (alvoReal.y ?? chao(alvoReal.x, alvoReal.z) + 4) : null;
 
   return {
     id: 'ilha',
@@ -410,3 +1264,5 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
     },
   };
 }
+
+export { DISTANCIA_TELEPORTE };

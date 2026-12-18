@@ -284,6 +284,10 @@ export function criarHud({
       valorDev,
       aoAcaoParte2,
     });
+    exp?.atualizarHudParte3?.(raiz, estado, {
+      telaDev,
+      valorDev,
+    });
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
@@ -360,7 +364,7 @@ export function criarHud({
     }
     if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
-      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 26}`;
+      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }
 
     atualizarBussola(posicao.direcao);

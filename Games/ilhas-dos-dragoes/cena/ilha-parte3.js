@@ -1,17 +1,43 @@
-// cena/ilha-parte3.js — os 7 filhotes na Parte 3 (“Os filhotes voam”), com estátua a mais de 16 m e cortes da 3.13.
+// cena/ilha-parte3.js — os 7 filhotes e as peças da Parte 3 (“Os filhotes voam”), com estátua a mais de 16 m e cortes da 3.13.
 
 import * as THREE from 'three';
+import { ILHA_MISTERIOSA } from '../ilha-misteriosa.js';
 import {
-  ORDEM_DOS_FILHOTES, SANTUARIO, escolherCirculoDePouso, lugarNoSantuario, momentoDaFesta,
+  ORDEM_DOS_FILHOTES, RAIO_DO_CIRCULO, SANTUARIO, aneisDaLicao, escolherCirculoDePouso,
+  lugarNoSantuario, momentoDaFesta,
 } from '../ilha-parte3.js';
 import { alturaDoTerreno } from '../mundo.js';
-import { obterParte3, ordemDaFila, parte3Aberta, posicoesNaPraiaParte3 } from '../parte3.js';
+import {
+  falanteFilhote, obterParte3, ordemDaFila, parte3Aberta, posicoesNaPraiaParte3,
+  raioEfetivoCirculo, topoPalmeiraCochilo,
+} from '../parte3.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
+import { anelDeVento, juntarComCores } from './pecas.js';
+import { circuloDePouso, zzz } from './pecas-parte3.js';
 
 export const DISTANCIA_ESTATUA_FILHOTE = 16;
+/**
+ * Na escola, em voo, a fila é desenhada 2,4 m à esquerda do caminho dela (e 0,6 m abaixo). A câmera fica
+ * uns 16 m atrás e à direita: sem o desvio, os primeiros filhotes ficavam entre a câmera e o dragão dela e
+ * tampavam a tela (revisão da 3B). Só o desenho muda: a fila de `bando.js` continua no rastro, e 2,4 m
+ * ainda passa por dentro dos anéis (raio 5,5 m).
+ */
+export const DESVIO_DA_FILA = Object.freeze({ lado: 2.4, baixo: 0.6, tempo: 0.6 });
 const DISTANCIA_VISIVEL = 350;
 const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
+const arred1 = v => Math.round(v * 10) / 10;
+
+function descartarGrupo(grupo) {
+  if (!grupo) return;
+  grupo.traverse((o) => {
+    if (o.isMesh || o.isSprite) {
+      o.geometry?.dispose?.();
+      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
+      else o.material?.dispose?.();
+    }
+  });
+}
 
 export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   let modoQualidade = qualidade;
@@ -21,6 +47,18 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   const estatuasFeliz = new Map();
   const posFilhotesAtuais = {};
   const posTmp = new THREE.Vector3();
+
+  let circuloMesh = null;
+  let circuloInfo = null; // { x, z, raio }
+  let animCrescimento = null;
+  let circuloAnimGrupo = null;
+
+  let grupoAneis = null;
+  let anelDourado = null;
+  const aneisBrancos = [];
+  let grupoZzz = null;
+  let aberturaOverride = null;
+  const desvioFila = {}; // 0..1 por espécie: quanto do DESVIO_DA_FILA está aplicado agora
 
   function garantirFilhote(especie) {
     if (modelos.has(especie)) return;
@@ -51,12 +89,253 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     estatuasFeliz.set(especie, estF);
   }
 
+  function garantirAneis() {
+    if (grupoAneis) return;
+    grupoAneis = new THREE.Group();
+    anelDourado = juntarComCores(anelDeVento(5.5, true), { sombra: false });
+    anelDourado.visible = false;
+    grupoAneis.add(anelDourado);
+    for (let i = 0; i < 6; i += 1) {
+      const m = juntarComCores(anelDeVento(5.5, false), { sombra: false });
+      m.visible = false;
+      grupoAneis.add(m);
+      aneisBrancos.push(m);
+    }
+    cena.add(grupoAneis);
+  }
+
+  function garantirZzz() {
+    if (grupoZzz) return grupoZzz;
+    grupoZzz = zzz();
+    grupoZzz.visible = false;
+    cena.add(grupoZzz);
+    return grupoZzz;
+  }
+
+  function limparCirculo() {
+    if (circuloMesh) {
+      cena.remove(circuloMesh);
+      descartarGrupo(circuloMesh);
+      circuloMesh = null;
+    }
+    if (circuloAnimGrupo) {
+      cena.remove(circuloAnimGrupo);
+      descartarGrupo(circuloAnimGrupo);
+      circuloAnimGrupo = null;
+    }
+    circuloInfo = null;
+    animCrescimento = null;
+  }
+
+  function construirCirculoMesclado(circulo, raio) {
+    const cx = circulo.x;
+    const cz = circulo.z;
+    const yC = chao(cx, cz);
+    const ladoDoMar = Math.atan2(cx - ILHA_MISTERIOSA.x, cz - ILHA_MISTERIOSA.z);
+    const relevo = (dx, dz) => chao(cx + dx, cz + dz) - yC;
+    const raw = circuloDePouso({ raio, relevo, ladoDoMar });
+    const mesh = juntarComCores(raw, { sombra: false });
+    mesh.position.set(cx, yC, cz);
+    descartarGrupo(raw);
+    cena.add(mesh);
+    circuloMesh = mesh;
+    circuloInfo = { x: arred1(cx), z: arred1(cz), raio };
+  }
+
+  function iniciarAnimacaoCrescimento(circulo, de, para) {
+    if (circuloMesh) {
+      cena.remove(circuloMesh);
+      descartarGrupo(circuloMesh);
+      circuloMesh = null;
+    }
+    const cx = circulo.x;
+    const cz = circulo.z;
+    const yC = chao(cx, cz);
+    const ladoDoMar = Math.atan2(cx - ILHA_MISTERIOSA.x, cz - ILHA_MISTERIOSA.z);
+    const relevo = (dx, dz) => chao(cx + dx, cz + dz) - yC;
+    const raw = circuloDePouso({ raio: de, relevo, ladoDoMar });
+    raw.position.set(cx, yC, cz);
+    const itens = raw.children.map((child, idx) => ({
+      child,
+      ehDisco: idx === 0,
+      baseX: child.position.x,
+      baseZ: child.position.z,
+      distBase: Math.hypot(child.position.x, child.position.z),
+    }));
+    cena.add(raw);
+    circuloAnimGrupo = raw;
+    circuloInfo = { x: arred1(cx), z: arred1(cz), raio: para };
+    animCrescimento = { t: 0, duracao: 1.0, de, para, cx, cz, yC, itens };
+  }
+
+  function atualizarCirculo(visivel, circulo, nivel, cresceu, dt) {
+    if (!visivel) {
+      if (circuloMesh) circuloMesh.visible = false;
+      if (circuloAnimGrupo) circuloAnimGrupo.visible = false;
+      return;
+    }
+    const raioAlvo = raioEfetivoCirculo(nivel, cresceu);
+    const cx = arred1(circulo.x);
+    const cz = arred1(circulo.z);
+
+    if (animCrescimento) {
+      animCrescimento.t += Math.max(0, dt || 0.016);
+      const u = Math.min(1, animCrescimento.t / animCrescimento.duracao);
+      const rAtual = animCrescimento.de + (animCrescimento.para - animCrescimento.de) * u;
+      const escalaDisco = rAtual / animCrescimento.de;
+      for (const item of animCrescimento.itens) {
+        if (item.ehDisco) {
+          item.child.scale.set(escalaDisco, 1, escalaDisco);
+        } else if (item.distBase > 1.8) {
+          const fator = (item.distBase + (rAtual - animCrescimento.de)) / item.distBase;
+          const nx = item.baseX * fator;
+          const nz = item.baseZ * fator;
+          item.child.position.x = nx;
+          item.child.position.z = nz;
+        }
+      }
+      if (circuloAnimGrupo) circuloAnimGrupo.visible = true;
+      if (u >= 1) {
+        cena.remove(circuloAnimGrupo);
+        descartarGrupo(circuloAnimGrupo);
+        circuloAnimGrupo = null;
+        animCrescimento = null;
+        construirCirculoMesclado(circulo, raioAlvo);
+      }
+      return;
+    }
+
+    if (
+      circuloInfo
+      && circuloInfo.x === cx
+      && circuloInfo.z === cz
+      && circuloInfo.raio === RAIO_DO_CIRCULO.desafio
+      && raioAlvo === RAIO_DO_CIRCULO.aventura
+    ) {
+      iniciarAnimacaoCrescimento(circulo, RAIO_DO_CIRCULO.desafio, RAIO_DO_CIRCULO.aventura);
+      return;
+    }
+
+    if (!circuloInfo || circuloInfo.x !== cx || circuloInfo.z !== cz || circuloInfo.raio !== raioAlvo) {
+      limparCirculo();
+      construirCirculoMesclado(circulo, raioAlvo);
+    }
+    if (circuloMesh) circuloMesh.visible = true;
+  }
+
+  function atualizarAneis(etapa, p3, nivel, circulo) {
+    if (etapa !== 'escola' || !p3.emAula) {
+      if (grupoAneis) {
+        anelDourado.visible = false;
+        aneisBrancos.forEach((m) => { m.visible = false; });
+      }
+      return;
+    }
+    garantirAneis();
+    anelDourado.visible = false;
+    aneisBrancos.forEach((m) => { m.visible = false; });
+
+    const aneis = aneisDaLicao(p3.licao, nivel, chao, circulo);
+    const idxDourado = p3.anel < aneis.length
+      ? p3.anel
+      : (p3.licao === 1 ? 0 : -1);
+
+    let usadosBrancos = 0;
+    aneis.forEach((a, i) => {
+      let malha = null;
+      if (i === idxDourado) {
+        malha = anelDourado;
+      } else if (usadosBrancos < aneisBrancos.length) {
+        malha = aneisBrancos[usadosBrancos];
+        usadosBrancos += 1;
+      }
+      if (!malha) return;
+      malha.position.set(a.x, a.y, a.z);
+      malha.rotation.set(0, a.giro, 0);
+      malha.visible = true;
+    });
+  }
+
   function esconderTodos() {
     for (const d of modelos.values()) d.raiz.visible = false;
     for (const e of estatuasSentado.values()) e.visible = false;
     for (const e of estatuasVoando.values()) e.visible = false;
     for (const e of estatuasFeliz.values()) e.visible = false;
     for (const esp of ORDEM_DOS_FILHOTES) delete posFilhotesAtuais[esp];
+    if (circuloMesh) circuloMesh.visible = false;
+    if (circuloAnimGrupo) circuloAnimGrupo.visible = false;
+    if (anelDourado) anelDourado.visible = false;
+    aneisBrancos.forEach((m) => { m.visible = false; });
+    if (grupoZzz) grupoZzz.visible = false;
+  }
+
+  function duracaoDaCena(tipo) {
+    return tipo === 'p3-abertura' ? 8 : null;
+  }
+
+  function quadroDaCena(tipo, _t, tempo, estado, camera) {
+    if (tipo !== 'p3-abertura') return null;
+    const il = estado?.ilhaNova;
+    const p3 = obterParte3(il);
+    const circulo = p3.circulo ?? escolherCirculoDePouso(il?.mudas ?? [], estado?.nivel ?? 'aventura');
+    const ordem = ordemDaFila(il);
+    const posPraia = posicoesNaPraiaParte3(circulo, ordem);
+
+    const dxMar = circulo.x - ILHA_MISTERIOSA.x;
+    const dzMar = circulo.z - ILHA_MISTERIOSA.z;
+    const norm = Math.hypot(dxMar, dzMar) || 1;
+    const ux = dxMar / norm;
+    const uz = dzMar / norm;
+    const tx = -uz;
+    const tz = ux;
+
+    const camX = circulo.x + ux * 15 - tx * 6;
+    const camZ = circulo.z + uz * 15 - tz * 6;
+    const yC = chao(circulo.x, circulo.z);
+    camera.position.set(camX, Math.max(chao(camX, camZ) + 2, yC + 6.5), camZ);
+    camera.fov = 52;
+    camera.updateProjectionMatrix();
+    camera.lookAt(circulo.x - ux * 4, yC + 1.5, circulo.z - uz * 4);
+
+    const espCaiu = ordem[0];
+    const override = {};
+    for (const esp of ordem) {
+      const pp = posPraia[esp];
+      if (!pp) continue;
+      if (esp === espCaiu) {
+        if (tempo >= 1.2 && tempo < 2.8) {
+          const u = (tempo - 1.2) / 1.6;
+          override[esp] = {
+            ...pp,
+            y: pp.y + Math.sin(u * Math.PI) * 1.8,
+            pose: 'voando',
+          };
+        } else if (tempo >= 2.8) {
+          const quique = tempo < 3.3 ? Math.sin(((tempo - 2.8) / 0.5) * Math.PI) * 0.25 : 0;
+          override[esp] = { ...pp, y: pp.y + quique, pose: 'sentado' };
+        } else {
+          override[esp] = { ...pp, pose: 'feliz' };
+        }
+      } else {
+        override[esp] = { ...pp, pose: 'feliz' };
+      }
+    }
+    aberturaOverride = override;
+
+    return {
+      fala: tempo >= 3.0
+        ? {
+          texto: 'Ai! Caí sentado! Hahaha!',
+          falante: falanteFilhote(il, espCaiu),
+          duracao: 4.5,
+          chave: 'p3-abertura-caiu',
+        }
+        : null,
+    };
+  }
+
+  function encerrarCenas() {
+    aberturaOverride = null;
   }
 
   function atualizar(t, estado, posCam, {
@@ -64,6 +343,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     bando = null,
     tempoFesta = null,
     forcarEstatuaVoo = false,
+    dt = 0.016,
   } = {}) {
     const il = estado?.ilhaNova;
     if (!parte3Aberta(il)) {
@@ -73,19 +353,30 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
 
     const p3 = obterParte3(il);
     const etapa = p3.etapa;
+    const nivel = estado?.nivel ?? 'aventura';
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
     const hora = estado?.relogio?.hora ?? 9;
     const ehNoite = hora >= 19 || hora < 5;
     const tempoAnim = movimentoReduzido ? 1.2 : t;
-    const circulo = p3.circulo ?? escolherCirculoDePouso(il.mudas ?? [], estado?.nivel ?? 'aventura');
+    const circulo = p3.circulo ?? escolherCirculoDePouso(il.mudas ?? [], nivel);
     const posPraia = (etapa === 'abertura' || etapa === 'escola')
       ? posicoesNaPraiaParte3(circulo, ordemDaFila(il))
       : null;
     const momFesta = etapa === 'festa' ? momentoDaFesta(tempoFesta ?? 0) : null;
 
+    atualizarCirculo(etapa === 'abertura' || etapa === 'escola', circulo, nivel, p3.cresceu, dt);
+    atualizarAneis(etapa, p3, nivel, circulo);
+
+    const luaCochilandoEscola = etapa === 'escola'
+      && p3.emAula
+      && p3.licao === 3
+      && Boolean(p3.dados?.luaDormindo)
+      && !p3.dados?.luaAcordou;
+
     const visiveis = [];
     let maisPertoVooIdx = -1;
     let menorDistVoo = Infinity;
+    let luaZzzPos = null;
 
     for (let idx = 0; idx < ORDEM_DOS_FILHOTES.length; idx += 1) {
       const esp = ORDEM_DOS_FILHOTES[idx];
@@ -99,13 +390,42 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
       let pose = 'sentado';
       let dorme = false;
 
+      const ov = etapa === 'abertura' ? aberturaOverride?.[esp] : null;
       const doBando = bando?.filhotes?.[esp];
-      if (doBando) {
+      if (ov) {
+        px = ov.x;
+        py = ov.y;
+        pz = ov.z;
+        rotY = ov.giro;
+        pose = ov.pose;
+      } else if (doBando) {
         px = doBando.x;
         py = doBando.y;
         pz = doBando.z;
         rotY = doBando.giro ?? 0;
         pose = doBando.pose ?? 'voando';
+        const naFila = etapa === 'escola' && p3.emAula && pJog.modo === 'voo'
+          && !p3.dados?.pousandoNoCirculo && !p3.dados?.pousandoNaIlha
+          && (pose === 'voando' || pose === 'planando')
+          && !(luaCochilandoEscola && esp === 'lua');
+        const alvoDesvio = naFila ? 1 : 0;
+        const atualDesvio = desvioFila[esp] ?? alvoDesvio;
+        desvioFila[esp] = dt > 0
+          ? atualDesvio + (alvoDesvio - atualDesvio) * (1 - Math.exp(-dt / DESVIO_DA_FILA.tempo))
+          : alvoDesvio;
+        const k = desvioFila[esp];
+        if (k > 0.001) {
+          // esquerda de quem olha para (sin giro, cos giro) é (cos giro, −sin giro)
+          const ex = Math.cos(rotY);
+          const ez = -Math.sin(rotY);
+          px += ex * DESVIO_DA_FILA.lado * k;
+          pz += ez * DESVIO_DA_FILA.lado * k;
+          py = Math.max(chao(px, pz) + 1.2, py - DESVIO_DA_FILA.baixo * k);
+        }
+        if (luaCochilandoEscola && esp === 'lua' && pose === 'sentado') {
+          dorme = true;
+          luaZzzPos = { x: px, y: py, z: pz };
+        }
       } else if (posPraia?.[esp]) {
         const pp = posPraia[esp];
         px = pp.x;
@@ -144,6 +464,15 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
       visiveis.push({ esp, idx, px, py, pz, rotY, pose, dorme, noAr, distCam });
     }
 
+    if (luaCochilandoEscola && luaZzzPos) {
+      const z = garantirZzz();
+      const flutuacao = movimentoReduzido ? 0 : Math.sin(tempoAnim * 2) * 0.08;
+      z.position.set(luaZzzPos.x + 0.3, luaZzzPos.y + 1.5 + flutuacao, luaZzzPos.z);
+      z.visible = true;
+    } else if (grupoZzz) {
+      grupoZzz.visible = false;
+    }
+
     for (const item of visiveis) {
       const { esp, idx, px, py, pz, rotY, pose, dorme, noAr, distCam } = item;
       const md = modelos.get(esp);
@@ -168,7 +497,8 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         usarInteiro = !forcarEstatuaVoo && etapa !== 'grande-voo' && modoQualidade !== 'leve' && idx === maisPertoVooIdx;
         sombra = false;
       } else {
-        usarInteiro = modoQualidade !== 'leve' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
+        const limiteDist = dorme && luaCochilandoEscola ? 28 : DISTANCIA_ESTATUA_FILHOTE;
+        usarInteiro = modoQualidade !== 'leve' && distCam <= limiteDist;
         sombra = etapa !== 'abertura' && etapa !== 'escola'
           && modoQualidade === 'bonito' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
       }
@@ -189,6 +519,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
           planando: pose === 'planando',
         });
         if (dorme) {
+          md.partes.cabeca.rotation.x += 0.35;
           for (const o of md.partes.olhos) o.scale.y = 0.12;
         }
       } else {
@@ -223,11 +554,28 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     for (const e of estatuasSentado.values()) cena.remove(e);
     for (const e of estatuasVoando.values()) cena.remove(e);
     for (const e of estatuasFeliz.values()) cena.remove(e);
+    limparCirculo();
+    if (grupoAneis) {
+      cena.remove(grupoAneis);
+      descartarGrupo(grupoAneis);
+      grupoAneis = null;
+      anelDourado = null;
+      aneisBrancos.length = 0;
+    }
+    if (grupoZzz) {
+      cena.remove(grupoZzz);
+      descartarGrupo(grupoZzz);
+      grupoZzz = null;
+    }
   }
 
   return {
     atualizar,
+    duracaoDaCena,
+    quadroDaCena,
+    encerrarCenas,
     posicoesFilhotes: () => posFilhotesAtuais,
+    topoPalmeiraCochilo,
     aplicarQualidade,
     descartar,
   };
