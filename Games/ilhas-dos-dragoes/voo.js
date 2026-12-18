@@ -82,6 +82,14 @@ export const DADOS_IDADE = Object.freeze({
 /** No chão, segurar a Rajada (R) andando para a frente faz o dragão correr (2,2× o andar). */
 export const FATOR_CORRIDA = 2.2;
 
+/**
+ * Profundidade mínima (m) para começar a mergulhar. Mergulhando, o dragão fica 1,5 m acima do fundo e
+ * volta a nadar quando chega a 0,2 m da superfície: com o fundo mais raso que 1,7 m, ele subia na hora.
+ * Com o Shift seguro, entrava de novo no quadro seguinte, e a tela piscava entre a vista de dentro e a
+ * de fora d'água (2026-12-18). Com 2,2 m, sobra 0,5 m de folga entre entrar e sair.
+ */
+export const PROFUNDIDADE_MINIMA_MERGULHO = 2.2;
+
 export function criarEstadoDoVoo({
   x = -48,
   y = 0,
@@ -472,7 +480,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.velocidade = 6;
         s.y = Math.max(0.5, chao + folga);
         s.tempoSemSubir = 0;
-      } else if (querDescer && poderes.includes('mergulho')) {
+      } else if (querDescer && poderes.includes('mergulho') && chao <= -PROFUNDIDADE_MINIMA_MERGULHO) {
         s.modo = 'mergulho';
         s.vy = -3;
         s.y = Math.max(chao + 1.5, -0.5);
