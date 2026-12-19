@@ -257,6 +257,10 @@ export function passoDoBando(bando, lider, dt = 0, {
   const rastro = modo === 'fila'
     ? atualizarRastro(bando.rastro, lx, ly, lz)
     : (Array.isArray(bando.rastro) ? bando.rastro : []);
+  // No V, cada filhote anda junto com ela e só a diferença até o lugar dele é suavizada: sem isto, a
+  // 24 m/s o V inteiro ficaria 10 m atrás do desenho (e no meio da câmera).
+  const avancoLider = lider.modo !== 'chao' ? finito(lider.velocidade, 0) * dtLimpo : 0;
+  const subidaLider = lider.modo !== 'chao' ? finito(lider.vy, 0) * dtLimpo : 0;
   const primRastro = rastro[0] ?? { x: lx, y: ly, z: lz, s: 0 };
   const ultRastro = rastro[rastro.length - 1] ?? primRastro;
   const sLider = ultRastro.s;
@@ -372,14 +376,18 @@ export function passoDoBando(bando, lider, dt = 0, {
         const nz = atual.z + dz * razao;
         const pousou = distAlvo <= 0.8;
         const ny = pousou ? Math.max(0, finito(chao(nx, nz), 0)) : Math.max(Math.max(0, finito(chao(nx, nz), 0)), atual.y + dy * razao);
-        const gi = pousou ? Math.atan2(lx - nx, lz - nz) : (Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : atual.giro);
+        // Se ela anda, eles andam atrás (sentados, deslizariam pela grama).
+        const andando = pousou && dtLimpo > 0 && passo / dtLimpo > 0.8;
+        const gi = pousou && !andando
+          ? Math.atan2(lx - nx, lz - nz)
+          : (Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : atual.giro);
         novosFilhotes[esp] = {
           ...atual,
           x: nx,
           y: ny,
           z: nz,
           giro: gi,
-          pose: pousou ? 'sentado' : 'voando',
+          pose: pousou ? (andando ? 'andando' : 'sentado') : 'voando',
         };
         return;
       }
@@ -399,13 +407,17 @@ export function passoDoBando(bando, lider, dt = 0, {
         return;
       }
       const alpha = dtLimpo > 0 ? 1 - Math.exp(-dtLimpo / SUAVIZACAO_V) : 0;
-      const nx = atual.x + (alvoV.x - atual.x) * alpha;
-      const nz = atual.z + (alvoV.z - atual.z) * alpha;
-      const ny = Math.max(pisoSeguro(nx, nz, chao), atual.y + (ty - atual.y) * alpha);
-      const dx = alvoV.x - atual.x;
-      const dz = alvoV.z - atual.z;
-      const gi = Math.hypot(dx, dz) > 0.8 ? Math.atan2(dx, dz) : giroLider;
-      const pose = idx % 2 === 1 && Math.hypot(dx, dz) < 3 ? 'planando' : 'voando';
+      const ax = atual.x + fxL * avancoLider;
+      const ay = atual.y + subidaLider;
+      const az = atual.z + fzL * avancoLider;
+      const nx = ax + (alvoV.x - ax) * alpha;
+      const nz = az + (alvoV.z - az) * alpha;
+      const ny = Math.max(pisoSeguro(nx, nz, chao), ay + (ty - ay) * alpha);
+      // Olha para onde anda de verdade; quase parado, olha para onde ela olha.
+      const mx = nx - atual.x;
+      const mz = nz - atual.z;
+      const gi = Math.hypot(mx, mz) > 2 * dtLimpo + 1e-4 ? Math.atan2(mx, mz) : giroLider;
+      const pose = idx % 2 === 1 && Math.hypot(alvoV.x - nx, alvoV.z - nz) < 3 ? 'planando' : 'voando';
       novosFilhotes[esp] = {
         ...atual,
         x: nx,

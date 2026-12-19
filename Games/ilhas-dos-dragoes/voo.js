@@ -367,7 +367,11 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     zonaDoCeu = false,
     carregando = false,
     obstaculos = null,
+    velocidadeMaxima = null,
   } = contexto;
+  // Limite de quem decide fora daqui (o grande voo da Parte 3): no ar ela não passa dele, e a Rajada
+  // não acelera. Sem o campo, nada muda.
+  const limiteNoAr = Number.isFinite(velocidadeMaxima) ? velocidadeMaxima : Infinity;
 
   const dados = DADOS_IDADE[idade] ?? DADOS_IDADE.filhote;
   const folga = 1.2 * dados.escala;
@@ -513,6 +517,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       // modo === 'voo'
       virarSuave(s, giroEntrada, dados.giroAr, CURVA.ar, h);
 
+      const rajadaVale = querRajada && limiteNoAr === Infinity;
       let velAlvo = dados.cruzeiro * fatorCarga;
       let fatorVel = 1 - Math.exp(-2.5 * h);
       // Shift perto do chão (até 8 m) também freia até a velocidade de pouso, para que a pista
@@ -521,7 +526,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       const alturaSobreChao = s.y - chaoAqui;
       const pertoDoChao = chaoAqui > 0 && alturaSobreChao <= ALTURA_FREIO_POUSO;
       const pousando = querDescer && !querFrente && chaoAqui > 0 && alturaSobreChao <= ALTURA_APROXIMACAO;
-      if (querRajada) {
+      if (rajadaVale) {
         velAlvo = dados.rajada * fatorCarga;
       } else if (querFreio) {
         velAlvo = 0;
@@ -534,7 +539,8 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         const razao = impulso > 0.1 ? impulso : 1;
         velAlvo = (dados.cruzeiro + (dados.rapida - dados.cruzeiro) * razao) * fatorCarga;
       }
-      s.velocidade += (velAlvo - s.velocidade) * fatorVel;
+      s.velocidade += (Math.min(velAlvo, limiteNoAr) - s.velocidade) * fatorVel;
+      s.velocidade = Math.min(s.velocidade, limiteNoAr);
 
       const distCorrente = Math.hypot(s.x - CORRENTE_DE_AR.x, s.z - CORRENTE_DE_AR.z);
       const naCorrente = idade !== 'filhote' && distCorrente <= RAIO_CORRENTE && s.y < ALTURA_CORRENTE;
@@ -559,7 +565,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.tempoSemSubir += h;
         if (querDescer) vyAlvo = -dados.descer;
         // Pousando, nos últimos metros desce cada vez mais devagar
-        if (querDescer && pertoDoChao && !querFrente && !querRajada) {
+        if (querDescer && pertoDoChao && !querFrente && !rajadaVale) {
           vyAlvo = -Math.max(DESCIDA_MINIMA_POUSO, dados.descer * (alturaSobreChao / ALTURA_FREIO_POUSO));
         }
       }

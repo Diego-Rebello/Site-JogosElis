@@ -500,6 +500,7 @@ async function iniciarJogo() {
           'escola-3': 'escola',
           cochilo: 'escola',
           'grande-voo': 'grande-voo',
+          chegada: 'chegada',
           'esperar-noite': 'esperar-noite',
           festa: 'festa',
           fim: 'fim',
@@ -529,6 +530,14 @@ async function iniciarJogo() {
             posZ = circuloP3.z + uz * 1.0;
             dirPasso = rumoGraus(posX, posZ, circuloP3.x - ux * 5, circuloP3.z - uz * 5);
             modoPasso = 'chao';
+          } else if (subP3 === 'chegada') {
+            // Na beira do raio da chegada, vindo da Ilha Misteriosa.
+            const dCh = Math.hypot(circuloP3.x - sant.x, circuloP3.z - sant.z) || 1;
+            posX = sant.x + ((circuloP3.x - sant.x) / dCh) * 28;
+            posZ = sant.z + ((circuloP3.z - sant.z) / dCh) * 28;
+            posY = 52;
+            dirPasso = rumoGraus(posX, posZ, sant.x, sant.z);
+            modoPasso = 'voo';
           } else if (subP3 === 'grande-voo') {
             const u = 0.42;
             posX = circuloP3.x + (sant.x - circuloP3.x) * u;
@@ -4213,6 +4222,7 @@ async function iniciarJogo() {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
+        let quadroParadoP3 = null;
         const p3FestaParado = estado.ilhaNova?.parte3?.etapa === 'festa';
         const tempoFestaParado = opcoesDev.tempoFesta ?? 38;
         aplicarPose(dragaoJogador, estado.festivalEmCurso || p3FestaParado ? 'feliz' : (estado.posicao.modo === 'chao' ? 'parado' : 'voando'), t, { inclinacao: -0.12 });
@@ -4226,6 +4236,9 @@ async function iniciarJogo() {
           ceu.iluminarFesta(POLEIROS_SANTUARIO[espAtivo]?.angulo);
           dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
           if (hudFestivalPular && estado.festivalEmCurso) hudFestivalPular.hidden = false;
+        } else if (opcoesDev.passo === 'p3.chegada') {
+          quadroParadoP3 = ilhaParte3Cena?.quadroDaCena?.('p3-chegada', t, opcoesDev.tempoFesta ?? 9, estado, camera) ?? null;
+          if (quadroParadoP3?.ela) dragaoJogador.raiz.position.copy(quadroParadoP3.ela);
         } else if (opcoesDev.olharLua) {
           const p = estado.posicao;
           const vL = direcaoDaLua(estado.relogio?.hora ?? 21);
@@ -4253,6 +4266,7 @@ async function iniciarJogo() {
           companhiaEstado,
           companhiaVolta,
           amigoDaVez: amigoDaVezParado,
+          felizes: quadroParadoP3?.felizes ?? null,
         });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
@@ -4301,6 +4315,7 @@ async function iniciarJogo() {
           valorDev: import.meta.env.DEV
         ? (opcoesDev.tela === 'lua-cheia' ? opcoesDev.diaNum : (opcoesDev.temperaturaForcada ?? opcoesDev.profundidadeForcada))
         : null,
+          bandoDev: bandoParte3,
           aoAcaoParte2,
         });
       } else if (!janelaAberta) {
@@ -4379,6 +4394,7 @@ async function iniciarJogo() {
           hud.avancarAvisos(dt);
           sincronizarAmbienteDoTempo(t);
           const movRed = movReduzido();
+          let lugarDelaNaCena = null;
           if (cenaIlhaAtiva.tipo === 'chegada') {
             controleCamera.atualizarChegadaIlha(cenaIlhaAtiva.t, cenaIlhaAtiva.duracao, {
               posDragao: estado.posicao,
@@ -4479,14 +4495,19 @@ async function iniciarJogo() {
                     quadroP3.fala.chave ?? null,
                   );
                 }
-                amigosCena.atualizar(t, estado, camera.position, { ocultarTodos: true });
+                lugarDelaNaCena = quadroP3.ela ?? null;
+                // Na chegada ao Santuário, os pais estão nos poleiros; nas outras cenas, só os filhotes.
+                amigosCena.atualizar(t, estado, camera.position, quadroP3.adultos
+                  ? { qualidade: rend.qualidade, companhiaEstado, companhiaVolta, felizes: quadroP3.felizes }
+                  : { ocultarTodos: true });
               }
             }
           }
-          const pCena = estado.posicao;
+          const pCena = lugarDelaNaCena ? { ...estado.posicao, ...lugarDelaNaCena } : estado.posicao;
           dragaoJogador.raiz.position.set(pCena.x, pCena.y, pCena.z);
           dragaoJogador.raiz.rotation.y = Math.PI - (pCena.direcao * Math.PI) / 180;
-          aplicarPose(dragaoJogador, pCena.modo === 'chao' ? 'parado' : 'planando', t, { noAr: pCena.modo === 'voo' });
+          const poseNoAr = cenaIlhaAtiva.tipo === 'p3-chegada' ? 'voando' : 'planando';
+          aplicarPose(dragaoJogador, pCena.modo === 'chao' ? 'parado' : poseNoAr, t, { noAr: pCena.modo === 'voo' });
           ceu.focarSombra(pCena.x, pCena.y, pCena.z);
           terreno.atualizar(camera.position);
           espalhar.atualizar(camera.position);
@@ -4673,7 +4694,8 @@ async function iniciarJogo() {
           tocar('asa');
           ultimoSomAsa = t;
         }
-        if (entrada.rajada && estado.poderes?.includes('rajada') && p.modo === 'voo' && dt > 0 && t - ultimoSomRajada >= 0.6) {
+        const rajadaPresa = Number.isFinite(expLoop?.velocidadeMaximaParte3?.(estado) ?? NaN);
+        if (entrada.rajada && !rajadaPresa && estado.poderes?.includes('rajada') && p.modo === 'voo' && dt > 0 && t - ultimoSomRajada >= 0.6) {
           tocar('rajada');
           ultimoSomRajada = t;
         }
@@ -4737,6 +4759,7 @@ async function iniciarJogo() {
           valorDev: import.meta.env.DEV
         ? (opcoesDev.tela === 'lua-cheia' ? opcoesDev.diaNum : (opcoesDev.temperaturaForcada ?? opcoesDev.profundidadeForcada))
         : null,
+          bandoDev: bandoParte3,
           aoAcaoParte2,
         });
       }

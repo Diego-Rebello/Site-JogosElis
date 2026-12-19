@@ -523,6 +523,7 @@ export function todosAmigosFeitos(estado) {
 export function podeIniciarFestival(estado) {
   if (estado?.etapa !== 'jogando') return false;
   if (estado.festival || estado.festivalEmCurso) return false;
+  if (estado.ilhaNova?.parte3?.etapa === 'festa') return false;
   return todosAmigosFeitos(estado) && ehNoite(estado?.relogio?.hora ?? 9);
 }
 
@@ -599,6 +600,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
     carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
+    // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
+    velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };

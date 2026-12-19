@@ -1,6 +1,6 @@
 // parte3.js — estado, abertura, escola de voo, pistas e regras puras da Parte 3 (“Os filhotes voam”) (PURO: sem three, sem DOM).
 
-import { ENTRADA_DO_AMIGO } from './amigos.js';
+import { ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO } from './amigos.js';
 import {
   DISTANCIA_TELEPORTE, criarBando, distanciaNaFila, giroDaDirecao, passoDoBando, pisoSeguro,
 } from './bando.js';
@@ -13,7 +13,8 @@ import {
 import { criarEstadoParte3 } from './ilha-nova-base.js';
 import {
   CIRCULO_DE_POUSO, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, RAIO_DO_ANEL, RAIO_DO_CIRCULO,
-  SANTUARIO, TENTATIVAS_ANTES_DE_CRESCER, aneisDaLicao, escolherCirculoDePouso,
+  SANTUARIO, TENTATIVAS_ANTES_DE_CRESCER, VELOCIDADE_DO_BANDO, aneisDaLicao, ehNoiteDaFesta,
+  escolherCirculoDePouso, lugarNoSantuario, posicaoNoV,
 } from './ilha-parte3.js';
 import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
 import { parte2Completa } from './parte2.js';
@@ -34,6 +35,14 @@ export const DISTANCIA_ABANDONO_ILHA = ILHA_MISTERIOSA.raio + 150;
 export const FILA_ESTICADA_LIMITE = 60;
 export const COOLDOWN_FALA_FILHOTE = 6;
 export const COOLDOWN_FALA_ESPERA = 20;
+/** Chegada do grande voo: a até 30 m do meio do Santuário (no chão ou até 60 m acima dele). */
+export const ALTURA_DA_CHEGADA = 60;
+/** A cena da chegada (s): um filhote desce a cada 1,5 s, e cada descida leva 2,6 s. */
+export const DURACAO_DA_CHEGADA = 12;
+const INTERVALO_DA_DESCIDA = 1.5;
+const TEMPO_DA_DESCIDA = 2.6;
+/** Até esta distância (m) do lugar dele no V, um filhote conta como “junto” no painel. */
+export const DISTANCIA_JUNTO = 25;
 
 export const FIGURA_DA_ESPECIE = Object.freeze({
   brasa: 'fogo',
@@ -104,7 +113,7 @@ export const PISTAS_PARTE_3 = Object.freeze({
   }),
   'p3.grande-voo': Object.freeze({
     passeio: 'Leve o bando até o Santuário do Ninho. Siga a seta!',
-    aventura: 'Leve o bando até o Santuário: quadrado D6, a nordeste.',
+    aventura: 'Leve o bando até o Santuário: quadrado D6, a {rumo}.',
     desafio: 'Leve o bando até o Santuário, no quadrado D6.',
   }),
   'p3.esperar-noite': Object.freeze({
@@ -233,8 +242,12 @@ export function normalizarParte3(bruto, {
   const tentativas = limparInt(bruto.tentativas, 0, 99, 0);
   const cresceu = bruto.cresceu === true;
   const dados = limparDadosAmigo(bruto.dados);
+  // As cenas não são gravadas: ao carregar, a abertura e a chegada tocam de novo.
   if (etapa === 'abertura' && dados.aberturaDisparada) {
     delete dados.aberturaDisparada;
+  }
+  if (etapa === 'chegada' && dados.chegadaDisparada) {
+    delete dados.chegadaDisparada;
   }
 
   const pedidoFeito = typeof bruto.pedidoFeito === 'number' && Number.isFinite(bruto.pedidoFeito)
@@ -495,6 +508,7 @@ export function fecharCenaParte3(estado, tipo) {
       ],
     };
   }
+  if (tipo === 'p3-chegada' && p3.etapa === 'chegada') return fecharChegada(estado);
   return { estado, eventos: [] };
 }
 
@@ -602,8 +616,183 @@ function falaInicialDaLicao(licao, il) {
   return { texto: 'Vamos dar a volta na ilha inteira!', falante: falanteFilhote(il, 'folha') };
 }
 
-/** Atualização por quadro da Parte 3 (abertura e Escola de Voo na 3B). */
-export function atualizarParte3(estado, _entrada = {}, dt = 0, _contexto = {}) {
+// ---------------------------------------------------------------------------------------------------
+// O grande voo (3.7)
+// ---------------------------------------------------------------------------------------------------
+
+/** O limite (m/s) dela no ar enquanto lidera o bando, ou `null` fora do grande voo (F5). */
+export function velocidadeMaximaParte3(estado) {
+  const il = estado?.ilhaNova;
+  return parte2Completa(il) && obterParte3(il).etapa === 'grande-voo' ? VELOCIDADE_DO_BANDO : null;
+}
+
+/** Ela já está no Santuário? No chão, ou voando até 60 m acima dele. */
+export function chegouAoSantuario(p) {
+  if (!p || Math.hypot(p.x - SANTUARIO.x, p.z - SANTUARIO.z) > SANTUARIO.raio) return false;
+  return p.modo === 'chao' || (p.y ?? 0) - chao(p.x, p.z) <= ALTURA_DA_CHEGADA;
+}
+
+/** O bando já formado em V em volta dela: usado ao recarregar no meio do grande voo. */
+export function bandoNoV(estado) {
+  const ordem = ordemDaFila(estado?.ilhaNova);
+  const p = estado?.posicao ?? { x: 0, y: 0, z: 0 };
+  const giro = giroDaDirecao(p.direcao ?? 0);
+  const inicio = {};
+  ordem.forEach((esp, i) => {
+    const v = posicaoNoV({ x: p.x, y: p.y ?? 0, z: p.z }, giro, i);
+    inicio[esp] = { x: v.x, y: Math.max(pisoSeguro(v.x, v.z), v.y), z: v.z, giro, pose: 'voando' };
+  });
+  return criarBando(ordem, inicio);
+}
+
+/** Quantos dos filhotes estão juntos dela (a até 25 m do lugar deles no V). */
+export function contarJuntos(bando, lider) {
+  const ordem = bando?.ordem ?? [];
+  if (!lider) return 0;
+  const giro = giroDaDirecao(lider.direcao ?? 0);
+  return ordem.filter((esp, i) => {
+    const f = bando.filhotes?.[esp];
+    if (!f) return false;
+    const v = posicaoNoV({ x: lider.x, y: lider.y ?? 0, z: lider.z }, giro, i);
+    return Math.hypot(f.x - v.x, f.y - v.y, f.z - v.z) <= DISTANCIA_JUNTO;
+  }).length;
+}
+
+function comecarChegada(estado) {
+  const il = estado.ilhaNova;
+  const p3 = obterParte3(il);
+  return {
+    estado: {
+      ...estado,
+      bandoParte3: estado.bandoParte3 ?? bandoNoV(estado),
+      ilhaNova: { ...il, parte3: { ...p3, etapa: 'chegada', dados: { chegadaDisparada: true } } },
+    },
+    eventos: [
+      { tipo: 'descartarFala', chave: 'p3-devagar' },
+      { tipo: 'cenaIlha', cena: 'p3-chegada' },
+      { tipo: 'salvar' },
+    ],
+  };
+}
+
+function passoDoGrandeVoo(estado, entrada, dt) {
+  const il = estado.ilhaNova;
+  const p3 = obterParte3(il);
+  const p = estado.posicao;
+  const dtLimpo = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
+  if (chegouAoSantuario(p)) return comecarChegada(estado);
+
+  const bando = passoDoBando(estado.bandoParte3 ?? bandoNoV(estado), p, dtLimpo, {
+    modo: 'v',
+    chao: alturaDoTerreno,
+  });
+  const dados = { ...(p3.dados ?? {}) };
+  const tempo = (dados.tempoVoo ?? 0) + dtLimpo;
+  dados.tempoVoo = tempo;
+  const eventos = [];
+  const apertouR = Boolean(entrada?.rajada) && p.modo === 'voo' && Boolean(estado.poderes?.includes?.('rajada'));
+  if (apertouR && !dados.rAntes && tempo - (dados.ultimaFalaFilhote ?? -999) >= COOLDOWN_FALA_FILHOTE) {
+    dados.ultimaFalaFilhote = tempo;
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: 'Devagar, a gente ainda é pequeno! A Rajada é rápida demais para nós.',
+      falante: falanteFilhote(il, ordemDaFila(il)[0]),
+      chave: 'p3-devagar',
+    });
+  }
+  dados.rAntes = apertouR;
+  return {
+    estado: { ...estado, bandoParte3: bando, ilhaNova: { ...il, parte3: { ...p3, dados } } },
+    eventos,
+  };
+}
+
+/**
+ * Um quadro da cena da chegada: de onde está no V (`inicio`), cada filhote desce até o lugar dele no
+ * Santuário, na ordem da fila. Devolve `{ filhotes, recebendo }`: `recebendo` são as espécies cujo pai
+ * ou mãe está contente agora (o filhote acabou de pousar).
+ */
+export function quadroDaChegada(tempo, inicio, ordem = ORDEM_DOS_FILHOTES) {
+  const filhotes = {};
+  const recebendo = [];
+  ordem.forEach((esp, i) => {
+    const dest = lugarNoSantuario(esp);
+    const yDest = chao(dest.x, dest.z);
+    const de = inicio?.[esp] ?? { x: dest.x, y: yDest + 20, z: dest.z };
+    const u = (tempo - i * INTERVALO_DA_DESCIDA) / TEMPO_DA_DESCIDA;
+    if (u >= 1) {
+      const poleiro = POLEIROS_SANTUARIO[esp];
+      const desde = (u - 1) * TEMPO_DA_DESCIDA;
+      if (desde < 2) recebendo.push(esp);
+      filhotes[esp] = {
+        x: dest.x,
+        y: yDest,
+        z: dest.z,
+        giro: Math.atan2(poleiro.x - dest.x, poleiro.z - dest.z),
+        pose: desde < 2 ? 'feliz' : 'sentado',
+      };
+      return;
+    }
+    if (u <= 0) {
+      const y = Math.max(de.y, pisoSeguro(de.x, de.z)) + Math.sin(tempo * 2.2 + i) * 0.35;
+      filhotes[esp] = { x: de.x, y, z: de.z, giro: Math.atan2(dest.x - de.x, dest.z - de.z), pose: 'voando' };
+      return;
+    }
+    const s = u * u * (3 - 2 * u);
+    const x = de.x + (dest.x - de.x) * s;
+    const z = de.z + (dest.z - de.z) * s;
+    // Desce menos no começo, para passar por cima das árvores antes de chegar no lugar.
+    const yLivre = de.y + (yDest - de.y) * (s * s);
+    const piso = chao(x, z) + (1 - s) * 3;
+    filhotes[esp] = { x, y: Math.max(piso, yLivre), z, giro: Math.atan2(dest.x - de.x, dest.z - de.z), pose: 'voando' };
+  });
+  return { filhotes, recebendo };
+}
+
+/**
+ * Onde ela fica na cena da chegada. No chão, não sai do lugar. Voando, plana em 4 s até pairar ao lado do
+ * Ninho (o lugar dela na R3), para aparecer na cena e ficar no meio dos dragões quando a cena acaba.
+ */
+export function lugarDelaNaChegada(posicao, tempo = DURACAO_DA_CHEGADA) {
+  const p = posicao;
+  if (p.modo !== 'voo') return { x: p.x, y: p.y, z: p.z, direcao: p.direcao ?? 0 };
+  const alvo = { x: SANTUARIO.x + 4, y: chao(SANTUARIO.x + 4, SANTUARIO.z + 6) + 7, z: SANTUARIO.z + 6 };
+  const u = Math.min(1, Math.max(0, tempo / 4));
+  const s = u * u * (3 - 2 * u);
+  const x = p.x + (alvo.x - p.x) * s;
+  const z = p.z + (alvo.z - p.z) * s;
+  return { x, y: Math.max(pisoSeguro(x, z), p.y + (alvo.y - p.y) * s), z, direcao: p.direcao ?? 0 };
+}
+
+function fecharChegada(estado) {
+  const il = estado.ilhaNova;
+  const p3 = obterParte3(il);
+  const eventos = [];
+  const desc = descobrir(estado, 'voo-em-v', {
+    dia: Math.max(1, Math.floor(estado.relogio?.dia ?? 1)),
+    quadrado: quadradoDe(estado.posicao.x, estado.posicao.z),
+  });
+  if (desc.nova) eventos.push({ tipo: 'descoberta', id: 'voo-em-v', entrada: desc.entrada });
+  const fica = lugarDelaNaChegada(estado.posicao);
+  const proximo = {
+    ...desc.estado,
+    posicao: estado.posicao.modo === 'voo'
+      ? { ...desc.estado.posicao, ...fica, velocidade: 0, vy: 0 }
+      : desc.estado.posicao,
+    bandoParte3: null,
+    ilhaNova: { ...desc.estado.ilhaNova, parte3: { ...p3, etapa: 'esperar-noite', dados: {} } },
+  };
+  if (!ehNoiteDaFesta(estado.relogio?.hora ?? 12)) {
+    // De dia o dragão-lua adulto não está no Santuário: só vem de noite.
+    eventos.push({ tipo: 'falaIlha', texto: 'O papai lua chega de noite. Eu espero!', falante: falanteFilhote(il, 'lua') });
+    eventos.push({ tipo: 'balaoFestaNoite' });
+  }
+  eventos.push({ tipo: 'salvar' });
+  return { estado: proximo, eventos };
+}
+
+/** Atualização por quadro da Parte 3 (abertura, Escola de Voo, grande voo e chegada). */
+export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il) || estado?.etapa !== 'jogando') {
     return { estado, eventos: [] };
@@ -636,6 +825,18 @@ export function atualizarParte3(estado, _entrada = {}, dt = 0, _contexto = {}) {
       eventos.push({ tipo: 'cenaIlha', cena: 'p3-abertura' });
     }
     return { estado: proximo, eventos };
+  }
+
+  if (p3.etapa === 'grande-voo') {
+    const r = passoDoGrandeVoo(proximo, entrada, dt);
+    return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
+  }
+
+  if (p3.etapa === 'chegada') {
+    // Recarregou no meio da chegada: os 7 voltam ao V e a cena começa de novo.
+    if (p3.dados?.chegadaDisparada) return { estado: proximo, eventos };
+    const r = comecarChegada(proximo);
+    return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
   }
 
   // Entre as lições, os filhotes voltam voando para a praia (sem pular de onde pousaram).

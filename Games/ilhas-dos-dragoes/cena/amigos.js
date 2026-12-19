@@ -166,6 +166,7 @@ export function criarAmigosCena(cena) {
     companhiaVolta = null,
     ocultarTodos = false,
     amigoDaVez = null,
+    felizes = null,
   } = {}) {
     if (!faseAtiva('C', faseAtual) || estado?.etapa !== 'jogando' || ocultarTodos) {
       for (const m of modelos.values()) m.raiz.visible = false;
@@ -222,7 +223,7 @@ export function criarAmigosCena(cena) {
         // cada um dança no seu tempo
         tempoPose = t + AMIGOS_IDS.indexOf(id) * 0.37;
         if (brincadeiras.has(id)) pose = 'soprando';
-        else pose = emFesta ? 'feliz' : 'sentado';
+        else pose = emFesta || felizes?.includes(id) ? 'feliz' : 'sentado';
       } else if (id === 'folha') {
         const tempoVoo = info.dados?.tempoVoo ?? 0;
         if (tempoVoo > 0 && info.dados?.vooDe && info.dados?.vooPara) {
@@ -284,7 +285,11 @@ export function criarAmigosCena(cena) {
 
       const d = obterModelo(id);
       const rotFinal = (noSantuario || id !== 'folha' || info.dados?.tempoVoo > 0) ? rotY : 0.4;
-      const usarEstatuaFesta = emFestaParte3 && noSantuario && id !== amigoDaVez;
+      // Na chegada do grande voo, só o pai ou a mãe de quem pousou por último se mexe inteiro: os outros
+      // contentes são estátua, como na festa (cada dragão inteiro custa umas 50 chamadas com a sombra).
+      const contente = Boolean(felizes?.includes(id));
+      const usarEstatuaFesta = noSantuario && ((emFestaParte3 && id !== amigoDaVez)
+        || (contente && id !== felizes[felizes.length - 1]));
       renderizarModeloOuEstatua(id, {
         px,
         py,
@@ -296,7 +301,7 @@ export function criarAmigosCena(cena) {
         distCam,
         usarEstatua: usarEstatuaFesta || (pose === 'sentado' && distCam > DISTANCIA_ESTATUA),
         usarEstatuaFeliz: usarEstatuaFesta,
-        sombraInteiro: distCam <= 55,
+        sombraInteiro: distCam <= 55 && !contente,
         sombraEstatua: usarEstatuaFesta ? false : distCam <= 32,
       });
     }

@@ -8,8 +8,8 @@ import {
 } from '../ilha-parte3.js';
 import { alturaDoTerreno } from '../mundo.js';
 import {
-  falanteFilhote, obterParte3, ordemDaFila, parte3Aberta, posicoesNaPraiaParte3,
-  raioEfetivoCirculo, topoPalmeiraCochilo,
+  DURACAO_DA_CHEGADA, bandoNoV, falanteFilhote, lugarDelaNaChegada, obterParte3, ordemDaFila, parte3Aberta,
+  posicoesNaPraiaParte3, quadroDaChegada, raioEfetivoCirculo, topoPalmeiraCochilo,
 } from '../parte3.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
@@ -57,7 +57,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   let anelDourado = null;
   const aneisBrancos = [];
   let grupoZzz = null;
-  let aberturaOverride = null;
+  let cenaOverride = null; // onde cada filhote está durante uma cena (abertura, chegada)
   const desvioFila = {}; // 0..1 por espécie: quanto do DESVIO_DA_FILA está aplicado agora
 
   function garantirFilhote(especie) {
@@ -270,10 +270,29 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function duracaoDaCena(tipo) {
-    return tipo === 'p3-abertura' ? 8 : null;
+    return { 'p3-abertura': 8, 'p3-chegada': DURACAO_DA_CHEGADA }[tipo] ?? null;
+  }
+
+  /** A chegada ao Santuário: a câmera da R3 (a 46 m, olhando a roda inteira), girando devagar. */
+  function quadroDaCenaDaChegada(tempo, estado, camera) {
+    const inicio = (estado?.bandoParte3 ?? bandoNoV(estado)).filhotes;
+    const { filhotes, recebendo } = quadroDaChegada(tempo, inicio, ordemDaFila(estado?.ilhaNova));
+    cenaOverride = filhotes;
+    const yC = chao(SANTUARIO.x, SANTUARIO.z);
+    const u = Math.min(1, Math.max(0, tempo / DURACAO_DA_CHEGADA));
+    const graus = estado?.opcoes?.movimentoReduzido ? 110 : 98 + 24 * u;
+    const ang = (graus * Math.PI) / 180;
+    const cx = SANTUARIO.x + Math.cos(ang) * 46;
+    const cz = SANTUARIO.z + Math.sin(ang) * 46;
+    camera.position.set(cx, Math.max(chao(cx, cz) + 4, yC + 17), cz);
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+    camera.lookAt(SANTUARIO.x, yC + 1, SANTUARIO.z - 4);
+    return { fala: null, adultos: true, felizes: recebendo, ela: lugarDelaNaChegada(estado.posicao, tempo) };
   }
 
   function quadroDaCena(tipo, _t, tempo, estado, camera) {
+    if (tipo === 'p3-chegada') return quadroDaCenaDaChegada(tempo, estado, camera);
     if (tipo !== 'p3-abertura') return null;
     const il = estado?.ilhaNova;
     const p3 = obterParte3(il);
@@ -320,7 +339,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         override[esp] = { ...pp, pose: 'feliz' };
       }
     }
-    aberturaOverride = override;
+    cenaOverride = override;
 
     return {
       fala: tempo >= 3.0
@@ -335,7 +354,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function encerrarCenas() {
-    aberturaOverride = null;
+    cenaOverride = null;
   }
 
   function atualizar(t, estado, posCam, {
@@ -390,7 +409,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
       let pose = 'sentado';
       let dorme = false;
 
-      const ov = etapa === 'abertura' ? aberturaOverride?.[esp] : null;
+      const ov = cenaOverride?.[esp];
       const doBando = bando?.filhotes?.[esp];
       if (ov) {
         px = ov.x;
@@ -517,6 +536,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         aplicarPose(md, pose, tempoAnim + idx * 0.37, {
           noAr,
           planando: pose === 'planando',
+          andando: pose === 'andando',
         });
         if (dorme) {
           md.partes.cabeca.rotation.x += 0.35;

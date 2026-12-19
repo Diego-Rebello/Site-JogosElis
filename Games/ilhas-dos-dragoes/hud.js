@@ -268,6 +268,7 @@ export function criarHud({
     termometroNoAr = false,
     telaDev = '',
     valorDev = null,
+    bandoDev = null,
     aoAcaoParte2 = null,
   } = {}) {
     if (!raiz) return;
@@ -287,6 +288,7 @@ export function criarHud({
     exp?.atualizarHudParte3?.(raiz, estado, {
       telaDev,
       valorDev,
+      bandoDev,
     });
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 

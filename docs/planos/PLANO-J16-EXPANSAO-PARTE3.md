@@ -618,6 +618,34 @@ chegada, a cena de 12 s e a entrada “Voo em V”.
 
 **Piloto C2:** do fim da lição 3 até a chegada, com teclas, no Desafio.
 
+**Feito em 2026-12-18** (Claude):
+- `voo.js`: o campo `velocidadeMaxima` no contexto do `passoDoVoo` (sem ele, nada muda); `jogo.js` passa
+  `velocidadeMaximaParte3(estado)`, que só vale no `grande-voo`. Com o limite, o som da Rajada também não toca.
+- `parte3.js`: o V (e a meia-lua quando ela pousa), a fala do R, a chegada, a cena de 12 s e a entrada “Voo em V”;
+  `parte3-telas.js`: o painel “O bando”.
+- `tests/ilhas-dos-dragoes-parte3-3c.test.js` (12 testes). A fixture e os robôs da 3B foram copiados para
+  `tests/apoio/ilhas-parte3.js`, para as etapas 3C a 3G usarem os mesmos.
+- **Diferenças do plano e da R3:**
+  1. **O V anda junto com ela.** Só com a suavização de 0,4 s, os filhotes ficavam uns 10 m para trás a 24 m/s.
+     `bando.js` soma o deslocamento dela antes de suavizar.
+  2. **Na cena, ela plana em 4 s até pairar ao lado do Ninho**, o lugar dela na R3, e fica ali no fim. Antes, ela
+     ficava parada no ar, fora do quadro. Se chegou andando, não sai do lugar.
+  3. **A fala do R sai ao apertar a tecla**, e não de novo a cada 6 s com a tecla segurada.
+  4. **Na cena, só o pai ou a mãe do último que pousou se mexe inteiro;** os outros contentes são estátua. Com
+     todos inteiros eram 364 chamadas; agora são 309.
+- **Piloto C2** (teclas de verdade, Desafio, W e R o caminho todo): velocidade máxima de 24 m/s, uma fala do R, a
+  cena e `esperar-noite`, sem erro no console.
+- **Capturas** em `docs/planos/j16-expansao-r3/jogo-3c/`: `voo-v`, `chegada` e `tela-bando`.
+
+  | Ponto (Bonito) | Chamadas | Triângulos | Sem a Parte 3 (mesmo lugar) |
+  |---|---|---|---|
+  | `p3.grande-voo`, câmera do jogo | 289 | 479.401 | 279 · 414.961 |
+  | `p3.chegada`, 7,5 s | 309 | 582.883 | 262 · 483.193 |
+
+  **O grande voo passa do teto de 260, mas o lugar já passava sem o bando (279):** dali se veem a Ilha do Ninho,
+  o vulcão e o gelo. O V soma 10 chamadas. Fica para a medida no i3 (3G).
+- `npm test` **1.351 verdes, 1 pulado**; typecheck limpo; principal **158,24 kB** gzip, `expansao` **81,55 kB**.
+
 ### Etapa 3D — Festa e cartão final
 
 Seção 3.8: esperar a noite (o balão, os 2 botões, o sono), os 7 adultos na festa, a festa de 42 s com a

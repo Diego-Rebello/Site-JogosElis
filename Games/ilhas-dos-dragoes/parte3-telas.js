@@ -2,13 +2,17 @@
 
 import { PRIMEIRO_PODER } from './ilha-parte3.js';
 import {
-  FIGURA_DA_ESPECIE, TITULOS_LICAO, estadoFilhotesEscola, obterParte3,
+  FIGURA_DA_ESPECIE, TITULOS_LICAO, contarJuntos, estadoFilhotesEscola, obterParte3, ordemDaFila,
 } from './parte3.js';
 
 let elEscola = null;
 let elEscolaLicao = null;
 let elEscolaFila = null;
 let assinaturaEscola = '';
+let elBando = null;
+let elBandoCabecas = null;
+let elBandoConta = null;
+let assinaturaBando = '';
 
 const corCss = n => `#${Number(n).toString(16).padStart(6, '0')}`;
 
@@ -49,9 +53,49 @@ function garantirPainelEscola(hudRaiz) {
   return elEscola;
 }
 
-/** Atualiza os widgets de HUD novos da Parte 3 (painel “Escola de voo” na 3B). */
+function garantirPainelBando(hudRaiz) {
+  if (elBando && elBando.parentElement === hudRaiz) return elBando;
+  elBando = document.createElement('aside');
+  elBando.id = 'hud-bando-parte3';
+  elBando.className = 'bando painel';
+  elBando.dataset.ref = 'bando';
+  elBando.setAttribute('aria-label', 'O bando');
+  elBando.hidden = true;
+  const titulo = document.createElement('div');
+  titulo.className = 'bando__titulo';
+  titulo.textContent = 'O bando';
+  elBandoCabecas = document.createElement('div');
+  elBandoCabecas.className = 'bando__cabecas';
+  elBandoConta = document.createElement('div');
+  elBandoConta.className = 'bando__conta';
+  elBando.append(titulo, elBandoCabecas, elBandoConta);
+  hudRaiz.append(elBando);
+  return elBando;
+}
+
+/** O painel “O bando” do grande voo, no mesmo lugar do painel da escola. */
+function atualizarPainelBando(hudRaiz, estado, p3, bandoDev) {
+  const ativo = estado?.etapa === 'jogando' && p3.etapa === 'grande-voo';
+  if (!ativo && !elBando) return;
+  garantirPainelBando(hudRaiz).hidden = !ativo;
+  if (!ativo) {
+    assinaturaBando = '';
+    return;
+  }
+  const ordem = ordemDaFila(estado.ilhaNova);
+  const bando = estado.bandoParte3 ?? bandoDev ?? null;
+  const juntos = bando ? contarJuntos(bando, estado.posicao) : ordem.length;
+  const ass = `${ordem.join(',')}|${juntos}`;
+  if (ass === assinaturaBando) return;
+  assinaturaBando = ass;
+  elBandoCabecas.replaceChildren(...ordem.map(esp => criarChipFilhote(esp, 30)));
+  elBandoConta.textContent = `${juntos} de ${ordem.length} juntos`;
+}
+
+/** Atualiza os widgets de HUD novos da Parte 3 (“Escola de voo” e “O bando”). */
 export function atualizarHudParte3(hudRaiz, estado, opts = {}) {
   if (!hudRaiz) return;
+  atualizarPainelBando(hudRaiz, estado, obterParte3(estado?.ilhaNova), opts.bandoDev);
   const p3 = obterParte3(estado?.ilhaNova);
   const forcada = opts.telaDev === 'licao';
   const ativa = forcada || (estado?.etapa === 'jogando' && p3.etapa === 'escola');
