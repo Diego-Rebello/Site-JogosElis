@@ -404,6 +404,12 @@ pelo Diego em 2026-12-02, ilhas primeiro e dragão depois.
 - **Capítulos 1 a 3 e filhotes (1D–1F):** termômetro na areia preta, escavação do berçário, cena dos 7 ovos, `choca` e painel de nomes para os 3 primeiros filhotes (`brasa`, `nuvem`, `folha`); Cap. 2 com empurrão em dupla das nuvens com a Rajada, chuva local na ilha, lago raso da cratera (X17) e riacho (`fase 2`, diagrama `.ciclo-agua`); Cap. 3 com círculos de pedra/folhas/minhocas (`3.dormir-terra`), sementes pelo vento, coco na correnteza de 588 m e tucano seguindo, plantio de mudas nos 3 níveis e ilha verde com mudas crescidas nos obstáculos (`fase 3 → cap. 4.esperar`).
 - **Fechamento 1G:** partida inteira no Desafio (fixture de 100 % → `4.esperar`) e checagem do Passeio em CDP sem erros e com `0` falas cortadas antes do tempo; perto da ilha verde (Normal **141/145**, Bonito **172/173**, Leve **102/103**, máximo **216 mil triângulos**); JS em **177,04 kB** gzip (teto 180 kB). **Pendente com o Diego:** medir no i3 via `?medir`, rodar teste local com a cópia real da Elis (`ILHAS_SALVO_ELIS`, 9 estrelas restantes), aprovar o texto novo da pista `chamar` com o amigo já voando junto e remover `?medir` antes de mesclar na `main`.
 
+**J16 — Expansão Parte 3, “Os filhotes voam” (`PLANO-J16-EXPANSAO-PARTE3.md`, Etapas 3A–3G, 2026-12-19, ramo `j16-expansao-parte3`, fora da `main`):**
+- **O que a Elis ganha:** escola de voo em 3 lições, o grande voo em V até o Santuário, a Festa dos Filhotes com o cartão final, os 7 filhotes morando no Santuário, um pedido de passeio por dia com carimbos no caderno e o modo foto (tecla F). A aba “Ilha Misteriosa” vai a 29 entradas.
+- **Medidas:** `npm test` 1.401 verdes; principal **161,06 kB** gzip e `expansao` **88,32 kB**; festa até 321 chamadas e grande voo 289 no Bonito.
+- **Pendente com o Diego:** medir no i3 com `?medir`, depois tirar o `?medir` e os `?passo=p3.*` que sobrarem, e decidir a ida para a `main`.
+- **Ficou para depois:** os filhotes crescerem, e um álbum de fotos dentro do jogo (uma foto tem de 500 kB a 2 MB, e o `localStorage` só uns 5 MB; hoje a foto vai para a pasta de downloads).
+
 ---
 
 ### 4.1 Outras ideias para depois (sem especificação ainda)

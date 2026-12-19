@@ -789,6 +789,24 @@ Seção 3.11: `foto.js`, a tecla F, o botão do cartão, o clarão e o aviso, o 
 
 **Aceite:** o Diego decide se a Parte 3 vai para a `main` (F14: sem validação com a Elis).
 
+**Feito em 2026-12-19** (Claude), itens 1, 2, 5 e 6:
+- `tests/ilhas-dos-dragoes-parte3-3g.test.js` (16 testes). Do fim da Parte 2 (26 de 29) ao cartão final nos 3 níveis, e
+  mais uma vez no Desafio salvando e carregando em cada etapa: `fim`, 29 de 29, cada entrada nova uma vez só, os 7 no
+  Santuário e ida e volta limpa no `salvar.js`. Um salvo em cada uma das 8 etapas, no meio de cada lição e no meio do
+  grande voo volta no ponto certo, com os 7.
+- **O que o teste achou:** `tentativas` passava de 99 na memória, e o salvo guarda até 99. Agora o teto é o mesmo. Não
+  mudava nada no jogo (o círculo cresce na 3.ª).
+- `npm run conferir`: 33 páginas, 0 com erro. Piloto CSP no `dist/` com `_headers` e 4 salvos (escola, grande voo,
+  esperar a noite e fim): sem violação.
+- `MELHORIAS.md`: a Parte 3 e o que ficou para depois.
+- `npm test` **1.401 verdes, 1 pulado**; typecheck limpo; principal **161,06 kB** gzip, `expansao` **88,32 kB**.
+
+**Falta, com o Diego:**
+- **Item 3:** medir no i3, no Bonito, os 4 pontos de 3.13 com o `?medir`. Olhar com mais cuidado o grande voo (289
+  chamadas; o lugar já tinha 279 sem a Parte 3) e a escola (mais de 280 mil triângulos em 2 pontos).
+- **Item 4:** só depois da medida, tirar o `?medir` e os `?passo=p3.*` que não servem para teste. Os dois continuam no código.
+- **Dizer se vai para a `main`.** Vai junto a `rajada-no-chao`, de onde esta branch saiu.
+
 ---
 
 ## 6. Riscos

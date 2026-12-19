@@ -1740,7 +1740,7 @@ export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
             });
           }
         } else {
-          novasTentativas += 1;
+          novasTentativas = Math.min(99, novasTentativas + 1); // o mesmo teto do salvo
           if (novasTentativas === 1 && !dados.falouFora) {
             dados.falouFora = true;
             dados.ultimaFalaFilhote = tempoAula;
