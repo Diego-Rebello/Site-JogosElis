@@ -3,6 +3,7 @@
 //
 // Uso, com o servidor do Vite rodando (npm run dev):
 //   node docs/planos/j16-nevoa-r4/medir-folha-1.mjs [http://localhost:5173] [pasta-das-fotos] [passo=p3.fim]
+// Com `passos=n1.chegada,n1.acampamento` no lugar do `passo=`, mede esses passos, cada um no seu lugar (folha 2).
 // O jogo fica parado (`&parado`): o mesmo quadro sai igual toda vez. Cada ponto é medido 2 vezes.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,8 @@ import { setTimeout as esperar } from 'node:timers/promises';
 const [base = 'http://localhost:5173', fotos = '', passo = 'passo=p3.fim'] = process.argv.slice(2);
 
 /** [nome, x, z, y (vazio = no chão), direção em graus: 0 = norte, 90 = leste] */
-const PONTOS = [
+const PASSOS = passo.startsWith('passos=') ? passo.slice(7).split(',') : [];
+const PONTOS = PASSOS.length ? PASSOS.map(p => [p]) : [
   ['Ninho', -48, 238, '', 129],
   ['Santuário', -18, 272, '', 0],
   ['G5, olhando para leste', 500, 100, 30, 90],
@@ -52,7 +54,8 @@ if (fotos) mkdirSync(fotos, { recursive: true });
 
 async function medir([nome, x, z, y, direcao], qualidade, foto) {
   const em = [x, z, y].filter(v => v !== '').join(',');
-  const url = `${base}/Games/ilhas-dos-dragoes/?${passo}&em=${em}&direcao=${direcao}&hora=10&dia=26&nivel=desafio`
+  const onde = PASSOS.length ? `passo=${nome}` : `${passo}&em=${em}&direcao=${direcao}`;
+  const url = `${base}/Games/ilhas-dos-dragoes/?${onde}&hora=10&dia=26&nivel=desafio`
     + `&qualidade=${qualidade}&parado&semSalvar`;
   await cmd('Page.navigate', { url: 'about:blank' });
   await cmd('Page.navigate', { url });
@@ -81,7 +84,7 @@ for (const ponto of PONTOS) {
     if (!igual) falhou = true;
     celulas.push(igual ? `${a.chamadas} · ${a.triangulos}` : `DIFERENTE: ${JSON.stringify([a, b])}`);
   }
-  console.log(`| ${ponto[0]} | ${ponto.slice(1, 4).filter(v => v !== '').join(', ')} · ${ponto[4]}° | ${celulas.join(' | ')} |`);
+  console.log(`| ${ponto[0]} | ${PASSOS.length ? 'o do passo' : `${ponto.slice(1, 4).filter(v => v !== '').join(', ')} · ${ponto[4]}°`} | ${celulas.join(' | ')} |`);
 }
 if (erros.size) { console.log('ERROS', [...erros]); falhou = true; }
 ws.close();

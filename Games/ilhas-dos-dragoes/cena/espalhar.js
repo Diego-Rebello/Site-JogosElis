@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { todasAsIlhas } from '../mundo.js';
+import { ilhasDaFolha } from '../mundo.js';
 import { espalharMundo } from '../espalhamento.js';
 import * as P from './pecas.js';
 
@@ -27,6 +27,7 @@ const FABRICAS = {
   cristalR: () => P.cristais(P.COR.cristalRosa),
   cristalL: () => P.cristais(P.COR.cristalLilas),
   rochaC: () => P.rocha(0xc0704a),
+  rochaP: () => P.rocha(0xd9c6a2),
   secaC: () => P.arvoreSeca(),
   arvoreC: () => P.arvoreRedonda(P.COR.copa3),
   'coral0-0': () => P.coral(P.COR.coral1, 0),
@@ -110,16 +111,16 @@ function matrizDe(item) {
 const TIPOS_PEQUENOS = new Set(['denteLeao', 'samambaia', 'liquen', 'musgo', 'edelvais', 'alga']);
 
 /**
- * Instancia árvores, pedras, plantas e corais por ilha.
+ * Instancia árvores, pedras, plantas e corais das ilhas da folha.
  * Ilhas a mais de 1000 m da câmera são escondidas (exceto quando mostrarTudo = true).
  * Plantas rasteiras pequenas (< 1,5 m) somem além de 450 m para economizar chamadas de desenho.
  */
-export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [] } = {}) {
-  const { porIlha, corais, algas } = espalharMundo(mudas);
+export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folha = 1 } = {}) {
+  const { porIlha, corais, algas } = espalharMundo(mudas, folha);
   const gruposPorIlha = [];
   const instancias = [];
 
-  for (const ilha of todasAsIlhas()) {
+  for (const ilha of ilhasDaFolha(folha)) {
     const grupo = new THREE.Group();
     grupo.name = `espalhamento-${ilha.id}`;
     cena.add(grupo);

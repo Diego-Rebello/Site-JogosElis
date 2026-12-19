@@ -3,8 +3,9 @@
 // ou para baixo: Espaço sempre tira o dragão de qualquer lugar e Shift sempre chega no chão.
 
 import {
-  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasExtras, todasAsIlhas,
+  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasDaFolha, ilhasExtras,
 } from './mundo.js';
+import { folhaDe } from './folhas.js';
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { espalharMundo } from './espalhamento.js';
@@ -51,6 +52,7 @@ export const PERFIS = Object.freeze({
   basalto: ROCHA,
   rochaF: ROCHA,
   rochaC: ROCHA,
+  rochaP: ROCHA,
   rochaMenor: [[0, 0.7], [0.5, 0.65], [0.9, 0]],
   cristalR: CRISTAIS,
   cristalL: CRISTAIS,
@@ -218,11 +220,11 @@ export function definirMudasObstaculos(mudas = []) {
 }
 
 /**
- * Tudo que segura o dragão no arquipélago. `noLeve` é falso no que o modo Leve não desenha (ele
+ * Tudo que segura o dragão numa folha do mapa. `noLeve` é falso no que o modo Leve não desenha (ele
  * mostra só a primeira metade de cada tipo em cada ilha): pedra invisível não pode segurar ninguém.
  */
-export function criarObstaculos() {
-  const { porIlha } = espalharMundo(mudasAtivas);
+export function criarObstaculos(folha = 1) {
+  const { porIlha } = espalharMundo(mudasAtivas, folha);
   const lista = [];
   const por = (item, noLeve) => {
     const perfil = PERFIS[item.tipo];
@@ -248,7 +250,7 @@ export function criarObstaculos() {
     const s = Math.sin(item.giro) * item.escala;
     por({ ...item, tipo, x: item.x + dx * c + dz * s, z: item.z + dz * c - dx * s }, noLeve);
   };
-  for (const ilha of todasAsIlhas()) {
+  for (const ilha of ilhasDaFolha(folha)) {
     const porTipo = new Map();
     for (const item of porIlha[ilha.id]) {
       if (!PERFIS[item.tipo]) continue;
@@ -260,7 +262,9 @@ export function criarObstaculos() {
       itens.forEach((item, i) => por(item, i < mostradas));
     }
   }
-  for (const item of obstaculosDosLugares()) por(item, true);
+  if (folha === 1) {
+    for (const item of obstaculosDosLugares()) por(item, true);
+  }
   return lista;
 }
 
@@ -287,7 +291,7 @@ function criarGrade(lista) {
 
 const BEIRADA = 0.5;
 
-let grades = null;
+let grades = {}; // uma por folha, feita na primeira vez que alguém pergunta
 let assinaturaGrades = null;
 
 function assinaturaIlhasExtras() {
@@ -299,12 +303,16 @@ function assinaturaIlhasExtras() {
 /** O que pode encostar num dragão com o meio do corpo em (x, z). */
 export function obstaculosPerto(x, z, { leve = false } = {}) {
   const assinatura = assinaturaIlhasExtras();
-  if (!grades || assinaturaGrades !== assinatura) {
+  if (assinaturaGrades !== assinatura) {
     assinaturaGrades = assinatura;
-    const todos = criarObstaculos();
-    grades = { normal: criarGrade(todos), leve: criarGrade(todos.filter(o => o.noLeve)) };
+    grades = {};
   }
-  const grade = leve ? grades.leve : grades.normal;
+  const folha = folhaDe(x);
+  if (!grades[folha]) {
+    const todos = criarObstaculos(folha);
+    grades[folha] = { normal: criarGrade(todos), leve: criarGrade(todos.filter(o => o.noLeve)) };
+  }
+  const grade = leve ? grades[folha].leve : grades[folha].normal;
   return grade.get(chave(Math.floor(x / CASA), Math.floor(z / CASA))) ?? NENHUM;
 }
 

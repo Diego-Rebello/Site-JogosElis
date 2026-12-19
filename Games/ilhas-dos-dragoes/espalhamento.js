@@ -1,8 +1,9 @@
 // espalhamento.js — posições determinísticas de árvores, pedras, plantas e corais (PURO).
 
 import {
-  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido, todasAsIlhas,
+  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, ilhasDaFolha, inclinacao, ruido,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 
 export const REGRAS = Object.freeze({
@@ -282,15 +283,54 @@ function espalharIlhaMisteriosa(ilha, mudas = []) {
   return lista;
 }
 
-/** Espalhamento completo do arquipélago: `{ porIlha, corais, algas }`. */
-export function espalharMundo(mudas = []) {
-  const porIlha = {};
-  for (const ilha of todasAsIlhas()) {
-    porIlha[ilha.id] = ilha.id === 'misteriosa'
-      ? espalharIlhaMisteriosa(ilha, mudas)
-      : espalharIlha(ilha);
+/**
+ * A vegetação de RASCUNHO da Ilha das Pegadas, igual à da referência R4: só para a ilha não aparecer pelada
+ * na chegada. A definitiva vem com a R5. Uma linha por tipo: `[tipo, tamanho, quantos, onde serve]`.
+ */
+const RECEITA_DAS_PEGADAS = Object.freeze([
+  ['samambaia', 1.7, 420, (y, s) => y > 4.6 && s < 0.55],
+  ['arvoreF2', 1.5, 90, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['arvore', 1.8, 60, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['palmeira', 1.25, 34, (y, s) => y > 1.4 && y < 4.4 && s < 0.4],
+  ['rochaP', 1.6, 60, (y, s) => y > 1 && s > 0.2],
+]);
+
+function espalharPegadas(ilha) {
+  // A ilha e o acampamento vêm no mesmo pedaço: se a ilha está na lista, ele já chegou.
+  const A = alem()?.ACAMPAMENTO ?? { x: ilha.x, z: ilha.z, plano: 0 };
+  const sorteio = criarSorteio(60413);
+  const lista = [];
+  for (const [tipo, tamanho, quantos, serve] of RECEITA_DAS_PEGADAS) {
+    let postos = 0;
+    for (let k = 0; k < 9000 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = Math.sqrt(sorteio()) * (ilha.raio - 1);
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      // a praia do acampamento e o meio da ilha, onde fica o farol, ficam livres
+      if (Math.hypot(x - A.x, z - A.z) < A.plano + 5 || (x < A.x && Math.abs(z - A.z) < 30)) continue;
+      if (Math.hypot(x - ilha.x, z - ilha.z) < 12) continue;
+      const y = alturaDoTerreno(x, z);
+      if (!serve(y, inclinacao(x, z))) continue;
+      const escala = tamanho * (0.75 + sorteio() * 0.6);
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala });
+      postos += 1;
+    }
   }
-  const corais = espalharCorais();
-  const algas = espalharAlgas();
-  return { porIlha, corais, algas };
+  return lista;
+}
+
+const ESPALHAR_PROPRIO = {
+  misteriosa: espalharIlhaMisteriosa,
+  pegadas: espalharPegadas,
+};
+
+/** Espalhamento completo de uma folha: `{ porIlha, corais, algas }`. */
+export function espalharMundo(mudas = [], folha = 1) {
+  const porIlha = {};
+  for (const ilha of ilhasDaFolha(folha)) {
+    porIlha[ilha.id] = (ESPALHAR_PROPRIO[ilha.id] ?? espalharIlha)(ilha, mudas);
+  }
+  if (folha !== 1) return { porIlha, corais: [], algas: [] };
+  return { porIlha, corais: espalharCorais(), algas: espalharAlgas() };
 }

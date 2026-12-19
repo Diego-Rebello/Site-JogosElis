@@ -1,5 +1,6 @@
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
@@ -376,7 +377,7 @@ export function criarHud({
 
     const quad = quadradoDe(posicao.x, posicao.z);
     const prox = ilhaMaisProxima(posicao.x, posicao.z);
-    let localTexto = prox.d <= 1.15 ? prox.ilha.nome : 'Mar aberto';
+    let localTexto = prox.d <= 1.15 ? prox.ilha.nome : (folhaDe(posicao.x) === 1 ? 'Mar aberto' : 'Além da névoa');
     if (distanciaAteIlhasDoCeu(posicao) <= 8) localTexto = 'Ilhas do Céu';
     if (quad !== ultimoQuadrado || localTexto !== ultimaIlha) {
       ultimoQuadrado = quad;

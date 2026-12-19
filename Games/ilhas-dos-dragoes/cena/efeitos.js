@@ -5,6 +5,7 @@ import {
   pontoMaisProximo,
 } from '../caderno.js';
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
+import { folhaDe } from '../folhas.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { alvosFaroProximos } from '../poderes.js';
 import { PEROLAS_LAGOA, POLEIROS_SANTUARIO } from '../amigos.js';
@@ -36,7 +37,7 @@ function geometriaDaPegada() {
  * - brilhos ✨ (um único THREE.Points que pisca para entradas ainda não descobertas)
  * - brilho dourado de crescimento por 3 s em volta do dragão
  */
-export function criarEfeitos(cena) {
+export function criarEfeitos(cena, { folha = 1 } = {}) {
   // -------- Brilhos ✨ (um único THREE.Points) --------
   const posBrilhos = new Float32Array(MAX_BRILHOS * 3);
   const faseBrilhos = new Float32Array(MAX_BRILHOS);
@@ -180,7 +181,7 @@ export function criarEfeitos(cena) {
   instEstrelas.castShadow = false;
   instEstrelas.receiveShadow = false;
   instEstrelas.frustumCulled = false;
-  cena.add(instEstrelas);
+  if (folha === 1) cena.add(instEstrelas); // as 100 estrelas moram na folha 1
 
   const matrizEstrela = new THREE.Matrix4();
   const posEstrelaV = new THREE.Vector3();
@@ -885,7 +886,7 @@ export function criarEfeitos(cena) {
     geoBrilhos.setDrawRange(0, n);
 
     // Alfinete
-    if (estado.alfinete) {
+    if (estado.alfinete && folhaDe(estado.alfinete.x) === folha) {
       const distCam = Math.hypot(estado.alfinete.x - ref.x, estado.alfinete.z - ref.z);
       luzAlfinete.visible = distCam <= 1100;
       luzAlfinete.position.set(estado.alfinete.x, 0, estado.alfinete.z);
@@ -895,7 +896,7 @@ export function criarEfeitos(cena) {
     }
 
     // Fita guia (apenas no Passeio quando há alvo a >= 30 m)
-    const guia = contexto.guia;
+    const guia = contexto.guia && folhaDe(contexto.guia.x) === folha ? contexto.guia : null;
     if (estado.nivel === 'passeio' && guia) {
       const distAlvo = Math.hypot(guia.x - ref.x, guia.z - ref.z);
       if (distAlvo >= 30) {

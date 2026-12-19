@@ -686,4 +686,5 @@ habilidades da BNCC foram lidas em sites de educação, e não no documento do M
 4. ~~O Claude escreve o plano das Fases 2 a 5.~~ Feito em 2026-12-19:
    [plano](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). Ele muda 5 detalhes desta proposta (W5, W6, W8, W12 e W14).
    O Diego aprovou as decisões W1 a W18 no mesmo dia; na W11, escolheu que a Elis junte os presentes nas ilhas.
-5. A próxima etapa de código é a N0B, quando o Diego mandar.
+5. **A Fase 0 (N0A–N0D) está pronta na branch local desde 2026-12-19.** Para ir à `main`, falta o ok do Diego. A próxima
+   etapa de código é a N1A.

@@ -3,10 +3,13 @@
 import {
   ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { criarEstadoIlhaNova, normalizarIlhaNovaRaso } from './ilha-nova-base.js';
 import { IDS_DO_ALEM, criarEstadoAlem, normalizarAlem } from './alem-base.js';
-import { DIVISA, TAMANHO_DA_FOLHA, distanciaAoCentroDaFolha } from './folhas.js';
+import {
+  DIVISA, TAMANHO_DA_FOLHA, distanciaAoCentroDaFolha, folhaDe,
+} from './folhas.js';
 import { definirMudasObstaculos } from './obstaculos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
@@ -132,6 +135,14 @@ function normalizarPosicao(pos, nevoaAberta) {
     direcao: limparNumero(pos.direcao, 0, 360, 0),
     modo: ['chao', 'voo', 'nadando', 'mergulho'].includes(pos.modo) ? pos.modo : 'chao',
   };
+}
+
+/**
+ * V13: o salvo está na folha 2, mas o pedaço novo não veio (a internet caiu no meio). Ela acorda no Ninho,
+ * com tudo o mais guardado; para voltar, é só atravessar de novo.
+ */
+export function acordarNoNinho(estado) {
+  return { ...estado, posicao: criarEstado({ etapa: 'jogando' }).posicao };
 }
 
 /** Normaliza qualquer objeto carregado, ignorando IDs desconhecidos e mantendo faixas seguras. */
@@ -372,8 +383,12 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   }
 
   const ilhasAntes = ilhasExtras();
-  const extra = expansao()?.criarIlhaExtra?.(atual.ilhaNova) ?? null;
-  definirIlhasExtras(extra ? [extra] : []);
+  // A Ilha das Pegadas só entra na lista de quem está na folha 2: na folha 1 ela apareceria nas listas de lá.
+  const naFolha2 = atual.alem?.aberta === true && folhaDe(atual.posicao?.x) === 2;
+  definirIlhasExtras([
+    expansao()?.criarIlhaExtra?.(atual.ilhaNova),
+    naFolha2 ? alem()?.ilhaDasPegadas?.() : null,
+  ].filter(Boolean));
 
   try {
     const estadoNorm = normalizar(atual);

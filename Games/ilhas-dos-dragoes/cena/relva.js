@@ -6,6 +6,7 @@ import {
   COR_CHAO, ILHAS_DO_CEU, LUGARES, RIOS, alturaDoTerreno, corDoChao, criarSorteio,
   ilhasExtras, inclinacao, ruido, todasAsIlhas, topoDaIlhaDoCeu,
 } from '../mundo.js';
+import { FOLHAS, folhaDe } from '../folhas.js';
 import { expansao } from '../expansao-ponte.js';
 import { CAMINHO_CACHOEIRA } from '../amigos.js';
 import { BICHOS_DADOS, posicaoDoBicho } from '../bichos.js';
@@ -89,7 +90,7 @@ function flor() {
   return g;
 }
 
-let gradeProibida = null;
+let gradesProibidas = {}; // uma por folha do mapa
 let assinaturaGradeRelva = null;
 
 function assinaturaIlhasExtras() {
@@ -142,12 +143,38 @@ function distSegSq(px, pz, ax, az, bx, bz) {
   return (px - cx) ** 2 + (pz - cz) ** 2;
 }
 
-/** Constrói uma única vez o índice espacial de lugares planos, rios, segredos, bichos, plantas e estrelas. */
-function garantirGradeProibida() {
+/** Constrói uma única vez por folha o índice espacial do que não pode ter capim em cima. */
+function garantirGradeProibida(folha = 1) {
   const assinatura = assinaturaIlhasExtras();
-  if (gradeProibida && assinaturaGradeRelva === assinatura) return gradeProibida;
-  assinaturaGradeRelva = assinatura;
-  const grade = new Map();
+  if (assinaturaGradeRelva !== assinatura) {
+    assinaturaGradeRelva = assinatura;
+    gradesProibidas = {};
+  }
+  if (!gradesProibidas[folha]) {
+    const grade = new Map();
+    if (folha === 1) proibirLugaresDaFolha1(grade);
+    proibirPlantasDoCaderno(grade, folha);
+    // Aquece a grade de obstáculos para evitar trava no primeiro quadro de voo
+    obstaculosPerto(FOLHAS[folha].x, FOLHAS[folha].z);
+    gradesProibidas[folha] = grade;
+  }
+  return gradesProibidas[folha];
+}
+
+/** As plantas espalhadas que estão no caderno ficam com 1,5 m limpos em volta. */
+function proibirPlantasDoCaderno(grade, folha) {
+  const { porIlha } = espalharMundo([], folha);
+  for (const itens of Object.values(porIlha)) {
+    for (const item of itens) {
+      if (PLANTAS_DO_CADERNO_ESPALHADAS.has(item.tipo)) {
+        inserirDisco(grade, item.x, item.z, 1.5);
+      }
+    }
+  }
+}
+
+/** Lugares planos, rios, segredos, bichos, plantas com ponto marcado e estrelas: tudo mora na folha 1. */
+function proibirLugaresDaFolha1(grade) {
   const misteriosa = ilhasExtras().find(i => i.id === 'misteriosa');
 
   // 1. Lugares planos (Ninho, Relógio de Sol, Campo de Pouso, Lago, mirantes, etc.)
@@ -205,15 +232,7 @@ function garantirGradeProibida() {
     }
   }
 
-  // 5. Plantas do caderno (1,5 m limpos)
-  const { porIlha } = espalharMundo();
-  for (const itens of Object.values(porIlha)) {
-    for (const item of itens) {
-      if (PLANTAS_DO_CADERNO_ESPALHADAS.has(item.tipo)) {
-        inserirDisco(grade, item.x, item.z, 1.5);
-      }
-    }
-  }
+  // 5. Plantas do caderno com ponto marcado (1,5 m limpos)
   for (const e of ENTRADAS) {
     if (e.aba !== 'plantas') continue;
     if (e.onde?.tipo === 'ponto' && (e.onde.y === undefined || e.onde.y >= 0)) {
@@ -229,16 +248,11 @@ function garantirGradeProibida() {
   for (const est of ESTRELAS_DO_MUNDO) {
     if (!est.submersa) inserirDisco(grade, est.x, est.z, 1.5, est.y);
   }
-
-  // Aquece a grade de obstáculos para evitar trava no primeiro quadro de voo
-  obstaculosPerto(0, 0);
-  gradeProibida = grade;
-  return grade;
 }
 
 /** Confere se um ponto (x, z, y) cai dentro de alguma área proibida para capim e flores. */
 export function estaProibidoNaRelva(x, z, y) {
-  const grade = garantirGradeProibida();
+  const grade = garantirGradeProibida(folhaDe(x));
   const lista = grade.get(chaveGrade(Math.floor(x / QUADRA_DA_RELVA), Math.floor(z / QUADRA_DA_RELVA)));
   if (lista) {
     for (const item of lista) {
@@ -410,7 +424,7 @@ function alturaDeReferencia(x, y, z) {
   return chao;
 }
 
-export function criarRelva(cena, { qualidade = 'normal' } = {}) {
+export function criarRelva(cena, { qualidade = 'normal', folha = 1 } = {}) {
   const uTempo = { value: 0 };
   const uFoco = { value: new THREE.Vector3() };
   const uCorpo = { value: new THREE.Vector3(0, -1000, 0) };
@@ -468,7 +482,7 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
   let ultimoZ = Infinity;
   let pendente = false;
 
-  if (ativo) garantirGradeProibida();
+  if (ativo) garantirGradeProibida(folha);
 
   function guardarNoCache(k, q) {
     if (cache.size >= MAX_CACHE) {
@@ -604,7 +618,7 @@ export function criarRelva(cena, { qualidade = 'normal' } = {}) {
       pendente = false;
       return;
     }
-    garantirGradeProibida();
+    garantirGradeProibida(folha);
     ultimoX = Infinity;
     ultimoZ = Infinity;
   }

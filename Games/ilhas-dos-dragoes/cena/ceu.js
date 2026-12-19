@@ -88,6 +88,8 @@ const COR_NUVEM_NOITE = new THREE.Color(0x3a4a78);
  * as 1.600 estrelas, Cruzeiro do Sul, Três Marias, Vênus, vaga-lumes e a lanterna do ninho.
  */
 export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
+  let paletas = PRE_CORES;
+  let nevoaDaFolha = null; // { dia: [perto, longe], noite: [perto, longe] } na folha 2; null na folha 1
   const faixa = CEU[hora] ? hora : 'dia';
   const cfg = CEU[faixa];
   const q = QUALIDADES[qualidade] ?? QUALIDADES.normal;
@@ -510,7 +512,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       for (const k of KEYS_PALETA) {
         const peso = w[k];
         if (!peso) continue;
-        const p = PRE_CORES[k];
+        const p = paletas[k];
         acumularCor(corTmpTopo, p.topo, peso);
         acumularCor(corTmpHor, p.horizonte, peso);
         acumularCor(corTmpBaixo, p.baixo, peso);
@@ -530,6 +532,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       hemi.intensity = hemiInt;
       sol.color.copy(corTmpSol);
       sol.intensity = solInt;
+
+      if (nevoaDaFolha) aplicarNevoaDaFolha(fatorNoite);
 
       // Posições de Sol e Lua
       const vSol = direcaoDoSol(h);
@@ -626,6 +630,37 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  function aplicarNevoaDaFolha(fatorNoite) {
+    const { dia: deDia, noite: deNoite } = nevoaDaFolha;
+    aplicarNevoa(
+      THREE.MathUtils.lerp(deDia[0], deNoite[0], fatorNoite),
+      THREE.MathUtils.lerp(deDia[1], deNoite[1], fatorNoite),
+    );
+  }
+
+  /**
+   * Troca o céu para o de outra folha do mapa, antes de montar o resto da cena: as cores, a névoa (a mesma
+   * em todas as qualidades) e o lugar das nuvens. Vaga-lumes, lanterna do Ninho e chuva ficam na folha 1.
+   * O amanhecer e a tarde guardam um pouco da cor de sempre por baixo da névoa.
+   */
+  function vestirFolha({ x, z, nevoa, ceu: cores }) {
+    const comNevoa = (k, { topo, horizonte }, quanto) => {
+      const p = PRE_CORES[k];
+      const cor = p.horizonte.clone().lerp(new THREE.Color(horizonte), quanto);
+      return { ...p, topo: p.topo.clone().lerp(new THREE.Color(topo), quanto), horizonte: cor, baixo: cor };
+    };
+    paletas = {
+      amanhecer: comNevoa('amanhecer', cores.dia, 0.65),
+      dia: comNevoa('dia', cores.dia, 1),
+      tarde: comNevoa('tarde', cores.dia, 0.65),
+      noite: comNevoa('noite', cores.noite, 1),
+    };
+    nevoaDaFolha = nevoa;
+    for (const inst of instNuvens) inst.position.set(x, 0, z);
+    cena.remove(pontosVagalumes, luzNinho, grupoChuva);
+    atualizarTempo(faixa === 'noite' ? 22 : 9);
+  }
+
   function aplicarNevoa(near, far) {
     nevoaNormal = [near, far];
     if (!submersoAtual) {
@@ -636,11 +671,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
 
   function aplicarQualidade(modo) {
     const qNovo = QUALIDADES[modo] ?? QUALIDADES.normal;
-    nevoaNormal = [qNovo.nevoa[0], qNovo.nevoa[1]];
-    if (!submersoAtual) {
-      cena.fog.near = qNovo.nevoa[0];
-      cena.fog.far = qNovo.nevoa[1];
-    }
+    // Na folha 2 a névoa é da história: trocar de qualidade não pode trazer a da folha 1 de volta.
+    if (!nevoaDaFolha) aplicarNevoa(qNovo.nevoa[0], qNovo.nevoa[1]);
     sol.castShadow = qNovo.sombra;
     atualizarContagemNuvens(qNovo.nuvens);
     if (qNovo.mapaSombra) {
@@ -754,6 +786,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     iluminarFesta,
     configurarSombraGeral,
     aplicarNevoa,
+    vestirFolha,
     definirSubmerso,
     get submerso() {
       return submersoAtual;

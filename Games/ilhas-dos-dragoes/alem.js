@@ -1,0 +1,9 @@
+// alem.js — entrada única do pedaço dinâmico da expansão “Além da névoa”.
+//
+// Nenhum nome daqui pode existir também em expansao.js: com `export *` repetido, um dos dois some sem
+// erro nenhum. O teste da N0D compara as duas listas.
+
+export * from './ilha-das-pegadas.js';
+export * from './travessia.js';
+export * from './cena/pecas-alem.js';
+export * from './cena/alem.js';

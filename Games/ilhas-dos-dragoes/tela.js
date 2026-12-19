@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import {
   ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, definirIlhasExtras, ilhaMaisProxima, ilhasExtras, noChao,
 } from './mundo.js';
+import { alem, carregarAlem } from './alem-ponte.js';
 import { carregarExpansao, expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import {
   ENTRADAS_ORIGINAIS, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS,
 } from './ilha-nova-base.js';
@@ -55,6 +57,7 @@ import {
   direcaoDaLua, direcaoDoSol, estadoClima, estrelaCadenteNoInstante,
 } from './tempo.js';
 import {
+  acordarNoNinho,
   carregar,
   estrelasDoPassaporte,
   gravarSalvo,
@@ -77,6 +80,9 @@ import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
 import { criarModeloSegredoEstudio, criarSegredosCena } from './cena/segredos.js';
 import { criarEfeitos } from './cena/efeitos.js';
+import {
+  amigosVazios, bichosVazios, lugaresVazios, segredosVazios,
+} from './cena/vazia.js';
 import { criarRetratos } from './cena/retratos.js';
 import {
   aplicarEnfeiteDragao,
@@ -290,7 +296,10 @@ async function iniciarJogo() {
       || VISTAS_EXPANSAO.has(opcoesDev.vista)
     )
   );
-  if (precisaExpansaoInicial) {
+  // Com a névoa aberta, o pedaço novo vem junto: é ele que tem a ilha do outro lado.
+  const passoN1 = import.meta.env.DEV && opcoesDev.passo.startsWith('n1.') ? opcoesDev.passo.split('.')[1] : '';
+  const precisaAlemInicial = Boolean(salvoInicial.existe && salvoInicial.estado?.alem?.aberta) || Boolean(passoN1);
+  if (precisaExpansaoInicial || precisaAlemInicial) {
     const btnContinuarTmp = document.getElementById('btn-continuar-inicio');
     let avisoDemora = null;
     if (btnContinuarTmp && salvoInicial.existe) {
@@ -300,18 +309,21 @@ async function iniciarJogo() {
         btnContinuarTmp.textContent = 'Abrindo…';
       }, 300);
     }
-    try {
-      await carregarExpansao();
-    } catch {
-      /* offline ou indisponível: segue sem o pedaço até o próximo sono ou carregamento */
-    }
+    // offline ou indisponível: segue sem o pedaço que faltar até o próximo sono ou carregamento
+    await Promise.allSettled([
+      precisaExpansaoInicial ? carregarExpansao() : null,
+      precisaAlemInicial ? carregarAlem() : null,
+    ]);
     if (avisoDemora) clearTimeout(avisoDemora);
     if (btnContinuarTmp) {
       btnContinuarTmp.textContent = 'Continuar';
       btnContinuarTmp.disabled = false;
     }
-    if (expansao() && salvoInicial.existe) {
+    if ((expansao() || alem()) && salvoInicial.existe) {
       salvoInicial = lerSalvo(window.localStorage);
+    }
+    if (salvoInicial.existe && folhaDe(salvoInicial.estado.posicao.x) === 2 && !alem()?.ilhaDasPegadas) {
+      salvoInicial = { ...salvoInicial, estado: acordarNoNinho(salvoInicial.estado) };
     }
   }
   const expInicial = expansao();
@@ -481,9 +493,10 @@ async function iniciarJogo() {
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo && expInicial) {
       const partesPasso = opcoesDev.passo.split('.');
-      const ehParte3Passo = partesPasso[0] === 'p3';
+      // os `n1.*` partem do mundo do fim da Parte 3
+      const ehParte3Passo = partesPasso[0] === 'p3' || Boolean(passoN1);
       if (ehParte3Passo) {
-        const subP3 = partesPasso[1] || 'abertura';
+        const subP3 = passoN1 ? 'fim' : (partesPasso[1] || 'abertura');
         const nivelPasso = opcoesDev.nivel || 'desafio';
         faseDev = opcoesDev.ilha ?? 3;
         const circsCap3 = expInicial.calcularCirculosDeTerra(expInicial.PRAIA_DO_BERCARIO, nivelPasso === 'passeio' ? 2 : 3);
@@ -1012,6 +1025,20 @@ async function iniciarJogo() {
     }
   }
 
+  if (import.meta.env.DEV && passoN1 && expInicial) {
+    const { aplicarPassoDoAlem } = await import('./alem-passos.js');
+    estado = aplicarPassoDoAlem(estado, passoN1, { em: opcoesDev.em, direcao: opcoesDev.direcao });
+  }
+
+  // A página monta uma folha do mapa por vez, decidida aqui: onde ela está ou, na tela inicial, onde o salvo
+  // está (V12). Trocar de folha é recarregar.
+  const posicaoDeInicio = (estado.etapa === 'jogando' ? estado : salvoInicial.estado)?.posicao;
+  const folhaDaCena = !vistaFixa && folhaDe(posicaoDeInicio?.x ?? 0) === 2 ? 2 : 1;
+  const cenario = folhaDaCena === 2 ? alem().CENARIO_DO_ALEM : null;
+  if (cenario) ceu.vestirFolha(cenario);
+  /** Para onde a tela inicial olha e onde o mundo é montado primeiro. */
+  const focoDoInicio = () => (folhaDaCena === 2 ? noChao(alem().ACAMPAMENTO) : aoLadoDe('ninho'));
+
   let focoInicial = { x: estado.posicao.x, z: estado.posicao.z };
   let detalheFixo = 0;
 
@@ -1147,27 +1174,32 @@ async function iniciarJogo() {
         break;
     }
   } else if (estado.etapa !== 'jogando') {
-    const n = aoLadoDe('ninho');
+    const n = focoDoInicio();
     focoInicial = { x: n.x, z: n.z };
   }
 
   const mudasIniciais = (estado.ilhaNova?.mudas?.length ? estado.ilhaNova.mudas : salvoInicial.estado?.ilhaNova?.mudas) ?? [];
   definirMudasObstaculos(mudasIniciais);
-  const terreno = criarTerreno(cena, focoInicial, { detalheFixo, qualidade: opcoesDev.qualidade });
+  const terreno = criarTerreno(cena, focoInicial, {
+    detalheFixo, qualidade: opcoesDev.qualidade, folha: folhaDaCena, corDoFundo: cenario?.fundoDoMar,
+  });
   const agua = criarAgua(cena, {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
+    folha: folhaDaCena, tons: cenario?.mar,
   });
-  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais });
-  const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade });
-  const bichos = criarBichos(cena);
-  const amigosCena = criarAmigosCena(cena);
-  const lugares = criarLugares(cena, {
-    braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
-  });
+  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais, folha: folhaDaCena });
+  const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade, folha: folhaDaCena });
+  const naFolha1 = folhaDaCena === 1;
+  const bichos = naFolha1 ? criarBichos(cena) : bichosVazios();
+  const amigosCena = naFolha1 ? criarAmigosCena(cena) : amigosVazios();
+  const lugares = naFolha1
+    ? criarLugares(cena, { braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0 })
+    : lugaresVazios();
   let ilhaNovaCena = null;
   let ilhaParte2Cena = null;
   let ilhaParte3Cena = null;
   function garantirIlhaNovaCena() {
+    if (!naFolha1) return null;
     const exp = expansao();
     if (!ilhaNovaCena && exp?.criarIlhaNovaCena) {
       ilhaNovaCena = exp.criarIlhaNovaCena(cena, { qualidade: rend.qualidade });
@@ -1181,8 +1213,8 @@ async function iniciarJogo() {
     return ilhaNovaCena;
   }
   garantirIlhaNovaCena();
-  const segredosCena = criarSegredosCena(cena);
-  const efeitos = criarEfeitos(cena);
+  const segredosCena = naFolha1 ? criarSegredosCena(cena) : segredosVazios();
+  const efeitos = criarEfeitos(cena, { folha: folhaDaCena });
   const objetoNinho = lugares.objetos.ninho;
   const objetoOvo = objetoNinho?.userData?.ovo ?? null;
 
@@ -2295,7 +2327,8 @@ async function iniciarJogo() {
       climaAtual.arcoIris = true;
     }
     const cadenteAtual = estrelaCadenteNoInstante({ dia, hora: h });
-    ultimoClimaCena = ceu.atualizarClima(climaAtual, cadenteAtual, t);
+    // A chuva do dia é sempre numa ilha da folha 1: do outro lado não chove nem tem arco-íris.
+    ultimoClimaCena = ceu.atualizarClima(naFolha1 ? climaAtual : null, cadenteAtual, t);
   }
 
   // Modo Automático (2.4 / C1): começa no Normal; mede de novo ao mudar de ilha e só rebaixa
@@ -3438,6 +3471,11 @@ async function iniciarJogo() {
   }
 
   function posicionarCameraNinho() {
+    if (!naFolha1) {
+      const { cam, mira } = alem().TELA_INICIAL_DO_ALEM;
+      olhar(cam, mira);
+      return;
+    }
     const n = aoLadoDe('ninho');
     if (estado.etapa === 'nome') {
       // Coloca o filhote visível no lado direito da tela, bem livre do painel
@@ -4068,6 +4106,7 @@ async function iniciarJogo() {
     }
   } else if (querNovoJogo) {
     estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
+    posicionarCameraNinho(); // sem isto a câmera ficava em (0, 0, 0), debaixo do mar, atrás do painel
     atualizarBotoesNivelInicio();
     atualizarTelasComeco();
   } else {
@@ -4397,7 +4436,7 @@ async function iniciarJogo() {
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
   relva.atualizar(
     opcoesDev.parado ? opcoesDev.tempo : 0,
-    vistaFixa ? focoRelvaFixa() : (estado.etapa === 'jogando' ? estado.posicao : aoLadoDe('ninho')),
+    vistaFixa ? focoRelvaFixa() : (estado.etapa === 'jogando' ? estado.posicao : focoDoInicio()),
     { imediato: opcoesDev.parado, congelarVento: movReduzido() },
   );
 
@@ -4562,8 +4601,8 @@ async function iniciarJogo() {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-        relva.atualizar(t, aoLadoDe('ninho'), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua || opcoesDev.passo.startsWith('p3.'))) {
+        relva.atualizar(t, focoDoInicio(), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua || opcoesDev.passo.startsWith('p3.') || passoN1)) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;

@@ -80,8 +80,8 @@ Tudo está no [LEIA-ME da R4](j16-nevoa-r4/LEIA-ME.md). Aqui vai só o que cada 
 |---|---|---|---|
 | `folhas.js` | `Games/ilhas-dos-dragoes/folhas.js` | N0B | Principal. Não importa nada: o `mundo.js` é que importa dele |
 | `ilha-das-pegadas.js` | `Games/ilhas-dos-dragoes/ilha-das-pegadas.js` | N0D | Pedaço `alem`. O miolo é rascunho até a R5 |
-| `travessia.js` | `Games/ilhas-dos-dragoes/travessia.js` | N1B | Pedaço `alem` |
-| `pecas-alem.js` | `Games/ilhas-dos-dragoes/cena/pecas-alem.js` | N1B | Pedaço `alem` |
+| `travessia.js` | `Games/ilhas-dos-dragoes/travessia.js` | N0D (o uso é da N1B) | Pedaço `alem` |
+| `pecas-alem.js` | `Games/ilhas-dos-dragoes/cena/pecas-alem.js` | N0D (o uso é da N1B) | Pedaço `alem` |
 | `alem.css` | fim de `ilhas-dos-dragoes.css`, “ALÉM DA NÉVOA — FASE 1” | N1A | — |
 | `figuras/*.svg` | `public/figuras/dragoes/` | N1A | `nevoa`, `barraca`, `pegada`. Nenhuma existe lá hoje |
 | `desenharFolha2` (de `telas.js`) | `alem-telas.js` | N1D | O resto de `telas.js` é marcação-alvo e não vai |
@@ -318,8 +318,9 @@ das samambaias; (2) terreno com mais detalhe só a até 150 m; (3) parede com 80
 | `dados.js`, `caderno-tela.js` | mexe | aba e entradas | N1A |
 | `alem-fase1.js` | novo | pistas, ações e etapas da Fase 1, puro | N1A–N1D |
 | `alem-telas.js` | novo | folha rasgada, Mesa e página I–P | N1A, N1D |
-| `travessia.js`, `cena/pecas-alem.js` | novos | cópias da R4 | N1B |
-| `cena/alem.js` | novo | parede, acampamento e o amigo da vez | N1B, N1C |
+| `travessia.js`, `cena/pecas-alem.js` | novos | cópias da R4 | N0D |
+| `cena/alem.js` | novo | cores da folha 2 (N0D); parede, acampamento e o amigo da vez | N0D, N1B, N1C |
+| `alem-passos.js` | novo | os `?passo=n1.*`, só no `npm run dev` | N0D |
 | `cena/pecas.js` | mexe | a árvore da Coruja (V11) | N1A |
 | `mapa-tela.js` | mexe | os 1.600 fixos e as 2 páginas | N0B, N1D |
 | `index.html`, `ilhas-dos-dragoes.css` | mexe | cortina, abas, linha da pausa | N1A–N1D |
@@ -420,7 +421,7 @@ jogar nem o jogo de hoje.
 
 **Aceite:** o jogo de hoje não muda em nada.
 
-**Feita em 2026-12-19.** Testes em `tests/ilhas-dos-dragoes-nevoa-n0b.test.js` (8). O ouro da N0A passou sem regravar.
+**Feita em 2026-12-19.** Testes em `tests/ilhas-dos-dragoes-nevoa-n0b.test.js` (7). O ouro da N0A passou sem regravar.
 
 - O `mundo.js` tem uma cópia em `docs/planos/j16-dragoes-referencia/`, com teste de texto igual. Ela e o `folhas.js`
   acompanham: quem mexer num mexe no outro.
@@ -489,6 +490,36 @@ Os `?passo=` de teste (só no `npm run dev`): `n1.chamado`, `n1.passagem`, `n1.c
 
 **Antes de ir para a `main`:** com a Fase 1 ainda fora, `alem.aberta` **não pode virar `true` sozinha**. A
 `abrirAlemSeNaHora` só entra na N1A.
+
+**Feita em 2026-12-19. Aceite cumprido.** Testes em `tests/ilhas-dos-dragoes-nevoa-n0d.test.js` (33).
+
+| O que | Medido | Teto |
+|---|---|---|
+| Folha 1, nos 6 pontos da N0A, com a névoa fechada e aberta | idêntico à tabela da N0A, em chamadas e em triângulos | igual |
+| `?passo=n1.chegada`, Bonito | 85 chamadas · 225.916 triângulos | 260 · 280 mil |
+| Os outros passos na folha 2 | até 85 chamadas · 232.972 triângulos | 260 · 280 mil |
+| Recarregar na folha 2, CPU 4 vezes mais lenta | 1,3 s | 5 s |
+| Recarregar na folha 1, CPU 4 vezes mais lenta | 2,7 s, igual à N0A | 5 s |
+| `npm run conferir` | 33 páginas, 0 com erro | 0 |
+
+Para medir a folha 2: `medir-folha-1.mjs http://localhost:5173 '' passos=n1.chegada,n1.acampamento`. Captura:
+`j16-nevoa-r4/capturas/jogo-n0d-chegada.jpg`, ao lado da `chegada.jpg`.
+
+No navegador, com a versão pronta e sem o service worker, a página com a névoa fechada pede só o `expansao`. Com o
+`alem` bloqueado, o `?passo=n1.chegada` e um salvo na folha 2 abrem no Ninho.
+
+O que ficou diferente do plano:
+- **`travessia.js` e `cena/pecas-alem.js` vieram já nesta etapa.** As cores da folha 2 e as posições dos `?passo=` são
+  deles, e copiar números criaria uma segunda verdade. Nenhum jogo os usa antes da N1B.
+- **V13 é decidida no `tela.js`, e não no normalizador** (`acordarNoNinho`, em `salvar.js`). Assim, abrir uma cópia sem
+  o pedaço não perde o lugar onde ela estava.
+- **As 100 estrelas, o alfinete e a fita do Passeio da folha 1** também não aparecem na folha 2.
+- **Amanhecer e tarde** na folha 2 são 65% da cor da névoa e 35% da cor de sempre. O plano só falava do dia e da noite.
+- **Um conserto antigo:** em “Novo jogo”, depois de recarregar, a câmera ficava debaixo do mar, atrás do painel. Agora
+  ela mostra o Ninho.
+
+**Para a R5:** o capim só nasce nos tons de verde do `mundo.js`, e a ilha usa outros. Por isso ela está sem capim,
+igual à R4. Para ter, é usar os mesmos tons, como fez a Ilha Misteriosa.
 
 ### Fase 1 — A travessia
 

@@ -7,7 +7,9 @@ import {
   FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import { criarEstadoAlem } from './alem-base.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
@@ -341,6 +343,8 @@ const RELOGIO_DE_SOL = LUGARES.find(l => l.id === 'relogio-de-sol');
 export function acaoPerto(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return null;
   const p = estado.posicao;
+  // Além da névoa, nada da folha 1 compete: quem responde é o pedaço novo.
+  if (folhaDe(p.x) === 2) return alem()?.acaoPerto?.(estado, contexto) ?? null;
   const perto = (lugar, raio) => Math.hypot(p.x - lugar.x, p.z - lugar.z) <= raio;
   // 1. Falar (Coruja a 12 m, amigo a 8 m, Relógio, Armário)
   if (perto(CASA_CORUJA, 12)) {
@@ -656,10 +660,14 @@ export function passo(estado, entrada, dt, contexto = {}) {
   }
 
   // Explora a névoa do mapa
-  const bitsAtuais = deBase64(proximo.mapa);
-  const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
-  if (resMapa.mudou) {
-    proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+  // (na folha 2, não: em x = 820 o raio de 90 m ainda alcança a coluna H da folha 1)
+  const folha = folhaDe(estadoDoVoo.x);
+  if (folha === 1) {
+    const bitsAtuais = deBase64(proximo.mapa);
+    const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
+    if (resMapa.mudou) {
+      proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+    }
   }
 
   // Corrente de ar descobre automaticamente "corrente-de-ar" (B3)
@@ -863,7 +871,9 @@ export function passo(estado, entrada, dt, contexto = {}) {
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
   }
 
-  const resIlha = expansao()?.atualizarIlhaNova?.(proximo, entrada, dt, contexto) ?? { estado: proximo, eventos: [] };
+  const resIlha = (folha === 1
+    ? expansao()?.atualizarIlhaNova?.(proximo, entrada, dt, contexto)
+    : alem()?.atualizar?.(proximo, entrada, dt, contexto)) ?? { estado: proximo, eventos: [] };
   proximo = resIlha.estado;
   if (resIlha.eventos.length > 0) {
     eventos.push(...resIlha.eventos);
