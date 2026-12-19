@@ -757,6 +757,23 @@ Seção 3.11: `foto.js`, a tecla F, o botão do cartão, o clarão e o aviso, o 
 
 **Captura:** `tela-foto`, ao lado da R3.
 
+**Feito em 2026-12-19** (Claude):
+- `foto.js` (no principal): `pedirFoto`, `podeFotografar`, `nomeDaFoto` e `tirarFotoSePedida`, chamada pelo
+  `cena/renderizador.js` logo depois do desenho de cada quadro. O renderer segue sem `preserveDrawingBuffer`.
+- `cena/efeitos.js`: `esconderMarcas()` tira do quadro a fita do Passeio e a luz do alfinete e devolve como estavam.
+- `tela.js`: a tecla F, o botão “Tirar foto” do cartão final, o clarão (0,15 s) e o aviso (2 s). Com “Movimento
+  reduzido”, não há clarão. Ctrl+F e Cmd+F continuam sendo a busca do navegador.
+- `index.html`: “**F** foto” na linha de teclas.
+- `tests/ilhas-dos-dragoes-parte3-3f.test.js` (5 testes).
+- **Diferença do plano:** o F também não vale com o mapa, o Armário ou qualquer outra janela aberta, só com o cartão
+  final. Se o navegador não devolver o PNG, o aviso diz “Não consegui salvar a foto. Tente de novo.”
+- **Piloto no navegador:** F no jogo, na festa e com o cartão, e o botão do cartão: 4 PNG de 1366 × 768, sem a
+  interface e sem a seta. Na pausa e no caderno, nada. O aviso some em 2 s.
+- **CSP:** `npm run conferir` com 33 páginas e 0 com erro. No `dist/` com `_headers`, a foto baixou no jogo e com o cartão
+  final, sem violação.
+- **Capturas** em `docs/planos/j16-expansao-r3/jogo-3f/`: `tela-foto` e `tela-foto-cartao` (esta com o clarão).
+- `npm test` **1.385 verdes, 1 pulado**; typecheck limpo; principal **161,06 kB** gzip, `expansao` **88,31 kB**.
+
 ### Etapa 3G — Fechamento da Parte 3
 
 1. **Ponta a ponta com `passo()`:** da fixture `p2.fim`, dormir, a abertura, as 3 lições, o grande voo, a

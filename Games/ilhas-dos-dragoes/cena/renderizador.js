@@ -109,7 +109,8 @@ export function criarRenderizador(canvas, {
     painelMedir.textContent = texto;
   }
 
-  function iniciar(camera, cena, aoQuadro) {
+  /** `depoisDoDesenho` roda no mesmo quadro, com o canvas ainda cheio (o modo foto). */
+  function iniciar(camera, cena, aoQuadro, depoisDoDesenho = null) {
     redimensionar(camera);
     rodando = true;
     relogio.update();
@@ -124,6 +125,7 @@ export function criarRenderizador(canvas, {
 
       aoQuadro?.(dt, t);
       renderer.render(cena, camera);
+      depoisDoDesenho?.();
       quadros += 1;
 
       if (quadros === 3) {

@@ -45,6 +45,7 @@ import {
 } from './falas.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
+import { pedirFoto, podeFotografar, tirarFotoSePedida } from './foto.js';
 import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
 import { alternarAlfinete } from './mapa.js';
 import {
@@ -4002,6 +4003,7 @@ async function iniciarJogo() {
         tocar('clique');
         fecharCartaoFinal();
       },
+      aoFoto: () => pedirFoto(),
     });
   }
 
@@ -4154,6 +4156,13 @@ async function iniciarJogo() {
     }
     if (emCampoTexto) return;
 
+    if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (podeFotografar({
+        etapa: estado.etapa, emCampoTexto, janelaAberta: temJanelaAberta(), cartaoFinal: cartaoFinalAberto,
+      })) pedirFoto();
+      return;
+    }
+
     if (amigoBalao) {
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
@@ -4229,6 +4238,45 @@ async function iniciarJogo() {
     }
   });
   window.addEventListener('pagehide', salvarAgora);
+
+  let clarao = null;
+  let avisoFoto = null;
+  let sumirAvisoFoto = 0;
+  /** O clarão de 0,15 s e o aviso de 2 s, por cima de tudo (a foto já foi lida do canvas). */
+  function avisarFoto(deuCerto) {
+    if (!avisoFoto) {
+      clarao = document.createElement('div');
+      clarao.className = 'clarao-foto';
+      clarao.setAttribute('aria-hidden', 'true');
+      avisoFoto = document.createElement('div');
+      avisoFoto.className = 'aviso-foto painel';
+      avisoFoto.setAttribute('role', 'status');
+      const img = document.createElement('img');
+      img.src = '/figuras/dragoes/brilho.svg';
+      img.alt = '';
+      avisoFoto.append(img, document.createElement('span'));
+      document.body.append(clarao, avisoFoto);
+    }
+    avisoFoto.lastChild.textContent = deuCerto
+      ? 'Foto salva! Está na pasta Downloads.'
+      : 'Não consegui salvar a foto. Tente de novo.';
+    avisoFoto.hidden = false;
+    clarao.hidden = !deuCerto || movReduzido();
+    if (deuCerto) tocar('pop');
+    setTimeout(() => { clarao.hidden = true; }, 150);
+    clearTimeout(sumirAvisoFoto);
+    sumirAvisoFoto = setTimeout(() => { avisoFoto.hidden = true; }, 2000);
+  }
+
+  let porMarcasDeVolta = null;
+  const fotografar = () => tirarFotoSePedida({
+    renderer: rend.renderer,
+    cena,
+    camera,
+    esconder: () => { porMarcasDeVolta = efeitos.esconderMarcas(); },
+    mostrar: () => porMarcasDeVolta?.(),
+    aoTerminar: avisarFoto,
+  });
 
   function lerEntrada() {
     if (amigoBalao || expansao()?.perguntaParte2Aberta?.()) {
@@ -5066,5 +5114,5 @@ async function iniciarJogo() {
       espalhar.balancar(t);
     }
     lugares.atualizar(t, camera.position, { mostrarTudo });
-  });
+  }, fotografar);
 }

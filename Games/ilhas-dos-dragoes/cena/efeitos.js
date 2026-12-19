@@ -1069,6 +1069,12 @@ export function criarEfeitos(cena) {
     dispararOndaCanto,
     dispararAreia,
     dispararBrincadeiraFilhote,
+    /** A seta do Passeio e a luz do alfinete: fora da foto. Devolve como pôr de volta. */
+    esconderMarcas() {
+      const antes = [luzAlfinete, fitaGuia].map(m => [m, m.visible]);
+      for (const [m] of antes) m.visible = false;
+      return () => { for (const [m, visivel] of antes) m.visible = visivel; };
+    },
     /** Trecho das pegadas do Faro no último quadro (`{ ax, az, bx, bz }`) ou `null`. */
     trilhaDoFaro: () => trilhaFaro,
   };
