@@ -668,15 +668,10 @@ As opções, como foram propostas:
 - **Névoa do mar:** ar quente e úmido sobre água mais fria.
   [Serviço Meteorológico dos EUA](https://www.weather.gov/media/zhu/ZHU_Training_Page/fog_stuff/fog_guide/fog.pdf)
 
-**A conferir antes do plano de cada fase:**
-- Fase 2: quais espécies brasileiras usar nos 4 bichos; o formato do pé de cada grupo; pterossauros não serem
-  dinossauros; aves como parentes dos dinossauros.
-- Fase 3: que abelhas fazem a dança (as nativas sem ferrão se comunicam de outros jeitos); flor de noite com mariposa;
-  de flor a fruto.
-- Fase 4: em que ordem e profundidade as cores somem; bichos que brilham; como mãe e filhote de jubarte se chamam.
-- Fase 5: como os navegadores acham um ponto com 2 ou 3 rumos.
-- Todas: o texto oficial das habilidades da BNCC da seção 2.12. A EF04GE09, a EF04GE10, a EF04GE11, a EF04MA16 e a
-  EF04MA20 eu vi em sites de escola, e não no documento do MEC. A EF04MA06 e a EF04MA09 ainda não conferi.
+**Os fatos das Fases 2 a 5** foram conferidos em 2026-12-19, com as fontes na seção 8 do
+[plano das Fases 2 a 5](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). O que mudou em relação a esta proposta: quem dança é a
+abelha-do-mel, e não as nativas sem ferrão; e, das cores que somem, as fontes garantem a ordem, e não os metros. As 7
+habilidades da BNCC foram lidas em sites de educação, e não no documento do MEC.
 
 ---
 
@@ -687,4 +682,8 @@ As opções, como foram propostas:
    [R4](j16-nevoa-r4/LEIA-ME.md) e [plano](PLANO-J16-ALEM-DA-NEVOA-FASE-0-E-1.md). O plano muda 4 detalhes desta proposta:
    não há campo “folha” nem “mapa 2” no salvo (V1, V2), a parede custa 2 chamadas na folha 1 (V4) e a aba do caderno
    aparece antes da travessia (V8).
-3. ~~O Diego dá o ok da R4 e das decisões V1 a V14.~~ Feito em 2026-12-19. Agora, a N0A.
+3. ~~O Diego dá o ok da R4 e das decisões V1 a V14.~~ Feito em 2026-12-19. A N0A também.
+4. ~~O Claude escreve o plano das Fases 2 a 5.~~ Feito em 2026-12-19:
+   [plano](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). Ele muda 5 detalhes desta proposta (W5, W6, W8, W12 e W14).
+   O Diego aprovou as decisões W1 a W18 no mesmo dia; na W11, escolheu que a Elis junte os presentes nas ilhas.
+5. A próxima etapa de código é a N0B, quando o Diego mandar.

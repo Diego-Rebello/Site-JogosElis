@@ -141,6 +141,9 @@ Dois pedaços dinâmicos, cada um com a sua ponte:
 }
 ```
 
+- **Acréscimo de 2026-12-19, para a N0C (decisão W1, aprovada pelo Diego):** entram já os campos `ilhas`, `daVez`,
+  `rumos`, `presentes` e `nome`, e os 32 ids do caderno em `IDS_DO_ALEM`. As regras estão na seção 3.2 do
+  [plano das Fases 2 a 5](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). Assim, o formato não muda mais.
 - **Migração 2 → 3:** `{ ...dados, versao: 3, alem: dados.alem ?? criarEstadoAlem() }`.
 - **`normalizarAlem(bruto)` fica inteiro no principal**: são 8 campos, e não precisa de versão “rasa”. Regras: `dados`
   passa pelo `limparDadosAmigo` (recebido como argumento: o `alem-base.js` não importa o `salvar.js`); `companhiaDeCasa` só aceita amigo já feito; `aberta: false` zera o resto, menos o
@@ -429,7 +432,9 @@ jogar nem o jogo de hoje.
 - x = 1.094 com a névoa aberta fica; com a névoa fechada, vai para o Ninho; x = 1.600 e z = 800 vai para o Ninho;
 - `mesa` com um id desconhecido vai e volta; com 500 itens, é cortada;
 - a entrada com quadrado “J5” continua “J5”;
-- “Abrir uma cópia” com um salvo da folha 2, sem nenhum pedaço carregado, guarda a posição.
+- “Abrir uma cópia” com um salvo da folha 2, sem nenhum pedaço carregado, guarda a posição;
+- **com a W1:** um salvo com as 3 ilhas no meio, os rumos, os presentes, o nome e as 32 entradas vai e volta igual; uma
+  etapa de ilha desconhecida e uma entrada ainda sem texto também; o campo `alem` cheio cabe em 4 kB.
 
 **Aceite:** mostrar ao Diego, na nota da etapa, o antes e o depois do salvo da Elis (só a lista de campos que mudaram).
 **Depois desta etapa na `main`, não se volta a versão sem ele.**
