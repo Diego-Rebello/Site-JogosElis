@@ -367,6 +367,43 @@ Vale a seção 4 do [plano da Parte 3](PLANO-J16-EXPANSAO-PARTE3.md), com estas 
 
 **Aceite:** tempo de até 5 s com a CPU 4 vezes mais lenta. **Se passar, parar tudo: a Z1 volta para o Diego.**
 
+**Feita em 2026-12-19. Aceite cumprido: 2,7 s.** O código do jogo não mudou.
+
+- **Teste de ouro:** `tests/ilhas-dos-dragoes-folha-1-ouro.test.js` (8 testes), com a fixture
+  `ilhas-folha-1-ouro.json` e o apoio `tests/apoio/ilhas-folha-1.js`. Acusou os 3 defeitos postos de propósito: vento
+  em 722 m, grade 1 m fora do lugar e costa 0,1% mais irregular.
+- **Dois voos gravados**, com as teclas na fixture (o teste não depende do piloto que as gerou): o `vai-e-volta`, de
+  2.000 passos, que anda, voa, usa a Rajada, fica 208 passos no vento do limite (até x = 780), mergulha na Lagoa e
+  pousa no Ninho; e o `leste-em-z0`, para a N1B comparar com a névoa fechada.
+- **Todos os pontos têm x < 800**: de 800 em diante, o quadrado muda de propósito na N0B.
+
+**Chamadas · triângulos**, no mundo do fim da Parte 3, às 10 h, com o jogo parado
+(`node docs/planos/j16-nevoa-r4/medir-folha-1.mjs`, com o `npm run dev` ligado). Cada um medido 2 vezes, iguais:
+
+| Ponto | `em` e direção | Normal | Bonito |
+|---|---|---|---|
+| Ninho | −48, 238 · 129° | 230 · 532.283 | 230 · 532.283 |
+| Santuário | −18, 272 · 0° | 270 · 467.194 | 297 · 478.678 |
+| G5, olhando para leste | 500, 100, 30 · 90° | 108 · 261.674 | 108 · 261.674 |
+| Monte Brasa | 120, −230, 70 · 318° | 156 · 223.622 | 156 · 223.622 |
+| Ilha Misteriosa | −150, 420, 40 · 254° | 199 · 243.497 | 201 · 243.569 |
+| Ilhas do Céu | −60, −60, 150 · 330° | 169 · 308.654 | 169 · 308.654 |
+
+Com o jogo andando, o Ninho e o Santuário deram o mesmo, com diferença de até 2 chamadas. O Bonito só soma as sombras
+dos amigos que estão perto.
+
+**Tempo de recarregar**, do pedido até o painel aparecer e mais 2 quadros desenhados, com a versão pronta, o
+`_headers` e o service worker (`node docs/planos/j16-nevoa-r4/medir-recarga.mjs`, depois do `npm run build`):
+
+| | 5 medidas (ms) |
+|---|---|
+| Mac | 945, 796, 796, 784, 781 |
+| CPU 4 vezes mais lenta | 2.683, 2.714, 2.631, 2.685, 2.652 |
+
+Essas medidas usam a placa de vídeo do Mac. Sem placa nenhuma (`SOFTWARE=1`), o painel aparece em até 4,3 s com a CPU
+4 vezes mais lenta, mas cada quadro leva uns 3 s e o total passa de 9 s. Não é o caso do aceite: assim não dá para
+jogar nem o jogo de hoje.
+
 #### Etapa N0B — As duas folhas
 
 **Entra:** `folhas.js`; `quadradoDe`, `centroDoQuadrado` e `ilhasDaFolha` em `mundo.js`; o centro do vento em `voo.js`; os
