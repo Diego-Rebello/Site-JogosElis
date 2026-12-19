@@ -517,6 +517,12 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
           dorme = true;
           luaZzzPos = { x: px, y: py, z: pz };
         }
+      } else if (estado.passeioParte3?.amigoId === esp) {
+        // Passeando com ela (3.10): as regras são as da companhia. Na volta, ele sai voando daqui.
+        const f = estado.passeioParte3;
+        ({ x: px, y: py, z: pz, giro: rotY, pose } = f);
+        if (pose === 'parado' && (felizAte.get(esp) ?? -1) > t) pose = 'feliz';
+        viagens[esp] = { x: px, y: py, z: pz, giro: rotY, noAr: true };
       } else if (posPraia?.[esp]) {
         const pp = posPraia[esp];
         px = pp.x;

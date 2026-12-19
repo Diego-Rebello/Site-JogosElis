@@ -1,8 +1,11 @@
 // parte3-telas.js — painéis e telas novas da Parte 3 em DOM (fica no pedaço expansao.js).
 
+import { ENTRADA_POR_ID } from './dados.js';
 import { PRIMEIRO_PODER } from './ilha-parte3.js';
+import { quadradoDe } from './mundo.js';
 import {
-  FIGURA_DA_ESPECIE, TITULOS_LICAO, contarJuntos, dadosDoCartaoFinal, estadoFilhotesEscola, obterParte3, ordemDaFila,
+  CARIMBOS_NA_PAGINA, FIGURA_DA_ESPECIE, TITULOS_LICAO, contarJuntos, dadosDoCartaoFinal, dadosDosPasseios,
+  estadoFilhotesEscola, obterParte3, ordemDaFila, pontoDoPasseio,
 } from './parte3.js';
 
 let elEscola = null;
@@ -209,4 +212,83 @@ export function abrirCartaoFinalParte3(estado, { jogadora, tempoDeJogo = '', aoC
   document.body.append(tela);
   elCartaoFinal = tela;
   continuar.focus();
+}
+
+// ---- A página “Passeios” do caderno (F10), no lugar das abas, como o “Quem come quem” ----
+
+const carimbo = (entradaId, grande = false) => {
+  const e = ENTRADA_POR_ID[entradaId];
+  const c = el('span', `carimbo${grande ? ' carimbo--grande' : ''}`);
+  c.title = e.nome;
+  const img = figura(e.figura);
+  img.alt = e.nome;
+  c.append(img);
+  return c;
+};
+
+/** Esconde as abas e os cartões do caderno e desenha os carimbos dos 7 filhotes. */
+export function renderizarPasseiosCaderno({ pagEsquerda, elDetalhe, estado, nomeDaIlha = () => '', aoVoltar = null } = {}) {
+  if (!pagEsquerda || !elDetalhe) return;
+  const d = dadosDosPasseios(estado);
+  for (const filho of pagEsquerda.children) filho.hidden = true;
+  pagEsquerda.querySelector('.passeios')?.remove();
+
+  const pagina = el('div', 'passeios');
+  const lista = el('ol', 'passeios__lista');
+  lista.append(...d.linhas.map((linha) => {
+    const li = el('li', 'passeios__linha');
+    const nome = el('b', 'passeios__nome', linha.nome);
+    nome.title = linha.nome;
+    const casas = el('span', 'passeios__carimbos');
+    casas.append(...Array.from({ length: CARIMBOS_NA_PAGINA }, (_, i) => (
+      linha.carimbos[i] ? carimbo(linha.carimbos[i].entrada) : el('span', 'carimbo carimbo--vazio'))));
+    li.append(criarChipFilhote(linha.especie, 40), nome, casas);
+    return li;
+  }));
+  const voltar = el('button', 'aviso-botao', '← Voltar às abas');
+  voltar.type = 'button';
+  voltar.addEventListener('click', () => aoVoltar?.());
+  pagina.append(
+    el('h2', '', 'Passeios'),
+    el('p', 'passeios__lead', 'Todo dia, um filhote pede um passeio. Levou, ganhou um carimbo!'),
+    lista,
+    voltar,
+  );
+  pagEsquerda.classList.add('pagina--passeios');
+  pagEsquerda.append(pagina);
+
+  const pedido = el('p', 'curiosidade');
+  pedido.append(el('b', '', 'Pedido de hoje: '), d.pedido);
+  if (!d.ultimo) {
+    const foto = el('div', 'entrada__foto');
+    foto.append(el('span', 'carimbo carimbo--grande carimbo--vazio'));
+    elDetalhe.replaceChildren(
+      foto,
+      el('h3', '', 'Nenhum passeio ainda'),
+      el('p', '', 'Chegue perto de um filhote no Santuário e aperte E.'),
+      pedido,
+    );
+    return;
+  }
+  const foto = el('div', 'entrada__foto');
+  foto.append(carimbo(d.ultimo.entrada, true));
+  const entrada = ENTRADA_POR_ID[d.ultimo.entrada];
+  const pt = pontoDoPasseio(d.ultimo.entrada, estado?.posicao);
+  const selos = el('div', 'onde-achei');
+  selos.append(...[['ilha', nomeDaIlha(entrada.ilha)], ['mapa', pt ? `Quadrado ${quadradoDe(pt.x, pt.z)}` : '']]
+    .filter(([, texto]) => texto)
+    .map(([fig, texto]) => {
+      const selo = el('span', 'selo');
+      selo.append(figura(fig), ` ${texto}`);
+      return selo;
+    }));
+  elDetalhe.replaceChildren(foto, el('h3', '', d.ultimo.titulo), el('p', '', d.ultimo.texto), pedido, selos);
+}
+
+/** Devolve a página esquerda do caderno às abas. */
+export function limparPasseiosCaderno(pagEsquerda) {
+  if (!pagEsquerda?.classList?.contains('pagina--passeios')) return;
+  pagEsquerda.classList.remove('pagina--passeios');
+  pagEsquerda.querySelector('.passeios')?.remove();
+  for (const filho of pagEsquerda.children) filho.hidden = false;
 }

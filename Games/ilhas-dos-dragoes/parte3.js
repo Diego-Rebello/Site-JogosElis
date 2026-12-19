@@ -4,8 +4,9 @@ import { ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO } from './amigos.js';
 import {
   DISTANCIA_TELEPORTE, criarBando, distanciaNaFila, giroDaDirecao, passoDoBando, pisoSeguro,
 } from './bando.js';
-import { descobrir } from './caderno.js';
-import { ENTRADA_POR_ID } from './dados.js';
+import { descobrir, pontosDaEntrada } from './caderno.js';
+import { criarCompanhia, passoDaCompanhia } from './companhia.js';
+import { ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
 import {
   ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO, alturaDaIlhaMisteriosa,
@@ -18,7 +19,7 @@ import {
   SANTUARIO, TENTATIVAS_ANTES_DE_CRESCER, VELOCIDADE_DO_BANDO, aneisDaLicao, ehNoiteDaFesta,
   escolherCirculoDePouso, lugarNoSantuario, momentoDaFesta, posicaoNoV,
 } from './ilha-parte3.js';
-import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
+import { alturaDoTerreno, criarSorteio, quadradoDe, rumoDe } from './mundo.js';
 import { parte2Completa } from './parte2.js';
 
 export const ETAPAS_PARTE_3 = Object.freeze([
@@ -132,6 +133,12 @@ export const PISTAS_PARTE_3 = Object.freeze({
     passeio: 'Pedido do dia: {nome} quer ver {entrada}.',
     aventura: 'Pedido do dia: {nome} quer ver {entrada}.',
     desafio: 'Pedido do dia: {nome} quer ver {entrada}.',
+  }),
+  // Um passeio que não é o pedido do dia.
+  'p3.passeio': Object.freeze({
+    passeio: '{nome} quer ver {entrada}.',
+    aventura: '{nome} quer ver {entrada}.',
+    desafio: '{nome} quer ver {entrada}.',
   }),
 });
 
@@ -276,9 +283,9 @@ export function normalizarParte3(bruto, {
 
   let passeio = null;
   if (bruto.passeio && typeof bruto.passeio === 'object' && !Array.isArray(bruto.passeio)) {
-    const { especie, entrada } = bruto.passeio;
-    if (ESPECIES_SET.has(especie) && typeof entrada === 'string' && ENTRADA_POR_ID[entrada]) {
-      passeio = { especie, entrada };
+    const { especie, entrada, chegou } = bruto.passeio;
+    if (etapa === 'fim' && ESPECIES_SET.has(especie) && typeof entrada === 'string' && ENTRADA_POR_ID[entrada]) {
+      passeio = { especie, entrada, ...(chegou === true ? { chegou: true } : {}) };
     }
   }
 
@@ -975,8 +982,9 @@ export function filhotePertoParaFalar(estado, contexto = {}) {
   const p = estado?.posicao;
   if (!p || !parte2Completa(il) || !['esperar-noite', 'fim'].includes(obterParte3(il).etapa)) return null;
   let perto = null;
+  const noPasseio = obterParte3(il).passeio?.especie;
   for (const esp of ORDEM_DOS_FILHOTES) {
-    if (!il.filhotes?.[esp]) continue;
+    if (!il.filhotes?.[esp] || esp === noPasseio) continue;
     const f = contexto.posFilhotes?.[esp] ?? lugarDoFilhote(estado, esp);
     if (f.noAr) continue;
     const dist = Math.hypot(p.x - f.x, p.z - f.z);
@@ -1009,6 +1017,336 @@ export function dadosDoCartaoFinal(estado, jogadora = 'você') {
     })),
     diasNaIlha: Math.max(1, Math.floor(estado?.relogio?.dia ?? 1) - Math.floor(il.dia ?? estado?.relogio?.dia ?? 1)),
     noCaderno: `${daAba.filter(e => estado?.caderno?.[e.id]).length} de ${daAba.length}`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Pedidos e passeios (3.10, Q6 e Q7)
+// ---------------------------------------------------------------------------------------------------
+
+/** O filhote conta como “junto” na chegada do passeio a até esta distância dela (m). */
+export const DISTANCIA_JUNTO_NO_PASSEIO = 45;
+/** Com esta semente, a lista começa como na R3: o pinguim e depois o ipê-amarelo. */
+const SEMENTE_DOS_PEDIDOS = 16198;
+/** Com 25 pedidos e 7 filhotes, andar de 7 em 7 faz cada um passar pela lista toda. */
+const PASSO_DA_LISTA = ORDEM_DOS_FILHOTES.length;
+
+/** Como se fala o nome de cada entrada da lista: o artigo e o nome no meio da frase. */
+const NOME_NA_FRASE = Object.freeze({
+  'casa-da-coruja': 'a Casa da Coruja',
+  'campo-de-pouso': 'o Campo de Pouso',
+  'circulo-de-cogumelos': 'o Círculo de Cogumelos',
+  'arvore-oca': 'a Árvore Oca',
+  cratera: 'a Cratera de Lava',
+  'circulo-dos-braseiros': 'o Círculo dos Braseiros',
+  geleira: 'a Geleira',
+  'lago-congelado': 'o Lago Congelado',
+  recife: 'o Recife de Coral',
+  ilhota: 'a Ilhota da Lagoa',
+  'cristais-cantantes': 'os Cristais Cantantes',
+  'maria-farinha': 'a maria-farinha',
+  salamandra: 'a salamandra',
+  'besouro-bombardeiro': 'o besouro-bombardeiro',
+  pinguim: 'o pinguim',
+  'raposa-do-artico': 'a raposa-do-ártico',
+  foca: 'a foca',
+  'tartaruga-marinha': 'a tartaruga-marinha',
+  coral: 'o coral',
+  'tatu-bola': 'o tatu-bola',
+  'ipe-amarelo': 'o ipê-amarelo',
+  jequitiba: 'o jequitibá',
+  barriguda: 'a barriguda',
+  orquidea: 'a orquídea',
+  bromelia: 'a bromélia',
+});
+const PRONOME = Object.freeze({ a: 'Ela', o: 'Ele', os: 'Eles', as: 'Elas' });
+/** [em, até]: “no Monte Brasa”, “até o Monte Brasa”. */
+const NOME_DA_ILHA = Object.freeze({
+  ninho: ['na Ilha do Ninho', 'a Ilha do Ninho'],
+  floresta: ['na Floresta dos Cogumelos', 'a Floresta dos Cogumelos'],
+  vulcao: ['no Monte Brasa', 'o Monte Brasa'],
+  gelo: ['nos Picos Gelados', 'os Picos Gelados'],
+  lagoa: ['na Lagoa de Cristal', 'a Lagoa de Cristal'],
+  canion: ['no Cânion Cantante', 'o Cânion Cantante'],
+  ceu: ['nas Ilhas do Céu', 'as Ilhas do Céu'],
+});
+
+/** “o pinguim”, “a Geleira”: o nome da entrada com o artigo. */
+export function comArtigo(entradaId) {
+  return NOME_NA_FRASE[entradaId] ?? ENTRADA_POR_ID[entradaId]?.nome ?? '';
+}
+
+const nomeDoFilhote = (il, especie) => il?.filhotes?.[especie]?.nome ?? especie;
+const diaDe = estado => Math.max(1, Math.floor(estado?.relogio?.dia ?? 1));
+
+/** Só entra na lista o que tem lugar fixo e não pede hora, poder nem o Relógio (Q7). */
+export function serveDePedido(entrada) {
+  return ['bichos', 'plantas', 'lugares'].includes(entrada?.aba)
+    && ['lugar', 'ponto', 'pontos'].includes(entrada.onde?.tipo)
+    && (!entrada.requisito || entrada.requisito.tipo === 'pouso')
+    && entrada.id !== 'o-ninho';
+}
+
+let listaPronta = null;
+/** Os ids dos 25 pedidos, sempre na mesma ordem embaralhada. */
+export function listaDePedidos() {
+  if (!listaPronta) {
+    const ids = ENTRADAS.filter(serveDePedido).map(e => e.id).sort();
+    const sorteio = criarSorteio(SEMENTE_DOS_PEDIDOS);
+    for (let i = ids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(sorteio() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    listaPronta = Object.freeze(ids);
+  }
+  return listaPronta;
+}
+
+/** O dia em que a festa acabou (o dia 0 dos pedidos). */
+function diaDoFim(estado) {
+  return Math.floor(estado?.caderno?.['festa-dos-filhotes']?.dia ?? obterParte3(estado?.ilhaNova).diaAbre ?? 1);
+}
+
+/** O pedido de um dia do jogo: `{ especie, entrada }`. O mesmo dia dá sempre o mesmo pedido. */
+export function pedidoDoDia(estado, dia = diaDe(estado)) {
+  const il = estado?.ilhaNova;
+  if (!parte2Completa(il) || obterParte3(il).etapa !== 'fim') return null;
+  const n = Math.max(0, Math.floor(dia) - diaDoFim(estado));
+  const lista = listaDePedidos();
+  const ordem = ordemDaFila(il);
+  for (let k = 0; k < lista.length; k += 1) {
+    const entrada = lista[(n + k) % lista.length];
+    if (estado.caderno?.[entrada]) return { especie: ordem[n % ordem.length], entrada };
+  }
+  return null;
+}
+
+/** O pedido de hoje, se ela ainda não fez. */
+export function pedidoPendente(estado) {
+  return obterParte3(estado?.ilhaNova).pedidoFeito === diaDe(estado) ? null : pedidoDoDia(estado);
+}
+
+/** O que este filhote pede agora: o pedido do dia, se a vez é dele, ou o próximo da lista dele. */
+export function pedidoDoFilhote(estado, especie) {
+  const il = estado?.ilhaNova;
+  const p3 = obterParte3(il);
+  if (p3.etapa !== 'fim') return null;
+  const hoje = pedidoPendente(estado);
+  if (hoje?.especie === especie) return { ...hoje, doDia: true };
+  // Na visita à ilha, só quem tem o pedido do dia chama para passear; os outros só brincam.
+  if (lugarDoFilhote(estado, especie).visita) return null;
+  const lista = listaDePedidos();
+  const vez = ordemDaFila(il).indexOf(especie);
+  const vistos = new Set((p3.carimbos?.[especie] ?? []).map(c => c.entrada));
+  const dele = lista.map((_, j) => lista[(vez + PASSO_DA_LISTA * j) % lista.length])
+    .filter(id => estado.caderno?.[id]);
+  const entrada = dele.find(id => !vistos.has(id)) ?? dele[0];
+  return entrada ? { especie, entrada, doDia: false } : null;
+}
+
+/** O ponto da entrada mais perto de `pos` (com o `y` de verdade). */
+export function pontoDoPasseio(entradaId, pos) {
+  let melhor = null;
+  let menor = Infinity;
+  for (const pt of pontosDaEntrada(ENTRADA_POR_ID[entradaId])) {
+    const d = Math.hypot(pt.x - (pos?.x ?? 0), pt.y - (pos?.y ?? 0), pt.z - (pos?.z ?? 0));
+    if (d < menor) {
+      menor = d;
+      melhor = { ...pt, dist: d };
+    }
+  }
+  return melhor;
+}
+
+/** A fala do balão (Apêndice A.3). Sem o nome na tabela, fica sem artigo e sem pronome. */
+export function textoDoPedido(estado, { entrada, doDia }, nivel = estado?.nivel ?? 'aventura') {
+  const e = ENTRADA_POR_ID[entrada];
+  const nome = comArtigo(entrada);
+  if (!doDia) return `Vamos passear? Eu quero ver ${nome}!`;
+  const artigo = NOME_NA_FRASE[entrada]?.split(' ')[0];
+  const plural = artigo === 'os' || artigo === 'as';
+  const verbo = e.aba === 'bichos' ? (plural ? 'moram' : 'mora') : (plural ? 'ficam' : 'fica');
+  const sujeito = artigo ? `${PRONOME[artigo]} ${verbo}` : `${verbo[0].toUpperCase()}${verbo.slice(1)}`;
+  const naIlha = NOME_DA_ILHA[e.ilha]?.[0];
+  const pt = pontoDoPasseio(entrada, estado?.posicao);
+  if (!pt) return `Quero ver ${nome}!`;
+  if (nivel === 'passeio' && naIlha) return `Quero ver ${nome}! ${sujeito} ${naIlha}. A seta mostra o caminho!`;
+  // Nas Ilhas do Céu, só o quadrado levaria ela para o chão embaixo.
+  const onde = `${e.ilha === 'ceu' ? `${naIlha}, ` : ''}no quadrado ${quadradoDe(pt.x, pt.z)}`;
+  if (nivel === 'desafio') return `Quero ver ${nome}! ${sujeito} ${onde}.`;
+  const p = estado.posicao;
+  const rumo = rumoPorExtenso(rumoDe((Math.atan2(pt.x - p.x, -(pt.z - p.z)) * 180) / Math.PI));
+  return `Quero ver ${nome}! ${sujeito} ${onde}, a ${rumo} daqui.`;
+}
+
+/** O que a pista mostra no `fim`: o passeio em curso ou o pedido de hoje. */
+function pedidoNaPista(estado, p3) {
+  const hoje = pedidoPendente(estado);
+  if (p3.passeio && !p3.passeio.chegou) {
+    const { especie, entrada } = p3.passeio;
+    return { especie, entrada, passeando: true, doDia: hoje?.especie === especie && hoje.entrada === entrada };
+  }
+  return hoje ? { ...hoje, passeando: false, doDia: true } : null;
+}
+
+/** Passeando, a seta vai para o lugar do pedido; antes, para o filhote que pediu. */
+function alvoDoPedido(estado, p3) {
+  const pedido = pedidoNaPista(estado, p3);
+  if (!pedido) return null;
+  if (!pedido.passeando) {
+    const f = lugarDoFilhote(estado, pedido.especie);
+    return { x: f.x, y: f.y + 4, z: f.z, nome: nomeDoFilhote(estado.ilhaNova, pedido.especie) };
+  }
+  const pt = pontoDoPasseio(pedido.entrada, estado.posicao);
+  return pt ? { x: pt.x, y: pt.y + 3, z: pt.z, nome: ENTRADA_POR_ID[pedido.entrada].nome } : null;
+}
+
+const comParte3 = (estado, mudanca) => ({
+  ...estado,
+  ilhaNova: { ...estado.ilhaNova, parte3: { ...obterParte3(estado.ilhaNova), ...mudanca } },
+});
+
+/** O filhote sai para passear com ela. O amigo adulto que voava junto vai para casa (Q6). */
+export function iniciarPasseioParte3(estado, { especie, entrada } = {}, { origem = null } = {}) {
+  const il = estado?.ilhaNova;
+  if (!parte2Completa(il) || obterParte3(il).etapa !== 'fim' || !il.filhotes?.[especie] || !ENTRADA_POR_ID[entrada]) {
+    return { estado, eventos: [] };
+  }
+  const eventos = [];
+  if (estado.companhia) eventos.push({ tipo: 'dispensarCompanhia', amigo: estado.companhia });
+  eventos.push({ tipo: 'salvar' });
+  return {
+    estado: {
+      ...comParte3(estado, { passeio: { especie, entrada } }),
+      companhia: null,
+      passeioParte3: criarCompanhia(especie, estado.posicao, { origem: origem ?? lugarDoFilhote(estado, especie) }),
+    },
+    eventos,
+  };
+}
+
+/** O passeio acaba sem despedida: ela dormiu ou chamou um amigo adulto (Q6). */
+export function desfazerPasseioParte3(estado) {
+  if (!estado?.passeioParte3 && !estado?.ilhaNova?.parte3?.passeio) return estado;
+  return { ...comParte3(estado, { passeio: null }), passeioParte3: null };
+}
+
+/** “E: até logo”: o filhote se despede e volta voando para o Santuário. */
+export function darAteLogoParte3(estado) {
+  const passeio = obterParte3(estado?.ilhaNova).passeio;
+  if (!passeio) return { estado, eventos: [] };
+  return {
+    estado: desfazerPasseioParte3(estado),
+    eventos: [
+      {
+        tipo: 'falaIlha',
+        texto: 'Até logo! Vou contar tudo para o papai!',
+        falante: falanteFilhote(estado.ilhaNova, passeio.especie),
+        chave: 'p3-passeio',
+      },
+      { tipo: 'salvar' },
+    ],
+  };
+}
+
+/**
+ * “E: até logo” no filhote que passeia com ela: no chão, depois de chegar ao lugar, ou no Santuário. É a
+ * última ação da fila (`jogo.js`), para não tirar o E do poder durante a viagem. Na pausa, vale sempre.
+ */
+export function ateLogoPerto(estado) {
+  const passeio = obterParte3(estado?.ilhaNova).passeio;
+  const f = estado?.passeioParte3;
+  const p = estado?.posicao;
+  if (!passeio || !f || p?.modo !== 'chao') return null;
+  if (!passeio.chegou && Math.hypot(p.x - SANTUARIO.x, p.z - SANTUARIO.z) > RAIO_DA_FESTA) return null;
+  if (Math.hypot(p.x - f.x, p.z - f.z) > 7 || Math.abs(p.y - f.y) > 4) return null;
+  return {
+    tipo: 'ilha',
+    acao: 'ate-logo',
+    especie: passeio.especie,
+    rotulo: `E: até logo, ${nomeDoFilhote(estado.ilhaNova, passeio.especie)}`,
+  };
+}
+
+/** Um quadro do passeio: o filhote segue ela, e a chegada dá o carimbo. */
+function passoDoPasseio(estado, dt) {
+  const p3 = obterParte3(estado.ilhaNova);
+  const { passeio } = p3;
+  if (!passeio) return { estado: estado.passeioParte3 ? { ...estado, passeioParte3: null } : estado, eventos: [] };
+  if (estado.companhia) return { estado: desfazerPasseioParte3(estado), eventos: [{ tipo: 'salvar' }] };
+  const p = estado.posicao;
+  // Recarregou no meio do passeio: ele recomeça logo atrás dela.
+  const antes = estado.passeioParte3?.amigoId === passeio.especie
+    ? estado.passeioParte3
+    : criarCompanhia(passeio.especie, p);
+  const f = passoDaCompanhia(antes, p, dt).companhia;
+  const proximo = { ...estado, passeioParte3: f };
+  if (passeio.chegou) return { estado: proximo, eventos: [] };
+
+  const pt = pontoDoPasseio(passeio.entrada, p);
+  const junto = Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) <= DISTANCIA_JUNTO_NO_PASSEIO;
+  if (!pt || pt.dist > ENTRADA_POR_ID[passeio.entrada].raio || !junto) return { estado: proximo, eventos: [] };
+
+  const { especie, entrada } = passeio;
+  const dia = diaDe(estado);
+  const hoje = pedidoPendente(estado);
+  const doDia = hoje?.especie === especie && hoje.entrada === entrada;
+  const carimbos = [...(p3.carimbos?.[especie] ?? []), { entrada, dia }].slice(-MAX_CARIMBOS_POR_FILHOTE);
+  return {
+    estado: comParte3(proximo, {
+      passeio: { especie, entrada, chegou: true },
+      carimbos: { ...p3.carimbos, [especie]: carimbos },
+      ...(doDia ? { pedidoFeito: dia } : {}),
+    }),
+    eventos: [
+      { tipo: 'brincarFilhote', especie, pos: { x: f.x, y: f.y, z: f.z } },
+      {
+        tipo: 'falaIlha',
+        texto: `Olha ${comArtigo(entrada)}! Que lindo!`,
+        falante: falanteFilhote(estado.ilhaNova, especie),
+        chave: 'p3-passeio',
+      },
+      { tipo: 'carimboParte3', especie, entrada, total: carimbos.length },
+      { tipo: 'salvar' },
+    ],
+  };
+}
+
+/** A página “Passeios” mostra os 4 carimbos mais novos de cada filhote. */
+export const CARIMBOS_NA_PAGINA = 4;
+const ALEGRIA = Object.freeze({
+  brasa: 'uma faisquinha',
+  nuvem: 'uma garoa',
+  folha: 'umas folhinhas',
+  agua: 'umas bolhas',
+  cristal: 'um brilho',
+  gelo: 'uns floquinhos',
+  lua: 'uma luzinha',
+});
+
+/** Tudo o que a página “Passeios” do caderno mostra. */
+export function dadosDosPasseios(estado) {
+  const il = estado?.ilhaNova;
+  const carimbos = obterParte3(il).carimbos ?? {};
+  let ultimo = null;
+  const linhas = ordemDaFila(il).map((especie) => {
+    const lista = carimbos[especie] ?? [];
+    const ult = lista.at(-1);
+    if (ult && (!ultimo || ult.dia > ultimo.dia)) ultimo = { especie, ...ult };
+    return { especie, nome: nomeDoFilhote(il, especie), carimbos: lista.slice(-CARIMBOS_NA_PAGINA).reverse() };
+  });
+  const hoje = pedidoPendente(estado);
+  return {
+    linhas,
+    ultimo: ultimo && {
+      ...ultimo,
+      titulo: `${nomeDoFilhote(il, ultimo.especie)} viu ${comArtigo(ultimo.entrada)}!`,
+      texto: `No dia ${ultimo.dia}, vocês voaram juntos até ${NOME_DA_ILHA[ENTRADA_POR_ID[ultimo.entrada].ilha]?.[1] ?? 'lá'}. `
+        + `${nomeDoFilhote(il, ultimo.especie)} soltou ${ALEGRIA[ultimo.especie]} de alegria.`,
+    },
+    pedido: hoje
+      ? `${nomeDoFilhote(il, hoje.especie)} quer ver ${comArtigo(hoje.entrada)}.`
+      : 'você já fez! Amanhã tem outro.',
   };
 }
 
@@ -1063,6 +1401,11 @@ export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
   if (p3.etapa === 'esperar-noite') {
     if (!horaDaFesta(proximo)) return { estado: proximo, eventos };
     const r = iniciarFestaParte3(proximo);
+    return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
+  }
+
+  if (p3.etapa === 'fim') {
+    const r = passoDoPasseio(proximo, dt);
     return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
   }
 
@@ -1498,8 +1841,12 @@ export function executarAcaoParte3(estado, acao, contexto = {}) {
   const p3 = obterParte3(il);
   if (acao.acao === 'brincar-filhote' && ['esperar-noite', 'fim'].includes(p3.etapa)) {
     const { x, y, z } = contexto.posFilhotes?.[acao.especie] ?? lugarDoFilhote(estado, acao.especie);
-    return { estado, eventos: [{ tipo: 'brincarFilhote', especie: acao.especie, pos: { x, y: Math.max(0, y), z } }] };
+    const eventos = [{ tipo: 'brincarFilhote', especie: acao.especie, pos: { x, y: Math.max(0, y), z } }];
+    const pedido = pedidoDoFilhote(estado, acao.especie);
+    if (pedido) eventos.push({ tipo: 'balaoPedido', ...pedido });
+    return { estado, eventos };
   }
+  if (acao.acao === 'ate-logo') return darAteLogoParte3(estado);
   if (p3.etapa !== 'escola') return { estado, eventos: [] };
 
   if (acao.acao === 'comecar-licao' && !p3.emAula) {
@@ -1624,8 +1971,9 @@ export function alvoDaParte3(estado, { lugarPorId: _lugarPorId } = {}) {
     case 'grande-voo':
     case 'esperar-noite':
       return { x: SANTUARIO.x, y: 12, z: SANTUARIO.z, nome: 'Santuário do Ninho' };
-    case 'festa':
     case 'fim':
+      return alvoDoPedido(estado, p3);
+    case 'festa':
     default:
       return null;
   }
@@ -1665,6 +2013,8 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
   } else if (p3.etapa === 'festa' || p3.etapa === 'fim') {
     chave = 'p3.fim';
   }
+  const pedido = p3.etapa === 'fim' ? pedidoNaPista(estado, p3) : null;
+  if (pedido) chave = pedido.doDia ? 'p3.pedido' : 'p3.passeio';
 
   const alvoReal = alvo ?? alvoDaParte3(estado);
   const posReal = pos ?? estado?.posicao ?? null;
@@ -1683,7 +2033,14 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
     k: faltam,
     rumo: rumo ?? 'nordeste',
     lua: il?.filhotes?.lua?.nome ?? 'Lua',
+    nome: pedido ? nomeDoFilhote(il, pedido.especie) : '',
+    entrada: pedido ? comArtigo(pedido.entrada) : '',
   });
+  if (pedido && !pedido.passeando) {
+    texto += lugarDoFilhote(estado, pedido.especie).visita
+      ? ` ${nomeDoFilhote(il, pedido.especie)} está na Ilha Misteriosa.`
+      : ` ${nomeDoFilhote(il, pedido.especie)} está no Santuário.`;
+  }
   // Plano 3.5, lição 3: o aviso do cochilo aparece na hora, junto com a pista dos anéis.
   if (chave === 'p3.licao3' && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {
     texto += ` ${formatarFala('O {lua} ficou dormindo numa palmeira!', { lua: il?.filhotes?.lua?.nome ?? 'Lua' })}`;

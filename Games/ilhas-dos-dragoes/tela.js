@@ -629,7 +629,10 @@ async function iniciarJogo() {
           ...estado,
           relogio: { dia: opcoesDev.diaNum ?? 26, hora: horaPasso },
           estrelas: ESTRELAS_DO_MUNDO.map(e => e.indice),
-          caderno: Object.fromEntries(todasIniciaisP3.map(e => [e.id, { dia: e.aba === 'misteriosa' ? 20 : 12, quadrado: e.aba === 'misteriosa' ? 'C7' : 'D6' }])),
+          caderno: {
+            ...Object.fromEntries(todasIniciaisP3.map(e => [e.id, { dia: e.aba === 'misteriosa' ? 20 : 12, quadrado: e.aba === 'misteriosa' ? 'C7' : 'D6' }])),
+            'festa-dos-filhotes': { dia: opcoesDev.diaNum ?? 26, quadrado: 'D6' },
+          },
           descobertas: todasIniciaisP3.map(e => e.id),
           mirantes: [...MIRANTES_IDS],
           amigos: Object.fromEntries(AMIGOS_IDS.map(id => [id, { etapa: 'amigo', passo: 3, dados: {} }])),
@@ -2375,10 +2378,13 @@ async function iniciarJogo() {
     }
     if (pausaLinhaCompanhia) {
       const idComp = estado.companhia;
-      const ativo = Boolean(idComp && companhiaEstado);
+      const filhote = estado.ilhaNova?.parte3?.passeio?.especie;
+      const ativo = Boolean(filhote || (idComp && companhiaEstado));
       pausaLinhaCompanhia.hidden = !ativo;
       if (ativo && btnPausaAteLogo) {
-        btnPausaAteLogo.textContent = `Mandar o ${NOME_AMIGO[idComp] ?? 'amigo'} para casa`;
+        btnPausaAteLogo.textContent = filhote
+          ? `Mandar ${estado.ilhaNova.filhotes?.[filhote]?.nome ?? 'o filhote'} para casa`
+          : `Mandar o ${NOME_AMIGO[idComp] ?? 'amigo'} para casa`;
       }
     }
   }
@@ -2500,6 +2506,7 @@ async function iniciarJogo() {
     }
     const origem = posicaoDoAmigo(estado, id);
     companhiaEstado = exp.criarCompanhia(id, estado.posicao, { origem });
+    estado = exp.desfazerPasseioParte3?.(estado) ?? estado;
     estado = { ...estado, companhia: id };
     if (exp.escolherAmigoParte2) {
       estado = exp.escolherAmigoParte2(estado, id);
@@ -2567,7 +2574,12 @@ async function iniciarJogo() {
 
   btnPausaAteLogo?.addEventListener('click', () => {
     tocar('clique');
-    mandarAmigoParaCasa();
+    const ateLogo = estado.ilhaNova?.parte3?.passeio ? expansao()?.darAteLogoParte3?.(estado) : null;
+    if (ateLogo) {
+      estado = ateLogo.estado;
+      processarEventosJogo(ateLogo.eventos);
+      atualizarPausaUI();
+    } else mandarAmigoParaCasa();
   });
 
   function sincronizarCompanhiaAoCarregar() {
@@ -2996,6 +3008,17 @@ async function iniciarJogo() {
         tocar(ev.som);
       }
       if (ev.tipo === 'balaoFestaNoite') balaoFestaPendente = true;
+      if (ev.tipo === 'balaoPedido') abrirBalaoDoPedido(ev);
+      if (ev.tipo === 'carimboParte3') {
+        tocar('acerto');
+        const nomeF = estado.ilhaNova?.filhotes?.[ev.especie]?.nome ?? 'O filhote';
+        hud.enfileirarDescoberta({
+          titulo: 'Carimbo novo!',
+          nome: `${nomeF} viu ${expansao()?.comArtigo?.(ev.entrada) ?? ''}`,
+          conta: 'Está no caderno, em “Passeios”',
+          figura: ENTRADA_POR_ID[ev.entrada]?.figura || 'estrela',
+        });
+      }
       if (ev.tipo === 'festaParte3') {
         // Nada pode ficar por cima da festa: nem balão, nem fala esperando.
         fecharBalaoAmigo();
@@ -3836,6 +3859,28 @@ async function iniciarJogo() {
     });
   }
 
+  /** O pedido de um filhote: passear agora ou não (3.10 da Parte 3). */
+  function abrirBalaoDoPedido({ especie, entrada, doDia }) {
+    const exp = expansao();
+    abrirBalaoDeOpcoes({
+      quem: estado.ilhaNova.filhotes?.[especie]?.nome ?? 'Filhote',
+      texto: exp.textoDoPedido(estado, { entrada, doDia }),
+      chip: exp.criarChipFilhote(especie, 64),
+      botoes: [
+        {
+          texto: 'Vamos passear!',
+          fazer: () => {
+            const origem = ilhaParte3Cena?.posicoesFilhotes?.()?.[especie] ?? null;
+            const r = exp.iniciarPasseioParte3(estado, { especie, entrada }, { origem });
+            estado = r.estado;
+            processarEventosJogo(r.eventos);
+          },
+        },
+        { texto: 'Agora não', fazer: () => {} },
+      ],
+    });
+  }
+
   let ultimoMarcoFesta = -1;
   let vezDaFesta = null;
 
@@ -4291,6 +4336,17 @@ async function iniciarJogo() {
   if (import.meta.env.DEV && opcoesDev.passo.startsWith('p3.')) {
     if (opcoesDev.tela === 'festa-noite') abrirBalaoDaFesta();
     if (opcoesDev.tela === 'cartao-final') abrirCartaoFinal();
+    if (opcoesDev.tela === 'pedido') abrirBalaoDoPedido({ ...expansao().pedidoDoDia(estado), doDia: true });
+    if (opcoesDev.tela === 'passeios') {
+      const c = (...ids) => ids.map((entrada, i) => ({ entrada, dia: 22 + i }));
+      const carimbos = {
+        brasa: c('coral', 'besouro-bombardeiro', 'pinguim'),
+        nuvem: c('arvore-oca'),
+        agua: c('circulo-de-cogumelos', 'foca'),
+        gelo: c('tatu-bola'),
+      };
+      estado = { ...estado, ilhaNova: { ...estado.ilhaNova, parte3: { ...estado.ilhaNova.parte3, carimbos } } };
+    }
   }
   if (import.meta.env.DEV && opcoesDev.tela === 'nome-filhote') {
     abrirNomeFilhote(opcoesDev.especie || 'brasa');
@@ -4302,7 +4358,9 @@ async function iniciarJogo() {
     { imediato: opcoesDev.parado, congelarVento: movReduzido() },
   );
 
-  if (import.meta.env.DEV && opcoesDev.tela === 'quem-come-quem') {
+  if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
+    cadernoTela.abrir(estado, { aba: 'misteriosa', modoPasseios: true });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'quem-come-quem') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', id: 'quem-come-quem', modoCadeia: true, forcadaCadeia: true });
   } else if (import.meta.env.DEV && opcoesDev.vista === 'caderno') {
     cadernoTela.abrir(estado, {

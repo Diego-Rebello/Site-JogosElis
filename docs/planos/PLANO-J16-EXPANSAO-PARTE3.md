@@ -717,6 +717,32 @@ Seção 3.10: a lista, o pedido do dia, o balão, o passeio com a companhia pró
 
 **Captura:** `tela-pedido`, `tela-pedido-passeio` e `tela-passeios`, ao lado das da R3.
 
+**Feito em 2026-12-19** (Claude):
+- `parte3.js`: `listaDePedidos` (25: 11 lugares, 9 bichos e 5 plantas), `pedidoDoDia`, `pedidoDoFilhote`,
+  `textoDoPedido` (artigo, pronome e verbo por entrada), `iniciarPasseioParte3`, a chegada, o carimbo,
+  `darAteLogoParte3` e `dadosDosPasseios`. O filhote que acompanha fica em `estado.passeioParte3`, que não é gravado.
+- `parte3-telas.js` e `caderno-tela.js`: a página “Passeios” e o link ao lado de “Os ovos” (só no `fim`).
+- `tela.js`: o balão do pedido (o mesmo do amigo, com o chip de 64 px). `cena/ilha-parte3.js`: o filhote ao lado
+  dela; na volta, ele sai voando de onde está.
+- `tests/ilhas-dos-dragoes-parte3-3e.test.js` (16 testes), com o robô levando o filhote a um bicho, uma planta e um
+  lugar.
+- **Diferenças do plano:**
+  1. **`parte3.passeio` ganhou `chegou: true`** depois do carimbo. Sem isso, recarregar daria o carimbo de novo.
+  2. **A pista diz onde está o filhote** (“Fagulha está no Santuário.”) até o passeio começar; no Passeio, a seta vai
+     primeiro para ele e depois para o lugar.
+  3. **“E: até logo” só vale no chão**, depois de chegar ou no Santuário, e é a última ação da fila: o E continua
+     sendo o poder durante a viagem. Na pausa, “Mandar {nome} para casa” vale sempre, como para os adultos.
+  4. **Aviso “Carimbo novo!”** no mesmo lugar do “Nova descoberta!”, dizendo onde fica a página.
+  5. **Nas Ilhas do Céu, o balão diz “nas Ilhas do Céu, no quadrado D4”.** Só com o quadrado, ela procuraria no chão.
+  6. **A semente da lista foi escolhida para começar como na R3:** o pinguim e depois o ipê-amarelo.
+  7. **“Todo dia, um filhote pede um passeio”** no lugar de “Cada manhã”: o primeiro pedido já vale na noite da festa.
+  8. O detalhe do ovo no caderno dizia “agora mora na Ilha Misteriosa”; no `fim`, diz “no Santuário do Ninho”.
+- **Piloto** (teclas de verdade, Passeio e Aventura): pedido, voo com a Rajada até os Picos Gelados em 25 s com o
+  filhote ao lado, carimbo, página “Passeios” e troca com o dragão-brasa adulto nos dois sentidos. Sem erro no console.
+- **Capturas** em `docs/planos/j16-expansao-r3/jogo-3e/`: `tela-pedido`, `tela-pedido-passeio`, `tela-passeios` e
+  `piloto-chegou`.
+- `npm test` **1.380 verdes, 1 pulado**; typecheck limpo; principal **160,23 kB** gzip, `expansao` **88,31 kB**.
+
 ### Etapa 3F — Modo foto
 
 Seção 3.11: `foto.js`, a tecla F, o botão do cartão, o clarão e o aviso, o marcador e a seta fora do quadro e

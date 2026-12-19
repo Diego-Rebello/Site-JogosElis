@@ -185,6 +185,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   let estadoAtual = null;
   let modoCadeia = false;
   let forcadaCadeia = false;
+  let modoPasseios = false;
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -224,6 +225,18 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     sec.append(tit);
 
     const exp = expansao();
+    if (estado?.ilhaNova?.parte3?.etapa === 'fim' && exp?.renderizarPasseiosCaderno) {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'aviso-botao ovos__passeios';
+      link.textContent = 'Passeios';
+      link.addEventListener('click', () => {
+        tocar('clique');
+        modoPasseios = true;
+        renderizar(estadoAtual, { focarAtivo: true });
+      });
+      tit.append(link);
+    }
     const ordemOvos = exp?.ORDEM_DOS_OVOS ?? [];
     const ovosInfo = exp?.OVOS_INFO ?? {};
     const il = estado?.ilhaNova ?? {};
@@ -313,7 +326,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
 
     const pEstado = document.createElement('p');
     pEstado.textContent = f?.nome
-      ? `Chocou no dia ${f.dia || 1} e agora mora na Ilha Misteriosa!`
+      ? `Chocou no dia ${f.dia || 1} e agora mora ${estado.ilhaNova.parte3?.etapa === 'fim' ? 'no Santuário do Ninho' : 'na Ilha Misteriosa'}!`
       : 'Ainda está esperando. Ovo de dragão não esfria nem estraga: ele só espera a hora dele.';
 
     const pCur = document.createElement('p');
@@ -482,6 +495,22 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       return;
     }
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
+    expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
+    if (modoPasseios && expansao()?.renderizarPasseiosCaderno) {
+      expansao().renderizarPasseiosCaderno({
+        pagEsquerda: elPagEsquerda,
+        elDetalhe,
+        estado,
+        nomeDaIlha: id => NOME_ILHA[id] ?? '',
+        aoVoltar: () => {
+          tocar('clique');
+          modoPasseios = false;
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
     const descobertasMap = mapaCaderno(estado);
     const totais = contagens(estado);
     const abasVisiveis = ABAS_CADERNO.filter(
@@ -607,12 +636,13 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     return false;
   }
 
-  function abrir(estado, { aba, id, modoCadeia: cadeia = false, forcadaCadeia: forc = false } = {}) {
+  function abrir(estado, { aba, id, modoCadeia: cadeia = false, forcadaCadeia: forc = false, modoPasseios: passeios = false } = {}) {
     if (!elTela) return;
     aberto = true;
     estadoAtual = estado;
     modoCadeia = Boolean(cadeia);
     forcadaCadeia = Boolean(forc);
+    modoPasseios = Boolean(passeios);
     const descobertasMap = mapaCaderno(estado);
     if (aba) abaAtual = aba;
     selecionadaId = id ?? escolherInicialDaAba(abaAtual, descobertasMap);
@@ -625,7 +655,9 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     aberto = false;
     modoCadeia = false;
     forcadaCadeia = false;
+    modoPasseios = false;
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
+    expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
     if (elTela) elTela.hidden = true;
     aoFechar?.();
   }

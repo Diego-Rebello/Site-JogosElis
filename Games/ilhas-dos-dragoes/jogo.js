@@ -376,7 +376,7 @@ export function acaoPerto(estado, contexto = {}) {
   if (acaoIlha) return acaoIlha;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
-  return companhiaPertoParaFalar(estado, contexto);
+  return companhiaPertoParaFalar(estado, contexto) ?? expansao()?.ateLogoPerto?.(estado) ?? null;
 }
 
 /** Executa a ação do botão E ligada a amigos/poderes ou dispara o sopro livre (seção 1.9). */
@@ -486,7 +486,9 @@ export function dormirNoNinho(estado) {
   };
   const aposAbrir = abrirNoAmanhecer(depoisClock, horaAntes, res.hora);
   const resP3 = expansao()?.abrirParte3SeNaHora?.(aposAbrir);
-  const estadoFinal = resP3?.estado ?? aposAbrir;
+  const acordou = resP3?.estado ?? aposAbrir;
+  // Dormir acaba o passeio: o filhote acorda no Santuário (3.10 da Parte 3).
+  const estadoFinal = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
