@@ -407,7 +407,7 @@ pelo Diego em 2026-12-02, ilhas primeiro e dragão depois.
 **J16 — Expansão Parte 3, “Os filhotes voam” (`PLANO-J16-EXPANSAO-PARTE3.md`, Etapas 3A–3G, 2026-12-19, na `main` desde 2026-12-19):**
 - **O que a Elis ganha:** escola de voo em 3 lições, o grande voo em V até o Santuário, a Festa dos Filhotes com o cartão final, os 7 filhotes morando no Santuário, um pedido de passeio por dia com carimbos no caderno e o modo foto (tecla F). A aba “Ilha Misteriosa” vai a 29 entradas.
 - **Medidas:** `npm test` 1.401 verdes; principal **161,06 kB** gzip e `expansao` **88,32 kB**; festa até 321 chamadas e grande voo 289 no Bonito.
-- **Pendente com o Diego:** medir no i3 com `?medir`, e depois tirar o `?medir` e os `?passo=p3.*` que sobrarem.
+- **Sem pendências.** A medida no i3 foi dispensada pelo Diego em 2026-12-19 (vale também para as pendências de i3 das partes anteriores), e o `?medir` saiu do jogo publicado; continua só no `npm run dev`.
 - **Ficou para depois:** os filhotes crescerem, e um álbum de fotos dentro do jogo (uma foto tem de 500 kB a 2 MB, e o `localStorage` só uns 5 MB; hoje a foto vai para a pasta de downloads).
 
 ---

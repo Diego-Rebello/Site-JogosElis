@@ -209,11 +209,6 @@ if (import.meta.env.DEV) {
     mira: lerVec3('mira'),
     fov: url.has('fov') && Number.isFinite(Number(url.get('fov'))) ? Number(url.get('fov')) : null,
   };
-} else if (new URLSearchParams(window.location.search).has('medir')) {
-  // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
-  // Serve para medir no computador da Elis (Etapa 0 e Validação V-A do PLANO-J16-VISUAL.md) e sai
-  // depois da V-A, antes de a branch j16-visual ir para a main.
-  opcoesDev.medir = true;
 }
 
 const canvas = document.getElementById('mundo');
