@@ -805,7 +805,8 @@ Seção 3.11: `foto.js`, a tecla F, o botão do cartão, o clarão e o aviso, o 
 - **Item 3:** medir no i3, no Bonito, os 4 pontos de 3.13 com o `?medir`. Olhar com mais cuidado o grande voo (289
   chamadas; o lugar já tinha 279 sem a Parte 3) e a escola (mais de 280 mil triângulos em 2 pontos).
 - **Item 4:** só depois da medida, tirar o `?medir` e os `?passo=p3.*` que não servem para teste. Os dois continuam no código.
-- **Dizer se vai para a `main`.** Vai junto a `rajada-no-chao`, de onde esta branch saiu.
+- ~~Dizer se vai para a `main`.~~ **Foi em 2026-12-19, a pedido do Diego**, antes da medida no i3, junto com a
+  `rajada-no-chao`.
 
 ---
 
