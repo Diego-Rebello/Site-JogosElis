@@ -420,6 +420,14 @@ jogar nem o jogo de hoje.
 
 **Aceite:** o jogo de hoje não muda em nada.
 
+**Feita em 2026-12-19.** Testes em `tests/ilhas-dos-dragoes-nevoa-n0b.test.js` (8). O ouro da N0A passou sem regravar.
+
+- O `mundo.js` tem uma cópia em `docs/planos/j16-dragoes-referencia/`, com teste de texto igual. Ela e o `folhas.js`
+  acompanham: quem mexer num mexe no outro.
+- `centroDoQuadrado` devolve `null` para um nome que não existe. Antes, devolvia um ponto sem sentido.
+- O mapa em papel ganhou `doMapa(fx, fz, folha)`, o contrário de `noMapa`. A seta e o alfinete só aparecem na página
+  deles.
+
 #### Etapa N0C — O jogo salvo, versão 3
 
 **Entra:** a seção 3.3 inteira. `alem-base.js` nasce aqui, ainda sem a abertura.

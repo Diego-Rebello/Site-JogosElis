@@ -1,5 +1,6 @@
+import { TAMANHO_DA_FOLHA, folhaDe, origemDaFolha } from './folhas.js';
 import {
-  GRADE, LUGARES, alturaDoTerreno, corDoChao, inclinacao, quadradoDe, ruido, rumoDe, todasAsIlhas,
+  LUGARES, alturaDoTerreno, corDoChao, ilhasDaFolha, inclinacao, quadradoDe, ruido, rumoDe,
 } from './mundo.js';
 import { deBase64, nevoaSuave } from './mapa.js';
 import { contagens, mapaCaderno } from './caderno.js';
@@ -12,9 +13,10 @@ function hexParaRgb(h) {
 }
 
 /**
- * Desenha o mapa do relevo misturado com a névoa de papel, igual à interface.js da referência.
+ * Desenha o mapa do relevo de uma folha misturado com a névoa de papel, igual à interface.js da referência.
  */
-export function desenharMapa(canvas, { explorado = () => 1 } = {}) {
+export function desenharMapa(canvas, { explorado = () => 1, folha = 1 } = {}) {
+  const origem = origemDaFolha(folha);
   const N = canvas.width;
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(N, N);
@@ -24,8 +26,8 @@ export function desenharMapa(canvas, { explorado = () => 1 } = {}) {
 
   for (let py = 0; py < N; py += 1) {
     for (let px = 0; px < N; px += 1) {
-      const x = GRADE.origem + (px + 0.5) * (1600 / N);
-      const z = GRADE.origem + (py + 0.5) * (1600 / N);
+      const x = origem.x + (px + 0.5) * (TAMANHO_DA_FOLHA / N);
+      const z = origem.z + (py + 0.5) * (TAMANHO_DA_FOLHA / N);
       const y = alturaDoTerreno(x, z);
       let rgb;
       if (y < 0) {
@@ -53,11 +55,20 @@ export function desenharMapa(canvas, { explorado = () => 1 } = {}) {
   ctx.putImageData(img, 0, 0);
 }
 
-/** Converte `(x, z)` do mundo em `%` do mapa (para posicionar marcas em HTML). */
-export const noMapa = (x, z) => ({
-  left: `${((x - GRADE.origem) / 1600) * 100}%`,
-  top: `${((z - GRADE.origem) / 1600) * 100}%`,
-});
+/** Converte `(x, z)` do mundo em `%` do mapa da folha (para posicionar marcas em HTML). */
+export const noMapa = (x, z, folha = 1) => {
+  const origem = origemDaFolha(folha);
+  return {
+    left: `${((x - origem.x) / TAMANHO_DA_FOLHA) * 100}%`,
+    top: `${((z - origem.z) / TAMANHO_DA_FOLHA) * 100}%`,
+  };
+};
+
+/** O contrário de `noMapa`: a fração clicada (0 a 1) vira um ponto do mundo. */
+export function doMapa(fx, fz, folha = 1) {
+  const origem = origemDaFolha(folha);
+  return { x: origem.x + fx * TAMANHO_DA_FOLHA, z: origem.z + fz * TAMANHO_DA_FOLHA };
+}
 
 const ICONE_LISTA_ILHAS = {
   ninho: 'ovo',
@@ -84,6 +95,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
   const btnFechar = document.getElementById('btn-fechar-mapa');
   const elMapaBox = canvas?.closest('.mapa');
 
+  const PAGINA = 1; // a página I–P chega na Etapa N1D do “Além da névoa”
   let aberto = false;
   let ultimaNevoa = null;
   let estadoAtual = null;
@@ -100,10 +112,8 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     const fx = (e.clientX - rect.left) / rect.width;
     const fz = (e.clientY - rect.top) / rect.height;
     if (fx < 0 || fx > 1 || fz < 0 || fz > 1) return;
-    const x = GRADE.origem + fx * 1600;
-    const z = GRADE.origem + fz * 1600;
     tocar('clique');
-    estadoAtual = aoAlternarAlfinete({ x, z }) ?? estadoAtual;
+    estadoAtual = aoAlternarAlfinete(doMapa(fx, fz, PAGINA)) ?? estadoAtual;
     if (estadoAtual) renderizar(estadoAtual);
   });
 
@@ -137,7 +147,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       });
     }
 
-    const ilhas = todasAsIlhas();
+    const ilhas = ilhasDaFolha(PAGINA);
     const mirantesAtivos = new Set(estado.mirantes ?? []);
     const descobertas = mapaCaderno(estado);
     const ilhasConhecidas = new Set(
@@ -201,7 +211,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     }
 
     // Alfinete escolhido pela exploradora
-    if (estado.alfinete) {
+    if (estado.alfinete && folhaDe(estado.alfinete.x) === PAGINA) {
       marcas.push(iconeNoMapa({
         x: estado.alfinete.x,
         z: estado.alfinete.z,
@@ -210,12 +220,14 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       }));
     }
 
-    // Seta da posição e direção do dragão
-    const voce = document.createElement('div');
-    voce.className = 'mapa__voce';
-    Object.assign(voce.style, noMapa(estado.posicao.x, estado.posicao.z));
-    voce.style.transform = `translate(-50%, -50%) rotate(${estado.posicao.direcao}deg)`;
-    marcas.push(voce);
+    // Seta da posição e direção do dragão (só na página em que ela está)
+    if (folhaDe(estado.posicao.x) === PAGINA) {
+      const voce = document.createElement('div');
+      voce.className = 'mapa__voce';
+      Object.assign(voce.style, noMapa(estado.posicao.x, estado.posicao.z));
+      voce.style.transform = `translate(-50%, -50%) rotate(${estado.posicao.direcao}deg)`;
+      marcas.push(voce);
+    }
 
     camadaMarcas.replaceChildren(...marcas);
 

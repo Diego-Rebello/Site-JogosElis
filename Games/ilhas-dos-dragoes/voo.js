@@ -1,6 +1,7 @@
 // voo.js — física arcade de chão, voo, nado e mergulho (PURO: sem three e sem DOM).
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
+import { FOLHAS, folhaDe } from './folhas.js';
 import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
 import { circuloNaFaixa } from './obstaculos.js';
 
@@ -647,15 +648,19 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     }
 
     // Limite do mundo: vira suavemente a 1 rad/s além de 720 m, máximo 780 m
-    const distMundo = Math.hypot(s.x, s.z);
+    // (do centro da folha do mapa em que ela está: ninguém cruza a divisa voando)
+    const folha = FOLHAS[folhaDe(s.x)];
+    const dxM = s.x - folha.x;
+    const dzM = s.z - folha.z;
+    const distMundo = Math.hypot(dxM, dzM);
     if (distMundo > RAIO_VENTO_LIMITE) {
-      const voltaGraus = Math.atan2(-s.x, s.z) * RAD_PARA_GRAUS;
+      const voltaGraus = Math.atan2(-dxM, dzM) * RAD_PARA_GRAUS;
       s.direcao = virarEmDirecao(s.direcao, voltaGraus, 1 * RAD_PARA_GRAUS * h);
       emitir({ tipo: 'limite', motivo: 'mundo' });
       if (distMundo > LIMITE_DO_MUNDO) {
         const k = LIMITE_DO_MUNDO / distMundo;
-        s.x *= k;
-        s.z *= k;
+        s.x = folha.x + dxM * k;
+        s.z = folha.z + dzM * k;
       }
     }
   }
