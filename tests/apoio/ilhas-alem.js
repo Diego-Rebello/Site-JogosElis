@@ -1,0 +1,47 @@
+// Fixtures do “Além da névoa”: o mundo do fim da Parte 3 com `alem` na etapa pedida.
+import { criarEstadoAlem } from '../../Games/ilhas-dos-dragoes/alem-base.js';
+import { ENTRADAS } from '../../Games/ilhas-dos-dragoes/dados.js';
+import { criarFixtureParte3 } from './ilhas-parte3.js';
+
+/** `alem` aberto no dia 51, um dia depois da Festa dos Filhotes. */
+export function criarAlem(etapa = 'chamado', resto = {}) {
+  return { ...criarEstadoAlem(), aberta: true, diaAbre: 51, dia: 51, etapa, ...resto };
+}
+
+/** Tudo pronto do lado de cá, com a festa já feita. `alem: null` deixa a névoa fechada. */
+export function criarFixtureAlem({ nivel = 'desafio', alem = criarAlem(), posicao = {} } = {}) {
+  const base = criarFixtureParte3({ nivel, etapa: 'fim' });
+  const daIlha = ENTRADAS.filter(e => e.aba === 'misteriosa');
+  return {
+    ...base,
+    posicao: { ...base.posicao, ...posicao },
+    relogio: { dia: 51, hora: 9 },
+    caderno: {
+      ...base.caderno,
+      ...Object.fromEntries(daIlha.map(e => [e.id, { dia: 20, quadrado: 'C7' }])),
+      'festa-dos-filhotes': { dia: 50, quadrado: 'D6' },
+    },
+    descobertas: [...base.descobertas, ...daIlha.map(e => e.id)],
+    alem: alem ?? criarEstadoAlem(),
+  };
+}
+
+/** O fim de tudo, com todos os campos das 5 fases cheios (decisão W1). */
+export function alemCheio() {
+  const ilha = (etapa, feitos, dados) => ({ etapa, feitos, dados });
+  return criarAlem('tres-rumos', {
+    mesa: ['passagem', 'acampamento', 'pegadas', 'jardim', 'azul'],
+    farois: ['pegadas', 'jardim', 'azul'],
+    companhiaDeCasa: 'brasa',
+    dados: { trecho: 2, marcas: [45, 25], aviso: true },
+    ilhas: {
+      pegadas: ilha('fim', ['fina', 'gordinha', 'redonda', 'filhote'], { regua: { fina: 15, gordinha: 30, redonda: 75 } }),
+      jardim: ilha('polen', ['flor-1', 'flor-2', 'flor-3'], { botoes: [1, 4, 7], polen: 'rosa' }),
+      azul: ilha('baleia', ['vermelho', 'amarelo', 'verde'], { anotacoes: [6, 15, 24], filhote: { x: 1660.5, z: 431.2 } }),
+    },
+    daVez: 'azul',
+    rumos: { pegadas: 90, jardim: 135, azul: 45 },
+    presentes: { ramo: 'entregue', flor: 'guardado', concha: 'guardado' },
+    nome: 'Sereno',
+  });
+}

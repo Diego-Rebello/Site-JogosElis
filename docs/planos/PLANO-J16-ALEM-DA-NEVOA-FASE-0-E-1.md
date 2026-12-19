@@ -447,6 +447,23 @@ jogar nem o jogo de hoje.
 **Aceite:** mostrar ao Diego, na nota da etapa, o antes e o depois do salvo da Elis (só a lista de campos que mudaram).
 **Depois desta etapa na `main`, não se volta a versão sem ele.**
 
+**Feita em 2026-12-19.** Testes em `tests/ilhas-dos-dragoes-nevoa-n0c.test.js` (19) e `tests/apoio/ilhas-alem.js`.
+
+**O salvo da Elis de 2026-12-16, antes e depois.** Gravado pelo código da `main` e aberto por este, só mudam 2 campos:
+
+| Campo | Antes | Depois |
+|---|---|---|
+| `versao` | 2 | 3 |
+| `alem` | não existia | o estado inicial, com a névoa fechada (186 bytes a mais) |
+
+- O código de verdade da `main`, recebendo o salvo novo, responde `versao_futura` e guarda o texto intacto. Isso foi
+  conferido à mão; o teste fixo usa `versaoAtual: 2`, porque um `git show main:` deixaria de valer depois da mesclagem.
+- O teste do salvo real esperava a cópia antiga, de 91 estrelas. Agora serve qualquer cópia: campo a mais pode, campo
+  mudado ou sumido não.
+- Cada `dados` guarda até 2.048 letras (`TAMANHO_MAXIMO_DOS_DADOS`). Passou disso, é arquivo estranho e vira `{}`. O
+  `alem` cheio, com as 5 fases, ficou abaixo de 4 kB.
+- A beira leste da folha 1 (x = 800) já é da folha 2. O alfinete posto ali fica em 799,99.
+
 #### Etapa N0D — O pedaço novo e a cena por folha
 
 **Entra:** `alem.js`, `alem-ponte.js`, `ilha-das-pegadas.js`, `cena/vazia.js` e a seção 3.8. A vegetação de rascunho da R4

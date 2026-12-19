@@ -8,6 +8,7 @@ import {
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { expansao } from './expansao-ponte.js';
+import { criarEstadoAlem } from './alem-base.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -158,6 +159,7 @@ export function criarEstado({
     },
     ilhaNova: criarEstadoIlhaNova(),
     companhia: null,
+    alem: criarEstadoAlem(),
   };
 }
 

@@ -67,7 +67,8 @@ export const noMapa = (x, z, folha = 1) => {
 /** O contrário de `noMapa`: a fração clicada (0 a 1) vira um ponto do mundo. */
 export function doMapa(fx, fz, folha = 1) {
   const origem = origemDaFolha(folha);
-  return { x: origem.x + fx * TAMANHO_DA_FOLHA, z: origem.z + fz * TAMANHO_DA_FOLHA };
+  // A beira leste da folha 1 é a divisa, que já pertence à folha 2.
+  return { x: origem.x + Math.min(fx, 0.99999) * TAMANHO_DA_FOLHA, z: origem.z + fz * TAMANHO_DA_FOLHA };
 }
 
 const ICONE_LISTA_ILHAS = {
