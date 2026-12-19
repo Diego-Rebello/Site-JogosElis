@@ -2018,6 +2018,8 @@ async function iniciarJogo() {
   let lembreteAberto = false;
   let armarioAberto = false;
   let cartaoFestivalAberto = false;
+  let cartaoFinalAberto = false;
+  let balaoFestaPendente = false;
   let ultimoMarcoFogos = -1;
   let cresceuNoFestival = false;
   let convitePendente = '';
@@ -2070,7 +2072,7 @@ async function iniciarJogo() {
   /** Com qualquer uma destas abertas, o mundo e as falas ficam parados. */
   function temJanelaAberta() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
-      || armarioAberto || cartaoFestivalAberto || Boolean(nomeFilhoteEspecie)
+      || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto();
   }
 
@@ -2203,6 +2205,8 @@ async function iniciarJogo() {
     fecharNomeFilhote();
     cavandoAte = 0;
     convitePendente = '';
+    balaoFestaPendente = false;
+    fecharCartaoFinal();
     ultimoAviso.clear();
     temposMira.clear();
     ultimoMarcoRelogio = -1;
@@ -2398,15 +2402,53 @@ async function iniciarJogo() {
     teclas.clear();
   }
 
+  /**
+   * O mesmo balão com outras duas respostas (a festa e os passeios da Parte 3). `figura` é o nome do SVG;
+   * `chip`, a bolinha de um filhote no lugar dela. `botoes`: 2 × `{ texto, fazer }`; o primeiro vem com foco.
+   */
+  function abrirBalaoDeOpcoes({ quem, texto, figura = null, chip = null, botoes }) {
+    fecharBalaoAmigo();
+    teclas.clear();
+    amigoBalao = { amigo: null, foco: 0, fazer: botoes.map(b => b.fazer) };
+    trocarFiguraDoBalao(figura, chip);
+    amigoBalaoTexto?.replaceChildren(
+      Object.assign(document.createElement('strong'), { textContent: `${quem}: ` }),
+      document.createTextNode(texto),
+    );
+    if (btnAmigoBrincar) btnAmigoBrincar.textContent = botoes[0].texto;
+    if (btnAmigoVoar) btnAmigoVoar.textContent = botoes[1].texto;
+    telaAmigo?.setAttribute('aria-label', quem);
+    if (telaAmigo) telaAmigo.hidden = false;
+    sincronizarFocoBalao();
+  }
+
+  function trocarFiguraDoBalao(figura, chip = null) {
+    telaAmigo?.querySelector(':scope > .chip-filhote')?.remove();
+    if (amigoBalaoImg) {
+      amigoBalaoImg.hidden = Boolean(chip);
+      if (figura) amigoBalaoImg.src = `/figuras/dragoes/${figura}.svg`;
+    }
+    if (chip) telaAmigo?.prepend(chip);
+  }
+
+  /** Responde o balão de opções: 0 é o primeiro botão. Devolve `false` se o balão é o do amigo. */
+  function responderBalaoDeOpcoes(indice) {
+    const fazer = amigoBalao?.fazer;
+    if (!fazer) return false;
+    fecharBalaoAmigo();
+    fazer[indice]?.();
+    return true;
+  }
+
   function abrirBalaoAmigo(amigoId) {
     if (!amigoId || !NOME_AMIGO[amigoId]) return;
     teclas.clear();
     amigoBalao = { amigo: amigoId, foco: 1 };
+    telaAmigo?.setAttribute('aria-label', 'Conversar com amigo dragão');
+    if (btnAmigoBrincar) btnAmigoBrincar.textContent = 'Brincar';
     const nome = NOME_AMIGO[amigoId];
     const nomeCap = nome.charAt(0).toUpperCase() + nome.slice(1);
-    if (amigoBalaoImg) {
-      amigoBalaoImg.src = `/figuras/dragoes/${FIGURA_AMIGO_BALAO[amigoId] ?? 'dragao'}.svg`;
-    }
+    trocarFiguraDoBalao(FIGURA_AMIGO_BALAO[amigoId] ?? 'dragao');
     if (amigoBalaoTexto) {
       const strong = document.createElement('strong');
       strong.textContent = `${nomeCap}: `;
@@ -2504,6 +2546,7 @@ async function iniciarJogo() {
     if (!amigoBalao) return;
     const id = amigoBalao.amigo;
     tocar('clique');
+    if (responderBalaoDeOpcoes(amigoBalao.foco)) return;
     if (amigoBalao.foco === 0) brincarComAmigo(id);
     else voarOuVoltarComAmigo(id);
   }
@@ -2511,12 +2554,14 @@ async function iniciarJogo() {
   btnAmigoBrincar?.addEventListener('click', () => {
     if (!amigoBalao) return;
     tocar('clique');
+    if (responderBalaoDeOpcoes(0)) return;
     brincarComAmigo(amigoBalao.amigo);
   });
 
   btnAmigoVoar?.addEventListener('click', () => {
     if (!amigoBalao) return;
     tocar('clique');
+    if (responderBalaoDeOpcoes(1)) return;
     voarOuVoltarComAmigo(amigoBalao.amigo);
   });
 
@@ -2931,6 +2976,7 @@ async function iniciarJogo() {
         efeitos.dispararBrincadeiraFilhote(ev.especie, ev.pos);
         ilhaNovaCena?.comemorarFilhote?.(ev.especie, 2.5);
         ilhaParte2Cena?.comemorarFilhote?.(ev.especie, 2.5);
+        ilhaParte3Cena?.comemorarFilhote?.(ev.especie, 2.5);
       }
       if (ev.tipo === 'plantouMuda') {
         tocar('acerto');
@@ -2949,6 +2995,19 @@ async function iniciarJogo() {
       if (ev.tipo === 'som') {
         tocar(ev.som);
       }
+      if (ev.tipo === 'balaoFestaNoite') balaoFestaPendente = true;
+      if (ev.tipo === 'festaParte3') {
+        // Nada pode ficar por cima da festa: nem balão, nem fala esperando.
+        fecharBalaoAmigo();
+        balaoFestaPendente = false;
+        if (falaAtualReg && falaAtualReg.fim === null) {
+          falaAtualReg.fim = estado.tempoDeJogo ?? 0;
+          falaAtualReg = null;
+        }
+        limparFila(filaFalas);
+        if (hudFestivalPular?.firstChild) hudFestivalPular.firstChild.textContent = 'Pular a festa ';
+      }
+      if (ev.tipo === 'cartaoFinalParte3') abrirCartaoFinal();
       if (ev.tipo === 'cenaIlha') {
         salvarPorEvento = true;
         iniciarCenaIlha(ev.cena, ev);
@@ -3100,6 +3159,7 @@ async function iniciarJogo() {
     lembreteAberto = false;
     armarioAberto = false;
     cartaoFestivalAberto = false;
+    fecharCartaoFinal();
     fecharBalaoAmigo();
     fecharNomeFilhote();
     cavandoAte = 0;
@@ -3478,6 +3538,8 @@ async function iniciarJogo() {
     atualizarTelasComeco();
     const ilCarregada = estado.ilhaNova;
     if (ilCarregada?.aberta) {
+      // De dia, esperando a festa, o dragão-brasa repete o convite depois de recarregar.
+      balaoFestaPendente = ilCarregada.parte3?.etapa === 'esperar-noite';
       // Parte 1: `etapa` 'nome' do capítulo. Parte 2: a Parte 1 fica em 4/esperar e o nome mora em `parte2`.
       const espPendente = ilCarregada.etapa === 'nome'
         ? (ilCarregada.capitulo === 1 ? 'brasa' : (ilCarregada.capitulo === 2 ? 'nuvem' : (ilCarregada.capitulo === 3 ? 'folha' : null)))
@@ -3659,7 +3721,10 @@ async function iniciarJogo() {
     fecharConfirmacao();
   });
 
-  btnDormirConfirmar?.addEventListener('click', () => {
+  btnDormirConfirmar?.addEventListener('click', () => dormirAgora());
+
+  /** O sono do Ninho: a cortina desce, o relógio anda e ela acorda (`noNinho`: levada para lá no escuro). */
+  function dormirAgora({ noNinho = false } = {}) {
     tocar('clique');
     const expBtn = expansao();
     if (expBtn?.ehDormirLuaCheia?.(estado.ilhaNova)) {
@@ -3672,6 +3737,14 @@ async function iniciarJogo() {
     if (telaDormir) telaDormir.hidden = true;
     cortinaDormir?.classList.add('cortina-dormir--ativa');
     setTimeout(() => {
+      if (noNinho) {
+        const n = aoLadoDe('ninho');
+        estado = {
+          ...estado,
+          posicao: { ...estado.posicao, x: n.x, y: alturaDoTerreno(n.x, n.z + 3), z: n.z + 3, modo: 'chao', velocidade: 0, vy: 0 },
+        };
+        controleCamera.posicionarImediato(estado);
+      }
       const faseAntes = estado.ilhaNova?.aberta ? (estado.ilhaNova.fase ?? 0) : 0;
       const foiDormirTerra = Boolean(estado.ilhaNova?.aberta && estado.ilhaNova.capitulo === 3 && estado.ilhaNova.etapa === 'dormir-terra');
       const res = dormirNoNinho(estado);
@@ -3742,7 +3815,161 @@ async function iniciarJogo() {
         dormindo = false;
       }, 950);
     }, 900);
-  });
+  }
+
+  /** O balão do dragão-brasa adulto, de dia: a festa é quando escurecer (3.8 da Parte 3). */
+  function abrirBalaoDaFesta() {
+    const exp = expansao();
+    const b = exp.BALAO_DA_FESTA;
+    abrirBalaoDeOpcoes({
+      quem: 'Dragão-brasa',
+      texto: b.texto,
+      figura: FIGURA_AMIGO_BALAO.brasa,
+      botoes: [
+        {
+          texto: b.dormir,
+          // O mesmo sono do Ninho: ela acorda lá, às 19 h, e a festa começa sozinha.
+          fazer: () => dormirAgora({ noNinho: true }),
+        },
+        { texto: b.agoraNao, fazer: () => {} },
+      ],
+    });
+  }
+
+  let ultimoMarcoFesta = -1;
+  let vezDaFesta = null;
+
+  /** O que a tela mostra no instante `tf` da Festa dos Filhotes: câmera, luz, fogos e os 14 dragões. */
+  function desenharFestaParte3(tf, t, dt, movRed) {
+    const exp = expansao();
+    const ordem = exp.ordemDaFila(estado.ilhaNova);
+    const momento = exp.momentoDaFestaNaFila(tf, ordem);
+    const ninho = aoLadoDe('ninho');
+    controleCamera.atualizarFestival(tf, ninho, { movimentoReduzido: movRed, roteiro: exp.roteiroDaFesta(ordem) });
+    ceu.iluminarFesta(POLEIROS_SANTUARIO[momento.especie]?.angulo);
+    ceu.focarSombra(ninho.x, ninho.y, ninho.z);
+    efeitos.atualizarFestivalFogos(tf, ninho, {
+      momento: (x) => {
+        const m = exp.momentoDaFestaNaFila(x, ordem);
+        return { ato: m.ato, amigo: m.especie };
+      },
+      cores: ilhaParte3Cena?.coresDosFogos?.() ?? {},
+    });
+    amigosCena.atualizar(t, estado, camera.position, { qualidade: rend.qualidade, amigoDaVez: momento.especie });
+    ilhaParte3Cena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movRed, tempoFesta: tf, dt });
+    dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
+    dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
+    aplicarPose(dragaoJogador, 'feliz', t);
+    return momento;
+  }
+
+  /** Um quadro do jogo durante a Festa dos Filhotes (o mundo fica parado, como no Festival). */
+  function quadroDaFestaParte3(t, dt) {
+    const exp = expansao();
+    const congelada = import.meta.env.DEV && opcoesDev.passo === 'p3.festa' && opcoesDev.tempoFesta !== null;
+    let acabou = false;
+    if (congelada) estado = { ...estado, tempoFestaParte3: opcoesDev.tempoFesta };
+    else {
+      const r = exp.passoDaFestaParte3(estado, dt);
+      estado = r.estado;
+      acabou = r.acabou;
+    }
+    const tf = estado.tempoFestaParte3 ?? 0;
+    sincronizarAmbienteDoTempo(t);
+    const movRed = movReduzido();
+    const momento = desenharFestaParte3(tf, t, dt, movRed);
+    const marco = Math.floor(tf / 0.8);
+    if (marco !== ultimoMarcoFesta) {
+      ultimoMarcoFesta = marco;
+      tocar('pop', { fator: 0.8 + (marco % 5) * 0.12 });
+    }
+    if (momento.especie !== vezDaFesta) {
+      vezDaFesta = momento.especie;
+      const f = momento.especie ? ilhaParte3Cena?.posicoesFilhotes?.()[momento.especie] : null;
+      if (f) {
+        tocar('amizade');
+        efeitos.dispararBrincadeiraFilhote(momento.especie, f);
+      }
+    }
+    const ninho = aoLadoDe('ninho');
+    terreno.atualizar(camera.position);
+    espalhar.atualizar(camera.position);
+    agua.atualizar(t, ninho.x, ninho.z);
+    relva.atualizar(t, ninho, { congelarVento: movRed });
+    segredosCena.atualizar(t, estado, camera.position);
+    ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movRed });
+    ilhaParte2Cena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movRed });
+    efeitos.atualizar(t, estado, {
+      hora: estado.relogio?.hora ?? 21,
+      poderes: estado.poderes,
+      amigos: estado.amigos,
+      relogioFeito: Boolean(estado.relogioFeito),
+      ilhaNova: estado.ilhaNova,
+      dragao: dragaoJogador,
+    });
+    const fala = momento.especie && momento.u > 0.06 && momento.u < 0.9;
+    hud.atualizar(estado, {
+      soFala: true,
+      mostrarTeclas: false,
+      conversaCoruja: fala ? exp.FALA_DA_FESTA : '',
+      quemFala: fala ? exp.falanteFilhote(estado.ilhaNova, momento.especie) : null,
+      dt,
+    });
+    if (hudFestivalPular) hudFestivalPular.hidden = false;
+    if (acabou) finalizarFestaParte3();
+  }
+
+  function finalizarFestaParte3() {
+    const exp = expansao();
+    if (!exp?.concluirFestaParte3) return;
+    if (hudFestivalPular) hudFestivalPular.hidden = true;
+    // Atrás do cartão fica o ato final, com os 14 dragões e os fogos, mesmo se ela pulou a festa.
+    desenharFestaParte3(Math.max(38.6, estado.tempoFestaParte3 ?? 0), 38.6, 0, true);
+    terreno.atualizar(camera.position);
+    espalhar.atualizar(camera.position);
+    hud.atualizar(estado, { visivel: false });
+    vezDaFesta = null;
+    ultimoMarcoFesta = -1;
+    const res = exp.concluirFestaParte3(estado);
+    estado = res.estado;
+    processarEventosJogo(res.eventos);
+    const pid = pistaAtual(estado);
+    estado = { ...estado, pistaAtual: pid, pistaTexto: textoDaPista(pid, estado, estado.nivel).texto };
+    salvarAgora();
+    if (!cartaoFinalAberto) sairDaFestaParte3();
+  }
+
+  function sairDaFestaParte3() {
+    efeitos.atualizarFestivalFogos(-1);
+    ceu.iluminarFesta();
+    controleCamera.posicionarImediato(estado);
+  }
+
+  function abrirCartaoFinal() {
+    const exp = expansao();
+    if (!exp?.abrirCartaoFinalParte3) return;
+    cartaoFinalAberto = true;
+    teclas.clear();
+    exp.abrirCartaoFinalParte3(estado, {
+      jogadora: nomeDaCrianca(),
+      tempoDeJogo: formatarTempoDeJogo(estado.tempoDeJogo),
+      aoContinuar: () => {
+        tocar('clique');
+        fecharCartaoFinal();
+      },
+    });
+  }
+
+  function fecharCartaoFinal() {
+    if (!cartaoFinalAberto) return;
+    cartaoFinalAberto = false;
+    expansao()?.fecharCartaoFinalParte3?.();
+    teclas.clear();
+    sairDaFestaParte3();
+  }
+
+  const festaParte3EmCurso = () => estado.etapa === 'jogando'
+    && estado.ilhaNova?.parte3?.etapa === 'festa' && Boolean(expansao()?.passoDaFestaParte3);
 
   btnDormirCancelar?.addEventListener('click', () => {
     tocar('clique');
@@ -3769,6 +3996,7 @@ async function iniciarJogo() {
   document.getElementById('btn-fechar-em-breve')?.addEventListener('click', fecharModais);
   hudFestivalPular?.addEventListener('click', () => {
     if (estado.festivalEmCurso) finalizarFestival();
+    else if (festaParte3EmCurso()) finalizarFestaParte3();
     else if (cenaIlhaAtiva) finalizarCenaIlha();
   });
   btnContinuarFestival?.addEventListener('click', () => {
@@ -3852,8 +4080,12 @@ async function iniciarJogo() {
       } else if (cartaoFestivalAberto) {
         cartaoFestivalAberto = false;
         if (telaFestival) telaFestival.hidden = true;
+      } else if (cartaoFinalAberto) {
+        fecharCartaoFinal();
       } else if (estado.festivalEmCurso) {
         finalizarFestival();
+      } else if (festaParte3EmCurso() && !pausado) {
+        finalizarFestaParte3();
       } else if (nomeFilhoteEspecie) {
         return;
       } else if (cenaIlhaAtiva) {
@@ -3904,7 +4136,7 @@ async function iniciarJogo() {
     } else if (estado.etapa === 'jogando') {
       // Com uma janela aberta (pausa, dormir, lembrete, confirmação, mapa, caderno), M, C e E não fazem nada:
       // antes, M abria o mapa por cima da pausa e E abria o “dormir” com o jogo pausado.
-      const janelaAberta = temJanelaAberta() || estado.festivalEmCurso;
+      const janelaAberta = temJanelaAberta() || estado.festivalEmCurso || festaParte3EmCurso();
       if (e.code === 'KeyP') {
         if (pausado || !janelaAberta) alternarPausa();
       } else if (/^Digit[1-7]$/.test(e.code) && !janelaAberta) {
@@ -3956,13 +4188,16 @@ async function iniciarJogo() {
   function lerEntrada() {
     if (amigoBalao || expansao()?.perguntaParte2Aberta?.()) {
       return {
-        frente: false, freio: false, esquerda: false, direita: false,
+        // Conversando no ar, ela para e paira (sem o freio, seguiria voando sozinha para a frente).
+        frente: false, freio: estado.posicao.modo === 'voo', esquerda: false, direita: false,
         subir: false, descer: false, rajada: false, olharCeu: false,
       };
     }
     return {
       frente: teclas.has('KeyW') || teclas.has('ArrowUp'),
-      freio: teclas.has('KeyS') || teclas.has('ArrowDown'),
+      // Esperando o balão da festa abrir, sem tecla nenhuma, ela paira (planando, sairia do Santuário).
+      freio: teclas.has('KeyS') || teclas.has('ArrowDown') || (balaoFestaPendente && teclas.size === 0
+        && estado.posicao.modo === 'voo' && Boolean(expansao()?.podeAbrirBalaoDaFesta?.(estado))),
       esquerda: teclas.has('KeyA') || teclas.has('ArrowLeft'),
       direita: teclas.has('KeyD') || teclas.has('ArrowRight'),
       subir: teclas.has('Space'),
@@ -4053,6 +4288,10 @@ async function iniciarJogo() {
       ativo: true,
     });
   }
+  if (import.meta.env.DEV && opcoesDev.passo.startsWith('p3.')) {
+    if (opcoesDev.tela === 'festa-noite') abrirBalaoDaFesta();
+    if (opcoesDev.tela === 'cartao-final') abrirCartaoFinal();
+  }
   if (import.meta.env.DEV && opcoesDev.tela === 'nome-filhote') {
     abrirNomeFilhote(opcoesDev.especie || 'brasa');
   }
@@ -4123,6 +4362,11 @@ async function iniciarJogo() {
       if (convitePendente && !filaFalas.atual && estado.estadoRelogio?.etapa !== 'animando') {
         mostrarConversaCoruja(convitePendente, 10);
         convitePendente = '';
+      }
+      if (balaoFestaPendente && !filaFalas.atual && !amigoBalao && !cenaIlhaAtiva
+        && expansao()?.podeAbrirBalaoDaFesta?.(estado)) {
+        balaoFestaPendente = false;
+        abrirBalaoDaFesta();
       }
     }
 
@@ -4226,16 +4470,15 @@ async function iniciarJogo() {
         const p3FestaParado = estado.ilhaNova?.parte3?.etapa === 'festa';
         const tempoFestaParado = opcoesDev.tempoFesta ?? 38;
         aplicarPose(dragaoJogador, estado.festivalEmCurso || p3FestaParado ? 'feliz' : (estado.posicao.modo === 'chao' ? 'parado' : 'voando'), t, { inclinacao: -0.12 });
-        if (estado.festivalEmCurso || p3FestaParado) {
-          const tfP = estado.festivalEmCurso ? (estado.tempoFestival ?? opcoesDev.tempo) : tempoFestaParado;
+        if (p3FestaParado) {
+          desenharFestaParte3(tempoFestaParado, t, 0, true);
+        } else if (estado.festivalEmCurso) {
+          const tfP = estado.tempoFestival ?? opcoesDev.tempo;
           controleCamera.atualizarFestival(tfP, aoLadoDe('ninho'), { movimentoReduzido: true });
           efeitos.atualizarFestivalFogos(tfP, aoLadoDe('ninho'));
-          const espAtivo = p3FestaParado
-            ? expansao()?.momentoDaFesta?.(tfP)?.especie
-            : momentoDoFestival(tfP).amigo;
-          ceu.iluminarFesta(POLEIROS_SANTUARIO[espAtivo]?.angulo);
+          ceu.iluminarFesta(POLEIROS_SANTUARIO[momentoDoFestival(tfP).amigo]?.angulo);
           dragaoJogador.raiz.rotation.y = Math.atan2(camera.position.x - estado.posicao.x, camera.position.z - estado.posicao.z);
-          if (hudFestivalPular && estado.festivalEmCurso) hudFestivalPular.hidden = false;
+          if (hudFestivalPular) hudFestivalPular.hidden = false;
         } else if (opcoesDev.passo === 'p3.chegada') {
           quadroParadoP3 = ilhaParte3Cena?.quadroDaCena?.('p3-chegada', t, opcoesDev.tempoFesta ?? 9, estado, camera) ?? null;
           if (quadroParadoP3?.ela) dragaoJogador.raiz.position.copy(quadroParadoP3.ela);
@@ -4260,12 +4503,14 @@ async function iniciarJogo() {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         const posicoesBichosParado = bichos.atualizar(t, estado, camera.position);
-        const amigoDaVezParado = p3FestaParado ? (expansao()?.momentoDaFesta?.(tempoFestaParado)?.especie ?? null) : null;
+        const momentoParado = p3FestaParado
+          ? expansao()?.momentoDaFestaNaFila?.(tempoFestaParado, expansao().ordemDaFila(estado.ilhaNova))
+          : null;
         amigosCena.atualizar(t, estado, camera.position, {
           qualidade: rend.qualidade,
           companhiaEstado,
           companhiaVolta,
-          amigoDaVez: amigoDaVezParado,
+          amigoDaVez: momentoParado?.especie ?? null,
           felizes: quadroParadoP3?.felizes ?? null,
         });
         segredosCena.atualizar(t, estado, camera.position);
@@ -4305,8 +4550,10 @@ async function iniciarJogo() {
           mostrarTeclas: estado.opcoes?.mostrarTeclas !== false,
           acaoE: calcularAcaoE()?.rotulo || '',
           cadeado: avisoDeSegredo(),
-          conversaCoruja: filaFalas.atual?.texto || '',
-          quemFala: filaFalas.atual?.falante || null,
+          soFala: p3FestaParado,
+          conversaCoruja: filaFalas.atual?.texto || (momentoParado?.especie ? expansao().FALA_DA_FESTA : ''),
+          quemFala: filaFalas.atual?.falante
+            || (momentoParado?.especie ? expansao().falanteFilhote(estado.ilhaNova, momentoParado.especie) : null),
           amigoBalaoAberto: Boolean(amigoBalao),
           termometroForcado: import.meta.env.DEV && opcoesDev.tela === 'termometro',
           temperaturaForcada: import.meta.env.DEV ? opcoesDev.temperaturaForcada : null,
@@ -4384,6 +4631,10 @@ async function iniciarJogo() {
           if (tf >= DURACAO_FESTIVAL) {
             finalizarFestival();
           }
+          return;
+        }
+        if (festaParte3EmCurso()) {
+          quadroDaFestaParte3(t, dt);
           return;
         }
         if (cenaIlhaAtiva) {
@@ -4612,16 +4863,10 @@ async function iniciarJogo() {
           const pv = expLoop.passoDaCompanhia(companhiaVolta, estado.posicao, dt);
           companhiaVolta = pv.chegouEmCasa ? null : pv.companhia;
         }
-        const p3FestaLoop = import.meta.env.DEV && opcoesDev.passo === 'p3.festa';
-        const tempoFestaLoop = opcoesDev.tempoFesta ?? 38;
-        const amigoDaVezLoop = (p3FestaLoop || estado.ilhaNova?.parte3?.etapa === 'festa')
-          ? (expLoop?.momentoDaFesta?.(tempoFestaLoop)?.especie ?? null)
-          : null;
         amigosCena.atualizar(t, estado, camera.position, {
           qualidade: rend.qualidade,
           companhiaEstado,
           companhiaVolta,
-          amigoDaVez: amigoDaVezLoop,
         });
         segredosCena.atualizar(t, estado, camera.position);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
@@ -4633,7 +4878,6 @@ async function iniciarJogo() {
         ilhaParte3Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
           bando: estado.bandoParte3 ?? bandoParte3,
-          tempoFesta: p3FestaLoop ? tempoFestaLoop : null,
           dt,
         });
 
@@ -4713,13 +4957,7 @@ async function iniciarJogo() {
           efeitos.dispararSopro('rajada', bocaR, dirR, { doJogador: true });
         }
 
-        if (import.meta.env.DEV && opcoesDev.passo === 'p3.festa') {
-          const tfFesta = opcoesDev.tempoFesta ?? 38;
-          const ninhoCentro = aoLadoDe('ninho');
-          controleCamera.atualizarFestival(tfFesta, ninhoCentro, { movimentoReduzido: true });
-          efeitos.atualizarFestivalFogos(tfFesta, ninhoCentro);
-          ceu.iluminarFesta(POLEIROS_SANTUARIO[expLoop?.momentoDaFesta?.(tfFesta)?.especie]?.angulo);
-        } else if (!controlesLivres) {
+        if (!controlesLivres) {
           const movRed = estado.opcoes?.movimentoReduzido
             || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed });

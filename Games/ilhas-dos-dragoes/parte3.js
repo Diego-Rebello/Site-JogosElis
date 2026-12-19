@@ -8,13 +8,15 @@ import { descobrir } from './caderno.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
 import {
-  ILHA_MISTERIOSA, PRAIA_DO_BERCARIO, alturaDaIlhaMisteriosa,
+  ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO, alturaDaIlhaMisteriosa,
 } from './ilha-misteriosa.js';
+import { posicaoHomeFilhote } from './ilha-nova.js';
 import { criarEstadoParte3 } from './ilha-nova-base.js';
+import { CASINHA, NINHO_TARTARUGA, PISCINA, TUBO } from './ilha-parte2.js';
 import {
-  CIRCULO_DE_POUSO, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, RAIO_DO_ANEL, RAIO_DO_CIRCULO,
+  CIRCULO_DE_POUSO, DURACAO_DA_FESTA, ORDEM_DOS_FILHOTES, PALMEIRA_DO_COCHILO, RAIO_DO_ANEL, RAIO_DO_CIRCULO,
   SANTUARIO, TENTATIVAS_ANTES_DE_CRESCER, VELOCIDADE_DO_BANDO, aneisDaLicao, ehNoiteDaFesta,
-  escolherCirculoDePouso, lugarNoSantuario, posicaoNoV,
+  escolherCirculoDePouso, lugarNoSantuario, momentoDaFesta, posicaoNoV,
 } from './ilha-parte3.js';
 import { alturaDoTerreno, quadradoDe, rumoDe } from './mundo.js';
 import { parte2Completa } from './parte2.js';
@@ -791,7 +793,226 @@ function fecharChegada(estado) {
   return { estado: proximo, eventos };
 }
 
-/** Atualização por quadro da Parte 3 (abertura, Escola de Voo, grande voo e chegada). */
+// ---------------------------------------------------------------------------------------------------
+// A Festa dos Filhotes (3.8)
+// ---------------------------------------------------------------------------------------------------
+
+/** A festa começa sozinha, de noite, com ela a até 50 m do meio do Santuário. */
+export const RAIO_DA_FESTA = 50;
+export const FALA_DA_FESTA = 'Olha o meu primeiro poder!';
+export const BALAO_DA_FESTA = Object.freeze({
+  texto: 'Que voo lindo! Hoje tem Festa dos Filhotes, mas festa é quando escurecer.',
+  dormir: 'Dormir até a noite',
+  agoraNao: 'Agora não',
+});
+
+/** `momentoDaFesta` com a vez de cada um na ordem em que chocaram (a fila dela, e não a ordem fixa). */
+export function momentoDaFestaNaFila(tempo, ordem = ORDEM_DOS_FILHOTES) {
+  const m = momentoDaFesta(tempo);
+  return m.especie ? { ...m, especie: ordem[ORDEM_DOS_FILHOTES.indexOf(m.especie)] } : m;
+}
+
+/** Verdadeiro quando o balão do dragão-brasa pode abrir: é dia, ela espera a festa e está por perto. */
+export function podeAbrirBalaoDaFesta(estado) {
+  const il = estado?.ilhaNova;
+  const p = estado?.posicao;
+  return estado?.etapa === 'jogando' && parte2Completa(il) && obterParte3(il).etapa === 'esperar-noite'
+    && !ehNoiteDaFesta(estado.relogio?.hora ?? 12)
+    && Boolean(p) && Math.hypot(p.x - SANTUARIO.x, p.z - SANTUARIO.z) <= RAIO_DA_FESTA;
+}
+
+function horaDaFesta(estado) {
+  const p = estado.posicao;
+  return ehNoiteDaFesta(estado.relogio?.hora ?? 12)
+    && Math.hypot(p.x - SANTUARIO.x, p.z - SANTUARIO.z) <= RAIO_DA_FESTA
+    && (p.modo === 'chao' || (p.y ?? 0) - chao(p.x, p.z) <= ALTURA_DA_CHEGADA);
+}
+
+/** Começa a festa: ela pousa ao lado do Ninho, e os 14 dragões ficam em volta. */
+export function iniciarFestaParte3(estado) {
+  const il = estado.ilhaNova;
+  const z = SANTUARIO.z + 3;
+  return {
+    estado: {
+      ...estado,
+      tempoFestaParte3: 0,
+      posicao: {
+        ...estado.posicao, x: SANTUARIO.x, y: chao(SANTUARIO.x, z), z, modo: 'chao', velocidade: 0, vy: 0,
+      },
+      ilhaNova: { ...il, parte3: { ...obterParte3(il), etapa: 'festa', dados: {} } },
+    },
+    eventos: [{ tipo: 'festaParte3' }, { tipo: 'som', som: 'vitoria' }, { tipo: 'salvar' }],
+  };
+}
+
+/** Um quadro da festa. Devolve também se ela acabou (aos 42 s). */
+export function passoDaFestaParte3(estado, dt = 0) {
+  const tempo = (estado.tempoFestaParte3 ?? 0) + Math.max(0, Number.isFinite(dt) ? dt : 0);
+  return { estado: { ...estado, tempoFestaParte3: tempo }, acabou: tempo >= DURACAO_DA_FESTA };
+}
+
+/** Fim da festa (ou Esc): a entrada do caderno, a etapa `fim` e o cartão final. */
+export function concluirFestaParte3(estado) {
+  const il = estado?.ilhaNova;
+  if (obterParte3(il).etapa !== 'festa') return { estado, eventos: [] };
+  const eventos = [];
+  const desc = descobrir(estado, 'festa-dos-filhotes', {
+    dia: Math.max(1, Math.floor(estado.relogio?.dia ?? 1)),
+    quadrado: quadradoDe(SANTUARIO.x, SANTUARIO.z),
+  });
+  if (desc.nova) eventos.push({ tipo: 'descoberta', id: 'festa-dos-filhotes', entrada: desc.entrada });
+  const { tempoFestaParte3: _tempo, ...resto } = desc.estado;
+  eventos.push({ tipo: 'cartaoFinalParte3' }, { tipo: 'salvar' });
+  return {
+    estado: {
+      ...resto,
+      ilhaNova: { ...resto.ilhaNova, parte3: { ...obterParte3(resto.ilhaNova), etapa: 'fim', dados: {} } },
+    },
+    eventos,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Depois do fim: os filhotes moram no Santuário e visitam a ilha (3.9, Q5 e Q8)
+// ---------------------------------------------------------------------------------------------------
+
+/** A hora (de, até) em que cada filhote visita o canto dele na Ilha Misteriosa (Q8). */
+export const HORARIO_DA_VISITA = Object.freeze({
+  brasa: Object.freeze([7, 9]),
+  nuvem: Object.freeze([9, 11]),
+  folha: Object.freeze([11, 13]),
+  agua: Object.freeze([13, 15]),
+  cristal: Object.freeze([15, 17]),
+  gelo: Object.freeze([17, 19]),
+  lua: Object.freeze([19, 21]),
+});
+
+export function estaVisitando(especie, hora) {
+  const [de, ate] = HORARIO_DA_VISITA[especie] ?? [0, 0];
+  return hora >= de && hora < ate;
+}
+
+const ladoDe = (P, graus, dist) => ({
+  x: P.x + Math.cos((graus * Math.PI) / 180) * dist,
+  z: P.z + Math.sin((graus * Math.PI) / 180) * dist,
+});
+
+/** O canto de cada um na ilha: os mesmos lugares de quando moravam lá. */
+export function lugarDaVisita(especie, il = null) {
+  let p;
+  if (especie === 'agua') return { x: PISCINA.x, y: -0.15, z: PISCINA.z };
+  if (especie === 'cristal') p = ladoDe(TUBO, LADOS.tubo, 2.2);
+  else if (especie === 'gelo') p = ladoDe(CASINHA, LADOS.sombra, 3.2);
+  // Do lado da areia seca do ninho das tartarugas: do lado do mar, ele ficava sentado na beira da água.
+  else if (especie === 'lua') p = ladoDe(NINHO_TARTARUGA, NINHO_TARTARUGA.rumoDoMar + 135, 2.6);
+  else p = posicaoHomeFilhote(especie, il);
+  return { x: p.x, y: chao(p.x, p.z), z: p.z };
+}
+
+/** Onde o filhote está de `esperar-noite` em diante: no Santuário, ou no canto dele na hora da visita. */
+export function lugarDoFilhote(estado, especie) {
+  const il = estado?.ilhaNova;
+  if (obterParte3(il).etapa === 'fim' && estaVisitando(especie, estado?.relogio?.hora ?? 12)) {
+    return { ...lugarDaVisita(especie, il), visita: true };
+  }
+  const L = lugarNoSantuario(especie);
+  return { x: L.x, y: chao(L.x, L.z), z: L.z, visita: false };
+}
+
+/** De mais longe que isto da câmera (m), o filhote troca de lugar sem voo: ninguém vê. */
+export const DISTANCIA_DA_VIAGEM = 150;
+const VELOCIDADE_DA_VIAGEM = 22;
+
+/**
+ * Um filhote mudando de lugar sozinho (a ida e a volta da visita, e o fim de um passeio). Perto da câmera
+ * ele voa: sai voando e some longe, ou chega voando de longe. Fora da vista, aparece direto no lugar.
+ * `atual`: `{ x, y, z, giro, noAr }`; devolve o mesmo formato.
+ */
+export function passoDaViagem(atual, alvo, dt, camera) {
+  const giroAlvo = alvo.giro ?? 0;
+  const noLugar = { x: alvo.x, y: alvo.y, z: alvo.z, giro: giroAlvo, noAr: false };
+  if (!atual) return noLugar;
+  const dx = alvo.x - atual.x;
+  const dz = alvo.z - atual.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= 0.6 && Math.abs(atual.y - alvo.y) <= 0.6) return noLugar;
+  const longe = p => !camera || Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z) > DISTANCIA_DA_VIAGEM;
+  if (longe(atual)) {
+    if (longe(alvo)) return noLugar;
+    // Ela está onde ele vai chegar: ele entra voando a 120 m dali, do lado de onde vem.
+    if (d > 140) {
+      const x = alvo.x - (dx / d) * 120;
+      const z = alvo.z - (dz / d) * 120;
+      return { x, y: Math.max(chao(x, z) + 12, alvo.y + 18), z, giro: Math.atan2(dx, dz), noAr: true };
+    }
+  }
+  const passo = VELOCIDADE_DA_VIAGEM * Math.max(0, Math.min(0.1, dt));
+  const u = d > 0 ? Math.min(1, passo / d) : 1;
+  const x = atual.x + dx * u;
+  const z = atual.z + dz * u;
+  const resta = d * (1 - u);
+  // Voa uns 14 m acima do chão e desce nos últimos 40 m.
+  const alto = resta > 40 ? Math.max(alvo.y, chao(x, z)) + 14 : alvo.y + (resta / 40) * 14;
+  const subida = Math.max(-12 * dt, Math.min(12 * dt, alto - atual.y));
+  const piso = resta > 3 ? Math.max(chao(x, z) + 0.6, atual.y + subida) : atual.y + (alvo.y - atual.y) * Math.min(1, dt * 5);
+  return { x, y: piso, z, giro: d > 0.5 ? Math.atan2(dx, dz) : giroAlvo, noAr: true };
+}
+
+/** De noite todos dormem, menos o da lua; de dia é o da lua que cochila. Na visita, ninguém dorme. */
+export function estaDormindo(estado, especie) {
+  if (obterParte3(estado?.ilhaNova).etapa !== 'fim') return false;
+  const hora = estado?.relogio?.hora ?? 12;
+  if (estaVisitando(especie, hora)) return false;
+  return ehNoiteDaFesta(hora) ? especie !== 'lua' : especie === 'lua';
+}
+
+/**
+ * O filhote mais perto dela para o E (a até 5,5 m, e no máximo 4 m acima ou abaixo), ou `null`.
+ * `jogo.js` compara a distância com a do amigo adulto: vale o mais perto (Q5).
+ */
+export function filhotePertoParaFalar(estado, contexto = {}) {
+  const il = estado?.ilhaNova;
+  const p = estado?.posicao;
+  if (!p || !parte2Completa(il) || !['esperar-noite', 'fim'].includes(obterParte3(il).etapa)) return null;
+  let perto = null;
+  for (const esp of ORDEM_DOS_FILHOTES) {
+    if (!il.filhotes?.[esp]) continue;
+    const f = contexto.posFilhotes?.[esp] ?? lugarDoFilhote(estado, esp);
+    if (f.noAr) continue;
+    const dist = Math.hypot(p.x - f.x, p.z - f.z);
+    if (dist <= 5.5 && Math.abs((p.y ?? 0) - f.y) <= 4 && (!perto || dist < perto.dist)) {
+      perto = { especie: esp, dist, acao: acaoDoFilhote(estado, esp) };
+    }
+  }
+  return perto;
+}
+
+function acaoDoFilhote(estado, especie) {
+  return {
+    tipo: 'ilha',
+    acao: 'brincar-filhote',
+    especie,
+    rotulo: `E: brincar com ${estado.ilhaNova.filhotes[especie].nome}`,
+  };
+}
+
+/** Os dados do cartão final (F8). */
+export function dadosDoCartaoFinal(estado, jogadora = 'você') {
+  const il = estado?.ilhaNova ?? {};
+  const daAba = Object.values(ENTRADA_POR_ID).filter(e => e.aba === 'misteriosa');
+  return {
+    frase: `${estado?.dragao?.nome || 'Faísca'} e ${jogadora} trouxeram a vida para a ilha nova, e os 7 filhotes aprenderam a voar!`,
+    filhotes: ordemDaFila(il).map(especie => ({
+      especie,
+      nome: il.filhotes?.[especie]?.nome ?? especie,
+      dia: il.filhotes?.[especie]?.dia ?? null,
+    })),
+    diasNaIlha: Math.max(1, Math.floor(estado?.relogio?.dia ?? 1) - Math.floor(il.dia ?? estado?.relogio?.dia ?? 1)),
+    noCaderno: `${daAba.filter(e => estado?.caderno?.[e.id]).length} de ${daAba.length}`,
+  };
+}
+
+/** Atualização por quadro da Parte 3 (abertura, Escola de Voo, grande voo, chegada e festa). */
 export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il) || estado?.etapa !== 'jogando') {
@@ -837,6 +1058,20 @@ export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
     if (p3.dados?.chegadaDisparada) return { estado: proximo, eventos };
     const r = comecarChegada(proximo);
     return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
+  }
+
+  if (p3.etapa === 'esperar-noite') {
+    if (!horaDaFesta(proximo)) return { estado: proximo, eventos };
+    const r = iniciarFestaParte3(proximo);
+    return { estado: r.estado, eventos: [...eventos, ...r.eventos] };
+  }
+
+  if (p3.etapa === 'festa') {
+    // Na tela, a festa tem o laço dela (como o Festival) e não passa por aqui.
+    const r = passoDaFestaParte3(proximo, dt);
+    if (!r.acabou) return { estado: r.estado, eventos };
+    const f = concluirFestaParte3(r.estado);
+    return { estado: f.estado, eventos: [...eventos, ...f.eventos] };
   }
 
   // Entre as lições, os filhotes voltam voando para a praia (sem pular de onde pousaram).
@@ -1256,11 +1491,15 @@ export function acaoParte3Perto(estado, contexto = {}) {
   return null;
 }
 
-/** Execução das ações E da Parte 3 (3B). */
-export function executarAcaoParte3(estado, acao, _contexto = {}) {
+/** Execução das ações E da Parte 3. */
+export function executarAcaoParte3(estado, acao, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il) || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
   const p3 = obterParte3(il);
+  if (acao.acao === 'brincar-filhote' && ['esperar-noite', 'fim'].includes(p3.etapa)) {
+    const { x, y, z } = contexto.posFilhotes?.[acao.especie] ?? lugarDoFilhote(estado, acao.especie);
+    return { estado, eventos: [{ tipo: 'brincarFilhote', especie: acao.especie, pos: { x, y: Math.max(0, y), z } }] };
+  }
   if (p3.etapa !== 'escola') return { estado, eventos: [] };
 
   if (acao.acao === 'comecar-licao' && !p3.emAula) {

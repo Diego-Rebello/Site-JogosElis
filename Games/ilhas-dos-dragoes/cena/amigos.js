@@ -301,7 +301,7 @@ export function criarAmigosCena(cena) {
         distCam,
         usarEstatua: usarEstatuaFesta || (pose === 'sentado' && distCam > DISTANCIA_ESTATUA),
         usarEstatuaFeliz: usarEstatuaFesta,
-        sombraInteiro: distCam <= 55 && !contente,
+        sombraInteiro: distCam <= 55 && !contente && !emFestaParte3,
         sombraEstatua: usarEstatuaFesta ? false : distCam <= 32,
       });
     }

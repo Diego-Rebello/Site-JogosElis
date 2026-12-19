@@ -51,6 +51,7 @@ import {
   atualizarAmigos,
   ehNoite,
   estaCarregandoBloco,
+  posicaoDoAmigo,
 } from './amigos.js';
 import {
   alvoDePoderPerto,
@@ -346,6 +347,12 @@ export function acaoPerto(estado, contexto = {}) {
   // O dragão-lua conversa de até 45 m: perto assim do baú ou do meio do Ninho, quem manda é o lugar
   const acaoAmg = amigoPertoParaFalar(estado, contexto);
   const daLua = acaoAmg?.amigo === 'lua';
+  // Os filhotes da Parte 3 moram ao lado dos pais: vale o dragão mais perto dela (Q5 da Parte 3).
+  const filhote = expansao()?.filhotePertoParaFalar?.(estado, contexto) ?? null;
+  if (filhote) {
+    const a = acaoAmg ? posicaoDoAmigo(estado, acaoAmg.amigo) : null;
+    if (!a || filhote.dist < Math.hypot(p.x - a.x, p.z - a.z)) return filhote.acao;
+  }
   if (acaoAmg && !daLua) return acaoAmg;
   if (!estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && perto(RELOGIO_DE_SOL, 10)) {
     return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };

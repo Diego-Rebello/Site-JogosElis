@@ -669,6 +669,36 @@ Filhotes”. E a seção 3.9: os filhotes morando no Santuário, as poses de dia
 
 **Piloto C3:** da chegada de dia ao cartão final, com o sono, no Desafio.
 
+**Feito em 2026-12-19** (Claude):
+- `parte3.js`: a espera da noite, a festa (`passoDaFestaParte3`, 42 s), a entrada “Festa dos Filhotes”, onde cada
+  filhote mora e visita (`lugarDoFilhote`), as poses de noite e o E do filhote mais perto (`filhotePertoParaFalar`).
+- `parte3-telas.js`: o cartão final “Ilha Misteriosa”. `tela.js`: o balão do dragão-brasa (o mesmo `#tela-amigo`,
+  agora com 2 respostas quaisquer), a festa quadro a quadro, o Esc e o cartão por cima do ato final parado.
+- `cena/ilha-parte3.js`: `roteiroDaFesta` (a câmera), o primeiro poder na boca e as cores dos fogos;
+  `cena/camera.js` e `cena/efeitos.js` recebem esse roteiro sem mudar o Festival dos Dragões.
+- `tests/ilhas-dos-dragoes-parte3-3d.test.js` (13 testes).
+- **Diferenças do plano e da R3:**
+  1. **A festa segue a ordem em que os filhotes nasceram no salvo**, e não a ordem fixa da R3.
+  2. **A câmera de cada vez foi acertada à mão**, para nenhuma árvore tampar. A do Luar sobe mais: há um arbusto na
+     frente dele.
+  3. **O primeiro poder do Luar não acende luz pontual:** a luz custava caro e mudava a ilha toda.
+  4. **O adulto da vez não faz sombra na festa:** a vez da Marola tinha 350 chamadas; agora tem 321.
+  5. **Esperando o balão, sem tecla apertada, ela paira.** O piloto mostrou que, planando sozinha, ela saía do
+     Santuário antes de o balão abrir.
+- **Piloto C3** (teclas de verdade, Desafio): chegada às 10 h, balão, “Dormir até a noite”, festa às 19 h, cartão e
+  volta ao jogo. Também: “Agora não” com o Esc, o cochilo pelo Ninho e o Esc no meio da festa. Sem erro no console.
+- **Capturas** em `docs/planos/j16-expansao-r3/jogo-3d/`: `festa`, `santuario`, `tela-festa-noite`,
+  `tela-cartao-final` e 2 do piloto.
+
+  | Ponto (Bonito) | Chamadas | Triângulos |
+  |---|---|---|
+  | `p3.festa`, o pior dos 7 (Marola, 20,5 s) | 321 | 539.011 |
+  | `p3.festa&t=38` | 295 | 693.256 |
+  | `p3.fim`, câmera do jogo | 297 | 478.678 |
+
+  **A câmera baixa da captura `santuario` passa de 330** (385), mas sem a Parte 3 já eram 383 no mesmo lugar.
+- `npm test` **1.364 verdes, 1 pulado**; typecheck limpo; principal **159,64 kB** gzip, `expansao` **84,69 kB**.
+
 ### Etapa 3E — Pedidos e passeios
 
 Seção 3.10: a lista, o pedido do dia, o balão, o passeio com a companhia própria, a chegada, o carimbo, o

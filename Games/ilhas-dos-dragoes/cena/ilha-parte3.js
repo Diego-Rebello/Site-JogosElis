@@ -4,17 +4,18 @@ import * as THREE from 'three';
 import { ILHA_MISTERIOSA } from '../ilha-misteriosa.js';
 import {
   ORDEM_DOS_FILHOTES, RAIO_DO_CIRCULO, SANTUARIO, aneisDaLicao, escolherCirculoDePouso,
-  lugarNoSantuario, momentoDaFesta,
+  PRIMEIRO_PODER, lugarNoSantuario,
 } from '../ilha-parte3.js';
+import { POLEIROS_SANTUARIO } from '../amigos.js';
 import { alturaDoTerreno } from '../mundo.js';
 import {
-  DURACAO_DA_CHEGADA, bandoNoV, falanteFilhote, lugarDelaNaChegada, obterParte3, ordemDaFila, parte3Aberta,
-  posicoesNaPraiaParte3, quadroDaChegada, raioEfetivoCirculo, topoPalmeiraCochilo,
+  DURACAO_DA_CHEGADA, bandoNoV, estaDormindo, falanteFilhote, lugarDelaNaChegada, lugarDoFilhote,
+  momentoDaFestaNaFila, obterParte3, ordemDaFila, parte3Aberta, passoDaViagem, posicoesNaPraiaParte3, quadroDaChegada, raioEfetivoCirculo, topoPalmeiraCochilo,
 } from '../parte3.js';
 import { aplicarPose } from './dragao.js';
 import { estatuaDoDragao, montarDragao } from './dragao-pele.js';
 import { anelDeVento, juntarComCores } from './pecas.js';
-import { circuloDePouso, zzz } from './pecas-parte3.js';
+import { circuloDePouso, primeiroPoder, zzz } from './pecas-parte3.js';
 
 export const DISTANCIA_ESTATUA_FILHOTE = 16;
 /**
@@ -39,6 +40,47 @@ function descartarGrupo(grupo) {
   });
 }
 
+const CORES_DOS_FOGOS = Object.freeze(Object.fromEntries(
+  Object.entries(PRIMEIRO_PODER).map(([esp, p]) => [esp, p.cor]),
+));
+
+/**
+ * O passeio da câmera na festa, na ordem da fila (no formato do `PASSEIO_FESTIVAL` de camera.js):
+ * `[tempo, ângulo, raio, altura, raio da mira, ângulo da mira, altura da mira]`, em volta do Ninho.
+ * De dentro da roda, ela olha de frente o filhote da vez e o pai ou a mãe dele (a câmera da R3), com os
+ * fogos por trás, e no fim se afasta para mostrar os 14 dragões.
+ */
+const DESVIO_DA_CAMERA = Object.freeze({ brasa: 20, nuvem: -10, folha: -16, agua: -14, cristal: 10, gelo: -14, lua: 34 });
+/** O arbusto na frente do Luar pede a câmera mais alta. */
+const ALTURA_DA_CAMERA = Object.freeze({ lua: 7.4 });
+export function roteiroDaFesta(ordem = ORDEM_DOS_FILHOTES) {
+  const yS = chao(SANTUARIO.x, SANTUARIO.z);
+  const perto = (a, antes) => a + Math.round((antes - a) / 360) * 360;
+  let angC = -55;
+  let angM = 0;
+  const quadros = [[0, -75, 46, 22, 0, 0, 7], [3.4, -55, 38, 16, 0, 0, 7]];
+  ordem.forEach((esp, i) => {
+    const pol = POLEIROS_SANTUARIO[esp];
+    const L = lugarNoSantuario(esp);
+    const y = chao(L.x, L.z) - yS;
+    angC = perto(pol.angulo + DESVIO_DA_CAMERA[esp], angC);
+    angM = perto(pol.angulo + 5, i === 0 ? angC : angM);
+    const alto = y + (ALTURA_DA_CAMERA[esp] ?? 3.8);
+    quadros.push([7 + i * 4, angC, 12.8, alto, 23, angM, y + 3.8], [9.2 + i * 4, angC, 13.6, alto, 23, angM, y + 3.8]);
+  });
+  quadros.push([36.4, angC + 40, 38, 13, 0, angM, 12], [42, angC + 85, 45, 17, 0, angM, 15]);
+  return {
+    quadros,
+    fov: 62,
+    /** Com movimento reduzido: um quadro parado por ato. */
+    parado(tempo) {
+      const m = momentoDaFestaNaFila(tempo, ordem);
+      if (m.ato === 'abertura') return 0;
+      return m.ato === 'final' ? quadros.length - 1 : 2 + ordem.indexOf(m.especie) * 2;
+    },
+  };
+}
+
 export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   let modoQualidade = qualidade;
   const modelos = new Map();
@@ -58,6 +100,10 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   const aneisBrancos = [];
   let grupoZzz = null;
   let cenaOverride = null; // onde cada filhote está durante uma cena (abertura, chegada)
+  const viagens = {}; // onde cada um está depois da festa (voa entre o Santuário e a ilha)
+  const felizAte = new Map();
+  const poderes = new Map(); // o primeiro poder de cada um, preso na boca
+  let ultimoT = 0;
   const desvioFila = {}; // 0..1 por espécie: quanto do DESVIO_DA_FILA está aplicado agora
 
   function garantirFilhote(especie) {
@@ -110,6 +156,33 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     grupoZzz.visible = false;
     cena.add(grupoZzz);
     return grupoZzz;
+  }
+
+  /** O primeiro poder na boca do filhote inteiro. Sem a luz pontual da peça da lua (custa caro acender). */
+  function mostrarPoder(especie, ligado, tempo) {
+    let p = poderes.get(especie);
+    if (!ligado) {
+      if (p) p.visible = false;
+      return;
+    }
+    if (!p) {
+      p = primeiroPoder(especie, 0.97);
+      p.children.filter(o => o.isLight).forEach(o => p.remove(o));
+      const d = modelos.get(especie);
+      if (d.partes?.boca) d.partes.boca.add(p);
+      else {
+        p.position.set(0, 0.9, 0.5);
+        d.raiz.add(p);
+      }
+      poderes.set(especie, p);
+    }
+    p.visible = true;
+    p.rotation.z = tempo * 1.4;
+    p.scale.setScalar(1 + Math.sin(tempo * 7) * 0.12);
+  }
+
+  function comemorarFilhote(especie, duracao = 2.5) {
+    felizAte.set(especie, ultimoT + duracao);
   }
 
   function limparCirculo() {
@@ -374,14 +447,13 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     const etapa = p3.etapa;
     const nivel = estado?.nivel ?? 'aventura';
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
-    const hora = estado?.relogio?.hora ?? 9;
-    const ehNoite = hora >= 19 || hora < 5;
     const tempoAnim = movimentoReduzido ? 1.2 : t;
     const circulo = p3.circulo ?? escolherCirculoDePouso(il.mudas ?? [], nivel);
     const posPraia = (etapa === 'abertura' || etapa === 'escola')
       ? posicoesNaPraiaParte3(circulo, ordemDaFila(il))
       : null;
-    const momFesta = etapa === 'festa' ? momentoDaFesta(tempoFesta ?? 0) : null;
+    const momFesta = etapa === 'festa' ? momentoDaFestaNaFila(tempoFesta ?? 0, ordemDaFila(il)) : null;
+    ultimoT = t;
 
     atualizarCirculo(etapa === 'abertura' || etapa === 'escola', circulo, nivel, p3.cresceu, dt);
     atualizarAneis(etapa, p3, nivel, circulo);
@@ -453,27 +525,39 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         rotY = pp.giro;
         pose = etapa === 'abertura' ? 'feliz' : 'sentado';
       } else {
-        const L = lugarNoSantuario(esp);
-        px = L.x;
-        pz = L.z;
-        py = chao(px, pz);
-        const pertoJog = etapa === 'fim' && Math.hypot(pJog.x - px, pJog.z - pz) <= 12;
-        rotY = pertoJog
-          ? Math.atan2(pJog.x - px, pJog.z - pz)
-          : Math.atan2(SANTUARIO.x - px, SANTUARIO.z - pz);
+        const L = etapa === 'fim' || etapa === 'esperar-noite' ? lugarDoFilhote(estado, esp) : null;
+        if (L) {
+          viagens[esp] = passoDaViagem(viagens[esp], L, dt, posCam);
+          ({ x: px, y: py, z: pz } = viagens[esp]);
+        } else {
+          delete viagens[esp];
+          const S = lugarNoSantuario(esp);
+          px = S.x;
+          pz = S.z;
+          py = chao(px, pz);
+        }
+        const meio = L?.visita ? ILHA_MISTERIOSA : SANTUARIO;
+        rotY = L?.visita ? Math.atan2(px - meio.x, pz - meio.z) : Math.atan2(meio.x - px, meio.z - pz);
         if (etapa === 'festa') {
           pose = momFesta?.ato === 'filhote' && momFesta.especie === esp ? 'soprando' : 'feliz';
         } else if (etapa === 'chegada') {
           pose = 'feliz';
+        } else if (viagens[esp]?.noAr) {
+          pose = 'voando';
+          rotY = viagens[esp].giro;
         } else {
-          pose = 'sentado';
-          if (etapa === 'fim') {
-            dorme = ehNoite ? esp !== 'lua' : esp === 'lua';
-          }
+          dorme = estaDormindo(estado, esp);
+          const feliz = (felizAte.get(esp) ?? -1) > t;
+          if (!dorme && Math.hypot(pJog.x - px, pJog.z - pz) <= 12) rotY = Math.atan2(pJog.x - px, pJog.z - pz);
+          if (feliz) {
+            pose = 'feliz';
+            dorme = false;
+          } else pose = L?.visita && esp === 'agua' ? 'planando' : 'sentado';
         }
       }
 
-      posFilhotesAtuais[esp] = { x: px, y: py, z: pz };
+      const viajando = Boolean(viagens[esp]?.noAr);
+      posFilhotesAtuais[esp] = { x: px, y: py, z: pz, noAr: viajando };
       const distCam = posCam ? posTmp.set(px, py, pz).distanceTo(posCam) : 0;
       const noAr = pose === 'voando' || pose === 'planando';
       if (noAr && distCam <= DISTANCIA_ESTATUA_FILHOTE && distCam < menorDistVoo) {
@@ -522,6 +606,9 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
           && modoQualidade === 'bonito' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
       }
 
+      if (etapa === 'festa' || poderes.has(esp)) {
+        mostrarPoder(esp, usarInteiro && (pose === 'soprando' || (felizAte.get(esp) ?? -1) > t), tempoAnim);
+      }
       if (usarInteiro) {
         estS.visible = false;
         estV.visible = false;
@@ -553,6 +640,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         estAtiva.position.set(px, py, pz);
         if (etapa === 'festa') {
           estAtiva.rotation.set(0, rotY, 0);
+          if (!movimentoReduzido) estAtiva.position.y = py + Math.abs(Math.sin(tempoAnim * 4.5 + idx * 0.9)) * 0.4;
           estAtiva.scale.y = 1 + Math.sin(tempoAnim * 6 + idx) * 0.04;
         } else if (noAr) {
           estAtiva.rotation.set(0, rotY, Math.sin(tempoAnim * 3 + idx) * 0.06);
@@ -594,6 +682,9 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     duracaoDaCena,
     quadroDaCena,
     encerrarCenas,
+    comemorarFilhote,
+    roteiroDaFesta,
+    coresDosFogos: () => CORES_DOS_FOGOS,
     posicoesFilhotes: () => posFilhotesAtuais,
     topoPalmeiraCochilo,
     aplicarQualidade,

@@ -233,25 +233,30 @@ export function criarCamera(camera, canvas) {
     [DURACAO_FESTIVAL, 455, 45, 17, 0, 310, 15],
   ];
 
-  function atualizarFestival(tempo, ninho, { movimentoReduzido = false } = {}) {
-    let i = PASSEIO_FESTIVAL.findIndex(q => q[0] > tempo) - 1;
-    if (i < 0) i = PASSEIO_FESTIVAL.length - 2;
-    const [de, ate] = [PASSEIO_FESTIVAL[i], PASSEIO_FESTIVAL[i + 1]];
+  /** `roteiro` (a Festa dos Filhotes): `{ quadros, parado(tempo), fov }` no lugar do passeio do Festival. */
+  function atualizarFestival(tempo, ninho, { movimentoReduzido = false, roteiro = null } = {}) {
+    const quadros = roteiro?.quadros ?? PASSEIO_FESTIVAL;
+    let i = quadros.findIndex(q => q[0] > tempo) - 1;
+    if (i < 0) i = quadros.length - 2;
+    const [de, ate] = [quadros[i], quadros[i + 1]];
     const u = Math.min(1, Math.max(0, (tempo - de[0]) / (ate[0] - de[0])));
     // Com movimento reduzido não há passeio: um quadro parado para cada ato
     const { ato, amigo } = momentoDoFestival(tempo);
-    const parado = { abertura: 0, crescer: 16, final: 18 }[ato] ?? 2 + AMIGOS_IDS.indexOf(amigo) * 2;
+    const parado = roteiro
+      ? roteiro.parado(tempo)
+      : { abertura: 0, crescer: 16, final: 18 }[ato] ?? 2 + AMIGOS_IDS.indexOf(amigo) * 2;
     const s = u * u * (3 - 2 * u);
     const [, ang, raio, alto, miraR, miraA, miraY] = movimentoReduzido
-      ? PASSEIO_FESTIVAL[parado]
+      ? quadros[parado]
       : de.map((v, k) => v + (ate[k] - v) * s);
     const em = (graus, r) => [ninho.x + Math.cos(graus * GRAUS_PARA_RAD) * r, ninho.z + Math.sin(graus * GRAUS_PARA_RAD) * r];
     const [x, z] = em(ang, raio);
     camera.position.set(x, Math.max(ninho.y + alto, alturaDoTerreno(x, z) + 3), z);
     const [mx, mz] = em(miraA, miraR);
     camera.lookAt(mx, ninho.y + miraY, mz);
-    if (Math.abs(camera.fov - 56) > 0.1) {
-      camera.fov = 56;
+    const fov = roteiro?.fov ?? 56;
+    if (Math.abs(camera.fov - fov) > 0.1) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
   }

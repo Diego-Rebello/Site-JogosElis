@@ -269,10 +269,13 @@ export function criarHud({
     telaDev = '',
     valorDev = null,
     bandoDev = null,
+    soFala = false,
     aoAcaoParte2 = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
+    // Na Festa dos Filhotes, só a caixa de fala aparece por cima da cena.
+    raiz.classList.toggle('hud--so-fala', soFala);
     if (!visivel) return;
     atualizarTermometro(estado, dt, {
       forcar: termometroForcado,

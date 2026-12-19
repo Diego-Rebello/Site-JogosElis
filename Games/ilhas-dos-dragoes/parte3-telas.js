@@ -2,7 +2,7 @@
 
 import { PRIMEIRO_PODER } from './ilha-parte3.js';
 import {
-  FIGURA_DA_ESPECIE, TITULOS_LICAO, contarJuntos, estadoFilhotesEscola, obterParte3, ordemDaFila,
+  FIGURA_DA_ESPECIE, TITULOS_LICAO, contarJuntos, dadosDoCartaoFinal, estadoFilhotesEscola, obterParte3, ordemDaFila,
 } from './parte3.js';
 
 let elEscola = null;
@@ -16,7 +16,8 @@ let assinaturaBando = '';
 
 const corCss = n => `#${Number(n).toString(16).padStart(6, '0')}`;
 
-function criarChipFilhote(especie, tamanho = 32) {
+/** A bolinha do filhote: a figura da espécie num círculo da cor do primeiro poder dele. */
+export function criarChipFilhote(especie, tamanho = 32) {
   const chip = document.createElement('span');
   chip.className = 'chip-filhote';
   const cor = PRIMEIRO_PODER[especie]?.cor ?? 0xffffff;
@@ -132,4 +133,80 @@ export function atualizarHudParte3(hudRaiz, estado, opts = {}) {
       return li;
     }),
   );
+}
+
+// ---- O cartão final (F8), na moldura do cartão do Festival ----
+
+let elCartaoFinal = null;
+
+const el = (tag, classe = '', texto = null) => {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== null) e.textContent = texto;
+  return e;
+};
+const figura = (nome) => {
+  const img = document.createElement('img');
+  img.src = `/figuras/dragoes/${nome}.svg`;
+  img.alt = '';
+  return img;
+};
+
+export function fecharCartaoFinalParte3() {
+  elCartaoFinal?.remove();
+  elCartaoFinal = null;
+}
+
+/** Abre o cartão final. `aoFoto` nulo esconde o botão da foto. */
+export function abrirCartaoFinalParte3(estado, { jogadora, tempoDeJogo = '', aoContinuar = null, aoFoto = null } = {}) {
+  fecharCartaoFinalParte3();
+  const d = dadosDoCartaoFinal(estado, jogadora);
+  const tela = el('section', 'sobreposicao');
+  tela.id = 'tela-final-parte3';
+  tela.dataset.ref = 'cartao-final';
+  tela.setAttribute('role', 'dialog');
+  tela.setAttribute('aria-modal', 'true');
+  tela.setAttribute('aria-labelledby', 'titulo-final');
+
+  const cartao = el('div', 'cartao-modal cartao-modal--festival cartao-modal--ilha');
+  const enfeite = el('div', 'festival-estrelas');
+  enfeite.setAttribute('aria-hidden', 'true');
+  enfeite.append(figura('estrela'), figura('ilha'), figura('estrela'));
+  const titulo = el('h2', '', 'Ilha Misteriosa');
+  titulo.id = 'titulo-final';
+
+  const lista = el('ol', 'final__filhotes');
+  lista.append(...d.filhotes.map((f) => {
+    const li = el('li', 'final__filhote');
+    li.append(criarChipFilhote(f.especie, 56), el('b', '', f.nome), el('small', '', f.dia ? `dia ${f.dia}` : ''));
+    return li;
+  }));
+
+  const resumo = el('div', 'festival-resumo');
+  resumo.append(...[
+    ['Dias na ilha', String(d.diasNaIlha)], ['No caderno', d.noCaderno], ['Tempo de jogo', tempoDeJogo],
+  ].map(([rotulo, valor]) => {
+    const dado = el('div', 'festival-dado');
+    dado.append(el('span', 'festival-dado__rotulo', rotulo), el('strong', '', valor));
+    return dado;
+  }));
+
+  const acoes = el('div', 'acoes-modal');
+  if (aoFoto) {
+    const foto = el('button', 'aviso-botao');
+    foto.type = 'button';
+    foto.append(figura('brilho'), ' Tirar foto ', el('kbd', '', 'F'));
+    foto.addEventListener('click', () => aoFoto());
+    acoes.append(foto);
+  }
+  const continuar = el('button', 'botao-primario', 'Continuar explorando');
+  continuar.type = 'button';
+  continuar.addEventListener('click', () => aoContinuar?.());
+  acoes.append(continuar);
+
+  cartao.append(enfeite, titulo, el('p', '', d.frase), lista, resumo, acoes);
+  tela.append(cartao);
+  document.body.append(tela);
+  elCartaoFinal = tela;
+  continuar.focus();
 }

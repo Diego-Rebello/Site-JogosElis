@@ -2375,3 +2375,7 @@ canvas#mundo {
   padding: 0 6px;
 }
 .acoes-modal .aviso-botao img { margin-right: 6px; }
+
+/* Na Festa dos Filhotes, do HUD só fica a fala (parte3). */
+.hud--so-fala > :not(#hud-coruja-conversa) { display: none !important; }
+.hud--so-fala #btn-fechar-coruja { display: none; }
