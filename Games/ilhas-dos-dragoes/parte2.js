@@ -9,7 +9,7 @@ import { formatarFala, rumoPorExtenso } from './falas.js';
 import {
   ILHA_MISTERIOSA, CHEGADA, LADOS, PRAIA_DO_BERCARIO, plantasDaIlha,
 } from './ilha-misteriosa.js';
-import { criarEstadoParte2 } from './ilha-nova-base.js';
+import { criarEstadoParte2, criarEstadoParte3 } from './ilha-nova-base.js';
 import {
   BLOCOS_DA_CASINHA, CADEIA, CADEIA_DESAFIO, CAPIM_SECO, CAPINZAL, CASA_DOS_BICHOS, CASINHA, FAIXA_DOS_CORAIS,
   LUGARES_DO_FRIO, MARCAS_DA_PARTE_2, MUDAS_DE_CORAL, NINHO_TARTARUGA, PISCINA,
@@ -2029,6 +2029,19 @@ export function confirmarNomeFilhoteParte2(estado, especie, texto) {
       },
     },
   };
+  if (parte2Completa(proximo.ilhaNova)) {
+    proximo = {
+      ...proximo,
+      ilhaNova: {
+        ...proximo.ilhaNova,
+        parte3: {
+          ...(il.parte3 ?? criarEstadoParte3()),
+          etapa: 'esperar',
+          diaAbre: dia + 1,
+        },
+      },
+    };
+  }
 
   const eventos = [
     {

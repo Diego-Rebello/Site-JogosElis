@@ -405,9 +405,9 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     const base = carregar(lerFixture('ilhas-salvo-completo-v1.json')).estado;
     expect(contagens(base).total).toBe(96);
     expect(contagens(base).totalMaximo).toBe(96);
-    expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 26 });
-    expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(26);
-    expect(ENTRADAS).toHaveLength(122);
+    expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 29 });
+    expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(29);
+    expect(ENTRADAS).toHaveLength(125);
 
     const comIlha = {
       ...base,
@@ -417,7 +417,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     };
     const comDescobertaNova = descobrir(comIlha, 'erupcao-no-mar', { dia: 21, quadrado: 'C7' }).estado;
     expect(contagens(comDescobertaNova).total).toBe(96);
-    expect(contagens(comDescobertaNova).porAba.misteriosa).toEqual({ tem: 1, total: 26 });
+    expect(contagens(comDescobertaNova).porAba.misteriosa).toEqual({ tem: 1, total: 29 });
 
     for (const [capStr, etapas] of Object.entries(ETAPAS_POR_CAPITULO)) {
       const cap = Number(capStr);

@@ -44,6 +44,24 @@ export function criarEstadoParte2() {
   };
 }
 
+/** Estado inicial de `ilhaNova.parte3` (seção 3.2 do plano da Parte 3). */
+export function criarEstadoParte3() {
+  return {
+    etapa: 'esperar',
+    diaAbre: null,
+    licao: 1,
+    anel: 0,
+    emAula: false,
+    circulo: null,
+    tentativas: 0,
+    cresceu: false,
+    dados: {},
+    pedidoFeito: null,
+    carimbos: {},
+    passeio: null,
+  };
+}
+
 /** Estado inicial de `ilhaNova` antes da ilha abrir (seção 3.3). */
 export function criarEstadoIlhaNova() {
   return {
@@ -59,6 +77,7 @@ export function criarEstadoIlhaNova() {
     mudas: [],
     ciclo: [],
     parte2: criarEstadoParte2(),
+    parte3: criarEstadoParte3(),
   };
 }
 

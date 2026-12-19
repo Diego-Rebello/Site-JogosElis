@@ -2125,3 +2125,262 @@ canvas#mundo {
 }
 
 /* Só na referência: as telas não pegam clique. */
+
+
+/* ==================== ILHA MISTERIOSA — PARTE 3 ==================== */
+
+/* ---- A bolinha do filhote: figura da espécie num círculo da cor do primeiro poder ---- */
+.chip-filhote {
+  --tam: 40px;
+  width: var(--tam);
+  height: var(--tam);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cor) 28%, #fffaf0);
+  border: 3px solid var(--cor);
+  box-sizing: border-box;
+}
+.chip-filhote img {
+  width: 66%;
+  height: 66%;
+}
+.hud-coruja-conversa .chip-filhote img { width: 66%; height: 66%; }
+
+/* ---- Escola de voo: no lugar do termômetro (mesma caixa: top 116, right 16, largura 176) ---- */
+.escola {
+  position: absolute;
+  top: 116px;
+  right: 16px;
+  width: 176px;
+  box-sizing: border-box;
+  padding: 10px 10px 12px;
+  color: var(--tinta);
+  font-family: var(--corpo);
+}
+.escola__titulo {
+  font-family: var(--titulo);
+  font-size: 20px;
+  text-align: center;
+}
+.escola__licao {
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: center;
+  color: #5b6978;
+  margin: 2px 0 8px;
+}
+.escola__fila {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.escola__filhote {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 3px 4px;
+  border-radius: 10px;
+}
+.escola__filhote .chip-filhote { grid-row: 1 / 3; }
+.escola__nome {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.escola__estado {
+  font-size: 14px;
+  line-height: 1.1;
+  color: #5b6978;
+}
+.escola__filhote--pousou { background: #e3f5df; }
+.escola__filhote--pousou .escola__estado { color: #2f7a3a; font-weight: 700; }
+.escola__filhote--esperando { background: #ffe7cc; }
+.escola__filhote--esperando .escola__estado { color: #b55400; font-weight: 700; }
+.escola__filhote--cochilando { background: #fff3c4; }
+.escola__filhote--cochilando .escola__estado { color: #8a5a00; font-weight: 700; }
+
+/* ---- O grande voo: quem está no bando ---- */
+.bando {
+  position: absolute;
+  top: 116px;
+  right: 16px;
+  width: 176px;
+  box-sizing: border-box;
+  padding: 10px 10px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--tinta);
+}
+.bando__titulo {
+  font-family: var(--titulo);
+  font-size: 20px;
+}
+.bando__cabecas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.bando__conta {
+  font-size: 16px;
+  font-weight: 700;
+  color: #2f7a3a;
+}
+
+/* ---- Cartão final: o do Festival, mais largo para os 7 filhotes ---- */
+.cartao-modal--ilha {
+  max-width: 760px;
+  width: min(760px, 94vw);
+  max-height: 94vh;
+  overflow-y: auto;
+  gap: 12px;
+}
+.cartao-modal--ilha h2 { margin: 0; }
+.cartao-modal--ilha > p { margin: 0; }
+.cartao-modal--ilha .festival-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cartao-modal--ilha .festival-dado { padding: 8px 12px; }
+.final__filhotes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.final__filhote {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.final__filhote b {
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--tinta);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.final__filhote small {
+  font-size: 13px;
+  color: #5b6978;
+}
+.acoes-modal .aviso-botao img {
+  width: 22px;
+  height: 22px;
+  vertical-align: -4px;
+}
+
+/* ---- Caderno: a página “Passeios” ---- */
+.pagina--passeios h2 { margin-bottom: 0; }
+.passeios__lead {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.passeios__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.passeios__linha {
+  display: grid;
+  grid-template-columns: 40px 110px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.passeios__nome {
+  font-size: 18px;
+  color: var(--tinta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.passeios__carimbos {
+  display: flex;
+  gap: 8px;
+}
+.carimbo {
+  width: 54px;
+  height: 54px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px dashed #c0392b;
+  background: #fff5ef;
+  display: grid;
+  place-items: center;
+  transform: rotate(-8deg);
+}
+.carimbo img { width: 30px; height: 30px; }
+.carimbo small { display: none; }
+.carimbo--vazio {
+  border: 2px dashed #c9b48c;
+  background: transparent;
+  transform: none;
+}
+.carimbo--grande {
+  width: 150px;
+  height: 150px;
+  border-width: 5px;
+}
+.carimbo--grande img { width: 84px; height: 84px; }
+
+/* ---- Modo foto: o clarão e o aviso ---- */
+.clarao-foto {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: 40;
+}
+.aviso-foto {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--tinta);
+  z-index: 41;
+}
+.aviso-foto img { width: 28px; height: 28px; }
+
+/* A tecla no botão (igual a .hud-festival-pular kbd). */
+.acoes-modal .aviso-botao kbd {
+  margin-left: 8px;
+  font-family: var(--titulo);
+  font-size: 16px;
+  background: white;
+  border: 2px solid #b8c7d3;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  padding: 0 6px;
+}
+.acoes-modal .aviso-botao img { margin-right: 6px; }
+
+/* Na Festa dos Filhotes, do HUD só fica a fala (parte3). */
+.hud--so-fala > :not(#hud-coruja-conversa) { display: none !important; }
+.hud--so-fala #btn-fechar-coruja { display: none; }
+
+/* ---- Parte 3: o link “Passeios” ao lado de “Os ovos” ---- */
+.ovos__passeios { margin-left: 14px; font-size: 16px; vertical-align: middle; }
+.passeios { display: grid; gap: 12px; align-content: start; justify-items: start; }
+.passeios__lista { width: 100%; }

@@ -4,7 +4,8 @@ import {
   topoDaIlhaDoCeu,
 } from '../Games/ilhas-dos-dragoes/mundo.js';
 import {
-  DADOS_IDADE, criarEstadoDoVoo, passoDoVoo,
+  ALTURA_APROXIMACAO, ALTURA_FREIO_POUSO, DADOS_IDADE, DESCIDA_MINIMA_POUSO, FATOR_CORRIDA, VELOCIDADE_POUSO,
+  criarEstadoDoVoo, passoDoVoo,
 } from '../Games/ilhas-dos-dragoes/voo.js';
 
 describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
@@ -279,5 +280,57 @@ describe('Ilhas dos Dragões — voo.js (Etapa A3, seção 1.3 e C.1)', () => {
       }).estadoDoVoo;
       expect(s.y).toBeGreaterThanOrEqual(alturaDoTerreno(s.x, s.z) - 1e-4);
     }
+  });
+
+  it('no chão, andar segurando a Rajada corre 2,2× mais rápido; sem a Rajada, parado ou de ré, não muda', () => {
+    const chao = criarEstadoDoVoo({ x: -48, y: 12, z: 238, direcao: 0, modo: 'chao' });
+    const ctx = { alturaDoChao: 12, idade: 'adulto', poderes: ['rajada'] };
+    const vel = (entrada, contexto = ctx) => passoDoVoo(chao, entrada, 0.05, contexto).estadoDoVoo.velocidade;
+    const andar = DADOS_IDADE.adulto.andar;
+
+    expect(vel({ frente: true })).toBeCloseTo(andar, 5);
+    expect(vel({ frente: true, rajada: true })).toBeCloseTo(andar * FATOR_CORRIDA, 5);
+    expect(vel({ frente: true, rajada: true }, { ...ctx, poderes: [] })).toBeCloseTo(andar, 5);
+    expect(vel({ frente: true, rajada: true }, { ...ctx, idade: 'filhote' })).toBeCloseTo(DADOS_IDADE.filhote.andar, 5);
+    expect(vel({ rajada: true })).toBe(0);
+    expect(vel({ freio: true, rajada: true })).toBeCloseTo(-andar * 0.45, 5);
+
+    // Correndo, continua no chão e anda a distância da corrida
+    let s = chao;
+    for (let i = 0; i < 20; i += 1) s = passoDoVoo(s, { frente: true, rajada: true }, 0.05, ctx).estadoDoVoo;
+    expect(s.modo).toBe('chao');
+    expect(238 - s.z).toBeCloseTo(andar * FATOR_CORRIDA, 1);
+  });
+
+  it('pouso suave: com Shift, freia aos poucos desde 25 m e desce devagar nos últimos metros', () => {
+    const chao = 10;
+    let s = criarEstadoDoVoo({ x: 0, y: chao + 60, z: 0, direcao: 0, modo: 'voo' });
+    s.velocidade = DADOS_IDADE.adulto.cruzeiro;
+    const ctx = { alturaDoChao: chao, idade: 'adulto' };
+    let z25 = null;
+    let z8 = null;
+    let velEm25 = null;
+    let menorDescida = Infinity;
+    for (let i = 0; i < 60 * 20 && s.modo === 'voo'; i += 1) {
+      s = passoDoVoo(s, { descer: true }, 1 / 60, ctx).estadoDoVoo;
+      const alt = s.y - chao;
+      if (z25 === null && alt <= ALTURA_APROXIMACAO) { z25 = s.z; velEm25 = s.velocidade; }
+      if (z8 === null && alt <= ALTURA_FREIO_POUSO) z8 = s.z;
+      if (alt <= 3 && s.modo === 'voo') menorDescida = Math.min(menorDescida, -s.vy);
+    }
+    expect(s.modo).toBe('chao');
+    // lá em cima ainda vinha na de cruzeiro; daí até o chão anda bem menos que os 34 m de antes
+    expect(velEm25).toBeGreaterThan(DADOS_IDADE.adulto.cruzeiro - 1);
+    expect(z25 - s.z).toBeLessThan(26);
+    expect(z8 - s.z).toBeLessThan(5);
+    // perto do chão desce devagar, mas não para no ar
+    expect(menorDescida).toBeLessThan(DADOS_IDADE.adulto.descer / 2);
+    expect(menorDescida).toBeGreaterThanOrEqual(DESCIDA_MINIMA_POUSO - 0.5);
+
+    // Com W junto, não freia: continua valendo passar rente ao chão
+    let rasante = criarEstadoDoVoo({ x: 0, y: chao + 15, z: 0, direcao: 0, modo: 'voo' });
+    rasante.velocidade = DADOS_IDADE.adulto.cruzeiro;
+    rasante = passoDoVoo(rasante, { descer: true, frente: true }, 0.5, ctx).estadoDoVoo;
+    expect(rasante.velocidade).toBeGreaterThan(VELOCIDADE_POUSO + 10);
   });
 });

@@ -20,6 +20,14 @@ const GRAUS_PARA_RAD = Math.PI / 180;
 export const ALTURA_FREIO_POUSO = 8;
 /** Velocidade a que o Shift perto do chão leva o dragão (menor que os 6 m/s do pouso). */
 export const VELOCIDADE_POUSO = 4;
+/**
+ * Aproximação do pouso: descendo com Shift (sem W), abaixo desta altura a velocidade para a frente
+ * já vai caindo aos poucos, da de cruzeiro (aqui) até a de pouso (em ALTURA_FREIO_POUSO). Antes ela
+ * chegava a 20 m/s até os 8 m e passava do lugar que queria.
+ */
+export const ALTURA_APROXIMACAO = 25;
+/** Nos últimos metros, com Shift, a descida diminui até este mínimo (m/s): dá tempo de acertar o lugar. */
+export const DESCIDA_MINIMA_POUSO = 3;
 
 /** Está na região das Ilhas do Céu, onde o teto de voo é mais alto para quem subiu pela corrente? */
 export function dentroDaZonaDoCeu(x, z) {
@@ -70,6 +78,17 @@ export const DADOS_IDADE = Object.freeze({
     alcanceNinho: Infinity,
   }),
 });
+
+/** No chão, segurar a Rajada (R) andando para a frente faz o dragão correr (2,2× o andar). */
+export const FATOR_CORRIDA = 2.2;
+
+/**
+ * Profundidade mínima (m) para começar a mergulhar. Mergulhando, o dragão fica 1,5 m acima do fundo e
+ * volta a nadar quando chega a 0,2 m da superfície: com o fundo mais raso que 1,7 m, ele subia na hora.
+ * Com o Shift seguro, entrava de novo no quadro seguinte, e a tela piscava entre a vista de dentro e a
+ * de fora d'água (2026-12-18). Com 2,2 m, sobra 0,5 m de folga entre entrar e sair.
+ */
+export const PROFUNDIDADE_MINIMA_MERGULHO = 2.2;
 
 export function criarEstadoDoVoo({
   x = -48,
@@ -348,7 +367,11 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     zonaDoCeu = false,
     carregando = false,
     obstaculos = null,
+    velocidadeMaxima = null,
   } = contexto;
+  // Limite de quem decide fora daqui (o grande voo da Parte 3): no ar ela não passa dele, e a Rajada
+  // não acelera. Sem o campo, nada muda.
+  const limiteNoAr = Number.isFinite(velocidadeMaxima) ? velocidadeMaxima : Infinity;
 
   const dados = DADOS_IDADE[idade] ?? DADOS_IDADE.filhote;
   const folga = 1.2 * dados.escala;
@@ -385,7 +408,9 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       virarSuave(s, giroEntrada, dados.giroChao, CURVA.chao, h);
       if (querFrente) {
         const fator = impulso > 0.1 ? impulso : 1;
-        s.velocidade = dados.andar * fator * fatorCarga;
+        // Na hora de decolar (Espaço) não corre: o salto sai do mesmo lugar de sempre.
+        const corrida = querRajada && !querSubir ? FATOR_CORRIDA : 1;
+        s.velocidade = dados.andar * fator * fatorCarga * corrida;
         s.tempoParado = 0;
       } else if (querFreio) {
         s.velocidade = -dados.andar * 0.45 * fatorCarga;
@@ -459,7 +484,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
         s.velocidade = 6;
         s.y = Math.max(0.5, chao + folga);
         s.tempoSemSubir = 0;
-      } else if (querDescer && poderes.includes('mergulho')) {
+      } else if (querDescer && poderes.includes('mergulho') && chao <= -PROFUNDIDADE_MINIMA_MERGULHO) {
         s.modo = 'mergulho';
         s.vy = -3;
         s.y = Math.max(chao + 1.5, -0.5);
@@ -492,25 +517,30 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       // modo === 'voo'
       virarSuave(s, giroEntrada, dados.giroAr, CURVA.ar, h);
 
+      const rajadaVale = querRajada && limiteNoAr === Infinity;
       let velAlvo = dados.cruzeiro * fatorCarga;
       let fatorVel = 1 - Math.exp(-2.5 * h);
       // Shift perto do chão (até 8 m) também freia até a velocidade de pouso, para que a pista
       // “chegue devagar perto do chão e segure Shift” funcione só com o Shift (1.3, regra 1).
       const chaoAqui = alturaDoSuporte(alturaDoChao, s.x, s.z, s.y);
-      const pertoDoChao = chaoAqui > 0 && s.y - chaoAqui <= ALTURA_FREIO_POUSO;
-      if (querRajada) {
+      const alturaSobreChao = s.y - chaoAqui;
+      const pertoDoChao = chaoAqui > 0 && alturaSobreChao <= ALTURA_FREIO_POUSO;
+      const pousando = querDescer && !querFrente && chaoAqui > 0 && alturaSobreChao <= ALTURA_APROXIMACAO;
+      if (rajadaVale) {
         velAlvo = dados.rajada * fatorCarga;
       } else if (querFreio) {
         velAlvo = 0;
         fatorVel = 1 - Math.exp(-3 * h);
-      } else if (querDescer && pertoDoChao && !querFrente) {
-        velAlvo = VELOCIDADE_POUSO;
+      } else if (pousando) {
+        const k = limitar((alturaSobreChao - ALTURA_FREIO_POUSO) / (ALTURA_APROXIMACAO - ALTURA_FREIO_POUSO), 0, 1);
+        velAlvo = Math.min(velAlvo, VELOCIDADE_POUSO + (velAlvo - VELOCIDADE_POUSO) * k);
         fatorVel = 1 - Math.exp(-3 * h);
       } else if (querFrente) {
         const razao = impulso > 0.1 ? impulso : 1;
         velAlvo = (dados.cruzeiro + (dados.rapida - dados.cruzeiro) * razao) * fatorCarga;
       }
-      s.velocidade += (velAlvo - s.velocidade) * fatorVel;
+      s.velocidade += (Math.min(velAlvo, limiteNoAr) - s.velocidade) * fatorVel;
+      s.velocidade = Math.min(s.velocidade, limiteNoAr);
 
       const distCorrente = Math.hypot(s.x - CORRENTE_DE_AR.x, s.z - CORRENTE_DE_AR.z);
       const naCorrente = idade !== 'filhote' && distCorrente <= RAIO_CORRENTE && s.y < ALTURA_CORRENTE;
@@ -534,6 +564,10 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       } else {
         s.tempoSemSubir += h;
         if (querDescer) vyAlvo = -dados.descer;
+        // Pousando, nos últimos metros desce cada vez mais devagar
+        if (querDescer && pertoDoChao && !querFrente && !rajadaVale) {
+          vyAlvo = -Math.max(DESCIDA_MINIMA_POUSO, dados.descer * (alturaSobreChao / ALTURA_FREIO_POUSO));
+        }
       }
       if (!naCorrente) {
         s.vy += (vyAlvo - s.vy) * (1 - Math.exp(-6 * h));

@@ -1,0 +1,487 @@
+{
+  "licao-1": {
+    "busca": "?vista=licao-1",
+    "chamadas": 580,
+    "triangulos": 458608,
+    "caixas": {},
+    "erros": []
+  },
+  "licao-1-passeio": {
+    "busca": "?vista=licao-1&nivel=passeio",
+    "chamadas": 628,
+    "triangulos": 474366,
+    "caixas": {},
+    "erros": []
+  },
+  "licao-2": {
+    "busca": "?vista=licao-2",
+    "chamadas": 614,
+    "triangulos": 372535,
+    "caixas": {},
+    "erros": []
+  },
+  "licao-3": {
+    "busca": "?vista=licao-3",
+    "chamadas": 483,
+    "triangulos": 332253,
+    "caixas": {},
+    "erros": []
+  },
+  "cochilo": {
+    "busca": "?vista=cochilo",
+    "chamadas": 370,
+    "triangulos": 533798,
+    "caixas": {},
+    "erros": []
+  },
+  "voo-v": {
+    "busca": "?vista=voo-v",
+    "chamadas": 620,
+    "triangulos": 503067,
+    "caixas": {},
+    "erros": []
+  },
+  "chegada": {
+    "busca": "?vista=chegada",
+    "chamadas": 1014,
+    "triangulos": 728430,
+    "caixas": {},
+    "erros": []
+  },
+  "festa": {
+    "busca": "?vista=festa",
+    "chamadas": 826,
+    "triangulos": 570727,
+    "caixas": {},
+    "erros": []
+  },
+  "santuario": {
+    "busca": "?vista=santuario",
+    "chamadas": 785,
+    "triangulos": 729373,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-licao-1": {
+    "busca": "?vista=licao-1&tela=licao",
+    "chamadas": 580,
+    "triangulos": 458608,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "pista": {
+        "x": 16,
+        "y": 648,
+        "l": 468,
+        "a": 104,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "escola": {
+        "x": 1174,
+        "y": 116,
+        "l": 176,
+        "a": 396,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-licao-3": {
+    "busca": "?vista=licao-3&tela=licao&licao=3",
+    "chamadas": 483,
+    "triangulos": 332253,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "pista": {
+        "x": 16,
+        "y": 664,
+        "l": 468,
+        "a": 88,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "escola": {
+        "x": 1174,
+        "y": 116,
+        "l": 176,
+        "a": 378,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-bando": {
+    "busca": "?vista=voo-v&tela=bando",
+    "chamadas": 620,
+    "triangulos": 503067,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "bando": {
+        "x": 1174,
+        "y": 116,
+        "l": 176,
+        "a": 150,
+        "corta": false
+      },
+      "fala": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-festa-noite": {
+    "busca": "?vista=chegada&tela=festa-noite",
+    "chamadas": 1014,
+    "triangulos": 728430,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-cartao-final": {
+    "busca": "?vista=festa&tela=cartao-final",
+    "chamadas": 826,
+    "triangulos": 570727,
+    "caixas": {
+      "cartao-final": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-passeios": {
+    "busca": "?vista=santuario&tela=passeios",
+    "chamadas": 785,
+    "triangulos": 729373,
+    "caixas": {
+      "caderno": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "detalhe": {
+        "x": 683,
+        "y": 38,
+        "l": 596,
+        "a": 692,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pedido": {
+    "busca": "?vista=santuario&tela=pedido",
+    "chamadas": 785,
+    "triangulos": 729373,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pedido-passeio": {
+    "busca": "?vista=santuario&tela=pedido&nivel=passeio",
+    "chamadas": 785,
+    "triangulos": 729373,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-foto": {
+    "busca": "?vista=santuario&tela=foto",
+    "chamadas": 785,
+    "triangulos": 729373,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-ilha": {
+        "x": 170,
+        "y": 165,
+        "l": 102,
+        "a": 25,
+        "corta": false
+      },
+      "botoes": {
+        "x": 1126,
+        "y": 16,
+        "l": 224,
+        "a": 68,
+        "corta": true
+      },
+      "pista": {
+        "x": 16,
+        "y": 648,
+        "l": 468,
+        "a": 104,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "clarao": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "aviso-foto": {
+        "x": 479,
+        "y": 116,
+        "l": 409,
+        "a": 54,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}

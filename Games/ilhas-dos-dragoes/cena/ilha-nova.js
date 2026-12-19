@@ -961,10 +961,12 @@ export function criarIlhaNovaCena(cena, { qualidade = 'normal' } = {}) {
 
   function atualizarFilhotes(t, estado, posCam, { movimentoReduzido = false } = {}) {
     if (ovoChocandoEspecie !== null || (ovosVisiveisCena !== null && !estado?.ilhaNova?.filhotes)) return;
+    const p3Etapa = estado?.ilhaNova?.parte3?.etapa;
+    const esconderAntigos = Boolean(p3Etapa && p3Etapa !== 'esperar');
     const filhotes = estado?.ilhaNova?.filhotes ?? {};
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
     for (const esp of ['brasa', 'nuvem', 'folha']) {
-      const tem = Boolean(filhotes[esp]);
+      const tem = !esconderAntigos && Boolean(filhotes[esp]);
       const d = modelosFilhotes.get(esp);
       const est = estatuasFilhotes.get(esp);
       if (!tem) {

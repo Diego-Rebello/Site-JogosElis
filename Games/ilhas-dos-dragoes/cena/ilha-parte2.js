@@ -647,10 +647,12 @@ export function criarIlhaParte2Cena(cena, { qualidade = 'normal' } = {}) {
   }
 
   function atualizarFilhotesParte2(t, estado, posCamera, { movimentoReduzido = false, ocultarEspecie = null } = {}) {
+    const p3Etapa = estado?.ilhaNova?.parte3?.etapa;
+    const esconderAntigos = Boolean(p3Etapa && p3Etapa !== 'esperar');
     const filhotes = estado?.ilhaNova?.filhotes ?? {};
     const pJog = estado?.posicao ?? { x: 0, y: 0, z: 0 };
     for (const esp of ['agua', 'cristal', 'gelo', 'lua']) {
-      const tem = Boolean(filhotes[esp]) && ocultarEspecie !== esp;
+      const tem = !esconderAntigos && Boolean(filhotes[esp]) && ocultarEspecie !== esp;
       const d = modelosFilhotes.get(esp);
       const est = estatuasFilhotes.get(esp);
       if (!tem) {

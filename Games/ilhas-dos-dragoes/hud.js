@@ -268,10 +268,14 @@ export function criarHud({
     termometroNoAr = false,
     telaDev = '',
     valorDev = null,
+    bandoDev = null,
+    soFala = false,
     aoAcaoParte2 = null,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
+    // Na Festa dos Filhotes, só a caixa de fala aparece por cima da cena.
+    raiz.classList.toggle('hud--so-fala', soFala);
     if (!visivel) return;
     atualizarTermometro(estado, dt, {
       forcar: termometroForcado,
@@ -283,6 +287,11 @@ export function criarHud({
       telaDev,
       valorDev,
       aoAcaoParte2,
+    });
+    exp?.atualizarHudParte3?.(raiz, estado, {
+      telaDev,
+      valorDev,
+      bandoDev,
     });
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
@@ -360,7 +369,7 @@ export function criarHud({
     }
     if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
-      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 26}`;
+      elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }
 
     atualizarBussola(posicao.direcao);

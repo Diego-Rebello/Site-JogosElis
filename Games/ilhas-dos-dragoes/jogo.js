@@ -51,6 +51,7 @@ import {
   atualizarAmigos,
   ehNoite,
   estaCarregandoBloco,
+  posicaoDoAmigo,
 } from './amigos.js';
 import {
   alvoDePoderPerto,
@@ -346,6 +347,12 @@ export function acaoPerto(estado, contexto = {}) {
   // O dragão-lua conversa de até 45 m: perto assim do baú ou do meio do Ninho, quem manda é o lugar
   const acaoAmg = amigoPertoParaFalar(estado, contexto);
   const daLua = acaoAmg?.amigo === 'lua';
+  // Os filhotes da Parte 3 moram ao lado dos pais: vale o dragão mais perto dela (Q5 da Parte 3).
+  const filhote = expansao()?.filhotePertoParaFalar?.(estado, contexto) ?? null;
+  if (filhote) {
+    const a = acaoAmg ? posicaoDoAmigo(estado, acaoAmg.amigo) : null;
+    if (!a || filhote.dist < Math.hypot(p.x - a.x, p.z - a.z)) return filhote.acao;
+  }
   if (acaoAmg && !daLua) return acaoAmg;
   if (!estado.relogioFeito && estado.estadoRelogio?.etapa === 'inativo' && perto(RELOGIO_DE_SOL, 10)) {
     return { tipo: 'relogio', rotulo: 'E: usar o Relógio de Sol' };
@@ -369,7 +376,7 @@ export function acaoPerto(estado, contexto = {}) {
   if (acaoIlha) return acaoIlha;
   if (noNinho) return { tipo: 'dormir', rotulo: 'E: descansar no Ninho' };
   // Por último: o amigo que voa junto, só no Santuário (o E não pode deixar de ser o poder).
-  return companhiaPertoParaFalar(estado, contexto);
+  return companhiaPertoParaFalar(estado, contexto) ?? expansao()?.ateLogoPerto?.(estado) ?? null;
 }
 
 /** Executa a ação do botão E ligada a amigos/poderes ou dispara o sopro livre (seção 1.9). */
@@ -478,12 +485,17 @@ export function dormirNoNinho(estado) {
     relogio: { dia: res.dia, hora: res.hora },
   };
   const aposAbrir = abrirNoAmanhecer(depoisClock, horaAntes, res.hora);
-  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(aposAbrir?.ilhaNova?.aberta);
+  const resP3 = expansao()?.abrirParte3SeNaHora?.(aposAbrir);
+  const acordou = resP3?.estado ?? aposAbrir;
+  // Dormir acaba o passeio: o filhote acorda no Santuário (3.10 da Parte 3).
+  const estadoFinal = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
+  const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
-    estado: aposAbrir,
+    estado: estadoFinal,
     ate: res.ate,
     dia: res.dia,
     abriuIlha,
+    abriuParte3: Boolean(resP3?.abriu),
   };
 }
 
@@ -520,6 +532,7 @@ export function todosAmigosFeitos(estado) {
 export function podeIniciarFestival(estado) {
   if (estado?.etapa !== 'jogando') return false;
   if (estado.festival || estado.festivalEmCurso) return false;
+  if (estado.ilhaNova?.parte3?.etapa === 'festa') return false;
   return todosAmigosFeitos(estado) && ehNoite(estado?.relogio?.hora ?? 9);
 }
 
@@ -596,6 +609,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
     zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
     carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
+    // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
+    velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };

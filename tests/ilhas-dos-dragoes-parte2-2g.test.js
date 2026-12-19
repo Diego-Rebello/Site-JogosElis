@@ -180,12 +180,12 @@ describe('Ilha Misteriosa Parte 2 — Etapa 2G (Fechamento)', () => {
     definirIlhasExtras([]);
   });
 
-  it('o caderno completo tem 26 entradas na aba Ilha Misteriosa, textos do Apêndice B e os 7 ovos (P10)', () => {
+  it('o caderno completo tem 29 entradas na aba Ilha Misteriosa (26 de P1+P2 + 3 da P3), textos do Apêndice B e os 7 ovos (P10)', () => {
     const misteriosa = ENTRADAS.filter(e => e.aba === 'misteriosa');
-    expect(misteriosa).toHaveLength(26);
+    expect(misteriosa).toHaveLength(29);
     const ids = misteriosa.map(e => e.id);
     expect(ids.slice(0, 13)).toEqual(ENTRADAS_MISTERIOSA_PARTE_1);
-    expect(ids.slice(13)).toEqual(ENTRADAS_MISTERIOSA_PARTE_2.map(e => e.id));
+    expect(ids.slice(13, 26)).toEqual(ENTRADAS_MISTERIOSA_PARTE_2.map(e => e.id));
 
     for (const esp of ENTRADAS_MISTERIOSA_PARTE_2) {
       const e = ENTRADA_POR_ID[esp.id];
@@ -383,7 +383,7 @@ describe('Ilha Misteriosa Parte 2 — Etapa 2G (Fechamento)', () => {
       gelo: { nome: 'Geada' },
     });
     expect(parte2Completa(est.ilhaNova)).toBe(true);
-    expect(contagens(est).porAba.misteriosa).toEqual({ tem: 26, total: 26 });
+    expect(contagens(est).porAba.misteriosa).toEqual({ tem: 26, total: 29 });
     expect(textoDaPistaParte2(est, 'desafio').texto).toBe(FALAS_PARTE_2.p2Fim ?? 'Os 7 filhotes nasceram! A ilha está cheia de vida.');
 
     const salvo = carregar(serializar(est));
@@ -391,6 +391,6 @@ describe('Ilha Misteriosa Parte 2 — Etapa 2G (Fechamento)', () => {
     expect(salvo.estado.ilhaNova.parte2.feitos).toEqual([7, 5, 4, 6]);
     expect(new Set(salvo.estado.ilhaNova.parte2.marcas)).toEqual(new Set(MARCAS_DA_PARTE_2));
     expect(Object.keys(salvo.estado.ilhaNova.filhotes)).toHaveLength(7);
-    expect(contagens(salvo.estado).porAba.misteriosa).toEqual({ tem: 26, total: 26 });
+    expect(contagens(salvo.estado).porAba.misteriosa).toEqual({ tem: 26, total: 29 });
   });
 });

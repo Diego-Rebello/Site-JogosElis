@@ -339,10 +339,11 @@ export function companhiaPertoParaFalar(estado, contexto = {}) {
 /** Verdadeiro quando o amigo já está no Santuário do Ninho (1.14 / D1). */
 export function estaNoSantuario(estado, amigoId, faseAtual = FASE_ATIVA) {
   if (!faseAtiva('D', faseAtual)) return false;
-  if (estado?.companhia === amigoId && !estado?.festivalEmCurso) return false;
+  const emFesta = Boolean(estado?.festivalEmCurso || estado?.ilhaNova?.parte3?.etapa === 'festa');
+  if (estado?.companhia === amigoId && !emFesta) return false;
   const info = obterEstadoAmigo(estado, amigoId);
   if (info.etapa !== 'amigo') return false;
-  if (estado?.festivalEmCurso) return true;
+  if (emFesta) return true;
   const noite = ehNoite(estado?.relogio?.hora ?? 9);
   return amigoId === 'lua' ? noite : !noite;
 }

@@ -9,7 +9,7 @@ import {
 } from '../Games/ilhas-dos-dragoes/ilha-misteriosa.js';
 import {
   BOCA_CORRENTEZA, CIRCULO_COGUMELOS, COCO_LAGOA, CORRENTEZA_PONTOS, DENTE_DE_LEAO_MADURO,
-  FRUTA_TUCANO, MAX_MUDAS_ILHA, MUDAS_POR_NIVEL, acaoIlhaNovaPerto, aplicarSonoTerra,
+  FRUTA_TUCANO, MAX_MUDAS_ILHA, MUDAS_POR_NIVEL, SOPRO_DENTE, acaoIlhaNovaPerto, aplicarSonoTerra,
   atualizarIlhaNova, calcularCirculosDeTerra, circuloMaisPertoDoRiacho, confirmarNomeFilhote,
   criarEstadoIlhaNova, executarAcaoIlhaNova, pontoNaCorrenteza, validarLugarMuda,
 } from '../Games/ilhas-dos-dragoes/ilha-nova.js';
@@ -300,5 +300,43 @@ describe('Ilhas dos Dragões — Etapa 1F: Capítulo 3, terra e sementes', () =>
     expect(nomeado.estado.ilhaNova.filhotes.folha.nome).toBe('Broto');
     expect(nomeado.estado.ilhaNova.capitulo).toBe(4);
     expect(nomeado.estado.ilhaNova.etapa).toBe('esperar');
+  });
+
+  it('no dente-de-leão, o lugar do E avisa o que falta para soprar com o R (pousar, chegar perto, virar, soprar)', () => {
+    const base = estadoCap3();
+    const comPos = posicao => ({
+      ...base,
+      nivel: 'desafio',
+      posicao,
+      ilhaNova: {
+        ...base.ilhaNova,
+        etapa: 'sementes',
+        terra: [{ x: -250.4, z: 416.3 }],
+        dados: { ...base.ilhaNova.dados, sementes: { vento: false, agua: false, bicho: true } },
+      },
+    });
+    const { x, z } = DENTE_DE_LEAO_MADURO;
+    const chao = alturaDoTerreno(x, z);
+    const rotulo = est => acaoIlhaNovaPerto(est)?.rotulo ?? null;
+
+    expect(rotulo(comPos({ x, y: chao + 8, z: z + 10, direcao: 0, modo: 'voo' }))).toBe('Pouse do lado do dente-de-leão');
+    expect(rotulo(comPos({ x, y: chao + 60, z: z + 10, direcao: 0, modo: 'voo' }))).toBeNull();
+    expect(rotulo(comPos({ x, y: chao, z: z + 10, direcao: 0, modo: 'chao' }))).toBe('Chegue mais perto do dente-de-leão');
+    expect(rotulo(comPos({ x, y: chao, z: z + 2, direcao: 90, modo: 'chao' }))).toBe('Vire para o sudoeste (SO) e aperte R');
+    const pronto = comPos({ x, y: chao, z: z + 2, direcao: SOPRO_DENTE.rumo + 20, modo: 'chao' });
+    expect(rotulo(pronto)).toBe('R: soprar o dente-de-leão');
+    expect(rotulo(comPos({ x, y: chao, z: z + 40, direcao: 225, modo: 'chao' }))).toBeNull();
+
+    // Onde o aviso diz "R: soprar", o R solta mesmo as sementes
+    expect(atualizarIlhaNova(pronto, { rajada: true }, 0.1).estado.ilhaNova.dados.ventoVoando).toBeTruthy();
+
+    // O E ali repete a dica do dragão-folha e não muda nada
+    const resE = executarAcaoIlhaNova(pronto, acaoIlhaNovaPerto(pronto));
+    expect(resE.estado).toBe(pronto);
+    expect(resE.eventos.map(e => e.texto)).toContain('Pouse do lado do dente-de-leão e sopre com a Rajada para o sudoeste.');
+
+    // Com a semente do vento feita, o aviso some
+    const feito = { ...pronto, ilhaNova: { ...pronto.ilhaNova, dados: { ...pronto.ilhaNova.dados, sementes: { vento: true, agua: false, bicho: true } } } };
+    expect(rotulo(feito)).toBeNull();
   });
 });

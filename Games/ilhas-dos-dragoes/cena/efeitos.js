@@ -1001,7 +1001,9 @@ export function criarEfeitos(cena) {
   pontosFogos.frustumCulled = false;
   cena.add(pontosFogos);
 
-  function atualizarFestivalFogos(tempoFestival, centroNinho) {
+  let coresDaFesta = null; // { de, cores, lista }: as cores de outra festa, convertidas uma vez
+  /** `festa`: `{ momento(t) → { ato, amigo }, cores: { [id]: 0xrrggbb } }` no lugar das do Festival. */
+  function atualizarFestivalFogos(tempoFestival, centroNinho, festa = null) {
     if (tempoFestival === null || tempoFestival === undefined || tempoFestival < 0) {
       pontosFogos.visible = false;
       return;
@@ -1010,6 +1012,13 @@ export function criarEfeitos(cena) {
     const nx = centroNinho?.x ?? -18;
     const ny = centroNinho?.y ?? 29;
     const nz = centroNinho?.z ?? 262;
+    if (festa && coresDaFesta?.de !== festa.cores) {
+      const cores = Object.fromEntries(Object.entries(festa.cores).map(([id, c]) => [id, new THREE.Color(c)]));
+      coresDaFesta = { de: festa.cores, cores, lista: Object.values(cores) };
+    }
+    const momento = festa?.momento ?? momentoDoFestival;
+    const coresFogos = festa ? coresDaFesta.cores : CORES_FOGOS;
+    const listaFogos = festa ? coresDaFesta.lista : LISTA_FOGOS;
     const rajadas = 3;
     const porRajada = MAX_FOGOS / rajadas;
     const ciclo = 2.4;
@@ -1019,7 +1028,7 @@ export function criarEfeitos(cena) {
       // abre no céu, atrás do poleiro. Na abertura e enquanto o dragão dela cresce, são douradas.
       const fase = tempoFestival + (r * ciclo) / rajadas;
       const numero = Math.floor(fase / ciclo);
-      const { ato, amigo } = momentoDoFestival(tempoFestival - (fase % ciclo));
+      const { ato, amigo } = momento(tempoFestival - (fase % ciclo));
       const prog = (fase % ciclo) / ciclo;
       const ang = amigo ? (POLEIROS_SANTUARIO[amigo].angulo * Math.PI) / 180 + (r - 1) * 0.28 : numero * 2.4 + r * 2.1;
       const dist = amigo ? 46 + (numero % 2) * 8 : 8 + (numero % 3) * 6;
@@ -1039,7 +1048,7 @@ export function criarEfeitos(cena) {
         posFogos[i * 3] = cx + Math.cos(phi) * sinT * raio;
         posFogos[i * 3 + 1] = cy + cosT * raio - queda;
         posFogos[i * 3 + 2] = cz + Math.sin(phi) * sinT * raio;
-        const c = ato === 'final' ? LISTA_FOGOS[(numero + k) % LISTA_FOGOS.length] : (CORES_FOGOS[amigo] ?? DOURADO);
+        const c = ato === 'final' ? listaFogos[(numero + k) % listaFogos.length] : (coresFogos[amigo] ?? DOURADO);
         corFogos[i * 3] = c.r;
         corFogos[i * 3 + 1] = c.g;
         corFogos[i * 3 + 2] = c.b;
@@ -1060,6 +1069,12 @@ export function criarEfeitos(cena) {
     dispararOndaCanto,
     dispararAreia,
     dispararBrincadeiraFilhote,
+    /** A seta do Passeio e a luz do alfinete: fora da foto. Devolve como pôr de volta. */
+    esconderMarcas() {
+      const antes = [luzAlfinete, fitaGuia].map(m => [m, m.visible]);
+      for (const [m] of antes) m.visible = false;
+      return () => { for (const [m, visivel] of antes) m.visible = visivel; };
+    },
     /** Trecho das pegadas do Faro no último quadro (`{ ax, az, bx, bz }`) ou `null`. */
     trilhaDoFaro: () => trilhaFaro,
   };

@@ -8,7 +8,7 @@ import {
 } from './ilha-misteriosa.js';
 import {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, criarEstadoParte3, jogoCompleto, passouPelasSeis,
 } from './ilha-nova-base.js';
 import { ilhaDaParte2 } from './ilha-parte2.js';
 import {
@@ -19,6 +19,10 @@ import {
   responderPerguntaLua, responderPerguntaSol, rotuloDormirParte2, sonoMudaChaoParte2, sonoMudaHistoriaParte2,
   temPistaParte2, textoDaPistaParte2, tratarAcaoHudParte2,
 } from './parte2.js';
+import {
+  abrirParte3SeNaHora, acaoParte3Perto, alvoDaParte3, atualizarParte3, executarAcaoParte3,
+  fecharCenaParte3, normalizarParte3, parte3Aberta, temPistaParte3, textoDaPistaParte3,
+} from './parte3.js';
 import { registrarExpansaoPura } from './expansao-ponte.js';
 import { descobrir } from './caderno.js';
 import { AMIGOS_IDS, ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO, ehNoite } from './amigos.js';
@@ -26,7 +30,7 @@ import { formatarFala, rumoPorExtenso } from './falas.js';
 
 export {
   ENTRADAS_ORIGINAIS, FASE_MAX_PARTE_1, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS, TOTAIS_JOGO_COMPLETO,
-  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, jogoCompleto, passouPelasSeis,
+  abrirNoAmanhecer, criarEstadoIlhaNova, criarEstadoParte2, criarEstadoParte3, jogoCompleto, passouPelasSeis,
 };
 
 export const ORDEM_AMIGOS_PROLOGO = Object.freeze([
@@ -398,6 +402,10 @@ export function posicaoHomeFilhote(especie, ilhaNova = null) {
 /** Onde fica cada peça e ponto-chave do Cap. 3 (terra e sementes). */
 export const CIRCULO_COGUMELOS = Object.freeze({ x: -355, z: 145 });
 export const DENTE_DE_LEAO_MADURO = Object.freeze({ x: -117.0, z: 298.3 });
+/** O sopro das sementes: pousado a até 5 m do dente-de-leão, com a Rajada a ±35° do sudoeste. */
+export const SOPRO_DENTE = Object.freeze({ raio: 5, rumo: 225, folga: 35 });
+/** De até onde aparece o aviso do dente-de-leão no lugar do E (e a que altura, voando). */
+const AVISO_DENTE = Object.freeze({ raio: 15, altura: 15 });
 export const COCO_LAGOA = Object.freeze({ x: 322.2, z: 251.5 });
 export const BOCA_CORRENTEZA = Object.freeze({ x: 250, z: 330 });
 export const FRUTA_TUCANO = Object.freeze({ x: -340, z: 75 });
@@ -661,6 +669,8 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
           }
         }
       }
+      const avisoDente = avisoDoDenteDeLeao(estado);
+      if (avisoDente) return avisoDente;
     } else if (il.etapa === 'plantar' && p.modo === 'chao') {
       const distIlha = Math.hypot(p.x - ILHA_MISTERIOSA.x, p.z - ILHA_MISTERIOSA.z);
       if (distIlha <= ILHA_MISTERIOSA.raio * 1.15) {
@@ -672,6 +682,9 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
     }
   }
 
+  if (parte3Aberta(il)) {
+    return acaoParte3Perto(estado, contexto);
+  }
   if (parte1Completa(il)) {
     const acaoP2 = acaoParte2Perto(estado, contexto);
     if (acaoP2) return acaoP2;
@@ -690,10 +703,36 @@ export function acaoIlhaNovaPerto(estado, contexto = {}) {
   return null;
 }
 
+/**
+ * O sopro do dente-de-leão é com a Rajada (R), não com o E, e no chão o R não tinha som nem
+ * efeito: o aviso no lugar do E diz o que falta (pousar, chegar perto, virar para o sudoeste).
+ */
+function avisoDoDenteDeLeao(estado) {
+  const dados = estado.ilhaNova?.dados ?? {};
+  if (dados.sementes?.vento || dados.ventoVoando) return null;
+  if (!estado.poderes?.includes?.('rajada')) return null;
+  const p = estado.posicao;
+  const dist = Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z);
+  if (dist > AVISO_DENTE.raio) return null;
+  const aviso = rotulo => ({ tipo: 'ilha', acao: 'dica-dente', rotulo });
+  if (p.modo !== 'chao') {
+    const altura = (p.y ?? 0) - alturaDoTerreno(p.x, p.z);
+    return altura <= AVISO_DENTE.altura ? aviso('Pouse do lado do dente-de-leão') : null;
+  }
+  if (dist > SOPRO_DENTE.raio) return aviso('Chegue mais perto do dente-de-leão');
+  if (difAnguloGraus(p.direcao ?? 0, SOPRO_DENTE.rumo) > SOPRO_DENTE.folga) {
+    return aviso('Vire para o sudoeste (SO) e aperte R');
+  }
+  return aviso('R: soprar o dente-de-leão');
+}
+
 /** Executa a ação E da Ilha Misteriosa. */
-export function executarAcaoIlhaNova(estado, acao) {
+export function executarAcaoIlhaNova(estado, acao, contexto = {}) {
   const il = estado?.ilhaNova;
   if (!il?.aberta || !acao || acao.tipo !== 'ilha') return { estado, eventos: [] };
+  if (parte3Aberta(il)) {
+    return executarAcaoParte3(estado, acao, contexto);
+  }
   if (parte1Completa(il) && !(acao.acao === 'brincar-filhote' && ['brasa', 'nuvem', 'folha'].includes(acao.especie))) {
     return executarAcaoParte2(estado, acao);
   }
@@ -750,6 +789,11 @@ export function executarAcaoIlhaNova(estado, acao) {
     }
     eventos.push({ tipo: 'salvar' });
     return { estado: proximo, eventos };
+  }
+
+  if (acao.acao === 'dica-dente' && il.capitulo === 3 && il.etapa === 'sementes') {
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_CAP3.denteDeLeao, falante: falanteFolha });
+    return { estado, eventos };
   }
 
   if (acao.acao === 'pegar-coco' && il.capitulo === 3 && il.etapa === 'sementes') {
@@ -969,6 +1013,9 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
   }
   if (il.capitulo === 0) {
     return atualizarPrologo(estado);
+  }
+  if (parte2Completa(il)) {
+    return atualizarParte3(estado, entrada, dt, contexto);
   }
   if (parte1Completa(il)) {
     return atualizarParte2(estado, entrada, dt, contexto);
@@ -1283,7 +1330,7 @@ export function atualizarIlhaNova(estado, entrada = {}, dt = 0, contexto = {}) {
     if (!sem.vento && !dados.ventoVoando && estado.companhia === 'folha' && p.modo === 'chao') {
       const distDente = Math.hypot(p.x - DENTE_DE_LEAO_MADURO.x, p.z - DENTE_DE_LEAO_MADURO.z);
       const temRajada = Boolean(entrada?.rajada) && Boolean(estado.poderes?.includes?.('rajada'));
-      if (distDente <= 5 && temRajada && difAnguloGraus(p.direcao ?? 0, 225) <= 35) {
+      if (distDente <= SOPRO_DENTE.raio && temRajada && difAnguloGraus(p.direcao ?? 0, SOPRO_DENTE.rumo) <= SOPRO_DENTE.folga) {
         const dest = terra[0] ?? ILHA_MISTERIOSA;
         dados = {
           ...dados,
@@ -1525,6 +1572,8 @@ export function normalizarIlhaNovaCompleto(bruto, {
   );
   const ciclo = PASSOS_CICLO_VALIDOS.filter(p => cicloSet.has(p));
 
+  const parte2 = normalizarParte2(bruto.parte2, { limparDadosAmigo });
+  const parte2Ok = parte2Completa({ aberta: true, capitulo, etapa, parte2, filhotes });
   return {
     aberta: true,
     dia,
@@ -1537,7 +1586,8 @@ export function normalizarIlhaNovaCompleto(bruto, {
     terra,
     mudas,
     ciclo,
-    parte2: normalizarParte2(bruto.parte2, { limparDadosAmigo }),
+    parte2,
+    parte3: normalizarParte3(bruto.parte3, { limparDadosAmigo, parte2Ok, filhotes }),
   };
 }
 
@@ -1611,11 +1661,15 @@ function chavePistaIlha(estado) {
 
 export function temPistaIlha(estado) {
   const il = estado?.ilhaNova;
+  if (parte2Completa(il)) return temPistaParte3(estado);
   if (parte1Completa(il)) return temPistaParte2(estado);
   return Boolean(il?.aberta && (il.capitulo < 4 || !il.dados?.esperarVisto));
 }
 
 export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
+  if (parte2Completa(estado?.ilhaNova)) {
+    return alvoDaParte3(estado, { lugarPorId });
+  }
   if (parte1Completa(estado?.ilhaNova)) {
     return alvoDaParte2(estado, { lugarPorId });
   }
@@ -1725,6 +1779,9 @@ export function alvoDaIlhaNova(estado, { lugarPorId } = {}) {
 }
 
 export function textoDaPistaIlha(estado, nivelValido, { pos, alvo, rumoEntre } = {}) {
+  if (parte2Completa(estado?.ilhaNova)) {
+    return textoDaPistaParte3(estado, nivelValido, { pos, alvo, rumoEntre });
+  }
   if (parte1Completa(estado?.ilhaNova)) {
     return textoDaPistaParte2(estado, nivelValido, { pos, alvo, rumoEntre });
   }
@@ -1786,8 +1843,11 @@ registrarExpansaoPura({
   alvoDaIlhaNova,
   textoDaPistaIlha,
   criarEstadoParte2,
+  criarEstadoParte3,
   parte1Completa,
   parte2Completa,
+  abrirParte3SeNaHora,
+  fecharCenaParte3,
   escolherAmigoParte2,
   precisaConfirmarTrocaParte2,
   atualizarParte2,

@@ -8,7 +8,7 @@ export const ABAS_CADERNO = Object.freeze([
   { id: 'plantas', titulo: 'Plantas', rotuloConta: 'Plantas', total: 16 },
   { id: 'ceu', titulo: 'Céu', rotuloConta: 'Céu do arquipélago', total: 10 },
   { id: 'segredos', titulo: 'Segredos', rotuloConta: 'Segredos', total: 24 },
-  { id: 'misteriosa', titulo: 'Ilha Misteriosa', rotuloConta: 'Ilha Misteriosa', total: 26 },
+  { id: 'misteriosa', titulo: 'Ilha Misteriosa', rotuloConta: 'Ilha Misteriosa', total: 29 },
 ]);
 
 export const RAIO_PADRAO = Object.freeze({
@@ -1737,6 +1737,42 @@ export const MISTERIOSA_CADERNO = [
     figura: 'lua',
     texto: '{nome}, que nasceu numa noite de Lua cheia.',
     deVerdade: 'A luz da Lua cheia é a luz do Sol batendo nela. Numa praia escura, é ela que deixa o mar mais claro que a areia.',
+  }),
+  entrada({
+    id: 'primeiro-voo',
+    aba: 'misteriosa',
+    nome: 'Primeiro voo',
+    ilha: 'misteriosa',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'os filhotes copiam você',
+    figura: 'dragao',
+    texto: 'Os 7 filhotes decolaram e pousaram atrás de você.',
+    deVerdade: 'Antes do primeiro voo, os filhotes de muitas aves ficam batendo as asas no ninho. É treino: as asas ficam mais fortes.',
+  }),
+  entrada({
+    id: 'voo-em-v',
+    aba: 'misteriosa',
+    nome: 'Voo em V',
+    ilha: 'misteriosa',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'o bando voa junto',
+    figura: 'vento',
+    texto: 'Vocês voaram em V até o Santuário.',
+    deVerdade: 'Aves grandes, como os íbis, voam em V: cada uma aproveita o ar que sobe da asa da que vai na frente e cansa menos. E elas se revezam na ponta.',
+  }),
+  entrada({
+    id: 'festa-dos-filhotes',
+    aba: 'misteriosa',
+    nome: 'Festa dos Filhotes',
+    ilha: 'misteriosa',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'é de noite, no Santuário',
+    figura: 'estrela',
+    texto: 'Os 7 filhotes mostraram o primeiro poder para os pais.',
+    deVerdade: 'Nos primeiros voos, muitos pais de aves ficam por perto: chamam o filhote e trazem comida até ele aprender a se virar sozinho.',
   }),
 ];
 
