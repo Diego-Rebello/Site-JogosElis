@@ -43,10 +43,12 @@ por vez. Se for demais, a seção 8 tem uma versão compacta, com 20 etapas.
 **Há tempo.** No salvo de 2026-12-16, a Elis estava no capítulo 3 da Ilha Misteriosa, com 2 dos 7 filhotes.
 Faltam o resto da Parte 1 e as Partes 2 e 3 inteiras.
 
-**O que eu preciso de você:**
+**Decisões tomadas em 2026-12-19** (seção 9): todas como recomendado, menos a Z15 (**nenhuma validação com a Elis**)
+e as medidas, que são feitas no computador de desenvolvimento, **nunca no i3**.
+
+~~**O que eu preciso de você:**~~ Decidido:
 1. As decisões **Z1 a Z16** (seção 9). As que mudam tudo são **Z1** (segunda folha), **Z4** (dinossauros vivos) e
    **Z7** (tamanho).
-2. A medida da Parte 3 no i3, que ainda falta. Ela é o ponto de partida do orçamento desta expansão.
 
 ---
 
@@ -112,8 +114,8 @@ acampamento. O Jardim e o Buraco Azul podem ser feitos em qualquer ordem. O mome
 
 1. **Na Casa da Coruja:** a Coruja mostra a borda rasgada. “Minha avó dizia: ‘Quem faz a névoa não é mau. É só
    quietinho.’”
-2. **A pista:** “A passagem fica a leste, no quadrado H5.” Do Santuário até lá são uns 810 m: 27 s na velocidade
-   rápida, ou 17 s com a Rajada.
+2. **A pista:** “A passagem fica a leste, no quadrado H5.” Do Santuário até lá são uns 750 m: 25 s na velocidade
+   rápida, ou 16 s com a Rajada.
 3. **A parede de névoa** aparece no mar de H4 e H5, entre os Picos Gelados e a Lagoa. Nos outros pontos da borda, o
    vento continua devolvendo, como hoje.
 4. **A travessia** (uns 6 s): tudo fica branco, com vultos de nuvem e o som abafado. Uma fala curta. Do outro lado,
@@ -300,7 +302,7 @@ A segunda folha tem o mesmo tamanho da primeira (1.600 × 1.600 m) e o centro em
 | Ilha do Dragão-Névoa | (2110, 20) | 130 | O5 | 640 m | Jardim, 282 m |
 
 - Todas ficam dentro dos 720 m em que o vento começa a devolver.
-- Da chegada (I5) até a praia da Ilha das Pegadas são **170 m**: ela vê a ilha surgir logo depois da névoa.
+- Da chegada (I5) até a praia da Ilha das Pegadas são **143 m** (medido na R4; eram 170 na conta da proposta): ela vê a ilha surgir logo depois da névoa.
 - Os centros (e o farol de cada ilha, que fica neles) foram escolhidos para os **três rumos darem exatos** (90°, 135° e 45°). Quem mexer numa ilha precisa
   mexer nas outras, e um teste vai cobrar isso.
 
@@ -316,7 +318,7 @@ mudar o nome dos quadrados de hoje, que estão gravados no caderno dela.
 | | **Segunda folha, I–P (recomendo)** | Um mapa só, A–L (a ideia original) |
 |---|---|---|
 | O que fica na memória | uma folha por vez | as 6 ilhas, a Misteriosa e as novas, juntas |
-| Peso no i3 | a folha nova só tem as ilhas dela | soma no lugar que já está no limite: o grande voo faz **289 chamadas** para um teto de 260 |
+| Peso | a folha nova só tem as ilhas dela | soma no lugar que já está no limite: o grande voo faz **289 chamadas** para um teto de 260 |
 | Névoa do mapa salvo | um campo novo, igual ao de hoje (128 bytes) | passa de 128 para 288 bytes: 384 letras, e o leitor de hoje **recusa acima de 256** |
 | Limite do mundo | o mesmo círculo, com outro centro | o círculo de 720 m precisa virar outra forma, e o voo inteiro é testado de novo |
 | Tela do mapa | duas páginas, coladas no final | o mesmo quadro com 2,25 vezes a área: tudo fica menor |
@@ -325,7 +327,7 @@ mudar o nome dos quadrados de hoje, que estão gravados no caderno dela.
 
 **A travessia usa o que já existe.** O jogo já recarrega atrás de uma cortina quando ela dorme e a ilha muda (X13).
 Medi no Chrome, com a versão pronta e até o painel do jogo aparecer: **0,9 a 2 s** no Mac e **2,7 s** com a CPU 4 vezes mais lenta. A névoa branca
-cobre esse tempo. Falta medir no i3 (N0A).
+cobre esse tempo.
 
 ### 4.2 O que cada parte do código pede
 
@@ -347,11 +349,11 @@ cobre esse tempo. Falta medir no i3 (N0A).
 
 ### 4.3 Orçamento (Z12)
 
-| Onde | Teto (Bonito, medido no i3) |
+| Onde | Teto (Bonito, medido no Chrome com `?medir`) |
 |---|---|
 | Em voo na folha 2 | ≤ 260 chamadas e ≤ 280 mil triângulos |
 | Vale com a manada, jardim aberto e cena final | ≤ 330 chamadas |
-| Travessia | ≤ 8 s no i3, sempre coberta pela névoa |
+| Travessia | ≤ 5 s com a CPU 4 vezes mais lenta, sempre coberta pela névoa |
 | Folha 1 | **nenhuma chamada a mais** do que hoje |
 
 **Ordem de corte:** (1) flores e samambaias repetidas com instâncias; (2) dinossauros longe em estátua; (3) metade das
@@ -402,10 +404,10 @@ lado das da referência e **uma parada para o ok**. Um commit por etapa: `J16 n�
 ### Fase 0 — Fundação
 
 **N0A · Linha de base**
-- **Entra:** a branch `j16-alem-da-nevoa`; a medida da Parte 3 no i3 (a que ainda falta); o tempo de recarregar no
-  i3; uma foto dos números da folha 1: 400 alturas, 400 quadrados e as chamadas em 6 pontos.
+- **Entra:** a branch `j16-alem-da-nevoa`; o tempo de recarregar com a CPU 4 vezes mais
+  lenta; uma foto dos números da folha 1: 400 alturas, 400 quadrados e as chamadas em 6 pontos.
 - **Testes:** os números da folha 1 viram teste de ouro.
-- **Aceite:** travessia estimada em até 8 s no i3. **Se passar disso, a Z1 volta para o Diego antes de qualquer
+- **Aceite:** travessia em até 5 s com a CPU 4 vezes mais lenta (hoje, 2,7 s). **Se passar disso, a Z1 volta para o Diego antes de qualquer
   código.**
 
 **N0B · As duas folhas**
@@ -443,7 +445,7 @@ Mesa do Mapa e as duas páginas do mapa.
 - **Entra:** a parede em H4 e H5, a travessia com cortina de névoa, a volta por I5 e o “Voltar para o Ninho” na pausa.
 - **Testes:** robô atravessa e volta 10 vezes sem perder posição, companhia nem hora; fora da passagem, o vento
   devolve; recarregar no meio da travessia cai num lado, nunca no vão.
-- **Aceite:** até 8 s no i3, sem quadro preto.
+- **Aceite:** até 5 s com a CPU 4 vezes mais lenta, sem quadro preto.
 
 **N1C · O acampamento**
 - **Entra:** barraca, fogueira, dormir na folha 2 e o amigo da vez esperando.
@@ -585,7 +587,7 @@ rumos e o cartão final.
 
 | Risco | Como reduzir |
 |---|---|
-| A travessia demora demais no i3 | é a primeira medida de todas (N0A), antes de qualquer código; se passar de 8 s, a Z1 é reaberta |
+| A travessia demora demais num computador fraco | é a primeira medida de todas (N0A), antes de qualquer código; se passar de 5 s com a CPU 4 vezes mais lenta, a Z1 é reaberta |
 | O jogo salvo dela quebra na versão 3 | teste com o arquivo real; versão antiga não apaga nada (`versao_futura`); Fase 0 sozinha na `main` antes de ter conteúdo |
 | O Buraco Azul abre frestas ou some | N4A só cuida disso; o plano B é um buraco de 14 m, com a escuridão feita por cor |
 | O fundo do mar dá medo | sem fôlego nem perseguição; lanterna sempre à mão; no Passeio, vai só até 30 m |
@@ -603,7 +605,7 @@ rumos e o cartão final.
 | Ideia | Por que não é a recomendação |
 |---|---|
 | **Versão compacta (20 etapas):** sem a Fase 4, do Buraco Azul (5 etapas), e sem a Mesa do Mapa (N1D), o filhote perdido (N2D) e a flor da noite (N3D). Os filhotes fujões também saem | é a **alternativa da Z7**. Corta o maior risco técnico. Os três rumos viram dois, e duas linhas já marcam um ponto |
-| Um mapa só, A–L | pesa no i3 e mexe em tudo (seção 4.1) |
+| Um mapa só, A–L | pesa mais e mexe em tudo (seção 4.1) |
 | Dinossauros só em fóssil, para montar o esqueleto | é a alternativa da Z4: mais fiel e mais barata, mas encontrar um vivo é o que encanta |
 | O dragão dela encolhe no Jardim | pede uma segunda escala de tudo (câmera, voo, colisão). A flor gigante dá a mesma sensação |
 | Os filhotes crescerem | continua guardada. Com 7 jovens a mais no Santuário, o lugar mais pesado do jogo piora |
@@ -613,6 +615,15 @@ rumos e o cartão final.
 ---
 
 ## 9. Decisões para o Diego
+
+**Decididas em 2026-12-19.** Vale a recomendação em todas, menos:
+- **Z15: nenhuma validação com a Elis.** Cada fase vai para a `main` com o ok do Diego, como na F14. *(Contra a
+  recomendação.)*
+- **Z12 e Z16: sem medida no i3.** O Diego não vai medir lá, e nenhum aceite depende disso. Chamadas e triângulos não
+  mudam de um computador para outro; o tempo é medido no Chrome com a CPU 4 vezes mais lenta. A R4 e a Fase 0 podem
+  começar.
+
+As opções, como foram propostas:
 
 | # | Pergunta | Recomendação | Alternativa |
 |---|---|---|---|
@@ -627,11 +638,11 @@ rumos e o cartão final.
 | Z9 | Filhotes fujões | **Sim, um por ilha** (brasa, folha e água) | nenhum filhote do lado de lá |
 | Z10 | Nome do Dragão-Névoa | **Ela escolhe**, com 3 sugestões | nome fixo |
 | Z11 | Pedidos dos filhotes nos lugares novos | **Sim, depois do fim** | não mexer nos pedidos |
-| Z12 | Orçamento | **≤ 260 em voo, ≤ 330 nas cenas, nada a mais na folha 1**, no i3 | subir o teto das cenas para 360 |
+| Z12 | Orçamento | **≤ 260 em voo, ≤ 330 nas cenas, nada a mais na folha 1** | subir o teto das cenas para 360 |
 | Z13 | Entradas no caderno | **32, em aba nova** | umas 20, só o principal |
 | Z14 | Publicação | **Uma fase por vez na `main`**; as Fases 1 e 2 juntas | tudo no fim |
 | Z15 | Validação com a Elis | **Uma, depois da Fase 2.** É a primeira com brinquedo novo, e ainda dá para mudar as outras | nenhuma, como na F14 |
-| Z16 | Quando o código começa | **A R4 e a Fase 0 depois da medida no i3**; o resto conforme a Elis avança na Ilha Misteriosa | começar já |
+| Z16 | Quando o código começa | **A R4 e a Fase 0 primeiro**; o resto conforme a Elis avança na Ilha Misteriosa | começar já |
 
 ---
 
@@ -671,6 +682,9 @@ rumos e o cartão final.
 
 ## 11. Próximo passo
 
-1. O Diego decide a seção 9. Se preferir, responde só **Z1, Z4 e Z7**, e o resto fica como recomendado.
-2. O Diego mede a Parte 3 no i3, junto com o tempo de recarregar.
-3. O Claude faz a R4 e escreve o plano das Fases 0 e 1.
+1. ~~O Diego decide a seção 9.~~ Feito em 2026-12-19.
+2. ~~O Claude faz a R4 e escreve o plano das Fases 0 e 1.~~ Feito em 2026-12-19:
+   [R4](j16-nevoa-r4/LEIA-ME.md) e [plano](PLANO-J16-ALEM-DA-NEVOA-FASE-0-E-1.md). O plano muda 4 detalhes desta proposta:
+   não há campo “folha” nem “mapa 2” no salvo (V1, V2), a parede custa 2 chamadas na folha 1 (V4) e a aba do caderno
+   aparece antes da travessia (V8).
+3. ~~O Diego dá o ok da R4 e das decisões V1 a V14.~~ Feito em 2026-12-19. Agora, a N0A.
