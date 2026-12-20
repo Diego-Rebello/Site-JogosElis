@@ -3,7 +3,9 @@
 import {
   CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe, todasAsIlhas,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import { PISTA_ILHA_ABRIU } from './ilha-nova-base.js';
 import {
   FASE_ATIVA, contagens, entradasComBrilho, faseAtiva, mapaCaderno, pontoMaisProximo,
@@ -31,6 +33,7 @@ export const ORDEM_PISTAS = Object.freeze([
   'corrente',
   'nuvem',
   'festival',
+  'alem',
   'ilha',
   'estrelas',
   'explorar',
@@ -199,6 +202,15 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
         if (todosAmigos && !estado?.festival) return id;
         break;
       }
+      case 'alem': {
+        const a = estado?.alem;
+        if (!a?.aberta) break;
+        const naFolha2 = folhaDe(estado?.posicao?.x ?? 0) === 2;
+        if (naFolha2 || a.etapa === 'chamado' || a.etapa === 'passagem') {
+          return id;
+        }
+        break;
+      }
       case 'ilha': {
         const exp = expansao();
         if (exp?.temPistaIlha) {
@@ -240,6 +252,9 @@ function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
   const cadernoMap = mapaCaderno(estado);
   const mirantes = estado?.mirantes ?? [];
   switch (pistaId) {
+    case 'alem':
+      return alem()?.alvoDoAlem?.(estado, { lugarPorId })
+        ?? (estado?.alem?.etapa === 'chamado' ? lugarPorId('casa-da-coruja') : null);
     case 'ilha':
       return alvoDaIlhaNova(estado);
     case 'pousar':
@@ -323,6 +338,21 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
   const pos = estado?.posicao ?? { x: -48, y: 8, z: 238 };
   const alvo = alvoDaPista(pistaId, estado);
   const nomeDragao = estado?.dragao?.nome || 'Faísca';
+
+  if (pistaId === 'alem') {
+    const pedaco = alem();
+    if (pedaco?.textoDaPistaAlem) {
+      return pedaco.textoDaPistaAlem(estado, nivelValido, { pos, alvo, lugarPorId, rumoEntre });
+    }
+    return {
+      id: 'alem',
+      texto: 'A Coruja quer te mostrar uma coisa! Vá até a casa dela, no Ninho.',
+      guia: null,
+      quadrado: null,
+      rumo: null,
+      marco: null,
+    };
+  }
 
   if (pistaId === 'ilha') {
     const exp = expansao();

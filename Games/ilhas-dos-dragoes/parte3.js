@@ -1,6 +1,7 @@
 // parte3.js — estado, abertura, escola de voo, pistas e regras puras da Parte 3 (“Os filhotes voam”) (PURO: sem three, sem DOM).
 
 import { ENTRADA_DO_AMIGO, POLEIROS_SANTUARIO } from './amigos.js';
+import { criarEstadoAlem, diaAbreAposFesta } from './alem-base.js';
 import {
   DISTANCIA_TELEPORTE, criarBando, distanciaNaFila, giroDaDirecao, passoDoBando, pisoSeguro,
 } from './bando.js';
@@ -870,10 +871,15 @@ export function concluirFestaParte3(estado) {
   if (desc.nova) eventos.push({ tipo: 'descoberta', id: 'festa-dos-filhotes', entrada: desc.entrada });
   const { tempoFestaParte3: _tempo, ...resto } = desc.estado;
   eventos.push({ tipo: 'cartaoFinalParte3' }, { tipo: 'salvar' });
+  const alemAtual = resto.alem ?? criarEstadoAlem();
+  const alemProximo = alemAtual.aberta
+    ? alemAtual
+    : { ...alemAtual, diaAbre: diaAbreAposFesta(resto.relogio) };
   return {
     estado: {
       ...resto,
       ilhaNova: { ...resto.ilhaNova, parte3: { ...obterParte3(resto.ilhaNova), etapa: 'fim', dados: {} } },
+      alem: alemProximo,
     },
     eventos,
   };

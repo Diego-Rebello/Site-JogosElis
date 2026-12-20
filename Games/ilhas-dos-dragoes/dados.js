@@ -9,6 +9,7 @@ export const ABAS_CADERNO = Object.freeze([
   { id: 'ceu', titulo: 'Céu', rotuloConta: 'Céu do arquipélago', total: 10 },
   { id: 'segredos', titulo: 'Segredos', rotuloConta: 'Segredos', total: 24 },
   { id: 'misteriosa', titulo: 'Ilha Misteriosa', rotuloConta: 'Ilha Misteriosa', total: 29 },
+  { id: 'alem', titulo: 'Além da Névoa', rotuloConta: 'Além da Névoa', total: 3 },
 ]);
 
 export const RAIO_PADRAO = Object.freeze({
@@ -19,6 +20,7 @@ export const RAIO_PADRAO = Object.freeze({
   ceu: null,
   segredos: 25,
   misteriosa: 25,
+  alem: 25,
 });
 
 function entrada({
@@ -1776,6 +1778,48 @@ export const MISTERIOSA_CADERNO = [
   }),
 ];
 
+// =============================================================================================
+// B.8 Além da Névoa — Fase 1 (3)
+// =============================================================================================
+const ALEM_CADERNO = [
+  entrada({
+    id: 'nevoa-do-mar',
+    aba: 'alem',
+    nome: 'Névoa do mar',
+    ilha: 'alem',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'uma parede branca a leste',
+    figura: 'nevoa',
+    texto: 'Uma parede branca em cima do mar, que nunca sai do lugar. Por dentro ela é morninha. Que estranho…',
+    deVerdade: 'A névoa do mar é uma nuvem encostada na água. Ela nasce quando um ar quente e úmido passa por cima de um mar mais frio.',
+  }),
+  entrada({
+    id: 'a-passagem',
+    aba: 'alem',
+    nome: 'A passagem',
+    ilha: 'alem',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'atravesse a parede branca',
+    figura: 'bussola',
+    texto: 'O único lugar onde a névoa deixa passar. De um lado é o H5; do outro, o I5.',
+    deVerdade: 'Na névoa, os marinheiros não viam nem a luz do farol. Por isso muitos faróis tocavam sinos, canhões e buzinas para avisar os navios.',
+  }),
+  entrada({
+    id: 'o-acampamento',
+    aba: 'alem',
+    nome: 'O acampamento',
+    ilha: 'alem',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'na praia, do outro lado',
+    figura: 'barraca',
+    texto: 'Uma barraca, uma fogueira e uma mesa com papel em branco. É a sua casa deste lado da névoa.',
+    deVerdade: 'Quem explora um lugar distante monta um acampamento-base: é onde ficam a comida e o equipamento, e para onde todo mundo volta para descansar.',
+  }),
+];
+
 export const ENTRADAS = Object.freeze([
   ...DRAGOES,
   ...LUGARES_CADERNO,
@@ -1784,10 +1828,11 @@ export const ENTRADAS = Object.freeze([
   ...CEU_CADERNO,
   ...SEGREDOS,
   ...MISTERIOSA_CADERNO,
+  ...ALEM_CADERNO,
 ]);
 
 export const ENTRADAS_ORIGINAIS = Object.freeze(
-  ENTRADAS.filter(e => e.aba !== 'misteriosa'),
+  ENTRADAS.filter(e => e.aba !== 'misteriosa' && e.aba !== 'alem'),
 );
 
 export const ENTRADA_POR_ID = Object.freeze(

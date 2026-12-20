@@ -1,6 +1,7 @@
 // Fixtures do “Além da névoa”: o mundo do fim da Parte 3 com `alem` na etapa pedida.
 import { criarEstadoAlem } from '../../Games/ilhas-dos-dragoes/alem-base.js';
 import { ENTRADAS } from '../../Games/ilhas-dos-dragoes/dados.js';
+import { MIRANTES_IDS } from '../../Games/ilhas-dos-dragoes/ilha-nova-base.js';
 import { criarFixtureParte3 } from './ilhas-parte3.js';
 
 /** `alem` aberto no dia 51, um dia depois da Festa dos Filhotes. */
@@ -16,6 +17,14 @@ export function criarFixtureAlem({ nivel = 'desafio', alem = criarAlem(), posica
     ...base,
     posicao: { ...base.posicao, ...posicao },
     relogio: { dia: 51, hora: 9 },
+    mirantes: [...MIRANTES_IDS],
+    progressoTutorial: {
+      andou: true,
+      decolou: true,
+      voou: true,
+      pousouNoCampo: true,
+      falouCoruja: true,
+    },
     caderno: {
       ...base.caderno,
       ...Object.fromEntries(daIlha.map(e => [e.id, { dia: 20, quadrado: 'C7' }])),

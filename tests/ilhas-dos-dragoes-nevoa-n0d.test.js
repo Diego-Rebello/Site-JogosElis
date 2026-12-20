@@ -48,6 +48,7 @@ describe('o pedaço alem.js', () => {
   it('exporta tudo o que os arquivos dele exportam (um nome repetido sumiria calado)', async () => {
     const arquivos = await Promise.all([
       import('../Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('../Games/ilhas-dos-dragoes/travessia.js'),
+      import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-telas.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/alem.js'),
     ]);
     const todos = arquivos.flatMap(a => Object.keys(a));
@@ -265,9 +266,9 @@ describe('o jogo na folha 2', () => {
     expect(chamadas).toBe(0);
   });
 
-  it('a névoa não abre sozinha nesta fase, por mais que o tempo passe', () => {
+  it('antes do dia marcado, a névoa não abre sozinha', () => {
     let estado = criarFixtureAlem({ alem: null });
-    estado = { ...estado, alem: { ...estado.alem, diaAbre: 51 } };
+    estado = { ...estado, alem: { ...estado.alem, diaAbre: 52 } };
     for (let i = 0; i < 400; i += 1) ({ estado } = passo(estado, {}, 1));
     expect(estado.alem.aberta).toBe(false);
   });

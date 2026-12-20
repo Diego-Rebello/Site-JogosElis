@@ -2384,3 +2384,320 @@ canvas#mundo {
 .ovos__passeios { margin-left: 14px; font-size: 16px; vertical-align: middle; }
 .passeios { display: grid; gap: 12px; align-content: start; justify-items: start; }
 .passeios__lista { width: 100%; }
+
+/* ==================== ALÉM DA NÉVOA — FASE 1 ==================== */
+/* alem.css — só o que é novo nas telas da Fase 1 do “Além da névoa”.
+   O jogo copia isto para o fim de ilhas-dos-dragoes.css, na seção “ALÉM DA NÉVOA — FASE 1”.
+   Todo texto tem 18 px ou mais; todo alvo, 44 px ou mais. */
+
+/* ---- As duas folhas do mapa ---- */
+.mapa__folhas {
+  display: flex;
+  gap: 8px;
+  padding-right: 52px; /* o ✕ da folha */
+}
+
+.mapa__folha {
+  min-height: 44px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border: 2px solid #c9b48c;
+  border-radius: 12px;
+  background: var(--papel-escuro);
+  color: #6b5232;
+  font-family: var(--corpo);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mapa__folha b {
+  font-family: var(--titulo);
+  font-weight: 400;
+}
+
+.mapa__folha--ativa {
+  background: var(--borda);
+  border-color: var(--borda);
+  color: white;
+}
+
+.mapa__marca--feita img {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 0 2px white) drop-shadow(0 2px 0 white);
+}
+
+/* A régua tem o tamanho de um quadrado do mapa: (altura da folha − margens) / 8 */
+.mapa__escala {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.mapa__escala i {
+  flex: none;
+  width: calc((min(700px, 92vh) - 50px) / 8);
+  height: 12px;
+  box-sizing: border-box;
+  border: solid #8a5a2b;
+  border-width: 0 3px 3px;
+}
+
+/* ---- A Mesa do Mapa ---- */
+.mesa__quadrado {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+}
+
+.mesa__quadrado--pisca {
+  border: 4px solid #e0a92a;
+  background: rgba(255, 207, 77, 0.45);
+  animation: mesa-pisca 1.2s ease-in-out infinite alternate;
+}
+
+.mesa__quadrado--foco {
+  border: 4px dashed #2b6f8a;
+  background: rgba(63, 183, 176, 0.18);
+}
+
+@keyframes mesa-pisca {
+  to { background: rgba(255, 207, 77, 0.08); }
+}
+
+.mesa__legenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.mesa__item {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 2px 12px;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--papel-escuro);
+  font-size: 18px;
+  color: #6b5232;
+}
+
+.mesa__item img {
+  width: 36px;
+  height: 36px;
+}
+
+.mesa__item b {
+  font-family: var(--titulo);
+  font-weight: 400;
+  color: var(--tinta);
+}
+
+.mesa__item span {
+  font-family: var(--titulo);
+}
+
+.mesa__item--vez {
+  border-color: #e0a92a;
+  background: #fff3c4;
+}
+
+.mesa__item--pronto span {
+  color: #23807a;
+}
+
+.mesa__pedido {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px dashed #3fb7b0;
+  border-radius: 14px;
+  background: #e3f4f2;
+}
+
+.mesa__pedido h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--tinta);
+}
+
+.mesa__pedido h3 img {
+  width: 34px;
+  height: 34px;
+}
+
+.mesa__pedido p {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.mesa__pedido .mesa__conta {
+  font-family: var(--titulo);
+  color: #23807a;
+}
+
+.mesa__respostas {
+  display: flex;
+  gap: 10px;
+}
+
+.mesa__resposta {
+  flex: 1;
+  min-height: 56px;
+  border: 3px solid var(--borda);
+  border-radius: 14px;
+  background: white;
+  font-family: var(--titulo);
+  font-size: 24px;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.mesa__resposta:hover,
+.mesa__resposta:focus-visible {
+  background: #fff3c4;
+}
+
+.mesa__dica {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fff3c4;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.mesa__dica img {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+/* ---- A folha rasgada ---- */
+.cartao-modal.rasgada {
+  width: min(880px, 94vw);
+  max-width: 880px;
+}
+
+.rasgada__mapas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-self: center;
+  width: min(760px, 100%);
+}
+
+.rasgada__folha {
+  aspect-ratio: 1;
+  padding: 10px 0 10px 10px;
+  box-sizing: border-box;
+  background: #fff4d6;
+  /* a beirada leste, rasgada */
+  clip-path: polygon(0 0, 97% 0, 99% 4%, 95% 8%, 98% 13%, 94% 18%, 97% 23%, 100% 27%, 95% 32%, 97% 38%, 93% 43%, 98% 48%, 96% 54%, 100% 59%, 95% 64%, 97% 70%, 93% 75%, 98% 80%, 95% 86%, 99% 91%, 96% 96%, 98% 100%, 0 100%);
+}
+
+.rasgada__folha canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 8px 0 0 8px;
+}
+
+.rasgada__falta {
+  display: grid;
+  place-items: center;
+  margin-left: 6px;
+  border: 3px dashed #b9cbd4;
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+  background:
+    radial-gradient(60% 40% at 30% 30%, rgba(255, 255, 255, 0.95), transparent),
+    radial-gradient(70% 45% at 70% 65%, rgba(255, 255, 255, 0.9), transparent),
+    #d3e0e6;
+}
+
+.rasgada__falta span {
+  font-family: var(--titulo);
+  font-size: 120px;
+  line-height: 1;
+  color: #9db5c2;
+}
+
+/* ---- A cortina de névoa ---- */
+.cortina-nevoa {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #eef4f6; /* COR_NEVOA.branco: a mesma da névoa da cena, para não dar um pulo de cor */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+.cortina-nevoa--ativa {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cortina-nevoa p {
+  position: relative;
+  max-width: 720px;
+  margin: 0;
+  padding: 0 24px;
+  text-wrap: balance;
+  text-align: center;
+  font-family: var(--titulo);
+  font-size: 30px;
+  line-height: 1.3;
+  color: #4c6b7c;
+}
+
+.cortina-nevoa__vulto {
+  position: absolute;
+  width: 62vw;
+  height: 34vh;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(158, 184, 197, 0.5), rgba(158, 184, 197, 0));
+  animation: vulto 9s linear infinite;
+}
+
+.cortina-nevoa__vulto:nth-child(1) { top: 4%; left: -8%; }
+.cortina-nevoa__vulto:nth-child(2) { top: 18%; left: 52%; animation-duration: 12s; }
+.cortina-nevoa__vulto:nth-child(3) { top: 62%; left: 18%; animation-duration: 10s; }
+
+@keyframes vulto {
+  from { transform: translateX(-6vw); }
+  50% { transform: translateX(6vw); }
+  to { transform: translateX(-6vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cortina-nevoa__vulto,
+  .mesa__quadrado--pisca { animation: none; }
+}

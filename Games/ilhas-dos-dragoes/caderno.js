@@ -338,7 +338,7 @@ export function contagens(estado) {
   }
 
   const porIlha = {};
-  const idsIlhas = [...todasAsIlhas().map(i => i.id), 'misteriosa', 'ceu', 'arquipelago'];
+  const idsIlhas = [...todasAsIlhas().map(i => i.id), 'misteriosa', 'alem', 'ceu', 'arquipelago'];
   for (const ilhaId of new Set(idsIlhas)) {
     const lista = ENTRADAS.filter(e => e.ilha === ilhaId);
     porIlha[ilhaId] = {

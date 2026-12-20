@@ -285,10 +285,10 @@ export function coruja() {
 
 export function casaDaCoruja() {
   const g = new THREE.Group();
-  g.add(parte(G.tronco(), plano(COR.tronco), { pos: [0, 4, 0], esc: [2.1, 8, 2.1] }));
-  g.add(parte(G.ico(), plano(COR.copa3), { pos: [0, 10.5, 0], esc: [5.6, 4.4, 5.6] }));
-  g.add(parte(G.ico(), plano(COR.copa1), { pos: [2.6, 9.3, 1.6], esc: [3.4, 2.8, 3.4], rot: [0.3, 0.7, 0] }));
-  g.add(parte(G.ico(), plano(COR.copa2), { pos: [-2.7, 9.6, -1.2], esc: [3.2, 2.7, 3.2] }));
+  g.add(parte(G.tronco(), plano(COR.tronco), { pos: [0, 5.5, 0], esc: [2.1, 11, 2.1] }));
+  g.add(parte(G.ico(), plano(COR.copa3), { pos: [0, 13.5, 0], esc: [5.6, 4.4, 5.6] }));
+  g.add(parte(G.ico(), plano(COR.copa1), { pos: [2.6, 12.3, 1.6], esc: [3.4, 2.8, 3.4], rot: [0.3, 0.7, 0] }));
+  g.add(parte(G.ico(), plano(COR.copa2), { pos: [-2.7, 12.6, -1.2], esc: [3.2, 2.7, 3.2] }));
   g.add(parte(G.cil(), mat(0x5b3a24), { pos: [0, 1.25, 1.62], esc: [0.85, 0.15, 0.85], rot: [Math.PI / 2, 0, 0] }));
   g.add(parte(G.cil(), mat(0xffe9a0, { emissive: 0xffd56a, emissiveIntensity: 0.6 }), { pos: [0.4, 5.2, 1.4], esc: [0.5, 0.12, 0.5], rot: [Math.PI / 2, 0, 0] }));
   g.add(parte(G.cil(), plano(COR.troncoClaro), { pos: [0, 6.6, 1.9], esc: [1.6, 0.25, 1.1] }));

@@ -10,7 +10,7 @@ import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
 import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
-import { criarEstadoAlem } from './alem-base.js';
+import { abrirAlemSeNaHora, criarEstadoAlem } from './alem-base.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -494,7 +494,9 @@ export function dormirNoNinho(estado) {
   const resP3 = expansao()?.abrirParte3SeNaHora?.(aposAbrir);
   const acordou = resP3?.estado ?? aposAbrir;
   // Dormir acaba o passeio: o filhote acorda no Santuário (3.10 da Parte 3).
-  const estadoFinal = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
+  const semPasseio = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
+  const resAlem = abrirAlemSeNaHora(semPasseio);
+  const estadoFinal = resAlem.estado;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
@@ -502,6 +504,7 @@ export function dormirNoNinho(estado) {
     dia: res.dia,
     abriuIlha,
     abriuParte3: Boolean(resP3?.abriu),
+    abriuAlem: Boolean(resAlem.abriu),
   };
 }
 
@@ -656,6 +659,11 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (!proximo.ilhaNova?.aberta && aposAbrir.ilhaNova?.aberta) {
       proximo = aposAbrir;
       eventos.push({ tipo: 'ilhaAbriu', texto: expansao()?.PISTAS_ILHA_NOVA?.['0.mar'] ?? PISTA_ILHA_ABRIU });
+    }
+    const resAlem = abrirAlemSeNaHora(proximo);
+    if (resAlem.abriu) {
+      proximo = resAlem.estado;
+      eventos.push({ tipo: 'alemAbriu' }, { tipo: 'salvar' });
     }
   }
 

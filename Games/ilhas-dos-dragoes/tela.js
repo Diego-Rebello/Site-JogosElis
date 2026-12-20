@@ -49,7 +49,7 @@ import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
 import { pedirFoto, podeFotografar, tirarFotoSePedida } from './foto.js';
 import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
-import { alternarAlfinete } from './mapa.js';
+import { alternarAlfinete, deBase64, nevoaSuave } from './mapa.js';
 import {
   marcoPorPosicao, pistaAtual, textoDaPista,
 } from './pistas.js';
@@ -96,7 +96,7 @@ import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
 import { criarCadernoTela, criarSvgDoOvo } from './caderno-tela.js';
-import { criarMapaTela } from './mapa-tela.js';
+import { criarMapaTela, desenharMapa } from './mapa-tela.js';
 import { definirMudo, estaMudo, tocar } from '../../shared/sons.js';
 const somLigado = () => !estaMudo();
 const definirSom = ligado => definirMudo(!ligado);
@@ -1350,6 +1350,39 @@ async function iniciarJogo() {
       .catch(() => null);
   }
 
+  let folhaRasgadaTela = null;
+  function garantirFolhaRasgadaTela() {
+    if (folhaRasgadaTela) return folhaRasgadaTela;
+    const criar = alem()?.criarFolhaRasgadaTela;
+    if (!criar) return null;
+    folhaRasgadaTela = criar({
+      desenharMapa: (canvasEl) => {
+        const bits = deBase64(estado.mapa || '');
+        desenharMapa(canvasEl, { explorado: (x, z) => nevoaSuave(bits, x, z), folha: 1 });
+      },
+      aoConcluir: () => {
+        const fn = alem()?.concluirFolhaRasgada;
+        if (!fn) return;
+        const res = fn(estado);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        salvarAgora();
+        teclas.clear();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return folhaRasgadaTela;
+  }
+
+  function garantirAlemEmSegundoPlano() {
+    if (alem()) {
+      return Promise.resolve(alem());
+    }
+    return carregarAlem().catch(() => null);
+  }
+
   if (vistaFixa) {
     const C_ILHA = expInicial?.ILHA_MISTERIOSA;
     const LADOS = expInicial?.LADOS;
@@ -2104,7 +2137,7 @@ async function iniciarJogo() {
   function temJanelaAberta() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
-      || cadernoTela.estaAberto() || mapaTela.estaAberto();
+      || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.());
   }
 
   function abrirEmBreve(mensagem) {
@@ -2420,6 +2453,13 @@ async function iniciarJogo() {
 
   function sincronizarFocoBalao() {
     if (!amigoBalao) return;
+    if (amigoBalao.fazer?.length === 1) {
+      amigoBalao.foco = 0;
+      btnAmigoBrincar?.classList.add('aviso-botao--foco');
+      btnAmigoVoar?.classList.remove('aviso-botao--foco');
+      btnAmigoBrincar?.focus();
+      return;
+    }
     const emBrincar = amigoBalao.foco === 0;
     btnAmigoBrincar?.classList.toggle('aviso-botao--foco', emBrincar);
     btnAmigoVoar?.classList.toggle('aviso-botao--foco', !emBrincar);
@@ -2451,7 +2491,10 @@ async function iniciarJogo() {
       document.createTextNode(texto),
     );
     if (btnAmigoBrincar) btnAmigoBrincar.textContent = botoes[0].texto;
-    if (btnAmigoVoar) btnAmigoVoar.textContent = botoes[1].texto;
+    if (btnAmigoVoar) {
+      btnAmigoVoar.hidden = botoes.length < 2;
+      if (botoes[1]) btnAmigoVoar.textContent = botoes[1].texto;
+    }
     telaAmigo?.setAttribute('aria-label', quem);
     if (telaAmigo) telaAmigo.hidden = false;
     sincronizarFocoBalao();
@@ -2491,6 +2534,7 @@ async function iniciarJogo() {
       amigoBalaoTexto.replaceChildren(strong, document.createTextNode(frase));
     }
     if (btnAmigoVoar) {
+      btnAmigoVoar.hidden = false;
       btnAmigoVoar.textContent = estado.companhia === amigoId ? 'Até logo' : 'Voar comigo';
     }
     if (telaAmigo) telaAmigo.hidden = false;
@@ -2984,6 +3028,10 @@ async function iniciarJogo() {
       }
       // O convite espera o 7.º amigo acabar de falar
       if (ev.tipo === 'conviteFestival') convitePendente = ev.texto;
+      if (ev.tipo === 'alemAbriu') {
+        salvarPorEvento = true;
+        garantirAlemEmSegundoPlano();
+      }
       if (ev.tipo === 'ilhaAbriu' || ev.tipo === 'falaIlha') {
         salvarPorEvento = true;
         if (ev.tipo === 'ilhaAbriu') garantirExpansaoEmSegundoPlano();
@@ -3148,6 +3196,23 @@ async function iniciarJogo() {
       return;
     }
     if (acao.tipo === 'coruja') {
+      const a = alem();
+      if (estado.alem?.aberta && estado.alem.etapa === 'chamado' && a?.falaAberturaAlem) {
+        abrirBalaoDeOpcoes({
+          quem: 'Coruja',
+          figura: 'coruja',
+          texto: a.falaAberturaAlem(nomeDaCrianca()),
+          botoes: [
+            {
+              texto: 'Ver o mapa',
+              fazer: () => {
+                garantirFolhaRasgadaTela()?.abrir();
+              },
+            },
+          ],
+        });
+        return;
+      }
       const resCoruja = conversarComCoruja(estado);
       estado = resCoruja.estado;
       if (estado.ilhaNova?.capitulo === 4 && estado.ilhaNova?.etapa === 'esperar' && !estado.ilhaNova.dados?.esperarVisto) {
@@ -3218,6 +3283,7 @@ async function iniciarJogo() {
     fecharConfirmacao();
     cadernoTela.fechar();
     mapaTela.fechar();
+    folhaRasgadaTela?.fechar?.();
     if (telaArmario) telaArmario.hidden = true;
     if (telaFestival) telaFestival.hidden = true;
     if (telaEmBreve) telaEmBreve.hidden = true;
@@ -3574,6 +3640,9 @@ async function iniciarJogo() {
     if (estado.ilhaNova?.aberta && !exp) {
       garantirExpansaoEmSegundoPlano();
     }
+    if (estado.alem?.aberta && !alem()) {
+      garantirAlemEmSegundoPlano();
+    }
     const pAtual = pistaAtual(estado);
     estado = {
       ...estado,
@@ -3856,6 +3925,9 @@ async function iniciarJogo() {
       estado = res.estado;
       if (res.abriuIlha || estado.ilhaNova?.aberta) {
         garantirExpansaoEmSegundoPlano();
+      }
+      if (res.abriuAlem || estado.alem?.aberta) {
+        garantirAlemEmSegundoPlano();
       }
       sincronizarAmbienteDoTempo();
       const falaDormir = res.abriuIlha
@@ -4151,6 +4223,7 @@ async function iniciarJogo() {
     }
     if (cadernoTela.tratarTecla(e)) return;
     if (mapaTela.tratarTecla(e)) return;
+    if (folhaRasgadaTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {
@@ -4200,6 +4273,7 @@ async function iniciarJogo() {
     if (amigoBalao) {
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
+        if (amigoBalao.fazer?.length === 1) return;
         amigoBalao.foco = amigoBalao.foco === 0 ? 1 : 0;
         sincronizarFocoBalao();
         return;
@@ -4440,7 +4514,18 @@ async function iniciarJogo() {
     { imediato: opcoesDev.parado, congelarVento: movReduzido() },
   );
 
-  if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
+  if (import.meta.env.DEV && opcoesDev.tela === 'abertura' && alem()?.falaAberturaAlem) {
+    abrirBalaoDeOpcoes({
+      quem: 'Coruja',
+      figura: 'coruja',
+      texto: alem().falaAberturaAlem(nomeDaCrianca()),
+      botoes: [{ texto: 'Ver o mapa', fazer: () => garantirFolhaRasgadaTela()?.abrir() }],
+    });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'folha-rasgada') {
+    garantirFolhaRasgadaTela()?.abrir();
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'caderno-alem') {
+    cadernoTela.abrir(estado, { aba: 'alem', id: 'nevoa-do-mar' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', modoPasseios: true });
   } else if (import.meta.env.DEV && opcoesDev.tela === 'quem-come-quem') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', id: 'quem-come-quem', modoCadeia: true, forcadaCadeia: true });

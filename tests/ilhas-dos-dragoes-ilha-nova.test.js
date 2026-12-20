@@ -230,7 +230,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     });
     expect(TOTAIS_JOGO_COMPLETO).toEqual({
       estrelas: 100,
-      entradas: ENTRADAS.filter(e => e.aba !== 'misteriosa').length,
+      entradas: ENTRADAS.filter(e => e.aba !== 'misteriosa' && e.aba !== 'alem').length,
       segredos: 24,
       amigos: 7,
       poderes: 7,
@@ -407,7 +407,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(contagens(base).totalMaximo).toBe(96);
     expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 29 });
     expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(29);
-    expect(ENTRADAS).toHaveLength(125);
+    expect(ENTRADAS).toHaveLength(128);
 
     const comIlha = {
       ...base,

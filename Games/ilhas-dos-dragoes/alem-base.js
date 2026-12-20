@@ -71,6 +71,58 @@ function diaOuNada(v) {
 }
 
 /**
+ * A “manhã seguinte” é a próxima vez que der 6 h (decisão V6).
+ * A Festa dos Filhotes vai das 19 h às 5 h: se acabar às 2 h, abre às 6 h do mesmo dia.
+ */
+export function diaAbreAposFesta(relogio) {
+  const dia = diaOuNada(relogio?.dia) ?? 1;
+  const hora = typeof relogio?.hora === 'number' && Number.isFinite(relogio.hora)
+    ? ((relogio.hora % 24) + 24) % 24
+    : 22;
+  return diaOuNada(hora < 6 ? dia : dia + 1);
+}
+
+/**
+ * Abre a expansão “Além da névoa” uma vez só, às 6 h do `diaAbre` (ou do dia seguinte à festa para
+ * salvos que já estavam no `fim` antes desta versão). Chamada em `passo` e `dormirNoNinho`.
+ */
+export function abrirAlemSeNaHora(estado) {
+  if (!estado || estado.etapa && estado.etapa !== 'jogando') {
+    return { abriu: false, estado };
+  }
+  if (estado.ilhaNova?.parte3?.etapa !== 'fim') {
+    return { abriu: false, estado };
+  }
+  const atual = estado.alem ?? criarEstadoAlem();
+  if (atual.aberta) {
+    return { abriu: false, estado };
+  }
+  const diaFesta = estado.caderno?.['festa-dos-filhotes']?.dia;
+  const diaAbre = diaOuNada(atual.diaAbre) ?? (Number.isFinite(diaFesta) ? diaOuNada(diaFesta + 1) : null);
+  const dia = diaOuNada(estado.relogio?.dia) ?? 1;
+  const hora = typeof estado.relogio?.hora === 'number' && Number.isFinite(estado.relogio.hora)
+    ? ((estado.relogio.hora % 24) + 24) % 24
+    : 9;
+  if (diaAbre === null || dia < diaAbre || hora < 6) {
+    return { abriu: false, estado };
+  }
+  return {
+    abriu: true,
+    estado: {
+      ...estado,
+      alem: {
+        ...criarEstadoAlem(),
+        ...atual,
+        aberta: true,
+        diaAbre,
+        dia,
+        etapa: 'chamado',
+      },
+    },
+  };
+}
+
+/**
  * Confere `alem` sem conhecer as fases.
  * - `limparDadosAmigo` e `normalizarNome` vêm de fora: este arquivo não importa o salvar.js nem o jogo.js;
  * - `amigos` já normalizados: só quem já é amigo pode ser a companhia de casa;

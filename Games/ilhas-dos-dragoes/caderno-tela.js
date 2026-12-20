@@ -14,6 +14,7 @@ const ICONE_ILHA = {
   lagoa: 'ilha',
   canion: 'deserto',
   misteriosa: 'ilha',
+  alem: 'nevoa',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -163,6 +164,7 @@ export { criarSvgDoOvo };
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
   ['misteriosa', 'Ilha Misteriosa'],
+  ['alem', 'Além da Névoa'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
@@ -513,9 +515,10 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     }
     const descobertasMap = mapaCaderno(estado);
     const totais = contagens(estado);
-    const abasVisiveis = ABAS_CADERNO.filter(
-      aba => aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta),
-    );
+    const abasVisiveis = ABAS_CADERNO.filter(aba => (
+      (aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta))
+      && (aba.id !== 'alem' || Boolean(estado?.alem?.aberta && estado.alem.etapa !== 'chamado'))
+    ));
     if (!abasVisiveis.some(a => a.id === abaAtual)) {
       abaAtual = 'dragoes';
     }
