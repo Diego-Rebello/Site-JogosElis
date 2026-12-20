@@ -886,6 +886,13 @@ export function passo(estado, entrada, dt, contexto = {}) {
   if (resIlha.eventos.length > 0) {
     eventos.push(...resIlha.eventos);
   }
+  if (folha === 1 && proximo.alem?.aberta && alem()?.atualizarFolha1) {
+    const resAlem1 = alem().atualizarFolha1(proximo, entrada, dt, contexto);
+    proximo = resAlem1.estado;
+    if (resAlem1.eventos.length > 0) {
+      eventos.push(...resAlem1.eventos);
+    }
+  }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);
   const infoNovaPista = textoDaPista(novaPistaId, proximo, proximo.nivel);

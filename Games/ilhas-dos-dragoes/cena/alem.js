@@ -1,8 +1,10 @@
-// cena/alem.js — como a folha 2 se veste. (A parede de névoa e o acampamento entram na N1B e na N1C.)
+// cena/alem.js — a cena da expansão “Além da névoa” (parede, vultos e acampamento).
 
+import * as THREE from 'three';
 import { FOLHAS } from '../folhas.js';
 import { ACAMPAMENTO as A } from '../ilha-das-pegadas.js';
-import { COR_NEVOA } from './pecas-alem.js';
+import { PASSAGEM } from '../travessia.js';
+import { COR_NEVOA, paredeDeNevoa, vultosDaNevoa } from './pecas-alem.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -28,3 +30,63 @@ export const TELA_INICIAL_DO_ALEM = Object.freeze({
   cam: Object.freeze([A.x - 21, 10.5, A.z + 6]),
   mira: Object.freeze([A.x + 6, 5.4, A.z - 1.5]),
 });
+
+const corDiaParede = new THREE.Color(COR_NEVOA.parede);
+const corDiaSombra = new THREE.Color(COR_NEVOA.paredeSombra);
+const corNoiteParede = new THREE.Color(COR_NEVOA.paredeNoite);
+const corNoiteSombra = new THREE.Color(COR_NEVOA.paredeSombraNoite);
+const corTmpClara = new THREE.Color();
+const corTmpSombra = new THREE.Color();
+
+/**
+ * Monta os elementos 3D da Fase 1 do “Além da névoa”:
+ * - Na folha 1: a parede de névoa em x = 700 (escondida enquanto a névoa está fechada — V4).
+ * - Na folha 2: a parede de volta em x = 900.
+ * - Nas duas: os vultos de nuvem usados apenas durante o `fechar` da travessia.
+ */
+export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
+  const grupo = new THREE.Group();
+  grupo.name = `alem-folha-${folha}`;
+  cena.add(grupo);
+
+  const parede = paredeDeNevoa({ lado: folha === 1 ? -1 : 1 });
+  parede.position.set(folha === 1 ? PASSAGEM.ida.x : PASSAGEM.volta.x, 0, 0);
+  parede.visible = folha === 2;
+  grupo.add(parede);
+
+  const vultos = vultosDaNevoa();
+  vultos.visible = false;
+  grupo.add(vultos);
+
+  function atualizar(t, estado, {
+    fatorNoite = 0,
+    movimentoReduzido = false,
+    travessia = null,
+  } = {}) {
+    const aberta = Boolean(estado?.alem?.aberta);
+    parede.visible = folha === 2 || aberta;
+    if (parede.visible) {
+      corTmpClara.copy(corDiaParede).lerp(corNoiteParede, fatorNoite);
+      corTmpSombra.copy(corDiaSombra).lerp(corNoiteSombra, fatorNoite);
+      parede.userData.pintar(corTmpClara, corTmpSombra);
+      parede.userData.atualizar(movimentoReduzido ? 0 : t);
+    }
+
+    if (travessia) {
+      vultos.visible = true;
+      const sinal = travessia.lado === 'ida' ? 1 : -1;
+      vultos.position.set(travessia.x - sinal * 13, travessia.y, travessia.z);
+      vultos.rotation.y = sinal > 0 ? Math.PI / 2 : -Math.PI / 2;
+      vultos.userData.atualizar(movimentoReduzido ? 0 : travessia.t);
+    } else {
+      vultos.visible = false;
+    }
+  }
+
+  return {
+    grupo,
+    parede,
+    vultos,
+    atualizar,
+  };
+}

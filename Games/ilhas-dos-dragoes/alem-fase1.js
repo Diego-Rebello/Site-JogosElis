@@ -1,9 +1,18 @@
 // alem-fase1.js — pistas, abertura e etapas da Fase 1 (“A travessia”) do “Além da névoa” (PURO).
 
+import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
 import { ACAMPAMENTO } from './ilha-das-pegadas.js';
-import { alturaDoTerreno, quadradoDe } from './mundo.js';
-import { PASSAGEM, PECAS_DO_ACAMPAMENTO } from './travessia.js';
+import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
+import { PASSAGEM, PECAS_DO_ACAMPAMENTO, saidaDaPassagem } from './travessia.js';
+
+export const FALA_CORTINA_PRIMEIRA = 'Tudo ficou branquinho… e morninho, como um sopro.';
+export const FALA_CORTINA_VOLTA = 'Lá vamos nós, pela névoa!';
+export const FALA_SO_VOANDO = 'A névoa só deixa passar quem vem voando.';
+export const FALA_NAO_SALVOU = 'A névoa não abriu agora. Chame um adulto: o jogo não está conseguindo guardar o seu mundo.';
+export const FALA_AMIGO_ESPERA = 'Eu espero você em casa!';
+
+let ultimoAvisoSoVoando = -100;
 
 /** Falas da abertura na Casa da Coruja (Apêndice A.2). */
 export function falaAberturaAlem(nomeCrianca = '') {
@@ -108,5 +117,181 @@ export function concluirFolhaRasgada(estado) {
       pistaTexto: textoDaPistaAlem(proximo, nivel).texto,
     },
     eventos: [{ tipo: 'salvar' }],
+  };
+}
+
+/**
+ * Regras da folha 1 depois que a névoa abriu (Etapa N1B):
+ * - descobre “Névoa do mar” a até 250 m da parede;
+ * - se estiver nadando/mergulhando na faixa, a Coruja avisa no máximo 1 vez a cada 20 s.
+ */
+export function atualizarFolha1(estado, _entrada, _dt) {
+  const a = estado?.alem;
+  if (!a?.aberta) return { estado, eventos: [] };
+  let proximo = estado;
+  const eventos = [];
+  const p = estado.posicao;
+  const dzFaixa = Math.max(0, Math.abs(p.z) - PASSAGEM.meiaLargura);
+  const distParede = Math.hypot(p.x - PASSAGEM.ida.x, dzFaixa);
+
+  if (distParede <= 250 && !estado.caderno?.['nevoa-do-mar']) {
+    const desc = descobrir(proximo, 'nevoa-do-mar', {
+      dia: Math.max(1, Math.floor(estado.relogio?.dia ?? 1)),
+      quadrado: quadradoDe(p.x, p.z),
+    });
+    if (desc.nova) {
+      proximo = desc.estado;
+      eventos.push({ tipo: 'descoberta', id: 'nevoa-do-mar', entrada: desc.entrada }, { tipo: 'salvar' });
+    }
+  }
+
+  const naAguaNaFaixa = (p.modo === 'nadando' || p.modo === 'mergulho')
+    && Math.abs(p.z) <= PASSAGEM.meiaLargura
+    && p.x >= PASSAGEM.ida.x;
+  const tempo = proximo.tempoDeJogo ?? 0;
+  if (naAguaNaFaixa && tempo - ultimoAvisoSoVoando >= 20) {
+    ultimoAvisoSoVoando = tempo;
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: FALA_SO_VOANDO,
+      duracao: 6,
+      chave: 'alem-so-voando',
+    });
+  }
+
+  return { estado: proximo, eventos };
+}
+
+/**
+ * Prepara o novo estado ao atravessar a parede de névoa (`'ida'` ou `'volta'`), antes de salvar e recarregar.
+ * Mudar o `estado` ANTES de salvar impede que o `pagehide` desfaça a travessia (seção 3.6).
+ */
+export function prepararSaidaDaTravessia(estado, lado) {
+  const atual = estado?.alem;
+  if (!atual?.aberta) {
+    return { estado, falaCortina: FALA_CORTINA_VOLTA, falaAmigo: null, eventos: [] };
+  }
+  const novaPos = saidaDaPassagem(lado, estado.posicao);
+  const eventos = [];
+  let proximo = {
+    ...estado,
+    posicao: {
+      ...estado.posicao,
+      ...novaPos,
+      velocidade: 0,
+      vy: 0,
+    },
+  };
+  let falaCortina = FALA_CORTINA_VOLTA;
+  let falaAmigo = null;
+
+  if (lado === 'ida') {
+    const primeira = atual.etapa === 'passagem' || atual.etapa === 'chamado';
+    const companhiaAntes = estado.companhia ?? null;
+    const companhiaDeCasa = companhiaAntes ?? atual.companhiaDeCasa ?? null;
+    if (companhiaAntes) {
+      falaAmigo = { amigoId: companhiaAntes, texto: FALA_AMIGO_ESPERA };
+    }
+    const parte3Atual = proximo.ilhaNova?.parte3;
+    const ilhaNova = parte3Atual?.passeio
+      ? { ...proximo.ilhaNova, parte3: { ...parte3Atual, passeio: null } }
+      : proximo.ilhaNova;
+    proximo = {
+      ...proximo,
+      companhia: null,
+      ilhaNova,
+      alem: {
+        ...atual,
+        etapa: primeira ? 'acampamento' : atual.etapa,
+        companhiaDeCasa,
+        dados: primeira ? {} : atual.dados,
+      },
+    };
+    if (primeira) {
+      falaCortina = FALA_CORTINA_PRIMEIRA;
+      const desc = descobrir(proximo, 'a-passagem', {
+        dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
+        quadrado: quadradoDe(novaPos.x, novaPos.z),
+      });
+      if (desc.nova) {
+        proximo = desc.estado;
+        eventos.push({ tipo: 'descoberta', id: 'a-passagem', entrada: desc.entrada });
+      }
+    }
+  } else {
+    const companhiaCasa = atual.companhiaDeCasa;
+    const voltaCom = companhiaCasa && proximo.amigos?.[companhiaCasa]?.etapa === 'amigo'
+      ? companhiaCasa
+      : null;
+    proximo = {
+      ...proximo,
+      companhia: voltaCom,
+      alem: {
+        ...atual,
+        companhiaDeCasa: null,
+      },
+    };
+  }
+
+  return {
+    estado: {
+      ...proximo,
+      pistaAtual: 'alem',
+      pistaTexto: textoDaPistaAlem(proximo, proximo.nivel ?? 'aventura').texto,
+    },
+    falaCortina,
+    falaAmigo,
+    eventos,
+  };
+}
+
+/** “Voltar para o Ninho” na pausa (só na folha 2): acorda ao lado do Ninho e devolve a companhia (V7). */
+export function prepararVoltaAoNinho(estado) {
+  const ninho = LUGARES.find(l => l.id === 'ninho') ?? { x: 0, z: 250 };
+  const x = ninho.x;
+  const z = ninho.z + 3;
+  const y = Math.max(0, alturaDoTerreno(x, z));
+  const companhiaCasa = estado?.alem?.companhiaDeCasa;
+  const voltaCom = companhiaCasa && estado?.amigos?.[companhiaCasa]?.etapa === 'amigo'
+    ? companhiaCasa
+    : null;
+  return {
+    estado: {
+      ...estado,
+      companhia: voltaCom,
+      posicao: {
+        ...estado.posicao,
+        x,
+        y,
+        z,
+        modo: 'chao',
+        velocidade: 0,
+        vy: 0,
+      },
+      alem: {
+        ...estado.alem,
+        companhiaDeCasa: null,
+      },
+    },
+    falaCortina: FALA_CORTINA_VOLTA,
+  };
+}
+
+/** V5: se o navegador recusou salvar, vira 180°, recua 10 m e avisa com a Coruja. */
+export function reverterTravessiaSemSalvar(estado, lado) {
+  const p = estado.posicao;
+  const x = lado === 'ida' ? PASSAGEM.ida.x - 10 : PASSAGEM.volta.x + 10;
+  return {
+    estado: {
+      ...estado,
+      posicao: {
+        ...p,
+        x,
+        direcao: (p.direcao + 180) % 360,
+        velocidade: 0,
+        vy: 0,
+      },
+    },
+    falaCoruja: FALA_NAO_SALVOU,
   };
 }

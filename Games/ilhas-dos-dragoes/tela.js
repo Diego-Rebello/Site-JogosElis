@@ -1351,6 +1351,16 @@ async function iniciarJogo() {
   }
 
   let folhaRasgadaTela = null;
+  let alemCena = null;
+  let travessiaAtiva = null;
+  function garantirCenaDoAlem() {
+    if (alemCena || vistaFixa) return alemCena;
+    const criar = alem()?.criarCenaDoAlem;
+    if (!criar) return null;
+    alemCena = criar(cena, { folha: folhaDaCena });
+    return alemCena;
+  }
+
   function garantirFolhaRasgadaTela() {
     if (folhaRasgadaTela) return folhaRasgadaTela;
     const criar = alem()?.criarFolhaRasgadaTela;
@@ -1378,9 +1388,15 @@ async function iniciarJogo() {
 
   function garantirAlemEmSegundoPlano() {
     if (alem()) {
+      garantirCenaDoAlem();
       return Promise.resolve(alem());
     }
-    return carregarAlem().catch(() => null);
+    return carregarAlem()
+      .then((mod) => {
+        garantirCenaDoAlem();
+        return mod;
+      })
+      .catch(() => null);
   }
 
   if (vistaFixa) {
@@ -2023,6 +2039,10 @@ async function iniciarJogo() {
   const btnDormirConfirmar = document.getElementById('btn-dormir-confirmar');
   const btnDormirCancelar = document.getElementById('btn-dormir-cancelar');
   const cortinaDormir = document.getElementById('cortina-dormir');
+  const cortinaNevoa = document.getElementById('cortina-nevoa');
+  const cortinaNevoaFala = document.getElementById('cortina-nevoa-fala');
+  const pausaLinhaAlem = document.getElementById('pausa-linha-alem');
+  const btnPausaVoltarNinho = document.getElementById('btn-pausa-voltar-ninho');
   const telaLembrete = document.getElementById('tela-lembrete');
   const avisoMundoQuebrado = document.getElementById('aviso-mundo-quebrado');
   const btnContinuarInicio = document.getElementById('btn-continuar-inicio');
@@ -2137,7 +2157,8 @@ async function iniciarJogo() {
   function temJanelaAberta() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
-      || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.());
+      || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
+      || Boolean(travessiaAtiva);
   }
 
   function abrirEmBreve(mensagem) {
@@ -2316,9 +2337,10 @@ async function iniciarJogo() {
   }
 
   function salvarAgora() {
-    if (!podeSalvar || estado.etapa !== 'jogando') return;
-    gravarSalvo(estado, window.localStorage);
-    tempoSemSalvar = 0;
+    if (!podeSalvar || estado.etapa !== 'jogando') return false;
+    const ok = gravarSalvo(estado, window.localStorage);
+    if (ok) tempoSemSalvar = 0;
+    return ok;
   }
 
   function registrarPassaporteSePreciso(houveEvento = false) {
@@ -2337,6 +2359,7 @@ async function iniciarJogo() {
   }
 
   let ultimoClimaCena = { posChuva: null, dirArcoIris: null, dirEstrelaCadente: null };
+  let ultimoFatorNoite = 0;
   function sincronizarAmbienteDoTempo(t = 0) {
     if (vistaFixa) return;
     ceu.definirSubmerso(estado.posicao?.modo === 'mergulho');
@@ -2348,6 +2371,7 @@ async function iniciarJogo() {
     definirBrilhoLua(dragaoJogador, brilho);
     const dia = estado.relogio?.dia ?? 1;
     const fatorNoite = ceu.atualizarTempo(h, dia, { ehVistaFixa: false });
+    ultimoFatorNoite = fatorNoite;
     definirLuzDoDia(1 - fatorNoite);
     agua.atualizarNoite(fatorNoite);
     const climaAtual = estadoClima({ dia, hora: h });
@@ -2448,6 +2472,9 @@ async function iniciarJogo() {
           ? `Mandar ${estado.ilhaNova.filhotes?.[filhote]?.nome ?? 'o filhote'} para casa`
           : `Mandar o ${NOME_AMIGO[idComp] ?? 'amigo'} para casa`;
       }
+    }
+    if (pausaLinhaAlem) {
+      pausaLinhaAlem.hidden = folhaDaCena !== 2;
     }
   }
 
@@ -3597,7 +3624,7 @@ async function iniciarJogo() {
 
   function limparSessao() {
     try {
-      for (const k of ['ilhas-continuar', 'ilhas-cortina', 'ilhas-fala-volta', 'ilhas-novo-jogo']) {
+      for (const k of ['ilhas-continuar', 'ilhas-cortina', 'ilhas-fala-volta', 'ilhas-fala-cortina', 'ilhas-novo-jogo']) {
         window.sessionStorage.removeItem(k);
       }
     } catch {
@@ -3605,14 +3632,17 @@ async function iniciarJogo() {
     }
   }
 
-  function recarregarJogo({ continuar = true, cortina = false, falaVolta = '', novoJogo = false } = {}) {
+  function recarregarJogo({ continuar = true, cortina = false, falaVolta = '', falaCortina = '', novoJogo = false } = {}) {
     try {
       if (continuar) window.sessionStorage.setItem('ilhas-continuar', '1');
       else window.sessionStorage.removeItem('ilhas-continuar');
-      if (cortina) window.sessionStorage.setItem('ilhas-cortina', '1');
+      if (cortina === 'nevoa') window.sessionStorage.setItem('ilhas-cortina', 'nevoa');
+      else if (cortina) window.sessionStorage.setItem('ilhas-cortina', '1');
       else window.sessionStorage.removeItem('ilhas-cortina');
       if (falaVolta) window.sessionStorage.setItem('ilhas-fala-volta', falaVolta);
       else window.sessionStorage.removeItem('ilhas-fala-volta');
+      if (falaCortina) window.sessionStorage.setItem('ilhas-fala-cortina', falaCortina);
+      else window.sessionStorage.removeItem('ilhas-fala-cortina');
       if (novoJogo) window.sessionStorage.setItem('ilhas-novo-jogo', '1');
       else window.sessionStorage.removeItem('ilhas-novo-jogo');
     } catch {
@@ -3755,6 +3785,33 @@ async function iniciarJogo() {
       atualizarPausaUI();
       salvarAgora();
     });
+  });
+
+  btnPausaVoltarNinho?.addEventListener('click', () => {
+    const a = alem();
+    if (!a?.prepararVoltaAoNinho || folhaDaCena !== 2) return;
+    tocar('clique');
+    const anterior = estado;
+    const res = a.prepararVoltaAoNinho(estado);
+    estado = res.estado;
+    if (!salvarAgora()) {
+      estado = anterior;
+      pausado = false;
+      if (telaPausa) telaPausa.hidden = true;
+      mostrarConversaCoruja(a.FALA_NAO_SALVOU, 9);
+      return;
+    }
+    pausado = false;
+    if (telaPausa) telaPausa.hidden = true;
+    if (cortinaNevoa) {
+      if (cortinaNevoaFala) cortinaNevoaFala.textContent = res.falaCortina;
+      cortinaNevoa.style.transition = `opacity ${movReduzido() ? 0.8 : 0.8}s ease`;
+      cortinaNevoa.classList.add('cortina-nevoa--ativa');
+      cortinaNevoa.setAttribute('aria-hidden', 'false');
+    }
+    setTimeout(() => {
+      recarregarJogo({ continuar: true, cortina: 'nevoa', falaCortina: res.falaCortina });
+    }, movReduzido() ? 400 : 800);
   });
 
   document.getElementById('btn-pausa-som')?.addEventListener('click', () => {
@@ -4160,20 +4217,36 @@ async function iniciarJogo() {
 
   // Estado inicial de câmera e UI
   const querContinuar = !modoDevEstado && !vistaFixa && salvoDisponivel && lerSessao('ilhas-continuar') === '1';
-  const querCortina = lerSessao('ilhas-cortina') === '1';
+  const tipoCortina = lerSessao('ilhas-cortina');
+  const querCortina = tipoCortina === '1';
+  const querCortinaNevoa = tipoCortina === 'nevoa';
   const falaVolta = lerSessao('ilhas-fala-volta') || '';
+  const falaCortinaInicial = lerSessao('ilhas-fala-cortina') || '';
   const querNovoJogo = !modoDevEstado && !vistaFixa && lerSessao('ilhas-novo-jogo') === '1';
   limparSessao();
 
   if (querContinuar) {
-    if (querCortina && cortinaDormir) {
+    if (querCortinaNevoa && cortinaNevoa) {
+      cortinaNevoa.style.transition = 'none';
+      cortinaNevoa.classList.add('cortina-nevoa--ativa');
+      cortinaNevoa.setAttribute('aria-hidden', 'false');
+      if (cortinaNevoaFala && falaCortinaInicial) cortinaNevoaFala.textContent = falaCortinaInicial;
+    } else if (querCortina && cortinaDormir) {
       cortinaDormir.classList.add('cortina-dormir--ativa');
     }
     carregarEstadoJogavel(salvoDisponivel);
     if (falaVolta) {
       mostrarConversaCoruja(falaVolta, 6);
     }
-    if (querCortina && cortinaDormir) {
+    if (querCortinaNevoa && cortinaNevoa) {
+      const esperaBranco = movReduzido() ? 800 : Math.round((alem()?.TEMPOS?.minimoNoBranco ?? 1.6) * 1000);
+      const tempoAbrir = movReduzido() ? 0.8 : (alem()?.TEMPOS?.abrir ?? 2.2);
+      setTimeout(() => {
+        cortinaNevoa.style.transition = `opacity ${tempoAbrir}s ease`;
+        cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+        cortinaNevoa.setAttribute('aria-hidden', 'true');
+      }, esperaBranco);
+    } else if (querCortina && cortinaDormir) {
       setTimeout(() => cortinaDormir.classList.remove('cortina-dormir--ativa'), 150);
     }
   } else if (querNovoJogo) {
@@ -4566,6 +4639,7 @@ async function iniciarJogo() {
   }
 
   sincronizarAmbienteDoTempo();
+  if (alem()) garantirCenaDoAlem();
 
   let ultimoSomAsa = -1;
   let ultimoSomRajada = -1;
@@ -4634,6 +4708,10 @@ async function iniciarJogo() {
           companhiaVolta,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        alemCena?.atualizar?.(t, estado, {
+          fatorNoite: ultimoFatorNoite,
+          movimentoReduzido: movReduzido(),
+        });
       }
       ilhaNovaCena?.atualizar?.(t, estado, camera.position, {
         mostrarTudo,
@@ -4739,6 +4817,10 @@ async function iniciarJogo() {
           felizes: quadroParadoP3?.felizes ?? null,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        alemCena?.atualizar?.(t, estado, {
+          fatorNoite: ultimoFatorNoite,
+          movimentoReduzido: movReduzido(),
+        });
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
@@ -4825,6 +4907,10 @@ async function iniciarJogo() {
             companhiaVolta,
           });
           segredosCena.atualizar(t, estado, camera.position);
+        alemCena?.atualizar?.(t, estado, {
+          fatorNoite: ultimoFatorNoite,
+          movimentoReduzido: movReduzido(),
+        });
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 21,
             poderes: estado.poderes,
@@ -5000,6 +5086,10 @@ async function iniciarJogo() {
             dt,
           });
           segredosCena.atualizar(t, estado, camera.position);
+        alemCena?.atualizar?.(t, estado, {
+          fatorNoite: ultimoFatorNoite,
+          movimentoReduzido: movReduzido(),
+        });
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 9,
             poderes: estado.poderes,
@@ -5019,6 +5109,79 @@ async function iniciarJogo() {
           if (cenaIlhaAtiva.t >= cenaIlhaAtiva.duracao && (!esperaFala || !filaFalas.atual)) {
             finalizarCenaIlha();
           }
+          return;
+        }
+        if (travessiaAtiva) {
+          const a = alem();
+          const movRed = movReduzido();
+          const durFechar = movRed ? 0.8 : (a?.TEMPOS?.fechar ?? 2.2);
+          travessiaAtiva.t += dt;
+          const u = Math.min(1, travessiaAtiva.t / durFechar);
+          const sinal = travessiaAtiva.lado === 'ida' ? 1 : -1;
+          const vx = travessiaAtiva.origem.x + sinal * 12 * travessiaAtiva.t;
+          const vy = travessiaAtiva.origem.y;
+          const vz = travessiaAtiva.origem.z;
+          dragaoJogador.raiz.position.set(vx, vy, vz);
+          dragaoJogador.raiz.rotation.y = Math.PI - ((sinal > 0 ? 90 : 270) * Math.PI) / 180;
+          aplicarPose(dragaoJogador, 'planando', t, { noAr: true, planando: true, inclinacao: 0 });
+          const camX = vx - sinal * 13;
+          camera.position.set(camX, vy + 3, vz);
+          camera.lookAt(vx + sinal * 24, vy - 0.5, vz);
+          const corBranco = a?.COR_NEVOA?.branco ?? 0xeef4f6;
+          const perto = 16 - 7 * u;
+          const longe = 78 - 20 * u;
+          ceu.pintarNevoaTemporaria(corBranco, [perto, longe], { alto: corBranco });
+          alemCena?.atualizar?.(t, estado, {
+            fatorNoite: ultimoFatorNoite,
+            movimentoReduzido: movRed,
+            travessia: { lado: travessiaAtiva.lado, x: vx, y: vy, z: vz, t: travessiaAtiva.t },
+          });
+          if (cortinaNevoa && u >= 0.45 && !travessiaAtiva.cortinaLigada) {
+            travessiaAtiva.cortinaLigada = true;
+            if (cortinaNevoaFala) cortinaNevoaFala.textContent = travessiaAtiva.falaCortina;
+            cortinaNevoa.style.transition = `opacity ${movRed ? 0.4 : 0.8}s ease`;
+            cortinaNevoa.classList.add('cortina-nevoa--ativa');
+            cortinaNevoa.setAttribute('aria-hidden', 'false');
+          }
+          if (travessiaAtiva.t >= durFechar && !travessiaAtiva.finalizada) {
+            travessiaAtiva.finalizada = true;
+            const lado = travessiaAtiva.lado;
+            const anterior = estado;
+            const res = a.prepararSaidaDaTravessia(estado, lado);
+            // Muda `estado` ANTES de salvar para o `pagehide` não desfazer a travessia (seção 3.6).
+            estado = res.estado;
+            if (!salvarAgora()) {
+              const rev = a.reverterTravessiaSemSalvar(anterior, lado);
+              estado = rev.estado;
+              travessiaAtiva = null;
+              ceu.restaurarNevoaTemporaria();
+              if (cortinaNevoa) {
+                cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+                cortinaNevoa.setAttribute('aria-hidden', 'true');
+              }
+              alemCena?.atualizar?.(t, estado, { fatorNoite: ultimoFatorNoite, movimentoReduzido: movRed });
+              mostrarConversaCoruja(rev.falaCoruja, 9);
+              return;
+            }
+            recarregarJogo({ continuar: true, cortina: 'nevoa', falaCortina: res.falaCortina });
+          }
+          return;
+        }
+        const ladoTravessia = alem()?.vaiAtravessar?.(estado.posicao, Boolean(estado.alem?.aberta));
+        if (ladoTravessia && !(import.meta.env.DEV && opcoesDev.parado)) {
+          const a = alem();
+          const primeira = ladoTravessia === 'ida'
+            && (estado.alem?.etapa === 'passagem' || estado.alem?.etapa === 'chamado');
+          teclas.clear();
+          tocar('rajada');
+          travessiaAtiva = {
+            lado: ladoTravessia,
+            t: 0,
+            origem: { x: estado.posicao.x, y: estado.posicao.y, z: estado.posicao.z },
+            falaCortina: primeira ? a.FALA_CORTINA_PRIMEIRA : a.FALA_CORTINA_VOLTA,
+            cortinaLigada: false,
+            finalizada: false,
+          };
           return;
         }
         tempoSessaoAtivo += dt;
@@ -5094,6 +5257,10 @@ async function iniciarJogo() {
           companhiaVolta,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        alemCena?.atualizar?.(t, estado, {
+          fatorNoite: ultimoFatorNoite,
+          movimentoReduzido: movReduzido(),
+        });
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),

@@ -661,9 +661,40 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     atualizarTempo(faixa === 'noite' ? 22 : 9);
   }
 
+  let nevoaTempGuardada = null;
+  function pintarNevoaTemporaria(cor, [near, far], { alto = null } = {}) {
+    if (!nevoaTempGuardada) {
+      nevoaTempGuardada = {
+        corFog: cena.fog.color.clone(),
+        near: cena.fog.near,
+        far: cena.fog.far,
+        topo: domo.material.uniforms.topo.value.clone(),
+        horizonte: domo.material.uniforms.horizonte.value.clone(),
+        baixo: domo.material.uniforms.baixo.value.clone(),
+      };
+    }
+    cena.fog.color.set(cor);
+    cena.fog.near = near;
+    cena.fog.far = far;
+    domo.material.uniforms.horizonte.value.set(cor);
+    domo.material.uniforms.baixo.value.set(cor);
+    if (alto !== null) domo.material.uniforms.topo.value.set(alto);
+  }
+
+  function restaurarNevoaTemporaria() {
+    if (!nevoaTempGuardada) return;
+    cena.fog.color.copy(nevoaTempGuardada.corFog);
+    cena.fog.near = nevoaTempGuardada.near;
+    cena.fog.far = nevoaTempGuardada.far;
+    domo.material.uniforms.topo.value.copy(nevoaTempGuardada.topo);
+    domo.material.uniforms.horizonte.value.copy(nevoaTempGuardada.horizonte);
+    domo.material.uniforms.baixo.value.copy(nevoaTempGuardada.baixo);
+    nevoaTempGuardada = null;
+  }
+
   function aplicarNevoa(near, far) {
     nevoaNormal = [near, far];
-    if (!submersoAtual) {
+    if (!submersoAtual && !nevoaTempGuardada) {
       cena.fog.near = near;
       cena.fog.far = far;
     }
@@ -786,6 +817,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     iluminarFesta,
     configurarSombraGeral,
     aplicarNevoa,
+    pintarNevoaTemporaria,
+    restaurarNevoaTemporaria,
     vestirFolha,
     definirSubmerso,
     get submerso() {
