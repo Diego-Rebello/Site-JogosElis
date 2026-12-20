@@ -9,6 +9,15 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-20: **J16 “Além da névoa” — Fase 1 · A travessia (Etapas N1A–N1D)**
+> concluída na branch `j16-alem-da-nevoa` (não mesclar na `main` até a Fase 2, decisão Z14).
+> A metade rasgada, a parede de névoa e travessia com cortina branca sem quadro escuro, o
+> acampamento com dragão-folha e sono próprio, a Mesa do Mapa (3 níveis + conta de metros no
+> Desafio) e o mapa de duas páginas (A–H e I–P) estão implementados. 1.501 testes passando,
+> `typecheck` e `build` limpos, `npm run conferir` com 33 páginas e 0 erros, e orçamento dentro
+> dos tetos (folha 1 fechada igual à N0A; aberta +2; `n1.chegada 120·262087`,
+> `n1.acampamento 149·278850`; recarga com CPU 4× mais lenta 2,7–2,9 s).
+>
 > Planejado em 2026-11-30: **P19** (Ambulância, pedido do Rael: 6º veículo do Passeio na
 > Cidade, que busca o paciente em casa com a maca e o leva ao hospital novo; atalho na página
 > do Rael). **Fases A, B e C feitas** (faltam o ok das capturas, as validações P19-1 e P19-2 com

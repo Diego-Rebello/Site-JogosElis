@@ -4,7 +4,10 @@ import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
 import { ACAMPAMENTO } from './ilha-das-pegadas.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
-import { PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E, saidaDaPassagem } from './travessia.js';
+import {
+  LUGARES_DA_MESA, PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E,
+  contaDoLugar, dicaDoQuadrado, quadradoDoLugar, saidaDaPassagem, textoDaConta,
+} from './travessia.js';
 import { dormir as avancarDormir } from './tempo.js';
 
 export const FALA_CORTINA_PRIMEIRA = 'Tudo ficou branquinho… e morninho, como um sopro.';
@@ -418,5 +421,97 @@ export function dormirNoAcampamento(estado) {
     },
     ate: res.ate,
     dia: res.dia,
+  };
+}
+
+/** Primeiro lugar da Mesa ainda não posto no mapa, ou `null` quando os 3 já estão feitos. */
+export function proximoLugarDaMesa(mesa = []) {
+  const feitos = new Set(Array.isArray(mesa) ? mesa : []);
+  return LUGARES_DA_MESA.find(l => !feitos.has(l.id)) ?? null;
+}
+
+function registrarLugarNaMesa(estado, id) {
+  const atual = estado?.alem;
+  const mesa = [...new Set([...(atual?.mesa ?? []), id])];
+  const pronto = LUGARES_DA_MESA.every(l => mesa.includes(l.id));
+  const proximo = {
+    ...estado,
+    alem: {
+      ...atual,
+      mesa,
+      etapa: pronto ? 'pegadas' : atual.etapa,
+      dados: pronto ? {} : atual.dados,
+    },
+  };
+  return {
+    estado: {
+      ...proximo,
+      pistaAtual: 'alem',
+      pistaTexto: textoDaPistaAlem(proximo, proximo.nivel ?? 'aventura').texto,
+    },
+    pronto,
+  };
+}
+
+/**
+ * Confere um clique/Enter no quadrado da Mesa do Mapa (Etapa N1D):
+ * - sempre usa `quadradoDoLugar(vez.id)` (derivado de `quadradoDe`);
+ * - errar devolve dica sem som de erro e sem contar erro;
+ * - no Desafio com 2+ quadrados (Ilha das Pegadas), pede a conta antes de gravar o lugar.
+ */
+export function tentarQuadradoNaMesa(estado, quadrado, { tentativa = 1 } = {}) {
+  const vez = proximoLugarDaMesa(estado?.alem?.mesa);
+  if (!vez) return { acertou: false, dica: '', pronto: true, pedirConta: false, lugar: null, estado };
+  const certo = quadradoDoLugar(vez.id);
+  const nivel = estado?.nivel ?? 'aventura';
+  if (quadrado !== certo) {
+    return {
+      acertou: false,
+      pedirConta: false,
+      pronto: false,
+      lugar: vez,
+      dica: dicaDoQuadrado(quadrado, vez.id, { nivel, tentativa }),
+      estado,
+    };
+  }
+  if (nivel === 'desafio' && textoDaConta(vez.id)) {
+    return {
+      acertou: true,
+      pedirConta: true,
+      pronto: false,
+      lugar: vez,
+      dica: '',
+      estado,
+    };
+  }
+  const { estado: novo, pronto } = registrarLugarNaMesa(estado, vez.id);
+  return {
+    acertou: true,
+    pedirConta: false,
+    pronto,
+    lugar: vez,
+    dica: '',
+    estado: novo,
+  };
+}
+
+/** Confere a resposta da conta de metros no Desafio da Mesa do Mapa. */
+export function tentarContaNaMesa(estado, idLugar, valor) {
+  const conta = contaDoLugar(idLugar);
+  if (!conta) return { acertou: false, dica: '', pronto: false, estado };
+  if (Number(valor) !== conta.metros) {
+    return {
+      acertou: false,
+      dica: textoDaConta(idLugar)?.dica ?? '',
+      pronto: false,
+      estado,
+    };
+  }
+  const { estado: novo, pronto } = registrarLugarNaMesa(estado, idLugar);
+  return {
+    acertou: true,
+    dica: '',
+    pronto,
+    estado: novo,
   };
 }

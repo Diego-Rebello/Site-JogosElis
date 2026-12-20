@@ -376,7 +376,10 @@ export function criarHud({
       ultimaFolhaHud = folhaHud;
       if (elAlemWrap) elAlemWrap.hidden = !naFolha2Hud;
       if (elIlhaWrap) elIlhaWrap.hidden = naFolha2Hud || !ilhaAberta;
-      if (elDescobertasWrap) elDescobertasWrap.hidden = naFolha2Hud || ilhaAberta;
+      if (elDescobertasWrap) {
+        elDescobertasWrap.hidden = ilhaAberta;
+        if (naFolha2Hud) elDescobertasWrap.hidden = true;
+      }
     }
     if (naFolha2Hud && elAlem && temAlem !== ultimoAlem) {
       ultimoAlem = temAlem;

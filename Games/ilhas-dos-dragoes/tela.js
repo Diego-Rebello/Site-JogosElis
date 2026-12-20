@@ -4690,6 +4690,12 @@ async function iniciarJogo() {
     garantirFolhaRasgadaTela()?.abrir();
   } else if (import.meta.env.DEV && opcoesDev.tela === 'caderno-alem') {
     cadernoTela.abrir(estado, { aba: 'alem', id: 'nevoa-do-mar' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa') {
+    garantirMesaDoMapaTela()?.abrir(estado);
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa-conta') {
+    garantirMesaDoMapaTela()?.abrir(estado, { modo: 'conta' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa-pronta') {
+    garantirMesaDoMapaTela()?.abrir(estado, { modo: 'pronta' });
   } else if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', modoPasseios: true });
   } else if (import.meta.env.DEV && opcoesDev.tela === 'quem-come-quem') {

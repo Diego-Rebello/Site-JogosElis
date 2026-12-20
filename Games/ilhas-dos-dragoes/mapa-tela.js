@@ -1,4 +1,5 @@
-import { TAMANHO_DA_FOLHA, folhaDe, origemDaFolha } from './folhas.js';
+import { alem } from './alem-ponte.js';
+import { FOLHAS, TAMANHO_DA_FOLHA, folhaDe, origemDaFolha } from './folhas.js';
 import {
   LUGARES, alturaDoTerreno, corDoChao, ilhasDaFolha, inclinacao, quadradoDe, ruido, rumoDe,
 } from './mundo.js';
@@ -93,13 +94,59 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
   const camadaMarcas = document.getElementById('mapa-marcas');
   const elOnde = document.getElementById('mapa-onde');
   const elLista = document.getElementById('mapa-ilhas-lista');
+  const elLado = elTela?.querySelector?.('.mapa__lado');
+  const elTitulo = elLado?.querySelector?.('h2');
+  const elLetras = elTela?.querySelector?.('.mapa__letras');
   const btnFechar = document.getElementById('btn-fechar-mapa');
   const elMapaBox = canvas?.closest('.mapa');
 
-  const PAGINA = 1; // a página I–P chega na Etapa N1D do “Além da névoa”
+  let pagina = 1;
   let aberto = false;
   let ultimaNevoa = null;
+  let ultimaFolhaDesenhada = null;
   let estadoAtual = null;
+  let elAbasFolhas = null;
+  let elEscala = null;
+
+  const temDuasFolhas = (est) => Boolean(est?.alem?.aberta && est.alem.etapa !== 'chamado');
+
+  function garantirControlesDuasFolhas() {
+    if (!elLado || !elTitulo || elAbasFolhas) return;
+    elAbasFolhas = document.createElement('div');
+    elAbasFolhas.className = 'mapa__folhas';
+    elAbasFolhas.setAttribute('role', 'tablist');
+    elAbasFolhas.setAttribute('aria-label', 'Folhas do mapa');
+    for (const f of [1, 2]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.className = 'mapa__folha';
+      btn.dataset.folha = String(f);
+      const b = document.createElement('b');
+      b.textContent = `${FOLHAS[f].colunas[0]}–${FOLHAS[f].colunas[7]}`;
+      btn.append(b, document.createTextNode(` ${f === 1 ? 'Arquipélago' : 'Além da Névoa'}`));
+      btn.addEventListener('click', () => {
+        tocar('clique');
+        pagina = f;
+        ultimaFolhaDesenhada = null;
+        if (estadoAtual) renderizar(estadoAtual);
+      });
+      elAbasFolhas.append(btn);
+    }
+    elLado.insertBefore(elAbasFolhas, elTitulo);
+
+    elEscala = document.createElement('div');
+    elEscala.className = 'mapa__escala';
+    elEscala.innerHTML = '<i></i><span>1 quadrado = 200 metros</span>';
+    elLado.append(elEscala);
+  }
+
+  function removerControlesDuasFolhas() {
+    elAbasFolhas?.remove();
+    elAbasFolhas = null;
+    elEscala?.remove();
+    elEscala = null;
+  }
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -114,14 +161,14 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     const fz = (e.clientY - rect.top) / rect.height;
     if (fx < 0 || fx > 1 || fz < 0 || fz > 1) return;
     tocar('clique');
-    estadoAtual = aoAlternarAlfinete(doMapa(fx, fz, PAGINA)) ?? estadoAtual;
+    estadoAtual = aoAlternarAlfinete(doMapa(fx, fz, pagina)) ?? estadoAtual;
     if (estadoAtual) renderizar(estadoAtual);
   });
 
-  function iconeNoMapa({ x, z, figura, rotulo, classe = '' }) {
+  function iconeNoMapa({ x, z, figura, rotulo, classe = '', folha = pagina }) {
     const el = document.createElement('div');
     el.className = `mapa__marca ${classe}`.trim();
-    Object.assign(el.style, noMapa(x, z));
+    Object.assign(el.style, noMapa(x, z, folha));
     const img = document.createElement('img');
     img.src = `/figuras/dragoes/${figura}.svg`;
     img.alt = '';
@@ -137,18 +184,127 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
   function renderizar(estado) {
     if (!canvas || !camadaMarcas) return;
     estadoAtual = estado;
+    const duasFolhas = temDuasFolhas(estado);
+    if (duasFolhas) {
+      garantirControlesDuasFolhas();
+      for (const btn of elAbasFolhas?.querySelectorAll('.mapa__folha') ?? []) {
+        const ativa = Number(btn.dataset.folha) === pagina;
+        btn.classList.toggle('mapa__folha--ativa', ativa);
+        btn.setAttribute('aria-selected', ativa ? 'true' : 'false');
+      }
+      if (elTitulo) elTitulo.textContent = FOLHAS[pagina].nome;
+      if (elLetras) {
+        elLetras.replaceChildren(...[...FOLHAS[pagina].colunas].map((letra) => {
+          const s = document.createElement('span');
+          s.textContent = letra;
+          return s;
+        }));
+      }
+    } else {
+      pagina = 1;
+      removerControlesDuasFolhas();
+      if (elTitulo) elTitulo.textContent = 'Mapa do Arquipélago';
+    }
+
+    const aqui = folhaDe(estado.posicao.x);
+    if (pagina === 2) {
+      const mesaFeita = estado.alem?.mesa ?? [];
+      const chaveFolha2 = `2:${mesaFeita.join(',')}`;
+      if (ultimaFolhaDesenhada !== chaveFolha2) {
+        ultimaFolhaDesenhada = chaveFolha2;
+        ultimaNevoa = null;
+        alem()?.desenharFolha2?.(canvas, mesaFeita);
+      }
+      const marcas = [];
+      const lugaresMesa = alem()?.LUGARES_DA_MESA ?? [];
+      for (const id of mesaFeita) {
+        const l = lugaresMesa.find(v => v.id === id);
+        if (!l) continue;
+        marcas.push(iconeNoMapa({ x: l.x, z: l.z, figura: l.figura, classe: 'mapa__marca--feita', folha: 2 }));
+      }
+      if (mesaFeita.includes('pegadas')) {
+        const nomeEl = document.createElement('div');
+        nomeEl.className = 'mapa__nome';
+        Object.assign(nomeEl.style, noMapa(1200, 205, 2));
+        nomeEl.textContent = 'Ilha das Pegadas';
+        marcas.push(nomeEl);
+      }
+      if (estado.alfinete && folhaDe(estado.alfinete.x) === 2) {
+        marcas.push(iconeNoMapa({
+          x: estado.alfinete.x,
+          z: estado.alfinete.z,
+          figura: 'estrela',
+          classe: 'mapa__marca--alfinete',
+          folha: 2,
+        }));
+      }
+      if (aqui === 2) {
+        const voce = document.createElement('div');
+        voce.className = 'mapa__voce';
+        Object.assign(voce.style, noMapa(estado.posicao.x, estado.posicao.z, 2));
+        voce.style.transform = `translate(-50%, -50%) rotate(${estado.posicao.direcao}deg)`;
+        marcas.push(voce);
+      }
+      camadaMarcas.replaceChildren(...marcas);
+
+      if (elOnde) {
+        if (aqui === 2) {
+          const quad = quadradoDe(estado.posicao.x, estado.posicao.z);
+          const rumo = RUMOS_EXTENSO[rumoDe(estado.posicao.direcao)] ?? 'norte';
+          const acao = estado.posicao.modo === 'chao' ? 'no chão' : 'voando';
+          elOnde.textContent = `Você está no quadrado ${quad}, ${acao} para o ${rumo}.`;
+        } else {
+          elOnde.textContent = 'Você não está nesta folha. A passagem é a nuvem na beirada.';
+        }
+      }
+      if (elLista) {
+        const itens = [];
+        if (mesaFeita.includes('pegadas')) {
+          const li = document.createElement('li');
+          const img = document.createElement('img');
+          img.src = '/figuras/dragoes/pegada.svg';
+          img.alt = '';
+          const b = document.createElement('b');
+          b.textContent = 'Ilha das Pegadas';
+          const bar = document.createElement('span');
+          bar.className = 'barrinha';
+          const fill = document.createElement('i');
+          fill.style.width = '8%';
+          bar.append(fill);
+          li.append(img, b, bar);
+          itens.push(li);
+        }
+        for (let k = 0; k < 2; k += 1) {
+          const li = document.createElement('li');
+          li.className = 'nevoa';
+          const img = document.createElement('img');
+          img.src = '/figuras/dragoes/nevoa.svg';
+          img.alt = '';
+          const b = document.createElement('b');
+          b.textContent = '???';
+          const span = document.createElement('span');
+          span.textContent = 'ainda tem névoa demais';
+          li.append(img, b, span);
+          itens.push(li);
+        }
+        elLista.replaceChildren(...itens);
+      }
+      return;
+    }
+
     const nevoaStr = estado.mapa || '';
     const bits = deBase64(nevoaStr);
 
-    // Só redesenha o canvas de 320x320 quando a névoa mudou
-    if (nevoaStr !== ultimaNevoa) {
+    // Só redesenha o canvas de 320x320 quando a névoa mudou (ou voltou da página 2)
+    if (nevoaStr !== ultimaNevoa || ultimaFolhaDesenhada !== '1') {
       ultimaNevoa = nevoaStr;
+      ultimaFolhaDesenhada = '1';
       desenharMapa(canvas, {
         explorado: (x, z) => nevoaSuave(bits, x, z),
       });
     }
 
-    const ilhas = ilhasDaFolha(PAGINA);
+    const ilhas = ilhasDaFolha(1);
     const mirantesAtivos = new Set(estado.mirantes ?? []);
     const descobertas = mapaCaderno(estado);
     const ilhasConhecidas = new Set(
@@ -211,21 +367,27 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       }));
     }
 
+    // Marca da passagem na página A–H depois da 1.ª travessia
+    if (estado.alem?.aberta && !['chamado', 'passagem'].includes(estado.alem.etapa)) {
+      marcas.push(iconeNoMapa({ x: 700, z: 100, figura: 'nevoa', classe: 'mapa__marca--feita', folha: 1 }));
+    }
+
     // Alfinete escolhido pela exploradora
-    if (estado.alfinete && folhaDe(estado.alfinete.x) === PAGINA) {
+    if (estado.alfinete && folhaDe(estado.alfinete.x) === 1) {
       marcas.push(iconeNoMapa({
         x: estado.alfinete.x,
         z: estado.alfinete.z,
         figura: 'estrela',
         classe: 'mapa__marca--alfinete',
+        folha: 1,
       }));
     }
 
     // Seta da posição e direção do dragão (só na página em que ela está)
-    if (folhaDe(estado.posicao.x) === PAGINA) {
+    if (aqui === 1) {
       const voce = document.createElement('div');
       voce.className = 'mapa__voce';
-      Object.assign(voce.style, noMapa(estado.posicao.x, estado.posicao.z));
+      Object.assign(voce.style, noMapa(estado.posicao.x, estado.posicao.z, 1));
       voce.style.transform = `translate(-50%, -50%) rotate(${estado.posicao.direcao}deg)`;
       marcas.push(voce);
     }
@@ -233,10 +395,14 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     camadaMarcas.replaceChildren(...marcas);
 
     if (elOnde) {
-      const quad = quadradoDe(estado.posicao.x, estado.posicao.z);
-      const rumo = RUMOS_EXTENSO[rumoDe(estado.posicao.direcao)] ?? 'norte';
-      const acao = estado.posicao.modo === 'chao' ? 'no chão' : 'voando';
-      elOnde.textContent = `Você está no quadrado ${quad}, ${acao} para o ${rumo}.`;
+      if (aqui === 1) {
+        const quad = quadradoDe(estado.posicao.x, estado.posicao.z);
+        const rumo = RUMOS_EXTENSO[rumoDe(estado.posicao.direcao)] ?? 'norte';
+        const acao = estado.posicao.modo === 'chao' ? 'no chão' : 'voando';
+        elOnde.textContent = `Você está no quadrado ${quad}, ${acao} para o ${rumo}.`;
+      } else {
+        elOnde.textContent = 'Você não está nesta folha. A passagem é a nuvem na beirada.';
+      }
     }
 
     if (elLista) {
@@ -330,9 +496,11 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     return false;
   }
 
-  function abrir(estado) {
+  function abrir(estado, { folha } = {}) {
     if (!elTela) return;
     aberto = true;
+    pagina = temDuasFolhas(estado) ? (folha === 1 || folha === 2 ? folha : folhaDe(estado.posicao.x)) : 1;
+    ultimaFolhaDesenhada = null;
     elTela.hidden = false;
     renderizar(estado);
     btnFechar?.focus();

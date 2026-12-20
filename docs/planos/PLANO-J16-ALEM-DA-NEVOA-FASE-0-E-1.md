@@ -545,6 +545,11 @@ volta a conversar como sempre.
 
 **Aceite:** do sono até “Vou procurar a outra metade!”, com teclas.
 
+**Feita em 2026-12-20** (commit `6d1c096`). Testes em `tests/ilhas-dos-dragoes-nevoa-n1a.test.js` (10).
+- Bundles: principal 479,45 kB (gzip 165,07 kB), `expansao` 257,20 kB (gzip 88,37 kB), `alem` 20,08 kB (gzip 8,60 kB).
+- `ENTRADAS_ORIGINAIS` permanece com 96 entradas; `ENTRADAS` vai para 128 (`alem`: 3). `listaDePedidos()` continua com 25 entradas.
+- Árvore da Coruja elevada em 3 m (`casaDaCoruja` em `cena/pecas.js`), sem alterar `obstaculos.js`.
+
 #### Etapa N1B — A passagem
 
 **Entra:** a parede nas duas folhas, a seção 3.6 inteira, o “Voltar para o Ninho” e as entradas “Névoa do mar” e “A
@@ -567,6 +572,11 @@ quadro a quadro.
 
 **Aceite:** até 5 s; **nenhum quadro escuro** na gravação; no máximo 2 chamadas a mais na folha 1.
 
+**Feita em 2026-12-20** (commit `0bfe133`). Testes em `tests/ilhas-dos-dragoes-nevoa-n1b.test.js` (8).
+- Bundles: principal 483,75 kB (gzip 166,42 kB), `expansao` 257,20 kB (gzip 88,37 kB), `alem` 23,53 kB (gzip 9,97 kB).
+- Cortina sem quadro escuro via `public/cortina-nevoa.js` (script externo compatível com `script-src 'self'`).
+- `salvarAgora()` devolve booleano; se falhar, reverte a travessia (V5). “Voltar para o Ninho” na pausa devolve a companhia (V7).
+
 #### Etapa N1C — O acampamento
 
 **Entra:** `cena/alem.js` com as peças nos lugares de `PECAS_DO_ACAMPAMENTO`, a luz da fogueira, o dragão-folha
@@ -588,6 +598,10 @@ acampamento”.
 **Piloto** com teclas: do Ninho ao acampamento, dormir, e de volta ao Ninho.
 
 **Aceite:** chamadas dentro da 3.12; capturas ao lado das da R4, de dia e de noite.
+
+**Feita em 2026-12-20** (commit `fb1a48d`). Testes em `tests/ilhas-dos-dragoes-nevoa-n1c.test.js` (7).
+- Bundles: principal 485,84 kB (gzip 167,06 kB), `expansao` 257,20 kB (gzip 88,37 kB), `alem` 26,45 kB (gzip 10,97 kB).
+- Acampamento completo na folha 2 (`cena/alem.js`), obstáculos em `obstaculos.js`, sono independente da Ilha Misteriosa, balão do dragão-folha e contador da névoa no HUD (V9).
 
 #### Etapa N1D — A Mesa do Mapa
 
@@ -612,6 +626,20 @@ acampamento”.
 3. `npm run conferir`.
 4. `MELHORIAS.md`.
 5. **Não vai para a `main`:** fica na branch até a Fase 2 (Z14). O próximo passo é a R5.
+
+**Feita em 2026-12-20.** Testes em `tests/ilhas-dos-dragoes-nevoa-n1d.test.js` (8), incluindo o robô ponta a ponta (`fim` → `pegadas`) nos 3 níveis.
+
+**Resultados finais da Fase 1 (Etapas N1A–N1D):**
+- **Testes:** 143 arquivos passaram | 1 pulado (salvo da Elis), **1.501 testes passaram** | 0 falhas.
+- **Typecheck e build:** `tsc --noEmit` limpo; `vite build` + SW (426 endereços).
+- **Bundles finais:** principal `489,52 kB` (gzip `168,14 kB`), `expansao` `257,20 kB` (gzip `88,38 kB`), `alem` `36,07 kB` (gzip `14,05 kB`).
+- **`npm run conferir`:** 33 páginas, 0 com erro, Service worker ativo (426 itens no cache).
+- **Chamadas · triângulos (`medir-folha-1.mjs`):**
+  - Folha 1, névoa fechada: idêntico à N0A nos 6 pontos (`Ninho 230·532283`, `Santuário 270·467194 / 297·478678`, `G5 108·261674`, `Monte Brasa 156·223622`, `Ilha Misteriosa 199·243497 / 201·243569`, `Ilhas do Céu 169·308654`).
+  - Folha 1, névoa aberta: `Ninho 232·553885` (+2), `G5 110·283276` (+2), demais pontos +0 (dentro do teto V4).
+  - Folha 2: `n1.chegada 120·262087` (teto ≤ 260 / ≤ 280 mil), `n1.acampamento 149·278850` (teto ≤ 330), `n1.mesa 123·264376`.
+- **Recarga (`medir-recarga.mjs`, `dist/`):** Mac `930, 839, 833, 843, 861 ms`; CPU 4× mais lenta `2.763, 2.722, 2.890, 2.705, 2.748 ms` (teto ≤ 5.000 ms), `erros: []`.
+- **Pendente:** não mesclar na `main` até a Fase 2 (Z14); rodar com `ILHAS_SALVO_ELIS` quando o arquivo estiver disponível; próximo passo é a R5.
 
 ---
 

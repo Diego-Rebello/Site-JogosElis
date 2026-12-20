@@ -58,7 +58,8 @@ describe('Ilhas dos Dragões — Etapa 2A: expansão em separado', () => {
 
     const alcancaveis = new Set();
     for (const src of scripts) {
-      for (const arq of coletarGrafoEstatico(resolve(PASTA_JOGO, src))) {
+      const entrada = src.startsWith('/') ? resolve(RAIZ, 'public', src.slice(1)) : resolve(PASTA_JOGO, src);
+      for (const arq of coletarGrafoEstatico(entrada)) {
         alcancaveis.add(arq);
       }
     }

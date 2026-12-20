@@ -164,7 +164,8 @@ describe('Ilhas dos Dragões — Etapa 3A: base da Parte 3', () => {
     const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
     const alcancaveis = new Set();
     for (const src of scripts) {
-      for (const arq of coletarGrafoEstatico(path.resolve(PASTA_JOGO, src))) {
+      const entrada = src.startsWith('/') ? path.resolve(RAIZ, 'public', src.slice(1)) : path.resolve(PASTA_JOGO, src);
+      for (const arq of coletarGrafoEstatico(entrada)) {
         alcancaveis.add(arq);
       }
     }
