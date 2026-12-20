@@ -2158,7 +2158,7 @@ async function iniciarJogo() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
-      || Boolean(travessiaAtiva);
+      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(travessiaAtiva);
   }
 
   function abrirEmBreve(mensagem) {
@@ -3059,6 +3059,9 @@ async function iniciarJogo() {
         salvarPorEvento = true;
         garantirAlemEmSegundoPlano();
       }
+      if (ev.tipo === 'balaoAcampamento') {
+        abrirBalaoAcampamento();
+      }
       if (ev.tipo === 'ilhaAbriu' || ev.tipo === 'falaIlha') {
         salvarPorEvento = true;
         if (ev.tipo === 'ilhaAbriu') garantirExpansaoEmSegundoPlano();
@@ -3262,7 +3265,32 @@ async function iniciarJogo() {
       abrirArmario();
       return;
     }
+    if (acao.tipo === 'alem-amigo') {
+      abrirBalaoAcampamento();
+      return;
+    }
+    if (acao.tipo === 'alem-dormir') {
+      dormirAberto = true;
+      const h = estado.relogio?.hora ?? 9;
+      const tit = document.getElementById('titulo-dormir');
+      const txt = telaDormir?.querySelector('p');
+      if (tit) tit.textContent = 'Descansar no acampamento';
+      if (txt) txt.textContent = 'Quer tirar um cochilo perto da fogueira quentinha?';
+      if (btnDormirConfirmar) {
+        btnDormirConfirmar.textContent = h >= 5 && h < 19 ? 'Dormir até a noite' : 'Dormir até de manhã';
+      }
+      if (telaDormir) telaDormir.hidden = false;
+      return;
+    }
+    if (acao.tipo === 'alem-mesa') {
+      garantirMesaDoMapaTela()?.abrir(estado);
+      return;
+    }
     if (acao.tipo === 'dormir') {
+      const tit = document.getElementById('titulo-dormir');
+      const txt = telaDormir?.querySelector('p');
+      if (tit) tit.textContent = 'Descansar no Ninho';
+      if (txt) txt.textContent = 'Quer tirar um cochilo aqui no Ninho quentinho?';
       dormirAberto = true;
       const h = estado.relogio?.hora ?? 9;
       // Quando o sono muda a fase da ilha, ela sempre acorda na manhã seguinte (a Coruja diz
@@ -3311,6 +3339,7 @@ async function iniciarJogo() {
     cadernoTela.fechar();
     mapaTela.fechar();
     folhaRasgadaTela?.fechar?.();
+    mesaDoMapaTela?.fechar?.();
     if (telaArmario) telaArmario.hidden = true;
     if (telaFestival) telaFestival.hidden = true;
     if (telaEmBreve) telaEmBreve.hidden = true;
@@ -3909,6 +3938,29 @@ async function iniciarJogo() {
   /** O sono do Ninho: a cortina desce, o relógio anda e ela acorda (`noNinho`: levada para lá no escuro). */
   function dormirAgora({ noNinho = false } = {}) {
     tocar('clique');
+    if (folhaDaCena === 2 && alem()?.dormirNoAcampamento) {
+      dormirAberto = false;
+      dormindo = true;
+      teclas.clear();
+      if (telaDormir) telaDormir.hidden = true;
+      cortinaDormir?.classList.add('cortina-dormir--ativa');
+      setTimeout(() => {
+        const res = alem().dormirNoAcampamento(estado);
+        estado = res.estado;
+        controleCamera.posicionarImediato(estado);
+        sincronizarAmbienteDoTempo();
+        const falaDormir = res.ate === 'noite'
+          ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
+          : formatarFala(AVISOS.dormirManha, { dia: res.dia });
+        mostrarConversaCoruja(falaDormir, 6);
+        salvarAgora();
+        setTimeout(() => {
+          cortinaDormir?.classList.remove('cortina-dormir--ativa');
+          dormindo = false;
+        }, 950);
+      }, 900);
+      return;
+    }
     const expBtn = expansao();
     if (expBtn?.ehDormirLuaCheia?.(estado.ilhaNova)) {
       executarDormirLuaCheia();
@@ -4001,6 +4053,45 @@ async function iniciarJogo() {
         dormindo = false;
       }, 950);
     }, 900);
+  }
+
+  function abrirBalaoAcampamento() {
+    const a = alem();
+    if (!a?.FALA_ACAMPAMENTO_CONVITE) return;
+    abrirBalaoDeOpcoes({
+      quem: 'Dragão-folha',
+      figura: 'pinheiro',
+      texto: a.FALA_ACAMPAMENTO_CONVITE,
+      botoes: [
+        {
+          texto: 'Vamos!',
+          fazer: () => {
+            garantirMesaDoMapaTela()?.abrir(estado);
+          },
+        },
+        {
+          texto: 'Agora não',
+          fazer: () => {},
+        },
+      ],
+    });
+  }
+
+  let mesaDoMapaTela = null;
+  function garantirMesaDoMapaTela() {
+    if (mesaDoMapaTela) return mesaDoMapaTela;
+    const criar = alem()?.criarMesaDoMapaTela;
+    if (!criar) return null;
+    mesaDoMapaTela = criar({
+      aoAtualizarEstado: (novoEstado) => {
+        estado = novoEstado;
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return mesaDoMapaTela;
   }
 
   /** O balão do dragão-brasa adulto, de dia: a festa é quando escurecer (3.8 da Parte 3). */
@@ -4297,6 +4388,7 @@ async function iniciarJogo() {
     if (cadernoTela.tratarTecla(e)) return;
     if (mapaTela.tratarTecla(e)) return;
     if (folhaRasgadaTela?.tratarTecla?.(e)) return;
+    if (mesaDoMapaTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

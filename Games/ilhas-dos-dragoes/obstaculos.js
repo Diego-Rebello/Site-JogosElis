@@ -5,6 +5,7 @@
 import {
   ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasDaFolha, ilhasExtras,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { folhaDe } from './folhas.js';
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
@@ -76,6 +77,11 @@ export const PERFIS = Object.freeze({
   geodo: [[0, 1.6], [1.6, 1.4], [2.3, 0]],
   cogumeloCantor: [[0, 0.4], [1.2, 0.45], [1.8, 1], [2.5, 0]],
   ossos: [[0, 1.9], [4.8, 1.8], [5.6, 0]],
+  // Acampamento do Além da névoa (Etapa N1C), medidos em cena/pecas-alem.js
+  barraca: [[0, 3.2], [2.4, 2.2], [4.1, 0]],
+  fogueira: [[0, 1.75], [0.9, 1.3], [1.4, 0]],
+  mesaDoMapa: [[0, 2.3], [2.1, 2.0], [2.6, 0]],
+  bandeiraAcamp: [[0, 0.28], [7.2, 0.28], [7.8, 0]],
   // A rocha pendurada embaixo da grama de cada Ilha do Céu, em × o raio dela. A altura 0 é a beirada:
   // daí para cima quem segura é a grama (`topoDaIlhaDoCeu`). Sobe sempre abrindo, então quem voa para
   // cima por baixo dela escorrega pela encosta até sair na beirada.
@@ -264,6 +270,8 @@ export function criarObstaculos(folha = 1) {
   }
   if (folha === 1) {
     for (const item of obstaculosDosLugares()) por(item, true);
+  } else if (folha === 2) {
+    for (const item of alem()?.obstaculosDoAlem?.() ?? []) por(item, true);
   }
   return lista;
 }
@@ -297,7 +305,8 @@ let assinaturaGrades = null;
 function assinaturaIlhasExtras() {
   const ilhas = ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
   const mudas = mudasAtivas.map(m => `${m.tipo}:${m.x},${m.z}`).join(';');
-  return `${ilhas}|${mudas}`;
+  const temAlem = alem()?.obstaculosDoAlem ? '1' : '0';
+  return `${ilhas}|${mudas}|${temAlem}`;
 }
 
 /** O que pode encostar num dragão com o meio do corpo em (x, z). */

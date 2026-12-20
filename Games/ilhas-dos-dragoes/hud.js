@@ -44,6 +44,8 @@ export function criarHud({
   const elDescobertasWrap = document.getElementById('hud-descobertas-wrap');
   const elIlhaWrap = document.getElementById('hud-ilha-wrap');
   const elIlha = document.getElementById('hud-ilha');
+  const elAlemWrap = document.getElementById('hud-alem-wrap');
+  const elAlem = document.getElementById('hud-alem');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
@@ -229,6 +231,8 @@ export function criarHud({
   let ultimasDescobertasHud = null;
   let cntHudCache = null;
   let ultimaIlhaAberta = null;
+  let ultimaFolhaHud = null;
+  let ultimoAlem = -1;
   let ultimaPista = '';
   let ultimaFala = '';
 
@@ -361,14 +365,24 @@ export function criarHud({
       elDescobertas.textContent = `${ultimasDescobertas} de 96`;
     }
     // X14: com a ilha aberta, o contador do caderno vira o da ilha (“N de 13”); o “de 96” sai.
+    // V9: na folha 2, o contador vira o da aba “Além da Névoa” (“N de 3”).
     const ilhaAberta = Boolean(estado?.ilhaNova?.aberta);
     const temIlha = cntHud.porAba?.misteriosa?.tem ?? 0;
-    if (elIlhaWrap && ilhaAberta !== ultimaIlhaAberta) {
+    const folhaHud = folhaDe(posicao.x);
+    const naFolha2Hud = folhaHud === 2;
+    const temAlem = cntHud.porAba?.alem?.tem ?? 0;
+    if (ilhaAberta !== ultimaIlhaAberta || folhaHud !== ultimaFolhaHud) {
       ultimaIlhaAberta = ilhaAberta;
-      elIlhaWrap.hidden = !ilhaAberta;
-      if (elDescobertasWrap) elDescobertasWrap.hidden = ilhaAberta;
+      ultimaFolhaHud = folhaHud;
+      if (elAlemWrap) elAlemWrap.hidden = !naFolha2Hud;
+      if (elIlhaWrap) elIlhaWrap.hidden = naFolha2Hud || !ilhaAberta;
+      if (elDescobertasWrap) elDescobertasWrap.hidden = naFolha2Hud || ilhaAberta;
     }
-    if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
+    if (naFolha2Hud && elAlem && temAlem !== ultimoAlem) {
+      ultimoAlem = temAlem;
+      elAlem.textContent = `${ultimoAlem} de ${cntHud.porAba?.alem?.total ?? 3}`;
+    }
+    if (!naFolha2Hud && ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
       elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }

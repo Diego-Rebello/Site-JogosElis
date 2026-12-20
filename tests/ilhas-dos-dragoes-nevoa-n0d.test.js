@@ -219,7 +219,7 @@ describe('a cena da folha 2', () => {
 describe('obstáculos e capim por folha', () => {
   it('cada folha tem a sua lista, e as árvores da ilha nova seguram o dragão', () => {
     const daFolha2 = criarObstaculos(2);
-    expect(daFolha2.length).toBe(90 + 60 + 34 + 60);
+    expect(daFolha2.length).toBe(90 + 60 + 34 + 60 + 4);
     expect(daFolha2.every(o => folhaDe(o.x) === 2)).toBe(true);
     expect(criarObstaculos().every(o => folhaDe(o.x) === 1)).toBe(true);
     const arvore = daFolha2.find(o => o.tipo === 'arvoreF2');
@@ -243,6 +243,7 @@ describe('o jogo na folha 2', () => {
 
   it('quem anda com a história e responde à tecla E é o pedaço novo; sem ele, nada', () => {
     const estado = mundo(naPraia);
+    definirAlem(null);
     expect(acaoPerto(estado)).toBeNull();
     expect(() => passo(estado, {}, 0.1)).not.toThrow();
     definirAlem({

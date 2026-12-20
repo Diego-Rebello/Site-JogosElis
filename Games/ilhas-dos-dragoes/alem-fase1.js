@@ -4,13 +4,15 @@ import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
 import { ACAMPAMENTO } from './ilha-das-pegadas.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
-import { PASSAGEM, PECAS_DO_ACAMPAMENTO, saidaDaPassagem } from './travessia.js';
+import { PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E, saidaDaPassagem } from './travessia.js';
+import { dormir as avancarDormir } from './tempo.js';
 
 export const FALA_CORTINA_PRIMEIRA = 'Tudo ficou branquinho… e morninho, como um sopro.';
 export const FALA_CORTINA_VOLTA = 'Lá vamos nós, pela névoa!';
 export const FALA_SO_VOANDO = 'A névoa só deixa passar quem vem voando.';
 export const FALA_NAO_SALVOU = 'A névoa não abriu agora. Chame um adulto: o jogo não está conseguindo guardar o seu mundo.';
 export const FALA_AMIGO_ESPERA = 'Eu espero você em casa!';
+export const FALA_ACAMPAMENTO_CONVITE = 'Cheguei antes e armei a barraca! E olhe só: tem uma mesa com papel em branco. Vamos desenhar a metade que falta?';
 
 let ultimoAvisoSoVoando = -100;
 
@@ -293,5 +295,128 @@ export function reverterTravessiaSemSalvar(estado, lado) {
       },
     },
     falaCoruja: FALA_NAO_SALVOU,
+  };
+}
+
+/** As 4 peças sólidas do acampamento (Etapa N1C), usadas por `obstaculos.js`. */
+export function obstaculosDoAlem() {
+  const por = (tipo, p) => ({
+    tipo,
+    x: p.x,
+    y: Math.max(0, alturaDoTerreno(p.x, p.z)) - 0.15,
+    z: p.z,
+    giro: p.giro ?? 0,
+    escala: 1,
+  });
+  return [
+    por('barraca', PECAS_DO_ACAMPAMENTO.barraca),
+    por('fogueira', PECAS_DO_ACAMPAMENTO.fogueira),
+    por('mesaDoMapa', PECAS_DO_ACAMPAMENTO.mesa),
+    por('bandeiraAcamp', PECAS_DO_ACAMPAMENTO.bandeira),
+  ];
+}
+
+/**
+ * Regras da folha 2 (Etapa N1C):
+ * - pousar/chegar a até 12 m da fogueira conclui `acampamento`, descobre `o-acampamento` e abre o balão do amigo;
+ * - nadar/mergulhar na faixa de volta dispara o aviso da Coruja (1x a cada 20 s).
+ */
+export function atualizar(estado, _entrada, _dt) {
+  const a = estado?.alem;
+  if (!a?.aberta) return { estado, eventos: [] };
+  let proximo = estado;
+  const eventos = [];
+  const p = estado.posicao;
+
+  const dFogueira = Math.hypot(p.x - PECAS_DO_ACAMPAMENTO.fogueira.x, p.z - PECAS_DO_ACAMPAMENTO.fogueira.z);
+  if (a.etapa === 'acampamento' && p.modo === 'chao' && dFogueira <= 12) {
+    proximo = {
+      ...proximo,
+      alem: { ...a, etapa: 'mesa', dados: {} },
+    };
+    const desc = descobrir(proximo, 'o-acampamento', {
+      dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
+      quadrado: quadradoDe(p.x, p.z),
+    });
+    if (desc.nova) {
+      proximo = desc.estado;
+      eventos.push({ tipo: 'descoberta', id: 'o-acampamento', entrada: desc.entrada });
+    }
+    eventos.push({ tipo: 'balaoAcampamento' }, { tipo: 'salvar' });
+  }
+
+  const naAguaNaFaixa = (p.modo === 'nadando' || p.modo === 'mergulho')
+    && Math.abs(p.z) <= PASSAGEM.meiaLargura
+    && p.x <= PASSAGEM.volta.x;
+  const tempo = proximo.tempoDeJogo ?? 0;
+  if (naAguaNaFaixa && tempo - ultimoAvisoSoVoando >= 20) {
+    ultimoAvisoSoVoando = tempo;
+    eventos.push({
+      tipo: 'falaIlha',
+      texto: FALA_SO_VOANDO,
+      duracao: 6,
+      chave: 'alem-so-voando',
+    });
+  }
+
+  return { estado: proximo, eventos };
+}
+
+/**
+ * Ação da tecla E na folha 2: Mesa (6 m), fogueira (6 m, no chão) ou dragão-folha (8 m).
+ * Vale sempre o mais perto (Etapa N1C).
+ */
+export function acaoPerto(estado) {
+  if (estado?.etapa !== 'jogando' || !estado?.alem?.aberta) return null;
+  const p = estado.posicao;
+  const dist = (alvo) => Math.hypot(p.x - alvo.x, p.z - alvo.z);
+  const candidatos = [];
+  const dY = Math.abs(p.y - ACAMPAMENTO.altura);
+  if (dY <= 6) {
+    const dm = dist(PECAS_DO_ACAMPAMENTO.mesa);
+    if (dm <= RAIO_DO_E.mesa) {
+      candidatos.push({ dist: dm, acao: { tipo: 'alem-mesa', rotulo: 'E: abrir a Mesa do Mapa' } });
+    }
+    const da = dist(PECAS_DO_ACAMPAMENTO.amigo);
+    if (da <= RAIO_DO_E.amigo) {
+      candidatos.push({ dist: da, acao: { tipo: 'alem-amigo', rotulo: 'E: conversar com o dragão-folha' } });
+    }
+  }
+  if (p.modo === 'chao') {
+    const df = dist(PECAS_DO_ACAMPAMENTO.fogueira);
+    if (df <= RAIO_DO_E.fogueira) {
+      candidatos.push({ dist: df, acao: { tipo: 'alem-dormir', rotulo: 'E: dormir no acampamento' } });
+    }
+  }
+  if (candidatos.length === 0) return null;
+  candidatos.sort((a, b) => a.dist - b.dist);
+  return candidatos[0].acao;
+}
+
+/** Dormir na fogueira do acampamento: não mexe em `ilhaNova` e acorda em `PECAS_DO_ACAMPAMENTO.pouso`. */
+export function dormirNoAcampamento(estado) {
+  const res = avancarDormir(estado.relogio);
+  const pouso = PECAS_DO_ACAMPAMENTO.pouso;
+  const y = Math.max(0, alturaDoTerreno(pouso.x, pouso.z));
+  const dx = PECAS_DO_ACAMPAMENTO.fogueira.x - pouso.x;
+  const dz = PECAS_DO_ACAMPAMENTO.fogueira.z - pouso.z;
+  const direcao = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+  return {
+    estado: {
+      ...estado,
+      relogio: { dia: res.dia, hora: res.hora },
+      posicao: {
+        ...estado.posicao,
+        x: pouso.x,
+        y,
+        z: pouso.z,
+        direcao,
+        modo: 'chao',
+        velocidade: 0,
+        vy: 0,
+      },
+    },
+    ate: res.ate,
+    dia: res.dia,
   };
 }

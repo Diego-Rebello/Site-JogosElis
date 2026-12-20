@@ -1,10 +1,16 @@
 // cena/alem.js — a cena da expansão “Além da névoa” (parede, vultos e acampamento).
 
 import * as THREE from 'three';
-import { FOLHAS } from '../folhas.js';
+import { folhaDe, FOLHAS } from '../folhas.js';
 import { ACAMPAMENTO as A } from '../ilha-das-pegadas.js';
-import { PASSAGEM } from '../travessia.js';
-import { COR_NEVOA, paredeDeNevoa, vultosDaNevoa } from './pecas-alem.js';
+import { alturaDoTerreno } from '../mundo.js';
+import { PASSAGEM, PECAS_DO_ACAMPAMENTO as LUGAR } from '../travessia.js';
+import { aplicarPose } from './dragao.js';
+import { montarDragao } from './dragao-pele.js';
+import { juntarComCores } from './pecas.js';
+import {
+  COR_NEVOA, bandeiraDoAcampamento, barraca, fogueira, mesaDoMapa, paredeDeNevoa, vultosDaNevoa,
+} from './pecas-alem.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -38,10 +44,13 @@ const corNoiteSombra = new THREE.Color(COR_NEVOA.paredeSombraNoite);
 const corTmpClara = new THREE.Color();
 const corTmpSombra = new THREE.Color();
 
+const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
+
 /**
  * Monta os elementos 3D da Fase 1 do “Além da névoa”:
  * - Na folha 1: a parede de névoa em x = 700 (escondida enquanto a névoa está fechada — V4).
- * - Na folha 2: a parede de volta em x = 900.
+ * - Na folha 2: a parede de volta em x = 900, o acampamento (barraca, fogueira, Mesa do Mapa, bandeira),
+ *   a luz da fogueira e o dragão-folha esperando.
  * - Nas duas: os vultos de nuvem usados apenas durante o `fechar` da travessia.
  */
 export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
@@ -58,6 +67,42 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   vultos.visible = false;
   grupo.add(vultos);
 
+  let luzFogueira = null;
+  let mesaVazia = null;
+  let mesaFeita = null;
+  let amigo = null;
+
+  if (folha === 2) {
+    const por = (obj, { x, z, giro = 0 }) => {
+      obj.position.set(x, chao(x, z), z);
+      obj.rotation.y = giro;
+      grupo.add(obj);
+      return obj;
+    };
+    por(juntarComCores(fogueira()), LUGAR.fogueira);
+    por(juntarComCores(barraca()), LUGAR.barraca);
+    mesaVazia = por(juntarComCores(mesaDoMapa({ feito: 0 })), LUGAR.mesa);
+    mesaFeita = por(juntarComCores(mesaDoMapa({ feito: 1 })), LUGAR.mesa);
+    mesaFeita.visible = false;
+    por(juntarComCores(bandeiraDoAcampamento()), LUGAR.bandeira);
+
+    luzFogueira = new THREE.PointLight(0xffa548, 14, 46, 1.35);
+    luzFogueira.position.set(A.x, A.altura + 2.4, A.z);
+    grupo.add(luzFogueira);
+
+    amigo = montarDragao({ especie: 'folha', idade: 1 });
+    amigo.raiz.name = 'alem-dragao-folha';
+    amigo.raiz.position.set(LUGAR.amigo.x, chao(LUGAR.amigo.x, LUGAR.amigo.z), LUGAR.amigo.z);
+    amigo.raiz.rotation.y = LUGAR.amigo.giro;
+    amigo.raiz.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    grupo.add(amigo.raiz);
+  }
+
   function atualizar(t, estado, {
     fatorNoite = 0,
     movimentoReduzido = false,
@@ -70,6 +115,18 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       corTmpSombra.copy(corDiaSombra).lerp(corNoiteSombra, fatorNoite);
       parede.userData.pintar(corTmpClara, corTmpSombra);
       parede.userData.atualizar(movimentoReduzido ? 0 : t);
+    }
+
+    if (folha === 2) {
+      if (luzFogueira) {
+        luzFogueira.intensity = THREE.MathUtils.lerp(14, 120, fatorNoite);
+      }
+      const temMapa = Boolean(estado?.alem?.mesa?.includes?.('pegadas'));
+      if (mesaVazia) mesaVazia.visible = !temMapa;
+      if (mesaFeita) mesaFeita.visible = temMapa;
+      if (amigo) {
+        aplicarPose(amigo, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+      }
     }
 
     if (travessia) {
@@ -87,6 +144,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     grupo,
     parede,
     vultos,
+    amigo,
+    luzFogueira,
+    folha: folhaDe(folha === 2 ? FOLHAS[2].x : FOLHAS[1].x),
     atualizar,
   };
 }
