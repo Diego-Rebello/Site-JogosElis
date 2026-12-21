@@ -378,7 +378,9 @@ export function criarCartaoMapaInteiroTela({ desenharFolha1, desenharFolha2, aoT
 
       const p = document.createElement('p');
       p.className = 'mapa-inteiro-frase';
-      p.innerHTML = `${FALAS_FASE5.cartaoFinal} <b>${nome}</b> · Dia ${dia}.`;
+      const bNome = document.createElement('b');
+      bNome.textContent = nome;
+      p.append(document.createTextNode(`${FALAS_FASE5.cartaoFinal} `), bNome, document.createTextNode(` · Dia ${dia}.`));
 
       const acoes = document.createElement('div');
       acoes.className = 'nevoa-acoes';

@@ -174,7 +174,7 @@ const NOME_ILHA = Object.fromEntries([
  * Controla a tela do Caderno da Exploradora: abas, grade de cartões, página de detalhe,
  * fotos em memória (`retratos.js`) e navegação completa pelo teclado.
  */
-export function criarCadernoTela({ retratos, aoFechar } = {}) {
+export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}) {
   const elTela = document.getElementById('tela-caderno');
   const elPagEsquerda = elTela?.querySelector?.('.pagina--esquerda');
   const elAbas = document.getElementById('caderno-abas');
@@ -669,6 +669,18 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
         renderizar(estadoAtual, { focarAtivo: true });
       });
       extrasAlem.push(btnRumos);
+    }
+    if (abaAtual === 'alem' && estado?.alem?.etapa === 'fim' && aoAbrirMapaInteiro) {
+      const btnMapaInteiro = document.createElement('button');
+      btnMapaInteiro.type = 'button';
+      btnMapaInteiro.className = 'aviso-botao';
+      btnMapaInteiro.textContent = 'Ver cartão: O mapa inteiro';
+      btnMapaInteiro.addEventListener('click', () => {
+        tocar('clique');
+        fechar();
+        aoAbrirMapaInteiro();
+      });
+      extrasAlem.push(btnMapaInteiro);
     }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),

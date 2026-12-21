@@ -2213,7 +2213,8 @@ async function iniciarJogo() {
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
       || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
       || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.())
-      || Boolean(coresAzulTela?.estaAberta?.()) || Boolean(estalactiteTela?.estaAberta?.());
+      || Boolean(coresAzulTela?.estaAberta?.()) || Boolean(estalactiteTela?.estaAberta?.())
+      || Boolean(nomeNevoaTela?.estaAberta?.()) || Boolean(mapaInteiroTela?.estaAberta?.());
   }
   // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
   // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
@@ -2235,6 +2236,7 @@ async function iniciarJogo() {
   });
   const cadernoTela = criarCadernoTela({
     retratos,
+    aoAbrirMapaInteiro: () => garantirMapaInteiroTela()?.abrir(estado),
     aoFechar: () => {
       teclas.clear();
       const p2 = estado.ilhaNova?.parte2;
@@ -2935,7 +2937,13 @@ async function iniciarJogo() {
       return;
     } else if (alemCena?.duracaoDaCena?.(tipo)) {
       alemCena.encerrarCenas();
+      esconderBtnPularNevoa();
       sincronizarAmbienteDoTempo();
+      if (tipo === 'nevoa-final' && alem()?.concluirCenaNevoaFinal) {
+        const resFim = alem().concluirCenaNevoaFinal(estado);
+        estado = resFim.estado;
+        processarEventosJogo(resFim.eventos);
+      }
       salvarAgora();
     } else if (ilhaParte2Cena?.duracaoDaCena?.(tipo)) {
       const fimP2 = expansao()?.fecharCenaParte2?.(estado, tipo);
@@ -3099,6 +3107,13 @@ async function iniciarJogo() {
       }
       if (ev.tipo === 'sopro') {
         tempoSoprando = 0.65;
+        if (!naFolha1 && alem()?.registrarSoproFase5) {
+          const rSopro = alem().registrarSoproFase5(estado);
+          if (rSopro.eventos?.length) {
+            estado = rSopro.estado;
+            processarEventosJogo(rSopro.eventos);
+          }
+        }
         if (ev.poder === 'brasa') tocar('soproFogo');
         if (ev.poder === 'gelo') tocar('soproGelo');
         if (ev.poder === 'canto') {
@@ -3227,6 +3242,16 @@ async function iniciarJogo() {
         tocar(ev.som);
       }
       if (ev.tipo === 'balaoFestaNoite') balaoFestaPendente = true;
+      if (ev.tipo === 'iniciarConversaNevoa') {
+        garantirNomeNevoaTela()?.abrir({ pularConversa: false });
+      }
+      if (ev.tipo === 'iniciarCenaNevoaFinal') {
+        iniciarCenaIlha('nevoa-final');
+        mostrarBtnPularNevoa();
+      }
+      if (ev.tipo === 'abrirCartaoMapaInteiro') {
+        garantirMapaInteiroTela()?.abrir(estado);
+      }
       if (ev.tipo === 'balaoPedido') abrirBalaoDoPedido(ev);
       if (ev.tipo === 'carimboParte3') {
         tocar('acerto');
@@ -3571,6 +3596,20 @@ async function iniciarJogo() {
         dicasDoVermelho += 1;
         mostrarConversaCoruja(res.dica, 6, a.FALANTE_AGUA, 'azul-dica-cor');
       }
+      return;
+    }
+    if (acao.tipo === 'alem-presente') {
+      const a = alem();
+      if (a?.entregarPresenteNevoa) {
+        const res = a.entregarPresenteNevoa(estado, acao.presente);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-conversa-nevoa') {
+      garantirNomeNevoaTela()?.abrir({ pularConversa: false });
       return;
     }
     if (acao.tipo === 'alem-estalactite') {
@@ -4510,6 +4549,62 @@ async function iniciarJogo() {
     return estalactiteTela;
   }
 
+  let nomeNevoaTela = null;
+  function garantirNomeNevoaTela() {
+    if (nomeNevoaTela) return nomeNevoaTela;
+    const criar = alem()?.criarTelaNomeNevoa;
+    if (!criar) return null;
+    nomeNevoaTela = criar({
+      aoConfirmar: (nomeBruto) => {
+        const res = alem()?.confirmarNomeDragaoNevoa?.(estado, nomeBruto, normalizarNome);
+        if (res) {
+          estado = res.estado;
+          processarEventosJogo(res.eventos);
+          salvarAgora();
+        }
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return nomeNevoaTela;
+  }
+
+  let mapaInteiroTela = null;
+  function garantirMapaInteiroTela() {
+    if (mapaInteiroTela) return mapaInteiroTela;
+    const criar = alem()?.criarCartaoMapaInteiroTela;
+    if (!criar) return null;
+    mapaInteiroTela = criar({
+      desenharFolha1: (cv) => desenharMapa(cv, { explorado: () => 1, folha: 1 }),
+      desenharFolha2: alem()?.desenharFolha2,
+      aoTirarFoto: () => pedirFoto(),
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return mapaInteiroTela;
+  }
+
+  let btnPularNevoa = null;
+  function mostrarBtnPularNevoa() {
+    if (!btnPularNevoa) {
+      btnPularNevoa = document.createElement('button');
+      btnPularNevoa.type = 'button';
+      btnPularNevoa.className = 'btn-pular-cena';
+      btnPularNevoa.textContent = 'Pular (Esc)';
+      btnPularNevoa.addEventListener('click', () => {
+        tocar('clique');
+        if (cenaIlhaAtiva?.tipo === 'nevoa-final') finalizarCenaIlha();
+      });
+      document.body.append(btnPularNevoa);
+    }
+    btnPularNevoa.hidden = false;
+  }
+  function esconderBtnPularNevoa() {
+    if (btnPularNevoa) btnPularNevoa.hidden = true;
+  }
+
   let fracaoTela = null;
   function garantirFracaoTela() {
     if (fracaoTela) return fracaoTela;
@@ -4766,6 +4861,17 @@ async function iniciarJogo() {
       cortinaDormir.classList.add('cortina-dormir--ativa');
     }
     carregarEstadoJogavel(salvoDisponivel);
+    if (querCortinaNevoa && cortinaNevoa) {
+      cortinaNevoa.classList.toggle('cortina-nevoa--arco-iris', estado?.alem?.etapa === 'fim');
+    }
+    if (!naFolha1 && estado.etapa === 'jogando' && !querCortinaNevoa) {
+      if (estado.alem?.etapa === 'nome') {
+        garantirNomeNevoaTela()?.abrir({ pularConversa: false });
+      } else if (estado.alem?.etapa === 'festa') {
+        iniciarCenaIlha('nevoa-final');
+        mostrarBtnPularNevoa();
+      }
+    }
     if (falaVolta) {
       mostrarConversaCoruja(falaVolta, 6);
     }
@@ -4841,6 +4947,8 @@ async function iniciarJogo() {
     if (fracaoTela?.tratarTecla?.(e)) return;
     if (coresAzulTela?.tratarTecla?.(e)) return;
     if (estalactiteTela?.tratarTecla?.(e)) return;
+    if (nomeNevoaTela?.tratarTecla?.(e)) return;
+    if (mapaInteiroTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {
@@ -4882,7 +4990,7 @@ async function iniciarJogo() {
 
     if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (podeFotografar({
-        etapa: estado.etapa, emCampoTexto, janelaAberta: temJanelaAberta(), cartaoFinal: cartaoFinalAberto,
+        etapa: estado.etapa, emCampoTexto, janelaAberta: temJanelaAberta(), cartaoFinal: cartaoFinalAberto || Boolean(mapaInteiroTela?.estaAberta?.()),
       })) pedirFoto();
       return;
     }
@@ -5686,6 +5794,7 @@ async function iniciarJogo() {
             travessiaAtiva.cortinaLigada = true;
             if (cortinaNevoaFala) cortinaNevoaFala.textContent = travessiaAtiva.falaCortina;
             cortinaNevoa.style.transition = `opacity ${movRed ? 0.4 : 0.8}s ease`;
+            cortinaNevoa.classList.toggle('cortina-nevoa--arco-iris', estado?.alem?.etapa === 'fim');
             cortinaNevoa.classList.add('cortina-nevoa--ativa');
             cortinaNevoa.setAttribute('aria-hidden', 'false');
           }
