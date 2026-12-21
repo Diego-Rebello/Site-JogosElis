@@ -6,7 +6,7 @@ import {
   diaLocal, progressoDe, resumirConquista,
 } from '../shared/conquistas-descobertas.js';
 import {
-  FIGURINHAS, conquistasDaAtividade, obterAlbum, obterConfiguracoes, obterEstado, registrarRodada,
+  FIGURINHAS, conquistasDaAtividade, obterAlbum, obterConfiguracoes, obterEstado, registrarFeitos, registrarRodada,
   salvarConfiguracoes, zerarAlbum,
 } from '../shared/descobertas.js';
 
@@ -445,12 +445,12 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
 
   it('entra no catálogo depois da Corrida 3D, com estreia, fã e cinco conquistas na página Cidade', () => {
     const atividades = ATIVIDADES_DESCOBERTAS.map(a => a.id);
-    expect(atividades.at(-1)).toBe(PASSEIO);
+    expect(atividades.at(-1)).toBe('vale-dos-dinos');
     expect(atividades.indexOf(PASSEIO)).toBe(atividades.indexOf('corrida-3d') + 1);
     expect(ATIVIDADES_DESCOBERTAS.find(a => a.id === PASSEIO)).toEqual({
       id: PASSEIO, nome: 'Passeio na Cidade', figura: 'carro', estreia: 'Primeiro passeio', fa: 'Motorista da cidade',
     });
-    expect(PAGINAS.map(p => p.id)).toEqual(['labirinto', 'cidade', 'brincadeiras', 'geral']);
+    expect(PAGINAS.map(p => p.id)).toEqual(['labirinto', 'cidade', 'dinos', 'brincadeiras', 'geral']);
     const daCidade = CONQUISTAS.filter(c => c.pagina === 'cidade');
     expect(daCidade.slice(0, 5).map(c => [c.id, c.nome, c.meta, c.figura])).toEqual([
       ['cidade-baloes', 'Pegador de balões', 10, '/figuras/cidade/balao.svg'],
@@ -511,13 +511,26 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     expect(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas).toEqual([]);
   });
 
-  it('“Explorador de brincadeiras” tem meta 12 e passa a exigir o Passeio na Cidade', () => {
+  it('“Explorador de brincadeiras” tem meta 13 e passa a exigir o Vale dos Dinos', () => {
     const explorador = CONQUISTAS.find(c => c.id === 'geral-todas');
-    expect(explorador.meta).toBe(12);
+    expect(explorador.meta).toBe(13);
     const armazenamento = criarArmazenamento();
-    ATIVIDADES_DESCOBERTAS.filter(a => a.id !== PASSEIO).forEach(a => registrarRodada(a.id, {}, armazenamento));
+    ATIVIDADES_DESCOBERTAS.filter(a => a.id !== 'vale-dos-dinos').forEach(a => registrarRodada(a.id, {}, armazenamento));
     expect(obterEstado(armazenamento).conquistas).not.toHaveProperty('geral-todas');
-    expect(ids(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas)).toContain('geral-todas');
+    const final = registrarRodada('vale-dos-dinos', {}, armazenamento);
+    expect(ids(final.conquistasNovas)).toContain('geral-todas');
+    expect(ids(final.conquistasNovas)).toContain('vale-dos-dinos-estreia');
+
+    // Quem já ganhou com 12 atividades num salvo antigo não perde a conquista.
+    const antigo = criarArmazenamento();
+    antigo.setItem('jogos-elis:descobertas', JSON.stringify({
+      versao: 2,
+      atividades: Object.fromEntries(
+        ATIVIDADES_DESCOBERTAS.filter(a => a.id !== 'vale-dos-dinos').map(a => [a.id, { rodadas: 1, ultimaEm: '2026-12-01T12:00:00.000Z' }]),
+      ),
+      conquistas: { 'geral-todas': '2026-12-01T12:00:00.000Z' },
+    }));
+    expect(obterAlbum(antigo).conquistas.find(c => c.id === 'geral-todas').ganha).toBe(true);
   });
 });
 
@@ -681,5 +694,62 @@ describe('Conquistas — P20 Etapa E6: marcas do helicóptero', () => {
     const todos = Object.values(MARCOS).map(m => m.tipo);
     registrarRodada(PASSEIO, { feitos: { fotos: todos } }, arm);
     expect(obterEstado(arm).marcas[PASSEIO].fotos).toEqual(todos);
+  });
+});
+
+describe('Conquistas — Vale dos Dinos (P21, Etapa 5B)', () => {
+  const VALE = 'vale-dos-dinos';
+  const tudo = { estrelas: 60, filhotes: 3, esqueleto: 1, argolas: 5, festa: 1 };
+  const DOS_DINOS = ['dinos-estrelas-10', 'dinos-estrelas-60', 'dinos-filhotes', 'dinos-esqueleto', 'dinos-argolas', 'dinos-festa'];
+
+  it('a página tem as 6 do plano', () => {
+    expect(ids(CONQUISTAS.filter(c => c.pagina === 'dinos'))).toEqual(DOS_DINOS);
+  });
+
+  it('guarda o maior de cada feito: recomeçar o vale não tira nada', () => {
+    const armazenamento = criarArmazenamento();
+    expect(ids(registrarFeitos(VALE, { estrelas: 12, filhotes: 1 }, armazenamento))).toEqual(['dinos-estrelas-10']);
+    expect(registrarFeitos(VALE, { estrelas: 2 }, armazenamento)).toEqual([]);
+    expect(obterEstado(armazenamento).marcas[VALE]).toEqual({ estrelas: 12, filhotes: 1, esqueleto: 0, argolas: 0, festa: 0 });
+    expect(ids(registrarFeitos(VALE, tudo, armazenamento))).toEqual(DOS_DINOS.slice(1));
+    expect(registrarFeitos(VALE, tudo, armazenamento)).toEqual([]);
+  });
+
+  it('feito no meio do jogo não conta rodada, figurinha nem dia', () => {
+    const armazenamento = criarArmazenamento();
+    registrarFeitos(VALE, tudo, armazenamento);
+    const estado = obterEstado(armazenamento);
+    expect(estado.atividades).toEqual({});
+    expect(estado.figurinhas).toEqual([]);
+    expect(estado.marcas.geral).toBeUndefined();
+  });
+
+  it('o álbum de quem já joga hoje não perde nada', () => {
+    // Um álbum como o publicado antes desta etapa: rodadas do vale sem marcas dele, e o resto da casa.
+    const antigo = {
+      versao: 2,
+      nome: 'Rael',
+      alternativas: 3,
+      atividades: { [VALE]: { rodadas: 11, ultimaEm: '2026-12-20T10:00:00.000Z' }, [PASSEIO]: { rodadas: 30, ultimaEm: '2026-12-19T10:00:00.000Z' }, 'toque-na-figura': { rodadas: 12, ultimaEm: '2026-09-10T10:00:00.000Z' } },
+      figurinhas: FIGURINHAS.slice(0, 9),
+      marcas: { geral: { dias: ['2026-12-18', '2026-12-19', '2026-12-20'] }, [PASSEIO]: { baloes: 14, casas: [1, 2, 3], estrelas: 21, novidadeDoFuturo: 7 }, [LABIRINTO]: { mapas: { 'rael-aventura-facil-1': 2 }, estrelas: 3, semDica: 1, usou: { ponte: 1 } } },
+      conquistas: { [`${VALE}-estreia`]: '2026-12-01T10:00:00.000Z', [`${VALE}-fa`]: '2026-12-20T10:00:00.000Z', 'cidade-baloes': '2026-12-19T10:00:00.000Z', 'lab-ponte': '2026-10-01T10:00:00.000Z' },
+    };
+    const armazenamento = criarArmazenamento(antigo);
+    const antes = obterAlbum(armazenamento);
+    registrarFeitos(VALE, { estrelas: 34, filhotes: 3, esqueleto: 1, argolas: 2, festa: 0 }, armazenamento);
+    const estado = obterEstado(armazenamento);
+    expect(estado.atividades).toEqual(antigo.atividades);
+    expect(estado.figurinhas).toEqual(antigo.figurinhas);
+    expect(estado.marcas).toMatchObject(antigo.marcas);
+    expect(estado.conquistas).toMatchObject(antigo.conquistas);
+    const depois = obterAlbum(armazenamento);
+    for (const c of antes.conquistas.filter(a => a.ganha)) expect(depois.conquistas.find(d => d.id === c.id)).toMatchObject({ ganha: true, ganhaEm: c.ganhaEm });
+    expect(depois.conquistas.filter(c => c.pagina === 'dinos' && c.ganha).map(c => c.id)).toEqual(['dinos-estrelas-10', 'dinos-filhotes', 'dinos-esqueleto']);
+  });
+
+  it('aguenta marcas estragadas do vale', () => {
+    const armazenamento = criarArmazenamento({ versao: 2, marcas: { [VALE]: 'oi' }, conquistas: {}, atividades: {}, figurinhas: [] });
+    expect(ids(registrarFeitos(VALE, { estrelas: 'x', argolas: 5, festa: -3 }, armazenamento))).toEqual(['dinos-argolas']);
   });
 });

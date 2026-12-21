@@ -141,6 +141,7 @@
         <div class="acoes">
           <button class="botao botao--sucesso" type="submit">Salvar configurações</button>
           <button class="botao botao--neutro" id="zerar" type="button">Zerar álbum</button>
+          <button class="botao botao--neutro" id="zerar-vale" type="button">Recomeçar o Vale dos Dinos</button>
         </div>
         <div id="mensagem" class="feedback" aria-live="polite"></div>
       </form>
@@ -165,6 +166,7 @@
     import { TEMAS } from '../shared/catalogo-figuras.js';
     import { definirMudo, estaMudo, tocar } from '../shared/sons.js';
     import { definirPreferencia, falarSequencia, preparar } from '../shared/fala.js';
+    import { apagarVale } from './vale-dos-dinos/chaves.js';
 
     const mensagem = document.getElementById('mensagem');
     const configuracoes = obterConfiguracoes();
@@ -240,6 +242,16 @@
       mensagem.textContent = apagou
         ? 'Álbum zerado. As configurações e o progresso da Elis continuam intactos.'
         : 'Não foi possível apagar o álbum neste navegador.';
+      mensagem.className = `feedback feedback--${apagou ? 'certo' : 'errado'}`;
+    });
+
+    document.getElementById('zerar-vale').addEventListener('click', () => {
+      tocar('clique');
+      if (!window.confirm('Quer mesmo recomeçar o Vale dos Dinos do começo? O álbum de figurinhas continua intacto.')) return;
+      const apagou = apagarVale(window.localStorage);
+      mensagem.textContent = apagou
+        ? 'Vale dos Dinos recomeçado. O álbum de figurinhas continua intacto.'
+        : 'Não foi possível recomeçar o Vale dos Dinos neste navegador.';
       mensagem.className = `feedback feedback--${apagou ? 'certo' : 'errado'}`;
     });
 

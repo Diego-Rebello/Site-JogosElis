@@ -129,6 +129,7 @@
 | P11 | Qual é o Intruso? | Média | P | Sonnet | P00 (pronta) |
 | P12 | Qual Vem Primeiro? | Baixa | M | Sonnet | P00 (pronta) |
 | P13 | Memória Pequena | Baixa | P | Sonnet | P00 (pronta) |
+| P21 | Vale dos Dinos (3D, silencioso, ajuda só no Enter) | Alta | G | Opus | `docs/planos/PLANO-P21-VALE-DOS-DINOS.md`; D1–D12 decididas em 2026-12-21; as 5 fases estão prontas (0A–5C) na branch `p21-vale-dos-dinos`, sem push; falta o Portão do Diego: jogar e decidir se vai para a `main` |
 
 **Ordem recomendada:** P09 → P10 (sem gravação nem banco, validam o fluxo) → P01 (a única que
 depende de áudio gravado) → P08, P11 → P12, P13 → J03 → J12 → J14. Motivo completo na seção 5.4.

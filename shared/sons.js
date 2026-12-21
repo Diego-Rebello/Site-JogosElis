@@ -517,6 +517,71 @@ const RECEITAS = {
   meioFio: ctx => {
     glissando(ctx, { de: 120, para: 68, duracao: 0.065, tipo: 'sine', volume: 0.09, inicio: 0 });
   },
+
+  // Passo macio e baixinho dos dinos no Vale dos Dinos (P21, 0D).
+  passo: (ctx, { fator = 1 } = {}) => {
+    glissando(ctx, { de: 110 * fator, para: 52 * fator, duracao: 0.055, tipo: 'sine', volume: 0.045, inicio: 0 });
+  },
+
+  // Rugido grave, curto e brincalhão do Tiranossauro (P21, 1E): nunca assusta.
+  rugido: ctx => {
+    glissando(ctx, { de: 165, para: 82, duracao: 0.42, tipo: 'sawtooth', volume: 0.09, inicio: 0 });
+    glissando(ctx, { de: 118, para: 62, duracao: 0.45, tipo: 'triangle', volume: 0.12, inicio: 0.02 });
+    const duracao = 0.42;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) dados[i] = Math.random() * 2 - 1;
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(340, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(1.1, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.08, t0 + 0.05);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
+
+  // Risadinha alegre dos amigos no sustinho de brincadeira e no esconde-esconde (P21, 1E e 2B).
+  risadinha: ctx => {
+    [587.33, 739.99, 659.25, 880.0].forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.075, tipo: 'triangle', volume: 0.1, inicio: i * 0.075 });
+    });
+  },
+
+  // Festa das estrelas (P21, 5A): cada dança é um pedacinho de música, sempre no mesmo tom.
+  danca: (ctx, { vez = 0 } = {}) => {
+    const frase = [[0, 2, 3, 4], [4, 3, 2, 3], [0, 0, 2, 4], [3, 2, 1, 0], [0, 2, 4, 4]][vez % 5];
+    frase.forEach((n, i) => {
+      nota(ctx, { frequencia: FREQUENCIAS_NOTAS[n], duracao: 0.17, tipo: 'triangle', volume: 0.13, inicio: i * 0.2 });
+      if (i % 2 === 0) nota(ctx, { frequencia: FREQUENCIAS_NOTAS[n] / 4, duracao: 0.14, tipo: 'triangle', volume: 0.12, inicio: i * 0.2 });
+    });
+  },
+
+  // Fogo de artifício de brincadeira (P21, 5A): um “puf” macio e brilhinhos, sem estouro.
+  fogos: ctx => {
+    glissando(ctx, { de: 240, para: 130, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0 });
+    [1568, 2093, 1760, 2349].forEach((frequencia, i) => {
+      nota(ctx, { frequencia, duracao: 0.07, tipo: 'sine', volume: 0.035, inicio: 0.1 + i * 0.09 });
+    });
+  },
+
+  // Quebrar pedra rachada na cabeçada do Tricerátops (P21, 2A): batida grave + 3 estalinhos de pedrinha.
+  quebrarPedra: ctx => {
+    glissando(ctx, { de: 145, para: 58, duracao: 0.16, tipo: 'triangle', volume: 0.14, inicio: 0 });
+    [520, 410, 620].forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.045, tipo: 'triangle', volume: 0.1, inicio: 0.06 + i * 0.055 });
+    });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

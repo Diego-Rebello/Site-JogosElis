@@ -51,6 +51,7 @@ const paginas = {
   'rael-grande-premio': 'rael/grande-premio/index.html',
   'rael-corrida-3d': 'rael/corrida-3d/index.html',
   'rael-passeio-na-cidade': 'rael/passeio-na-cidade/index.html',
+  'rael-vale-dos-dinos': 'rael/vale-dos-dinos/index.html',
 };
 
 export default defineConfig({

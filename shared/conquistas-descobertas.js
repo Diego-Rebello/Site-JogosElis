@@ -16,6 +16,7 @@
 
 export const LABIRINTO = 'meu-primeiro-labirinto';
 export const PASSEIO = 'passeio-na-cidade';
+export const VALE = 'vale-dos-dinos';
 
 /** Quantas figurinhas comuns o álbum tem (FIGURINHAS em descobertas.js). */
 export const TOTAL_FIGURINHAS = 18;
@@ -37,11 +38,13 @@ export const ATIVIDADES_DESCOBERTAS = [
   { id: 'grande-premio', nome: 'Grande Prêmio do Rael', figura: 'corrida/carro-de-corrida', estreia: 'Primeira bandeirada', fa: 'Campeão das pistas' },
   { id: 'corrida-3d', nome: 'Corrida 3D', figura: 'corrida/carro-de-corrida', estreia: 'Primeira corrida 3D', fa: 'Piloto 3D' },
   { id: PASSEIO, nome: 'Passeio na Cidade', figura: 'carro', estreia: 'Primeiro passeio', fa: 'Motorista da cidade' },
+  { id: VALE, nome: 'Vale dos Dinos', figura: 'dinossauro', estreia: 'Primeira aventura', fa: 'Amigo dos dinos' },
 ];
 
 export const PAGINAS = [
   { id: 'labirinto', nome: 'Labirinto', figura: '/figuras/carro.svg' },
   { id: 'cidade', nome: 'Cidade', figura: '/figuras/cidade/balao.svg' },
+  { id: 'dinos', nome: 'Vale dos Dinos', figura: '/figuras/dinos/ovo-pintado.svg' },
   { id: 'brincadeiras', nome: 'Brincadeiras', figura: '/figuras/dinossauro.svg' },
   { id: 'geral', nome: 'Geral', figura: '/figuras/sol.svg' },
 ];
@@ -275,6 +278,48 @@ const CONQUISTAS_DA_CIDADE = [
   },
 ].map(conquista => ({ ...conquista, pagina: 'cidade', atividade: PASSEIO }));
 
+const vale = contexto => contexto.marcas?.[VALE] || {};
+
+/** Conquistas do Vale dos Dinos (P21, Etapa 5B): o que ele já juntou no vale, sem conta de tempo nem de erro. */
+const CONQUISTAS_DOS_DINOS = [
+  {
+    id: 'dinos-estrelas-10', figura: 'estrela.svg', nome: 'Dez estrelinhas', meta: 10,
+    comoGanhar: 'Pegue dez estrelinhas no Vale dos Dinos.',
+    parabens: 'Você já pegou dez estrelinhas no vale!',
+    medir: contexto => numero(vale(contexto).estrelas),
+  },
+  {
+    id: 'dinos-estrelas-60', figura: 'dinos/ceu-de-estrelas.svg', nome: 'Céu cheio de estrelas', meta: 60,
+    comoGanhar: 'Pegue todas as sessenta estrelinhas do Vale dos Dinos.',
+    parabens: 'Você pegou todas as estrelinhas do vale!',
+    medir: contexto => numero(vale(contexto).estrelas),
+  },
+  {
+    id: 'dinos-filhotes', figura: 'dinos/filhote.svg', nome: 'Achei os filhotes', meta: 3,
+    comoGanhar: 'Ache os três filhotes escondidos atrás das pedras.',
+    parabens: 'Você achou os três filhotes escondidos!',
+    medir: contexto => numero(vale(contexto).filhotes),
+  },
+  {
+    id: 'dinos-esqueleto', figura: 'dinos/esqueleto.svg', nome: 'Esqueleto gigante', meta: 1,
+    comoGanhar: 'Junte os ossos e monte o esqueleto gigante.',
+    parabens: 'Você montou o esqueleto gigante!',
+    medir: contexto => numero(vale(contexto).esqueleto),
+  },
+  {
+    id: 'dinos-argolas', figura: 'dinos/argola.svg', nome: 'Voo das argolas', meta: 5,
+    comoGanhar: 'Voe por dentro das cinco argolas com o Pteranodonte.',
+    parabens: 'Você passou por dentro das cinco argolas!',
+    medir: contexto => numero(vale(contexto).argolas),
+  },
+  {
+    id: 'dinos-festa', figura: 'dinos/festa.svg', nome: 'Festa das estrelas', meta: 1,
+    comoGanhar: 'Dance com todos os amigos na festa do ninho.',
+    parabens: 'Você fez a festa das estrelas com os dinos!',
+    medir: contexto => numero(vale(contexto).festa),
+  },
+].map(conquista => ({ ...conquista, pagina: 'dinos', atividade: VALE }));
+
 const CONQUISTAS_DAS_BRINCADEIRAS = ATIVIDADES_DESCOBERTAS.flatMap(atividade => [
   atividade.estreia && {
     id: `${atividade.id}-estreia`, figura: `${atividade.figura}.svg`, nome: atividade.estreia, meta: 1,
@@ -324,7 +369,7 @@ function diasDiferentes(contexto) {
 
 /** O catálogo inteiro, na ordem em que aparece no álbum. */
 export const CONQUISTAS = [
-  ...CONQUISTAS_DO_LABIRINTO, ...CONQUISTAS_DA_CIDADE, ...CONQUISTAS_DAS_BRINCADEIRAS, ...CONQUISTAS_GERAIS,
+  ...CONQUISTAS_DO_LABIRINTO, ...CONQUISTAS_DA_CIDADE, ...CONQUISTAS_DOS_DINOS, ...CONQUISTAS_DAS_BRINCADEIRAS, ...CONQUISTAS_GERAIS,
 ]
   .map(conquista => Object.freeze({ ...conquista, figura: `/figuras/${conquista.figura}` }));
 
@@ -431,6 +476,15 @@ function acumularPasseio(anterior = {}, feitos = {}) {
 }
 
 /**
+ * Vale dos Dinos: os feitos são um retrato do que já está feito no vale, não o que foi feito agora. Vale o maior: recomeçar
+ * ou perder o jogo salvo não tira nada do álbum.
+ */
+function acumularVale(anterior = {}, feitos = {}) {
+  return Object.fromEntries(['estrelas', 'filhotes', 'esqueleto', 'argolas', 'festa']
+    .map(nome => [nome, Math.max(numero(anterior[nome]), numero(feitos[nome]))]));
+}
+
+/**
  * Soma os feitos de uma rodada às marcas e devolve marcas novas (não altera
  * as que vieram). Toda rodada marca o dia; o labirinto guarda também mapas,
  * estrelas, obstáculos e mapas sem dica; o Passeio na Cidade, balões, casas,
@@ -446,6 +500,7 @@ export function acumularFeitos(atividade, marcasRecebidas, feitos = {}, agora = 
     const anterior = marcas[PASSEIO] && typeof marcas[PASSEIO] === 'object' ? marcas[PASSEIO] : {};
     marcas[PASSEIO] = acumularPasseio(anterior, feitos || {});
   }
+  if (atividade === VALE) marcas[VALE] = acumularVale(marcas[VALE] && typeof marcas[VALE] === 'object' ? marcas[VALE] : {}, feitos || {});
   return marcas;
 }
 

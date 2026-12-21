@@ -233,6 +233,25 @@ export function registrarRodada(atividade, { figurinha, feitos } = {}, armazenam
   };
 }
 
+/**
+ * Guarda feitos sem contar rodada nem dar figurinha, para o que acontece no meio de um jogo sem fim (as estrelinhas do
+ * Vale dos Dinos). Devolve as conquistas novas; sem nada novo, não grava.
+ */
+export function registrarFeitos(atividade, feitos, armazenamento = armazenamentoPadrao()) {
+  const estado = obterEstado(armazenamento);
+  const dias = estado.marcas.geral;
+  const marcas = acumularFeitos(atividade, estado.marcas, feitos);
+  if (dias) marcas.geral = dias; else delete marcas.geral; // só rodada marca o dia
+  if (JSON.stringify(marcas) === JSON.stringify(estado.marcas)) return [];
+  estado.marcas = marcas;
+  const contexto = contextoDe(estado);
+  const agora = new Date().toISOString();
+  const novas = avaliarConquistas(contexto, estado.conquistas);
+  novas.forEach(conquista => { estado.conquistas[conquista.id] = agora; });
+  gravar(estado, armazenamento);
+  return novas.map(conquista => resumirConquista(conquista, contexto, estado.conquistas));
+}
+
 function contextoDe(estado) {
   return { atividades: estado.atividades, marcas: estado.marcas, figurinhas: estado.figurinhas };
 }

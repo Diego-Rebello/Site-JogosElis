@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="tema-rael">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Vale dos Dinos dos Jogos do Rael: passeie em 3D com os dinossauros, pegue estrelinhas e ajude os amigos.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Vale dos Dinos — Jogos do Rael">
+  <meta property="og:description" content="Vale dos Dinos dos Jogos do Rael: passeie em 3D com os dinossauros, pegue estrelinhas e ajude os amigos.">
+  <meta name="theme-color" content="#3f8fe0">
+  <title>Vale dos Dinos — Jogos do Rael</title>
+  <link rel="manifest" href="/rael.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/rael-192.png">
+  <link rel="icon" href="/icones/rael.svg">
+  <link rel="stylesheet" href="../../shared/base.css">
+  <link rel="stylesheet" href="../../shared/tema-rael.css">
+  <link rel="stylesheet" href="./vale-dos-dinos.css">
+  <script type="module" src="../../shared/pwa.js"></script>
+</head>
+<body>
+  <main class="palco-vale">
+    <canvas id="mundo" role="img" aria-label="Vale dos Dinos em 3D"></canvas>
+    <div id="hud" hidden></div>
+    <section id="tela-sem-webgl" class="veu" role="alert" aria-label="Este aparelho não consegue abrir o jogo em 3D" hidden>
+      <div class="placa sem-webgl">
+        <img class="sem-webgl__figura" src="/figuras/dinossauro.svg" alt="" width="140" height="140">
+        <a class="sem-webgl__casa" href="../index.html" aria-label="Voltar para o início">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M12 50L50 16l38 34M24 44v40h52V44" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M43 84V62h14v22" fill="#fff"/>
+          </svg>
+        </a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./tela.js"></script>
+</body>
+</html>

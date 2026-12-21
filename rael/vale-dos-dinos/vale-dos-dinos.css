@@ -1,0 +1,915 @@
+/* vale-dos-dinos.css — HUD e telas do Vale dos Dinos (base: docs/planos/p21-referencia/vale.css).
+   Regra da casa (D8): nenhum texto visível no jogo. Alvo de toque mínimo de 64 px. */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cfeeff;
+}
+
+.palco-vale {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#mundo {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#mundo[hidden],
+#hud[hidden],
+.hud-jogo[hidden],
+.veu[hidden],
+.missao[hidden],
+.acao[hidden],
+.balao[hidden],
+.aviso-dino[hidden],
+.figurinha-premio[hidden],
+.roteiro[hidden] {
+  display: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-family: var(--fonte-titulo, 'Fredoka One', system-ui, sans-serif);
+  color: #21384d;
+}
+
+#hud button {
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+#hud button:focus-visible,
+#hud a:focus-visible,
+.sem-webgl__casa:focus-visible {
+  outline: 4px solid var(--cor-foco, #0b6e83);
+  outline-offset: 4px;
+}
+
+.hud-jogo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.placa {
+  background: rgba(255, 252, 242, .94);
+  border: 4px solid #fff;
+  border-radius: 26px;
+  box-shadow: 0 4px 0 rgba(33, 56, 77, .22), 0 10px 24px rgba(33, 56, 77, .22);
+}
+
+.tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #21384d;
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 3px 0 #0d1d2b;
+}
+
+.tecla--espaco {
+  width: 74px;
+}
+
+.tecla--espaco::before {
+  content: '';
+  width: 44px;
+  height: 7px;
+  border: 3px solid #fff;
+  border-top: 0;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+/* estrelas da região: até 10 casas */
+.estrelas {
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: repeat(5, 36px);
+  gap: 4px 6px;
+}
+
+.estrelas img {
+  width: 36px;
+  height: 36px;
+  filter: grayscale(1) brightness(1.7) opacity(.42);
+}
+
+.estrelas .tem {
+  filter: none;
+}
+
+.estrelas .nova {
+  transform: scale(1.35) rotate(-8deg);
+}
+
+/* a missão: quem pediu e as casas do que falta. Sem texto */
+.missao {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  padding: 8px 20px 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.missao__quem {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #bfe3f7;
+  border: 4px solid #fff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.missao__quem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.missao__casa {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: #e3ecf2;
+  border: 3px dashed #a9bccb;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.missao__casa img {
+  width: 42px;
+  height: 42px;
+  filter: grayscale(1) opacity(.4);
+}
+
+.missao__casa--feita {
+  background: #fff1b8;
+  border: 3px solid #f2b632;
+}
+
+.missao__casa--feita img {
+  filter: none;
+}
+
+.redondo {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.pausa {
+  right: 18px;
+  top: 18px;
+  width: 72px;
+  height: 72px;
+}
+
+.pausa svg {
+  width: 40px;
+  height: 40px;
+}
+
+/* AJUDA: o único jeito de o jogo falar */
+.ajuda {
+  right: 24px;
+  bottom: 24px;
+  width: 116px;
+  height: 116px;
+  background: #ff8a2b;
+  border: 5px solid #fff;
+  box-shadow: 0 6px 0 #b9560d, 0 12px 26px rgba(33, 56, 77, .3);
+}
+
+.ajuda svg {
+  width: 74px;
+  height: 74px;
+}
+
+.ajuda .tecla {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+}
+
+.ajuda--chamando::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  border: 6px solid #ffd257;
+  opacity: .9;
+  pointer-events: none;
+}
+
+.ajuda--falando {
+  background: #2f9e58;
+  box-shadow: 0 6px 0 #1a6a38, 0 12px 26px rgba(33, 56, 77, .3);
+}
+
+.ajuda--falando::before,
+.ajuda--falando::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 255, 255, .85);
+  pointer-events: none;
+}
+
+.ajuda--falando::after {
+  inset: -28px;
+  opacity: .45;
+}
+
+/* ação (Espaço): só aparece com alguma coisa por perto */
+.acao {
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  width: 104px;
+  height: 104px;
+  background: #fff7dc;
+  border: 5px solid #ffc93c;
+}
+
+.acao img {
+  width: 62px;
+  height: 62px;
+}
+
+.acao .tecla {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* trocar de dino: 1 a 4; quem ainda não nasceu é um ovo */
+.dinos {
+  position: absolute;
+  left: 18px;
+  bottom: 26px;
+  display: flex;
+  gap: 12px;
+}
+
+.dinos button {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  padding: 0;
+  border-radius: 50%;
+  background: #cfe9f7;
+  border: 4px solid #fff;
+  box-shadow: 0 4px 0 rgba(33, 56, 77, .25);
+  box-sizing: border-box;
+}
+
+.dinos img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+}
+
+.dinos .ovo img {
+  width: 44px;
+  height: 44px;
+  margin: 14px;
+  border-radius: 0;
+  opacity: .75;
+}
+
+.dinos .ovo {
+  cursor: default;
+}
+
+.dinos .sou {
+  background: #ffe27a;
+  border-color: #ff9d2e;
+  transform: translateY(-8px) scale(1.12);
+}
+
+/* o botão de quem acabou de nascer, ou de quem a missão pede, fica aceso até ele trocar */
+.dinos .chamar {
+  background: #ffe27a;
+  border-color: #ffc93c;
+  box-shadow: 0 0 0 7px rgba(255, 210, 87, .75), 0 4px 0 rgba(33, 56, 77, .25);
+}
+
+.dinos .tecla {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* balão de pensamento em cima do amigo */
+.balao {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 34px;
+  box-shadow: 0 8px 20px rgba(33, 56, 77, .25);
+}
+
+.balao img {
+  width: 54px;
+  height: 54px;
+}
+
+.balao::before,
+.balao::after {
+  content: '';
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.balao::before {
+  width: 20px;
+  height: 20px;
+  left: calc(50% - 12px);
+  bottom: -16px;
+}
+
+.balao::after {
+  width: 11px;
+  height: 11px;
+  left: calc(50% + 4px);
+  bottom: -31px;
+}
+
+/* balão rápido de outro dino ao encostar em estrela inalcançável */
+.aviso-dino {
+  position: absolute;
+  left: 50%;
+  top: 148px;
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid #ffd257;
+  box-shadow: 0 8px 20px rgba(33, 56, 77, .25);
+  display: grid;
+  place-items: center;
+}
+
+.aviso-dino img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: block;
+}
+
+/* figurinha ganha ao concluir missão (sem texto) */
+.figurinha-premio {
+  position: absolute;
+  right: 24px;
+  top: 108px;
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: #fff7dc;
+  border: 4px solid #ffc93c;
+  box-shadow: 0 8px 20px rgba(33, 56, 77, .28);
+}
+
+.figurinha-premio img {
+  width: 68px;
+  height: 68px;
+  display: block;
+}
+
+/* conquista do álbum: a mesma caixa, redonda como medalha, com a fita embaixo */
+.figurinha-premio--conquista {
+  border-radius: 50%;
+  border-color: #ffb300;
+  background: radial-gradient(circle, #fffdf0 55%, #ffe58a);
+}
+
+.figurinha-premio--conquista::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  z-index: -1;
+  width: 48px;
+  height: 40px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #ff5d8f 50%, #e23f74 50%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 72%, 50% 100%, 25% 72%, 0 100%);
+}
+
+/* roteiro do adulto: só aparece em modo sem-fala ou aparelho sem voz após Enter */
+.roteiro {
+  position: absolute;
+  left: 50%;
+  bottom: 152px;
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 40px));
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: rgba(255, 252, 242, .96);
+  border: 3px solid #ff9d2e;
+  box-shadow: 0 8px 24px rgba(33, 56, 77, .22);
+  font-family: var(--fonte-leitura, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #21384d;
+  text-align: center;
+  pointer-events: auto;
+}
+
+/* pausa, começo e fim */
+.veu {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(18, 52, 78, .45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 26px;
+  padding: 34px 40px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+}
+
+.menu button {
+  width: 132px;
+  height: 132px;
+  border-radius: 34px;
+  border: 0;
+  background: #0f5aa8;
+  box-shadow: 0 7px 0 #0a3f77;
+  display: grid;
+  place-items: center;
+}
+
+.menu svg {
+  width: 74px;
+  height: 74px;
+}
+
+.menu .ir {
+  background: #2f9e58;
+  box-shadow: 0 7px 0 #1a6a38;
+}
+
+.comeco {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+}
+
+.comeco button {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  border: 7px solid #fff;
+  background: #2f9e58;
+  box-shadow: 0 8px 0 #1a6a38, 0 18px 34px rgba(33, 56, 77, .35);
+  display: grid;
+  place-items: center;
+}
+
+.comeco svg {
+  width: 84px;
+  height: 84px;
+  margin-left: 10px;
+}
+
+.sem-webgl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 34px 40px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+}
+
+.sem-webgl__figura {
+  width: 140px;
+  height: 140px;
+  display: block;
+}
+
+.sem-webgl__casa {
+  width: 132px;
+  height: 132px;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 34px;
+  background: #0f5aa8;
+  box-shadow: 0 7px 0 #0a3f77;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.sem-webgl__casa svg {
+  width: 74px;
+  height: 74px;
+}
+
+/* Animações só quando o sistema não pede movimento reduzido (máx. 1–2 Hz). */
+@keyframes pulso-ajuda {
+  0%, 100% { transform: scale(1); opacity: .9; }
+  50% { transform: scale(1.16); opacity: .35; }
+}
+
+@keyframes pulo-dino {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes onda-estrela {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.38) rotate(-8deg); }
+}
+
+@keyframes vira-casa {
+  0% { transform: rotateY(90deg); }
+  100% { transform: rotateY(0); }
+}
+
+/* ---- aparelho de toque: setas na tela, sem nome de tecla (setas.js) ---- */
+.setas {
+  display: none;
+}
+
+.toque .setas {
+  display: contents;
+}
+
+.toque .tecla {
+  display: none;
+}
+
+#mundo,
+.toque .setas .seta {
+  touch-action: none;
+}
+
+.setas .seta {
+  position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 4px solid #fff;
+  border-radius: 32px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.setas .seta svg {
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+}
+
+.setas .seta--esquerda {
+  left: calc(20px + env(safe-area-inset-left, 0px));
+}
+
+.setas .seta--direita {
+  left: calc(146px + env(safe-area-inset-left, 0px));
+}
+
+.setas .seta--frente {
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  width: 128px;
+  height: 128px;
+}
+
+.setas .seta--apertada {
+  background: #ffe27a;
+  border-color: #ff9d2e;
+}
+
+/* o polegar direito fica no ↑: a ação encosta nele, a ajuda sobe, e os dinos vão para baixo das estrelas */
+.toque .acao {
+  left: auto;
+  right: calc(166px + env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+}
+
+.toque .ajuda {
+  bottom: calc(180px + env(safe-area-inset-bottom, 0px));
+}
+
+.toque .dinos {
+  top: 146px;
+  bottom: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .estrelas .vira {
+    animation: vira-casa 0.35s ease-out;
+  }
+
+  .ajuda--chamando::before {
+    animation: pulso-ajuda 1.3s ease-in-out 3;
+  }
+
+  .dinos .chamar {
+    animation: pulo-dino 0.9s ease-in-out infinite;
+  }
+
+  .estrelas .onda {
+    animation: onda-estrela 0.5s ease-in-out 2;
+  }
+
+  .sem-webgl__casa:active,
+  .menu button:active,
+  .comeco button:active {
+    transform: translateY(4px);
+  }
+}
+
+@media (max-width: 900px) {
+  .estrelas {
+    left: 12px;
+    top: 12px;
+    grid-template-columns: repeat(5, 24px);
+    padding: 8px 10px;
+    gap: 3px 4px;
+  }
+
+  .estrelas img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .pausa {
+    right: 12px;
+    top: 12px;
+    width: 64px;
+    height: 64px;
+  }
+
+  .pausa svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .missao {
+    top: 90px;
+    padding: 6px 12px 6px 8px;
+    gap: 8px;
+  }
+
+  .missao__quem {
+    width: 58px;
+    height: 58px;
+  }
+
+  .missao__casa {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+  }
+
+  .missao__casa img {
+    width: 34px;
+    height: 34px;
+  }
+
+  .dinos {
+    left: 12px;
+    bottom: 16px;
+    gap: 6px;
+  }
+
+  .dinos button {
+    width: 64px;
+    height: 64px;
+  }
+
+  .dinos .ovo img {
+    width: 36px;
+    height: 36px;
+    margin: 10px;
+  }
+
+  .ajuda {
+    right: 14px;
+    bottom: 16px;
+    width: 82px;
+    height: 82px;
+  }
+
+  .ajuda svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  .acao {
+    width: 76px;
+    height: 76px;
+    bottom: 20px;
+  }
+
+  .acao img {
+    width: 46px;
+    height: 46px;
+  }
+
+  .menu {
+    gap: 16px;
+    padding: 22px 24px;
+  }
+
+  .menu button {
+    width: 88px;
+    height: 88px;
+    border-radius: 24px;
+  }
+
+  .menu svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .tecla {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .dinos {
+    display: grid;
+    grid-template-columns: repeat(2, 64px);
+    gap: 6px;
+    left: 10px;
+    bottom: 14px;
+  }
+
+  .ajuda {
+    right: 10px;
+    bottom: 14px;
+    width: 76px;
+    height: 76px;
+  }
+
+  .acao {
+    left: auto;
+    right: 12px;
+    bottom: 102px;
+    transform: none;
+    width: 72px;
+    height: 72px;
+  }
+
+  .missao__quem {
+    width: 50px;
+    height: 50px;
+  }
+
+  .missao__casa {
+    width: 40px;
+    height: 40px;
+  }
+
+  .missao__casa img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .roteiro {
+    bottom: 186px;
+    font-size: 0.95rem;
+  }
+}
+
+/* tablet em pé: a missão já está embaixo das estrelas; os dinos vão para baixo dela */
+@media (max-width: 900px) and (min-height: 521px) {
+  .toque .dinos {
+    top: 184px;
+  }
+}
+
+/* celular deitado: tudo um pouco menor, sem passar de 64 px para baixo */
+@media (max-height: 520px) {
+  .toque .dinos {
+    top: 108px;
+    gap: 8px;
+  }
+
+  .toque .dinos button {
+    width: 64px;
+    height: 64px;
+  }
+
+  .toque .dinos .ovo img {
+    width: 32px;
+    height: 32px;
+    margin: 12px;
+  }
+
+  .setas .seta {
+    width: 96px;
+    height: 96px;
+  }
+
+  .setas .seta--direita {
+    left: calc(128px + env(safe-area-inset-left, 0px));
+  }
+
+  .setas .seta--frente {
+    width: 104px;
+    height: 104px;
+  }
+
+  .toque .acao {
+    right: calc(138px + env(safe-area-inset-right, 0px));
+    width: 88px;
+    height: 88px;
+  }
+
+  .toque .ajuda {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+    width: 88px;
+    height: 88px;
+  }
+}
+
+/* celular em pé: a ação sobe para cima do ↑ */
+@media (max-width: 600px) {
+  .setas .seta {
+    width: 92px;
+    height: 92px;
+  }
+
+  .setas .seta--direita {
+    left: 122px;
+  }
+
+  .setas .seta--frente {
+    width: 108px;
+    height: 108px;
+  }
+
+  .toque .acao {
+    right: 32px;
+    bottom: 148px;
+  }
+
+  .toque .ajuda {
+    right: 28px;
+    bottom: 246px;
+  }
+}
