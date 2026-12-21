@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). Nenhum código do jogo foi escrito. Próxima: Etapa 0A.
+> de brincadeira). **Etapa 0A pronta** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0B.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -386,6 +386,14 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - Reaproveitar o renderizador e o laço. Tela “sem WebGL”: figura e botão de casa.
 - Parâmetros só no `npm run dev`: `?vista=`, `?parado`, `?medir`, `?dino=`, `?em=x,z`, `?passo=`.
 - **Aceite:** a página abre vazia, com céu, 0 erros no `npm run conferir`; nenhum arquivo dos dragões mudou (`git diff --stat`).
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/index.html`, `vale-dos-dinos.css`, `tela.js`, `chaves.js`, entrada `'rael-vale-dos-dinos'` em `vite.config.ts` (sem cartão em `rael/index.html`) e `tests/vale-dos-dinos-0a.test.js`.
+> - **Céu e laço:** reaproveita `criarRenderizador` e `QUALIDADES` de `Games/ilhas-dos-dragoes/cena/renderizador.js`, com a névoa própria do vale `[95, 330]`, domo `CEU = { alto: 0x3f8fe0, baixo: 0xcfeeff }` e luzes da referência. Opções de inspeção (`?vista=`, `?parado`, `?medir`, `?dino=`, `?em=`, `?passo=`) e `window.__cena` só em `import.meta.env.DEV`.
+> - **Sem WebGL:** tela `#tela-sem-webgl` com `dinossauro.svg` e link de casa (sem texto visível). Botão `132×132` em `1366×768` e `104×104` em `360×640`, sem rolagem horizontal.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `calls=1`, `tri=624`, `textoBody=""`, 0 erros (tanto em `?parado&medir`, quanto na página viva com teclas, quanto com `--disable-webgl`). Capturas: `docs/planos/p21-capturas/0a-ceu.jpg` e `0a-sem-webgl.jpg`.
+> - **Verificação:** `tests/vale-dos-dinos-0a.test.js` (5/5; demais 1.678 testes verdes na rodada anterior), `typecheck`, `build` (SW com 457 itens) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 0A. Próxima: Etapa 0B (o vale).
 
 **0B · O vale**
 - `vale.js` e `plantas.js` da referência; `terreno.js` com 4 setores; plantas, pedras, lago liso, serra, nuvens e vulcão.

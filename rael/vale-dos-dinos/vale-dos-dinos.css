@@ -1,0 +1,127 @@
+/* vale-dos-dinos.css — HUD e telas do Vale dos Dinos (base: docs/planos/p21-referencia/vale.css).
+   Regra da casa (D8): nenhum texto visível no jogo. Alvo de toque mínimo de 64 px. */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cfeeff;
+}
+
+.palco-vale {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#mundo {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#mundo[hidden],
+#hud[hidden],
+.veu[hidden] {
+  display: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--fonte-titulo, 'Fredoka One', system-ui, sans-serif);
+  color: #21384d;
+}
+
+.placa {
+  background: rgba(255, 252, 242, .94);
+  border: 4px solid #fff;
+  border-radius: 26px;
+  box-shadow: 0 4px 0 rgba(33, 56, 77, .22), 0 10px 24px rgba(33, 56, 77, .22);
+}
+
+.veu {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(18, 52, 78, .45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.sem-webgl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 34px 40px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+}
+
+.sem-webgl__figura {
+  width: 140px;
+  height: 140px;
+  display: block;
+}
+
+.sem-webgl__casa {
+  width: 132px;
+  height: 132px;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 34px;
+  background: #0f5aa8;
+  box-shadow: 0 7px 0 #0a3f77;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.sem-webgl__casa svg {
+  width: 74px;
+  height: 74px;
+}
+
+.sem-webgl__casa:focus-visible {
+  outline: 4px solid var(--cor-foco, #0b6e83);
+  outline-offset: 4px;
+}
+
+.sem-webgl__casa:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #0a3f77;
+}
+
+@media (max-width: 480px) {
+  .sem-webgl {
+    gap: 20px;
+    padding: 24px 20px;
+  }
+
+  .sem-webgl__figura {
+    width: 112px;
+    height: 112px;
+  }
+
+  .sem-webgl__casa {
+    width: 104px;
+    height: 104px;
+  }
+
+  .sem-webgl__casa svg {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sem-webgl__casa:active {
+    transform: none;
+  }
+}
