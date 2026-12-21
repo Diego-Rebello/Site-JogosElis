@@ -41,11 +41,11 @@ describe('N1C — terreno e peças do acampamento', () => {
     }
   });
 
-  it('as 4 peças sólidas do acampamento entram em criarObstaculos(2)', () => {
+  it('as 4 peças sólidas do acampamento e o farol entram em criarObstaculos(2)', () => {
     const obs = obstaculosDoAlem();
-    expect(obs).toHaveLength(4);
+    expect(obs).toHaveLength(5);
     const lista = criarObstaculos(2);
-    for (const tipo of ['barraca', 'fogueira', 'mesaDoMapa', 'bandeiraAcamp']) {
+    for (const tipo of ['barraca', 'fogueira', 'mesaDoMapa', 'bandeiraAcamp', 'farolAlem']) {
       expect(lista.some(o => o.tipo === tipo)).toBe(true);
     }
   });

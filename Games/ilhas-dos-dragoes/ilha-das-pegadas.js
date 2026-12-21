@@ -1,11 +1,13 @@
-// ilha-das-pegadas.js — a primeira ilha do outro lado, em números (PURO).
+// ilha-das-pegadas.js — a Ilha das Pegadas definitiva, em números (PURO).
 //
-// Referência R4 do “Além da névoa”. O jogo copia este arquivo para Games/ilhas-dos-dragoes/ (Etapa N1B)
+// Referência R5 do “Além da névoa”. O jogo copia este arquivo para Games/ilhas-dos-dragoes/ (Etapa N2A)
 // trocando só o import por `from './mundo.js'`.
 //
-// O QUE VALE: o centro, o raio e a PRAIA OESTE (x < 1130), onde fica o acampamento.
-// O QUE É RASCUNHO: o miolo (paredões, vulcão, vale). A R5 desenha o definitivo, com o rio e os lugares
-// das missões, e não pode mexer na praia oeste. Um teste guarda as alturas da praia.
+// INVARIANTES:
+// - Centro (1235, 20), raio 185, semente 8117.
+// - A praia oeste (x <= 1132) é bit a bit idêntica à da R4: qualquer mudança nova é multiplicada por
+//   `passoSuave(1132, 1152, x)`.
+// - O farol fica exatamente no centro (1235, 20), dando rumo de 90° até a ilha do Dragão-Névoa (2110, 20).
 
 import { FUNDO_DO_MAR, limitar, passoSuave, ruidoFractal } from './mundo.js';
 
@@ -15,7 +17,7 @@ export const ILHA_DAS_PEGADAS = Object.freeze({
   x: 1235, z: 20, raio: 185, altura: 52, semente: 8117,
 });
 
-/** As 4 ilhas da folha 2 (proposta, seção 3). Só a das Pegadas tem relevo na Fase 1. */
+/** As 4 ilhas da folha 2 (proposta, seção 3). */
 export const ILHAS_DO_ALEM = Object.freeze({
   pegadas: Object.freeze({ nome: 'Ilha das Pegadas', x: 1235, z: 20, raio: 185 }),
   jardim: Object.freeze({ nome: 'Jardim Gigante', x: 1695, z: -395, raio: 175 }),
@@ -26,8 +28,155 @@ export const ILHAS_DO_ALEM = Object.freeze({
 /** O acampamento: um terraço plano de 17 m na praia oeste (J5), a 3 m da água. */
 export const ACAMPAMENTO = Object.freeze({ x: 1094, z: 20, plano: 17, altura: 3 });
 
+/**
+ * O rio do vale: braço de água ao nível do mar (y = 0) que nasce no pé sul do vulcão,
+ * passa por um trecho fundo (profundidade > 1,2 m), forma o raso (profundidade <= 1,0 m)
+ * e deságua na costa sudeste. Cada ponto é `[x, z, meiaLargura, fundo]`.
+ */
+export const RIO_PEGADAS = Object.freeze({
+  pontos: Object.freeze([
+    Object.freeze([1276, -12, 8.5, -1.6]),
+    Object.freeze([1272, 16, 9.5, -2.0]),
+    Object.freeze([1266, 46, 10.5, -2.2]),
+    Object.freeze([1274, 72, 11.0, -1.8]),
+    Object.freeze([1288, 95, 13.0, -0.65]), // o raso (<= 1,0 m): travessia do filhote
+    Object.freeze([1306, 126, 12.0, -1.7]),
+    Object.freeze([1324, 166, 14.0, -2.8]),
+  ]),
+  raso: Object.freeze({ x: 1288, z: 95, raio: 15, fundo: -0.65 }),
+});
+
+/** Os lugares fixos da Ilha das Pegadas (todos com x >= 1155, no seco, inclinação < 0,35). */
+export const LUGARES_PEGADAS = Object.freeze({
+  farol: Object.freeze({ x: 1235, z: 20, raio: 12, altura: 7.4 }),
+  posto: Object.freeze({ x: 1170, z: 12, raio: 9, altura: 6.4 }),
+  trilhaFina: Object.freeze({
+    x: 1185, z: -30, fimX: 1212, fimZ: -55, donoX: 1218, donoZ: -58, raio: 9, altura: 6.6,
+  }),
+  trilhaGordinha: Object.freeze({
+    x: 1192, z: 54, fimX: 1215, fimZ: 86, donoX: 1218, donoZ: 92, raio: 9, altura: 6.6,
+  }),
+  trilhaRedonda: Object.freeze({
+    x: 1304, z: 24, fimX: 1326, fimZ: 38, donoX: 1330, donoZ: 42, raio: 9, altura: 6.6,
+  }),
+  filhote: Object.freeze({ x: 1236, z: 62, raio: 8, altura: 5.8 }),
+  raso: Object.freeze({ x: 1288, z: 95, raio: 14 }),
+  manada: Object.freeze({ x: 1330, z: 42, raio: 24, altura: 6.6 }),
+  moita: Object.freeze({ x: 1223, z: 14, raio: 6, altura: 7.0 }),
+  fujao: Object.freeze({ x: 1231, z: 24, raio: 6, altura: 7.2 }),
+  pegadona: Object.freeze({ x: 1248, z: 8, raio: 8, altura: 7.2 }),
+  ramo: Object.freeze({ x: 1254, z: 11, raio: 5, altura: 7.2 }),
+});
+
+/** Dados das 3 trilhas da régua (N2B) e da pegada gigante (N2E). */
+export const TRILHAS_PEGADAS = Object.freeze([
+  Object.freeze({
+    id: 'fina',
+    nome: 'Pegada fina',
+    entradaId: 'pegada-fina',
+    figura: 'pegada-garra',
+    donoId: 'cacador',
+    donoNome: 'Caçador pequeno',
+    pegadaCm: 15,
+    pernaCm: 60,
+    unidade: 'cm',
+    descricao: '3 dedos finos, com ponta de garra',
+    inicio: Object.freeze({ x: LUGARES_PEGADAS.trilhaFina.x, z: LUGARES_PEGADAS.trilhaFina.z }),
+    fim: Object.freeze({ x: LUGARES_PEGADAS.trilhaFina.fimX, z: LUGARES_PEGADAS.trilhaFina.fimZ }),
+    dono: Object.freeze({ x: LUGARES_PEGADAS.trilhaFina.donoX, z: LUGARES_PEGADAS.trilhaFina.donoZ }),
+  }),
+  Object.freeze({
+    id: 'gordinha',
+    nome: 'Pegada gordinha',
+    entradaId: 'pegada-gordinha',
+    figura: 'pegada-gorda',
+    donoId: 'tres-dedos',
+    donoNome: 'Três-dedos',
+    pegadaCm: 30,
+    pernaCm: 120,
+    unidade: 'cm',
+    descricao: '3 dedos largos e redondos, sem garra',
+    inicio: Object.freeze({ x: LUGARES_PEGADAS.trilhaGordinha.x, z: LUGARES_PEGADAS.trilhaGordinha.z }),
+    fim: Object.freeze({ x: LUGARES_PEGADAS.trilhaGordinha.fimX, z: LUGARES_PEGADAS.trilhaGordinha.fimZ }),
+    dono: Object.freeze({ x: LUGARES_PEGADAS.trilhaGordinha.donoX, z: LUGARES_PEGADAS.trilhaGordinha.donoZ }),
+  }),
+  Object.freeze({
+    id: 'redonda',
+    nome: 'Pegada redonda',
+    entradaId: 'pegada-redonda',
+    figura: 'pegada-redonda',
+    donoId: 'pescocudo',
+    donoNome: 'Pescoçudo',
+    pegadaCm: 75,
+    pernaCm: 300,
+    unidade: 'cm',
+    descricao: 'redonda e enorme',
+    inicio: Object.freeze({ x: LUGARES_PEGADAS.trilhaRedonda.x, z: LUGARES_PEGADAS.trilhaRedonda.z }),
+    fim: Object.freeze({ x: LUGARES_PEGADAS.trilhaRedonda.fimX, z: LUGARES_PEGADAS.trilhaRedonda.fimZ }),
+    dono: Object.freeze({ x: LUGARES_PEGADAS.trilhaRedonda.donoX, z: LUGARES_PEGADAS.trilhaRedonda.donoZ }),
+  }),
+]);
+
+export const PEGADONA = Object.freeze({
+  id: 'pegadona',
+  nome: 'Pegada gigante',
+  figura: 'pegada',
+  donoId: 'nenhum',
+  donoNome: 'Nenhum desses!',
+  pegadaM: 4,
+  pernaM: 16,
+  unidade: 'm',
+  x: LUGARES_PEGADAS.pegadona.x,
+  z: LUGARES_PEGADAS.pegadona.z,
+});
+
 const C = ILHA_DAS_PEGADAS;
 const VULCAO = Object.freeze({ x: 1300, z: -48, raio: 92, altura: 50 });
+
+/** Platôs suaves para os lugares de missão (todos com x >= 1155). */
+const PLATOS = Object.freeze([
+  [LUGARES_PEGADAS.farol.x, LUGARES_PEGADAS.farol.z, 12, 22, LUGARES_PEGADAS.farol.altura],
+  [LUGARES_PEGADAS.pegadona.x, LUGARES_PEGADAS.pegadona.z, 9, 17, LUGARES_PEGADAS.pegadona.altura],
+  [LUGARES_PEGADAS.posto.x, LUGARES_PEGADAS.posto.z, 9, 18, LUGARES_PEGADAS.posto.altura],
+  [LUGARES_PEGADAS.trilhaFina.x, LUGARES_PEGADAS.trilhaFina.z, 9, 17, LUGARES_PEGADAS.trilhaFina.altura],
+  [LUGARES_PEGADAS.trilhaFina.fimX, LUGARES_PEGADAS.trilhaFina.fimZ, 8, 16, LUGARES_PEGADAS.trilhaFina.altura],
+  [LUGARES_PEGADAS.trilhaGordinha.x, LUGARES_PEGADAS.trilhaGordinha.z, 9, 17, LUGARES_PEGADAS.trilhaGordinha.altura],
+  [LUGARES_PEGADAS.trilhaGordinha.fimX, LUGARES_PEGADAS.trilhaGordinha.fimZ, 9, 18, LUGARES_PEGADAS.trilhaGordinha.altura],
+  [LUGARES_PEGADAS.trilhaRedonda.x, LUGARES_PEGADAS.trilhaRedonda.z, 9, 17, LUGARES_PEGADAS.trilhaRedonda.altura],
+  [LUGARES_PEGADAS.manada.x, LUGARES_PEGADAS.manada.z, 22, 34, LUGARES_PEGADAS.manada.altura],
+  [LUGARES_PEGADAS.filhote.x, LUGARES_PEGADAS.filhote.z, 9, 17, LUGARES_PEGADAS.filhote.altura],
+]);
+
+/** Distância, meia-largura e fundo alvo do ponto mais próximo do rio do vale. */
+export function amostraDoRio(x, z) {
+  const pts = RIO_PEGADAS.pontos;
+  let melhorDist = Infinity;
+  let melhorLarg = 10;
+  let melhorFundo = -1.8;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const [ax, az, aw, af] = pts[i];
+    const [bx, bz, bw, bf] = pts[i + 1];
+    const vx = bx - ax;
+    const vz = bz - az;
+    const lenSq = vx * vx + vz * vz || 1;
+    const t = limitar(((x - ax) * vx + (z - az) * vz) / lenSq, 0, 1);
+    const px = ax + vx * t;
+    const pz = az + vz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < melhorDist) {
+      melhorDist = d;
+      melhorLarg = aw + (bw - aw) * t;
+      melhorFundo = af + (bf - af) * t;
+    }
+  }
+  return { dist: melhorDist, largura: melhorLarg, fundo: melhorFundo };
+}
+
+/** Retorna true quando `(x, z)` está dentro do leito do rio (inclusive o raso). */
+export function estaNoRio(x, z, folga = 0) {
+  const a = amostraDoRio(x, z);
+  return a.dist <= a.largura + folga;
+}
 
 /** Altura do chão da ilha em (x, z); −Infinity longe dela. */
 export function alturaDaIlhaDasPegadas(x, z) {
@@ -61,6 +210,33 @@ export function alturaDaIlhaDasPegadas(x, z) {
   h += (Math.min(rampa, 4.2) - h) * naPraia;
   const dAc = Math.hypot(x - ACAMPAMENTO.x, z - ACAMPAMENTO.z);
   h += (ACAMPAMENTO.altura - h) * (1 - passoSuave(ACAMPAMENTO.plano, ACAMPAMENTO.plano * 1.7, dAc));
+
+  // === Daqui para baixo: apenas x > 1132 (protege 100% da praia oeste da R4) ===
+  const mascaraLeste = passoSuave(1132, 1152, x);
+  if (mascaraLeste > 0) {
+    let hm = h;
+    // 1. Platôs suaves dos lugares de missão
+    for (const [px, pz, rInterno, rExterno, alt] of PLATOS) {
+      const dp = Math.hypot(x - px, z - pz);
+      if (dp < rExterno) {
+        const w = 1 - passoSuave(rInterno, rExterno, dp);
+        hm += (alt - hm) * w;
+      }
+    }
+    // 2. O rio do vale (canal fundo + raso <= 1 m na travessia da manada)
+    const rio = amostraDoRio(x, z);
+    if (rio.dist < rio.largura + 14) {
+      const wRio = 1 - passoSuave(rio.largura * 0.58, rio.largura + 9, rio.dist);
+      hm += (rio.fundo - hm) * wRio;
+    }
+    // 3. O raso garantido: fundo em torno de -0,65 m
+    const dr = Math.hypot(x - RIO_PEGADAS.raso.x, z - RIO_PEGADAS.raso.z);
+    if (dr < RIO_PEGADAS.raso.raio + 6) {
+      const wRaso = 1 - passoSuave(RIO_PEGADAS.raso.raio * 0.5, RIO_PEGADAS.raso.raio + 6, dr);
+      hm += (RIO_PEGADAS.raso.fundo - hm) * wRaso;
+    }
+    h += (hm - h) * mascaraLeste;
+  }
   return h;
 }
 

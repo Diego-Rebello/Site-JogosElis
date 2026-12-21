@@ -26,6 +26,7 @@ import { criarAlem, criarFixtureAlem } from './apoio/ilhas-alem.js';
 const ler = arq => readFileSync(new URL(`../${arq}`, import.meta.url), 'utf8');
 const JOGO = 'Games/ilhas-dos-dragoes/';
 const R4 = 'docs/planos/j16-nevoa-r4/';
+const R5 = 'docs/planos/j16-nevoa-r5/';
 const semImports = texto => texto.replace(/ from '[^']*';/g, '');
 const { CENARIO_DO_ALEM, ACAMPAMENTO, ilhaDasPegadas } = pedacoAlem;
 const naPraia = { x: ACAMPAMENTO.x, y: 3, z: ACAMPAMENTO.z, modo: 'chao', direcao: 0 };
@@ -48,19 +49,23 @@ describe('o pedaço alem.js', () => {
   it('exporta tudo o que os arquivos dele exportam (um nome repetido sumiria calado)', async () => {
     const arquivos = await Promise.all([
       import('../Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('../Games/ilhas-dos-dragoes/travessia.js'),
-      import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-telas.js'),
-      import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/alem.js'),
+      import('../Games/ilhas-dos-dragoes/alem-ilhas.js'),
+      import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-fase2.js'),
+      import('../Games/ilhas-dos-dragoes/alem-telas.js'),
+      import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/pecas-pegadas.js'),
+      import('../Games/ilhas-dos-dragoes/cena/alem.js'),
     ]);
     const todos = arquivos.flatMap(a => Object.keys(a));
     expect(todos.sort()).toEqual(Object.keys(pedacoAlem).sort());
   });
 
   it.each([
-    ['ilha-das-pegadas.js', 'ilha-das-pegadas.js'],
-    ['travessia.js', 'travessia.js'],
-    ['cena/pecas-alem.js', 'pecas-alem.js'],
-  ])('%s é a cópia da R4, trocando só os imports', (noJogo, naR4) => {
-    expect(semImports(ler(JOGO + noJogo))).toBe(semImports(ler(R4 + naR4)));
+    ['ilha-das-pegadas.js', R5 + 'ilha-das-pegadas.js'],
+    ['travessia.js', R4 + 'travessia.js'],
+    ['cena/pecas-alem.js', R4 + 'pecas-alem.js'],
+    ['cena/pecas-pegadas.js', R5 + 'pecas-pegadas.js'],
+  ])('%s é a cópia da referência, trocando só os imports', (noJogo, naRef) => {
+    expect(semImports(ler(JOGO + noJogo))).toBe(semImports(ler(naRef)));
   });
 
   it('o principal só chega nele pela ponte', () => {
@@ -184,7 +189,7 @@ describe('a cena da folha 2', () => {
       expect(Math.hypot(i.x - ACAMPAMENTO.x, i.z - ACAMPAMENTO.z)).toBeGreaterThanOrEqual(ACAMPAMENTO.plano + 5);
       expect(Math.hypot(i.x - 1235, i.z - 20)).toBeGreaterThanOrEqual(12);
     }
-    expect(contagem).toEqual({ samambaia: 420, arvoreF2: 90, arvore: 60, palmeira: 34, rochaP: 60 });
+    expect(contagem).toEqual({ samambaia: 260, arvoreF2: 65, arvore: 45, palmeira: 24, rochaP: 42 });
     expect(espalharMundo([], 2).porIlha).toEqual(porIlha);
   });
 
@@ -219,7 +224,7 @@ describe('a cena da folha 2', () => {
 describe('obstáculos e capim por folha', () => {
   it('cada folha tem a sua lista, e as árvores da ilha nova seguram o dragão', () => {
     const daFolha2 = criarObstaculos(2);
-    expect(daFolha2.length).toBe(90 + 60 + 34 + 60 + 4);
+    expect(daFolha2.length).toBe(65 + 45 + 24 + 42 + 5);
     expect(daFolha2.every(o => folhaDe(o.x) === 2)).toBe(true);
     expect(criarObstaculos().every(o => folhaDe(o.x) === 1)).toBe(true);
     const arvore = daFolha2.find(o => o.tipo === 'arvoreF2');

@@ -2,7 +2,10 @@
 
 import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
-import { ACAMPAMENTO } from './ilha-das-pegadas.js';
+import {
+  candidatosAcaoPegadas, pistaDaFase2, atualizarFase2,
+} from './alem-fase2.js';
+import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import {
   LUGARES_DA_MESA, PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E,
@@ -50,9 +53,14 @@ export const PISTAS_DO_ALEM = Object.freeze({
     desafio: 'Chegue perto da Mesa do Mapa e aperte E.',
   }),
   pegadas: Object.freeze({
-    passeio: 'Ainda tem névoa demais no resto da ilha.',
-    aventura: 'Ainda tem névoa demais no resto da ilha.',
-    desafio: 'Ainda tem névoa demais no resto da ilha.',
+    passeio: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
+    aventura: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
+    desafio: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
+  }),
+  'duas-ilhas': Object.freeze({
+    passeio: 'Ainda tem névoa demais por ali.',
+    aventura: 'Ainda tem névoa demais por ali.',
+    desafio: 'Ainda tem névoa demais por ali.',
   }),
 });
 
@@ -70,6 +78,10 @@ export function alvoDoAlem(estado, { lugarPorId } = {}) {
       return { x: ACAMPAMENTO.x, y: ACAMPAMENTO.altura + 2, z: ACAMPAMENTO.z, nome: 'Acampamento' };
     case 'mesa':
       return { x: PECAS_DO_ACAMPAMENTO.mesa.x, y: ACAMPAMENTO.altura + 2, z: PECAS_DO_ACAMPAMENTO.mesa.z, nome: 'Mesa do Mapa' };
+    case 'pegadas': {
+      const p2 = pistaDaFase2(estado, estado?.nivel ?? 'aventura');
+      return p2?.marco ? { x: p2.marco.x, y: LUGARES_PEGADAS.farol.altura + 2, z: p2.marco.z, nome: 'Ilha das Pegadas' } : null;
+    }
     default:
       return null;
   }
@@ -78,7 +90,11 @@ export function alvoDoAlem(estado, { lugarPorId } = {}) {
 /** Formata a pista da Coruja para o “Além da névoa” conforme o nível. */
 export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoEntre } = {}) {
   const etapa = estado?.alem?.etapa ?? 'chamado';
-  const modelos = PISTAS_DO_ALEM[etapa] ?? PISTAS_DO_ALEM.pegadas;
+  if (etapa === 'pegadas') {
+    const p2 = pistaDaFase2(estado, nivel, { rumoEntre });
+    if (p2) return p2;
+  }
+  const modelos = PISTAS_DO_ALEM[etapa] ?? PISTAS_DO_ALEM['duas-ilhas'];
   const texto = modelos[nivel] ?? modelos.aventura;
   const alvo = alvoDoAlem(estado, { lugarPorId });
   const quadrado = alvo ? quadradoDe(alvo.x, alvo.z) : null;
@@ -302,7 +318,7 @@ export function reverterTravessiaSemSalvar(estado, lado) {
   };
 }
 
-/** As 4 peças sólidas do acampamento (Etapa N1C), usadas por `obstaculos.js`. */
+/** As 4 peças sólidas do acampamento + o farol da Ilha das Pegadas (N1C / N2A). */
 export function obstaculosDoAlem() {
   const por = (tipo, p) => ({
     tipo,
@@ -317,6 +333,7 @@ export function obstaculosDoAlem() {
     por('fogueira', PECAS_DO_ACAMPAMENTO.fogueira),
     por('mesaDoMapa', PECAS_DO_ACAMPAMENTO.mesa),
     por('bandeiraAcamp', PECAS_DO_ACAMPAMENTO.bandeira),
+    por('farolAlem', LUGARES_PEGADAS.farol),
   ];
 }
 
@@ -392,6 +409,7 @@ export function acaoPerto(estado) {
       candidatos.push({ dist: df, acao: { tipo: 'alem-dormir', rotulo: 'E: dormir no acampamento' } });
     }
   }
+  for (const c of candidatosAcaoPegadas(estado)) candidatos.push(c);
   if (candidatos.length === 0) return null;
   candidatos.sort((a, b) => a.dist - b.dist);
   return candidatos[0].acao;

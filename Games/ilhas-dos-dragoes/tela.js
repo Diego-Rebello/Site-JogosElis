@@ -297,7 +297,9 @@ async function iniciarJogo() {
     )
   );
   // Com a névoa aberta, o pedaço novo vem junto: é ele que tem a ilha do outro lado.
-  const passoN1 = import.meta.env.DEV && opcoesDev.passo.startsWith('n1.') ? opcoesDev.passo.split('.')[1] : '';
+  const passoN1 = import.meta.env.DEV && /^n[1-5]\./.test(opcoesDev.passo)
+    ? (opcoesDev.passo.startsWith('n1.') ? opcoesDev.passo.split('.')[1] : opcoesDev.passo)
+    : '';
   const precisaAlemInicial = Boolean(salvoInicial.existe && salvoInicial.estado?.alem?.aberta) || Boolean(passoN1);
   if (precisaExpansaoInicial || precisaAlemInicial) {
     const btnContinuarTmp = document.getElementById('btn-continuar-inicio');
@@ -3285,6 +3287,33 @@ async function iniciarJogo() {
     }
     if (acao.tipo === 'alem-mesa') {
       garantirMesaDoMapaTela()?.abrir(estado);
+      return;
+    }
+    if (acao.tipo === 'alem-posto-folha') {
+      const a = alem();
+      if (a?.conversarComFolhaNoVale) {
+        const res = a.conversarComFolhaNoVale(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio') {
+      const a = alem();
+      if (a?.FALAS_FASE2?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE2.farolFrioAntes, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol') {
+      const a = alem();
+      if (a?.acenderFarolPegadas) {
+        const res = a.acenderFarolPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
       return;
     }
     if (acao.tipo === 'dormir') {

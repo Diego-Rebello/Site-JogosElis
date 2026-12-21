@@ -77,11 +77,12 @@ export const PERFIS = Object.freeze({
   geodo: [[0, 1.6], [1.6, 1.4], [2.3, 0]],
   cogumeloCantor: [[0, 0.4], [1.2, 0.45], [1.8, 1], [2.5, 0]],
   ossos: [[0, 1.9], [4.8, 1.8], [5.6, 0]],
-  // Acampamento do Além da névoa (Etapa N1C), medidos em cena/pecas-alem.js
+  // Acampamento e Farol do Além da névoa (N1C / N2A)
   barraca: [[0, 3.2], [2.4, 2.2], [4.1, 0]],
   fogueira: [[0, 1.75], [0.9, 1.3], [1.4, 0]],
   mesaDoMapa: [[0, 2.3], [2.1, 2.0], [2.6, 0]],
   bandeiraAcamp: [[0, 0.28], [7.2, 0.28], [7.8, 0]],
+  farolAlem: [[0, 4.9], [2.2, 4.2], [6.2, 3.3], [11.6, 2.75], [14.5, 3.1], [19.2, 0]],
   // A rocha pendurada embaixo da grama de cada Ilha do Céu, em × o raio dela. A altura 0 é a beirada:
   // daí para cima quem segura é a grama (`topoDaIlhaDoCeu`). Sobe sempre abrindo, então quem voa para
   // cima por baixo dela escorrega pela encosta até sair na beirada.

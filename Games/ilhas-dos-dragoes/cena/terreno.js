@@ -170,12 +170,30 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, {
     uManchas.value = modo === 'leve' ? 0 : 1;
   }
 
+  /**
+   * Corte da névoa (3.4, W16): esconde setores cuja borda mais próxima está além de `fimNevoa + folga`.
+   * Na folha 1 nunca é chamado, mantendo o comportamento intacto.
+   */
+  function atualizarCorteNevoa(posCam, fimNevoa, folga = 60) {
+    if (!posCam || !Number.isFinite(fimNevoa)) return;
+    const meiaDiagonal = (TAM_SETOR * Math.SQRT2) / 2;
+    for (const setor of setores.values()) {
+      if (!setor.mesh) continue;
+      const [sx, sz] = setor.chave.split(',').map(Number);
+      const cx = origem.x + (sx + 0.5) * TAM_SETOR;
+      const cz = origem.z + (sz + 0.5) * TAM_SETOR;
+      const distBorda = Math.hypot(cx - posCam.x, cz - posCam.z) - meiaDiagonal;
+      setor.mesh.visible = distBorda <= fimNevoa + folga;
+    }
+  }
+
   return {
     grupo,
     fundo,
     pedacos,
     setores,
     atualizar,
+    atualizarCorteNevoa,
     aplicarQualidade,
   };
 }

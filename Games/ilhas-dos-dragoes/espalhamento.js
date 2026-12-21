@@ -284,20 +284,23 @@ function espalharIlhaMisteriosa(ilha, mudas = []) {
 }
 
 /**
- * A vegetação de RASCUNHO da Ilha das Pegadas, igual à da referência R4: só para a ilha não aparecer pelada
- * na chegada. A definitiva vem com a R5. Uma linha por tipo: `[tipo, tamanho, quantos, onde serve]`.
+ * A vegetação da Ilha das Pegadas (calibrada para o orçamento de 280 mil triângulos na Folha 2).
+ * Mantém livres a praia do acampamento, o rio, as 3 trilhas e todos os lugares de missão.
  */
 const RECEITA_DAS_PEGADAS = Object.freeze([
-  ['samambaia', 1.7, 420, (y, s) => y > 4.6 && s < 0.55],
-  ['arvoreF2', 1.5, 90, (y, s) => y > 5.5 && y < 34 && s < 0.4],
-  ['arvore', 1.8, 60, (y, s) => y > 5.5 && y < 34 && s < 0.4],
-  ['palmeira', 1.25, 34, (y, s) => y > 1.4 && y < 4.4 && s < 0.4],
-  ['rochaP', 1.6, 60, (y, s) => y > 1 && s > 0.2],
+  ['samambaia', 1.7, 260, (y, s) => y > 4.6 && s < 0.55],
+  ['arvoreF2', 1.5, 65, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['arvore', 1.8, 45, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['palmeira', 1.25, 24, (y, s) => y > 1.4 && y < 4.4 && s < 0.4],
+  ['rochaP', 1.6, 42, (y, s) => y > 1 && s > 0.2],
 ]);
 
 function espalharPegadas(ilha) {
-  // A ilha e o acampamento vêm no mesmo pedaço: se a ilha está na lista, ele já chegou.
-  const A = alem()?.ACAMPAMENTO ?? { x: ilha.x, z: ilha.z, plano: 0 };
+  const mod = alem();
+  const A = mod?.ACAMPAMENTO ?? { x: ilha.x, z: ilha.z, plano: 0 };
+  const lugares = mod?.LUGARES_PEGADAS ? Object.values(mod.LUGARES_PEGADAS) : [];
+  const trilhas = mod?.TRILHAS_PEGADAS ?? [];
+  const estaNoRio = mod?.estaNoRio ?? (() => false);
   const sorteio = criarSorteio(60413);
   const lista = [];
   for (const [tipo, tamanho, quantos, serve] of RECEITA_DAS_PEGADAS) {
@@ -307,11 +310,16 @@ function espalharPegadas(ilha) {
       const r = Math.sqrt(sorteio()) * (ilha.raio - 1);
       const x = ilha.x + Math.cos(ang) * r;
       const z = ilha.z + Math.sin(ang) * r;
-      // a praia do acampamento e o meio da ilha, onde fica o farol, ficam livres
+      // Praia do acampamento, centro do farol, rio e todos os lugares de missão ficam livres
       if (Math.hypot(x - A.x, z - A.z) < A.plano + 5 || (x < A.x && Math.abs(z - A.z) < 30)) continue;
       if (Math.hypot(x - ilha.x, z - ilha.z) < 12) continue;
+      if (estaNoRio(x, z, 4)) continue;
+      const pertoMissao = lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(8, (l.raio ?? 6) + 2));
+      if (pertoMissao) continue;
+      const pertoTrilha = trilhas.some(t => Math.hypot(x - t.fim.x, z - t.fim.z) < 8 || Math.hypot(x - t.dono.x, z - t.dono.z) < 8);
+      if (pertoTrilha) continue;
       const y = alturaDoTerreno(x, z);
-      if (!serve(y, inclinacao(x, z))) continue;
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
       const escala = tamanho * (0.75 + sorteio() * 0.6);
       lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala });
       postos += 1;

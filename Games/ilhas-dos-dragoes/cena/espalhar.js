@@ -175,11 +175,18 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
     }
   }
 
-  function atualizar(posCam, { mostrarTudo = false } = {}) {
+  function atualizar(posCam, { mostrarTudo = false, fimNevoa = null } = {}) {
     for (const { ilha, grupo, pequenas } of gruposPorIlha) {
       if (mostrarTudo) {
         grupo.visible = true;
         pequenas.visible = true;
+        continue;
+      }
+      if (Number.isFinite(fimNevoa)) {
+        const distBorda = Math.hypot(ilha.x - posCam.x, ilha.z - posCam.z) - (ilha.raio ?? 0);
+        const vis = distBorda <= fimNevoa + 60;
+        grupo.visible = vis;
+        pequenas.visible = vis && distBorda <= Math.min(450, fimNevoa + 60);
         continue;
       }
       const dist = Math.hypot(ilha.x - posCam.x, ilha.z - posCam.z);

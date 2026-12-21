@@ -5,7 +5,10 @@
 
 export * from './ilha-das-pegadas.js';
 export * from './travessia.js';
+export * from './alem-ilhas.js';
 export * from './alem-fase1.js';
+export * from './alem-fase2.js';
 export * from './alem-telas.js';
 export * from './cena/pecas-alem.js';
+export * from './cena/pecas-pegadas.js';
 export * from './cena/alem.js';

@@ -2,7 +2,10 @@
 
 import * as THREE from 'three';
 import { folhaDe, FOLHAS } from '../folhas.js';
-import { ACAMPAMENTO as A } from '../ilha-das-pegadas.js';
+import {
+  ACAMPAMENTO as A, ILHAS_DO_ALEM, LUGARES_PEGADAS, RIO_PEGADAS,
+} from '../ilha-das-pegadas.js';
+import { ilhaPronta, ilhaVisivelNaNevoa, rumoDoFarol } from '../alem-ilhas.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { PASSAGEM, PECAS_DO_ACAMPAMENTO as LUGAR } from '../travessia.js';
 import { aplicarPose } from './dragao.js';
@@ -11,6 +14,7 @@ import { juntarComCores } from './pecas.js';
 import {
   COR_NEVOA, bandeiraDoAcampamento, barraca, fogueira, mesaDoMapa, paredeDeNevoa, vultosDaNevoa,
 } from './pecas-alem.js';
+import { farolDasPegadas, marcadoresDoRaso } from './pecas-pegadas.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -71,12 +75,15 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let mesaVazia = null;
   let mesaFeita = null;
   let amigo = null;
+  let grupoPegadas = null;
+  let farolPegadas = null;
+  let ultimoCorte = -10;
 
   if (folha === 2) {
-    const por = (obj, { x, z, giro = 0 }) => {
+    const por = (obj, { x, z, giro = 0 }, destino = grupo) => {
       obj.position.set(x, chao(x, z), z);
       obj.rotation.y = giro;
-      grupo.add(obj);
+      destino.add(obj);
       return obj;
     };
     por(juntarComCores(fogueira()), LUGAR.fogueira);
@@ -101,12 +108,25 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       }
     });
     grupo.add(amigo.raiz);
+
+    if (ilhaPronta('pegadas')) {
+      grupoPegadas = new THREE.Group();
+      grupoPegadas.name = 'alem-ilha-pegadas';
+      grupo.add(grupoPegadas);
+
+      const rumoRad = (rumoDoFarol('pegadas') * Math.PI) / 180;
+      farolPegadas = farolDasPegadas({ rumoRad });
+      por(farolPegadas, LUGARES_PEGADAS.farol, grupoPegadas);
+      grupoPegadas.add(marcadoresDoRaso(RIO_PEGADAS.raso, alturaDoTerreno));
+    }
   }
 
   function atualizar(t, estado, {
     fatorNoite = 0,
     movimentoReduzido = false,
     travessia = null,
+    posCam = null,
+    fimNevoa = 430,
   } = {}) {
     const aberta = Boolean(estado?.alem?.aberta);
     parede.visible = folha === 2 || aberta;
@@ -125,7 +145,19 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       if (mesaVazia) mesaVazia.visible = !temMapa;
       if (mesaFeita) mesaFeita.visible = temMapa;
       if (amigo) {
+        const naIlha = estado?.alem?.etapa === 'pegadas' || Boolean(estado?.alem?.ilhas?.pegadas?.etapa);
+        const posA = naIlha ? LUGARES_PEGADAS.posto : LUGAR.amigo;
+        amigo.raiz.position.set(posA.x, chao(posA.x, posA.z), posA.z);
+        amigo.raiz.rotation.y = naIlha ? -1.4 : LUGAR.amigo.giro;
         aplicarPose(amigo, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+      }
+      if (farolPegadas) {
+        const aceso = Boolean(estado?.alem?.farois?.includes?.('pegadas'));
+        farolPegadas.userData.atualizar(movimentoReduzido ? 0 : t, aceso);
+      }
+      if (grupoPegadas && posCam && t - ultimoCorte >= 0.5) {
+        ultimoCorte = t;
+        grupoPegadas.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.pegadas, posCam, fimNevoa);
       }
     }
 
