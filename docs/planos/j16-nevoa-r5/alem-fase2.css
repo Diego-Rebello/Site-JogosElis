@@ -1,0 +1,232 @@
+/* alem-fase2.css — estilos da Régua de pegadas e da página especial do caderno (R5 / N2B). */
+
+.regua-modal {
+  width: min(860px, 94vw);
+  max-width: 860px;
+  display: grid;
+  gap: 14px;
+}
+
+.regua-modal__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.regua-modal__topo h2 {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 28px;
+  color: var(--tinta);
+}
+
+.regua-modal__passos {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.regua-passo {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #4b5e6d;
+  background: #e6eef2;
+}
+
+.regua-passo--ativo {
+  background: #fff3c4;
+  color: #23405a;
+  box-shadow: 0 0 0 2px #d49b27 inset;
+}
+
+.regua-passo--feito {
+  background: #d8f3dc;
+  color: #1b4332;
+}
+
+.regua-desenho {
+  background: #fcf5e2;
+  border: 3px solid var(--borda);
+  border-radius: 18px;
+  padding: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.regua-desenho svg {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+}
+
+.regua-pergunta {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.regua-opcoes {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.regua-opcao {
+  flex: 1 1 180px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 3px solid var(--borda);
+  border-radius: 14px;
+  background: #fff;
+  font-family: var(--titulo);
+  font-size: 22px;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.regua-opcao:hover,
+.regua-opcao:focus-visible {
+  background: #fff3c4;
+  outline: 3px solid #d49b27;
+  outline-offset: 2px;
+}
+
+.regua-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.regua-form label {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.regua-form input {
+  width: 150px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 3px solid var(--borda);
+  border-radius: 12px;
+  font-family: var(--titulo);
+  font-size: 24px;
+  color: var(--tinta);
+  background: #fff;
+}
+
+.regua-form input:focus-visible {
+  outline: 3px solid #d49b27;
+  outline-offset: 2px;
+}
+
+.regua-form button {
+  min-height: 52px;
+  padding: 0 22px;
+}
+
+.regua-dica {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fff3c4;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.regua-dica img {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.regua-pronta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #e9f9ee;
+  border: 2px solid #52b788;
+}
+
+.regua-pronta p {
+  margin: 0;
+  font-size: 20px;
+  color: #1b4332;
+}
+
+/* Página especial “Régua de pegadas” no caderno */
+.regua-caderno {
+  display: grid;
+  gap: 12px;
+}
+
+.regua-caderno__lead {
+  margin: 0;
+  font-size: 18px;
+  color: #4b5e6d;
+}
+
+.regua-caderno__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.regua-caderno__item {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fffdf7;
+  border: 2px solid #e6d7b8;
+  font-size: 18px;
+}
+
+.regua-caderno__item img {
+  width: 40px;
+  height: 40px;
+}
+
+.regua-caderno__item b {
+  font-family: var(--titulo);
+  color: var(--tinta);
+}
+
+.regua-caderno__medida {
+  font-family: var(--titulo);
+  color: #23807a;
+}
+
+.presente-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff3c4;
+  border: 2px solid #e9c46a;
+  font-size: 18px;
+  color: #5c4311;
+}
+
+.presente-selo img {
+  width: 28px;
+  height: 28px;
+}
