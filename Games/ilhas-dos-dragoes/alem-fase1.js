@@ -6,7 +6,7 @@ import {
   atualizarFase2, candidatosAcaoPegadas, estadoPegadas, pistaDaFase2,
 } from './alem-fase2.js';
 import {
-  atualizarFase3, candidatosAcaoJardim, estadoJardim, pistaDaFase3,
+  aplicarSonoJardim, atualizarFase3, candidatosAcaoJardim, estadoJardim, pistaDaFase3,
 } from './alem-fase3.js';
 import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
@@ -481,23 +481,26 @@ export function dormirNoAcampamento(estado) {
   const dx = PECAS_DO_ACAMPAMENTO.fogueira.x - pouso.x;
   const dz = PECAS_DO_ACAMPAMENTO.fogueira.z - pouso.z;
   const direcao = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
-  return {
-    estado: {
-      ...estado,
-      relogio: { dia: res.dia, hora: res.hora },
-      posicao: {
-        ...estado.posicao,
-        x: pouso.x,
-        y,
-        z: pouso.z,
-        direcao,
-        modo: 'chao',
-        velocidade: 0,
-        vy: 0,
-      },
+  const base = {
+    ...estado,
+    relogio: { dia: res.dia, hora: res.hora },
+    posicao: {
+      ...estado.posicao,
+      x: pouso.x,
+      y,
+      z: pouso.z,
+      direcao,
+      modo: 'chao',
+      velocidade: 0,
+      vy: 0,
     },
+  };
+  const resJ = aplicarSonoJardim(base, res.ate);
+  return {
+    estado: resJ.estado,
     ate: res.ate,
     dia: res.dia,
+    eventos: resJ.eventos,
   };
 }
 

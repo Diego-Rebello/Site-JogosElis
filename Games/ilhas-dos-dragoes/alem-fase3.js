@@ -685,7 +685,7 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
           { tipo: 'falaIlha', texto: FALAS_FASE3.florNoitePronta, falante: FALANTE_NUVEM, duracao: 9, chave: 'flor-noite-ok' },
           { tipo: 'salvar' },
         );
-      } else if (Math.floor(novoT * 2) !== Math.floor(prev * 2)) {
+      } else {
         proximo = atualizarEstadoIlha(proximo, 'jardim', {
           dados: { ...j.dados, tempoLua: Number(novoT.toFixed(2)) },
         }, { daVez: 'jardim' });

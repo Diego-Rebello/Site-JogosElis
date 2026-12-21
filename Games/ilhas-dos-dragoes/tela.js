@@ -4139,6 +4139,7 @@ async function iniciarJogo() {
       setTimeout(() => {
         const res = alem().dormirNoAcampamento(estado);
         estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
         controleCamera.posicionarImediato(estado);
         sincronizarAmbienteDoTempo();
         const falaDormir = res.ate === 'noite'

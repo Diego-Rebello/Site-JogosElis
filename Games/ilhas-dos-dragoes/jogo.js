@@ -496,7 +496,8 @@ export function dormirNoNinho(estado) {
   // Dormir acaba o passeio: o filhote acorda no Santuário (3.10 da Parte 3).
   const semPasseio = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
   const resAlem = abrirAlemSeNaHora(semPasseio);
-  const estadoFinal = resAlem.estado;
+  const resJ = alem()?.aplicarSonoJardim?.(resAlem.estado, res.ate);
+  const estadoFinal = resJ?.estado ?? resAlem.estado;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
