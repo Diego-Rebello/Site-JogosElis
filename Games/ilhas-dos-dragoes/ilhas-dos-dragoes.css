@@ -3417,10 +3417,21 @@ canvas#mundo {
   flex-shrink: 0;
 }
 
+.rumos-farol__lembra {
+  font-size: 18px;
+  font-style: italic;
+  color: #5b6b78;
+}
+
 .rumos-botoes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.rumos-botoes--oito {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .rumos-btn {
@@ -3447,17 +3458,6 @@ canvas#mundo {
   background: #2b7a9e;
   border-color: #1c536d;
   color: #fff;
-}
-
-.rumos-bussola {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: #eef6fa;
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-size: 18px;
-  font-weight: 700;
 }
 
 .rumos-dica {

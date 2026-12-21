@@ -491,17 +491,12 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       renderizarPainelTresRumos({
         container: elPedidoWrap,
         estado: estadoAtual,
+        dicaQuadrado: dica,
         aoTrocarEstado: (prox) => {
           estadoAtual = prox;
+          dica = '';
           aoAtualizarEstado?.(prox);
           renderizar();
-        },
-        aoConcluir: (res) => {
-          estadoAtual = res.estado;
-          aoAtualizarEstado?.(res.estado, res.eventos);
-          modo = 'pronta';
-          renderizar();
-          focarBotaoDoPedido();
         },
       });
       elLegenda.replaceChildren();
@@ -613,8 +608,8 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     aberta = true;
     raiz.hidden = false;
     renderizar();
-    if (modo === 'pronta' || modo === 'conta') {
-      elPedidoWrap?.querySelector('button')?.focus();
+    if (modo === 'pronta' || modo === 'conta' || estado?.alem?.etapa === 'tres-rumos') {
+      (elPedidoWrap?.querySelector('button') ?? btnFechar)?.focus();
     } else {
       btnFechar?.focus();
     }
@@ -635,7 +630,16 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       fechar();
       return true;
     }
+    // Nos três rumos, Enter e Espaço apertam o botão de rumo que tem o foco; as setas continuam no mapa.
+    const botaoDoLado = document.activeElement?.tagName === 'BUTTON' && elPedidoWrap?.contains(document.activeElement);
+    if (modo === 'pedido' && botaoDoLado && (e.code === 'Enter' || e.code === 'Space')) {
+      e.preventDefault();
+      document.activeElement.click();
+      return true;
+    }
     if (modo === 'pedido') {
+      // Com as setas, o foco passa para o mapa: o Enter seguinte marca o quadrado, e não o botão.
+      if (botaoDoLado && e.code.startsWith('Arrow')) document.activeElement.blur();
       if (e.code === 'ArrowRight') {
         e.preventDefault();
         focoCol = Math.min(7, focoCol + 1);

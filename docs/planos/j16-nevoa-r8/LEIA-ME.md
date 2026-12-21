@@ -24,7 +24,7 @@ node docs/planos/j16-nevoa-r8/capturar.mjs http://localhost:5173
 | `alem-fase5.css` | Fim de `Games/ilhas-dos-dragoes/ilhas-dos-dragoes.css` (N5A) |
 | `figuras/*.svg` | `public/figuras/dragoes/` (N5A) |
 | `telas.js`, `cena.js`, `index.html`, `capturar.mjs` | Apenas referência |
-| `piloto-fase5.mjs` | Joga a Fase 5 com teclas reais |
+| `piloto-fase5.mjs` | Joga a Fase 5 inteira com teclas: `node docs/planos/j16-nevoa-r8/piloto-fase5.mjs http://localhost:5173 aventura [pasta-das-fotos] [tudo\|morro\|depois]` (uns 8 min em `tudo`) |
 
 ## O que a R8 fixou
 
@@ -33,3 +33,6 @@ node docs/planos/j16-nevoa-r8/capturar.mjs http://localhost:5173
 - Praia oeste plana para pouso seguro; 3 marcas de aproximação no seco a `45 m` (`ramo`), `25 m` (`flor`) e `12 m` (`concha`) da cabeça.
 - 6 quadrados de mar livre para o morro dormir depois do `fim`: `J3, K2, K7, M5, O3, O6`.
 - `nuvensDaPassagem()` substitui a parede de névoa depois do `fim` (decisão W14).
+- Revisão (2026-12-21): levantando, a cabeça sobe junto com o corpo (antes descolava do pescoço); a tela dos rumos não
+  diz mais o quadrado (a captura `tela-rumos-aventura.jpg` ainda mostra o texto antigo, “Clique no quadrado O5”). Ver o
+  bloco “Revisão do Claude” da Fase 5 no plano.

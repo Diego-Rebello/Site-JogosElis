@@ -108,7 +108,8 @@ export function nevoaAlvoFolha2(estado, pos, fatorNoite = 0) {
   if (estado?.alem?.etapa === 'morro' && (estado?.alem?.dados?.sustoT ?? 0) > 0) {
     return [12, 48];
   }
-  if (estado?.alem?.etapa === 'fim') {
+  // Na cena final (`festa`), ele puxa a névoa para dentro e o horizonte aparece: a névoa já anda para a do `fim`.
+  if (estado?.alem?.etapa === 'fim' || estado?.alem?.etapa === 'festa') {
     return [lerp(90, 80), 1100];
   }
   const farois = Array.isArray(estado?.alem?.farois) ? estado.alem.farois : [];

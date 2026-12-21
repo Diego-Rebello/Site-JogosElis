@@ -5,10 +5,12 @@ import { origemDaFolha } from './folhas.js';
 import {
   FALAS_CONVERSA_NEVOA, FALAS_FASE5, FAROIS_META, NOMES_RUMOS, RUMOS_CERTOS,
   RUMOS_OPCOES_AVENTURA, RUMOS_POSSIVEIS, SUGESTOES_NOME_NEVOA,
-  avaliarTresRumos, definirRumoNaMesa, quadradoDaIlhaNevoa, tentarQuadradoTresRumos,
+  avaliarTresRumos, definirRumoNaMesa,
 } from './alem-fase5.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
+/** As siglas da bússola do Desafio (a mesma faixa “N 0° · NE 45° …” fica em cima dos botões). */
+const SIGLAS_RUMOS = Object.freeze({ 0: 'N', 45: 'NE', 90: 'L', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' });
 
 function ptPct(x, z, folha = 2) {
   const o = origemDaFolha(folha);
@@ -24,6 +26,16 @@ export function criarSvgTresRumos(rumos = {}) {
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
   for (const f of FAROIS_META) {
+    // O farol aparece sempre, com a cor dele: é de lá que sai a linha (N5A, item 1).
+    const [fx, fz] = ptPct(f.x, f.z, 2);
+    const ponto = document.createElementNS(ns, 'circle');
+    ponto.setAttribute('cx', fx.toFixed(2));
+    ponto.setAttribute('cy', fz.toFixed(2));
+    ponto.setAttribute('r', '2.2');
+    ponto.setAttribute('fill', f.cor);
+    ponto.setAttribute('stroke', '#ffffff');
+    ponto.setAttribute('stroke-width', '0.8');
+    svg.append(ponto);
     const g = rumos?.[f.id];
     if (g === undefined || g === null) continue;
     const rad = (g * Math.PI) / 180;
@@ -48,8 +60,10 @@ export function criarSvgTresRumos(rumos = {}) {
  * Monta o painel lateral dos "Três rumos" dentro da Mesa do Mapa quando `alem.etapa === 'tres-rumos'`.
  */
 export function renderizarPainelTresRumos({
-  container, estado, aoTrocarEstado, aoConcluir,
+  container, estado, aoTrocarEstado, dicaQuadrado = '',
 }) {
+  // A tela é refeita a cada escolha: o foco volta para o mesmo botão, senão o teclado se perde.
+  const focado = container?.contains?.(document.activeElement) ? document.activeElement?.dataset?.rumo : null;
   const nivel = estado?.nivel ?? 'aventura';
   const rumos = nivel === 'passeio'
     ? { ...RUMOS_CERTOS, ...(estado?.alem?.rumos ?? {}) }
@@ -71,12 +85,10 @@ export function renderizarPainelTresRumos({
     : 'Para onde a névoa corria em cada farol?';
   wrap.append(pIntro);
 
-  if (nivel === 'desafio') {
-    const bus = document.createElement('div');
-    bus.className = 'rumos-bussola';
-    bus.textContent = 'N 0° · NE 45° · L 90° · SE 135° · S 180° · SO 225° · O 270° · NO 315°';
-    wrap.append(bus);
-  }
+  // A dica (ou o “se cruzam”) vem logo depois do título: embaixo dos faróis, no Desafio, ela ficava fora da tela.
+  // No Desafio, a bússola é a rosa dos ventos do mapa, e cada botão traz a sigla (“45° NE”).
+  const aviso = document.createElement('div');
+  wrap.append(aviso);
 
   if (nivel !== 'passeio') {
     for (const f of FAROIS_META) {
@@ -90,16 +102,25 @@ export function renderizarPainelTresRumos({
       amostra.style.background = f.cor;
       cab.append(amostra, document.createTextNode(f.nome));
       box.append(cab);
+      // No Desafio são 8 botões por farol: sem esta linha, os três faróis cabem na tela sem rolar.
+      if (nivel === 'aventura') {
+        const lembra = document.createElement('div');
+        lembra.className = 'rumos-farol__lembra';
+        lembra.textContent = 'Daqui, a névoa corria para…';
+        box.append(lembra);
+      }
 
       const botoes = document.createElement('div');
-      botoes.className = 'rumos-botoes';
+      botoes.className = `rumos-botoes${nivel === 'desafio' ? ' rumos-botoes--oito' : ''}`;
       const opcoes = nivel === 'aventura' ? RUMOS_OPCOES_AVENTURA[f.id] : RUMOS_POSSIVEIS;
       for (const g of opcoes) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `rumos-btn${rumos[f.id] === g ? ' rumos-btn--ativo' : ''}`;
         btn.setAttribute('aria-pressed', rumos[f.id] === g ? 'true' : 'false');
-        btn.textContent = `${g}° ${NOMES_RUMOS[g]}`;
+        btn.dataset.rumo = `${f.id}:${g}`;
+        btn.textContent = nivel === 'desafio' ? `${g}° ${SIGLAS_RUMOS[g]}` : `${g}° ${NOMES_RUMOS[g]}`;
+        btn.setAttribute('aria-label', `${g} graus, ${NOMES_RUMOS[g]}`);
         btn.addEventListener('click', () => {
           tocar('clique');
           const prox = definirRumoNaMesa(estado, f.id, g);
@@ -112,35 +133,23 @@ export function renderizarPainelTresRumos({
     }
   }
 
-  if (av.ok) {
-    const ok = document.createElement('div');
-    ok.className = 'rumos-ok';
-    ok.textContent = `${av.dica} Clique no quadrado ${quadradoDaIlhaNevoa()}.`;
-    wrap.append(ok);
-
-    const btnIr = document.createElement('button');
-    btnIr.type = 'button';
-    btnIr.className = 'botao-primario';
-    btnIr.textContent = `Marcar ${quadradoDaIlhaNevoa()} no mapa`;
-    btnIr.addEventListener('click', () => {
-      tocar('acerto');
-      const res = tentarQuadradoTresRumos(estado, quadradoDaIlhaNevoa());
-      if (res.acertou) aoConcluir?.(res);
-    });
-    wrap.append(btnIr);
-  } else {
-    const dica = document.createElement('div');
-    dica.className = 'rumos-dica';
+  // Com as três certas, ela mesma acha o cruzamento no mapa: a tela não diz qual é o quadrado (N5A, item 3).
+  aviso.className = av.ok && !dicaQuadrado ? 'rumos-ok' : 'rumos-dica';
+  if (!aviso.classList.contains('rumos-ok')) {
     const img = document.createElement('img');
     img.src = FIG('coruja');
     img.alt = '';
-    const sp = document.createElement('span');
-    sp.textContent = av.dica;
-    dica.append(img, sp);
-    wrap.append(dica);
+    aviso.append(img);
   }
+  const sp = document.createElement('span');
+  sp.setAttribute('role', 'status');
+  sp.textContent = dicaQuadrado || (av.ok
+    ? `${av.dica} Agora clique no quadrado onde elas se encontram (ou use as setas e o Enter).`
+    : av.dica);
+  aviso.append(sp);
 
   container.replaceChildren(wrap);
+  if (focado) container.querySelector(`[data-rumo="${focado}"]`)?.focus();
 }
 
 /** Página especial "Os três rumos" no caderno (fora da conta das entradas). */
@@ -208,16 +217,34 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
     aoFechar?.();
   }
 
+  function garantirRaiz() {
+    if (raiz) return;
+    raiz = document.createElement('div');
+    raiz.id = 'tela-nome-nevoa';
+    raiz.className = 'nevoa-modal';
+    raiz.setAttribute('role', 'dialog');
+    raiz.setAttribute('aria-modal', 'true');
+    raiz.setAttribute('aria-label', 'Conversa com o Dragão-Névoa');
+    raiz.hidden = true;
+    document.body.append(raiz);
+  }
+
+  function avancarConversa() {
+    tocar('clique');
+    passoFala += 1;
+    renderizar();
+  }
+
+  function confirmar() {
+    tocar('acerto');
+    const valor = input?.value ?? SUGESTOES_NOME_NEVOA[0];
+    aberta = false;
+    raiz.hidden = true;
+    aoConfirmar?.(valor);
+  }
+
   function renderizar() {
-    if (!raiz) {
-      raiz = document.createElement('div');
-      raiz.id = 'tela-nome-nevoa';
-      raiz.className = 'nevoa-modal';
-      raiz.setAttribute('role', 'dialog');
-      raiz.setAttribute('aria-modal', 'true');
-      raiz.hidden = true;
-      document.body.append(raiz);
-    }
+    garantirRaiz();
     const card = document.createElement('section');
     card.className = 'nevoa-cartao';
 
@@ -232,11 +259,7 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
       btn.type = 'button';
       btn.className = 'nevoa-btn';
       btn.textContent = passoFala < FALAS_CONVERSA_NEVOA.length - 1 ? 'Continuar' : 'Dar um nome';
-      btn.addEventListener('click', () => {
-        tocar('clique');
-        passoFala += 1;
-        renderizar();
-      });
+      btn.addEventListener('click', avancarConversa);
       acoes.append(btn);
       card.append(h2, p, acoes);
       raiz.replaceChildren(card);
@@ -253,7 +276,7 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
     input = document.createElement('input');
     input.className = 'nevoa-input';
     input.type = 'text';
-    input.maxLength = 18;
+    input.maxLength = 12; // a regra dos nomes do jogo (`normalizarNome`): até 12 letras
     input.value = SUGESTOES_NOME_NEVOA[0];
     input.setAttribute('aria-label', 'Nome do Dragão-Névoa');
 
@@ -276,13 +299,7 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
     btnOk.type = 'button';
     btnOk.className = 'nevoa-btn';
     btnOk.textContent = 'Chamar ele assim!';
-    btnOk.addEventListener('click', () => {
-      tocar('acerto');
-      const valor = input?.value ?? SUGESTOES_NOME_NEVOA[0];
-      aberta = false;
-      raiz.hidden = true;
-      aoConfirmar?.(valor);
-    });
+    btnOk.addEventListener('click', confirmar);
     acoes.append(btnOk);
 
     card.append(h2, p, sugs, input, acoes);
@@ -295,8 +312,10 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
     abrir({ pularConversa = false } = {}) {
       passoFala = pularConversa ? FALAS_CONVERSA_NEVOA.length : 0;
       aberta = true;
-      renderizar();
+      // Visível antes de montar: o foco não entra num elemento escondido, e sem foco o Enter não andava.
+      garantirRaiz();
       raiz.hidden = false;
+      renderizar();
     },
     fechar,
     estaAberta: () => aberta,
@@ -308,13 +327,20 @@ export function criarTelaNomeNevoa({ aoConfirmar, aoFechar } = {}) {
         fechar();
         return true;
       }
-      if (e.code === 'Enter' && passoFala >= FALAS_CONVERSA_NEVOA.length) {
+      if (passoFala < FALAS_CONVERSA_NEVOA.length) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          avancarConversa();
+        }
+        // Enquanto ele fala, nenhuma tecla vai para o jogo.
+        return true;
+      }
+      if (e.code === 'Enter') {
+        const foco = document.activeElement;
+        // Enter numa sugestão escolhe a sugestão; no campo ou no botão, confirma.
+        if (foco?.classList?.contains('nevoa-sugestao')) return false;
         e.preventDefault();
-        tocar('acerto');
-        const valor = input?.value ?? SUGESTOES_NOME_NEVOA[0];
-        aberta = false;
-        raiz.hidden = true;
-        aoConfirmar?.(valor);
+        confirmar();
         return true;
       }
       return false;
@@ -413,10 +439,18 @@ export function criarCartaoMapaInteiroTela({ desenharFolha1, desenharFolha2, aoT
     estaAberta: () => aberta,
     tratarTecla(e) {
       if (!aberta) return false;
-      if (e.code === 'Escape' || e.code === 'Enter') {
+      if (e.code === 'Escape') {
         e.preventDefault();
         tocar('clique');
         fechar();
+        return true;
+      }
+      if (e.code === 'Enter' || e.code === 'Space') {
+        // Enter aperta o botão que tem o foco: com o foco em “Tirar foto”, fechava o cartão em vez de fotografar.
+        e.preventDefault();
+        const foco = document.activeElement;
+        if (foco?.tagName === 'BUTTON' && raiz?.contains(foco)) foco.click();
+        else fechar();
         return true;
       }
       return false;

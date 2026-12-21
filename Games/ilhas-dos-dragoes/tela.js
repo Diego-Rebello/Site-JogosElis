@@ -30,6 +30,7 @@ import {
   irParaNivel,
   irParaOvo,
   momentoDoFestival,
+  normalizarNome,
   passo,
   tocarOvo,
 } from './jogo.js';
@@ -1372,6 +1373,8 @@ async function iniciarJogo() {
 
   /** Até onde a névoa da folha 2 deixa ver agora. Não sai de `cena.fog`, que vale 60 m debaixo d'água. */
   let nevoaDoAlem = null;
+  // Segundos de névoa rápida: no susto do Dragão-Névoa, ela fecha em menos de 1 s e abre de novo logo depois (N5B).
+  let nevoaRapida = 0;
   /** A cena da expansão “Além da névoa”, a névoa da folha 2 e o que ela esconde: um lugar só para todas as cenas. */
   /** Falas que esperam o som de antes (a mãe responde, depois o dragão-d’água comenta). Andam com o jogo, e não com a pausa. */
   const falasQueVem = [];
@@ -1397,7 +1400,10 @@ async function iniciarJogo() {
     const alvo = alem().nevoaAlvoFolha2(estado, estado.posicao, ultimoFatorNoite);
     // 430 -> 650 m em 4 s, sem saltos; ao abrir o jogo, já começa no lugar certo
     const andar = (atual, ate, velocidade) => atual + Math.max(-velocidade * dt, Math.min(velocidade * dt, ate - atual));
-    nevoaDoAlem = nevoaDoAlem ? [andar(nevoaDoAlem[0], alvo[0], 5), andar(nevoaDoAlem[1], alvo[1], 55)] : alvo;
+    if (estado.alem?.etapa === 'morro' && (estado.alem.dados?.sustoT ?? 0) > 0) nevoaRapida = 1.5;
+    else nevoaRapida = Math.max(0, nevoaRapida - dt);
+    const [velIni, velFim] = nevoaRapida > 0 ? [80, 700] : [5, 55];
+    nevoaDoAlem = nevoaDoAlem ? [andar(nevoaDoAlem[0], alvo[0], velIni), andar(nevoaDoAlem[1], alvo[1], velFim)] : alvo;
     ceu.definirNevoaDaFolha(nevoaDoAlem[0], nevoaDoAlem[1]);
     terreno.atualizarCorteNevoa(camera.position, nevoaDoAlem[1]);
     espalhar.atualizar(camera.position, { fimNevoa: nevoaDoAlem[1] });
@@ -2937,7 +2943,6 @@ async function iniciarJogo() {
       return;
     } else if (alemCena?.duracaoDaCena?.(tipo)) {
       alemCena.encerrarCenas();
-      esconderBtnPularNevoa();
       sincronizarAmbienteDoTempo();
       if (tipo === 'nevoa-final' && alem()?.concluirCenaNevoaFinal) {
         const resFim = alem().concluirCenaNevoaFinal(estado);
@@ -3247,7 +3252,6 @@ async function iniciarJogo() {
       }
       if (ev.tipo === 'iniciarCenaNevoaFinal') {
         iniciarCenaIlha('nevoa-final');
-        mostrarBtnPularNevoa();
       }
       if (ev.tipo === 'abrirCartaoMapaInteiro') {
         garantirMapaInteiroTela()?.abrir(estado);
@@ -4586,25 +4590,6 @@ async function iniciarJogo() {
     return mapaInteiroTela;
   }
 
-  let btnPularNevoa = null;
-  function mostrarBtnPularNevoa() {
-    if (!btnPularNevoa) {
-      btnPularNevoa = document.createElement('button');
-      btnPularNevoa.type = 'button';
-      btnPularNevoa.className = 'btn-pular-cena';
-      btnPularNevoa.textContent = 'Pular (Esc)';
-      btnPularNevoa.addEventListener('click', () => {
-        tocar('clique');
-        if (cenaIlhaAtiva?.tipo === 'nevoa-final') finalizarCenaIlha();
-      });
-      document.body.append(btnPularNevoa);
-    }
-    btnPularNevoa.hidden = false;
-  }
-  function esconderBtnPularNevoa() {
-    if (btnPularNevoa) btnPularNevoa.hidden = true;
-  }
-
   let fracaoTela = null;
   function garantirFracaoTela() {
     if (fracaoTela) return fracaoTela;
@@ -4869,7 +4854,6 @@ async function iniciarJogo() {
         garantirNomeNevoaTela()?.abrir({ pularConversa: false });
       } else if (estado.alem?.etapa === 'festa') {
         iniciarCenaIlha('nevoa-final');
-        mostrarBtnPularNevoa();
       }
     }
     if (falaVolta) {
@@ -5695,6 +5679,12 @@ async function iniciarJogo() {
             const quadroP2 = quadroAlem ? null : ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
             if (quadroAlem) {
               lugarDelaNaCena = quadroAlem.ela;
+              const a5 = alem();
+              if (cenaIlhaAtiva.tipo === 'nevoa-final' && !cenaIlhaAtiva.falouChegada && a5?.FALA_DA_CHEGADA
+                && cenaIlhaAtiva.t >= a5.MOMENTO_DA_CHEGADA) {
+                cenaIlhaAtiva.falouChegada = true;
+                processarEventosJogo([a5.FALA_DA_CHEGADA]);
+              }
             } else if (quadroP2) {
               if (quadroP2.casca && !cenaIlhaAtiva.cascaSolta) {
                 cenaIlhaAtiva.cascaSolta = true;

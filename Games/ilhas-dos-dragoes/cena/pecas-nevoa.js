@@ -144,9 +144,11 @@ export function modeloDragaoNevoa() {
     const avisoTremor = musgoEscorregando ? Math.sin(t * 28) * 0.16 : 0;
     const baseY = noMar ? -2.4 : 0;
     malhaCorpo.position.y = baseCorpoY + baseY + resp * 0.8 + levantando * 2.5;
-    cabeca.position.y = baseCabecaY + baseY + resp * 0.5 + cabecaErguida * 7.8 + levantando * 10.5;
+    // Ao se levantar, a cabeça sobe junto com o corpo e gira para cima: subindo 10 m a mais que ele, o pescoço
+    // (que é da cabeça) descolava, e a cabeça ficava solta no ar na cena final (revisão da N5C).
+    cabeca.position.y = baseCabecaY + baseY + resp * 0.5 + cabecaErguida * 7.8 + levantando * 2.5;
     cabeca.position.x = avisoTremor;
-    cabeca.rotation.x = -cabecaErguida * 0.24 - levantando * 0.18;
+    cabeca.rotation.x = -cabecaErguida * 0.24 - levantando * 0.22;
     // pálpebra: 1 = fechada, 0.12 = aberta
     const fecha = 1 - Math.max(0, Math.min(1, olhoAberto)) * 0.88;
     palpebra.scale.y = fecha;

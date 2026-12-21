@@ -726,6 +726,54 @@ outro), nos 3 níveis; com os 3 faróis e sem a Fase 5, a pista diz que a névoa
 
 ### Fase 5 — O Dragão-Névoa
 
+**Revisão do Claude (2026-12-21).** A R8 e as 4 etapas foram feitas pelo Gemini. Os 1.840 testes passavam, mas o
+piloto dele abria cada `?passo=` e marcava “OK” sem jogar (`checar(true, …)`). **A fase não dava para terminar de
+nenhum jeito:** na Mesa, só com o teclado, não se escolhia rumo; e, com o mouse, confirmar o nome dava erro
+(`normalizarNome` não existia no `tela.js`). Jogando com teclas (`j16-nevoa-r8/piloto-fase5.mjs`, reescrito: Mesa,
+3 presentes nas 3 ilhas, voo com susto, as 3 marcas a pé, conversa, nome, cena, cartão, recarregar no meio e depois do
+fim, e a parte `depois` da N5D), nos 3 níveis, apareceram estes defeitos, agora corrigidos e cobertos por
+`tests/ilhas-dos-dragoes-nevoa-n5-revisao.test.js`:
+
+- **Mesa dos três rumos.** O Enter e o Espaço sempre marcavam um quadrado do mapa, e nunca o botão de rumo com foco; a
+  cada escolha a tela era refeita e o foco se perdia. Agora o Enter aperta o botão com foco, as setas levam o foco para o
+  mapa, e o foco volta ao mesmo botão. A tela **dava a resposta** (“Clique no quadrado O5” e um botão “Marcar O5 no
+  mapa”), e a dica do quadrado errado também (“…se cruzam no quadrado O5”): agora ela mesma acha o cruzamento, e o
+  quadrado errado diz “Siga as três linhas…”. Essa dica nem aparecia, porque o painel não a recebia. Os 3 faróis agora
+  aparecem no mapa (um ponto da cor de cada um), com “Daqui, a névoa corria para…” na Aventura. No Desafio, os 24 botões
+  passavam da tela e escondiam a dica: botões em 4 colunas com sigla (“45° NE”), a faixa de siglas saiu (a rosa dos
+  ventos do mapa fica) e a dica vem logo abaixo do título.
+- **Pista dos presentes:** “na ilha Ilha das Pegadas, a L daqui” → “na Ilha das Pegadas, a leste daqui”.
+- **Susto:** a névoa andava 55 m/s e, em 3 s, ia de 650 para uns 485 m: ele nunca sumia. Agora fecha em menos de 1 s e
+  abre logo depois (`nevoaRapida`, no `tela.js`). Virar parada não conta mais como andar com a cabeça erguida.
+- **Conversa:** o foco ia para o botão antes de a janela aparecer, e o Enter não fazia nada. “Você não correu.” (o 3.º
+  presente) saía como fala solta, atrás da janela, e aparecia **depois** do nome: agora é a 1.ª frase da conversa.
+- **Nome:** `normalizarNome` não estava importado (erro ao confirmar); o campo aceitava 18 letras e a regra do jogo é 12.
+- **Cena final:** a cabeça subia 18 m e o corpo 2,5 m, e o pescoço (que é da cabeça) descolava: a cabeça ficava solta
+  no ar. Agora sobe com o corpo e gira para cima. Havia **dois** botões “Pular” um sobre o outro (o do Gemini e o “Pular
+  cena” que toda cena já tem): ficou o de sempre. A fala do dragão-folha (“Que tamanho de amigo…”) saía no fim, por baixo
+  do cartão: agora sai aos 28 s, quando os 14 pousam (`MOMENTO_DA_CHEGADA`). O horizonte não abria durante a cena (a
+  névoa só mudava no `fim`): agora abre já na `festa`. O anel amarelo da última marca ficava no chão durante a cena.
+- **Cartão:** o Enter fechava o cartão mesmo com o foco em “Tirar foto”.
+- **N5D:** o ponto do pedido “Fruto gigante” ficava a 38 m do fruto mais perto; agora são os 5 frutos de verdade, e um
+  teste confere os pontos escritos à mão contra o acampamento, a passagem, os 3 faróis e a praia da ilha dele.
+
+**Conferido e certo:** as 512 combinações; os presentes no chão depois de recarregar; o susto nunca empurra (ela pousa na
+praia mesmo assustando ele); a cabeça erguida 1 vez por trecho (2 no Desafio, sem texto) e só com ela parada no
+Passeio; cena e cartão não se repetem ao recarregar; `alem` salvo com 692 bytes; o filhote atravessa a passagem nos dois
+sentidos com pedido do lado de lá e o pedido se cumpre; com pedido da folha 1, atravessar termina o passeio (V7); a
+passagem limpa com as duas nuvens e a névoa a 1.100 m; o morro dormindo no mar em dia múltiplo de 3.
+
+**Para o Diego:**
+- **A R8 não teve o seu ok** (W17): o Gemini fez a referência e as 4 etapas em seguida. As capturas da R8 estão em
+  `j16-nevoa-r8/capturas/`; as do jogo, depois da revisão, saem do piloto (`… piloto-fase5.mjs URL nivel pasta`).
+- **O dragão adulto voa a 20 m/s sem apertar nada, e o susto vale acima de 12 m/s**: chegar voando à ilha dele sempre
+  assusta, uma ou duas vezes. Ela não perde nada e pousa na praia; a Coruja ensina “Pouse longe e vá devagar”. Achei
+  bom assim (é o que o plano pede), mas vale você ver.
+- **Orçamento:** o pior lugar da fase foi a Ilha das Pegadas, voando baixo para pegar o ramo: 314 chamadas e 275 mil
+  triângulos no Bonito (teto do voo: 260 e 280 mil). Isso já existia na Fase 2; a ilha dele e a cena final ficam em
+  ~80–100 chamadas.
+- O “Fechamento” logo abaixo, do Gemini, fala em “13/13 OK” no piloto: era o piloto que não jogava.
+
 #### R8 — Referência
 **Entra:** as cenas e telas da seção 2. A captura mais importante é **ele ao lado dela, com a câmera do jogo**: a escala
 é tudo. **Aceite:** ok do Diego.
@@ -944,7 +992,7 @@ Onde só há um texto, vale nos 3 níveis. “{rumo}” e “{quadrado}” são 
 | `azul.baleia` | Um filhote de baleia não acha a saída. Use o Canto! | igual | igual |
 | `azul.canto` | Use o Canto mais uma vez… e escute. | igual | igual |
 | `tres-rumos` | Na Mesa do Mapa, as três linhas se cruzam. Onde? | Dos três faróis, a névoa corre para o mesmo lugar. Trace as linhas na Mesa do Mapa! | igual à Aventura |
-| `morro`, faltando presente | Um presente para ele espera na ilha {ilha}. Siga a seta! | Um presente para ele brilha na ilha {ilha}, a {rumo} daqui. | Um presente para ele ficou na ilha {ilha}. |
+| `morro`, faltando presente | Um presente para ele espera {na ilha}. Siga a seta! | Um presente para ele brilha {na ilha}, a {rumo} daqui. | Um presente para ele ficou {na ilha}. |
 | `morro` | Pouse longe do morro e ande bem devagar. | igual | igual |
 | `fim` | o pedido do dia | igual | igual |
 | ilha que não está pronta | Ainda tem névoa demais por ali. | igual | igual |
@@ -991,13 +1039,13 @@ As etapas `jardim.mapa`, `azul.mapa`, `jardim.fujao`, `azul.fujao`, `jardim.faro
 | Aviso da cabeça | — | Ele vai olhar. Fique paradinha! |
 | 1.º presente | ele | … |
 | 2.º presente | ele | Isso é… para mim? |
-| 3.º presente | ele | Você não correu. |
+| 3.º presente | ele | Você não correu. (1.ª frase da conversa, na mesma janela: revisão da N5C) |
 | A conversa | ele | Eu era grande demais. Todo mundo corria. |
 | | ele | Aí eu fiz a névoa, para ninguém precisar correr. |
 | | ele | Faz mil anos que ninguém me chama. Acho que eu nem tenho nome… |
 | Depois do nome | ele | {ele}… {ele}! Eu tenho nome. |
 | | ele | Então não preciso mais de tanta névoa. |
-| Chegada dos 14 | dragão-folha | Que tamanho de amigo você arranjou! |
+| Chegada dos 14 | dragão-folha | Que tamanho de amigo você arranjou! (aos 28 s da cena, quando eles pousam) |
 | Guarda o ramo | — | Que ramo cheiroso! Vou guardar. |
 | Guarda a flor | — | Uma flor inteirinha, caída no chão. Vou guardar. |
 | Guarda a concha | — | Esta concha brilha sozinha. Vou guardar. |

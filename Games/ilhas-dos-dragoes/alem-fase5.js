@@ -15,6 +15,7 @@ import { LUGARES_AZUL } from './buraco-azul.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { ACAMPAMENTO } from './ilha-das-pegadas.js';
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
+import { rumoPorExtenso } from './falas.js';
 
 export const RUMOS_CERTOS = Object.freeze({
   pegadas: 90,
@@ -50,15 +51,16 @@ export const NOMES_RUMOS = Object.freeze({
 export const PRESENTES_NECESSARIOS = Object.freeze(['ramo', 'flor', 'concha']);
 
 export const PRESENTES_INFO = Object.freeze({
-  ramo: Object.freeze({ id: 'ramo', nome: 'ramo do vale', ilha: 'Ilha das Pegadas', x: LUGARES_PEGADAS.ramo.x, z: LUGARES_PEGADAS.ramo.z }),
-  flor: Object.freeze({ id: 'flor', nome: 'flor caída', ilha: 'Jardim Gigante', x: LUGARES_JARDIM.florPresente.x, z: LUGARES_JARDIM.florPresente.z }),
-  concha: Object.freeze({ id: 'concha', nome: 'concha que brilha', ilha: 'Buraco Azul', x: LUGARES_AZUL.concha.x, z: LUGARES_AZUL.concha.z }),
+  ramo: Object.freeze({ id: 'ramo', nome: 'ramo do vale', ilha: 'Ilha das Pegadas', naIlha: 'na Ilha das Pegadas', x: LUGARES_PEGADAS.ramo.x, z: LUGARES_PEGADAS.ramo.z }),
+  flor: Object.freeze({ id: 'flor', nome: 'flor caída', ilha: 'Jardim Gigante', naIlha: 'no Jardim Gigante', x: LUGARES_JARDIM.florPresente.x, z: LUGARES_JARDIM.florPresente.z }),
+  concha: Object.freeze({ id: 'concha', nome: 'concha que brilha', ilha: 'Buraco Azul', naIlha: 'no Buraco Azul', x: LUGARES_AZUL.concha.x, z: LUGARES_AZUL.concha.z }),
 });
 
 export const SUGGESTIONS_FALLBACK = Object.freeze(['Sereno', 'Nimbo', 'Vovô']);
 export const SUGESTOES_NOME_NEVOA = Object.freeze(['Sereno', 'Nimbo', 'Vovô']);
 
 export const FALAS_CONVERSA_NEVOA = Object.freeze([
+  'Você não correu.',
   'Eu era grande demais. Todo mundo corria.',
   'Aí eu fiz a névoa, para ninguém precisar correr.',
   'Faz mil anos que ninguém me chama. Acho que eu nem tenho nome…',
@@ -77,7 +79,13 @@ export const FALAS_FASE5 = Object.freeze({
   cartaoFinal: 'O mapa inteiro. Duas folhas, três faróis e um amigo enorme.',
 });
 
+const FALANTE_FOLHA_PUBLICO = Object.freeze({ nome: 'Dragão-folha', figura: 'pinheiro' });
 export const DURACAO_CENA_FINAL = 40;
+/** Segundo da cena final em que os 14 terminam de pousar e o dragão-folha fala (`quadroDaCena`: 0,28 a 0,70 de 40 s). */
+export const MOMENTO_DA_CHEGADA = 28;
+export const FALA_DA_CHEGADA = Object.freeze({
+  tipo: 'falaIlha', falante: FALANTE_FOLHA_PUBLICO, texto: 'Que tamanho de amigo você arranjou!', duracao: 6, chave: 'nevoa-14',
+});
 export const RAIO_SUSTO = 120;
 export const RAIO_OLHO = 80;
 export const RAIO_VOO_PERTO = 25;
@@ -87,7 +95,6 @@ export const DURACAO_SUSTO = 3;
 export const DURACAO_CABECA_ERGUIDA = 2.5;
 
 const FALANTE_CORUJA = Object.freeze({ nome: 'Coruja', figura: 'coruja' });
-const FALANTE_FOLHA = Object.freeze({ nome: 'Dragão-folha', figura: 'pinheiro' });
 const falanteNevoa = estado => ({ nome: estado?.alem?.nome || 'Dragão-Névoa', figura: 'dragao-nevoa' });
 
 function ehElis(estado) {
@@ -185,7 +192,7 @@ export function tentarQuadradoTresRumos(estado, quadrado) {
   if (quadrado !== certo) {
     return {
       acertou: false,
-      dica: `Aí é o ${quadrado}. As três linhas se cruzam no quadrado ${certo}.`,
+      dica: `Aí é o ${quadrado}. Siga as três linhas até o quadrado onde elas se encontram.`,
       estado,
       eventos: [],
     };
@@ -325,11 +332,12 @@ export function pistaDaFase5(estado, nivel = 'aventura', { rumoEntre } = {}) {
       const naFolha = folhaDe(info.x) === folhaDe(pos.x);
       return {
         id: 'alem',
+        // “na ilha {ilha}” do Apêndice A.1 dava “na ilha Ilha das Pegadas”: o nome já diz o que é.
         texto: nivel === 'passeio'
-          ? `Um presente para ele espera na ilha ${info.ilha}. Siga a seta!`
+          ? `Um presente para ele espera ${info.naIlha}. Siga a seta!`
           : (nivel === 'aventura'
-            ? `Um presente para ele brilha na ilha ${info.ilha}${rumo ? `, a ${rumo} daqui` : ''}.`
-            : `Um presente para ele ficou na ilha ${info.ilha}.`),
+            ? `Um presente para ele brilha ${info.naIlha}${rumo ? `, a ${rumoPorExtenso(rumo)} daqui` : ''}.`
+            : `Um presente para ele ficou ${info.naIlha}.`),
         guia: nivel === 'passeio' && naFolha ? { x: info.x, y: Math.max(0, alturaDoTerreno(info.x, info.z)) + 2, z: info.z } : null,
         quadrado: nivel === 'desafio' ? null : quad,
         rumo,
@@ -454,7 +462,8 @@ export function atualizarFase5(estado, entrada = {}, dt = 0.016) {
   const moveuDist = dados.ultimoX !== undefined && dados.ultimoZ !== undefined
     ? Math.hypot(proximo.posicao.x - dados.ultimoX, proximo.posicao.z - dados.ultimoZ)
     : 0;
-  const andouNoQuadro = moveuDist > 0.05 || Math.abs(entrada?.frente ?? 0) > 0.1 || Math.abs(entrada?.giro ?? 0) > 0.1;
+  // Virar parada não é andar: só o passo (ou a tecla de andar) conta com a cabeça erguida.
+  const andouNoQuadro = moveuDist > 0.05 || Math.abs(entrada?.frente ?? 0) > 0.1;
   dados.ultimoX = proximo.posicao.x;
   dados.ultimoZ = proximo.posicao.z;
 
@@ -576,9 +585,11 @@ export function entregarPresenteNevoa(estado, presenteId) {
 
   const presentes = { ...(estado.alem.presentes ?? {}), [presenteId]: 'entregue' };
   const fala = FALAS_FASE5.presentes[idx] ?? '…';
-  const eventos = [
-    { tipo: 'falaIlha', falante: falanteNevoa(estado), texto: fala, duracao: 5, chave: 'nevoa-presente' },
-  ];
+  // O 3.º (“Você não correu.”) é a primeira frase da conversa: como fala solta, ela ficava atrás da janela e
+  // aparecia depois do nome, fora de ordem.
+  const eventos = idx === 2
+    ? []
+    : [{ tipo: 'falaIlha', falante: falanteNevoa(estado), texto: fala, duracao: 5, chave: 'nevoa-presente' }];
 
   if (idx === 2) {
     let proximo = {
@@ -682,8 +693,8 @@ export function concluirCenaNevoaFinal(estado) {
       }
     }
   }
+  // A fala da chegada dos 14 é da cena (`FALA_DA_CHEGADA`), na hora em que eles pousam.
   eventos.push(
-    { tipo: 'falaIlha', falante: FALANTE_FOLHA, texto: FALAS_FASE5.chegada14, duracao: 6, chave: 'nevoa-14' },
     { tipo: 'abrirCartaoMapaInteiro' },
     { tipo: 'salvar' },
   );

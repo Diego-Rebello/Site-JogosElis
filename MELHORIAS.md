@@ -17,9 +17,11 @@
 > (`ramo`, `flor`, `concha`), conversa e escolha do nome (`Sereno`, `Nimbo`, `Vovô`), cena final de 40 s pulável com os 14
 > dragões em estátua, cartão “O mapa inteiro” reabrível pelo caderno, passagem limpa com arco-íris (W14), morro dormindo no
 > mar em 1 de cada 3 dias, 15 pedidos novos (`PEDIDOS_DO_ALEM`) com travessia do filhote e +4 entradas no caderno (`alem` =
-> **32**, total = **157**, `ENTRADAS_ORIGINAIS` = **96**). Piloto `piloto-fase5.mjs` nos 3 níveis (`passeio` **13/13**,
-> `aventura` **13/13**, `desafio` **13/13**, 0 erros). **1840 testes passando**, `typecheck`, `build`
-> (`ilhas-dos-dragoes` 483,14 kB, `expansao` 236,48 kB, `alem` 232,39 kB, SW 474 itens) e `conferir` (**34 páginas, 0 com erro**) limpos.
+> **32**, total = **157**, `ENTRADAS_ORIGINAIS` = **96**).
+> **Revisão do Claude (2026-12-21):** a fase não dava para terminar (Mesa sem teclado e erro ao confirmar o nome); o
+> piloto do Gemini não jogava. Corrigido com o piloto reescrito (`piloto-fase5.mjs`, a fase inteira com teclas nos 3
+> níveis) e `tests/ilhas-dos-dragoes-nevoa-n5-revisao.test.js`; detalhes no bloco “Revisão do Claude” da Fase 5 do plano.
+> A R8 ainda não teve o ok do Diego.
 >
 > Atualizado em 2026-12-21 (Fase 4): **J16 “Além da névoa” — Fase 4 · Buraco Azul (R7 + Etapas N4A–N4E)**
 > concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).

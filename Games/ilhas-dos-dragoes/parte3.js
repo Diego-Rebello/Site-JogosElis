@@ -1107,7 +1107,8 @@ export const PEDIDOS_DO_ALEM = Object.freeze([
 const SET_PEDIDOS_DO_ALEM = new Set(PEDIDOS_DO_ALEM);
 export const ehPedidoDoAlem = id => SET_PEDIDOS_DO_ALEM.has(id);
 
-const PONTOS_PEDIDOS_ALEM = Object.freeze({
+/** Pedidos do lado de lá cuja entrada é “história” (sem ponto no caderno): onde o filhote quer ir. Conferido por teste. */
+export const PONTOS_PEDIDOS_ALEM = Object.freeze({
   'o-acampamento': Object.freeze({ x: 1094, y: 3.5, z: 20 }),
   'a-passagem': Object.freeze({ x: 915, y: 27, z: 0 }),
   'ilha-das-pegadas': Object.freeze({ x: 1235, y: 7.4, z: 20 }),
@@ -1119,7 +1120,12 @@ const PONTOS_PEDIDOS_ALEM = Object.freeze({
   'farol-do-jardim': Object.freeze({ x: 1695, y: 6.2, z: -395 }),
   'flor-gigante': Object.freeze({ x: 1670, y: 6.2, z: -395 }),
   abelha: Object.freeze({ x: 1670, y: 8.5, z: -395 }),
-  'fruto-gigante': Object.freeze({ x: 1742, y: 6.4, z: -445 }),
+  // Os 5 frutos de `FRUTOS_JARDIM` (jardim-gigante.js): o ponto antigo, (1742, −445), ficava a 38 m do mais perto.
+  'fruto-gigante': Object.freeze([
+    Object.freeze({ x: 1638, y: 6.4, z: -424 }), Object.freeze({ x: 1682, y: 6.4, z: -326 }),
+    Object.freeze({ x: 1744, y: 6.4, z: -392 }), Object.freeze({ x: 1712, y: 6.4, z: -468 }),
+    Object.freeze({ x: 1613, y: 6.4, z: -390 }),
+  ]),
   'anel-de-coral': Object.freeze({ x: 1700, y: 3.6, z: 430 }),
   'farol-do-buraco-azul': Object.freeze({ x: 1700, y: 3.6, z: 430 }),
   'ilha-escondida': Object.freeze({ x: 2024, y: 3.0, z: 20 }),
@@ -1240,7 +1246,7 @@ export function pedidoDoFilhote(estado, especie) {
 export function pontoDoPasseio(entradaId, pos) {
   const fixoAlem = PONTOS_PEDIDOS_ALEM[entradaId];
   const pts = pontosDaEntrada(ENTRADA_POR_ID[entradaId]);
-  const lista = pts.length > 0 ? pts : (fixoAlem ? [fixoAlem] : []);
+  const lista = pts.length > 0 ? pts : [fixoAlem ?? []].flat();
   let melhor = null;
   let menor = Infinity;
   for (const pt of lista) {

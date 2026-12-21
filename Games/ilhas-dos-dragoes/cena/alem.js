@@ -994,6 +994,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     if (tipo === 'nevoa-final' && dragaoNevoa) {
       finalAtivo = true;
       if (grupoNevoa) grupoNevoa.visible = true;
+      if (anelMarcaNevoa) anelMarcaNevoa.visible = false;
       const u = Math.min(1, tempo / DURACAO_CENA_FINAL);
       const puxar = u < 0.35 ? u / 0.35 : Math.max(0, 1 - (u - 0.35) / 0.35);
       const lev = Math.min(1, u / 0.3);
