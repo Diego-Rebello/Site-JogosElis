@@ -6,6 +6,8 @@ import {
   ILHA_DAS_PEGADAS, LUGARES_PEGADAS, PEGADONA, TRILHAS_PEGADAS,
   alturaDaIlhaDasPegadas,
 } from './ilha-das-pegadas.js';
+import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
+import { VELOCIDADE_FILA, criarBando, passoDoBando } from './bando.js';
 import { quadradoDe, inclinacao } from './mundo.js';
 import { atualizarEstadoIlha, estadoDaIlha } from './alem-ilhas.js';
 
@@ -263,8 +265,8 @@ export function pistaDaFase2(estado, nivel = 'aventura', { rumoEntre } = {}) {
   let figura = 'pinheiro';
 
   if (p.etapa === 'amigo') {
-    alvo = LUGARES_PEGADAS.posto;
-    texto = 'Fale com o dragão-folha, no vale da Ilha das Pegadas.';
+    alvo = PECAS_DO_ACAMPAMENTO.amigo;
+    texto = 'Fale com o dragão-folha, no acampamento.';
   } else if (p.etapa === 'trilhas') {
     alvo = { x: trilhaPendente.inicio.x, z: trilhaPendente.inicio.z };
     const q = quadradoDe(alvo.x, alvo.z);
@@ -390,11 +392,21 @@ export function candidatosAcaoPegadas(estado) {
     }
   }
 
-  // Posto do dragão-folha no vale (a partir da etapa `amigo`)
-  if (estado.alem.etapa === 'pegadas' || ip.etapa === 'pegadona') {
+  // Posto do dragão-folha no vale (só depois da conversa no acampamento — W3)
+  if (ip.etapa !== 'amigo' && (estado.alem.etapa === 'pegadas' || ip.etapa === 'pegadona')) {
     const dp = dist(LUGARES_PEGADAS.posto);
     if (dp <= RAIO_PEGADAS_E.posto && Math.abs(p.y - LUGARES_PEGADAS.posto.altura) <= 8) {
       lista.push({ dist: dp, acao: { tipo: 'alem-posto-folha', rotulo: 'E: falar com o dragão-folha' } });
+    }
+  }
+
+  // Filhote perdido (etapa `filhote`, enquanto não estiver seguindo)
+  if (ip.etapa === 'filhote' && !ip.dados?.filhote?.seguindo) {
+    const fx = ip.dados?.filhote?.x ?? LUGARES_PEGADAS.filhote.x;
+    const fz = ip.dados?.filhote?.z ?? LUGARES_PEGADAS.filhote.z;
+    const dfl = Math.hypot(p.x - fx, p.z - fz);
+    if (dfl <= RAIO_PEGADAS_E.filhote && Math.abs(p.y - Math.max(0, alturaDaIlhaDasPegadas(fx, fz))) <= 7) {
+      lista.push({ dist: dfl, acao: { tipo: 'alem-filhote', rotulo: 'E: chamar o filhotinho' } });
     }
   }
 
@@ -647,6 +659,167 @@ export function atualizarBichosPegadas(bichos, estado, dt = 0.016, { chamadoMana
   }
 
   return { estado: proximo, eventos };
+}
+
+// ---------------------------------------------------------------------------------------------
+// O filhote perdido (Etapa N2D): wrapper puro em cima de bando.js (sem editar bando.js)
+// ---------------------------------------------------------------------------------------------
+
+export const VELOCIDADE_FILHOTE_MS = 5;
+const ESCALA_DT_FILHOTE = VELOCIDADE_FILHOTE_MS / VELOCIDADE_FILA;
+
+export function criarFilhotePegadas(estado) {
+  const ip = estadoPegadas(estado);
+  const salvo = ip.dados?.filhote;
+  const x = Number.isFinite(salvo?.x) ? salvo.x : LUGARES_PEGADAS.filhote.x;
+  const z = Number.isFinite(salvo?.z) ? salvo.z : LUGARES_PEGADAS.filhote.z;
+  const y = Math.max(0, alturaDaIlhaDasPegadas(x, z));
+  return {
+    bando: criarBando(['pescocudinho'], { pescocudinho: { x, y, z, giro: 0, pose: 'sentado' } }),
+    x,
+    y,
+    z,
+    giro: 0,
+    ultimoBomX: x,
+    ultimoBomZ: z,
+    tempoPreso: 0,
+    tempoDesdeSave: 0,
+    cooldownEspera: 0,
+    cooldownRio: 0,
+    chamandoManada: 0,
+    sentado: true,
+  };
+}
+
+export function iniciarSeguimentoFilhote(estado) {
+  const ip = estadoPegadas(estado);
+  if (ip.etapa !== 'filhote' || ip.dados?.filhote?.seguindo) return { estado, eventos: [] };
+  const x = ip.dados?.filhote?.x ?? LUGARES_PEGADAS.filhote.x;
+  const z = ip.dados?.filhote?.z ?? LUGARES_PEGADAS.filhote.z;
+  const novo = atualizarEstadoIlha(estado, 'pegadas', {
+    dados: { ...ip.dados, filhote: { x, z, seguindo: true } },
+  }, { daVez: 'pegadas' });
+  return {
+    estado: novo,
+    eventos: [
+      { tipo: 'falaIlha', texto: FALAS_FASE2.encontraFilhote, duracao: 6, chave: 'encontra-filhote' },
+      { tipo: 'salvar' },
+    ],
+  };
+}
+
+export function atualizarFilhotePegadas(filhote, estado, dt = 0.016) {
+  const dtL = Math.max(0, Math.min(0.1, dt));
+  const eventos = [];
+  if (!filhote || !estado?.alem?.aberta) return { estado, eventos, chamadoManada: false };
+  if (filhote.chamandoManada > 0) {
+    filhote.chamandoManada = Math.max(0, filhote.chamandoManada - dtL);
+  }
+  const ip = estadoPegadas(estado);
+  if (ip.etapa !== 'filhote') {
+    return { estado, eventos, chamadoManada: filhote.chamandoManada > 0 };
+  }
+
+  filhote.cooldownEspera = Math.max(0, filhote.cooldownEspera - dtL);
+  filhote.cooldownRio = Math.max(0, filhote.cooldownRio - dtL);
+  const p = estado.posicao ?? { x: 1094, y: 3, z: 20, modo: 'chao' };
+
+  if (!ip.dados?.filhote?.seguindo) {
+    filhote.sentado = true;
+    return { estado, eventos, chamadoManada: false };
+  }
+
+  // Chegada perto da manada (<= 20 m): momento grande e avança para `fujao`
+  const dManada = Math.hypot(filhote.x - LUGARES_PEGADAS.manada.x, filhote.z - LUGARES_PEGADAS.manada.z);
+  if (dManada <= 20) {
+    filhote.x = LUGARES_PEGADAS.manada.x - 10;
+    filhote.z = LUGARES_PEGADAS.manada.z + 8;
+    filhote.y = Math.max(0, alturaDaIlhaDasPegadas(filhote.x, filhote.z));
+    filhote.chamandoManada = 6;
+    const novo = atualizarEstadoIlha(estado, 'pegadas', {
+      etapa: 'fujao',
+      feitos: [...ip.feitos, 'filhote'],
+      dados: { ...ip.dados, filhote: { x: filhote.x, z: filhote.z, seguindo: false, reunido: true } },
+    }, { daVez: 'pegadas' });
+    eventos.push(
+      { tipo: 'chamadoManada' },
+      { tipo: 'falaIlha', texto: 'A manada inteira levantou o pescoço para agradecer!', duracao: 8, chave: 'chamado-manada' },
+      { tipo: 'salvar' },
+    );
+    return { estado: novo, eventos, chamadoManada: true };
+  }
+
+  const alturaChaoLider = Math.max(0, alturaDaIlhaDasPegadas(p.x, p.z));
+  const distLider = Math.hypot(p.x - filhote.x, p.z - filhote.z);
+  const voandoAlto = p.modo === 'voo' && p.y - alturaChaoLider > 12;
+
+  // Mais de 40 m ou voando alto demais: senta e chama 1x a cada 20 s (sem teleporte)
+  if (distLider > 40 || voandoAlto) {
+    filhote.sentado = true;
+    if (filhote.cooldownEspera <= 0) {
+      filhote.cooldownEspera = 20;
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE2.filhoteEsperando, duracao: 6, chave: 'filhote-esperando' });
+    }
+    return { estado, eventos, chamadoManada: false };
+  }
+
+  // Segue em fila usando bando.js a exatos 5 m/s
+  const antX = filhote.x;
+  const antZ = filhote.z;
+  const chaoFn = (x, z) => Math.max(0, alturaDaIlhaDasPegadas(x, z));
+  const proxBando = passoDoBando(
+    filhote.bando,
+    { x: p.x, y: p.y, z: p.z, direcao: p.direcao ?? 0, modo: p.modo, velocidade: p.velocidade ?? 0, vy: p.vy ?? 0 },
+    dtL * ESCALA_DT_FILHOTE,
+    { modo: 'fila', chao: chaoFn },
+  );
+  const f = proxBando.filhotes.pescocudinho;
+  const hNovo = alturaDaIlhaDasPegadas(f.x, f.z);
+
+  if (!Number.isFinite(hNovo) || hNovo < -1.2) {
+    // Rio fundo: para na margem e avisa com o dragão-folha
+    filhote.sentado = true;
+    filhote.giro = Math.atan2(p.x - filhote.x, p.z - filhote.z);
+    if (filhote.cooldownRio <= 0) {
+      filhote.cooldownRio = 12;
+      eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE2.rioFundo, falante: 'Dragão-folha', duracao: 7, chave: 'rio-fundo' });
+    }
+  } else {
+    filhote.bando = proxBando;
+    filhote.x = f.x;
+    filhote.z = f.z;
+    filhote.y = Math.max(0, hNovo);
+    filhote.giro = f.giro;
+    filhote.sentado = false;
+    filhote.ultimoBomX = f.x;
+    filhote.ultimoBomZ = f.z;
+  }
+
+  // Recuperação de preso em 10 s
+  const andou = Math.hypot(filhote.x - antX, filhote.z - antZ);
+  if (distLider > 6 && andou < 0.05 * dtL * 10) {
+    filhote.tempoPreso += dtL;
+    if (filhote.tempoPreso >= 10) {
+      filhote.x = filhote.ultimoBomX;
+      filhote.z = filhote.ultimoBomZ;
+      filhote.y = Math.max(0, alturaDaIlhaDasPegadas(filhote.x, filhote.z));
+      filhote.tempoPreso = 0;
+    }
+  } else {
+    filhote.tempoPreso = 0;
+  }
+
+  // Salva posição a cada 5 s
+  let proximo = estado;
+  filhote.tempoDesdeSave += dtL;
+  if (filhote.tempoDesdeSave >= 5) {
+    filhote.tempoDesdeSave = 0;
+    proximo = atualizarEstadoIlha(estado, 'pegadas', {
+      dados: { ...ip.dados, filhote: { x: Number(filhote.x.toFixed(2)), z: Number(filhote.z.toFixed(2)), seguindo: true } },
+    }, { daVez: 'pegadas' });
+    eventos.push({ tipo: 'salvar' });
+  }
+  return { estado: proximo, eventos, chamadoManada: false };
 }
 
 /** Atualização pura da Ilha das Pegadas por quadro. */

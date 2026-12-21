@@ -346,6 +346,17 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
       fechar();
       return true;
     }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && raiz) {
+      const botoes = [...raiz.querySelectorAll('.regua-opcao')];
+      if (botoes.length > 0) {
+        e.preventDefault();
+        const i = botoes.indexOf(document.activeElement);
+        const passo = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1;
+        const j = i === -1 ? 0 : (i + passo + botoes.length) % botoes.length;
+        botoes[j]?.focus();
+        return true;
+      }
+    }
     if (e.code === 'Tab' && raiz) {
       const focaveis = [...raiz.querySelectorAll('button:not([disabled]), input:not([disabled])')];
       if (focaveis.length > 0) {

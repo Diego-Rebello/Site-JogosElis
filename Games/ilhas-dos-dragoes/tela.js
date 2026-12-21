@@ -3269,7 +3269,25 @@ async function iniciarJogo() {
       return;
     }
     if (acao.tipo === 'alem-amigo') {
-      abrirBalaoAcampamento();
+      const a = alem();
+      if (estado.alem?.etapa === 'pegadas' && a?.estadoPegadas?.(estado)?.etapa === 'amigo' && a?.conversarComFolhaNoVale) {
+        const res = a.conversarComFolhaNoVale(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      } else {
+        abrirBalaoAcampamento();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-filhote') {
+      const a = alem();
+      if (a?.iniciarSeguimentoFilhote) {
+        const res = a.iniciarSeguimentoFilhote(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
       return;
     }
     if (acao.tipo === 'alem-dormir') {
@@ -4878,7 +4896,18 @@ async function iniciarJogo() {
         alemCena?.atualizar?.(t, estado, {
           fatorNoite: ultimoFatorNoite,
           movimentoReduzido: movReduzido(),
+          posCam: camera.position,
+          fimNevoa: cena.fog.far,
+          dt,
+          aoAtualizarEstado: (novoEstado, evs) => {
+            estado = novoEstado;
+            if (evs?.length) processarEventosJogo(evs);
+          },
         });
+        if (folhaDaCena === 2) {
+          terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
+          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+        }
       }
       ilhaNovaCena?.atualizar?.(t, estado, camera.position, {
         mostrarTudo,
@@ -4987,7 +5016,18 @@ async function iniciarJogo() {
         alemCena?.atualizar?.(t, estado, {
           fatorNoite: ultimoFatorNoite,
           movimentoReduzido: movReduzido(),
+          posCam: camera.position,
+          fimNevoa: cena.fog.far,
+          dt,
+          aoAtualizarEstado: (novoEstado, evs) => {
+            estado = novoEstado;
+            if (evs?.length) processarEventosJogo(evs);
+          },
         });
+        if (folhaDaCena === 2) {
+          terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
+          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+        }
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
@@ -5077,7 +5117,18 @@ async function iniciarJogo() {
         alemCena?.atualizar?.(t, estado, {
           fatorNoite: ultimoFatorNoite,
           movimentoReduzido: movReduzido(),
+          posCam: camera.position,
+          fimNevoa: cena.fog.far,
+          dt,
+          aoAtualizarEstado: (novoEstado, evs) => {
+            estado = novoEstado;
+            if (evs?.length) processarEventosJogo(evs);
+          },
         });
+        if (folhaDaCena === 2) {
+          terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
+          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+        }
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 21,
             poderes: estado.poderes,
@@ -5256,7 +5307,18 @@ async function iniciarJogo() {
         alemCena?.atualizar?.(t, estado, {
           fatorNoite: ultimoFatorNoite,
           movimentoReduzido: movReduzido(),
+          posCam: camera.position,
+          fimNevoa: cena.fog.far,
+          dt,
+          aoAtualizarEstado: (novoEstado, evs) => {
+            estado = novoEstado;
+            if (evs?.length) processarEventosJogo(evs);
+          },
         });
+        if (folhaDaCena === 2) {
+          terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
+          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+        }
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 9,
             poderes: estado.poderes,
@@ -5430,7 +5492,18 @@ async function iniciarJogo() {
         alemCena?.atualizar?.(t, estado, {
           fatorNoite: ultimoFatorNoite,
           movimentoReduzido: movReduzido(),
+          posCam: camera.position,
+          fimNevoa: cena.fog.far,
+          dt,
+          aoAtualizarEstado: (novoEstado, evs) => {
+            estado = novoEstado;
+            if (evs?.length) processarEventosJogo(evs);
+          },
         });
+        if (folhaDaCena === 2) {
+          terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
+          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+        }
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),

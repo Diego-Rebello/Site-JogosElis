@@ -18,7 +18,9 @@ import {
   criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso,
   modeloCacador, modeloPescocudo, modeloPterossauro, modeloTresDedos,
 } from './pecas-pegadas.js';
-import { atualizarBichosPegadas, criarBichosPegadas } from '../alem-fase2.js';
+import {
+  atualizarBichosPegadas, atualizarFilhotePegadas, criarBichosPegadas, criarFilhotePegadas,
+} from '../alem-fase2.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -81,6 +83,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let amigo = null;
   let grupoPegadas = null;
   let farolPegadas = null;
+  let filhoteEstado = null;
+  let filhoteMod = null;
   const trilhasCena = [];
   const bichosEstado = [];
   const bichosMalhas = [];
@@ -140,6 +144,11 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         grupoPegadas.add(mod.raiz);
         bichosMalhas.push({ estado: b, mod });
       }
+      filhoteEstado = criarFilhotePegadas(null);
+      filhoteMod = modeloPescocudo({ escala: 0.35, corCorpo: 0x76b8c4 });
+      filhoteMod.raiz.name = 'alem-filhote-pescocudinho';
+      filhoteMod.raiz.position.set(filhoteEstado.x, filhoteEstado.y, filhoteEstado.z);
+      grupoPegadas.add(filhoteMod.raiz);
     }
   }
 
@@ -149,6 +158,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     travessia = null,
     posCam = null,
     fimNevoa = 430,
+    dt = 0.016,
+    aoAtualizarEstado = null,
   } = {}) {
     const aberta = Boolean(estado?.alem?.aberta);
     parede.visible = folha === 2 || aberta;
@@ -167,7 +178,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       if (mesaVazia) mesaVazia.visible = !temMapa;
       if (mesaFeita) mesaFeita.visible = temMapa;
       if (amigo) {
-        const naIlha = estado?.alem?.etapa === 'pegadas' || Boolean(estado?.alem?.ilhas?.pegadas?.etapa);
+        const etapaPeg = estado?.alem?.ilhas?.pegadas?.etapa;
+        const naIlha = Boolean(etapaPeg && etapaPeg !== 'amigo');
         const posA = naIlha ? LUGARES_PEGADAS.posto : LUGAR.amigo;
         amigo.raiz.position.set(posA.x, chao(posA.x, posA.z), posA.z);
         amigo.raiz.rotation.y = naIlha ? -1.4 : LUGAR.amigo.giro;
@@ -187,8 +199,28 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
           });
         }
       }
+      let estadoLoop = estado;
+      let chamadoManada = false;
+      const eventosAlem = [];
+      if (filhoteEstado && filhoteMod) {
+        const salvoF = estadoLoop?.alem?.ilhas?.pegadas?.dados?.filhote;
+        if (salvoF && !filhoteEstado._sincronizado) {
+          filhoteEstado._sincronizado = true;
+          filhoteEstado = criarFilhotePegadas(estadoLoop);
+        }
+        const rf = atualizarFilhotePegadas(filhoteEstado, estadoLoop, dt);
+        estadoLoop = rf.estado;
+        chamadoManada = rf.chamadoManada;
+        if (rf.eventos.length > 0) eventosAlem.push(...rf.eventos);
+        filhoteMod.raiz.position.set(filhoteEstado.x, filhoteEstado.y, filhoteEstado.z);
+        filhoteMod.raiz.rotation.y = filhoteEstado.giro;
+        const longeF = posCam ? Math.hypot(filhoteEstado.x - posCam.x, filhoteEstado.z - posCam.z) > 40 : false;
+        filhoteMod.definirLonge(longeF);
+      }
       if (bichosEstado.length > 0) {
-        atualizarBichosPegadas(bichosEstado, estado, 0.016);
+        const rb = atualizarBichosPegadas(bichosEstado, estadoLoop, dt, { chamadoManada });
+        estadoLoop = rb.estado;
+        if (rb.eventos.length > 0) eventosAlem.push(...rb.eventos);
         for (const item of bichosMalhas) {
           const b = item.estado;
           const m = item.mod;
@@ -210,6 +242,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
             }
           }
         }
+      }
+      if (aoAtualizarEstado && (estadoLoop !== estado || eventosAlem.length > 0)) {
+        aoAtualizarEstado(estadoLoop, eventosAlem);
       }
       if (grupoPegadas && posCam && t - ultimoCorte >= 0.5) {
         ultimoCorte = t;

@@ -24,8 +24,8 @@ const PASSOS = {
   pegadas: ({ LUGARES_DA_MESA }) => ({
     etapa: 'pegadas', x: 1104, z: 20, y: 30, direcao: 90, mesa: LUGARES_DA_MESA.map(l => l.id),
   }),
-  'n2.amigo': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.posto.x - 6, z: P.posto.z + 2, direcao: 90, mesa: LUGARES_DA_MESA.map(l => l.id),
+  'n2.amigo': ({ LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO: A }) => ({
+    etapa: 'pegadas', x: A.pouso.x, z: A.pouso.z, direcao: 90, mesa: LUGARES_DA_MESA.map(l => l.id),
     ilhas: { pegadas: { etapa: 'amigo', feitos: [], dados: {} } },
   }),
   'n2.trilhas': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({

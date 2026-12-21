@@ -92,7 +92,7 @@ export function nevoaAlvoFolha2(estado, pos, fatorNoite = 0) {
   const n = Math.max(0, Math.min(1, fatorNoite));
   const lerp = (a, b) => a + (b - a) * n;
   if (estado?.alem?.etapa === 'fim') {
-    return [ler(90, 80), 1100];
+    return [lerp(90, 80), 1100];
   }
   const farois = Array.isArray(estado?.alem?.farois) ? estado.alem.farois : [];
   if (pos) {
@@ -104,9 +104,9 @@ export function nevoaAlvoFolha2(estado, pos, fatorNoite = 0) {
     for (const [id, ilha] of mapas) {
       if (!farois.includes(id)) continue;
       if (Math.hypot(pos.x - ilha.x, pos.z - ilha.z) <= ilha.raio + 220) {
-        return [ler(90, 75), lerp(650, 600)];
+        return [lerp(90, 75), lerp(650, 600)];
       }
     }
   }
-  return [ler(70, 60), lerp(430, 380)];
+  return [lerp(70, 60), lerp(430, 380)];
 }

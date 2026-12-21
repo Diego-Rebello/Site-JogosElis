@@ -53,9 +53,9 @@ export const PISTAS_DO_ALEM = Object.freeze({
     desafio: 'Chegue perto da Mesa do Mapa e aperte E.',
   }),
   pegadas: Object.freeze({
-    passeio: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
-    aventura: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
-    desafio: 'Fale com o dragão-folha, no vale da Ilha das Pegadas.',
+    passeio: 'Fale com o dragão-folha, no acampamento.',
+    aventura: 'Fale com o dragão-folha, no acampamento.',
+    desafio: 'Fale com o dragão-folha, no acampamento.',
   }),
   'duas-ilhas': Object.freeze({
     passeio: 'Ainda tem névoa demais por ali.',
