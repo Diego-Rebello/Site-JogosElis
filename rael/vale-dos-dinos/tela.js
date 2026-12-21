@@ -3,15 +3,19 @@
 import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
 import { tocar } from '../../shared/sons.js';
+import { lancarConfete } from '../../shared/confete.js';
 import * as V from './vale.js';
+import { CAPITULOS_PRONTOS, ORDEM_DINOS } from './dados.js';
+import { carregarSalvo, gravarSalvo } from './salvar.js';
+import { criarEstadoEstrelas, passoEstrelas } from './estrelas.js';
 import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarVale } from './cena/terreno.js';
 import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
 import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
 import { criarEfeitos } from './cena/efeitos.js';
+import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 
-const ORDEM_DINOS = Object.freeze(['rex', 'tri', 'braq', 'ptero']);
 const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
@@ -103,6 +107,10 @@ if (!rend) {
   const obstaculos = obstaculosDoVale(vale.itens);
   const efeitos = criarEfeitos();
   cena.add(efeitos.malha);
+  const estrelas3d = criarEstrelas3d();
+  cena.add(estrelas3d.malha);
+  const salvo = carregarSalvo();
+  const estadoEstrelas = criarEstadoEstrelas(salvo, { capitulos: CAPITULOS_PRONTOS });
   const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -126,6 +134,7 @@ if (!rend) {
     if (!estadoAndar || !(novaEspecie in DINOS) || estadoAndar.especie === novaEspecie) return;
     const anterior = dinoAtivo;
     estadoAndar.especie = novaEspecie;
+    salvo.dino = novaEspecie;
     const novo = criarDino(novaEspecie);
     novo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
     novo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
@@ -140,6 +149,17 @@ if (!rend) {
     dinosNaCena.push({ dino: novo, pose: { modo: 'parado' } });
     // Se trocou de braquiossauro dentro da água funda, este passo já leva para a beira mais perto.
     passoAndar(estadoAndar, {}, 0.01, { obstaculos });
+    salvarAgora();
+  }
+
+  function salvarAgora() {
+    if (ehVistaFixa) return;
+    if (estadoAndar) {
+      salvo.dino = estadoAndar.especie;
+      salvo.posicao = { x: estadoAndar.x, z: estadoAndar.z, rumo: estadoAndar.rumo };
+    }
+    salvo.estrelas = [...estadoEstrelas.pegas];
+    gravarSalvo(salvo);
   }
 
   function apontarSol(x, z, meio = 30) {
@@ -176,7 +196,9 @@ if (!rend) {
     ArrowLeft: 'esquerda', KeyA: 'esquerda',
     ArrowRight: 'direita', KeyD: 'direita',
   };
-  const especieInicial = opcoesDev.dino in DINOS ? opcoesDev.dino : 'rex';
+  const especieInicial = opcoesDev.dino in DINOS
+    ? opcoesDev.dino
+    : (salvo.dino in DINOS ? salvo.dino : 'rex');
   const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
@@ -220,15 +242,25 @@ if (!rend) {
     colocarDino(especieInicial, 1.5, 33, -4, { modo: 'andar', passo: 0.9 });
     posicionarCameraAtras(1.5, 33, -4, CAMERA_DE_TRAS[especieInicial]);
   } else {
-    const x = opcoesDev.em?.x ?? V.LARGADA.x;
-    const z = opcoesDev.em?.z ?? V.LARGADA.z;
-    estadoAndar = criarEstadoAndar({ especie: especieInicial, x, z, rumo: V.LARGADA.rumo });
-    dinoAtivo = colocarDino(especieInicial, x, z, V.LARGADA.rumo, { modo: 'parado' });
+    const x = opcoesDev.em?.x ?? salvo.posicao.x;
+    const z = opcoesDev.em?.z ?? salvo.posicao.z;
+    const rumo = opcoesDev.em ? V.LARGADA.rumo : salvo.posicao.rumo;
+    estadoAndar = criarEstadoAndar({ especie: especieInicial, x, z, rumo });
+    dinoAtivo = colocarDino(especieInicial, x, z, rumo, { modo: 'parado' });
     camControle.posicionarImediato(estadoAndar);
     apontarSol(x, z, 30);
   }
+  estrelas3d.atualizar(estadoEstrelas, {
+    t: 0,
+    parado: opcoesDev.parado,
+    dinoPos: estadoAndar,
+    camera,
+    capitulos: CAPITULOS_PRONTOS,
+    filtro: opcoesDev.vista === 'vale' ? () => true : null,
+  });
 
   if (!ehVistaFixa) {
+    window.addEventListener('pagehide', salvarAgora);
     window.addEventListener('keydown', (e) => {
       const acao = TECLAS[e.code];
       if (acao) {
@@ -264,6 +296,8 @@ if (!rend) {
       camera,
       vale,
       retratos,
+      salvo,
+      estadoEstrelas,
       estadoAndar,
       regiaoAtual: () => (estadoAndar ? V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id : null),
       alturaChaoCamera: () => V.alturaDoChao(camera.position.x, camera.position.z),
@@ -311,9 +345,43 @@ if (!rend) {
         tocar('respingo');
       }
 
+      const evEstrelas = passoEstrelas(estadoEstrelas, {
+        x: estadoAndar.x,
+        y: estadoAndar.y,
+        z: estadoAndar.z,
+        especie: estadoAndar.especie,
+        nascidos: salvo.nascidos,
+        capitulos: CAPITULOS_PRONTOS,
+      }, dt);
+      if (evEstrelas.coletadas.length > 0) {
+        for (const e of evEstrelas.coletadas) {
+          efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+        }
+        tocar('estrela');
+        salvarAgora();
+        if (evEstrelas.completouRegiao) {
+          lancarConfete();
+        }
+      }
+      estrelas3d.atualizar(estadoEstrelas, {
+        t,
+        parado: opcoesDev.parado,
+        dinoPos: estadoAndar,
+        camera,
+        capitulos: CAPITULOS_PRONTOS,
+      });
+
       camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
       apontarSol(estadoAndar.x, estadoAndar.z, 30);
     } else {
+      estrelas3d.atualizar(estadoEstrelas, {
+        t,
+        parado: opcoesDev.parado,
+        dinoPos: null,
+        camera,
+        capitulos: CAPITULOS_PRONTOS,
+        filtro: opcoesDev.vista === 'vale' ? () => true : null,
+      });
       for (const { dino, pose } of dinosNaCena) {
         posar(dino, { ...pose, t });
       }

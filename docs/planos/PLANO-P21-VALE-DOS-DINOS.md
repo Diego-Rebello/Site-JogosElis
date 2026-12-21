@@ -449,6 +449,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Testes:** pegar é uma vez só; salvar e abrir dá o mesmo estado; 500 salvos estragados ao acaso não quebram.
 - **Aceite:** pegar 3, recarregar, e elas continuam pegas.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/dados.js`, `salvar.js`, `estrelas.js`, `cena/estrelas-3d.js` (um único `InstancedMesh` para todas as estrelas), `brilho()` em `cena/efeitos.js`, ligação em `tela.js` e `tests/vale-dos-dinos-estrelas.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** andando com `ArrowUp` da largada, coletou 4 estrelas (`e01`, `e02`, `e03`, `e07`), recarregou e todas permaneceram salvas em `jogos-elis:vale-dos-dinos` (junto com a posição `{ x: 0, z: 17.35, rumo: 0 }`); `calls=38` (limite 80), `tri=208.296` (limite 250 mil), 0 erros.
+> - **Verificação:** `vale-dos-dinos-0a.test.js` (5/5), `vale-dos-dinos-estrelas.test.js` (5/5, incluindo 500 salvos corrompidos ao acaso), `typecheck` e `build` (SW com 455 itens) limpos. `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 1A. Próxima: Etapa 1B (HUD, tela inicial e pausa).
+
 **1B · O que aparece na tela**
 - `hud.js` com o CSS da referência: estrelas da região, casinhas da missão, dinos, ação e pausa. Tela inicial `escolha`, com
   um botão só.

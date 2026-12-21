@@ -2,9 +2,10 @@
 // Inspirado em Games/ilhas-dos-dragoes/cena/efeitos.js: um único InstancedMesh leve.
 import * as THREE from 'three';
 
-const MAX_PARTICULAS = 48;
+const MAX_PARTICULAS = 64;
 const COR_POEIRA = new THREE.Color(0xe6d3a7);
 const COR_AGUA = new THREE.Color(0xbef0ff);
+const COR_BRILHO = new THREE.Color(0xffdf5a);
 
 export function criarEfeitos() {
   const geo = new THREE.SphereGeometry(0.18, 7, 5);
@@ -67,6 +68,24 @@ export function criarEfeitos() {
     }
   }
 
+  function brilho(x, y, z, { quantidade = 10 } = {}) {
+    for (let i = 0; i < quantidade; i += 1) {
+      const a = (i / quantidade) * Math.PI * 2 + Math.random() * 0.35;
+      const vel = 0.8 + Math.random() * 1.8;
+      nascer(
+        x + Math.cos(a) * 0.15,
+        y,
+        z + Math.sin(a) * 0.15,
+        Math.cos(a) * vel,
+        1.2 + Math.random() * 1.8,
+        Math.sin(a) * vel,
+        0.55,
+        0.55 + Math.random() * 0.55,
+        COR_BRILHO,
+      );
+    }
+  }
+
   function atualizar(dt, { parado = false } = {}) {
     if (parado) return;
     let i = 0;
@@ -100,5 +119,5 @@ export function criarEfeitos() {
     }
   }
 
-  return { malha, poeira, respingo, atualizar };
+  return { malha, poeira, respingo, brilho, atualizar };
 }
