@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Etapas 0A e 0B prontas** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0C.
+> de brincadeira). **Etapas 0A–0C prontas** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0D.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -412,6 +412,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - `retratos.js`: os 4 rostos, desenhados uma vez ao abrir.
 - **Testes:** cada dino é 1 malha; pesos de cada ponto somam 1; pés em y = 0 (± 5 cm) parado; leve ≤ 5 mil triângulos.
 - **Aceite:** vistas `dinos` e `filhotes` iguais; o pé não patina andando (a fase vem da distância).
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/cena/dinos.js` (com `detalhe: 'cheio' | 'leve'`, `descartarDino`, `PASSO_POR_METRO` e `avancarPasso`), `cena/retratos.js` (gera os 4 rostos uma vez ao abrir), ligação em `tela.js` (vistas DEV `?vista=dinos`, `?vista=filhotes`, `?vista=costas`, `?vista=jogo` e `?dino=`) e `tests/vale-dos-dinos-dinos.test.js`.
+> - **Triângulos por espécie (cheio / leve):** `rex` **11.352 / 3.892** · `tri` **12.840 / 4.380** · `braq` **12.200 / 4.104** · `ptero` **9.192 / 3.280**. Bebês usam `detalhe: 'leve'` por padrão (≤ 5 mil triângulos).
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=dinos`: `calls=41`, `tri=268.776` (igual à referência), 0 erros; `?vista=filhotes`: `calls=28`, `tri=215.504` (economia de ~80 mil sobre os 295.376 da referência), 0 erros; `?vista=jogo`: `calls=33` (limite 80), `tri=200.152` (limite 250 mil), 0 erros; retratos `rex`, `tri`, `braq` e `ptero` gerados em PNG (6.779–12.395 px opacos); laço vivo com teclas avançou de `frame 59` para `134`, 0 erros. Capturas: `docs/planos/p21-capturas/0c-dinos.jpg`, `0c-filhotes.jpg` e `0c-jogo.jpg`.
+> - **Verificação:** `tests/vale-dos-dinos-0a.test.js` (5/5), `vale-dos-dinos-vale.test.js` (5/5) e `vale-dos-dinos-dinos.test.js` (5/5), `typecheck`, `build` (SW com 456 itens) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 0C. Próxima: Etapa 0D (andar e câmera).
 
 **0D · Andar e câmera**
 - `andar.js` puro e `camera.js`, com a tabela 4.2; poeirinha ao correr; som de passo baixinho.

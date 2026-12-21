@@ -4,6 +4,17 @@ import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
 import * as V from './vale.js';
 import { criarVale } from './cena/terreno.js';
+import { DINOS, criarDino, posar } from './cena/dinos.js';
+import { gerarRetratos } from './cena/retratos.js';
+
+const CAMERA_DE_TRAS = Object.freeze({
+  rex: { dist: 8.6, alt: 4.3, mira: 1.9 },
+  tri: { dist: 8.2, alt: 4.2, mira: 1.6 },
+  braq: { dist: 13.5, alt: 7.4, mira: 3.6 },
+  ptero: { dist: 8.4, alt: 3.6, mira: 1.4 },
+});
+
+const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
 const CEU = Object.freeze({ alto: 0x3f8fe0, baixo: 0xcfeeff });
 
@@ -90,6 +101,19 @@ if (!rend) {
   const vale = criarVale({ qualidade: rend.qualidade });
   cena.add(vale.grupo);
 
+  const retratos = gerarRetratos(rend.renderer);
+  const dinosNaCena = [];
+
+  function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
+    const d = criarDino(especie, opcoes);
+    posar(d, { t: 0.6, ...pose });
+    d.raiz.position.set(x, V.alturaDoChao(x, z) + y, z);
+    d.raiz.rotation.y = giroDoRumo(rumo);
+    cena.add(d.raiz);
+    dinosNaCena.push({ dino: d, pose });
+    return d;
+  }
+
   function apontarSol(x, z, meio = 30) {
     sol.target.position.set(x, V.alturaDoChao(x, z), z);
     sol.position.set(x - 34, 62, z + 26);
@@ -117,6 +141,8 @@ if (!rend) {
     apontarSol(x, z, 30);
   }
 
+  const especieInicial = opcoesDev.dino in DINOS ? opcoesDev.dino : 'rex';
+
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
     camera.position.set(0, 150, 150);
@@ -124,12 +150,44 @@ if (!rend) {
     cena.fog.near = 400;
     cena.fog.far = 700;
     apontarSol(0, 0, 130);
+  } else if (opcoesDev.vista === 'dinos') {
+    [['ptero', -4.4], ['rex', -1.4], ['tri', 1.7], ['braq', 5.6]].forEach(([e, x], i) => {
+      colocarDino(e, x, 26 + (e === 'braq' ? -1.2 : 0), 168 + i * 9, {
+        modo: e === 'rex' ? 'rugir' : 'parado',
+        forca: 0.7,
+      });
+    });
+    camera.fov = 44;
+    camera.position.set(0.6, 5.0, 38.5);
+    camera.lookAt(0.6, 4.6, 25);
+    apontarSol(0, 26, 14);
+  } else if (opcoesDev.vista === 'filhotes') {
+    const cores = [
+      ['tri', null, null],
+      ['tri', 0xffb347, 0xd97b1f],
+      ['rex', 0x6cc9c0, 0x2f8f8a],
+      ['braq', null, null],
+      ['rex', null, null],
+    ];
+    cores.forEach(([e, cor, escuro], i) => {
+      colocarDino(e, -2.6 + i * 1.35, 27, 165 + i * 8, { modo: 'andar', passo: i }, { bebe: true, cor, escuro });
+    });
+    camera.fov = 40;
+    camera.position.set(0, 4.3, 32.6);
+    camera.lookAt(0, 2.9, 27);
+    apontarSol(0, 27, 9);
+  } else if (opcoesDev.vista === 'costas') {
+    colocarDino(especieInicial, 0, 28, 0, { modo: 'andar', passo: 1.1, giro: 0.6 });
+    posicionarCameraAtras(0, 28, 0, CAMERA_DE_TRAS[especieInicial]);
+    camera.position.lerp(new THREE.Vector3(0, 4, 28), 0.35);
   } else if (opcoesDev.vista === 'jogo') {
-    posicionarCameraAtras(1.5, 33, -4);
+    colocarDino(especieInicial, 1.5, 33, -4, { modo: 'andar', passo: 0.9 });
+    posicionarCameraAtras(1.5, 33, -4, CAMERA_DE_TRAS[especieInicial]);
   } else {
     const x = opcoesDev.em?.x ?? V.LARGADA.x;
     const z = opcoesDev.em?.z ?? V.LARGADA.z;
-    posicionarCameraAtras(x, z, V.LARGADA.rumo);
+    colocarDino(especieInicial, x, z, V.LARGADA.rumo, { modo: 'parado' });
+    posicionarCameraAtras(x, z, V.LARGADA.rumo, CAMERA_DE_TRAS[especieInicial]);
   }
 
   if (import.meta.env.DEV) {
@@ -138,11 +196,23 @@ if (!rend) {
       cena,
       camera,
       vale,
+      retratos,
+      dinos: dinosNaCena.map(({ dino }) => ({
+        especie: dino.especie,
+        bebe: dino.bebe,
+        detalhe: dino.detalhe,
+        triangulos: dino.triangulos,
+      })),
       opcoesDev,
     };
   }
 
   rend.iniciar(camera, cena, (_dt, t) => {
     vale.atualizar(t, { parado: opcoesDev.parado });
+    if (!opcoesDev.parado) {
+      for (const { dino, pose } of dinosNaCena) {
+        posar(dino, { ...pose, t });
+      }
+    }
   });
 }
