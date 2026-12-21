@@ -1,10 +1,15 @@
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { escolherAlvoAjuda } from '../rael/vale-dos-dinos/ajuda.js';
 import { criarEstadoAndar, obstaculosDoVale, passoAndar } from '../rael/vale-dos-dinos/andar.js';
 import { calcularCaminho, criarGradeCaminho } from '../rael/vale-dos-dinos/caminho.js';
-import { resolverPosicaoCamera } from '../rael/vale-dos-dinos/cena/camera.js';
+import { escolherLadoDaViagem, resolverPosicaoCamera } from '../rael/vale-dos-dinos/cena/camera.js';
 import { criarDino, descartarDino, posar } from '../rael/vale-dos-dinos/cena/dinos.js';
+import { OBSTACULOS_FASE3, criarFase3_3d, pontosCurvaEscorregador } from '../rael/vale-dos-dinos/cena/fase3-3d.js';
+import { OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
 import { criarLago } from '../rael/vale-dos-dinos/cena/lago.js';
 import { CAPITULOS_PRONTOS, estrelasDisponiveis } from '../rael/vale-dos-dinos/dados.js';
 import {
@@ -13,7 +18,6 @@ import {
   pegarEstrelasComPescoco,
   podePegarEstrela,
 } from '../rael/vale-dos-dinos/estrelas.js';
-import { pontosCurvaEscorregador } from '../rael/vale-dos-dinos/cena/fase3-3d.js';
 import {
   CARGAS_AGUA_BOCA,
   PONTO_ENCHER_BOCA,
@@ -21,10 +25,13 @@ import {
   criarEstadoMissoes,
   esguicharBanho,
   passoMissoes,
+  sincronizarSalvoMissoes,
 } from '../rael/vale-dos-dinos/missoes.js';
-import { criarSalvoPadrao } from '../rael/vale-dos-dinos/salvar.js';
+import { criarSalvoPadrao, normalizar } from '../rael/vale-dos-dinos/salvar.js';
 import { criarAmigoSusto, dispararSusto } from '../rael/vale-dos-dinos/susto.js';
 import * as V from '../rael/vale-dos-dinos/vale.js';
+
+const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function pontoMaisFundoDoLago() {
   let melhor = { x: 70, z: -2, y: V.alturaDoChao(70, -2) };
@@ -353,5 +360,87 @@ describe('Vale dos Dinos — Etapa 3C: Missão 8 (Escorregador)', () => {
     const res = dispararSusto([filhote], { x: p.x + 4, z: p.z });
     expect(res.afetados).toEqual([]);
     expect(filhote.fase).toBe('normal');
+  });
+});
+
+describe('Vale dos Dinos — Etapa 3D: Missão 9 (Esqueleto gigante) e nascimento do Pteranodonte', () => {
+  it('osso.svg existe em public/figuras/dinos/', () => {
+    expect(existsSync(resolve(RAIZ, 'public/figuras/dinos/osso.svg'))).toBe(true);
+  });
+
+  it('salvo com 3 ossos volta com 3 no lugar (e osso na mão volta ao chão); 5 ossos concluem M9 e chocam o Pteranodonte', () => {
+    const salvo = {
+      ...criarSalvoPadrao(),
+      nascidos: ['rex', 'tri', 'braq'],
+      missoes: {
+        m1: { feita: true, vezes: 1 },
+        m2: { feita: true, vezes: 1 },
+        m3: { feita: true, vezes: 1 },
+        m4: { feita: true, vezes: 1 },
+        m5: { feita: true, vezes: 1 },
+        m6: { feita: true, vezes: 1 },
+        m7: { feita: true, vezes: 1 },
+        m8: { feita: true, vezes: 1 },
+      },
+    };
+    const est = criarEstadoMissoes(salvo);
+    const dest = V.PONTO_POR_ID['m9-esqueleto'];
+    const ossos = ['m9-osso-1', 'm9-osso-2', 'm9-osso-3', 'm9-osso-4', 'm9-osso-5'];
+
+    // Chegar perto do esqueleto inicia M9
+    expect(passoMissoes(est, { x: dest.x, z: dest.z + 6, nascidos: salvo.nascidos }).iniciou).toBe('m9');
+
+    // Entrega 3 ossos
+    for (let i = 0; i < 3; i += 1) {
+      expect(passoMissoes(est, { ...V.PONTO_POR_ID[ossos[i]], nascidos: salvo.nascidos }).pegou?.indice).toBe(i);
+      expect(passoMissoes(est, { ...dest, nascidos: salvo.nascidos }).entregou).toHaveLength(1);
+    }
+
+    // Pega o 4º osso e recarrega sem entregar: 3 permanecem montados, 4º volta para o chão
+    passoMissoes(est, { ...V.PONTO_POR_ID[ossos[3]], nascidos: salvo.nascidos });
+    expect(est.carregando).toEqual({ missaoId: 'm9', indice: 3 });
+    sincronizarSalvoMissoes(est, salvo);
+    const est2 = criarEstadoMissoes(normalizar(JSON.stringify(salvo)));
+    expect(est2.atual).toEqual({ id: 'm9', itens: [true, true, true, false, false] });
+    expect(est2.carregando).toBeNull();
+
+    // Ajuda aponta para o osso faltante mais perto (m9-osso-5 está a 20,4 m; m9-osso-4 a 24 m) e, com um na mão, para o esqueleto
+    const alvoOsso = escolherAlvoAjuda({ salvo, dino: 'braq', x: dest.x, z: dest.z, estadoMissoes: est2, capitulos: 3 });
+    expect(alvoOsso.chave).toBe('m:m9:item:4');
+
+    passoMissoes(est2, { ...V.PONTO_POR_ID[ossos[3]], nascidos: salvo.nascidos });
+    const alvoDest = escolherAlvoAjuda({ salvo, dino: 'braq', x: dest.x, z: dest.z, estadoMissoes: est2, capitulos: 3 });
+    expect(alvoDest.chave).toBe('m:m9:entrega');
+
+    passoMissoes(est2, { ...dest, nascidos: salvo.nascidos });
+    passoMissoes(est2, { ...V.PONTO_POR_ID[ossos[4]], nascidos: salvo.nascidos });
+    const fim = passoMissoes(est2, { ...dest, nascidos: salvo.nascidos });
+    expect(fim.concluiu).toEqual({ id: 'm9', totalFeitas: 9, chocar: 'ptero' });
+  });
+
+  it('câmera do “Olha ali!” acha lado livre para todos os pontos da Fase 3', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES, ...OBSTACULOS_FASE3];
+    const pontos = [
+      'm7-praia', 'm7-filhote-1', 'm7-filhote-2', 'm7-filhote-3',
+      'm8-mae', 'm8-pedra-1', 'm8-pedra-2', 'm8-pedra-3',
+      'm9-esqueleto', 'm9-osso-1', 'm9-osso-2', 'm9-osso-3', 'm9-osso-4', 'm9-osso-5',
+    ].map(id => V.PONTO_POR_ID[id]);
+    const tapados = pontos.filter(a => escolherLadoDaViagem(a, V.LARGADA, obs).tapa > 0.35);
+    expect(tapados.map(a => a.id)).toEqual([]);
+  });
+
+  it('rabo do esqueleto gigante fica conectado à espinha (sem flutuar)', () => {
+    const f3 = criarFase3_3d();
+    f3.prepararVistaOssos();
+    f3.grupo.updateMatrixWorld(true);
+    const esq = f3.grupo.getObjectByName('esqueleto-gigante');
+    expect(esq).toBeTruthy();
+    const raboPivo = esq.children[3];
+    const malhaRabo = raboPivo.children[0];
+    malhaRabo.geometry.computeBoundingBox();
+    const box = malhaRabo.geometry.boundingBox.clone().applyMatrix4(malhaRabo.matrixWorld);
+    const chao = V.alturaDoChao(V.PONTO_POR_ID['m9-esqueleto'].x, V.PONTO_POR_ID['m9-esqueleto'].z);
+    expect(box.min.y).toBeGreaterThan(chao + 0.4);
+    expect(box.max.y).toBeLessThan(chao + 5.2);
   });
 });

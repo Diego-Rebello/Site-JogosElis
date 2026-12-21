@@ -1,6 +1,7 @@
 // fase3-3d.js — peças 3D da Fase 3 (Etapa 3B: Missão 7 — Banho dos filhotes).
 // Nas etapas 3C e 3D entram também M8 (Escorregador) e M9 (Esqueleto gigante).
 import * as THREE from 'three';
+import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { FIGURA_FILHOTE, FIGURA_GOTA, MISSAO_POR_ID } from '../dados.js';
 import { DURACAO_ESCORREGADOR } from '../missoes.js';
 import { criarAmigoSusto, dispararSusto, mudarDeLugar, passoSusto } from '../susto.js';
@@ -12,8 +13,12 @@ const DIST_VISIVEL = 60;
 const DURACAO_JATO_S = 0.55;
 const GOTAS_JATO = 16;
 const VEL_CHEGADA = 4.0;
+const POS_ESQUELETO = V.PONTO_POR_ID['m9-esqueleto'];
+const GIRO_ESQUELETO = -2.3;
+const PIVO_RABO_M9 = [0, 3.6, -2.5];
+const OFFSET_CABECA_OSSO = Object.freeze({ rex: 0.72, tri: 0.78, braq: 0.58, ptero: 0.52 });
 
-/** As 3 pedras altas da Missão 8 seguram o dino e aparecem como obstáculos no A*. */
+/** As 3 pedras altas da Missão 8 e o esqueleto gigante da Missão 9 seguram o dino e entram no A*. */
 export const OBSTACULOS_FASE3 = Object.freeze([
   ...V.PEDRAS_ESCORREGADOR.map(p => Object.freeze({
     x: p.x,
@@ -22,7 +27,112 @@ export const OBSTACULOS_FASE3 = Object.freeze([
     tipo: 'pedraAlta',
     alto: p.altura,
   })),
+  Object.freeze({
+    x: POS_ESQUELETO.x,
+    z: POS_ESQUELETO.z,
+    raio: 2.2,
+    tipo: 'esqueleto',
+    alto: 4.5,
+  }),
 ]);
+
+/** Monta as 5 peças anatômicas do esqueleto gigante da referência P21: cabeca, costela, perna, rabo, braco. */
+function criarPecasEsqueleto() {
+  const mOsso = P.mat(0xfff3dc, { roughness: 0.7 });
+  const mOlho = P.mat(0x5b4636);
+  const esp = t => [0, 3.4 + Math.sin(t * Math.PI) * 1.4 - (t < 0.3 ? (0.3 - t) * 8 : 0) + (t > 0.8 ? (t - 0.8) * 9 : 0), -7 + t * 13];
+  const osso = (alvo, a, b, r) => {
+    const [A, B] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, A.distanceTo(B), 4, 8), mOsso);
+    o.position.copy(A).lerp(B, 0.5);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+    o.castShadow = true;
+    alvo.add(o);
+  };
+  const vertebra = (alvo, i) => {
+    const t = i / 14;
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + Math.sin(t * Math.PI) * 0.16, 0), mOsso);
+    b.position.set(...esp(t));
+    b.castShadow = true;
+    alvo.add(b);
+  };
+
+  // 0 · cabeca
+  const gCabeca = new THREE.Group();
+  for (let i = 12; i <= 14; i += 1) vertebra(gCabeca, i);
+  const cr = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mOsso);
+  cr.scale.set(0.95, 0.85, 1.1);
+  cr.position.set(0, 6, 6.9);
+  cr.castShadow = true;
+  gCabeca.add(cr);
+  const fo = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.1, 5, 10), mOsso);
+  fo.rotation.x = Math.PI / 2 + 0.12;
+  fo.position.set(0, 5.6, 8);
+  fo.castShadow = true;
+  gCabeca.add(fo);
+  for (const l of [1, -1]) {
+    const o = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), mOlho);
+    o.position.set(l * 0.62, 6.2, 7.55);
+    gCabeca.add(o);
+  }
+
+  // 1 · costela
+  const gCostela = new THREE.Group();
+  for (let i = 5; i <= 11; i += 1) vertebra(gCostela, i);
+  for (let i = 0; i < 6; i += 1) {
+    const t = 0.36 + i * 0.075;
+    const [, y, z] = esp(t);
+    const R = 1.7 - Math.abs(i - 2.5) * 0.22;
+    for (const l of [1, -1]) {
+      const c = new THREE.CatmullRomCurve3([
+        [0, y, z],
+        [l * R, y - 0.7, z],
+        [l * R * 1.02, y - 2, z + 0.1],
+        [l * R * 0.45, y - 3, z + 0.25],
+      ].map(p => new THREE.Vector3(...p)));
+      const o = new THREE.Mesh(new THREE.TubeGeometry(c, 12, 0.14, 7), mOsso);
+      o.castShadow = true;
+      gCostela.add(o);
+    }
+  }
+
+  // 2 · perna (traseiras + bacia)
+  const gPerna = new THREE.Group();
+  osso(gPerna, [-0.9, 3.9, -1.6], [0.9, 3.9, -1.6], 0.22);
+  for (const l of [1, -1]) {
+    osso(gPerna, [l * 0.9, 3.9, -1.6], [l * 1.25, 2, -1.1], 0.24);
+    osso(gPerna, [l * 1.25, 2, -1.1], [l * 1.15, 0.2, -1.5], 0.19);
+  }
+
+  // 3 · rabo (vértebras 0..4, relativo a PIVO_RABO_M9 para poder abanar!)
+  const gRabo = new THREE.Group();
+  for (let i = 0; i <= 4; i += 1) {
+    const t = i / 14;
+    const [vx, vy, vz] = esp(t);
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + Math.sin(t * Math.PI) * 0.16, 0), mOsso);
+    b.position.set(vx - PIVO_RABO_M9[0], vy - PIVO_RABO_M9[1], vz - PIVO_RABO_M9[2]);
+    b.castShadow = true;
+    gRabo.add(b);
+  }
+
+  // 4 · braco (dianteiras + ombros)
+  const gBraco = new THREE.Group();
+  osso(gBraco, [-0.9, 4, 3], [0.9, 4, 3], 0.2);
+  for (const l of [1, -1]) {
+    osso(gBraco, [l * 0.9, 4, 3], [l * 1.2, 2, 3.4], 0.2);
+    osso(gBraco, [l * 1.2, 2, 3.4], [l * 1.1, 0.2, 3.1], 0.16);
+  }
+
+  const nomes = ['cabeca', 'costela', 'perna', 'rabo', 'braco'];
+  const gruposBrutos = [gCabeca, gCostela, gPerna, gRabo, gBraco];
+  return gruposBrutos.map((gb, i) => {
+    const j = P.juntarComCores(gb);
+    const mesh = j.children[0];
+    mesh.geometry.computeBoundingBox();
+    mesh.castShadow = true;
+    return { nome: nomes[i], geo: mesh.geometry, mat: mesh.material };
+  });
+}
 
 /** Onde cada filhote da Missão 8 espera na frente da mamãe depois de descer. */
 export const LUGAR_ENTREGUE_M8 = Object.freeze([0, 1, 2].map((i) => {
@@ -119,6 +229,7 @@ export function criarFase3_3d() {
   // ---- Missão 7: mamãe Braquiossauro na praia e 3 filhotes com lama
   const m7MaePos = V.PONTO_POR_ID['m7-praia'];
   const m7Mae = recortarForaDaVista(criarDino('braq', { detalhe: 'leve' }));
+  m7Mae.malha.castShadow = false; // mantém corredor entre M7 e M8 <= 250 mil triângulos
   m7Mae.raiz.scale.setScalar(0.78);
   m7Mae.raiz.position.set(m7MaePos.x, V.alturaDoChao(m7MaePos.x, m7MaePos.z), m7MaePos.z);
   m7Mae.raiz.rotation.y = giroDoRumo(240);
@@ -234,6 +345,72 @@ export function criarFase3_3d() {
   let descidaM8 = null; // { indice, curva, idade, duracao, tracarRota, aoTerminar }
   let festaM8 = 0;
 
+  // ---- Missão 9: esqueleto gigante em 5 peças (sólida + sombra clara/dourada + osso no chão)
+  const esqueletoGrupo = new THREE.Group();
+  esqueletoGrupo.name = 'esqueleto-gigante';
+  esqueletoGrupo.position.set(POS_ESQUELETO.x, V.alturaDoChao(POS_ESQUELETO.x, POS_ESQUELETO.z), POS_ESQUELETO.z);
+  esqueletoGrupo.rotation.y = GIRO_ESQUELETO;
+  grupo.add(esqueletoGrupo);
+
+  const pecasDef = criarPecasEsqueleto();
+  const vCentro = new THREE.Vector3();
+  const vCabecaOsso = new THREE.Vector3();
+  let vistaOssosForcada = false;
+  let abanoRaboM9 = 0;
+
+  const pecasM9 = pecasDef.map((def, i) => {
+    const pivo = new THREE.Group();
+    if (def.nome === 'rabo') {
+      pivo.position.set(PIVO_RABO_M9[0], PIVO_RABO_M9[1], PIVO_RABO_M9[2]);
+    }
+    const solida = new THREE.Mesh(def.geo, def.mat);
+    solida.castShadow = true;
+    solida.receiveShadow = true;
+    solida.visible = false;
+    pivo.add(solida);
+
+    const matSombra = new THREE.MeshStandardMaterial({
+      color: 0xf7ecd4,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      roughness: 0.9,
+    });
+    const sombra = new THREE.Mesh(def.geo, matSombra);
+    sombra.castShadow = false;
+    sombra.receiveShadow = false;
+    sombra.visible = true;
+    pivo.add(sombra);
+    esqueletoGrupo.add(pivo);
+
+    // Osso colecionável no chão em miniatura (~0.38×), centralizado sobre o próprio centro geométrico.
+    def.geo.boundingBox.getCenter(vCentro);
+    const idPonto = MISSAO_POR_ID.m9.itens[i];
+    const origem = V.PONTO_POR_ID[idPonto];
+    const ossoChao = new THREE.Group();
+    const miniatura = new THREE.Mesh(def.geo, def.mat);
+    miniatura.position.set(-vCentro.x, -vCentro.y, -vCentro.z);
+    miniatura.castShadow = false;
+    ossoChao.add(miniatura);
+    ossoChao.scale.setScalar(def.nome === 'costela' ? 0.34 : 0.42);
+    ossoChao.position.set(origem.x, V.alturaDoChao(origem.x, origem.z) + 0.72, origem.z);
+    grupo.add(ossoChao);
+
+    return {
+      nome: def.nome,
+      indice: i,
+      pivo,
+      solida,
+      sombra,
+      matSombra,
+      ossoChao,
+      origem,
+      pulo: null,
+    };
+  });
+
   // ---- Sustinho (D9) dos amigos da Fase 3
   const amigosSusto = [
     criarAmigoSusto({ id: 'm7-praia', x: m7MaePos.x, z: m7MaePos.z, rumo: 240, raio: 1.0 }),
@@ -341,12 +518,30 @@ export function criarFase3_3d() {
       filhotesM7[indice].limpo = true;
       filhotesM7[indice].sacodeTimer = 1.4;
       festaM7 = 1.3;
+    } else if (missaoId === 'm9' && pecasM9[indice]) {
+      const pc = pecasM9[indice];
+      pc.pulo = {
+        de: pc.ossoChao.position.clone(),
+        para: new THREE.Vector3(POS_ESQUELETO.x, V.alturaDoChao(POS_ESQUELETO.x, POS_ESQUELETO.z) + 3.4, POS_ESQUELETO.z),
+        idade: 0,
+        duracao: 0.45,
+      };
     }
   }
 
   function celebrarConclusao(missaoId) {
     if (missaoId === 'm7') festaM7 = 3.2;
     if (missaoId === 'm8') festaM8 = 3.2;
+    if (missaoId === 'm9') abanoRaboM9 = 1.6;
+  }
+
+  function prepararVistaOssos() {
+    vistaOssosForcada = true;
+    for (const pc of pecasM9) {
+      pc.solida.visible = true;
+      pc.sombra.visible = false;
+      pc.ossoChao.visible = false;
+    }
   }
 
   function acionarSusto({ x, z, obstaculos = [] }) {
@@ -532,6 +727,69 @@ export function criarFase3_3d() {
       }
     }
 
+    // ---- Missão 9: esqueleto gigante em 5 peças + sombras claras/douradas + ossos no chão
+    const distM9 = camera
+      ? Math.hypot(camera.position.x - POS_ESQUELETO.x, camera.position.z - POS_ESQUELETO.z)
+      : 0;
+    if (!vistaOssosForcada) {
+      const m9Concluida = Boolean(estadoMissoes?.concluidas?.m9?.feita);
+      const m9Itens = estadoMissoes?.atual?.id === 'm9'
+        ? estadoMissoes.atual.itens
+        : (estadoMissoes?.parciais?.m9 ?? [false, false, false, false, false]);
+      const carregandoM9 = estadoMissoes?.carregando?.missaoId === 'm9' ? estadoMissoes.carregando.indice : -1;
+
+      for (let i = 0; i < pecasM9.length; i += 1) {
+        const pc = pecasM9[i];
+        const encaixada = m9Concluida || Boolean(m9Itens[i]);
+        pc.solida.visible = encaixada && !pc.pulo;
+        pc.solida.castShadow = distM9 <= 55;
+        pc.sombra.visible = !encaixada || Boolean(pc.pulo);
+
+        if (pc.sombra.visible) {
+          if (carregandoM9 === i) {
+            pc.matSombra.color.setHex(0xffe066);
+            pc.matSombra.emissive.setHex(0xffc83d);
+            pc.matSombra.emissiveIntensity = 0.85;
+            pc.matSombra.opacity = 0.62 + (parado ? 0 : Math.sin(t * 6) * 0.16);
+          } else {
+            pc.matSombra.color.setHex(0xf7ecd4);
+            pc.matSombra.emissive.setHex(0x000000);
+            pc.matSombra.emissiveIntensity = 0;
+            pc.matSombra.opacity = 0.24;
+          }
+        }
+
+        if (pc.pulo && !parado) {
+          pc.pulo.idade += dt;
+          const u = Math.min(1, pc.pulo.idade / pc.pulo.duracao);
+          pc.ossoChao.visible = true;
+          pc.ossoChao.position.lerpVectors(pc.pulo.de, pc.pulo.para, u);
+          pc.ossoChao.position.y += Math.sin(u * Math.PI) * 1.8;
+          if (u >= 1) pc.pulo = null;
+        } else if (encaixada) {
+          pc.ossoChao.visible = false;
+        } else if (carregandoM9 === i && dinoAtivo) {
+          pc.ossoChao.visible = true;
+          dinoAtivo.raiz.updateMatrixWorld(true);
+          dinoAtivo.ossos.cabeca.getWorldPosition(vCabecaOsso);
+          pc.ossoChao.position.set(vCabecaOsso.x, vCabecaOsso.y + (OFFSET_CABECA_OSSO[dinoAtivo.especie] ?? 0.72), vCabecaOsso.z);
+          pc.ossoChao.rotation.y = parado ? 0 : t * 1.5;
+        } else {
+          pc.ossoChao.visible = distM9 <= 75;
+          pc.ossoChao.position.set(pc.origem.x, V.alturaDoChao(pc.origem.x, pc.origem.z) + 0.72 + (parado ? 0 : Math.sin(t * 2.4 + i) * 0.12), pc.origem.z);
+          pc.ossoChao.rotation.y = parado ? 0.35 : t * 1.2 + i * 0.8;
+        }
+      }
+
+      if (abanoRaboM9 > 0 && !parado) {
+        abanoRaboM9 = Math.max(0, abanoRaboM9 - dt);
+        const u = 1 - abanoRaboM9 / 1.6;
+        pecasM9[3].pivo.rotation.y = Math.sin(u * Math.PI * 2) * 0.45 * Math.sin(u * Math.PI);
+      } else {
+        pecasM9[3].pivo.rotation.y = 0;
+      }
+    }
+
     return { comecouARir };
   }
 
@@ -577,6 +835,7 @@ export function criarFase3_3d() {
       limposM7: filhotesM7.map(f => f.limpo),
       salvosM8: filhotesM8.map(f => f.salvo),
       escorregadorAtivo: Boolean(descidaM8),
+      ossosMontadosM9: pecasM9.map(p => p.solida.visible),
       bolhaVisivel: bolhaBoca.visible,
       jatoAtivo: Boolean(jato),
     };
@@ -588,6 +847,7 @@ export function criarFase3_3d() {
     iniciarJato,
     iniciarEscorregador,
     escorregadorAtivo,
+    prepararVistaOssos,
     celebrarEntrega,
     celebrarConclusao,
     acionarSusto,

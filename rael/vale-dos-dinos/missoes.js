@@ -539,6 +539,12 @@ export function passoMissoes(
         }
       }
     } else if (def.tipo === 'levar') {
+      // Missão `levar` sem amigo (ex.: M9 esqueleto): chegar perto do destino já mostra as casinhas.
+      if (!def.amigo && dest && !estado.carregando && estado.seguindo.length === 0) {
+        if (Math.hypot(dest.x - x, dest.z - z) <= RAIO_INICIAR_AMIGO) {
+          ativarMissao(estado, def, eventos);
+        }
+      }
       // Pegar item se não estiver carregando nada.
       if (!estado.carregando) {
         for (let i = 0; i < def.itens.length; i += 1) {

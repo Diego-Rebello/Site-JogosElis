@@ -120,7 +120,7 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   const c = new THREE.Color();
 
   for (const [sx, sz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
-    const N = 64;
+    const N = 58;
     const T = V.MEIO_LADO;
     const passo = T / N;
     const pos = [];

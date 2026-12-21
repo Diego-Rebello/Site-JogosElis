@@ -7,7 +7,7 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OSSO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, pegarEstrelasComPescoco, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
@@ -456,6 +456,11 @@ if (!rend) {
         return;
       }
       coletarComPescoco();
+    } else if (estadoAndar.especie === 'ptero') {
+      acaoModo = 'voar';
+      acaoTimer = 0.55;
+      acaoCooldown = 0.65;
+      tocar('asa');
     }
   }
 
@@ -497,6 +502,10 @@ if (!rend) {
     const m2Dest = V.PONTO_POR_ID['m2-filhote'];
     if (estadoMissoes.carregando?.missaoId === 'm2' && Math.hypot(estadoAndar.x - m2Dest.x, estadoAndar.z - m2Dest.z) <= 8) {
       return FIGURA_FRUTO;
+    }
+    const m9Dest = V.PONTO_POR_ID['m9-esqueleto'];
+    if (estadoMissoes.carregando?.missaoId === 'm9' && Math.hypot(estadoAndar.x - m9Dest.x, estadoAndar.z - m9Dest.z) <= 9) {
+      return FIGURA_OSSO;
     }
     if (estadoAndar.especie === 'rex') {
       const pertoArvore = ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].some((id, i) => {
@@ -725,6 +734,7 @@ if (!rend) {
   } else if (opcoesDev.vista === 'ossos') {
     colocarDino('tri', 40.5, 60, 128, { modo: 'andar', passo: 0.8 });
     posicionarCameraAtras(40.5, 60, 128, CAMERA_DE_TRAS.tri);
+    fase3_3d.prepararVistaOssos();
     hud?.atualizarEstrelas({ regiao: 'ossos', pegas: 6, total: 10 });
     hud?.atualizarDinos({ sou: 'tri', nascidos: ['rex', 'tri'] });
     hud?.mostrarTela('jogo');
@@ -972,6 +982,7 @@ if (!rend) {
       }
       for (const ent of evMissoes.entregou) {
         missoes3d.celebrarEntrega(ent.missaoId, ent.indice, { tracarRota });
+        fase3_3d.celebrarEntrega(ent.missaoId, ent.indice);
         if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
         if (ent.missaoId === 'm5') tocar('risadinha');
       }
@@ -981,6 +992,7 @@ if (!rend) {
       }
       if (evMissoes.entregou.length > 0) tocar('acerto');
       if (evMissoes.concluiu) {
+        fase3_3d.celebrarConclusao(evMissoes.concluiu.id);
         tratarConclusao(evMissoes.concluiu);
       }
       const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;

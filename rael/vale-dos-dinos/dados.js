@@ -24,6 +24,7 @@ export const DINO_POR_COMO = Object.freeze({
 export const FIGURA_OVO = '/figuras/dinos/ovo-pintado.svg';
 export const FIGURA_PEDRA = '/figuras/dinos/pedra.svg';
 export const FIGURA_FILHOTE = '/figuras/dinos/filhote.svg';
+export const FIGURA_OSSO = '/figuras/dinos/osso.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
 export const FIGURA_GOTA = '/figuras/dragoes/gota.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
@@ -153,6 +154,19 @@ export const MISSOES = Object.freeze([
     destino: Object.freeze({ ponto: 'm8-mae', raio: 5.5 }),
     itens: Object.freeze(['m8-pedra-1', 'm8-pedra-2', 'm8-pedra-3']),
     figura: FIGURA_FILHOTE,
+  }),
+  Object.freeze({
+    id: 'm9',
+    capitulo: 3,
+    ativa: true,
+    dino: null,
+    tipo: 'levar',
+    amigo: null,
+    amigoEspecie: 'ptero',
+    amigoBebe: false,
+    destino: Object.freeze({ ponto: 'm9-esqueleto', raio: 6.5 }),
+    itens: Object.freeze(['m9-osso-1', 'm9-osso-2', 'm9-osso-3', 'm9-osso-4', 'm9-osso-5']),
+    figura: FIGURA_OSSO,
   }),
 ]);
 

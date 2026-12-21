@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fases 1 e 2 concluídas e revisadas; Etapa 3A concluída** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3B.
+> de brincadeira). **Fase 3 concluída (Etapas 3A–3D)** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 4A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -622,6 +622,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - O esqueleto da referência separado em 5 peças; as que faltam aparecem como sombra clara. Montado, ele fica para sempre e
   abana o rabo uma vez.
 - **Aceite:** piloto com 0 falas; salvo com 3 ossos volta com 3 no lugar. **Portão do Diego.**
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `public/figuras/dinos/osso.svg`, `rael/vale-dos-dinos/dados.js` (`FIGURA_OSSO` e `m9`), `missoes.js` (ativa `m9` perto de `m9-esqueleto`), `cena/fase3-3d.js` (esqueleto gigante em 5 peças `cabeca`/`costela`/`perna`/`rabo`/`braco` com sombras claras e brilho dourado pulsante quando carregando o osso correspondente, rabo com pivô corrigido sem flutuar, 5 ossos colecionáveis, abano de rabo ao concluir, `prepararVistaOssos()`, `castShadow = false` em `m7Mae`/miniaturas e recorte de sombra/ossos por distância), `cena/terreno.js` (`N = 58` nos 4 setores do chão), `tela.js` (`1.087` linhas, limite `1.200`: `FIGURA_OSSO` contextual e gesto de asa do `ptero` no Espaço), `tests/vale-dos-dinos-fase3.test.js` (`17/17`, incluindo verificação do rabo conectado à espinha) e `docs/planos/p21-referencia/piloto-fase3.mjs`.
+> - **Piloto da Fase 3 (`GPU=1 node docs/planos/p21-referencia/piloto-fase3.mjs`):** **33/33 verificações OK (saída `0`)**, só com teclas reais: M7 (boca cheia com 3 cargas, esguicho longe não gasta, 3 filhotes limpos), M8 (3 pedras altas resgatadas), M9 (3 ossos entregues, **recarregou e voltou com os 3 montados**, mais 2 entregues), **Pteranodonte nasceu**, troca com tecla `4`, **0 falas** antes do Enter, `1º Enter` falou `1×`, `2º Enter` calou, `3º Enter` viajou câmera, `calls=76` (limite 80), `tri=246.869` em `[43, -14]` (limite 250 mil), `camMin=2,83 m`, `pequenos=0`, `p95 CPU 4x=18,4 ms`, `0` erros. Capturas: `docs/planos/p21-capturas/3d-esqueleto.jpg` e `3d-nascimento-ptero.jpg`.
+> - **Não regressão (`piloto-fase2.mjs`):** `calls=73` (limite 80), `tri=247.400` em `(-70, 74)` (limite 250 mil), `camMin=2,98 m`, `pequenos=0`, `0` falas antes do Enter, `0` erros (na volta de `m6-fim-certo` para `m6-amigo`, o piloto passou sobre um osso da M9 e, corretamente, não reiniciou a M6 com item na mão).
+> - **Verificação:** `npm test` (175 arquivos, **1.755/1.755** + 17/17 em `fase3`, 1 skipped), `npm run typecheck`, `npm run build` (SW **460 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** **Portão do Diego** — jogar a Fase 3 e decidir se vai para a `main`. Próxima etapa: Etapa 4A (voo do Pteranodonte).
 
 ### Fase 4 — O céu
 
