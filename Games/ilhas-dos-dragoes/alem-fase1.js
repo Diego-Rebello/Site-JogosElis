@@ -11,6 +11,9 @@ import {
 import {
   atualizarFase4, candidatosAcaoAzul, estadoAzul, pistaDaFase4,
 } from './alem-fase4.js';
+import {
+  alvoDaFase5, atualizarFase5, candidatosAcaoNevoa, pistaDaFase5, promoverParaTresRumosSePronto,
+} from './alem-fase5.js';
 import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
 import { FLORES_DO_JARDIM, LUGARES_JARDIM } from './jardim-gigante.js';
@@ -101,6 +104,11 @@ export function alvoDoAlem(estado, { lugarPorId } = {}) {
       const p2 = pistaDaFase2(estado, estado?.nivel ?? 'aventura');
       return p2?.marco ? { x: p2.marco.x, y: LUGARES_PEGADAS.farol.altura + 2, z: p2.marco.z, nome: 'Ilha das Pegadas' } : null;
     }
+    case 'tres-rumos':
+    case 'morro':
+    case 'nome':
+    case 'festa':
+      return alvoDaFase5(estado);
     case 'duas-ilhas': {
       const daVez = estado?.alem?.daVez;
       if (daVez === 'azul' && estado?.alem?.mesa?.includes?.('azul') && estadoAzul(estado).etapa !== 'fim') {
@@ -131,6 +139,10 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
   if (etapa === 'pegadas') {
     const p2 = pistaDaFase2(estado, nivel, { rumoEntre });
     if (p2) return p2;
+  }
+  if (['tres-rumos', 'morro', 'nome', 'festa'].includes(etapa)) {
+    const p5 = pistaDaFase5(estado, nivel, { rumoEntre });
+    if (p5) return p5;
   }
   if (etapa === 'duas-ilhas') {
     const jardimMapeado = Boolean(estado?.alem?.mesa?.includes?.('jardim'));
@@ -477,7 +489,10 @@ export function atualizar(estado, _entrada, _dt) {
   eventos.push(...fase3.eventos);
   const fase4 = atualizarFase4(fase3.estado, _entrada, _dt);
   eventos.push(...fase4.eventos);
-  return { estado: fase4.estado, eventos };
+  const promovido = promoverParaTresRumosSePronto(fase4.estado);
+  const fase5 = atualizarFase5(promovido, _entrada, _dt);
+  eventos.push(...fase5.eventos);
+  return { estado: fase5.estado, eventos };
 }
 
 /**
@@ -510,6 +525,7 @@ export function acaoPerto(estado) {
   for (const c of candidatosAcaoPegadas(estado)) candidatos.push(c);
   for (const c of candidatosAcaoJardim(estado)) candidatos.push(c);
   for (const c of candidatosAcaoAzul(estado)) candidatos.push(c);
+  for (const c of candidatosAcaoNevoa(estado)) candidatos.push(c);
   if (candidatos.length === 0) return null;
   candidatos.sort((a, b) => a.dist - b.dist);
   return candidatos[0].acao;

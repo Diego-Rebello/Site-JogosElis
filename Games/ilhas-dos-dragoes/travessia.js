@@ -86,6 +86,7 @@ export const LUGARES_DA_MESA = Object.freeze([
   Object.freeze({ id: 'pegadas', nome: 'Ilha das Pegadas', artigo: 'a', figura: 'pegada', x: ILHAS_DO_ALEM.pegadas.x, z: ILHAS_DO_ALEM.pegadas.z, de: 'passagem', meio: true }),
   Object.freeze({ id: 'jardim', nome: 'Jardim Gigante', artigo: 'o', figura: 'flor-gigante', x: ILHAS_DO_ALEM.jardim.x, z: ILHAS_DO_ALEM.jardim.z, de: 'pegadas', meio: true, etapaMesa: 'duas-ilhas' }),
   Object.freeze({ id: 'azul', nome: 'Buraco Azul', artigo: 'o', figura: 'anel-de-coral', x: ILHAS_DO_ALEM.buracoAzul.x, z: ILHAS_DO_ALEM.buracoAzul.z, de: 'acampamento', meio: true, etapaMesa: 'duas-ilhas' }),
+  Object.freeze({ id: 'nevoa', nome: 'A ilha escondida', artigo: 'a', figura: 'morro', x: ILHAS_DO_ALEM.nevoa.x, z: ILHAS_DO_ALEM.nevoa.z, meio: true, etapaMesa: 'tres-rumos' }),
 ]);
 
 /** Lugares disponíveis na Mesa conforme a etapa geral do `alem` e as ilhas prontas. */
@@ -95,6 +96,9 @@ export function lugaresDaMesaPara(etapaAlem = 'mesa', prontas = ['pegadas', 'jar
     return iniciais;
   }
   const set = new Set(Array.isArray(prontas) ? prontas : []);
+  if (etapaAlem === 'duas-ilhas') {
+    return LUGARES_DA_MESA.filter(l => !l.etapaMesa || (l.etapaMesa === 'duas-ilhas' && set.has(l.id)));
+  }
   return LUGARES_DA_MESA.filter(l => !l.etapaMesa || set.has(l.id));
 }
 

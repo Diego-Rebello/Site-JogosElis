@@ -14,6 +14,7 @@ import {
   LUGARES_AZUL, POCO_AZUL, fatorCorNaProfundidade, raioLivreNoPoco,
 } from './buraco-azul.js';
 import { atualizarEstadoIlha, estadoDaIlha, marcarFeitoIlha } from './alem-ilhas.js';
+import { promoverParaTresRumosSePronto } from './alem-fase5.js';
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 
@@ -536,6 +537,7 @@ export const LUGAR_DO_CANTO_GRAVE = Object.freeze({ x: 1835, z: 295 });
 export function dispararCantoGrave(estado) {
   let proximo = marcarFeitoIlha(estado, 'azul', 'canto', 'amigo');
   proximo = atualizarEstadoIlha(proximo, 'azul', { etapa: 'fim', dados: {} }, { etapaInicial: 'amigo', daVez: 'azul' });
+  proximo = promoverParaTresRumosSePronto(proximo);
   return {
     estado: proximo,
     eventos: [

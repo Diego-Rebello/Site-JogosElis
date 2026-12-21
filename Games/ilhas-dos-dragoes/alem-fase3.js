@@ -10,6 +10,7 @@ import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { quadradoDe } from './mundo.js';
 import { direcaoDoSol } from './tempo.js';
 import { atualizarEstadoIlha, estadoDaIlha } from './alem-ilhas.js';
+import { promoverParaTresRumosSePronto } from './alem-fase5.js';
 import { rumoPorExtenso } from './falas.js';
 
 export const ETAPAS_JARDIM = Object.freeze([
@@ -832,6 +833,7 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
         etapa: 'fim',
         feitos: [...new Set([...j.feitos, 'rabo'])],
       }, { daVez: 'jardim' });
+      proximo = promoverParaTresRumosSePronto(proximo);
       eventos.push(
         { tipo: 'falaIlha', texto: FALAS_FASE3.raboDescoberto, falante: FALANTE_NUVEM, duracao: 9, chave: 'rabo-jardim' },
         { tipo: 'falaIlha', texto: FALAS_FASE3.ilhaFim, falante: FALANTE_NUVEM, duracao: 8, chave: 'jardim-fim' },

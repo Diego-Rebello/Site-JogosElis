@@ -191,6 +191,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   let modoPasseios = false;
   let modoRegua = false;
   let modoDanca = false;
+  let modoRumos = false;
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -216,6 +217,9 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
         nome,
         dia: f?.dia || 1,
       });
+    }
+    if (entrada.texto?.includes('{ele}')) {
+      return entrada.texto.replaceAll('{ele}', estado?.alem?.nome || 'Sereno');
     }
     return entrada.texto;
   }
@@ -531,6 +535,23 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
     alem()?.limparReguaCaderno?.(elPagEsquerda);
     alem()?.limparDancaCaderno?.(elPagEsquerda);
+    alem()?.limparTresRumosCaderno?.(elPagEsquerda);
+    if (modoRumos && alem()?.renderizarTresRumosCaderno) {
+      elCartoes.replaceChildren();
+      elDetalhe.replaceChildren();
+      alem().renderizarTresRumosCaderno({
+        container: elPagEsquerda,
+        estado,
+        desenharFolha2: alem().desenharFolha2,
+        aoVoltar: () => {
+          tocar('clique');
+          modoRumos = false;
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
     if (modoRegua && alem()?.renderizarReguaCaderno) {
       alem().renderizarReguaCaderno({
         pagEsquerda: elPagEsquerda,
@@ -636,6 +657,18 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
         renderizar(estadoAtual, { focarAtivo: true });
       });
       extrasAlem.push(btnDanca);
+    }
+    if (abaAtual === 'alem' && alem()?.renderizarTresRumosCaderno && ['tres-rumos', 'morro', 'nome', 'festa', 'fim'].includes(estado?.alem?.etapa)) {
+      const btnRumos = document.createElement('button');
+      btnRumos.type = 'button';
+      btnRumos.className = 'aviso-botao';
+      btnRumos.textContent = 'Os três rumos';
+      btnRumos.addEventListener('click', () => {
+        tocar('clique');
+        modoRumos = true;
+        renderizar(estadoAtual, { focarAtivo: true });
+      });
+      extrasAlem.push(btnRumos);
     }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
@@ -749,10 +782,12 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     modoPasseios = false;
     modoRegua = false;
     modoDanca = false;
+    modoRumos = false;
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
     alem()?.limparReguaCaderno?.(elPagEsquerda);
     alem()?.limparDancaCaderno?.(elPagEsquerda);
+    alem()?.limparTresRumosCaderno?.(elPagEsquerda);
     if (elTela) elTela.hidden = true;
     aoFechar?.();
   }

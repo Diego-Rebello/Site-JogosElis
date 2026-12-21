@@ -20,6 +20,7 @@ const ILHAS_DA_FOLHA_2 = [
   { id: 'pegadas', nome: 'Ilha das Pegadas', figura: 'pegada', nomeEm: { x: 1200, z: 205 } },
   { id: 'jardim', nome: 'Jardim Gigante', figura: 'flor-gigante', nomeEm: { x: 1695, z: -210 } },
   { id: 'azul', nome: 'Buraco Azul', figura: 'anel-de-coral', nomeEm: { x: 1700, z: 640 } },
+  { id: 'nevoa', nome: 'Ilha do Dragão-Névoa', figura: 'morro', nomeEm: { x: 2110, z: 165 } },
 ];
 const COMO_ELA_VAI = { chao: 'no chão', nadando: 'nadando', mergulho: 'nadando' };
 

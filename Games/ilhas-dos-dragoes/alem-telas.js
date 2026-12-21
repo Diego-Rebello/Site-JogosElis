@@ -7,6 +7,13 @@ import { JARDIM_GIGANTE, alturaDoJardimGigante, corDoJardimGigante } from './jar
 import {
   BURACO_AZUL, POCO_AZUL, alturaDoBuracoAzul, corDoBuracoAzul, escavarBuracoAzul,
 } from './buraco-azul.js';
+import {
+  ILHA_DA_NEVOA, alturaDaIlhaDaNevoa, corDaIlhaDaNevoa,
+} from './ilha-da-nevoa.js';
+import {
+  RUMOS_CERTOS, tentarQuadradoTresRumos,
+} from './alem-fase5.js';
+import { criarSvgTresRumos, renderizarPainelTresRumos } from './alem-telas-5.js';
 import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ruido } from './mundo.js';
 import {
@@ -97,6 +104,23 @@ export function desenharFolha2(canvas, feitos = []) {
             cor = [96, 214, 224].map((c, i) => c + ([100, 165, 198][i] - c) * t);
           } else {
             const h = corDoBuracoAzul(x, y, z, 0.25, ruido(x / 9, z / 9, 9));
+            cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+          }
+          rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
+        }
+      }
+      if (lista.includes('nevoa')) {
+        const Nv = ILHA_DA_NEVOA;
+        const d = Math.hypot(x - Nv.x, z - Nv.z) + ruido(x / 40, z / 40, 15) * 12;
+        const tinta = Math.max(0, Math.min(1, (Nv.raio * 1.35 - d) / 34));
+        if (tinta > 0) {
+          const y = alturaDaIlhaDaNevoa(x, z);
+          let cor;
+          if (y < 0) {
+            const t = Math.min(1, -y / 8);
+            cor = [96, 214, 224].map((c, i) => c + ([100, 165, 198][i] - c) * t);
+          } else {
+            const h = corDaIlhaDaNevoa(x, y, z, 0.2, ruido(x / 9, z / 9, 11));
             cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255];
           }
           rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
@@ -343,6 +367,22 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
 
   function escolherQuadrado(q) {
     if (!estadoAtual || modo !== 'pedido') return;
+    if (estadoAtual.alem?.etapa === 'tres-rumos') {
+      const res = tentarQuadradoTresRumos(estadoAtual, q);
+      if (!res.acertou) {
+        dica = res.dica;
+        renderizar();
+        return;
+      }
+      tocar('acerto');
+      dica = '';
+      estadoAtual = res.estado;
+      aoAtualizarEstado?.(estadoAtual, res.eventos);
+      modo = 'pronta';
+      renderizar();
+      focarBotaoDoPedido();
+      return;
+    }
     tentativa += 1;
     const res = tentarQuadradoNaMesa(estadoAtual, q, { tentativa });
     if (!res.acertou) {
@@ -441,6 +481,31 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       img.alt = l.nome;
       m.append(img);
       marcas.push(m);
+    }
+    if (etapaAlem === 'tres-rumos' && modo === 'pedido') {
+      const rumosVis = (estadoAtual.nivel ?? 'aventura') === 'passeio'
+        ? { ...RUMOS_CERTOS, ...(estadoAtual.alem?.rumos ?? {}) }
+        : (estadoAtual.alem?.rumos ?? {});
+      marcas.push(criarSvgTresRumos(rumosVis));
+      camadaMarcas.replaceChildren(...marcas);
+      renderizarPainelTresRumos({
+        container: elPedidoWrap,
+        estado: estadoAtual,
+        aoTrocarEstado: (prox) => {
+          estadoAtual = prox;
+          aoAtualizarEstado?.(prox);
+          renderizar();
+        },
+        aoConcluir: (res) => {
+          estadoAtual = res.estado;
+          aoAtualizarEstado?.(res.estado, res.eventos);
+          modo = 'pronta';
+          renderizar();
+          focarBotaoDoPedido();
+        },
+      });
+      elLegenda.replaceChildren();
+      return;
     }
     camadaMarcas.replaceChildren(...marcas);
 

@@ -49,15 +49,18 @@ describe('o pedaço alem.js', () => {
   it('exporta tudo o que os arquivos dele exportam (um nome repetido sumiria calado)', async () => {
     const arquivos = await Promise.all([
       import('../Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('../Games/ilhas-dos-dragoes/jardim-gigante.js'),
-      import('../Games/ilhas-dos-dragoes/buraco-azul.js'),
+      import('../Games/ilhas-dos-dragoes/buraco-azul.js'), import('../Games/ilhas-dos-dragoes/ilha-da-nevoa.js'),
       import('../Games/ilhas-dos-dragoes/travessia.js'),
       import('../Games/ilhas-dos-dragoes/alem-ilhas.js'),
       import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-fase2.js'),
       import('../Games/ilhas-dos-dragoes/alem-fase3.js'), import('../Games/ilhas-dos-dragoes/alem-fase4.js'),
+      import('../Games/ilhas-dos-dragoes/alem-fase5.js'),
       import('../Games/ilhas-dos-dragoes/alem-telas.js'), import('../Games/ilhas-dos-dragoes/alem-telas-2.js'),
       import('../Games/ilhas-dos-dragoes/alem-telas-3.js'), import('../Games/ilhas-dos-dragoes/alem-telas-4.js'),
+      import('../Games/ilhas-dos-dragoes/alem-telas-5.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/pecas-pegadas.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-jardim.js'), import('../Games/ilhas-dos-dragoes/cena/pecas-azul.js'),
+      import('../Games/ilhas-dos-dragoes/cena/pecas-nevoa.js'),
       import('../Games/ilhas-dos-dragoes/cena/alem.js'),
     ]);
     const todos = arquivos.flatMap(a => Object.keys(a));
@@ -72,6 +75,8 @@ describe('o pedaço alem.js', () => {
     ['cena/pecas-jardim.js', 'docs/planos/j16-nevoa-r6/pecas-jardim.js'],
     ['buraco-azul.js', 'docs/planos/j16-nevoa-r7/buraco-azul.js'],
     ['cena/pecas-azul.js', 'docs/planos/j16-nevoa-r7/pecas-azul.js'],
+    ['ilha-da-nevoa.js', 'docs/planos/j16-nevoa-r8/ilha-da-nevoa.js'],
+    ['cena/pecas-nevoa.js', 'docs/planos/j16-nevoa-r8/pecas-nevoa.js'],
   ])('%s é a cópia da referência, trocando só os imports', (noJogo, naRef) => {
     expect(semImports(ler(JOGO + noJogo))).toBe(semImports(ler(naRef)));
   });

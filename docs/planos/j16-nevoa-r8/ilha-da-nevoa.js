@@ -120,7 +120,7 @@ export function corDaIlhaDaNevoa(x, y, _z, inclinacao = 0, n = 0) {
 export function ilhaDaNevoa() {
   return {
     ...ILHA_DA_NEVOA,
-    alturaEm: alturaDaIlhaDaNevoa,
-    corEm: corDaIlhaDaNevoa,
+    altura: alturaDaIlhaDaNevoa,
+    cor: corDaIlhaDaNevoa,
   };
 }

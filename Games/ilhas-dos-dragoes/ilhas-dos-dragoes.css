@@ -3370,3 +3370,356 @@ canvas#mundo {
   border: 2px solid #ffffff;
   flex: none;
 }
+
+/* =====================================================================
+   ALÉM DA NÉVOA — FASE 5 (O Dragão-Névoa, Os três rumos e O mapa inteiro)
+   ===================================================================== */
+
+.rumos-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rumos-painel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 18px;
+  color: #23405a;
+}
+
+.rumos-farol {
+  background: #fffaf0;
+  border: 3px solid #d5c199;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rumos-farol__cabeca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.rumos-farol__amostra {
+  width: 34px;
+  height: 8px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.rumos-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rumos-btn {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 3px solid #c9b48c;
+  background: #fff;
+  color: #23405a;
+  font-weight: 800;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.rumos-btn:hover,
+.rumos-btn:focus-visible {
+  border-color: #2b7a9e;
+  outline: 3px solid #ffe066;
+  outline-offset: 2px;
+}
+
+.rumos-btn--ativo {
+  background: #2b7a9e;
+  border-color: #1c536d;
+  color: #fff;
+}
+
+.rumos-bussola {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #eef6fa;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rumos-dica {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fff3c7;
+  border: 3px solid #e0b84c;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 18px;
+  line-height: 1.35;
+  color: #4f3a12;
+}
+
+.rumos-dica img {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.rumos-ok {
+  background: #dff6e4;
+  border: 3px solid #4ba363;
+  color: #1d5730;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Página especial "Os três rumos" no caderno */
+.caderno-rumos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  font-size: 18px;
+  color: #23405a;
+}
+
+.caderno-rumos__mapa {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 4px solid #8a5a2b;
+  background: #fcf5e2;
+}
+
+.caderno-rumos__mapa canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.caderno-rumos__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.caderno-rumos__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Conversa e painel de nome do Dragão-Névoa */
+.nevoa-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(18, 34, 52, 0.56);
+  z-index: 60;
+  padding: 20px;
+}
+
+.nevoa-cartao {
+  width: min(720px, 96vw);
+  max-height: 92vh;
+  overflow: auto;
+  background: #fff9eb;
+  border: 5px solid #5c7c8f;
+  border-radius: 26px;
+  padding: 26px 30px;
+  color: #23405a;
+  font-size: 20px;
+  box-shadow: 0 18px 46px rgba(10, 24, 40, 0.35);
+}
+
+.nevoa-cartao h2 {
+  margin: 0 0 14px;
+  font-size: 32px;
+  color: #23405a;
+}
+
+.nevoa-cartao p {
+  margin: 0 0 16px;
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.nevoa-sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.nevoa-sugestao {
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 16px;
+  border: 3px solid #6c90a4;
+  background: #eaf4f8;
+  color: #1f3c53;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nevoa-sugestao:hover,
+.nevoa-sugestao:focus-visible {
+  background: #d2ebf5;
+  outline: 3px solid #ffe066;
+}
+
+.nevoa-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 3px solid #8a5a2b;
+  font-size: 22px;
+  font-weight: 700;
+  color: #23405a;
+  background: #fff;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+}
+
+.nevoa-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.nevoa-btn {
+  min-height: 48px;
+  padding: 10px 22px;
+  border-radius: 16px;
+  border: 3px solid #1e5c78;
+  background: #2b7a9e;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nevoa-btn--sec {
+  background: #fff;
+  color: #23405a;
+  border-color: #c9b48c;
+}
+
+/* Cartão final "O mapa inteiro" — duas folhas coladas */
+.mapa-inteiro-cartao {
+  width: min(980px, 96vw);
+  max-height: 92vh;
+  overflow: auto;
+  background: #fff9eb;
+  border: 6px solid #8a5a2b;
+  border-radius: 26px;
+  padding: 24px 28px;
+  color: #23405a;
+  text-align: center;
+  box-shadow: 0 22px 54px rgba(10, 24, 40, 0.42);
+}
+
+.mapa-inteiro-cartao h2 {
+  margin: 0 0 8px;
+  font-size: 36px;
+}
+
+.mapa-inteiro-folhas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  max-width: 660px;
+  margin: 14px auto;
+  border: 5px solid #8a5a2b;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fcf5e2;
+}
+
+.mapa-inteiro-folha {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.mapa-inteiro-folha canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mapa-inteiro-farois {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.mapa-inteiro-frase {
+  font-size: 21px;
+  margin: 8px 0 18px;
+  line-height: 1.35;
+}
+
+/* Cortina clara com arco-íris depois do fim (W14) */
+.cortina-nevoa--arco-iris {
+  background: linear-gradient(
+    180deg,
+    #f6fbff 0%,
+    #ffd7d7 18%,
+    #ffe8bf 32%,
+    #fff7bf 46%,
+    #d2f7d9 60%,
+    #cbeaff 75%,
+    #e0d7ff 90%,
+    #f6fbff 100%
+  ) !important;
+}
+
+.btn-pular-cena {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  min-height: 48px;
+  padding: 10px 22px;
+  border-radius: 16px;
+  border: 3px solid #fff;
+  background: rgba(25, 52, 74, 0.85);
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+  z-index: 55;
+}

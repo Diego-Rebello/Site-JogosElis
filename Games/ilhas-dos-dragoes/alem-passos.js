@@ -250,7 +250,7 @@ const PASSOS = {
   }),
   'n4.fim': ({ LUGARES_DA_MESA, LUGARES_AZUL: B }) => ({
     etapa: 'duas-ilhas', x: B.farol.x - 22, z: B.farol.z + 32, y: 38, direcao: 45,
-    mesa: LUGARES_DA_MESA.map(l => l.id),
+    mesa: LUGARES_DA_MESA.map(l => l.id).filter(id => id !== 'nevoa'),
     farois: ['pegadas', 'jardim', 'azul'],
     ilhas: {
       pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
@@ -258,6 +258,71 @@ const PASSOS = {
       azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
     },
     daVez: 'azul',
+  }),
+  'n5.rumos': ({ LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO: A }) => ({
+    etapa: 'tres-rumos', x: A.mesa.x - 0.6, z: A.mesa.z + 4.4, direcao: 0,
+    mesa: LUGARES_DA_MESA.map(l => l.id).filter(id => id !== 'nevoa'),
+    farois: ['pegadas', 'jardim', 'azul'],
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+      azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
+    },
+    daVez: null,
+  }),
+  'n5.morro': ({ LUGARES_DA_MESA, LUGARES_NEVOA: N }) => ({
+    etapa: 'morro', x: N.praia.x, z: N.praia.z, direcao: 90,
+    mesa: LUGARES_DA_MESA.map(l => l.id),
+    farois: ['pegadas', 'jardim', 'azul'],
+    presentes: { ramo: 'guardado', flor: 'guardado', concha: 'guardado' },
+    rumos: { pegadas: 90, jardim: 135, azul: 45 },
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+      azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
+    },
+    daVez: null,
+  }),
+  'n5.nome': ({ LUGARES_DA_MESA, LUGARES_NEVOA: N }) => ({
+    etapa: 'nome', x: N.marcas[2].x, z: N.marcas[2].z, direcao: 90,
+    mesa: LUGARES_DA_MESA.map(l => l.id),
+    farois: ['pegadas', 'jardim', 'azul'],
+    presentes: { ramo: 'entregue', flor: 'entregue', concha: 'entregue' },
+    rumos: { pegadas: 90, jardim: 135, azul: 45 },
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+      azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
+    },
+    daVez: null,
+  }),
+  'n5.festa': ({ LUGARES_DA_MESA, LUGARES_NEVOA: N }) => ({
+    etapa: 'festa', x: N.praia.x + 12, z: N.praia.z + 18, y: 18, direcao: 70,
+    mesa: LUGARES_DA_MESA.map(l => l.id),
+    farois: ['pegadas', 'jardim', 'azul'],
+    presentes: { ramo: 'entregue', flor: 'entregue', concha: 'entregue' },
+    rumos: { pegadas: 90, jardim: 135, azul: 45 },
+    nome: 'Sereno',
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+      azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
+    },
+    daVez: null,
+  }),
+  'n5.fim': ({ LUGARES_DA_MESA, LUGARES_NEVOA: N }) => ({
+    etapa: 'fim', x: N.praia.x, z: N.praia.z, y: 24, direcao: 90,
+    mesa: LUGARES_DA_MESA.map(l => l.id),
+    farois: ['pegadas', 'jardim', 'azul'],
+    presentes: { ramo: 'entregue', flor: 'entregue', concha: 'entregue' },
+    rumos: { pegadas: 90, jardim: 135, azul: 45 },
+    nome: 'Sereno',
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+      azul: { etapa: 'fim', feitos: ['vermelho', 'amarelo', 'verde', 'estalactite', 'salto', 'canto'], dados: {} },
+    },
+    daVez: null,
   }),
 };
 
@@ -268,11 +333,11 @@ const PASSOS = {
 export function aplicarPassoDoAlem(estado, nome, { em = null, direcao = null } = {}) {
   const pedaco = alem();
   if (!pedaco?.ilhaDasPegadas) return acordarNoNinho(estado);
-  const { etapa, mesa = [], farois = [], ilhas = {}, daVez = null, modo: modoPasso = null, ...lugar } = (PASSOS[nome] ?? PASSOS.chegada)(pedaco);
+  const { etapa, mesa = [], farois = [], ilhas = {}, daVez = null, modo: modoPasso = null, presentes = {}, rumos = {}, nome: nomeDragao = null, ...lugar } = (PASSOS[nome] ?? PASSOS.chegada)(pedaco);
   const p = { ...lugar, ...(em ? { x: em.x, z: em.z, y: em.y } : {}), ...(direcao === null ? {} : { direcao }) };
   if (folhaDe(p.x) === 2) {
     const prontas = pedaco.ilhasDoAlemProntas?.() ?? [pedaco.ilhaDasPegadas()];
-    definirIlhasExtras([...ilhasExtras().filter(i => i.id !== 'pegadas' && i.id !== 'jardim' && i.id !== 'azul'), ...prontas]);
+    definirIlhasExtras([...ilhasExtras().filter(i => !['pegadas', 'jardim', 'azul', 'nevoa'].includes(i.id)), ...prontas]);
   }
   const voando = p.y !== undefined;
   // `?prof=N`: em desenvolvimento, abre o mergulho dentro do poço à profundidade N (N4A–N4E).
@@ -300,6 +365,9 @@ export function aplicarPassoDoAlem(estado, nome, { em = null, direcao = null } =
       mesa,
       farois,
       ilhas,
+      presentes,
+      rumos,
+      nome: nomeDragao,
       daVez: daVez ?? Object.keys(ilhas)[0] ?? null,
     },
   };
