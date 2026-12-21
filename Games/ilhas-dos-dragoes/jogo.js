@@ -506,6 +506,7 @@ export function dormirNoNinho(estado) {
     abriuIlha,
     abriuParte3: Boolean(resP3?.abriu),
     abriuAlem: Boolean(resAlem.abriu),
+    eventosAlem: resJ?.eventos ?? [],
   };
 }
 

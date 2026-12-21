@@ -3,7 +3,7 @@
 import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
 import {
-  BOTOES_JARDIM, CORES_FLORES, FLORES_DANCA, FLORES_DOADORAS, JARDIM_GIGANTE,
+  BOTOES_JARDIM, CORES_FLORES, FLORES_DANCA, FLORES_DO_JARDIM, FLORES_DOADORAS, JARDIM_GIGANTE,
   LUGARES_JARDIM, alturaDoJardimGigante,
 } from './jardim-gigante.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
@@ -32,13 +32,19 @@ export const FALAS_FASE3 = Object.freeze({
   abelhasDormem: 'As abelhas dormem de noite. Que tal dormir no acampamento até amanhecer?',
   florSemNectar: 'Esta não tem cheirinho de néctar. Vamos ver a dança de novo?',
   florBoaAchada: 'Essa flor está cheinha de néctar! Vamos voltar à colmeia?',
+  florJaAchada: 'Esta você já achou! A abelha está contando de outra flor.',
   dancaConcluida: 'As abelhas adoraram! Agora leve o pólen até os botões da mesma cor.',
   polenColetado: (corNome) => `As suas asas ficaram cheias de pólen ${corNome}!`,
   polenCorDiferente: (corBotao, corPolen) => `Este botão é ${corBotao}, e o seu pólen é ${corPolen}. Procure um da mesma cor!`,
+  botaoSemPolen: (corBotao, corFlor) => `Este botão é ${corBotao}. Encoste primeiro em uma flor aberta ${corFlor}!`,
+  botaoVerde: 'Este ainda está verdinho. Procure um botão grande e bem colorido!',
   rajadaDupla: 'Agora juntos: sopre com a Rajada!',
+  rajadaDeuCerto: 'Deu certo! O vento levou o pólen por cima dos espinhos.',
+  rajadaOutraCor: corPolen => `Nos espinhos ainda falta pólen ${corPolen}. Traga um pouco e a gente sopra junto!`,
   florNoiteFechada: 'Esta flor branca só abre depois das 19 horas. Que tal dormir até a noite?',
   florNoiteAbrindo: 'Fique pertinho com a Luz da lua… as mariposas estão chegando!',
   florNoitePronta: 'As mariposas visitaram a flor da noite! Durma no acampamento: de manhã o jardim vai ter novidade!',
+  jardimAmanheceu: 'O jardim amanheceu diferente. Venha ver!',
   frutosAbertos: 'O jardim inteiro abriu e já tem frutos gigantes!',
   fujaoSaiu: 'Pssiu! Sou eu!',
   farolFrioAntes: 'O farol está frio. Ainda falta alguma coisa nesta ilha.',
@@ -46,7 +52,7 @@ export const FALAS_FASE3 = Object.freeze({
   farolAceso: 'Olhe! A névoa está correndo para algum lugar…',
   raboDescoberto: 'É a forma de um rabo… do tamanho de uma rua!',
   florGuardada: 'Uma flor inteirinha, caída no chão. Vou guardar.',
-  ilhaFim: 'Um rabo do tamanho de uma rua… O segundo farol está aceso!',
+  ilhaFim: 'O farol está aceso e o jardim, aberto. Que passeio bonito!',
 });
 
 export const FALANTE_NUVEM = Object.freeze({ nome: 'Dragão-nuvem', figura: 'nuvem' });
@@ -85,6 +91,37 @@ export const ehHoraFlorDaNoite = hora => {
   return h >= 19 || h < 5;
 };
 
+/** Tempo da volta que ela faz de um requebrado até o outro, em segundos. */
+const VOLTA_DA_DANCA = 1.2;
+
+/**
+ * Onde a abelha está no desenho da dança, `t` segundos depois do começo: sobe requebrando pela linha do meio
+ * durante `tempoSeg` e volta por um lado, depois pelo outro. `segundos` é o que o contador mostra.
+ */
+export function posicaoNaDanca(t, tempoSeg) {
+  const ciclo = tempoSeg + VOLTA_DA_DANCA;
+  const n = Math.floor(t / ciclo);
+  const u = t - n * ciclo;
+  if (u < tempoSeg) {
+    const balanco = Math.sin(u * Math.PI * 10);
+    return { x: balanco * 5, y: 50 - 104 * (u / tempoSeg), giro: balanco * 14, requebrando: true, segundos: u };
+  }
+  const lado = n % 2 === 0 ? 1 : -1;
+  const a = Math.PI * ((u - tempoSeg) / VOLTA_DA_DANCA);
+  return {
+    x: lado * Math.sin(a) * 46,
+    y: -2 - 52 * Math.cos(a),
+    giro: lado * (a * 180) / Math.PI,
+    requebrando: false,
+    segundos: tempoSeg,
+  };
+}
+
+/** Ela já viu a dança da flor da vez? (No Passeio, a seta só sai da colmeia depois disso.) */
+export function viuADanca(estado) {
+  return Number.isFinite(estadoJardim(estado).dados?.horaDanca);
+}
+
 /** Flor da dança que a abelha está mostrando agora (ou null se as 3 já foram achadas). */
 export function florAlvoAtualDanca(estado) {
   const j = estadoJardim(estado);
@@ -122,8 +159,15 @@ export function tentarFlorDanca(estado, florId) {
   if (j.etapa !== 'danca') return { acertou: false, estado, eventos: [] };
   const flor = FLORES_DANCA.find(f => f.id === florId);
   if (!flor) return { acertou: false, estado, eventos: [] };
-  const alvo = florAlvoAtualDanca(estado);
-  if (!flor.boa || (alvo && flor.id !== alvo.id)) {
+  if (j.feitos.includes(flor.id)) {
+    return {
+      acertou: false,
+      estado,
+      eventos: [{ tipo: 'falaIlha', texto: FALAS_FASE3.florJaAchada, falante: FALANTE_NUVEM, duracao: 6, chave: 'flor-ja-achada' }],
+    };
+  }
+  // As 3 boas têm néctar sempre: achar uma antes da vez dela também vale.
+  if (!flor.boa) {
     const novo = atualizarEstadoIlha(estado, 'jardim', {
       dados: { ...j.dados, enganoDanca: true },
     }, { daVez: 'jardim' });
@@ -179,6 +223,47 @@ export function botoesDoNivel(nivel = 'aventura') {
   return [...BOTOES_JARDIM];
 }
 
+/**
+ * A flor em que ela está encostando agora, ou `null`: a mais perto entre todas, aberta ou em botão. Passar voando
+ * bem por cima não encosta.
+ */
+export function florEncostada(p, flores = FLORES_DO_JARDIM) {
+  let melhor = null;
+  let menor = RAIO_JARDIM_E.flor;
+  for (const f of flores) {
+    const d = Math.hypot(p.x - f.x, p.z - f.z);
+    if (d > menor) continue;
+    if (p.y > Math.max(0, alturaDoJardimGigante(f.x, f.z)) + f.altura + 3.5) continue;
+    melhor = f;
+    menor = d;
+  }
+  return melhor;
+}
+
+const maisPerto = (p, lista) => lista.reduce((m, a) => (
+  !m || Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(p.x - m.x, p.z - m.z) ? a : m), null);
+
+/**
+ * O que falta fazer agora no pólen: `{ tipo, alvo, cor }`. `pegar` leva a uma flor aberta de uma cor que ainda
+ * serve; `levar`, ao botão comum mais perto da cor do pólen; `rajada`, ao posto do dragão-nuvem; `pergunta`,
+ * também, quando só falta a conta da fração.
+ */
+export function proximoDoPolen(estado) {
+  const j = estadoJardim(estado);
+  const p = estado?.posicao ?? LUGARES_JARDIM.posto;
+  const feitos = new Set(j.feitos);
+  const faltam = botoesDoNivel(estado?.nivel ?? 'aventura').filter(b => !feitos.has(b.id));
+  if (faltam.length === 0) return { tipo: 'pergunta', alvo: LUGARES_JARDIM.posto, cor: null };
+  const cor = j.dados?.polen ?? null;
+  const daCor = faltam.filter(b => b.cor === cor);
+  const comuns = daCor.filter(b => !b.espinhos);
+  if (comuns.length > 0) return { tipo: 'levar', alvo: maisPerto(p, comuns), cor };
+  if (daCor.length > 0) return { tipo: 'rajada', alvo: LUGARES_JARDIM.posto, cor };
+  const cores = new Set(faltam.map(b => b.cor));
+  const flor = maisPerto(p, FLORES_DOADORAS.filter(f => cores.has(f.cor)));
+  return { tipo: 'pegar', alvo: flor, cor: flor.cor };
+}
+
 function mdc(a, b) {
   let x = Math.abs(a);
   let y = Math.abs(b);
@@ -195,9 +280,8 @@ export function fracaoDoJardim(estado) {
   const total = req.length || 1;
   const d = mdc(abertos, total);
   const simplificada = abertos === 0 ? `0/${total}` : `${abertos / d}/${total / d}`;
-  const marco = total === 12
-    ? (abertos >= 9 ? '3/4' : (abertos >= 6 ? '1/2' : (abertos >= 3 ? '1/4' : '0')))
-    : (abertos >= total ? '1' : (abertos >= total * 0.75 ? '3/4' : (abertos >= total * 0.5 ? '1/2' : (abertos >= total * 0.25 ? '1/4' : '0'))));
+  // Só quando é exata: 5 de 8 não é 1/2.
+  const marco = ['1/4', '1/2', '3/4'].includes(simplificada) ? simplificada : null;
   return { abertos, total, simplificada, marco };
 }
 
@@ -209,11 +293,11 @@ export function perguntaFracaoPendente(estado) {
   const { abertos, total } = fracaoDoJardim(estado);
   if (total !== 12) return null;
   const respondidas = new Set(j.dados?.fracoesFeitas ?? []);
-  if (abertos >= 6 && !respondidas.has('fracao-6')) {
-    return { id: 'fracao-6', pergunta: '6 de 12 é que parte do jardim?', opcoes: ['1/4', '1/2', '3/4'], certa: '1/2' };
-  }
   if (abertos >= 3 && !respondidas.has('fracao-3')) {
     return { id: 'fracao-3', pergunta: '3 de 12 é que parte do jardim?', opcoes: ['1/4', '1/3', '1/2'], certa: '1/4' };
+  }
+  if (abertos >= 6 && !respondidas.has('fracao-6')) {
+    return { id: 'fracao-6', pergunta: '6 de 12 é que parte do jardim?', opcoes: ['1/4', '1/2', '3/4'], certa: '1/2' };
   }
   return null;
 }
@@ -244,6 +328,8 @@ export function tentarRespostaFracao(estado, id, resposta, { tentativa = 1, ulti
   let novo = atualizarEstadoIlha(estado, 'jardim', {
     dados: { ...j.dados, fracoesFeitas },
   }, { daVez: 'jardim' });
+  const outra = perguntaFracaoPendente(novo);
+  if (outra) eventos.push({ tipo: 'abrirFracaoJardim', pergunta: outra });
   novo = avancarSePolenCompleto(novo, eventos);
   return { acertou: true, dica: '', estado: novo, eventos };
 }
@@ -286,8 +372,10 @@ export function usarRajadaEmDupla(estado) {
   if (abriu.length === 0) return { estado, abriu: [], eventos: [] };
 
   const eventos = [
+    { tipo: 'florAbriu' },
     { tipo: 'sopro', poder: 'rajada', alvo: { x: p.x, y: p.y + 1, z: p.z } },
-    { tipo: 'falaIlha', texto: FALAS_FASE3.rajadaDupla, falante: FALANTE_NUVEM, duracao: 6, chave: 'rajada-dupla' },
+    { tipo: 'falaIlha', texto: FALAS_FASE3.rajadaDeuCerto, falante: FALANTE_NUVEM, duracao: 6, chave: 'rajada-ok' },
+    { tipo: 'descartarFala', chave: 'rajada-dupla' },
   ];
   let proximo = atualizarEstadoIlha(estado, 'jardim', {
     feitos: [...feitos],
@@ -306,23 +394,29 @@ export function usarRajadaEmDupla(estado) {
 function abrirJardimComFrutos(estado) {
   const j = estadoJardim(estado);
   if (j.etapa !== 'frutos' || j.dados?.jardimAberto) return { estado, abriu: false, eventos: [] };
-  let proximo = atualizarEstadoIlha(estado, 'jardim', {
+  const proximo = atualizarEstadoIlha(estado, 'jardim', {
     etapa: 'fujao',
     feitos: [...new Set([...j.feitos, 'frutos'])],
     dados: { ...j.dados, jardimAberto: true },
   }, { daVez: 'jardim' });
-  const eventos = [];
-  const desc = descobrir(proximo, 'fruto-gigante', {
-    dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
-    quadrado: quadradoDe(JARDIM_GIGANTE.x, JARDIM_GIGANTE.z),
-  });
-  if (desc.nova) {
-    proximo = desc.estado;
-    eventos.push({ tipo: 'descoberta', id: 'fruto-gigante', entrada: desc.entrada });
-  }
-  eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE3.frutosAbertos, falante: FALANTE_NUVEM, duracao: 8, chave: 'frutos-abertos' });
-  eventos.push({ tipo: 'salvar' });
+  // A entrada do fruto e a fala dele esperam ela chegar na ilha: “durma e venha ver”.
+  const eventos = [
+    { tipo: 'falaIlha', texto: FALAS_FASE3.jardimAmanheceu, falante: FALANTE_NUVEM, duracao: 6, chave: 'jardim-amanheceu' },
+    { tipo: 'salvar' },
+  ];
   return { estado: proximo, abriu: true, eventos };
+}
+
+/** Ela está vendo alguma flor? Dentro da névoa e do lado para onde ela olha. */
+function vendoOJardim(p) {
+  const rad = ((p.direcao ?? 0) * Math.PI) / 180;
+  return FLORES_DO_JARDIM.some((f) => {
+    const dx = f.x - p.x;
+    const dz = f.z - p.z;
+    const d = Math.hypot(dx, dz);
+    // a câmera fica uns metros atrás dela: o que está bem ao lado também aparece
+    return d < 25 || (d < 620 && (Math.sin(rad) * dx - Math.cos(rad) * dz) / d > 0.35);
+  });
 }
 
 /** Chamada ao acordar de manhã no acampamento OU no Ninho (N3D). */
@@ -346,6 +440,8 @@ export function conversarComNuvem(estado, { rumoEntre } = {}) {
       eventos: [{ tipo: 'falaIlha', texto: FALAS_FASE3.amigoInicio, falante: FALANTE_NUVEM, duracao: 8 }, { tipo: 'salvar' }],
     };
   }
+  const pergunta = perguntaFracaoPendente(estado);
+  if (pergunta) return { estado, fala: '', eventos: [{ tipo: 'abrirFracaoJardim', pergunta }] };
   const fala = pistaDaFase3(estado, estado?.nivel ?? 'aventura', { rumoEntre })?.texto ?? FALAS_FASE3.ilhaFim;
   return {
     estado,
@@ -441,22 +537,28 @@ export function pistaDaFase3(estado, nivel = 'aventura', { rumoEntre } = {}) {
       figura = 'barraca';
     } else {
       const florAlvo = florAlvoAtualDanca(estado);
-      alvo = nivel === 'passeio' && florAlvo ? florAlvo : LUGARES_JARDIM.colmeia;
-      texto = nivel === 'passeio'
+      const irAFlor = nivel === 'passeio' && florAlvo && viuADanca(estado);
+      alvo = irAFlor ? florAlvo : LUGARES_JARDIM.colmeia;
+      texto = irAFlor
         ? 'Siga a seta até a flor com néctar!'
         : 'A abelha está dançando! Vá até a colmeia.';
       figura = 'abelha';
     }
   } else if (j.etapa === 'polen') {
-    const req = botoesDoNivel(nivel);
-    const feitos = new Set(j.feitos);
-    const pend = req.find(b => !feitos.has(b.id));
-    alvo = pend ?? LUGARES_JARDIM.posto;
-    texto = 'Leve o pólen até um botão da mesma cor.';
+    const passo = proximoDoPolen({ ...estado, nivel });
+    const nomes = CORES_FLORES[passo.cor];
+    alvo = passo.alvo;
+    if (passo.tipo === 'pegar') texto = `Encoste em uma flor aberta ${nomes.nome} para pegar o pólen.`;
+    else if (passo.tipo === 'levar') texto = 'Leve o pólen até um botão da mesma cor.';
+    else if (passo.tipo === 'rajada') texto = 'Os botões com espinhos só abrem com vento. Sopre com a Rajada (R) perto do dragão-nuvem!';
+    else texto = 'O dragão-nuvem tem uma pergunta sobre o jardim. Fale com ele!';
     figura = 'flor-gigante';
   } else if (j.etapa === 'noite') {
-    alvo = ehHoraFlorDaNoite(hora) ? LUGARES_JARDIM.florDaNoite : PECAS_DO_ACAMPAMENTO.fogueira;
-    texto = 'Uma flor branca só abre de noite. Volte depois das 19 horas!';
+    const abriu = ehHoraFlorDaNoite(hora);
+    alvo = abriu ? LUGARES_JARDIM.florDaNoite : PECAS_DO_ACAMPAMENTO.fogueira;
+    texto = abriu
+      ? 'A flor branca abriu! Chegue pertinho dela com a Luz da lua.'
+      : 'Uma flor branca só abre de noite. Volte depois das 19 horas!';
     figura = 'flor-da-noite';
   } else if (j.etapa === 'frutos') {
     alvo = PECAS_DO_ACAMPAMENTO.fogueira;
@@ -481,7 +583,7 @@ export function pistaDaFase3(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const naFolha = folhaDe(alvo.x) === folhaDe(pos.x);
   return {
     id: 'alem',
-    texto: rumo && nivel === 'aventura' && j.etapa === 'polen'
+    texto: rumo && nivel === 'aventura' && texto === 'Leve o pólen até um botão da mesma cor.'
       ? `Leve o pólen até um botão da mesma cor, a ${rumoPorExtenso(rumo)} daqui.`
       : texto,
     guia: nivel === 'passeio' && naFolha
@@ -521,17 +623,13 @@ export function candidatosAcaoJardim(estado) {
     if (dc <= RAIO_JARDIM_E.colmeia && Math.abs(p.y - LUGARES_JARDIM.colmeia.altura) <= 12) {
       lista.push({ dist: dc, acao: { tipo: 'alem-colmeia', rotulo: 'E: ver a dança das abelhas' } });
     }
-    for (const f of FLORES_DANCA) {
-      const df = dist(f);
-      if (df <= RAIO_JARDIM_E.flor) {
-        lista.push({ dist: df, acao: { tipo: 'alem-flor-danca', florId: f.id, rotulo: 'E: cheirar a flor' } });
-      }
-    }
+    const f = florEncostada(p, FLORES_DANCA);
+    if (f) lista.push({ dist: dist(f), acao: { tipo: 'alem-flor-danca', florId: f.id, rotulo: 'E: cheirar a flor' } });
   }
   // Flor da noite (de dia avisa que só abre às 19h)
   if (j.etapa === 'noite' && !ehHoraFlorDaNoite(estado.relogio?.hora ?? 9)) {
     const dn = dist(LUGARES_JARDIM.florDaNoite);
-    if (dn <= 10) {
+    if (dn <= 10 && Math.abs(p.y - LUGARES_JARDIM.florDaNoite.altura) <= 14) {
       lista.push({ dist: dn, acao: { tipo: 'alem-flor-noite-dia', rotulo: 'E: olhar a flor branca' } });
     }
   }
@@ -561,7 +659,14 @@ export function candidatosAcaoJardim(estado) {
   return lista;
 }
 
-const ULTIMO_AVISO_BOTAO = { id: null, em: -100 };
+/** Quando cada aviso do pólen saiu pela última vez, para não repetir enquanto ela continua encostada. */
+const AVISOS_DO_POLEN = new Map();
+function podeAvisar(chave, tempo, intervalo) {
+  const antes = AVISOS_DO_POLEN.get(chave);
+  if (antes !== undefined && Math.abs(tempo - antes) < intervalo) return false;
+  AVISOS_DO_POLEN.set(chave, tempo);
+  return true;
+}
 
 /**
  * Atualização contínua da Fase 3 (chamada em `alem-fase1.js` → `atualizar()`).
@@ -591,70 +696,63 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
     j = estadoJardim(proximo);
 
     if (j.etapa === 'polen') {
+      const tempo = proximo.tempoDeJogo ?? 0;
+      const avisar = (texto, chave, duracao = 6) => eventos.push({ tipo: 'falaIlha', texto, falante: FALANTE_NUVEM, duracao, chave });
+      let soprouJunto = false;
       if (entrada?.rajada) {
         const raj = usarRajadaEmDupla(proximo);
         proximo = raj.estado;
         eventos.push(...raj.eventos);
+        soprouJunto = raj.abriu.length > 0;
         j = estadoJardim(proximo);
       }
 
-      // Encostar em flor aberta doadora pega o pólen da cor dela (troca o anterior)
-      for (const f of FLORES_DOADORAS) {
-        if (Math.hypot(p.x - f.x, p.z - f.z) <= RAIO_JARDIM_E.flor) {
-          if (j.dados?.polen !== f.cor) {
-            const corInfo = CORES_FLORES[f.cor];
-            proximo = atualizarEstadoIlha(proximo, 'jardim', {
-              dados: { ...j.dados, polen: f.cor },
-            }, { daVez: 'jardim' });
-            j = estadoJardim(proximo);
-            eventos.push({
-              tipo: 'falaIlha',
-              texto: FALAS_FASE3.polenColetado(corInfo.nome),
-              falante: FALANTE_NUVEM,
-              duracao: 4,
-              chave: 'polen-cor',
-            });
-          }
-          break;
+      const flor = j.etapa === 'polen' ? florEncostada(p) : null;
+      const feitos = new Set(j.feitos);
+      const aberta = Boolean(flor) && (flor.abertaInicial || feitos.has(flor.id));
+      const polen = j.dados?.polen ?? null;
+
+      if (aberta && polen !== flor.cor) {
+        // Qualquer flor aberta dá o pólen da cor dela, e tira o anterior
+        proximo = atualizarEstadoIlha(proximo, 'jardim', { dados: { ...j.dados, polen: flor.cor } }, { daVez: 'jardim' });
+        avisar(FALAS_FASE3.polenColetado(CORES_FLORES[flor.cor].masc), 'polen-cor', 4);
+      } else if (flor && !aberta && flor.papel === 'fundo') {
+        if (polen && podeAvisar('verde', tempo, 40)) avisar(FALAS_FASE3.botaoVerde, 'botao-verde');
+      } else if (flor && !aberta && !flor.espinhos) {
+        const nomes = CORES_FLORES[flor.cor];
+        if (flor.cor === polen) {
+          feitos.add(flor.id);
+          proximo = atualizarEstadoIlha(proximo, 'jardim', {
+            feitos: [...feitos],
+            dados: { ...j.dados, balancarBotao: null },
+          }, { daVez: 'jardim' });
+          eventos.push({ tipo: 'florAbriu' });
+          const pergunta = perguntaFracaoPendente(proximo);
+          if (pergunta) eventos.push({ tipo: 'abrirFracaoJardim', pergunta });
+          proximo = avancarSePolenCompleto(proximo, eventos);
+          eventos.push({ tipo: 'salvar' });
+        } else if (podeAvisar(flor.id, tempo, 5)) {
+          proximo = atualizarEstadoIlha(proximo, 'jardim', {
+            dados: { ...j.dados, balancarBotao: { id: flor.id, em: tempo } },
+          }, { daVez: 'jardim' });
+          avisar(polen
+            ? FALAS_FASE3.polenCorDiferente(nomes.masc, CORES_FLORES[polen].masc)
+            : FALAS_FASE3.botaoSemPolen(nomes.masc, nomes.nome), 'polen-diferente');
         }
       }
 
-      // Encostar em botão comum
-      const polen = j.dados?.polen;
-      if (polen) {
-        const feitos = new Set(j.feitos);
-        const tempo = proximo.tempoDeJogo ?? 0;
-        for (const b of BOTOES_JARDIM) {
-          if (feitos.has(b.id) || b.espinhos) continue;
-          if (Math.hypot(p.x - b.x, p.z - b.z) <= RAIO_JARDIM_E.botao) {
-            if (b.cor === polen) {
-              feitos.add(b.id);
-              proximo = atualizarEstadoIlha(proximo, 'jardim', {
-                feitos: [...feitos],
-                dados: { ...j.dados, balancarBotao: null },
-              }, { daVez: 'jardim' });
-              const pergunta = perguntaFracaoPendente(proximo);
-              if (pergunta) eventos.push({ tipo: 'abrirFracaoJardim', pergunta });
-              proximo = avancarSePolenCompleto(proximo, eventos);
-              eventos.push({ tipo: 'salvar' });
-            } else if (ULTIMO_AVISO_BOTAO.id !== b.id || tempo - ULTIMO_AVISO_BOTAO.em >= 5) {
-              ULTIMO_AVISO_BOTAO.id = b.id;
-              ULTIMO_AVISO_BOTAO.em = tempo;
-              proximo = atualizarEstadoIlha(proximo, 'jardim', {
-                dados: { ...j.dados, balancarBotao: { id: b.id, em: tempo } },
-              }, { daVez: 'jardim' });
-              eventos.push({
-                tipo: 'falaIlha',
-                texto: FALAS_FASE3.polenCorDiferente(CORES_FLORES[b.cor].nome, CORES_FLORES[polen].nome),
-                falante: FALANTE_NUVEM,
-                duracao: 6,
-                chave: 'polen-diferente',
-              });
-            }
-            break;
-          }
+      // Rajada em dupla: o convite, e o que falta quando o vento dela não abre nada
+      j = estadoJardim(proximo);
+      if (j.etapa === 'polen' && !soprouJunto && Math.hypot(p.x - LUGARES_JARDIM.posto.x, p.z - LUGARES_JARDIM.posto.z) <= 30) {
+        const comEspinhos = botoesDoNivel(proximo.nivel ?? 'aventura').filter(b => b.espinhos && !j.feitos.includes(b.id));
+        const daCor = comEspinhos.some(b => b.cor === j.dados?.polen && Math.hypot(p.x - b.x, p.z - b.z) <= 25);
+        if (daCor && !entrada?.rajada) {
+          if (podeAvisar(`convite-${j.dados.polen}`, tempo, 60)) avisar(FALAS_FASE3.rajadaDupla, 'rajada-dupla', 5);
+        } else if (comEspinhos.length > 0 && entrada?.rajada && !comEspinhos.some(b => b.cor === j.dados?.polen) && podeAvisar('outra-cor', tempo, 12)) {
+          avisar(FALAS_FASE3.rajadaOutraCor(CORES_FLORES[comEspinhos[0].cor].masc), 'rajada-outra-cor');
         }
       }
+      j = estadoJardim(proximo);
     }
   }
 
@@ -662,9 +760,12 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
   if (j.etapa === 'noite') {
     const hora = proximo.relogio?.hora ?? 9;
     const dn = Math.hypot(p.x - LUGARES_JARDIM.florDaNoite.x, p.z - LUGARES_JARDIM.florDaNoite.z);
-    if (ehHoraFlorDaNoite(hora) && dn <= RAIO_JARDIM_E.florDaNoite && proximo.poderes?.includes?.('lua')) {
+    if (ehHoraFlorDaNoite(hora) && dn <= RAIO_JARDIM_E.florDaNoite && p.y <= LUGARES_JARDIM.florDaNoite.altura + 20 && proximo.poderes?.includes?.('lua')) {
       const prev = Number(j.dados?.tempoLua ?? 0);
       const novoT = prev + Math.max(0, Math.min(0.25, dt));
+      if (prev === 0) {
+        eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE3.florNoiteAbrindo, falante: FALANTE_NUVEM, duracao: 4, chave: 'flor-noite-abrindo' });
+      }
       if (novoT >= 4) {
         proximo = atualizarEstadoIlha(proximo, 'jardim', {
           etapa: 'frutos',
@@ -687,7 +788,7 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
         );
       } else {
         proximo = atualizarEstadoIlha(proximo, 'jardim', {
-          dados: { ...j.dados, tempoLua: Number(novoT.toFixed(2)) },
+          dados: { ...j.dados, tempoLua: novoT },
         }, { daVez: 'jardim' });
       }
     }
@@ -697,16 +798,28 @@ export function atualizarFase3(estado, entrada = {}, dt = 0.016) {
   if (j.etapa === 'frutos') {
     const hora = proximo.relogio?.hora ?? 9;
     if (hora >= 6 && hora < 19) {
-      const dx = JARDIM_GIGANTE.x - p.x;
-      const dz = JARDIM_GIGANTE.z - p.z;
-      const d = Math.hypot(dx, dz) || 1;
-      const rad = ((p.direcao ?? 0) * Math.PI) / 180;
-      const dot = (Math.sin(rad) * dx - Math.cos(rad) * dz) / d;
-      if (d > 220 || dot < 0.35) {
+      if (!vendoOJardim(p)) {
         const resFrutos = abrirJardimComFrutos(proximo);
         proximo = resFrutos.estado;
         eventos.push(...resFrutos.eventos);
+        j = estadoJardim(proximo);
       }
+    }
+  }
+
+  // N3D: o fruto entra no caderno quando ela chega para ver
+  if (j.dados?.jardimAberto && distIlha <= JARDIM_GIGANTE.raio && !proximo.caderno?.['fruto-gigante']) {
+    const desc = descobrir(proximo, 'fruto-gigante', {
+      dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
+      quadrado: quadradoDe(JARDIM_GIGANTE.x, JARDIM_GIGANTE.z),
+    });
+    if (desc.nova) {
+      proximo = desc.estado;
+      eventos.push(
+        { tipo: 'descoberta', id: 'fruto-gigante', entrada: desc.entrada },
+        { tipo: 'falaIlha', texto: FALAS_FASE3.frutosAbertos, falante: FALANTE_NUVEM, duracao: 7, chave: 'frutos-abertos' },
+        { tipo: 'salvar' },
+      );
     }
   }
 

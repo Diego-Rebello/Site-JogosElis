@@ -454,6 +454,15 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       seloRamo.append(imgR, document.createTextNode(estado.alem.presentes.ramo === 'entregue' ? 'Ramo do vale entregue' : 'Ramo do vale guardado'));
       filhos.push(seloRamo);
     }
+    if (registro && entrada.id === 'jardim-gigante' && estado?.alem?.presentes?.flor) {
+      const seloFlor = document.createElement('span');
+      seloFlor.className = 'presente-selo';
+      const imgF = document.createElement('img');
+      imgF.src = '/figuras/dragoes/flor.svg';
+      imgF.alt = '';
+      seloFlor.append(imgF, document.createTextNode(estado.alem.presentes.flor === 'entregue' ? 'Flor caída entregue' : 'Flor caída guardada'));
+      filhos.push(seloFlor);
+    }
 
     const selos = document.createElement('div');
     selos.className = 'onde-achei';

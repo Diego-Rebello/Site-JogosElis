@@ -78,3 +78,32 @@ export function criarFixtureFase2(etapa = 'amigo', {
     }),
   });
 }
+
+/** Fixture da Fase 3 (Jardim Gigante) em qualquer etapa e nível. */
+export function criarFixtureFase3(etapa = 'amigo', {
+  nivel = 'desafio',
+  feitos = [],
+  farois = ['pegadas'],
+  presentes = {},
+  dados = {},
+  posicao = {},
+  hora = 9,
+} = {}) {
+  return {
+    ...criarFixtureAlem({
+      nivel,
+      posicao,
+      alem: criarAlem('duas-ilhas', {
+        mesa: ['passagem', 'acampamento', 'pegadas', 'jardim'],
+        farois: [...farois],
+        presentes: { ...presentes },
+        daVez: 'jardim',
+        ilhas: {
+          pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+          jardim: { etapa, feitos: [...feitos], dados: { ...dados } },
+        },
+      }),
+    }),
+    relogio: { dia: 51, hora },
+  };
+}

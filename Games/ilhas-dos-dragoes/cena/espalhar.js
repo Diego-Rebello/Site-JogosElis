@@ -138,27 +138,32 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
       porTipo.get(item.tipo).push(matrizDe(item));
     }
 
+    const instanciasIlha = [];
     for (const [tipo, matrizes] of porTipo.entries()) {
       const fabrica = FABRICAS[tipo];
       if (!fabrica) continue;
       const instGrupo = P.instanciar(fabrica(), matrizes);
+      const ehPequena = TIPOS_PEQUENOS.has(tipo);
       for (const child of instGrupo.children) {
         if (child.isInstancedMesh) {
+          child.userData.pequena = ehPequena;
           instancias.push(child);
+          instanciasIlha.push(child);
         }
       }
-      if (TIPOS_PEQUENOS.has(tipo)) {
+      if (ehPequena) {
         pequenas.add(instGrupo);
       } else {
         grupo.add(instGrupo);
       }
     }
 
-    gruposPorIlha.push({ ilha, grupo, pequenas });
+    gruposPorIlha.push({ ilha, grupo, pequenas, instanciasIlha });
   }
 
   const uTempo = { value: 0 };
   let comVento = true;
+  let fatorQualidade = 1;
   melhorarCopas(instancias, uTempo);
 
   /** O vento nas copas. No Leve elas ficam paradas; com movimento reduzido, quem chama não chama. */
@@ -168,15 +173,15 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
 
   function aplicarQualidade(modo) {
     comVento = modo !== 'leve';
-    const fator = modo === 'leve' ? 0.5 : 1;
+    fatorQualidade = modo === 'leve' ? 0.5 : 1;
     for (const inst of instancias) {
       const total = inst.userData.totalInstancias ?? inst.count;
-      inst.count = Math.max(1, Math.ceil(total * fator));
+      inst.count = Math.max(1, Math.ceil(total * fatorQualidade));
     }
   }
 
   function atualizar(posCam, { mostrarTudo = false, fimNevoa = null } = {}) {
-    for (const { ilha, grupo, pequenas } of gruposPorIlha) {
+    for (const { ilha, grupo, pequenas, instanciasIlha } of gruposPorIlha) {
       if (mostrarTudo) {
         grupo.visible = true;
         pequenas.visible = true;
@@ -186,7 +191,22 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
         const distBorda = Math.hypot(ilha.x - posCam.x, ilha.z - posCam.z) - (ilha.raio ?? 0);
         const vis = distBorda <= fimNevoa + 60;
         grupo.visible = vis;
-        pequenas.visible = vis && distBorda <= Math.min(450, fimNevoa + 60);
+        // Na folha 2 (com várias ilhas na névoa aberta), plantas rasteiras (< 1 m) só aparecem
+        // até 90 m da ilha (com 15 m elas brotavam na frente dela na chegada), sombras somem além de 60 m, e árvores/pedras da ilha
+        // vizinha além de 180 m caem pela metade.
+        pequenas.visible = vis && distBorda <= 90;
+        if (vis && instanciasIlha) {
+          const fatorDist = distBorda > 180 ? 0.5 : 1;
+          const f = fatorQualidade * fatorDist;
+          for (const inst of instanciasIlha) {
+            if (inst.userData.sombraOriginal === undefined) inst.userData.sombraOriginal = inst.castShadow;
+            inst.castShadow = Boolean(inst.userData.sombraOriginal) && distBorda <= 60;
+            const total = inst.userData.totalInstancias ?? inst.count;
+            const fItem = inst.userData.pequena ? f * 0.4 : f;
+            const alvo = Math.max(1, Math.ceil(total * fItem));
+            if (inst.count !== alvo) inst.count = alvo;
+          }
+        }
         continue;
       }
       const dist = Math.hypot(ilha.x - posCam.x, ilha.z - posCam.z);

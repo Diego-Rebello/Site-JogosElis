@@ -38,7 +38,7 @@ describe('N2F — fechamento da Fase 2', () => {
     expect(jogoCompleto(base)).toBe(true);
     expect(contagens(base).total).toBe(96);
     expect(contagens(base).totalMaximo).toBe(96);
-    expect(contagens(base).porAba.alem.total).toBe(12);
+    expect(contagens(base).porAba.alem.total).toBe(20);
     // Nenhuma entrada `alem` brilha na Folha 1
     expect(entradasComBrilho({ ...base, posicao: { x: 0, y: 6, z: 250 } }).some(e => e.aba === 'alem')).toBe(false);
   });

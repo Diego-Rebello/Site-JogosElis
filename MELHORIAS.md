@@ -9,6 +9,20 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-21 (Fase 3): **J16 “Além da névoa” — Fase 3 · Jardim Gigante (R6 + Etapas N3A–N3E)**
+> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego).
+> Referência R6 (`docs/planos/j16-nevoa-r6/`, **15/15 OK, `ruins: 0`**), 75 flores gigantes em
+> `InstancedMesh`, dança das abelhas com relógio parado (W10) e Sol na bússola no Desafio, pólen nas
+> asas com botões e frações no Desafio, flor da noite com mariposas e frutos ao dormir, fujão folha,
+> 2.º farol a 135°, borboletas em `InstancedMesh`, rabo de 40 m visto de cima, presente `flor` e
+> 20 entradas na aba `alem` (total 145; `ENTRADAS_ORIGINAIS` = 96). Piloto com teclas reais
+> `piloto-fase3.mjs` nos 3 níveis (`aventura` **18/18**, `240·261653`; `passeio` **18/18**,
+> `261·268063`; `desafio` **21/21**, `263·269091`) e não regressão `piloto-fase2.mjs aventura`
+> (**24/24**, `248·268447`), todos dentro do teto e com 0 erros de console. Verificação final:
+> **1.612 testes passando** (157 arquivos, 1 skipped), `typecheck` e `build` limpos
+> (`ilhas-dos-dragoes` 506,00 kB, `expansao` 233,25 kB, `alem` 147,20 kB, SW 442 itens),
+> `npm run conferir` **33 páginas / 0 erros**, recarga CPU 4× `3.061–3.443 ms` (teto ≤ 5 s).
+>
 > Atualizado em 2026-12-20 (Fase 2): **J16 “Além da névoa” — Fase 2 · Ilha das Pegadas (R5 + Etapas N2A–N2F)**
 > concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego para publicar
 > junto com a Fase 1). Referência R5 (`docs/planos/j16-nevoa-r5/`), relevo definitivo com rio e raso

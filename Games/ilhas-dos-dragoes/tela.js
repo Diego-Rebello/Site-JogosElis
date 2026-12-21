@@ -1373,6 +1373,7 @@ async function iniciarJogo() {
       fatorNoite: ultimoFatorNoite,
       movimentoReduzido: movReduzido(),
       posCam: camera.position,
+      camera,
       fimNevoa: nevoaDoAlem?.[1],
       dt,
       aoAtualizarEstado: (novoEstado, evs) => {
@@ -3040,6 +3041,10 @@ async function iniciarJogo() {
         tocar('crescer');
         tempoFeliz = 2.5;
       }
+      if (ev.tipo === 'florAbriu') {
+        tocar('acerto');
+        tempoFeliz = 1.2;
+      }
       if (ev.tipo === 'abrirFracaoJardim' && ev.pergunta) {
         garantirFracaoTela()?.abrir(estado, ev.pergunta);
       }
@@ -4139,13 +4144,13 @@ async function iniciarJogo() {
       setTimeout(() => {
         const res = alem().dormirNoAcampamento(estado);
         estado = res.estado;
-        if (res.eventos?.length) processarEventosJogo(res.eventos);
         controleCamera.posicionarImediato(estado);
         sincronizarAmbienteDoTempo();
         const falaDormir = res.ate === 'noite'
           ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
           : formatarFala(AVISOS.dormirManha, { dia: res.dia });
         mostrarConversaCoruja(falaDormir, 6);
+        if (res.eventos?.length) processarEventosJogo(res.eventos); // “bom dia” primeiro
         salvarAgora();
         setTimeout(() => {
           cortinaDormir?.classList.remove('cortina-dormir--ativa');
@@ -4240,6 +4245,7 @@ async function iniciarJogo() {
             ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
             : formatarFala(AVISOS.dormirManha, { dia: res.dia })));
       mostrarConversaCoruja(falaDormir, res.abriuIlha || foiDormirTerra ? 10 : 6);
+      if (res.eventosAlem?.length) processarEventosJogo(res.eventosAlem); // o jardim abriu enquanto ela dormia
       salvarAgora();
       setTimeout(() => {
         cortinaDormir?.classList.remove('cortina-dormir--ativa');

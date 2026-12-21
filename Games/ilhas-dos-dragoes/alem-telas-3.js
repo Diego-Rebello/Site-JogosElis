@@ -3,7 +3,7 @@
 import { tocar } from '../../shared/sons.js';
 import { CORES_FLORES } from './jardim-gigante.js';
 import {
-  anguloDaDanca, estadoJardim, florAlvoAtualDanca, fracaoDoJardim,
+  anguloDaDanca, estadoJardim, florAlvoAtualDanca, fracaoDoJardim, perguntaFracaoPendente, posicaoNaDanca,
   rumoDoSol, tempoDaDanca, tentarRespostaFracao,
 } from './alem-fase3.js';
 
@@ -24,9 +24,12 @@ function svgEl(tag, attrs = {}, texto = '') {
   return n;
 }
 
-function criarSvgDanca({ angulo = 0, tempoSeg = 1, rumoSolGraus = 90, comRosa = false } = {}) {
+const segundosPorExtenso = s => `${s.toFixed(1).replace('.', ',')} s`;
+
+/** O desenho da dança. `svg.mover(t)` põe a abelha no instante `t`; parado, ela fica no meio do requebrado. */
+function criarSvgDanca({ angulo = 0, tempoSeg = 1, rumoSolGraus = 90, comRosa = false, comMetros = true } = {}) {
   const svg = svgEl('svg', { viewBox: '0 0 620 300', role: 'img' });
-  svg.append(svgEl('title', {}, `Dança da abelha: ${Math.round(angulo)} graus em relação ao Sol, ${tempoSeg.toFixed(1)} segundos`));
+  svg.append(svgEl('title', {}, `Dança da abelha: ${Math.round(angulo)} graus em relação ao Sol, requebrado de ${segundosPorExtenso(tempoSeg)}`));
   svg.append(svgEl('rect', { x: 0, y: 0, width: 620, height: 300, rx: 14, fill: '#fffaf0' }));
 
   const cx = comRosa ? 210 : 310;
@@ -39,13 +42,32 @@ function criarSvgDanca({ angulo = 0, tempoSeg = 1, rumoSolGraus = 90, comRosa = 
 
   const g8 = svgEl('g', { transform: `translate(${cx},${cy}) rotate(${angulo.toFixed(1)})` });
   g8.append(
-    svgEl('path', { d: 'M0,-62 C44,-62 46,-10 0,0 C-46,10 -44,62 0,62 C44,62 46,10 0,0 C-46,-10 -44,-62 0,-62 Z', fill: 'none', stroke: '#c07d10', 'stroke-width': 4, 'stroke-dasharray': '7 5' }),
+    svgEl('path', { d: 'M0,-54 C62,-54 62,50 0,50 M0,-54 C-62,-54 -62,50 0,50', fill: 'none', stroke: '#c07d10', 'stroke-width': 4, 'stroke-dasharray': '7 5' }),
     svgEl('line', { x1: 0, y1: 48, x2: 0, y2: -54, stroke: '#e8504a', 'stroke-width': 5, 'stroke-linecap': 'round' }),
-    svgEl('polygon', { points: '0,-68 -10,-48 10,-48', fill: '#e8504a' }),
-    svgEl('circle', { cx: 0, cy: -8, r: 11, fill: '#ffd166', stroke: '#2b241c', 'stroke-width': 3 }),
+    svgEl('polygon', { points: '0,-72 -11,-50 11,-50', fill: '#e8504a' }),
   );
+  const abelha = svgEl('g', { class: 'danca-abelha' });
+  abelha.append(
+    svgEl('ellipse', { cx: -13, cy: -3, rx: 12, ry: 6, fill: '#eaf6ff', stroke: '#2b241c', 'stroke-width': 2, transform: 'rotate(24 -13 -3)' }),
+    svgEl('ellipse', { cx: 13, cy: -3, rx: 12, ry: 6, fill: '#eaf6ff', stroke: '#2b241c', 'stroke-width': 2, transform: 'rotate(-24 13 -3)' }),
+    svgEl('ellipse', { cx: 0, cy: 3, rx: 9, ry: 15, fill: '#ffd166', stroke: '#2b241c', 'stroke-width': 3 }),
+    svgEl('path', { d: 'M-8,2 H8 M-7,9 H7', stroke: '#2b241c', 'stroke-width': 4 }),
+    svgEl('circle', { cx: 0, cy: -14, r: 6, fill: '#2b241c' }),
+  );
+  g8.append(abelha);
   svg.append(g8);
-  svg.append(svgEl('text', { x: cx, y: 278, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: '#23405a' }, `Requebrado: ${tempoSeg.toFixed(1)} s (${Math.round(tempoSeg * 40)} m)`));
+  const contador = svgEl('text', { x: cx, y: 278, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: '#23405a' });
+  svg.append(contador);
+  const contar = (s) => {
+    const fim = s >= tempoSeg ? (comMetros ? ` (${Math.round(tempoSeg * 40)} m)` : '') : '';
+    contador.textContent = `Requebrado: ${segundosPorExtenso(s)}${fim}`;
+  };
+  contar(tempoSeg);
+  svg.mover = (t) => {
+    const a = posicaoNaDanca(t, tempoSeg);
+    abelha.setAttribute('transform', `translate(${a.x.toFixed(1)},${a.y.toFixed(1)}) rotate(${a.giro.toFixed(1)})`);
+    contar(a.segundos);
+  };
 
   if (comRosa) {
     const rx = 465;
@@ -74,7 +96,8 @@ export function criarDancaTela({ aoFechar } = {}) {
   let estadoAtual = null;
   let horaFixa = 9;
   let btnEntendi = null;
-  let repetindo = 0;
+  let svgDanca = null;
+  let quadro = 0;
 
   function garantirDom() {
     if (raiz) return;
@@ -87,6 +110,20 @@ export function criarDancaTela({ aoFechar } = {}) {
     card = el('div', 'cartao-modal danca-modal');
     raiz.append(card);
     document.body.append(raiz);
+  }
+
+  /** A abelha dança enquanto a tela está aberta. Com movimento reduzido, fica o desenho parado. */
+  function animar(velocidade) {
+    cancelAnimationFrame(quadro);
+    if (estadoAtual?.opcoes?.movimentoReduzido || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let inicio = null;
+    const andar = (agora) => {
+      if (!aberta) return;
+      inicio ??= agora;
+      svgDanca?.mover(((agora - inicio) / 1000) * velocidade);
+      quadro = requestAnimationFrame(andar);
+    };
+    quadro = requestAnimationFrame(andar);
   }
 
   function renderizar() {
@@ -113,28 +150,30 @@ export function criarDancaTela({ aoFechar } = {}) {
     palco.dataset.tempo = tempo.toFixed(2);
     palco.dataset.sol = rumoDoSol(hora).toFixed(1);
     palco.dataset.devagar = maisDevagar ? '1' : '0';
-    palco.append(criarSvgDanca({
+    svgDanca = criarSvgDanca({
       angulo,
       tempoSeg: tempo,
       rumoSolGraus: rumoDoSol(hora),
       comRosa: nivel === 'aventura',
-    }));
+      comMetros: nivel !== 'desafio',
+    });
+    palco.append(svgDanca);
 
     const info = el('div', 'danca-info');
     const msg = nivel === 'passeio'
       ? 'Siga a seta dourada lá fora: ela mostra a flor com néctar!'
       : (nivel === 'aventura'
-        ? `Para cima é o lado do Sol. Cada segundo vale 40 m.${maisDevagar ? ' (Dançando devagar para você ver bem!)' : ''}`
-        : 'Olhe onde está o Sol no céu lá fora e compare com a dança.');
+        ? `Para cima é o lado do Sol. Cada segundo vale 40 metros.${maisDevagar ? ' Agora ela dança bem devagar!' : ''}`
+        : 'Para cima é o lado do Sol: onde ele está no céu? Cada segundo vale 40 metros.');
     info.append(el('p', 'danca-texto', msg));
 
     const acoes = el('div', 'danca-acoes');
-    const btnVer = el('button', 'botao-secundario', repetindo > 0 ? 'Ver mais uma vez' : 'Ver de novo');
+    const velocidade = maisDevagar ? 0.5 : 1;
+    const btnVer = el('button', 'aviso-botao', 'Ver de novo');
     btnVer.type = 'button';
     btnVer.addEventListener('click', () => {
       tocar('clique');
-      repetindo += 1;
-      renderizar();
+      animar(velocidade);
     });
     btnEntendi = el('button', 'botao-primario', 'Entendi!');
     btnEntendi.type = 'button';
@@ -147,13 +186,13 @@ export function criarDancaTela({ aoFechar } = {}) {
 
     card.replaceChildren(topo, palco, info);
     btnEntendi.focus();
+    animar(velocidade);
   }
 
   function abrir(estado, hora = null) {
     garantirDom();
     estadoAtual = estado;
     horaFixa = Number.isFinite(hora) ? hora : (estado?.relogio?.hora ?? 9);
-    repetindo = 0;
     aberta = true;
     raiz.hidden = false;
     renderizar();
@@ -162,6 +201,7 @@ export function criarDancaTela({ aoFechar } = {}) {
   function fechar() {
     if (!aberta) return;
     aberta = false;
+    cancelAnimationFrame(quadro);
     if (raiz) raiz.hidden = true;
     aoFechar?.();
   }
@@ -232,9 +272,9 @@ export function criarFracaoTela({ aoAtualizarEstado, aoFechar } = {}) {
       return;
     }
     tocar('acerto');
-    estadoAtual = res.estado;
-    aoAtualizarEstado?.(estadoAtual, res.eventos);
+    // Fecha antes de avisar: um dos eventos pode abrir a outra pergunta.
     fechar();
+    aoAtualizarEstado?.(res.estado, res.eventos);
   }
 
   function renderizar() {
@@ -287,7 +327,8 @@ export function criarFracaoTela({ aoAtualizarEstado, aoFechar } = {}) {
     if (!aberta) return false;
     if (e.code === 'Escape') {
       e.preventDefault();
-      fechar();
+      tocar('clique');
+      fechar(); // a pergunta fica guardada: o dragão-nuvem faz de novo no posto dele
       return true;
     }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && raiz) {
@@ -332,7 +373,8 @@ export function atualizarHudAlem(raizHud, estado) {
   const polen = j.dados?.polen ?? null;
   const nivel = estado?.nivel ?? 'aventura';
   const frac = fracaoDoJardim(estado);
-  const chave = `${nivel}|${polen ?? ''}|${frac.abertos}|${frac.total}`;
+  const perguntando = Boolean(perguntaFracaoPendente(estado)); // sem entregar a resposta
+  const chave = `${nivel}|${polen ?? ''}|${frac.abertos}|${frac.total}|${perguntando}`;
   if (chave === chaveHudJardim) return;
   chaveHudJardim = chave;
 
@@ -340,7 +382,7 @@ export function atualizarHudAlem(raizHud, estado) {
   const linhaPolen = el('div', 'hud-jardim__linha');
   const bolinha = el('span', 'hud-jardim__polen');
   if (corInfo) bolinha.style.background = corInfo.css;
-  linhaPolen.append(bolinha, el('span', '', corInfo ? `Pólen ${corInfo.nome}` : 'Sem pólen'));
+  linhaPolen.append(bolinha, el('span', '', corInfo ? `Pólen ${corInfo.masc}` : 'Sem pólen'));
 
   const linhaFrac = el('div', 'hud-jardim__fracao');
   if (nivel === 'passeio') {
@@ -359,9 +401,9 @@ export function atualizarHudAlem(raizHud, estado) {
     svg.append(svgEl('circle', { cx: 20, cy: 20, r: 5, fill: '#ffe066' }));
     linhaFrac.append(svg, el('span', '', `${frac.abertos} de ${frac.total}`));
   } else if (nivel === 'aventura') {
-    linhaFrac.append(el('span', '', frac.abertos === 0 ? `0 de ${frac.total}` : `${frac.abertos}/${frac.total} (${frac.marco})`));
+    linhaFrac.append(el('span', '', frac.marco ? `${frac.abertos}/${frac.total} = ${frac.marco}` : `${frac.abertos} de ${frac.total}`));
   } else {
-    linhaFrac.append(el('span', '', `${frac.abertos} de ${frac.total} · ${frac.simplificada}`));
+    linhaFrac.append(el('span', '', frac.marco && !perguntando ? `${frac.abertos}/${frac.total} = ${frac.marco}` : `${frac.abertos}/${frac.total}`));
   }
   elHudJardim.replaceChildren(linhaPolen, linhaFrac);
 }

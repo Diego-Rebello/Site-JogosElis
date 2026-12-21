@@ -306,7 +306,7 @@ describe('a câmera e o farol', () => {
   it('dando a volta no farol a pé, a câmera nunca entra na torre', () => {
     const estado = naEtapa('pegadona');
     const { colunasDaCamera } = criarCenaDoAlem(new THREE.Scene(), { folha: 2 });
-    expect(colunasDaCamera).toHaveLength(1);
+    expect(colunasDaCamera).toHaveLength(2);
     const [c] = colunasDaCamera;
     const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 3000);
     const controle = criarCamera(camera, null);

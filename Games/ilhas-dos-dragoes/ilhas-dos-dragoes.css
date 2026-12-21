@@ -2956,6 +2956,11 @@ canvas#mundo {
   padding-right: 36px;
 }
 
+.danca-modal .fechar {
+  top: 10px;
+  right: 10px;
+}
+
 .danca-modal__topo h2 {
   margin: 0;
   font-family: var(--titulo);
@@ -3082,7 +3087,7 @@ canvas#mundo {
 .hud-jardim {
   position: fixed;
   right: 16px;
-  top: 86px;
+  top: 106px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -3134,6 +3139,10 @@ canvas#mundo {
   width: 24px;
   height: 24px;
   pointer-events: none;
+}
+
+.bussola__sol--fora {
+  opacity: 0.6;
 }
 
 .bussola__sol img {

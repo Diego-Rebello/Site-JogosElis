@@ -407,7 +407,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(contagens(base).totalMaximo).toBe(96);
     expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 29 });
     expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(29);
-    expect(ENTRADAS).toHaveLength(137);
+    expect(ENTRADAS).toHaveLength(145);
 
     const comIlha = {
       ...base,

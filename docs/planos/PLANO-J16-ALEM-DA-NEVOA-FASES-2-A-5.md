@@ -550,6 +550,18 @@ Fase 4, este teste passa a valer).
 
 **Aceite:** ok do Diego. **A Fase 3 vai para a `main`.**
 
+**Fechamento (2026-12-21, branch `j16-alem-da-nevoa`):**
+- Etapas `R6` + `N3A`–`N3E` implementadas e testadas; **não mesclada na `main`** (aguardando ok do Diego).
+- Referência R6 (`docs/planos/j16-nevoa-r6/capturar.mjs`): **15/15 OK, `ruins: 0`, 0 erros**.
+- Piloto de ponta a ponta com teclas reais (`docs/planos/j16-nevoa-r6/piloto-fase3.mjs`):
+  - `aventura`: **18/18 ok** · pico `240 chamadas / 261.653 triângulos` · 0 erros
+  - `passeio`: **18/18 ok** · pico `261 chamadas / 268.063 triângulos` · 0 erros
+  - `desafio`: **21/21 ok** · pico `263 chamadas / 269.091 triângulos` · 0 erros
+- Não regressão Fase 2 (`docs/planos/j16-nevoa-r5/piloto-fase2.mjs aventura`): **24/24 ok** · pico `248 chamadas / 268.447 triângulos` · 0 erros.
+- Caderno: 8 entradas da Fase 3 adicionadas (aba `alem` = 20, total = 145; `ENTRADAS_ORIGINAIS` permanece **96**).
+- Verificação final: **1.612 testes passando** (157 arquivos, 1 skipped; `ilhas-dos-dragoes-relva.test.js` 7/7 isolado após oscilação de CPU em paralelo), `typecheck` limpo, `build` limpo (`ilhas-dos-dragoes` 506,00 kB, `expansao` 233,25 kB, `alem` 147,20 kB, SW 442 endereços), `npm run conferir` **33 páginas / 0 erros**, recarga CPU 4× `3.061–3.443 ms` (painel `2.213–2.390 ms`, teto `<= 5.000 ms`).
+- Otimizações de orçamento aplicadas em `N3E`: `InstancedMesh` em borboletas e rabo, espinhos fundidos em `pecas-jardim.js`, corte de `parede` e detalhes distantes + estátuas de LOD e sombras desligadas em dragões secundários em `cena/alem.js`, plantas rasteiras a 40% e sombras até 60 m na folha 2 em `cena/espalhar.js`.
+
 ### Fase 4 — Buraco Azul
 
 #### R7 — Referência

@@ -16,7 +16,7 @@ function svgEl(tag, attrs = {}, texto = '') {
   return n;
 }
 
-function criarDancaSvg({ angulo = 55, tempoSeg = 2.0, comRosa = true } = {}) {
+function criarDancaSvg({ angulo = 55, tempoSeg = 2.0, comRosa = true, comMetros = true } = {}) {
   const svg = svgEl('svg', { viewBox: '0 0 620 300', role: 'img' });
   svg.append(svgEl('rect', { x: 0, y: 0, width: 620, height: 300, rx: 14, fill: '#fffaf0' }));
 
@@ -31,13 +31,13 @@ function criarDancaSvg({ angulo = 55, tempoSeg = 2.0, comRosa = true } = {}) {
   // Trajetória em 8 rotacionada no ângulo da dança
   const g8 = svgEl('g', { transform: `translate(${cx},${cy}) rotate(${angulo})` });
   g8.append(
-    svgEl('path', { d: 'M0,-62 C44,-62 46,-10 0,0 C-46,10 -44,62 0,62 C44,62 46,10 0,0 C-46,-10 -44,-62 0,-62 Z', fill: 'none', stroke: '#c07d10', 'stroke-width': 4, 'stroke-dasharray': '7 5' }),
+    svgEl('path', { d: 'M0,-54 C62,-54 62,50 0,50 M0,-54 C-62,-54 -62,50 0,50', fill: 'none', stroke: '#c07d10', 'stroke-width': 4, 'stroke-dasharray': '7 5' }),
     svgEl('line', { x1: 0, y1: 48, x2: 0, y2: -54, stroke: '#e8504a', 'stroke-width': 5, 'stroke-linecap': 'round' }),
     svgEl('polygon', { points: '0,-68 -10,-48 10,-48', fill: '#e8504a' }),
     svgEl('circle', { cx: 0, cy: -8, r: 11, fill: '#ffd166', stroke: '#2b241c', 'stroke-width': 3 }),
   );
   svg.append(g8);
-  svg.append(svgEl('text', { x: cx, y: 278, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: '#23405a' }, `Requebrado: ${tempoSeg.toFixed(1)} s (${Math.round(tempoSeg * 40)} m)`));
+  svg.append(svgEl('text', { x: cx, y: 278, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: '#23405a' }, `Requebrado: ${tempoSeg.toFixed(1).replace('.', ',')} s${comMetros ? ` (${Math.round(tempoSeg * 40)} m)` : ''}`));
 
   if (comRosa) {
     const rx = 465;
@@ -64,16 +64,16 @@ export function montarTela(tela, nivel = 'aventura') {
     const topo = el('div', 'danca-modal__topo');
     topo.append(el('h2', '', 'A dança da abelha'), el('button', 'fechar', '✕'));
     const palco = el('div', 'danca-palco');
-    palco.append(criarDancaSvg({ angulo: nivel === 'desafio' ? 120 : 55, tempoSeg: 2.0, comRosa: nivel === 'aventura' }));
+    palco.append(criarDancaSvg({ angulo: nivel === 'desafio' ? 120 : 55, tempoSeg: 2.0, comRosa: nivel === 'aventura', comMetros: nivel !== 'desafio' }));
     const info = el('div', 'danca-info');
     const texto = nivel === 'passeio'
       ? 'Siga a seta dourada lá fora: ela mostra a flor com néctar!'
       : (nivel === 'aventura'
         ? 'Para cima é o lado do Sol. Cada segundo de requebrado vale 40 metros.'
-        : 'Olhe onde está o Sol no céu lá fora e compare com a dança.');
+        : 'Para cima é o lado do Sol: onde ele está no céu? Cada segundo vale 40 metros.');
     info.append(el('p', 'danca-texto', texto));
     const acoes = el('div', 'danca-acoes');
-    const btnVer = el('button', 'botao-secundario', 'Ver de novo');
+    const btnVer = el('button', 'aviso-botao', 'Ver de novo');
     const btnIr = el('button', 'botao-primario', 'Entendi!');
     acoes.append(btnVer, btnIr);
     info.append(acoes);

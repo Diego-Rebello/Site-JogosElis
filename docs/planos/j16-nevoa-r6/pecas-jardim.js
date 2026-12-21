@@ -63,8 +63,8 @@ function geometriaPetalaCorola() {
     petala.rotation.z = 0.22;
     grupo.add(petala);
   }
-  const malha = juntarComCores(grupo);
-  return malha.geometry;
+  // `juntarComCores` devolve um grupo com a malha dentro
+  return juntarComCores(grupo).children[0].geometry;
 }
 
 export function criarFloresGigantes(alturaFn, flores = FLORES_DO_JARDIM) {
@@ -100,7 +100,8 @@ export function criarFloresGigantes(alturaFn, flores = FLORES_DO_JARDIM) {
   for (const c of ORDEM_CORES_FLORES) {
     const lista = porCor[c];
     const corHex = CORES_FLORES[c].hex;
-    instBotoes[c] = new THREE.InstancedMesh(geoBotao, mat(corHex, { flatShading: true }), Math.max(1, lista.length));
+    // cor por instância: o botão da missão é bem colorido, e o que ainda não pode abrir, verdinho
+    instBotoes[c] = new THREE.InstancedMesh(geoBotao, mat(0xffffff, { flatShading: true }), Math.max(1, lista.length));
     instCorolas[c] = new THREE.InstancedMesh(geoCorola, mat(corHex, { flatShading: true }), Math.max(1, lista.length));
     instMiolos[c] = new THREE.InstancedMesh(geoMiolo, matMiolo, Math.max(1, lista.length));
     instBotoes[c].count = lista.length;
@@ -126,19 +127,28 @@ export function criarFloresGigantes(alturaFn, flores = FLORES_DO_JARDIM) {
       grupoEspinhos.add(esp);
     }
   }
-  grupo.add(grupoEspinhos);
+  if (floresEspinhos.length > 0) {
+    const malhaEspinhos = juntarComCores(grupoEspinhos);
+    malhaEspinhos.name = 'jardim-espinhos';
+    grupo.add(malhaEspinhos);
+  }
 
   const dummy = new THREE.Object3D();
   const baseY = flores.map(f => Math.max(0, alturaFn(f.x, f.z)));
   let chaveUltima = '';
+  // De longe só metade é desenhada: a mesma metade no caule, na folha e na flor, senão sobra flor sem caule.
+  const metade = Math.ceil(flores.length / 2);
+  const metadePorCor = Object.fromEntries(ORDEM_CORES_FLORES.map(c => [c, flores.slice(0, metade).filter(f => f.cor === c).length]));
+  const VERDE = new THREE.Color(0x7fb65a);
+  const corViva = Object.fromEntries(ORDEM_CORES_FLORES.map(c => [c, new THREE.Color(CORES_FLORES[c].hex)]));
+  const corVerdinha = Object.fromEntries(ORDEM_CORES_FLORES.map(c => [c, corViva[c].clone().lerp(VERDE, 0.93)]));
 
-  function aplicarEstado({ abertasSet = new Set(), jardimAberto = false, balancarId = null, tempoBalanco = 0, reduzido = false } = {}) {
-    const fator = reduzido ? 0.5 : 1;
-    const totalCaules = Math.max(1, Math.ceil(flores.length * fator));
-    meshCaules.count = totalCaules;
-    meshFolhas.count = Math.max(2, Math.ceil(flores.length * 2 * fator));
+  /** `daMissao`: ids dos botões que ela pode abrir neste nível. Sem ele, todo botão de missão conta. */
+  function aplicarEstado({ abertasSet = new Set(), daMissao = null, jardimAberto = false, balancarId = null, tempoBalanco = 0, reduzido = false } = {}) {
+    meshCaules.count = reduzido ? metade : flores.length;
+    meshFolhas.count = meshCaules.count * 2;
 
-    const chave = `${jardimAberto ? 1 : 0}|${reduzido ? 1 : 0}|${balancarId ?? ''}|${[...abertasSet].sort().join(',')}`;
+    const chave = `${jardimAberto ? 1 : 0}|${reduzido ? 1 : 0}|${balancarId ?? ''}|${daMissao?.size ?? ''}|${[...abertasSet].sort().join(',')}`;
     if (!balancarId && chave === chaveUltima) return;
     chaveUltima = chave;
 
@@ -172,9 +182,11 @@ export function criarFloresGigantes(alturaFn, flores = FLORES_DO_JARDIM) {
       // Botão (encolhe a 0 quando aberto)
       dummy.position.set(f.x + Math.sin(bal) * 0.8, y + h + 0.55, f.z);
       dummy.rotation.set(0, f.giro ?? i * 0.7, bal);
-      dummy.scale.setScalar(aberta ? 0.0001 : 1.0);
+      const missao = f.papel === 'botao' && (daMissao ? daMissao.has(f.id) : true);
+      dummy.scale.setScalar(aberta ? 0.0001 : (missao ? 1.25 : 0.72));
       dummy.updateMatrix();
       instBotoes[f.cor].setMatrixAt(k, dummy.matrix);
+      instBotoes[f.cor].setColorAt(k, missao ? corViva[f.cor] : corVerdinha[f.cor]);
 
       // Corola aberta + miolo amarelo
       const esc = aberta ? 1.0 : 0.0001;
@@ -194,11 +206,12 @@ export function criarFloresGigantes(alturaFn, flores = FLORES_DO_JARDIM) {
     meshCaules.instanceMatrix.needsUpdate = true;
     meshFolhas.instanceMatrix.needsUpdate = true;
     for (const c of ORDEM_CORES_FLORES) {
-      const cap = Math.max(1, Math.ceil(porCor[c].length * fator));
-      instBotoes[c].count = Math.min(porCor[c].length, cap);
-      instCorolas[c].count = Math.min(porCor[c].length, cap);
-      instMiolos[c].count = Math.min(porCor[c].length, cap);
+      const n = reduzido ? metadePorCor[c] : porCor[c].length;
+      instBotoes[c].count = n;
+      instCorolas[c].count = n;
+      instMiolos[c].count = n;
       instBotoes[c].instanceMatrix.needsUpdate = true;
+      if (instBotoes[c].instanceColor) instBotoes[c].instanceColor.needsUpdate = true;
       instCorolas[c].instanceMatrix.needsUpdate = true;
       instMiolos[c].instanceMatrix.needsUpdate = true;
     }
@@ -376,34 +389,43 @@ export function criarBorboletasJardim(centro) {
   const g = new THREE.Group();
   g.name = 'jardim-borboletas';
   const cores = [0xf6c945, 0xf26b9a, 0x9b6be8, 0xf4844b, 0x6ec7bd];
+  const qtd = 18;
   const geoAsa = new THREE.PlaneGeometry(0.9, 0.7);
+  const matAsa = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const inst = new THREE.InstancedMesh(geoAsa, matAsa, qtd * 2);
+  const corTmp = new THREE.Color();
   const lista = [];
-  for (let i = 0; i < 18; i += 1) {
-    const m = new THREE.Group();
-    const matAsa = new THREE.MeshBasicMaterial({ color: cores[i % cores.length], side: THREE.DoubleSide });
-    const aE = new THREE.Mesh(geoAsa, matAsa);
-    aE.position.x = -0.45;
-    const aD = new THREE.Mesh(geoAsa, matAsa);
-    aD.position.x = 0.45;
-    m.add(aE, aD);
-    g.add(m);
-    const ang = (i / 18) * Math.PI * 2;
-    lista.push({ m, aE, aD, ang, raio: 10 + (i % 5) * 6, fase: i * 0.6 });
+  for (let i = 0; i < qtd; i += 1) {
+    corTmp.setHex(cores[i % cores.length]);
+    inst.setColorAt(i * 2, corTmp);
+    inst.setColorAt(i * 2 + 1, corTmp);
+    lista.push({ ang: (i / qtd) * Math.PI * 2, raio: 10 + (i % 5) * 6, fase: i * 0.6 });
   }
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  g.add(inst);
+  const dummy = new THREE.Object3D();
+  const asaTmp = new THREE.Object3D();
   g.visible = false;
   g.userData = {
     atualizar(t, aceso = false) {
       g.visible = aceso;
       if (!aceso) return;
-      for (const b of lista) {
+      lista.forEach((b, i) => {
         const a = b.ang + t * 0.4;
         const alt = 14 + ((t * 4.5 + b.fase * 5) % 28);
-        b.m.position.set(centro.x + Math.cos(a) * b.raio, alt, centro.z + Math.sin(a) * b.raio);
-        b.m.rotation.y = -a;
+        dummy.position.set(centro.x + Math.cos(a) * b.raio, alt, centro.z + Math.sin(a) * b.raio);
+        dummy.rotation.set(0, -a, 0);
+        dummy.updateMatrix();
         const bat = Math.sin(t * 16 + b.fase) * 0.85;
-        b.aE.rotation.y = bat;
-        b.aD.rotation.y = -bat;
-      }
+        for (let s = 0; s < 2; s += 1) {
+          asaTmp.position.set(s === 0 ? -0.45 : 0.45, 0, 0);
+          asaTmp.rotation.set(0, s === 0 ? bat : -bat, 0);
+          asaTmp.updateMatrix();
+          asaTmp.matrix.premultiply(dummy.matrix);
+          inst.setMatrixAt(i * 2 + s, asaTmp.matrix);
+        }
+      });
+      inst.instanceMatrix.needsUpdate = true;
     },
   };
   return g;
@@ -416,22 +438,43 @@ export function criarBorboletasJardim(centro) {
 export function desenhoDoRabo(alturaFn) {
   const g = new THREE.Group();
   g.name = 'jardim-rabo';
-  const matAmassada = mat(0xc7d97a, { flatShading: true });
+  // As marcas se encostam: de cima, é uma cauda só, grossa no começo e fina na ponta.
+  const PASSO = 1.7;
+  const pontos = [];
+  for (let i = 0; i < CURVA_DO_RABO.length - 1; i += 1) {
+    const [ax, az] = CURVA_DO_RABO[i];
+    const [bx, bz] = CURVA_DO_RABO[i + 1];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / PASSO));
+    for (let k = 0; k < n; k += 1) pontos.push([ax + (bx - ax) * (k / n), az + (bz - az) * (k / n)]);
+  }
+  pontos.push(CURVA_DO_RABO.at(-1));
+  const CORES_AMASSADAS = [0xd9c46a, 0xd98aa6, 0xb39ad6, 0xe0a277].map(c => new THREE.Color(c));
   const matOrvalho = new THREE.MeshBasicMaterial({ color: 0xe6f9ff, transparent: true, opacity: 0.8 });
-  const geoMarca = new THREE.CylinderGeometry(2.6, 3.2, 0.28, 7);
-  const geoGota = new THREE.SphereGeometry(0.45, 6, 6);
+  const geoMarca = new THREE.CylinderGeometry(0.92, 1, 0.28, 7);
+  const geoGota = new THREE.SphereGeometry(0.3, 6, 4);
+  const marcas = new THREE.InstancedMesh(geoMarca, mat(0xffffff, { flatShading: true }), pontos.length);
+  const gotas = new THREE.InstancedMesh(geoGota, matOrvalho, pontos.length);
+  const dummy = new THREE.Object3D();
 
-  CURVA_DO_RABO.forEach(([x, z], i) => {
-    const y = Math.max(0, alturaFn(x, z)) + 0.14;
-    const esc = 1.25 - i * 0.11; // afina como um rabo
-    const m = new THREE.Mesh(geoMarca, matAmassada);
-    m.position.set(x, y, z);
-    m.scale.set(esc * 1.15, 1, esc);
-    g.add(m);
-    const gota = new THREE.Mesh(geoGota, matOrvalho);
-    gota.position.set(x + (i % 2 ? 1.1 : -1.1), y + 0.45, z);
-    g.add(gota);
+  pontos.forEach(([x, z], i) => {
+    const u = i / (pontos.length - 1);
+    const raio = 4.4 * (1 - u) + 0.8 * u;
+    const y = Math.max(0, alturaFn(x, z)) + 0.1 + (i % 3) * 0.05;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, i * 0.9, 0);
+    dummy.scale.set(raio, 1, raio);
+    dummy.updateMatrix();
+    marcas.setMatrixAt(i, dummy.matrix);
+    marcas.setColorAt(i, CORES_AMASSADAS[i % CORES_AMASSADAS.length]);
+
+    dummy.position.set(x + Math.cos(i * 2.4) * raio * 0.6, y + 0.3, z + Math.sin(i * 2.4) * raio * 0.6);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    gotas.setMatrixAt(i, dummy.matrix);
   });
+  marcas.instanceMatrix.needsUpdate = true;
+  gotas.instanceMatrix.needsUpdate = true;
+  g.add(marcas, gotas);
   return g;
 }
 
@@ -591,32 +634,41 @@ export function florPresenteMalha() {
   return g;
 }
 
-/** Partículas leves de pólen coladas nas asas do dragão da jogadora. */
+/** Poeirinha de pólen em volta das asas do dragão da jogadora, na cor da flor. */
 export function criarPolenNasAsas() {
   const g = new THREE.Group();
   g.name = 'jardim-polen-asas';
-  const matP = new THREE.MeshBasicMaterial({ color: 0xf6c945, transparent: true, opacity: 0.9 });
-  const geo = new THREE.SphereGeometry(0.28, 6, 6);
-  const pts = [];
-  for (let i = 0; i < 8; i += 1) {
-    const p = new THREE.Mesh(geo, matP);
-    g.add(p);
-    pts.push({ p, lado: i % 2 === 0 ? -1 : 1, faixa: Math.floor(i / 2) });
-  }
+  const matP = new THREE.MeshBasicMaterial({ color: 0xf6c945 });
+  const QTD = 34;
+  const inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.1, 0), matP, QTD);
+  inst.frustumCulled = false; // os grãos se mexem, e a caixa é calculada uma vez só
+  g.add(inst);
+  const graos = Array.from({ length: QTD }, (_, i) => ({
+    lado: i % 2 === 0 ? -1 : 1,
+    longe: 0.7 + ((i * 0.618) % 1) * 2.6,
+    alto: ((i * 0.377) % 1) * 1.3,
+    tras: ((i * 0.733) % 1) * 1.8 - 0.9,
+    escala: 0.7 + ((i * 0.271) % 1) * 0.8,
+    fase: i * 1.7,
+  }));
+  const dummy = new THREE.Object3D();
   g.visible = false;
   g.userData = {
     atualizar(t, corId = null) {
       g.visible = Boolean(corId);
       if (!corId) return;
       matP.color.setHex(CORES_FLORES[corId]?.hex ?? 0xf6c945);
-      for (const item of pts) {
-        const s = 1.4 + item.faixa * 0.65;
-        item.p.position.set(
-          item.lado * s,
-          1.4 + Math.sin(t * 5 + item.faixa) * 0.35,
-          -0.2 + Math.cos(t * 3 + item.faixa) * 0.55,
+      graos.forEach((p, i) => {
+        dummy.position.set(
+          p.lado * (p.longe + Math.sin(t * 1.3 + p.fase) * 0.12),
+          1.3 + p.longe * 0.35 + p.alto + Math.sin(t * 2.1 + p.fase) * 0.16,
+          p.tras + Math.cos(t * 1.7 + p.fase) * 0.16,
         );
-      }
+        dummy.scale.setScalar(p.escala);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
     },
   };
   return g;

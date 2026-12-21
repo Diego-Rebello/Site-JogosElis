@@ -35,3 +35,12 @@ node docs/planos/j16-nevoa-r6/capturar.mjs http://localhost:5173
 - 4 botões altos com espinhos ao redor do posto do dragão-nuvem `(1640, -355)` para a Rajada em dupla no Desafio.
 - Desenho do rabo em curva de 40 m de flores amassadas com orvalho, com a flor caída (`presente: 'flor'`) na ponta.
 - Telas da dança nos 3 níveis (`passeio`, `aventura`, `desafio`), modal de fração e página especial “A dança das abelhas”.
+
+## Revisão do Claude (2026-12-21)
+
+- `telas.js` é um desenho parado. No jogo a abelha anda na dança, “Ver de novo” recomeça e “devagar” é metade da velocidade.
+- `pecas-jardim.js`: as pétalas voltaram a aparecer (a malha saía vazia); os 12 botões da missão são coloridos e maiores,
+  os outros são verdinhos; o rabo ficou contínuo e afina na ponta; o pólen virou poeirinha nas asas.
+- `jardim-gigante.js`: um fruto que nascia dentro de um caule mudou de lugar.
+- As capturas `jogo-f3-*.jpg` são do jogo de verdade, tiradas pelo `piloto-fase3.mjs`, que joga a ilha inteira:
+  `node docs/planos/j16-nevoa-r6/piloto-fase3.mjs http://localhost:5173 aventura docs/planos/j16-nevoa-r6/capturas`

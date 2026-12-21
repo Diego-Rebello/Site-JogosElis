@@ -409,12 +409,11 @@ export function criarHud({
         const grauSol = alem().rumoDoSol(hora);
         const largura = elBussola.clientWidth || 420;
         const delta = ((grauSol - posicao.direcao + 540) % 360) - 180;
-        if (Math.abs(delta) > 70) {
-          elSolBussola.hidden = true;
-        } else {
-          elSolBussola.hidden = false;
-          elSolBussola.style.left = `${largura / 2 + delta * (largura / 140)}px`;
-        }
+        // Fora da faixa, ele espera na beirada do lado para onde ela tem de virar.
+        const naFaixa = Math.max(-64, Math.min(64, delta));
+        elSolBussola.hidden = false;
+        elSolBussola.classList.toggle('bussola__sol--fora', naFaixa !== delta);
+        elSolBussola.style.left = `${largura / 2 + naFaixa * (largura / 140)}px`;
       } else {
         elSolBussola.hidden = true;
       }

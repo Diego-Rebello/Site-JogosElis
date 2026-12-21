@@ -22,11 +22,12 @@ export const JARDIM_GIGANTE = Object.freeze({
   semente: 9241,
 });
 
+/** `nome` concorda com “flor”; `masc`, com “pólen” e “botão”. */
 export const CORES_FLORES = Object.freeze({
-  amarelo: Object.freeze({ id: 'amarelo', nome: 'amarela', hex: 0xf6c945, css: '#f6c945' }),
-  rosa: Object.freeze({ id: 'rosa', nome: 'rosa', hex: 0xf26b9a, css: '#f26b9a' }),
-  roxo: Object.freeze({ id: 'roxo', nome: 'roxa', hex: 0x9b6be8, css: '#9b6be8' }),
-  coral: Object.freeze({ id: 'coral', nome: 'coral', hex: 0xf4844b, css: '#f4844b' }),
+  amarelo: Object.freeze({ id: 'amarelo', nome: 'amarela', masc: 'amarelo', hex: 0xf6c945, css: '#f6c945' }),
+  rosa: Object.freeze({ id: 'rosa', nome: 'rosa', masc: 'rosa', hex: 0xf26b9a, css: '#f26b9a' }),
+  roxo: Object.freeze({ id: 'roxo', nome: 'roxa', masc: 'roxo', hex: 0x9b6be8, css: '#9b6be8' }),
+  coral: Object.freeze({ id: 'coral', nome: 'coral', masc: 'coral', hex: 0xf4844b, css: '#f4844b' }),
 });
 
 export const ORDEM_CORES_FLORES = Object.freeze(['amarelo', 'rosa', 'roxo', 'coral']);
@@ -122,7 +123,7 @@ export const FRUTOS_JARDIM = Object.freeze([
   Object.freeze({ id: 'fruto-2', cor: 'rosa', x: 1682, z: -326, escala: 1.15 }),
   Object.freeze({ id: 'fruto-3', cor: 'coral', x: 1744, z: -392, escala: 1.05 }),
   Object.freeze({ id: 'fruto-4', cor: 'roxo', x: 1712, z: -468, escala: 1.1 }),
-  Object.freeze({ id: 'fruto-5', cor: 'amarelo', x: 1618, z: -386, escala: 0.95 }),
+  Object.freeze({ id: 'fruto-5', cor: 'amarelo', x: 1613, z: -390, escala: 0.95 }),
 ]);
 
 const C = JARDIM_GIGANTE;
