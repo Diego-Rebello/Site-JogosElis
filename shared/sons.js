@@ -557,6 +557,14 @@ const RECEITAS = {
       nota(ctx, { frequencia: freq, duracao: 0.075, tipo: 'triangle', volume: 0.1, inicio: i * 0.075 });
     });
   },
+
+  // Quebrar pedra rachada na cabeçada do Tricerátops (P21, 2A): batida grave + 3 estalinhos de pedrinha.
+  quebrarPedra: ctx => {
+    glissando(ctx, { de: 145, para: 58, duracao: 0.16, tipo: 'triangle', volume: 0.14, inicio: 0 });
+    [520, 410, 620].forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.045, tipo: 'triangle', volume: 0.1, inicio: 0.06 + i * 0.055 });
+    });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

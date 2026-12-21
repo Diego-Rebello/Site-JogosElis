@@ -44,10 +44,12 @@ export function criarEstrelas3d() {
 
       const caindo = estadoEstrelas?.caindo?.find(c => c.id === e.id);
       const caida = estadoEstrelas?.caidas?.has(e.id);
+      const quebrada = estadoEstrelas?.quebradas?.has(e.id);
+      if (e.como === 'cabecada' && !filtro && !quebrada && !caindo) continue;
       let y;
       if (caindo) {
         y = caindo.y;
-      } else if (caida) {
+      } else if (caida || quebrada) {
         y = Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(e.x, e.z)) + ALTURA_POUSADA;
       } else {
         y = V.alturaDaEstrela(e);

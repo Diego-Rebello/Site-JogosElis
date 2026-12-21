@@ -6,6 +6,7 @@ const MAX_PARTICULAS = 64;
 const COR_POEIRA = new THREE.Color(0xe6d3a7);
 const COR_AGUA = new THREE.Color(0xbef0ff);
 const COR_BRILHO = new THREE.Color(0xffdf5a);
+const COR_PEDRA = new THREE.Color(0x8d8074);
 
 export function criarEfeitos() {
   const geo = new THREE.SphereGeometry(0.18, 7, 5);
@@ -86,6 +87,24 @@ export function criarEfeitos() {
     }
   }
 
+  function pedrinhas(x, y, z, { quantidade = 14 } = {}) {
+    for (let i = 0; i < quantidade; i += 1) {
+      const a = (i / quantidade) * Math.PI * 2 + Math.random() * 0.4;
+      const vel = 1.6 + Math.random() * 2.4;
+      nascer(
+        x + Math.cos(a) * 0.35,
+        y + Math.random() * 0.4,
+        z + Math.sin(a) * 0.35,
+        Math.cos(a) * vel,
+        2.4 + Math.random() * 2.6,
+        Math.sin(a) * vel,
+        0.65,
+        0.65 + Math.random() * 0.65,
+        COR_PEDRA,
+      );
+    }
+  }
+
   function atualizar(dt, { parado = false } = {}) {
     if (parado) return;
     let i = 0;
@@ -97,6 +116,7 @@ export function criarEfeitos() {
         continue;
       }
       if (p.cor === COR_AGUA) p.vy -= 7.8 * dt;
+      if (p.cor === COR_PEDRA) p.vy -= 9.5 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
@@ -119,5 +139,5 @@ export function criarEfeitos() {
     }
   }
 
-  return { malha, poeira, respingo, brilho, atualizar };
+  return { malha, poeira, respingo, brilho, pedrinhas, atualizar };
 }

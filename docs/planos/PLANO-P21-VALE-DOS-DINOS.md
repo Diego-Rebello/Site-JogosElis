@@ -543,6 +543,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   estrelas `cabecada`. Pedra normal: som `boing`, e nada quebra.
 - **Aceite:** captura `pedras`; nunca atravessa a pedra nem fica preso nela.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/dados.js` (`CAPITULOS_PRONTOS = 2`), `shared/sons.js` (receita `quebrarPedra`), `andar.js` (`iniciarCabecada`, corridinha de 3 m em subpassos `<= 0,015 s`, `impacto: 'quebrou' | 'boing'` e recuo suave sem atravessar), `estrelas.js` (`quebradas`, `RAIO_AVISO = 2.8`, `quebrarEstrelaCabecada`), `cena/estrelas-3d.js` (oculta estrela `cabecada` dentro da pedra fechada), `cena/efeitos.js` (`pedrinhas()`), `cena/fase2-3d.js` (`InstancedMesh` único de até 9 pedras rachadas com riscos claros), `ajuda.js`, `tela.js` (lista dinâmica de obstáculos, ação contextual `FIGURA_PEDRA`, vista DEV `?vista=pedras`) e `tests/vale-dos-dinos-fase2.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=pedras&parado&medir`: `calls=23` (limite 80), `tri=155.756` (limite 250 mil), texto visível `"1\n2\nEnter"` (zero palavras), 0 erros. Captura: `docs/planos/p21-capturas/2a-pedras.jpg`.
+> - **Verificação:** `tests/vale-dos-dinos*.test.js` (10 arquivos, **54/54 testes**, incluindo **5.000 cabeçadas ao acaso**), `typecheck` e `build` (SW com 459 itens) limpos. `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 2A. Próxima: Etapa 2B (Missões 4 e 5).
+
 **2B · Missões 4 e 5**
 - Os 3 esconderijos têm uma pedra grande fixa em `vale.js`; o rabinho mexe. A risadinha (som da 1E) toca só com
   ele a até 12 m, ou quando ele ruge por perto.

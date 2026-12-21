@@ -17,6 +17,18 @@ export const DADOS_ANDAR = Object.freeze({
 export const VELOCIDADE_RE = 2.5;
 export const TEMPO_PARA_CORRER = 1.2;
 export const PROFUNDIDADE_LIMITE = -0.9;
+export const DISTANCIA_CABECADA = 3.0;
+export const VELOCIDADE_CABECADA = 12.0;
+const VELOCIDADE_RECUO_CABECADA = 3.6;
+const DISTANCIA_RECUO_CABECADA = 0.65;
+const TEMPO_MAX_RECUO = 0.2;
+
+export function iniciarCabecada(estado) {
+  if (!estado || estado.especie !== 'tri' || estado.cabecada) return false;
+  estado.cabecada = { fase: 'correr', restante: DISTANCIA_CABECADA, tempo: 0 };
+  estado.tempoFrente = 0;
+  return true;
+}
 
 const TEMPO_RAMPA_CORRER = 0.35;
 const ACEL_FRENTE = 24;
@@ -64,6 +76,7 @@ export function criarEstadoAndar({
     correndo: false,
     passo: 0,
     cooldownRespingo: 0,
+    cabecada: null,
   };
 }
 
@@ -132,11 +145,15 @@ export function passoAndar(
 
   const { frente = false, tras = false, esquerda = false, direita = false } = entrada;
   const giroEntrada = (direita ? 1 : 0) - (esquerda ? 1 : 0);
-  const n = Math.max(1, Math.ceil(dtLim / 0.025));
+  if (estado.cabecada && estado.especie !== 'tri') {
+    estado.cabecada = null;
+  }
+  const n = Math.max(1, Math.ceil(dtLim / (estado.cabecada ? 0.015 : 0.025)));
   const h = dtLim / n;
   let andou = 0;
   let passoDado = false;
   let respingo = false;
+  let impacto = null;
 
   if (estado.especie !== 'braq' && alturaDoChao(estado.x, estado.z) < PROFUNDIDADE_LIMITE - 0.05) {
     if (levarParaABeira(estado, dados.raio, { obstaculos, alturaDoChao, raioDoVale })) {
@@ -146,6 +163,150 @@ export function passoAndar(
   }
 
   for (let s = 0; s < n; s += 1) {
+    if (estado.cabecada) {
+      const cab = estado.cabecada;
+      const rad = estado.rumo * GRAUS_PARA_RAD;
+      const fx = Math.sin(rad);
+      const fz = -Math.cos(rad);
+      const x0 = estado.x;
+      const z0 = estado.z;
+
+      if (cab.fase === 'correr') {
+        const avanco = Math.min(cab.restante, VELOCIDADE_CABECADA * h);
+        estado.velocidade = VELOCIDADE_CABECADA;
+        estado.tempoFrente = 0;
+        estado.x += fx * avanco;
+        estado.z += fz * avanco;
+        cab.restante -= avanco;
+
+        let bateu = null;
+        for (let i = 0; i < obstaculos.length; i += 1) {
+          const o = obstaculos[i];
+          const dx = o.x - estado.x;
+          const dz = o.z - estado.z;
+          const soma = o.raio + dados.raio;
+          if (Math.abs(dx) >= soma + 0.5 || Math.abs(dz) >= soma + 0.5) continue;
+          const distO = Math.hypot(dx, dz);
+          if (distO > soma + 0.45) continue;
+          const frenteDot = (dx * fx + dz * fz) / Math.max(1e-4, distO);
+          if (frenteDot > 0.25) {
+            bateu = o;
+            break;
+          }
+        }
+
+        if (bateu) {
+          const dx = estado.x - bateu.x;
+          const dz = estado.z - bateu.z;
+          const distO = Math.hypot(dx, dz);
+          const nx = distO > 1e-4 ? dx / distO : -fx;
+          const nz = distO > 1e-4 ? dz / distO : -fz;
+          const folga = bateu.tipo === 'pedraRachada' ? 0.02 : 0.05;
+          const minD = bateu.raio + dados.raio + folga;
+          if (distO < minD) {
+            estado.x = bateu.x + nx * minD;
+            estado.z = bateu.z + nz * minD;
+          }
+          if (bateu.tipo === 'pedraRachada') {
+            impacto = { tipo: 'quebrou', obstaculo: bateu };
+            estado.cabecada = null;
+            estado.velocidade = 0;
+          } else {
+            impacto = { tipo: 'boing', obstaculo: bateu };
+            estado.cabecada = { fase: 'recuo', restante: DISTANCIA_RECUO_CABECADA, tempo: 0 };
+            estado.velocidade = -VELOCIDADE_RECUO_CABECADA;
+          }
+        } else {
+          // Resolução defensiva para colisões laterais durante a corrida.
+          for (let p = 0; p < 4; p += 1) {
+            for (let i = 0; i < obstaculos.length; i += 1) {
+              const o = obstaculos[i];
+              const soma = o.raio + dados.raio;
+              const dx = estado.x - o.x;
+              if (Math.abs(dx) >= soma) continue;
+              const dz = estado.z - o.z;
+              if (Math.abs(dz) >= soma) continue;
+              const distO = Math.hypot(dx, dz);
+              if (distO < soma) {
+                const nx = distO > 1e-4 ? dx / distO : -fx;
+                const nz = distO > 1e-4 ? dz / distO : -fz;
+                estado.x = o.x + nx * (soma + 1e-4);
+                estado.z = o.z + nz * (soma + 1e-4);
+              }
+            }
+          }
+          if (alturaDoChao(estado.x, estado.z) < PROFUNDIDADE_LIMITE) {
+            empurrarParaForaDaAgua(estado, alturaDoChao, x0, z0);
+            estado.cabecada = null;
+            estado.velocidade = 0;
+            if (estado.cooldownRespingo <= 0) {
+              respingo = true;
+              estado.cooldownRespingo = 0.6;
+            }
+          } else if (Math.hypot(estado.x, estado.z) >= raioDoVale - 0.1) {
+            const dC = Math.hypot(estado.x, estado.z);
+            const esc = (raioDoVale - 0.1) / dC;
+            estado.x *= esc;
+            estado.z *= esc;
+            impacto = { tipo: 'boing', obstaculo: null };
+            estado.cabecada = null;
+            estado.velocidade = 0;
+          } else if (cab.restante <= 1e-4) {
+            estado.cabecada = null;
+            estado.velocidade = 0;
+          }
+        }
+      } else {
+        // fase 'recuo'
+        const recuo = Math.min(cab.restante, VELOCIDADE_RECUO_CABECADA * h);
+        cab.tempo += h;
+        cab.restante -= recuo;
+        estado.velocidade = -VELOCIDADE_RECUO_CABECADA;
+        estado.x -= fx * recuo;
+        estado.z -= fz * recuo;
+        for (let p = 0; p < 4; p += 1) {
+          for (let i = 0; i < obstaculos.length; i += 1) {
+            const o = obstaculos[i];
+            const soma = o.raio + dados.raio;
+            const dx = estado.x - o.x;
+            if (Math.abs(dx) >= soma) continue;
+            const dz = estado.z - o.z;
+            if (Math.abs(dz) >= soma) continue;
+            const distO = Math.hypot(dx, dz);
+            if (distO < soma) {
+              const nx = distO > 1e-4 ? dx / distO : fx;
+              const nz = distO > 1e-4 ? dz / distO : fz;
+              estado.x = o.x + nx * (soma + 1e-4);
+              estado.z = o.z + nz * (soma + 1e-4);
+            }
+          }
+          if (alturaDoChao(estado.x, estado.z) < PROFUNDIDADE_LIMITE) {
+            empurrarParaForaDaAgua(estado, alturaDoChao, x0, z0);
+          }
+          const dC = Math.hypot(estado.x, estado.z);
+          if (dC > raioDoVale) {
+            const esc = (raioDoVale - 1e-4) / dC;
+            estado.x *= esc;
+            estado.z *= esc;
+          }
+        }
+        if (cab.restante <= 1e-4 || cab.tempo >= TEMPO_MAX_RECUO) {
+          estado.cabecada = null;
+          estado.velocidade = 0;
+        }
+      }
+
+      const dist = Math.hypot(estado.x - x0, estado.z - z0);
+      andou += dist;
+      const meioPassoAntes = Math.floor(estado.passo / Math.PI);
+      estado.passo += dist * dados.passoPorMetro * (estado.velocidade < 0 ? -1 : 1);
+      if (Math.floor(estado.passo / Math.PI) !== meioPassoAntes) passoDado = true;
+      estado.y = alturaDoChao(estado.x, estado.z);
+      estado.correndo = false;
+      estado.cooldownRespingo = Math.max(0, estado.cooldownRespingo - h);
+      continue;
+    }
+
     virarSuave(estado, giroEntrada, dados.giro, h);
 
     if (frente && !tras) {
@@ -244,5 +405,7 @@ export function passoAndar(
     passoDado,
     respingo,
     correndo: estado.correndo,
+    impacto,
+    emCabecada: Boolean(estado.cabecada),
   };
 }

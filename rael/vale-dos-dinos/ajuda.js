@@ -113,8 +113,9 @@ export function escolherAlvoAjuda({
   let estrelaDist = Infinity;
   for (const e of disp) {
     if (pegas.has(e.id)) continue;
-    const podeAgora = podePegarEstrela(e, { especie: dino, caida: caidas.has(e.id) })
-      || (e.como === 'rugido' && dino === 'rex');
+    const podeAgora = podePegarEstrela(e, { especie: dino, caida: caidas.has(e.id), quebrada: estadoEstrelas?.quebradas?.has(e.id) })
+      || (e.como === 'rugido' && dino === 'rex')
+      || (e.como === 'cabecada' && dino === 'tri');
     if (!podeAgora) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d < estrelaDist) {

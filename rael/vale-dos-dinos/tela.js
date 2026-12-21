@@ -7,13 +7,13 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_SOM, ORDEM_DINOS } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
-import { derrubarEstrelasComRugido, resumoRegiao } from './estrelas.js';
+import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
 import { derrubarItensComRugido } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
-import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
+import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
 import { criarVale } from './cena/terreno.js';
 import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
@@ -22,6 +22,7 @@ import { criarEfeitos } from './cena/efeitos.js';
 import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { criarMarcas } from './cena/marcas.js';
 import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
+import { criarFase2_3d } from './cena/fase2-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
@@ -118,14 +119,17 @@ if (!rend) {
   const vale = criarVale({ qualidade: rend.qualidade });
   cena.add(vale.grupo);
 
-  const obstaculos = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
-  const gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
+  const obstaculosBase = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
+  let obstaculos = [...obstaculosBase];
+  let gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
   const efeitos = criarEfeitos();
   cena.add(efeitos.malha);
   const estrelas3d = criarEstrelas3d();
   cena.add(estrelas3d.malha);
   const marcas = criarMarcas();
   cena.add(marcas.grupo);
+  const fase2_3d = criarFase2_3d();
+  cena.add(fase2_3d.grupo);
   const salvo = carregarSalvo();
   const jogo = criarJogo(salvo, { capitulos: CAPITULOS_PRONTOS });
   const estadoEstrelas = jogo.estrelas;
@@ -139,6 +143,33 @@ if (!rend) {
   let acaoCooldown = 0;
   const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  function listarPedrasRachadasAtivas() {
+    const lista = [];
+    for (const e of estrelasDisponiveis(CAPITULOS_PRONTOS)) {
+      if (e.como !== 'cabecada') continue;
+      if (estadoEstrelas.pegas.has(e.id) || estadoEstrelas.quebradas.has(e.id)) continue;
+      lista.push({
+        id: e.id,
+        origem: 'estrela',
+        x: e.x,
+        z: e.z,
+        raio: 1.45,
+        tipo: 'pedraRachada',
+        alto: 1.9,
+      });
+    }
+    return lista;
+  }
+
+  function sincronizarObstaculos() {
+    const rachadas = listarPedrasRachadasAtivas();
+    obstaculos = [...obstaculosBase, ...rachadas];
+    gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
+    camControle.definirObstaculos(obstaculos);
+    fase2_3d.atualizarPedrasRachadas(rachadas);
+  }
+  sincronizarObstaculos();
 
   const retratos = gerarRetratos(rend.renderer);
   const hud = criarHud(document.getElementById('hud'), {
@@ -305,10 +336,11 @@ if (!rend) {
       });
       if (sustoRes.riu) risadaPendente = true;
     } else if (estadoAndar.especie === 'tri') {
-      acaoModo = 'cabecada';
-      acaoTimer = 0.5;
-      acaoCooldown = 0.6;
-      tocar('mola');
+      if (iniciarCabecada(estadoAndar)) {
+        acaoModo = 'cabecada';
+        acaoTimer = 0.42;
+        acaoCooldown = 0.55;
+      }
     }
   }
 
@@ -334,6 +366,9 @@ if (!rend) {
       if (pertoEstrelaRugido) return FIGURA_SOM;
       const pertoAmigo = missoes3d.amigosSusto.some(a => Math.hypot(a.x - estadoAndar.x, a.z - estadoAndar.z) <= 9);
       if (pertoAmigo) return FIGURA_SOM;
+    } else if (estadoAndar.especie === 'tri') {
+      const pertoRachada = listarPedrasRachadasAtivas().some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
+      if (pertoRachada) return FIGURA_PEDRA;
     }
     return null;
   }
@@ -427,7 +462,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido', 'pedras'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -512,6 +547,14 @@ if (!rend) {
     hud?.atualizarDinos({ sou: 'rex', nascidos: ['rex'] });
     hud?.atualizarAcao(FIGURA_SOM);
     hud?.atualizarAjuda('chamando');
+    hud?.mostrarTela('jogo');
+  } else if (opcoesDev.vista === 'pedras') {
+    colocarDino('tri', -36, 55, 218, { modo: 'cabecada' });
+    posicionarCameraAtras(-36, 55, 218, CAMERA_DE_TRAS.tri);
+    hud?.atualizarEstrelas({ regiao: 'pedras', pegas: 4, total: 10 });
+    hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_PEDRA, feitas: 1, total: 3 });
+    hud?.atualizarDinos({ sou: 'tri', nascidos: ['rex', 'tri'] });
+    hud?.atualizarAcao(FIGURA_PEDRA);
     hud?.mostrarTela('jogo');
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
@@ -613,6 +656,7 @@ if (!rend) {
       estadoMissoes,
       fila,
       amigosSusto: missoes3d.amigosSusto,
+      get obstaculos() { return obstaculos; },
       get estadoAndar() { return estadoAndar; },
       moverPara(x, z, rumo = 0) {
         if (!estadoAndar) return;
@@ -680,6 +724,23 @@ if (!rend) {
       if (ev.respingo) {
         efeitos.respingo(estadoAndar.x + fx * 0.7, V.NIVEL_DA_AGUA + 0.1, estadoAndar.z + fz * 0.7);
         tocar('respingo');
+      }
+      if (ev.impacto) {
+        if (ev.impacto.tipo === 'quebrou') {
+          const obs = ev.impacto.obstaculo;
+          const oy = V.alturaDoChao(obs.x, obs.z);
+          tocar('quebrarPedra');
+          efeitos.pedrinhas(obs.x, oy + 0.8, obs.z);
+          efeitos.brilho(obs.x, oy + 1.1, obs.z);
+          if (obs.origem === 'estrela') {
+            quebrarEstrelaCabecada(estadoEstrelas, obs.id, { capitulos: CAPITULOS_PRONTOS });
+          }
+          sincronizarObstaculos();
+          salvarAgora();
+        } else if (ev.impacto.tipo === 'boing') {
+          tocar('boing');
+          efeitos.poeira(estadoAndar.x + fx * 0.8, estadoAndar.y + 0.25, estadoAndar.z + fz * 0.8, { quantidade: 4 });
+        }
       }
 
       const { evEstrelas, evMissoes, precisaSalvar } = jogo.passo(estadoAndar, dt);

@@ -4,7 +4,7 @@ import { CAPITULOS_PRONTOS, DINO_POR_COMO, estrelasDisponiveis } from './dados.j
 import * as V from './vale.js';
 
 export const RAIO_IMA = 2.4;
-export const RAIO_AVISO = 2.6;
+export const RAIO_AVISO = 2.8;
 export const RAIO_RUGIDO_ESTRELA = 7.0;
 export const DURACAO_VOO_ESTRELA = 0.24;
 
@@ -26,6 +26,7 @@ export function criarEstadoEstrelas(salvo = {}, { capitulos = CAPITULOS_PRONTOS 
   return {
     pegas,
     caidas: new Set(),
+    quebradas: new Set(),
     caindo: [],  // { id, x, y, z, vy, alvoY, quicou }
     voando: [],  // { id, deX, deY, deZ, idade, duracao }
     regioesCompletas,
@@ -33,12 +34,27 @@ export function criarEstadoEstrelas(salvo = {}, { capitulos = CAPITULOS_PRONTOS 
   };
 }
 
-export function podePegarEstrela(estrela, { caida = false, voando = false } = {}) {
+export function podePegarEstrela(estrela, { caida = false, quebrada = false, voando = false } = {}) {
   if (!estrela) return false;
   if (estrela.como === 'chao') return true;
   if (estrela.como === 'rugido') return caida;
+  if (estrela.como === 'cabecada') return Boolean(quebrada);
   if (estrela.como === 'voo') return voando;
   return false;
+}
+
+export function quebrarEstrelaCabecada(estado, estrelaId, { capitulos = CAPITULOS_PRONTOS } = {}) {
+  const disponiveis = estrelasDisponiveis(capitulos);
+  const e = disponiveis.find(item => item.id === estrelaId && item.como === 'cabecada');
+  if (!e) return null;
+  if (estado.pegas.has(e.id) || estado.quebradas.has(e.id)) return null;
+  if (estado.caindo.some(c => c.id === e.id)) return null;
+
+  estado.quebradas.add(e.id);
+  const baseY = Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(e.x, e.z));
+  const alvoY = baseY + ALTURA_POUSADA;
+  estado.caindo.push({ id: e.id, x: e.x, y: baseY + 1.0, z: e.z, vy: 5.2, alvoY, quicou: true });
+  return e;
 }
 
 export function derrubarEstrelasComRugido(estado, { x, z, capitulos = CAPITULOS_PRONTOS } = {}) {
@@ -106,14 +122,15 @@ export function passoEstrelas(
   for (const e of disponiveis) {
     if (estado.pegas.has(e.id)) continue;
     const caida = estado.caidas.has(e.id);
+    const quebrada = estado.quebradas.has(e.id);
     const caindoItem = estado.caindo.find(c => c.id === e.id);
     const distXZ = Math.hypot(e.x - x, e.z - z);
-    const alcancavel = podePegarEstrela(e, { especie, caida, voando: dinoVoando });
+    const alcancavel = podePegarEstrela(e, { especie, caida, quebrada, voando: dinoVoando });
 
     if (alcancavel && !caindoItem && distXZ <= RAIO_IMA) {
       estado.pegas.add(e.id);
       estado.ultimaPegaId = e.id;
-      const yOrigem = caida
+      const yOrigem = caida || quebrada
         ? Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(e.x, e.z)) + ALTURA_POUSADA
         : V.alturaDaEstrela(e);
       estado.voando.push({
