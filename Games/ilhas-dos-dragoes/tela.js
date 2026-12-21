@@ -2158,7 +2158,7 @@ async function iniciarJogo() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
-      || Boolean(mesaDoMapaTela?.estaAberta?.());
+      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.());
   }
   // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
   // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
@@ -3306,6 +3306,10 @@ async function iniciarJogo() {
       }
       return;
     }
+    if (acao.tipo === 'alem-trilha' || acao.tipo === 'alem-pegadona') {
+      garantirReguaTela()?.abrir(estado, acao.tipo === 'alem-pegadona' ? 'pegadona' : acao.trilhaId);
+      return;
+    }
     if (acao.tipo === 'alem-farol') {
       const a = alem();
       if (a?.acenderFarolPegadas) {
@@ -4124,6 +4128,24 @@ async function iniciarJogo() {
     return mesaDoMapaTela;
   }
 
+  let reguaTela = null;
+  function garantirReguaTela() {
+    if (reguaTela) return reguaTela;
+    const criar = alem()?.criarReguaTela;
+    if (!criar) return null;
+    reguaTela = criar({
+      aoAtualizarEstado: (novoEstado, eventos = []) => {
+        estado = novoEstado;
+        if (eventos?.length) processarEventosJogo(eventos);
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return reguaTela;
+  }
+
   /** O balão do dragão-brasa adulto, de dia: a festa é quando escurecer (3.8 da Parte 3). */
   function abrirBalaoDaFesta() {
     const exp = expansao();
@@ -4412,7 +4434,8 @@ async function iniciarJogo() {
     }
     const emCampoTexto = document.activeElement === campoNome
       || document.activeElement === armarioCampoNome
-      || document.activeElement === campoNomeFilhote;
+      || document.activeElement === campoNomeFilhote
+      || document.activeElement?.tagName === 'INPUT';
     // Em voo o Espaço/setas nunca acionam o botão com foco (senão, depois de clicar no M,
     // o Espaço para subir reabria o mapa). Já num menu ou janela aberta, Espaço e setas no
     // botão/seletor com foco funcionam como de costume (teclado sem mouse).
@@ -4431,6 +4454,7 @@ async function iniciarJogo() {
     if (mapaTela.tratarTecla(e)) return;
     if (folhaRasgadaTela?.tratarTecla?.(e)) return;
     if (mesaDoMapaTela?.tratarTecla?.(e)) return;
+    if (reguaTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

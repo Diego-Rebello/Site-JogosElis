@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { folhaDe, FOLHAS } from '../folhas.js';
 import {
-  ACAMPAMENTO as A, ILHAS_DO_ALEM, LUGARES_PEGADAS, RIO_PEGADAS,
+  ACAMPAMENTO as A, ILHAS_DO_ALEM, LUGARES_PEGADAS, RIO_PEGADAS, TRILHAS_PEGADAS,
 } from '../ilha-das-pegadas.js';
 import { ilhaPronta, ilhaVisivelNaNevoa, rumoDoFarol } from '../alem-ilhas.js';
 import { alturaDoTerreno } from '../mundo.js';
@@ -14,7 +14,7 @@ import { juntarComCores } from './pecas.js';
 import {
   COR_NEVOA, bandeiraDoAcampamento, barraca, fogueira, mesaDoMapa, paredeDeNevoa, vultosDaNevoa,
 } from './pecas-alem.js';
-import { farolDasPegadas, marcadoresDoRaso } from './pecas-pegadas.js';
+import { criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso } from './pecas-pegadas.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -77,6 +77,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let amigo = null;
   let grupoPegadas = null;
   let farolPegadas = null;
+  const trilhasCena = [];
   let ultimoCorte = -10;
 
   if (folha === 2) {
@@ -118,6 +119,11 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       farolPegadas = farolDasPegadas({ rumoRad });
       por(farolPegadas, LUGARES_PEGADAS.farol, grupoPegadas);
       grupoPegadas.add(marcadoresDoRaso(RIO_PEGADAS.raso, alturaDoTerreno));
+      for (const tr of TRILHAS_PEGADAS) {
+        const m = criarTrilhaNoChao(tr, alturaDoTerreno);
+        grupoPegadas.add(m);
+        trilhasCena.push({ id: tr.id, malha: m });
+      }
     }
   }
 
@@ -154,6 +160,16 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       if (farolPegadas) {
         const aceso = Boolean(estado?.alem?.farois?.includes?.('pegadas'));
         farolPegadas.userData.atualizar(movimentoReduzido ? 0 : t, aceso);
+      }
+      if (trilhasCena.length > 0) {
+        const feitos = estado?.alem?.ilhas?.pegadas?.feitos ?? [];
+        const temFaro = Boolean(estado?.poderes?.includes?.('faro'));
+        for (const tr of trilhasCena) {
+          tr.malha.userData.atualizar(movimentoReduzido ? 0 : t, {
+            acesa: feitos.includes(tr.id),
+            faro: temFaro,
+          });
+        }
       }
       if (grupoPegadas && posCam && t - ultimoCorte >= 0.5) {
         ultimoCorte = t;

@@ -45,6 +45,209 @@ export function estadoPegadas(estado) {
   return ETAPAS_PEGADAS.includes(s.etapa) ? s : { ...s, etapa: 'amigo' };
 }
 
+export function trilhaPorId(id) {
+  if (id === 'pegadona') return PEGADONA;
+  return TRILHAS_PEGADAS.find(t => t.id === id) ?? null;
+}
+
+export function trilhasDoNivel(nivel = 'aventura') {
+  return nivel === 'passeio'
+    ? TRILHAS_PEGADAS.filter(t => t.id !== 'gordinha')
+    : [...TRILHAS_PEGADAS];
+}
+
+/** Parser tolerante para medidas digitadas no Desafio (aceita espaços, "cm"/"m", zeros à esquerda; letras não travam). */
+export function analisarMedida(texto) {
+  if (typeof texto === 'number') return Number.isFinite(texto) ? Math.round(texto) : null;
+  if (typeof texto !== 'string') return null;
+  const limpo = texto.trim().toLowerCase().replace(/\s*(cm|m)\s*$/i, '').replace(/\s+/g, '');
+  if (!/^\d+$/.test(limpo)) return null;
+  const n = Number(limpo);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function opcoesRegua(trilhaId) {
+  const t = trilhaPorId(trilhaId);
+  if (!t) return [];
+  if (t.id === 'pegadona') return [2, 4, 6];
+  const m = t.pegadaCm;
+  if (m === 15) return [10, 15, 20];
+  if (m === 30) return [20, 30, 40];
+  return [60, 75, 90];
+}
+
+/**
+ * Opções da conta (perna = 4 × pegada):
+ * - trilhas normais: `[certa, 2 × pegada, pegada + 4]`;
+ * - pegadona (4 m): 4×2 e 4+4 empatam em 8, então usa `[8, 12, 16]` (decisão do plano).
+ */
+export function opcoesConta(trilhaId) {
+  const t = trilhaPorId(trilhaId);
+  if (!t) return [];
+  if (t.id === 'pegadona') return [8, 12, 16];
+  const p = t.pegadaCm;
+  return [p + 4, p * 2, p * 4];
+}
+
+export function opcoesDono(trilhaId, nivel = 'aventura') {
+  const t = trilhaPorId(trilhaId);
+  if (!t) return [];
+  if (t.id === 'pegadona') {
+    return [{ id: 'nenhum', nome: 'Nenhum desses!' }];
+  }
+  const todas = [
+    { id: 'cacador', nome: 'Caçador pequeno' },
+    { id: 'tres-dedos', nome: 'Três-dedos' },
+    { id: 'pescocudo', nome: 'Pescoçudo' },
+  ];
+  if (nivel === 'passeio') {
+    return todas.filter(o => o.id === t.donoId || o.id === (t.donoId === 'cacador' ? 'pescocudo' : 'cacador'));
+  }
+  return todas;
+}
+
+function escolherDicaSemRepetir(opcoes, tentativa, ultimaDica) {
+  const filtradas = opcoes.filter(Boolean);
+  if (filtradas.length === 0) return 'Observe a pegada com calma.';
+  let idx = Math.max(0, tentativa - 1) % filtradas.length;
+  if (filtradas[idx] === ultimaDica && filtradas.length > 1) {
+    idx = (idx + 1) % filtradas.length;
+  }
+  return filtradas[idx];
+}
+
+export function dicaDaRegua(trilhaId, passoAtual, tentativa = 1, ultimaDica = '') {
+  const t = trilhaPorId(trilhaId);
+  if (!t) return 'Observe a pegada com calma.';
+  const med = t.id === 'pegadona' ? t.pegadaM : t.pegadaCm;
+  const un = t.unidade;
+  if (passoAtual === 'ler') {
+    return escolherDicaSemRepetir([
+      'Olhe o número bem na ponta do dedo do meio.',
+      `Siga a linha tracejada até a régua em ${un}.`,
+      `Comece no 0 e veja onde a pegada termina (${un}).`,
+    ], tentativa, ultimaDica);
+  }
+  if (passoAtual === 'conta') {
+    return escolherDicaSemRepetir([
+      `A perna é 4 vezes a pegada. Tente ${med} + ${med} + ${med} + ${med}.`,
+      `Some ${med} quatro vezes, com calma.`,
+      `O dobro de ${med} é ${med * 2}. Agora faça o dobro de ${med * 2}!`,
+    ], tentativa, ultimaDica);
+  }
+  if (t.id === 'fina') {
+    return escolherDicaSemRepetir([
+      'Olhe a ponta dos dedos. Tem marca de garra?',
+      'Dedos finos e garra marcada combinam com um caçador pequeno.',
+    ], tentativa, ultimaDica);
+  }
+  if (t.id === 'gordinha') {
+    return escolherDicaSemRepetir([
+      'Os dedos são gordinhos e redondos. Quem tem pé assim?',
+      'Três dedos largos, sem garra: é um comedor de plantas.',
+    ], tentativa, ultimaDica);
+  }
+  if (t.id === 'redonda') {
+    return escolherDicaSemRepetir([
+      'É redonda e enorme. Quem é pesado desse jeito?',
+      'Parece uma bacia! Só um animal grandão deixa essa marca.',
+    ], tentativa, ultimaDica);
+  }
+  return escolherDicaSemRepetir([
+    'Nenhum dinossauro da lista tem um pé desse tamanho.',
+    'Experimente “Nenhum desses!”.',
+  ], tentativa, ultimaDica);
+}
+
+/** Qual passo da régua está ativo para uma trilha (retoma do salvo ao recarregar). */
+export function passoAtualRegua(estado, trilhaId) {
+  const ip = estadoPegadas(estado);
+  const salvo = ip.dados?.reguaProgresso?.[trilhaId];
+  if (salvo && ['ler', 'conta', 'dono', 'pronta'].includes(salvo)) return salvo;
+  if (ip.feitos.includes(trilhaId)) return 'pronta';
+  const nivel = estado?.nivel ?? 'aventura';
+  return nivel === 'passeio' && trilhaId !== 'pegadona' ? 'dono' : 'ler';
+}
+
+/**
+ * Processa uma resposta na tela da Régua (N2B e pegadona da N2E).
+ * Nunca conta erro, nunca diz "errado" e nunca repete a mesma dica duas vezes seguidas.
+ */
+export function tentarPassoRegua(estado, trilhaId, passoAtual, resposta, { tentativa = 1, ultimaDica = '' } = {}) {
+  const t = trilhaPorId(trilhaId);
+  if (!t) return { acertou: false, dica: 'Trilha não encontrada.', proximoPasso: passoAtual, concluiu: false, estado, eventos: [] };
+  const nivel = estado?.nivel ?? 'aventura';
+  const medCerta = t.id === 'pegadona' ? t.pegadaM : t.pegadaCm;
+  const pernaCerta = t.id === 'pegadona' ? t.pernaM : t.pernaCm;
+
+  let acertou = false;
+  if (passoAtual === 'ler') {
+    acertou = analisarMedida(resposta) === medCerta;
+  } else if (passoAtual === 'conta') {
+    acertou = analisarMedida(resposta) === pernaCerta;
+  } else if (passoAtual === 'dono') {
+    acertou = resposta === t.donoId;
+  }
+
+  if (!acertou) {
+    return {
+      acertou: false,
+      dica: dicaDaRegua(trilhaId, passoAtual, tentativa, ultimaDica),
+      proximoPasso: passoAtual,
+      concluiu: false,
+      estado,
+      eventos: [],
+    };
+  }
+
+  const ip = estadoPegadas(estado);
+  const reguaProgresso = { ...(ip.dados?.reguaProgresso ?? {}) };
+  const regua = { ...(ip.dados?.regua ?? {}) };
+  const eventos = [];
+
+  if (passoAtual === 'ler' || passoAtual === 'conta') {
+    const prox = passoAtual === 'ler' ? 'conta' : 'dono';
+    reguaProgresso[trilhaId] = prox;
+    const novo = atualizarEstadoIlha(estado, 'pegadas', {
+      dados: { ...ip.dados, reguaProgresso, regua },
+    }, { daVez: 'pegadas' });
+    return { acertou: true, dica: '', proximoPasso: prox, concluiu: false, estado: novo, eventos: [{ tipo: 'salvar' }] };
+  }
+
+  // Concluiu o passo `dono`: registra na régua e avança etapa se todas as trilhas do nível estiverem prontas
+  delete reguaProgresso[trilhaId];
+  regua[trilhaId] = medCerta;
+  const feitos = [...new Set([...ip.feitos, trilhaId])];
+  let proxEtapa = ip.etapa;
+  if (trilhaId !== 'pegadona' && ip.etapa === 'trilhas') {
+    const req = trilhasDoNivel(nivel);
+    if (req.every(tr => feitos.includes(tr.id))) {
+      proxEtapa = 'filhote';
+    }
+  }
+  let proximo = atualizarEstadoIlha(estado, 'pegadas', {
+    etapa: proxEtapa,
+    feitos,
+    dados: { ...ip.dados, reguaProgresso, regua },
+  }, { daVez: 'pegadas' });
+
+  if (t.entradaId && !proximo.caderno?.[t.entradaId]) {
+    const desc = descobrir(proximo, t.entradaId, {
+      dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
+      quadrado: quadradoDe(t.inicio.x, t.inicio.z),
+    });
+    if (desc.nova) {
+      proximo = desc.estado;
+      eventos.push({ tipo: 'descoberta', id: t.entradaId, entrada: desc.entrada });
+    }
+  }
+  if (t.id === 'pegadona') {
+    eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE2.pegadonaFim, duracao: 9 });
+  }
+  eventos.push({ tipo: 'salvar' });
+  return { acertou: true, dica: '', proximoPasso: 'pronta', concluiu: true, estado: proximo, eventos };
+}
+
 /** Pistas da Coruja para a Fase 2 (Apêndice A.1). */
 export function pistaDaFase2(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const p = estadoPegadas(estado);
@@ -161,6 +364,19 @@ export function candidatosAcaoPegadas(estado) {
   const ip = estadoPegadas(estado);
   const farolAceso = Boolean(estado.alem.farois?.includes?.('pegadas'));
   const lista = [];
+
+  // As 3 trilhas no chão (no chão, a <= 7,5 m do início; pode fazer em qualquer ordem ou rever)
+  if (p.modo === 'chao') {
+    for (const t of TRILHAS_PEGADAS) {
+      const dt = dist(t.inicio);
+      if (dt <= RAIO_PEGADAS_E.trilha && Math.abs(p.y - Math.max(0, alturaDaIlhaDasPegadas(t.inicio.x, t.inicio.z))) <= 6) {
+        lista.push({
+          dist: dt,
+          acao: { tipo: 'alem-trilha', trilhaId: t.id, rotulo: `E: medir ${t.nome.toLowerCase()}` },
+        });
+      }
+    }
+  }
 
   // Farol (sempre responde ao E; na etapa `farol` usa Sopro de brasa seja qual for o poder escolhido)
   const df = dist(LUGARES_PEGADAS.farol);
