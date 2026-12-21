@@ -25,9 +25,9 @@ afterEach(() => {
 
 describe('N3A — ilha fechada, relevo e caules', () => {
   it('ILHAS_PRONTAS inclui pegadas e jardim', () => {
-    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim']);
+    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul']);
     expect(ilhaPronta('jardim')).toBe(true);
-    expect(ilhaPronta('azul')).toBe(false);
+    expect(ilhaPronta('azul')).toBe(true);
   });
 
   it('todos os lugares de missão e flores ficam no seco e quase planos', () => {

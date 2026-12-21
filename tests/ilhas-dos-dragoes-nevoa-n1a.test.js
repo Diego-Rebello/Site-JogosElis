@@ -25,19 +25,19 @@ afterEach(() => {
 describe('N1A — caderno e entradas (3.11)', () => {
   it('ENTRADAS_ORIGINAIS continua com 96 e jogoCompleto segue verdadeiro', () => {
     expect(ENTRADAS_ORIGINAIS).toHaveLength(96);
-    expect(ENTRADAS).toHaveLength(145);
+    expect(ENTRADAS).toHaveLength(153);
     expect(ABAS_CADERNO.find(a => a.id === 'alem')).toEqual({
       id: 'alem',
       titulo: 'Além da Névoa',
       rotuloConta: 'Além da Névoa',
-      total: 20,
+      total: 28,
     });
     const base = criarFixtureAlem({ alem: criarEstadoAlem() });
     expect(jogoCompleto(base)).toBe(true);
     expect(contagens(base).total).toBe(96);
     expect(contagens(base).totalMaximo).toBe(96);
-    expect(contagens(base).porAba.alem).toEqual({ tem: 0, total: 20 });
-    expect(contagens(base).porIlha.alem).toEqual({ tem: 0, total: 20 });
+    expect(contagens(base).porAba.alem).toEqual({ tem: 0, total: 28 });
+    expect(contagens(base).porIlha.alem).toEqual({ tem: 0, total: 28 });
   });
 
   it('a lista de pedidos dos filhotes continua com 25 entradas na mesma ordem', () => {

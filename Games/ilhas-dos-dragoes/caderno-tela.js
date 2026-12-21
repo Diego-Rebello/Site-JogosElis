@@ -463,6 +463,15 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       seloFlor.append(imgF, document.createTextNode(estado.alem.presentes.flor === 'entregue' ? 'Flor caída entregue' : 'Flor caída guardada'));
       filhos.push(seloFlor);
     }
+    if (registro && entrada.id === 'anel-de-coral' && estado?.alem?.presentes?.concha) {
+      const seloConcha = document.createElement('span');
+      seloConcha.className = 'presente-selo';
+      const imgC = document.createElement('img');
+      imgC.src = '/figuras/dragoes/concha.svg';
+      imgC.alt = '';
+      seloConcha.append(imgC, document.createTextNode(estado.alem.presentes.concha === 'entregue' ? 'Concha que brilha entregue' : 'Concha que brilha guardada'));
+      filhos.push(seloConcha);
+    }
 
     const selos = document.createElement('div');
     selos.className = 'onde-achei';

@@ -682,6 +682,17 @@ outro), nos 3 níveis; com os 3 faróis e sem a Fase 5, a pista diz que a névoa
 
 **Aceite:** ok do Diego. **A Fase 4 vai para a `main`.**
 
+**Fechamento (2026-12-21, branch `j16-alem-da-nevoa`):**
+- Etapas `R7` + `N4A`–`N4E` implementadas e testadas; **não mesclada na `main`** (aguardando ok do Diego).
+- Referência R7 (`docs/planos/j16-nevoa-r7/capturar.mjs`): **20/20 OK, 0 erros**, `rumo = 45,00°`, folga farol–poço `11,60 m`, abertura oeste `-8,60 m`.
+- Piloto da Fase 4 (`docs/planos/j16-nevoa-r7/piloto-fase4.mjs`):
+  - `aventura`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
+  - `passeio`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
+  - `desafio`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
+- Caderno: 8 entradas da Fase 4 adicionadas (aba `alem` = **28**, total = **153**; `ENTRADAS_ORIGINAIS` permanece **96**).
+- `bando.js` e `tests/fixtures/` intactos; `docs/planos/j16-dragoes-referencia/mundo.js` sincronizado byte a byte com `Games/ilhas-dos-dragoes/mundo.js`.
+- Build: `ilhas-dos-dragoes` **516,36 kB**, `expansao` **233,25 kB**, `alem` **187,23 kB**, SW **450 endereços**.
+
 ### Fase 5 — O Dragão-Névoa
 
 #### R8 — Referência

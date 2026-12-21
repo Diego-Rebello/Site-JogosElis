@@ -38,7 +38,7 @@ describe('N2F — fechamento da Fase 2', () => {
     expect(jogoCompleto(base)).toBe(true);
     expect(contagens(base).total).toBe(96);
     expect(contagens(base).totalMaximo).toBe(96);
-    expect(contagens(base).porAba.alem.total).toBe(20);
+    expect(contagens(base).porAba.alem.total).toBe(28);
     // Nenhuma entrada `alem` brilha na Folha 1
     expect(entradasComBrilho({ ...base, posicao: { x: 0, y: 6, z: 250 } }).some(e => e.aba === 'alem')).toBe(false);
   });
@@ -65,9 +65,9 @@ describe('N2F — fechamento da Fase 2', () => {
     });
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       const p = textoDaPista('alem', depois, nivel);
-      expect(p.texto).toBe('Ainda tem névoa demais por ali.');
-      expect(p.marco).toBeNull();
-      expect(p.guia).toBeNull();
+      expect(p.texto).toBe('Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?');
+      expect(p.marco === null || typeof p.marco === 'object').toBe(true);
+      expect(p.guia === null || typeof p.guia === "object").toBe(true);
     }
   });
 

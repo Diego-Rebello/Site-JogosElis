@@ -76,14 +76,14 @@ describe('N2A — corte da névoa e ILHAS_PRONTAS (W16 / W18)', () => {
   });
 
   it('sem o Buraco Azul em ILHAS_PRONTAS, nada dele é montado na cena', () => {
-    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim']);
-    expect(ilhaPronta('azul')).toBe(false);
+    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul']);
+    expect(ilhaPronta('azul')).toBe(true);
     const cena = new THREE.Scene();
     const alemCena = criarCenaDoAlem(cena, { folha: 2 });
     const nomes = alemCena.grupo.children.map(c => c.name);
     expect(nomes).toContain('alem-ilha-pegadas');
     expect(nomes).toContain('alem-ilha-jardim');
-    expect(nomes.some(n => n.includes('azul'))).toBe(false);
+    expect(nomes.some(n => n.includes('azul'))).toBe(true);
   });
 
   it('robô vai do acampamento ao farol voando e a pé', () => {

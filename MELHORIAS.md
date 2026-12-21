@@ -9,6 +9,15 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-21 (Fase 4): **J16 “Além da névoa” — Fase 4 · Buraco Azul (R7 + Etapas N4A–N4E)**
+> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego).
+> Relevo escavado de −60 m com furo no plano do fundo do mar, parede física no mergulho (sem pulos de `y`), limite de
+> 30 m no Passeio, câmera presa dentro do poço, profundímetro de 60 m com 5 corais, caverna lateral a 26 m com
+> estalactites, caminho de 6 luzes, resgate do filhote de baleia via `bando.js` (intacto), 3.º farol (45°), concha
+> presente opcional, canto grave do leste e +8 entradas no caderno (`alem` = 28, total = 153, `ENTRADAS_ORIGINAIS` = 96).
+> Piloto da Fase 4: **7/7 ok** nos 3 níveis (`pico 250 calls / 255.107 tri`, 0 erros), build limpo (`ilhas-dos-dragoes`
+> 516,36 kB, `expansao` 233,25 kB, `alem` 187,23 kB, SW 450 itens).
+>
 > Atualizado em 2026-12-21 (Fase 3): **J16 “Além da névoa” — Fase 3 · Jardim Gigante (R6 + Etapas N3A–N3E)**
 > concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego).
 > Referência R6 (`docs/planos/j16-nevoa-r6/`, **15/15 OK, `ruins: 0`**), 75 flores gigantes em

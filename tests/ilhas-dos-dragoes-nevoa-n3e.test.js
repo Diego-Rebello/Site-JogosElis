@@ -35,7 +35,7 @@ describe('N3E — o 2.º farol, presente flor e fechamento da Fase 3', () => {
     expect(ENTRADAS_ORIGINAIS).toHaveLength(96);
     expect(contagens(est).total).toBe(96);
     expect(contagens(est).totalMaximo).toBe(96);
-    expect(contagens(est).porAba.alem.total).toBe(20);
+    expect(contagens(est).porAba.alem.total).toBe(28);
   });
 
   it('a flor caída só aparece com farol aceso, não duplica nem se perde ao recarregar/atravessar', () => {
