@@ -15,6 +15,22 @@ function hexParaRgb(h) {
   return [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 }
 
+/** As ilhas da folha 2 no mapa: o nome fica embaixo do desenho de cada uma. */
+const ILHAS_DA_FOLHA_2 = [
+  { id: 'pegadas', nome: 'Ilha das Pegadas', figura: 'pegada', nomeEm: { x: 1200, z: 205 } },
+  { id: 'jardim', nome: 'Jardim Gigante', figura: 'flor-gigante', nomeEm: { x: 1695, z: -210 } },
+  { id: 'azul', nome: 'Buraco Azul', figura: 'anel-de-coral', nomeEm: { x: 1700, z: 640 } },
+];
+const COMO_ELA_VAI = { chao: 'no chão', nadando: 'nadando', mergulho: 'nadando' };
+
+/** Quanto da história da ilha já foi (8% no começo, para a barrinha não ficar vazia). */
+function progressoDaIlha(estado, id) {
+  const a = alem();
+  const etapas = { pegadas: a?.ETAPAS_PEGADAS, jardim: a?.ETAPAS_JARDIM, azul: a?.ETAPAS_AZUL }[id] ?? [];
+  const n = etapas.indexOf(estado?.alem?.ilhas?.[id]?.etapa);
+  return n > 0 ? Math.max(8, Math.round((n / (etapas.length - 1)) * 100)) : 8;
+}
+
 /**
  * Desenha o mapa do relevo de uma folha misturado com a névoa de papel, igual à interface.js da referência.
  */
@@ -226,18 +242,12 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
         if (!l || !c) continue;
         marcas.push(iconeNoMapa({ x: c.x, z: c.z, figura: l.figura, classe: 'mapa__marca--feita', folha: 2 }));
       }
-      if (mesaFeita.includes('pegadas')) {
+      const ilhasNoMapa = ILHAS_DA_FOLHA_2.filter(i => mesaFeita.includes(i.id));
+      for (const ilha of ilhasNoMapa) {
         const nomeEl = document.createElement('div');
         nomeEl.className = 'mapa__nome';
-        Object.assign(nomeEl.style, noMapa(1200, 205, 2));
-        nomeEl.textContent = 'Ilha das Pegadas';
-        marcas.push(nomeEl);
-      }
-      if (mesaFeita.includes('jardim')) {
-        const nomeEl = document.createElement('div');
-        nomeEl.className = 'mapa__nome';
-        Object.assign(nomeEl.style, noMapa(1695, -210, 2));
-        nomeEl.textContent = 'Jardim Gigante';
+        Object.assign(nomeEl.style, noMapa(ilha.nomeEm.x, ilha.nomeEm.z, 2));
+        nomeEl.textContent = ilha.nome;
         marcas.push(nomeEl);
       }
       if (estado.alfinete && folhaDe(estado.alfinete.x) === 2) {
@@ -262,7 +272,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
         if (aqui === 2) {
           const quad = quadradoDe(estado.posicao.x, estado.posicao.z);
           const rumo = RUMOS_EXTENSO[rumoDe(estado.posicao.direcao)] ?? 'norte';
-          const acao = estado.posicao.modo === 'chao' ? 'no chão' : 'voando';
+          const acao = COMO_ELA_VAI[estado.posicao.modo] ?? 'voando';
           elOnde.textContent = `Você está no quadrado ${quad}, ${acao} para o ${rumo}.`;
         } else {
           elOnde.textContent = 'Você não está nesta folha. A passagem é a nuvem na beirada.';
@@ -270,37 +280,22 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       }
       if (elLista) {
         const itens = [];
-        if (mesaFeita.includes('pegadas')) {
+        for (const ilha of ilhasNoMapa) {
           const li = document.createElement('li');
           const img = document.createElement('img');
-          img.src = '/figuras/dragoes/pegada.svg';
+          img.src = `/figuras/dragoes/${ilha.figura}.svg`;
           img.alt = '';
           const b = document.createElement('b');
-          b.textContent = 'Ilha das Pegadas';
+          b.textContent = ilha.nome;
           const bar = document.createElement('span');
           bar.className = 'barrinha';
           const fill = document.createElement('i');
-          fill.style.width = '8%';
+          fill.style.width = `${progressoDaIlha(estado, ilha.id)}%`;
           bar.append(fill);
           li.append(img, b, bar);
           itens.push(li);
         }
-        if (mesaFeita.includes('jardim')) {
-          const li = document.createElement('li');
-          const img = document.createElement('img');
-          img.src = '/figuras/dragoes/flor-gigante.svg';
-          img.alt = '';
-          const b = document.createElement('b');
-          b.textContent = 'Jardim Gigante';
-          const bar = document.createElement('span');
-          bar.className = 'barrinha';
-          const fill = document.createElement('i');
-          fill.style.width = '8%';
-          bar.append(fill);
-          li.append(img, b, bar);
-          itens.push(li);
-        }
-        const faltam = Math.max(0, 2 - (mesaFeita.includes('jardim') ? 1 : 0));
+        const faltam = ILHAS_DA_FOLHA_2.filter(i => i.id !== 'pegadas' && !mesaFeita.includes(i.id)).length;
         for (let k = 0; k < faltam; k += 1) {
           const li = document.createElement('li');
           li.className = 'nevoa';

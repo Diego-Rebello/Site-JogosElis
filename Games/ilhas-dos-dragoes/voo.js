@@ -356,6 +356,53 @@ function empurrar(s, corpo, fx, fz, circulos) {
   }
 }
 
+/** Mais raso que isto ela já está na lagoa em volta do poço, e pode sair dele por qualquer lado. */
+const SAIDA_DO_POCO = -4.5;
+
+/**
+ * Um passo de mergulho dentro do Buraco Azul (W7): a parede segura e deixa escorregar ao longo dela, e a profundidade
+ * nunca muda por causa do lado. Na caverna, que o relevo não conhece, quem segura é a caixa dela.
+ */
+function nadarNoPoco(s, nx, nz, h, { poco, caverna, alturaDoChao }) {
+  const y = s.y + s.vy * h;
+  const FOLGA = 1;
+  const naAltura = Boolean(caverna) && y >= caverna.yMin + FOLGA && y <= caverna.yMax - FOLGA;
+  const noCorredor = z => Math.abs(z - caverna.z) <= caverna.meiaLargura - FOLGA;
+  const dentro = Boolean(caverna) && s.x >= caverna.x - 1
+    && s.y >= caverna.yMin + FOLGA - 0.01 && s.y <= caverna.yMax - FOLGA + 0.01
+    && Math.abs(s.z - caverna.z) <= caverna.meiaLargura - FOLGA + 0.01;
+  if (dentro) {
+    s.x = Math.min(caverna.fundoX - FOLGA, nx);
+    s.z = limitar(nz, caverna.z - caverna.meiaLargura + FOLGA, caverna.z + caverna.meiaLargura - FOLGA);
+    s.y = limitar(y, caverna.yMin + FOLGA, caverna.yMax - FOLGA);
+    if (s.y !== y) s.vy = 0;
+    return;
+  }
+
+  const raio0 = Math.hypot(s.x - poco.x, s.z - poco.z);
+  const [rx, rz] = [nx - poco.x, nz - poco.z];
+  const raio = Math.hypot(rx, rz);
+  const naBoca = naAltura && noCorredor(nz) && nx >= caverna.x - 10;
+  let livre = Infinity;
+  if (s.y < SAIDA_DO_POCO && raio0 < poco.raio + 6 && !naBoca) livre = poco.raioLivre(y);
+  if (raio > livre) {
+    // Descendo rente à parede, que fecha para baixo, ela é trazida para dentro aos poucos, e nunca de uma vez.
+    const alvo = Math.max(livre, Math.min(raio, raio0) - 5 * h);
+    s.x = poco.x + (rx / raio) * alvo;
+    s.z = poco.z + (rz / raio) * alvo;
+  } else {
+    s.x = nx;
+    s.z = nz;
+  }
+  s.y = y;
+  if (naBoca) return;
+  const chao = lerChao(alturaDoChao, s.x, s.z);
+  if (s.y < chao + 1.5) {
+    s.y = Math.min(chao + 1.5, s.y + 7.2 * h);
+    s.vy = Math.max(0, s.vy);
+  }
+}
+
 /**
  * Avança um passo determinístico do voo/chão/nado.
  * `dt` maior que 0,05 s é dividido em subpassos de no máximo 0,05 s.
@@ -500,88 +547,22 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       s.velocidade += (alvo - s.velocidade) * (1 - Math.exp(-2.5 * h));
       let vyAlvo = querSubir ? 4.5 : (querDescer ? -4.5 : 0);
       // W9: no Passeio, a correnteza morna segura a 30 m e freia nos últimos 3 m
-      const limiteFundo = Number.isFinite(fundoMaximo) ? -Math.abs(fundoMaximo) : -Infinity;
-      if (parede && Number.isFinite(limiteFundo) && querDescer && s.y <= limiteFundo + 3) {
-        const fatorFreio = limitar((s.y - limiteFundo) / 3, 0, 1);
-        vyAlvo *= fatorFreio;
-      }
+      const limiteFundo = parede && Number.isFinite(fundoMaximo) ? -Math.abs(fundoMaximo) : -Infinity;
+      if (querDescer && s.y <= limiteFundo + 3) vyAlvo *= limitar((s.y - limiteFundo) / 3, 0, 1);
       s.vy += (vyAlvo - s.vy) * (1 - Math.exp(-5 * h));
 
       const rad = s.direcao * GRAUS_PARA_RAD;
-      const dx = Math.sin(rad) * s.velocidade * h;
-      const dz = -Math.cos(rad) * s.velocidade * h;
-      const x0 = s.x;
-      const z0 = s.z;
-      const y0 = s.y;
-      let nx = x0 + dx;
-      let nz = z0 + dz;
-      const naCaverna = (px, py, pz) => Boolean(caverna)
-        && px >= caverna.x - 4
-        && px <= caverna.fundoX - 0.8
-        && Math.abs(pz - caverna.z) <= caverna.meiaLargura - 0.8
-        && py >= caverna.yMin + 0.8
-        && py <= caverna.yMax - 0.8;
-
+      const nx = s.x + Math.sin(rad) * s.velocidade * h;
+      const nz = s.z - Math.cos(rad) * s.velocidade * h;
       if (parede && poco) {
-        const yAlvo = y0 + s.vy * h;
-        const dentroBocaCaverna = Boolean(caverna)
-          && yAlvo >= caverna.yMin + 0.8 && yAlvo <= caverna.yMax - 0.8
-          && Math.abs(nz - caverna.z) <= caverna.meiaLargura - 0.8
-          && nx >= caverna.x - 10;
-        const dentroDaCamaraAntes = naCaverna(x0, y0, z0) && x0 >= caverna.x - 1;
-        if (dentroDaCamaraAntes) {
-          // Dentro da caverna: prende nas paredes, teto e piso, deixando a boca oeste livre
-          nx = Math.min(caverna.fundoX - 1.0, nx);
-          nz = limitar(nz, caverna.z - (caverna.meiaLargura - 1.0), caverna.z + (caverna.meiaLargura - 1.0));
-          s.y = limitar(yAlvo, caverna.yMin + 1.0, caverna.yMax - 1.0);
-          s.x = nx;
-          s.z = nz;
-        } else {
-          // Parede do poço (W7): não muda s.y pelo movimento lateral; bloqueia/escorrega na parede
-          const chaoNovo = lerChao(alturaDoChao, nx, nz);
-          const chaoAntes = lerChao(alturaDoChao, x0, z0);
-          const rx = nx - poco.x;
-          const rz = nz - poco.z;
-          const dist = Math.hypot(rx, rz);
-          const rLivre = typeof poco.raioLivre === 'function' ? poco.raioLivre(y0) : poco.raio - 2.0;
-          const bateuRaio = y0 < -12 && dist > rLivre && !dentroBocaCaverna;
-          const subiuDemais = y0 < -10 && (chaoNovo - chaoAntes > 1.2 || y0 < chaoNovo + 0.5) && !dentroBocaCaverna;
-          if (bateuRaio) {
-            // Escorrega ao longo da tangente do poço mantendo a profundidade y0
-            const inv = 1 / (dist || 1);
-            s.x = poco.x + rx * inv * rLivre;
-            s.z = poco.z + rz * inv * rLivre;
-          } else if (subiuDemais) {
-            // Tenta escorregar só em X ou só em Z; se ambos sobem, fica onde está
-            const chaoX = lerChao(alturaDoChao, nx, z0);
-            const chaoZ = lerChao(alturaDoChao, x0, nz);
-            if (chaoX - chaoAntes <= 1.2 && y0 >= chaoX + 0.5) {
-              s.x = nx;
-              s.z = z0;
-            } else if (chaoZ - chaoAntes <= 1.2 && y0 >= chaoZ + 0.5) {
-              s.x = x0;
-              s.z = nz;
-            } else {
-              s.x = x0;
-              s.z = z0;
-            }
-          } else {
-            s.x = nx;
-            s.z = nz;
-          }
-          s.y = yAlvo;
-          const chaoSob = lerChao(alturaDoChao, s.x, s.z);
-          if (s.y < chaoSob + 1.5 && !dentroBocaCaverna) {
-            const maxSub = Math.max(0.02, 0.12 * (h / (1 / 60)));
-            s.y = Math.min(chaoSob + 1.5, s.y + maxSub);
-            s.vy = Math.max(0, s.vy);
-          }
-        }
-        if (Number.isFinite(limiteFundo) && s.y <= limiteFundo) {
-          s.y = limiteFundo;
-          if (querDescer && s.vy < 0) emitir({ tipo: 'correntezaFundo' });
+        nadarNoPoco(s, nx, nz, h, { poco, caverna, alturaDoChao });
+        if (s.y < limiteFundo) {
+          // Recarregou mais fundo que o limite (trocou o nível para Passeio): a correnteza leva para cima, sem pulo.
+          s.y = Math.min(limiteFundo, s.y - Math.min(0, s.vy * h) + 4.5 * h);
           s.vy = Math.max(0, s.vy);
         }
+        // O freio dos últimos metros chega ao limite cada vez mais devagar: a fala vem um pouco antes de encostar.
+        if (querDescer && s.y <= limiteFundo + 0.4) emitir({ tipo: 'correntezaFundo' });
       } else {
         s.x = nx;
         s.z = nz;

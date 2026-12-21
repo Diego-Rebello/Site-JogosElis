@@ -78,11 +78,16 @@ async function segurar(codes, ms) {
   await esperar(ms);
   for (const c of codes) await tecla(c, 'keyUp');
 }
-let maior = { chamadas: 0, triangulos: 0 };
+let maior = { chamadas: 0, triangulos: 0, ondeC: '', ondeT: '' };
 /** O estado do jogo, medindo de passagem o que a placa desenhou no último quadro. */
 async function estado() {
   const r = await avaliar('window.__cena?.obterEstado ? { s: window.__cena.obterEstado(), r: window.__cena.renderer?.info?.render } : null').catch(() => null);
-  if (r?.r) maior = { chamadas: Math.max(maior.chamadas, r.r.calls), triangulos: Math.max(maior.triangulos, r.r.triangles) };
+  if (r?.r) {
+    const p = r.s?.posicao ?? {};
+    const onde = `(${p.x?.toFixed(0)}, ${p.y?.toFixed(0)}, ${p.z?.toFixed(0)}) rumo ${p.direcao?.toFixed(0)}, ${r.s?.alem?.ilhas?.pegadas?.etapa}`;
+    if (r.r.calls > maior.chamadas) maior = { ...maior, chamadas: r.r.calls, ondeC: onde };
+    if (r.r.triangles > maior.triangulos) maior = { ...maior, triangulos: r.r.triangles, ondeT: onde };
+  }
   return r?.s ?? null;
 }
 const ilha = async () => (await estado())?.alem?.ilhas?.pegadas ?? {};
@@ -104,9 +109,14 @@ const diferenca = (a, b) => ((a - b + 540) % 360) - 180;
 
 /** Voa (ou anda, com `aPe`) até perto de (x, z). Chega sempre no chão. */
 async function irAte(x, z, { raio = 5, aPe = false, limite = 260, aCadaPasso = null } = {}) {
+  let antes = null;
   for (let i = 0; i < limite; i += 1) {
     const s = await estado();
     if (!s) { await esperar(200); continue; }
+    // Voando reto contra duas árvores coladas ela fica encostada: como uma criança faria, sobe para passar por cima.
+    if (antes && s.posicao.modo === 'voo' && Math.hypot(x - s.posicao.x, z - s.posicao.z) > 40
+      && Math.hypot(s.posicao.x - antes.x, s.posicao.z - antes.z) < 0.3) await segurar(['Space'], 1200);
+    antes = s.posicao;
     if (await aCadaPasso?.(s)) return s;
     const p = s.posicao;
     const d = Math.hypot(x - p.x, z - p.z);
@@ -270,7 +280,7 @@ try {
     await esperar(1500);
     await foto(nome);
   }
-  conferir('dentro do teto de desenho', maior.chamadas <= TETO.chamadas && maior.triangulos <= TETO.triangulos, `${maior.chamadas} chamadas, ${maior.triangulos} triângulos`);
+  conferir('dentro do teto de desenho', maior.chamadas <= TETO.chamadas && maior.triangulos <= TETO.triangulos, `${maior.chamadas} chamadas em ${maior.ondeC}; ${maior.triangulos} triângulos em ${maior.ondeT}`);
   conferir('console sem erro', erros.length === 0, erros.slice(0, 3).join(' | '));
 } catch (e) {
   await foto('piloto-parou');

@@ -612,21 +612,24 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   const corSubmersa = new THREE.Color(0x1d6f93);
   const corAbisso = new THREE.Color(0x051428);
   const corSubmersaTemp = new THREE.Color();
+  let profSubmersa = 0;
 
+  /**
+   * `profundidade` só vem no Buraco Azul (folha 2): a água fecha de 60 m na superfície para 45 m na caverna e 30 m no
+   * fundo, e escurece (seção 3.7). No resto do mar, e na folha 1 inteira, a água é a de sempre.
+   */
   function definirSubmerso(submerso, profundidade = 0) {
-    const ativo = Boolean(submerso);
-    const prof = ativo ? Math.max(0, Number(profundidade) || 0) : 0;
-    if (ativo) {
+    if (submerso) {
+      const prof = Math.max(0, Number(profundidade) || 0);
+      if (submersoAtual && prof === profSubmersa) return;
+      profSubmersa = prof;
       abobada.visible = false;
-      const t = prof <= 10 ? 0 : Math.min(1, (prof - 10) / 50);
+      const t = Math.min(1, Math.max(0, (prof - 10) / 50));
       corSubmersaTemp.copy(corSubmersa).lerp(corAbisso, t);
       cena.background = corSubmersaTemp;
       cena.fog.color.copy(corSubmersaTemp);
       cena.fog.near = 5 - t * 2;
-      cena.fog.far = 60 - t * 30;
-      if (t > 0) {
-        hemi.intensity = Math.max(0.28, hemi.intensity);
-      }
+      cena.fog.far = prof <= 26 ? 60 - (prof / 26) * 15 : Math.max(30, 45 - ((prof - 26) / 34) * 15);
       submersoAtual = true;
     } else if (submersoAtual) {
       submersoAtual = false;

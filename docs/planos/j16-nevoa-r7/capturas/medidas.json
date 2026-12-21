@@ -1,127 +1,127 @@
 {
   "anel-cima": {
     "busca": "?vista=anel-cima",
-    "chamadas": 58,
-    "triangulos": 30579,
+    "chamadas": 42,
+    "triangulos": 45973,
     "caixas": {},
     "erros": []
   },
   "borda-cima": {
     "busca": "?vista=borda-cima",
-    "chamadas": 33,
-    "triangulos": 29447,
+    "chamadas": 23,
+    "triangulos": 43713,
     "caixas": {},
     "erros": []
   },
   "borda-baixo": {
     "busca": "?vista=borda-baixo",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-5": {
     "busca": "?vista=prof-5",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-15": {
     "busca": "?vista=prof-15",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-26-com": {
     "busca": "?vista=prof-26-com",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-26-sem": {
     "busca": "?vista=prof-26-sem",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-40-com": {
     "busca": "?vista=prof-40-com",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-40-sem": {
     "busca": "?vista=prof-40-sem",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "prof-58-com": {
     "busca": "?vista=prof-58-com",
-    "chamadas": 13,
-    "triangulos": 28577,
+    "chamadas": 8,
+    "triangulos": 43035,
     "caixas": {},
     "erros": []
   },
   "prof-58-sem": {
     "busca": "?vista=prof-58-sem",
-    "chamadas": 13,
-    "triangulos": 28577,
+    "chamadas": 8,
+    "triangulos": 43035,
     "caixas": {},
     "erros": []
   },
   "parede-frente": {
     "busca": "?vista=parede-frente",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {},
     "erros": []
   },
   "caverna": {
     "busca": "?vista=caverna",
-    "chamadas": 22,
-    "triangulos": 28803,
+    "chamadas": 8,
+    "triangulos": 42925,
     "caixas": {},
     "erros": []
   },
   "caminho-luzes": {
     "busca": "?vista=caminho-luzes",
-    "chamadas": 30,
-    "triangulos": 30049,
+    "chamadas": 14,
+    "triangulos": 43067,
     "caixas": {},
     "erros": []
   },
   "filhote-anel": {
     "busca": "?vista=filhote-anel",
-    "chamadas": 17,
-    "triangulos": 28241,
+    "chamadas": 6,
+    "triangulos": 23813,
     "caixas": {},
     "erros": []
   },
   "abertura-recife": {
     "busca": "?vista=abertura-recife",
-    "chamadas": 48,
-    "triangulos": 30331,
+    "chamadas": 27,
+    "triangulos": 44469,
     "caixas": {},
     "erros": []
   },
   "salto-por-do-sol": {
     "busca": "?vista=salto-por-do-sol",
-    "chamadas": 16,
-    "triangulos": 25181,
+    "chamadas": 9,
+    "triangulos": 31231,
     "caixas": {},
     "erros": []
   },
   "tela-profundimetro": {
     "busca": "?vista=prof-26-com&tela=profundimetro",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {
       "profundimetro": {
         "x": 1178,
@@ -135,8 +135,8 @@
   },
   "tela-cores": {
     "busca": "?vista=prof-26-com&tela=cores",
-    "chamadas": 24,
-    "triangulos": 29203,
+    "chamadas": 10,
+    "triangulos": 43325,
     "caixas": {
       "cores": {
         "x": 312,
@@ -150,8 +150,8 @@
   },
   "tela-estalactite": {
     "busca": "?vista=caverna&tela=estalactite",
-    "chamadas": 22,
-    "triangulos": 28803,
+    "chamadas": 8,
+    "triangulos": 42925,
     "caixas": {
       "estalactite": {
         "x": 312,

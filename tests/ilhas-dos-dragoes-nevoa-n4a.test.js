@@ -121,7 +121,11 @@ describe('N4A — física da parede, câmera e limite do Passeio', () => {
       const cam = { x: dragao.x + Math.cos(a) * 14, y: y + 1.5, z: dragao.z + Math.sin(a) * 14 };
       prenderCameraNoBuraco(cam, dragao, buraco);
       const rCam = Math.hypot(cam.x - POCO_AZUL.x, cam.z - POCO_AZUL.z);
-      expect(rCam).toBeLessThanOrEqual(raioLivreNoPoco(cam.y) + 0.01);
+      // Com a Elis na frente da boca, a câmera pode recuar pelo corredor da caverna, que é água.
+      const noCorredor = cam.x > POCO_AZUL.x && cam.x <= CAVERNA_AZUL.fundoX - 1.19
+        && Math.abs(cam.z - CAVERNA_AZUL.z) <= CAVERNA_AZUL.meiaLargura - 1.19
+        && cam.y >= CAVERNA_AZUL.yMin + 1.19 && cam.y <= CAVERNA_AZUL.yMax - 1.19;
+      if (!noCorredor) expect(rCam).toBeLessThanOrEqual(raioLivreNoPoco(cam.y) + 0.01);
       expect(cam.y).toBeGreaterThanOrEqual(-58.81);
     }
     expect(LUGARES_AZUL.farol.x).toBe(1700);

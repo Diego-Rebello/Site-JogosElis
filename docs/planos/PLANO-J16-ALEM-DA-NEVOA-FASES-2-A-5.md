@@ -308,7 +308,7 @@ Vale a seção 4 do [plano das Fases 0 e 1](PLANO-J16-ALEM-DA-NEVOA-FASE-0-E-1.m
 
 ### Fase 2 — Ilha das Pegadas
 
-> **Concluída na branch `j16-alem-da-nevoa` em 2026-12-20** (commits `R5` + `N2A`–`N2F`). Aguardando revisão do Diego para mesclar as Fases 1 e 2 na `main`.
+> **Concluída na branch `j16-alem-da-nevoa` em 2026-12-20** (commits `R5` + `N2A`–`N2F`). Na `main` desde 2026-12-21, com as Fases 1 a 4.
 > - Praia oeste (`x < 1130`): `maxDif = 0` vs R4; farol em `(1235, 20)` → rumo `90,00°`; rio fundo (`-2,20 m`) e raso (`-0,65 m`).
 > - `?medir` em Bonito: `n2.trilhas 146·223445`, `n2.filhote 126·220336`, `n2.pegadona 165·228752`, `n2.pegadona (noite) 166·228752`, `n2.fim 176·231514` (Normal `176·231514`) — todos abaixo do teto `260·280000`.
 > - `bando.js` intacto; caderno `alem` com 12 entradas (`ENTRADAS_ORIGINAIS` = 96; total = 137).
@@ -577,7 +577,7 @@ Fase 4, este teste passa a valer).
 **Aceite:** ok do Diego. **A Fase 3 vai para a `main`.**
 
 **Fechamento (2026-12-21, branch `j16-alem-da-nevoa`):**
-- Etapas `R6` + `N3A`–`N3E` implementadas e testadas; **não mesclada na `main`** (aguardando ok do Diego).
+- Etapas `R6` + `N3A`–`N3E` implementadas e testadas; **na `main` desde 2026-12-21**, com as Fases 1 a 4.
 - Referência R6 (`docs/planos/j16-nevoa-r6/capturar.mjs`): **15/15 OK, `ruins: 0`, 0 erros**.
 - Piloto de ponta a ponta com teclas reais (`docs/planos/j16-nevoa-r6/piloto-fase3.mjs`):
   - `aventura`: **18/18 ok** · pico `240 chamadas / 261.653 triângulos` · 0 erros
@@ -589,6 +589,33 @@ Fase 4, este teste passa a valer).
 - Otimizações de orçamento aplicadas em `N3E`: `InstancedMesh` em borboletas e rabo, espinhos fundidos em `pecas-jardim.js`, corte de `parede` e detalhes distantes + estátuas de LOD e sombras desligadas em dragões secundários em `cena/alem.js`, plantas rasteiras a 40% e sombras até 60 m na folha 2 em `cena/espalhar.js`.
 
 ### Fase 4 — Buraco Azul
+
+**Revisão do Claude (2026-12-21).** A R7 e as 5 etapas foram feitas pelo Gemini. O piloto dele abria cada `?passo=` e
+media o desenho, sem jogar; os testes chamavam as funções puras. Jogando a ilha inteira com as teclas
+(`j16-nevoa-r7/piloto-fase4.mjs`, reescrito, nos 3 níveis) apareceram estes defeitos, agora corrigidos e cobertos por
+`tests/ilhas-dos-dragoes-nevoa-revisao-f4.test.js`:
+
+- **O E não fazia nada na fase inteira.** `executarAcaoE` tinha uma lista de ações escrita à mão, sem as da Fase 4: em
+  vez de conversar, ela soltava fogo. Agora vale o prefixo `alem-`.
+- **O poço não se via.** Não havia parede desenhada, o relevo (grade de 4 m) saía em dentes e tapava a boca da caverna, e
+  as luzinhas se apagavam na névoa da água. Agora o poço é uma malha só (`criarParedeDoPoco`: chão, parede em camadas com
+  a boca aberta e borda), o relevo deixa um vão ali (`vao`), e as luzes não têm névoa e têm um clarão no grupo da vez.
+- **Física e câmera:** a parede dava pulos para o lado e para cima; a câmera entrava no dragão na saída da caverna; o
+  limite do Passeio repetia a fala a cada quadro.
+- **Recarregar no fundo ou na caverna** acordava na superfície.
+- **A baleia ficava presa:** ela só saía em x ≤ 1550, e a seta mandava cantar em x = 1566. O filhote nadava de lado, quase
+  invisível, e o Canto valia de qualquer distância. Agora ele dá voltas, ouve até 60 m, contorna o raso, vem até o som
+  (3 a 5 cantos) e, na abertura, sai sozinho até a mãe. O começo dele passou para (1672, 350), para dar esse caminho.
+  **O `bando.js` não é mais usado aqui:** a posição que ele calculava era jogada fora no quadro seguinte.
+- **O salto** não tinha câmera, o Espaço o pulava sem querer, e debaixo d’água não se via nada. Agora é uma cena
+  (`azul-salto`, 6 s): a câmera olha para o Sol baixo (oeste às 17h30, leste às 6h), com respingos e “Pular cena”.
+- **A mãe e o Canto grave não tinham som**, e a onda do leste ficava a 580 m. Agora são `cantoBaleia` e `cantoGrave`, um
+  depois do outro, com um tremor leve (desligado no movimento reduzido), e só então o dragão-d’água comenta.
+- **Cores:** na Aventura o E anota direto; no Passeio não há E; só vale quando a cor quase sumiu na placa, e não muito
+  abaixo (“Suba devagar…”).
+- **Falas** do dragão-d’água e do fujão apareciam como se fossem da Coruja. **Mapa:** faltavam o nome e a linha do Buraco
+  Azul, e as barrinhas das 3 ilhas ficavam sempre em 8%. **Farol:** o feixe estava ao contrário (largo na lâmpada).
+  **Pista:** dizia “mais duas ilhas” quando só faltava uma. O escuro do fundo não mexe mais no mar da folha 1.
 
 #### R7 — Referência
 **Entra:** as cenas e telas da seção 2. **Além das capturas, a R7 prova a 3.7** numa página que se pode nadar: parede,
@@ -683,15 +710,19 @@ outro), nos 3 níveis; com os 3 faróis e sem a Fase 5, a pista diz que a névoa
 **Aceite:** ok do Diego. **A Fase 4 vai para a `main`.**
 
 **Fechamento (2026-12-21, branch `j16-alem-da-nevoa`):**
-- Etapas `R7` + `N4A`–`N4E` implementadas e testadas; **não mesclada na `main`** (aguardando ok do Diego).
+- Etapas `R7` + `N4A`–`N4E` implementadas e testadas; **na `main` desde 2026-12-21**, com as Fases 1 a 4.
 - Referência R7 (`docs/planos/j16-nevoa-r7/capturar.mjs`): **20/20 OK, 0 erros**, `rumo = 45,00°`, folga farol–poço `11,60 m`, abertura oeste `-8,60 m`.
-- Piloto da Fase 4 (`docs/planos/j16-nevoa-r7/piloto-fase4.mjs`):
-  - `aventura`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
-  - `passeio`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
-  - `desafio`: **7/7 ok** · pico `250 chamadas / 255.107 triângulos` · 0 erros
+- Piloto da Fase 4, depois da revisão, com teclas do começo ao fim (`docs/planos/j16-nevoa-r7/piloto-fase4.mjs`):
+  - `passeio`: **27/27 ok** · pico `295 chamadas / 264.039 triângulos` · 0 erros
+  - `aventura`: **26/26 ok** · pico `295 chamadas / 264.039 triângulos` · 0 erros
+  - `desafio`: **25/25 ok** · pico `281 chamadas / 263.111 triângulos` · 0 erros
+- Antes de publicar, jogadas de novo com teclas (`aventura`): Fase 1 sem falhas e Fase 2 (`piloto-fase2.mjs`, que agora diz onde é o
+  pico e sobe quando encosta em duas árvores coladas). Os atalhos `n2.*` punham as 5 ilhas no mapa, o que não acontece
+  jogando, e o pico no acampamento passava do teto; agora só têm as da Fase 2.
+- Salvo do jogo que estava no ar (versão 2), gravado com o código antigo e aberto no build novo: só ganha o campo `alem`.
 - Caderno: 8 entradas da Fase 4 adicionadas (aba `alem` = **28**, total = **153**; `ENTRADAS_ORIGINAIS` permanece **96**).
-- `bando.js` e `tests/fixtures/` intactos; `docs/planos/j16-dragoes-referencia/mundo.js` sincronizado byte a byte com `Games/ilhas-dos-dragoes/mundo.js`.
-- Build: `ilhas-dos-dragoes` **516,36 kB**, `expansao` **233,25 kB**, `alem` **187,23 kB**, SW **450 endereços**.
+- `bando.js` (sem uso na Fase 4 desde a revisão) e `tests/fixtures/` intactos; `docs/planos/j16-dragoes-referencia/mundo.js` sincronizado byte a byte com `Games/ilhas-dos-dragoes/mundo.js`.
+- Verificação da revisão: **1669 testes passando**, `typecheck` limpo, `build` limpo (`ilhas-dos-dragoes` **516,02 kB**, `expansao` **233,25 kB**, `alem` **197,10 kB**, SW **450 endereços**), `npm run conferir` **33 páginas, 0 com erro**; piloto da Fase 3 sem regressão (`aventura, 18/18`).
 
 ### Fase 5 — O Dragão-Névoa
 

@@ -37,12 +37,12 @@ import {
   BURACO_AZUL, LUGARES_AZUL, POCO_AZUL,
 } from '../buraco-azul.js';
 import {
-  conchaPresenteMalha, criarBordaDoBuraco, criarCaminhoDeLuzes, criarCavernaAzul,
-  criarCoraisDoBuraco, criarOndasDeCanto, farolDoBuracoAzul, modeloBaleia, moitaDoFujaoAzul,
+  conchaPresenteMalha, criarCaminhoDeLuzes, criarCavernaAzul,
+  criarCoraisDoBuraco, criarOndasDeCanto, criarRespingos, criarParedeDoPoco, farolDoBuracoAzul, modeloBaleia, moitaDoFujaoAzul,
   placaDeCorais,
 } from './pecas-azul.js';
 import {
-  ETAPAS_AZUL, atualizarBaleiaAzul, criarFilhoteBaleia, lanternaAcesaAzul,
+  ETAPAS_AZUL, LUGAR_DO_CANTO_GRAVE, atualizarBaleiaAzul, criarFilhoteBaleia, lanternaAcesaAzul,
 } from '../alem-fase4.js';
 
 /**
@@ -95,6 +95,7 @@ const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
 const TEMPO_DO_VOO_DO_AMIGO = 7;
 /** O pulo do fujão, da moita até o lado do farol. */
 const TEMPO_DO_PULO = 1.1;
+const DURACAO_DO_SALTO = 6;
 const suave = u => u * u * (3 - 2 * u);
 
 /**
@@ -172,9 +173,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let baleiaFilhote = null;
   let baleiaEstado = null;
   let ondasCanto = null;
-  let ondaMaeT = -1;
-  let ondaGraveT = -1;
-  let saltoT = -1;
+  const ondas = { mae: null, grave: null };
+  let saltoAtivo = false;
+  let respingos = null;
   let moitaFujaoAzul = null;
   let fujaoAgua = null;
   let conchaMalha = null;
@@ -388,7 +389,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       grupoAzul.name = 'alem-ilha-azul';
       grupo.add(grupoAzul);
 
-      grupoAzul.add(criarBordaDoBuraco());
+      grupoAzul.add(criarParedeDoPoco(alturaDoTerreno));
       coraisAzul = criarCoraisDoBuraco(alturaDoTerreno);
       grupoAzul.add(coraisAzul);
       cavernaAzul = criarCavernaAzul();
@@ -417,6 +418,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
 
       ondasCanto = criarOndasDeCanto();
       grupoAzul.add(ondasCanto);
+      respingos = criarRespingos();
+      respingos.visible = false;
+      grupoAzul.add(respingos);
 
       moitaFujaoAzul = por(moitaDoFujaoAzul(), LUGARES_AZUL.moita, grupoAzul);
       fujaoAgua = montarDragao({ especie: 'agua', idade: 0 });
@@ -543,6 +547,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     fimNevoa = 430,
     dt = 0.016,
     aoAtualizarEstado = null,
+    aoTocar = null,
   } = {}) {
     const tVisual = movimentoReduzido ? 0 : t;
     const aberta = Boolean(estado?.alem?.aberta);
@@ -737,12 +742,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         if (lanternaAzul) {
           lanternaAzul.intensity = acesaLanterna ? 58 : 0;
           if (ultimaPosicao) {
-            const radA = ((ultimaPosicao.direcao ?? 0) * Math.PI) / 180;
-            lanternaAzul.position.set(
-              ultimaPosicao.x + Math.sin(radA) * 3.5,
-              ultimaPosicao.y + 0.8,
-              ultimaPosicao.z - Math.cos(radA) * 3.5,
-            );
+            // Junto dela e um pouco acima: 3,5 m à frente, a luz entrava na rocha e a parede apagava de perto.
+            lanternaAzul.position.set(ultimaPosicao.x, ultimaPosicao.y + 2.2, ultimaPosicao.z);
           }
         }
         if (coraisAzul) {
@@ -759,50 +760,50 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
             visivel: !longeA && etapaA === 'luzes',
           });
         }
-        if (!baleiaEstado && estado?.alem) {
-          baleiaEstado = criarFilhoteBaleia(estado);
-        }
-        if (baleiaEstado && aoAtualizarEstado && etapaA === 'baleia') {
+        const depoisDoSalto = Boolean(etapaA) && ETAPAS_AZUL.indexOf(etapaA) > ETAPAS_AZUL.indexOf('baleia');
+        if (etapaA === 'baleia' && aoAtualizarEstado) {
+          if (!baleiaEstado || baleiaEstado.chegou) baleiaEstado = criarFilhoteBaleia(estado);
           const rb = atualizarBaleiaAzul(baleiaEstado, estado, dt);
           if (rb.estado !== estado || rb.eventos.length > 0) aoAtualizarEstado(rb.estado, rb.eventos);
         }
-        if (baleiaMae) {
-          baleiaMae.visible = !longeA;
-          if (saltoT >= 0) {
-            saltoT += dt;
-            const u = Math.min(1, saltoT / 6);
-            const arco = Math.sin(u * Math.PI);
-            baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x + u * 18, -2.5 + arco * 16, LUGARES_AZUL.maeBaleia.z - 4);
-            baleiaMae.rotation.z = (0.5 - u) * 1.1;
-            if (baleiaFilhote) {
-              baleiaFilhote.visible = !longeA;
-              baleiaFilhote.position.set(LUGARES_AZUL.maeBaleia.x + 12 + u * 18, -2.0 + arco * 13, LUGARES_AZUL.maeBaleia.z + 6);
-              baleiaFilhote.rotation.z = (0.5 - u) * 1.2;
-            }
-            if (u >= 1) {
-              saltoT = -1;
-              baleiaMae.rotation.z = 0;
-              baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
-              if (baleiaFilhote) baleiaFilhote.rotation.z = 0;
-            }
+        // As baleias só aparecem quando a história chega nelas; depois do salto, ficam juntas do lado de fora.
+        const baleiasAqui = !longeA && (etapaA === 'baleia' || depoisDoSalto);
+        baleiaMae.visible = baleiasAqui;
+        baleiaFilhote.visible = baleiasAqui && Boolean(baleiaEstado || depoisDoSalto);
+        if (baleiasAqui && !saltoAtivo) {
+          const M = LUGARES_AZUL.maeBaleia;
+          const angM = movimentoReduzido ? 1.4 : tVisual * 0.09;
+          nadarEmVolta(baleiaMae, M, 9, angM, -0.95);
+          baleiaMae.userData.atualizar(tVisual, { nadando: !movimentoReduzido });
+          if (depoisDoSalto || !baleiaEstado) {
+            nadarEmVolta(baleiaFilhote, M, 15, angM + 0.12, -0.35);
           } else {
-            baleiaMae.userData.atualizar(tVisual, { nadando: !movimentoReduzido });
-            if (baleiaFilhote && baleiaEstado) {
-              baleiaFilhote.visible = !longeA;
-              baleiaFilhote.position.set(baleiaEstado.x, baleiaEstado.y, baleiaEstado.z);
-              baleiaFilhote.rotation.y = baleiaEstado.giro;
-              baleiaFilhote.userData.atualizar(tVisual, { nadando: !movimentoReduzido });
-            }
+            baleiaFilhote.position.set(baleiaEstado.x, baleiaEstado.y, baleiaEstado.z);
+            baleiaFilhote.rotation.set(0, baleiaEstado.giro, 0);
           }
+          baleiaFilhote.userData.atualizar(tVisual + 3, { nadando: !movimentoReduzido });
         }
         if (ondasCanto) {
-          ondasCanto.visible = !longeA && (ondaMaeT >= 0 || ondaGraveT >= 0);
-          if (ondaMaeT >= 0) ondaMaeT = ondaMaeT + dt > 2.4 ? -1 : ondaMaeT + dt;
-          if (ondaGraveT >= 0) ondaGraveT = ondaGraveT + dt > 3.2 ? -1 : ondaGraveT + dt;
+          // `t` negativo é a espera: a mãe responde depois do Canto dela, e o grave vem depois da mãe.
+          for (const nome of ['mae', 'grave']) {
+            const o = ondas[nome];
+            if (o === null) continue;
+            const antes = o.t;
+            o.t += dt;
+            if (antes < 0 && o.t >= 0) aoTocar?.(nome === 'mae' ? 'cantoBaleia' : 'cantoGrave');
+            if (o.t > o.dura) ondas[nome] = null;
+          }
+          const u = o => (o && o.t >= 0 ? o.t / o.dura : -1);
+          ondasCanto.visible = u(ondas.mae) >= 0 || u(ondas.grave) >= 0;
           ondasCanto.userData.atualizar({
-            mae: ondaMaeT >= 0 ? { x: LUGARES_AZUL.maeBaleia.x, z: LUGARES_AZUL.maeBaleia.z, u: ondaMaeT / 2.4 } : null,
-            grave: ondaGraveT >= 0 ? { x: 2110, z: 20, u: ondaGraveT / 3.2 } : null,
+            mae: { x: baleiaMae.position.x, z: baleiaMae.position.z, u: u(ondas.mae) },
+            grave: { ...LUGAR_DO_CANTO_GRAVE, u: u(ondas.grave) },
           });
+          // “O mar treme um pouco”: só com o grave, e nunca com o movimento reduzido.
+          const uG = u(ondas.grave);
+          if (camera && !saltoAtivo && uG >= 0 && uG < 0.7 && !movimentoReduzido) {
+            camera.position.y += Math.sin(t * 41) * 0.09 * (1 - uG / 0.7);
+          }
         }
         if (moitaFujaoAzul) {
           moitaFujaoAzul.visible = !longeA;
@@ -847,6 +848,50 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     }
   }
 
+  /** Põe a baleia numa volta de raio `raio`, com o nariz (que no modelo é +x) para onde ela nada. */
+  function nadarEmVolta(malha, centro, raio, ang, y) {
+    malha.position.set(centro.x + Math.cos(ang) * raio, y, centro.z + Math.sin(ang) * raio);
+    malha.rotation.set(0, -(ang + Math.PI / 2), 0);
+  }
+
+  /**
+   * O salto (N4D): mãe e filhote saem da água juntos, contra o sol baixo. De tarde ele está a oeste e a câmera olha
+   * para lá; de manhã, a leste. Ela olha a cena do ar, ao lado da câmera.
+   */
+  function quadroDaCena(tipo, tempo, estado, camera) {
+    if (tipo !== 'azul-salto' || !baleiaMae) return null;
+    saltoAtivo = true;
+    const deManha = (estado?.relogio?.hora ?? 17.5) < 12;
+    const s = deManha ? 1 : -1; // para onde a câmera olha: +1 leste, -1 oeste
+    const M = LUGARES_AZUL.maeBaleia;
+    const reduzido = estado?.opcoes?.movimentoReduzido === true;
+    const u = Math.min(1, tempo / DURACAO_DO_SALTO);
+    camera.position.set(M.x - s * (reduzido ? 38 : 40 - 4 * u), 5.2, M.z + 5);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    camera.lookAt(M.x, 7, M.z);
+    // Eles nadam lado a lado, saltam de sul para norte e mergulham: a câmera vê os dois de perfil.
+    const saltar = (malha, x, atraso, altura, alcance, yAgua, dz = 0) => {
+      const v = Math.min(1, Math.max(0, (tempo - atraso) / 2.9));
+      const arco = Math.sin(v * Math.PI);
+      malha.visible = true;
+      malha.position.set(x, yAgua + arco * altura - (v <= 0 || v >= 1 ? 1.2 : 0), M.z + dz + alcance * (0.5 - v));
+      malha.rotation.set(0, Math.PI / 2, Math.cos(v * Math.PI) * 0.95 * (v > 0 && v < 1 ? 1 : 0), 'YXZ');
+      malha.userData.atualizar(tempo, { nadando: true });
+      return v;
+    };
+    const vM = saltar(baleiaMae, M.x, 1.2, 10.5, 24, -1.4);
+    const vF = saltar(baleiaFilhote, M.x - s * 9, 1.6, 7.4, 17, -0.8, 6);
+    respingos.userData.atualizar([
+      { x: M.x, z: M.z + 12, t: vM > 0 ? tempo - 1.2 : -1, raio: 5 },
+      { x: M.x, z: M.z - 12, t: vM >= 0.93 ? tempo - 1.2 - 2.9 * 0.93 : -1, raio: 7 },
+      { x: M.x - s * 9, z: M.z + 14.5, t: vF > 0 ? tempo - 1.6 : -1, raio: 3 },
+      { x: M.x - s * 9, z: M.z - 2.5, t: vF >= 0.93 ? tempo - 1.6 - 2.9 * 0.93 : -1, raio: 4 },
+    ]);
+    respingos.visible = true;
+    return { ela: { x: M.x - s * 13, y: 4.5, z: M.z + 15, direcao: deManha ? 80 : 280, modo: 'voo' } };
+  }
+
   /** O lugar de cada espécie para o caderno: o bicho mais perto dela, e não sempre o primeiro da lista. */
   function posicoesBichosAlem() {
     const mapa = {};
@@ -871,18 +916,15 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     posicoesBichosAlem,
     colunasDaCamera,
     filhotePerdido: () => filhoteEstado,
-    dispararOndaMae: () => { ondaMaeT = 0; },
-    dispararOndaGrave: () => { ondaGraveT = 0; },
-    iniciarSaltoBaleias: () => { saltoT = 0; },
-    pularSaltoBaleias: () => {
-      saltoT = -1;
-      if (baleiaMae) {
-        baleiaMae.rotation.z = 0;
-        baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
-      }
-      if (baleiaFilhote) baleiaFilhote.rotation.z = 0;
+    dispararOndaMae: () => { ondas.mae = { t: -0.9, dura: 3.2 }; },
+    dispararOndaGrave: () => { ondas.grave = { t: -3.6, dura: 3.6 }; },
+    duracaoDaCena: tipo => (tipo === 'azul-salto' ? DURACAO_DO_SALTO : null),
+    quadroDaCena,
+    encerrarCenas: () => {
+      saltoAtivo = false;
+      if (respingos) respingos.visible = false;
+      for (const b of [baleiaMae, baleiaFilhote]) b?.rotation.set(0, 0, 0, 'XYZ');
     },
-    saltoBaleiasAtivo: () => saltoT >= 0,
     atualizar,
   };
 }

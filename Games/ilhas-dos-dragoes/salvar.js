@@ -122,7 +122,9 @@ function normalizarPosicao(pos, nevoaAberta) {
   if (![x, y, z].every(v => typeof v === 'number' && Number.isFinite(v))) return base;
   if (x >= DIVISA && !nevoaAberta) return base;
   if (distanciaAoCentroDaFolha(x, z) > 785) return base;
-  const yMin = Math.max(-14, alturaDoTerreno(x, z));
+  // No mergulho da folha 2, o Buraco Azul desce a 60 m, e a caverna dele fica embaixo do relevo: com o chão como
+  // limite, quem salvava lá dentro acordava na superfície. A água segura o resto no primeiro quadro.
+  const yMin = x >= DIVISA && pos.modo === 'mergulho' ? -60 : Math.max(-14, alturaDoTerreno(x, z));
   const yFinal = Math.min(260, Math.max(yMin, y));
   return {
     ...base,

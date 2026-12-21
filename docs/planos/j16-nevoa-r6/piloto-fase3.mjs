@@ -199,7 +199,8 @@ try {
     await apertar('Enter');
     await esperar(300);
   }
-  await apertar('Enter'); // Guardar o mapa
+  // Desde a Fase 4, a Mesa pede também o Buraco Azul: aqui ela guarda o mapa só com o Jardim.
+  await apertar('Escape');
   await esperar(300);
   const posMesa = await estado();
   conferir('Mesa põe Jardim Gigante em M3', posMesa.alem.mesa.includes('jardim') && posMesa.alem.ilhas.jardim?.etapa === 'amigo');

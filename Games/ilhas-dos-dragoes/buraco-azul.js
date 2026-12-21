@@ -67,7 +67,7 @@ export const LUGARES_AZUL = Object.freeze({
   estalactites: Object.freeze({ x: 1778, y: CAVERNA_AZUL.y, z: 478, raio: 8 }),
   concha: Object.freeze({ x: 1764, y: CAVERNA_AZUL.y, z: 478, raio: 6 }),
   abertura: Object.freeze({ x: ABERTURA_RECIFE.x, z: ABERTURA_RECIFE.z, raio: 16 }),
-  filhoteBaleia: Object.freeze({ x: 1626, z: 452, raio: 8 }),
+  filhoteBaleia: Object.freeze({ x: 1672, z: 350, raio: 8 }),
   maeBaleia: Object.freeze({ x: 1502, z: 430, raio: 14 }),
 });
 
@@ -110,11 +110,12 @@ export function corAbsorvidaHex(hex, profundidade = 0, comLanterna = false) {
   return (r << 16) | (g << 8) | b;
 }
 
-/** Raio livre dentro do poço na altura `y` (<= 0). Perfil linear invertível com folga >= 2,2 m da rocha. */
-export function raioLivreNoPoco(y = -10) {
-  if (y >= -12) return POCO_AZUL.raio - 2.0;
-  const u = limitar((-y - 12) / 48, 0, 1);
-  return POCO_AZUL.raio - 11 * u - 2.2;
+/**
+ * Raio em que ela pode nadar dentro do poço na altura `y`: a 2,2 m da rocha. Acima de 12 m a parede abre na borda da
+ * lagoa, e o limite abre junto, até os 4,5 m, onde ela já pode sair.
+ */
+export function raioLivreNoPoco(y = -12) {
+  return raioDaRocha(y) - 2.2 + limitar((y + 12) / 7.5, 0, 1) * 4.4;
 }
 
 /** Os 6 grupos de bichos que brilham no modo Aventura/Desafio (18 m até 57 m). */
@@ -218,10 +219,33 @@ export function escavarBuracoAzul(x, z, h) {
   return Math.min(h, yFundo);
 }
 
-/** Cor do chão do Buraco Azul (areia branca, lagoa turquesa, calcário e índigo no fundo). */
+/**
+ * O raio da rocha do poço na altura `y`, igual ao relevo de `escavarBuracoAzul`: a parede desenhada, os corais
+ * e a boca da caverna saem daqui.
+ */
+export function raioDaRocha(y = -12) {
+  const u = limitar((-y - 12) / 48, 0, 1);
+  return POCO_AZUL.raio - (POCO_AZUL.raio - POCO_AZUL.raioParedeBaixa) * u;
+}
+
+/**
+ * O pedaço do relevo que não se desenha: tudo o que cabe dentro do poço. O relevo é uma altura por ponto, numa grade
+ * de 4 m: a parede de 48 m saía em dentes e passava na frente da boca da caverna. Quem desenha o poço inteiro (chão,
+ * parede com a boca aberta e borda) é `criarParedeDoPoco`; a conta do chão, que segura o dragão, continua a mesma.
+ */
+export function dentroDoPocoDesenhado(xMin, xMax, zMin, zMax) {
+  const dx = Math.max(Math.abs(xMin - POCO_AZUL.x), Math.abs(xMax - POCO_AZUL.x));
+  const dz = Math.max(Math.abs(zMin - POCO_AZUL.z), Math.abs(zMax - POCO_AZUL.z));
+  return Math.hypot(dx, dz) <= POCO_AZUL.raioBorda + 0.5;
+}
+
+/**
+ * Cor do chão do Buraco Azul (areia branca, lagoa turquesa e calcário claro dentro do poço). A rocha é clara de
+ * propósito: quem escurece é a água. Com a rocha quase preta, a parede e o chão sumiam mesmo de perto.
+ */
 export function corDoBuracoAzul(x, y, z, s, n) {
-  if (y < -48) return n > 0.15 ? 0x102542 : 0x0b1c36;
-  if (y < -14) return s > 0.85 ? (n > 0 ? 0x3b5878 : 0x2f4968) : 0x234263;
+  if (y < -57) return n > 0.15 ? 0xb9c4bd : 0xa3b1b0;
+  if (y < -10) return n > 0 ? 0x8fa3a3 : 0x7c9196;
   if (y < -0.5) return n > 0 ? 0x67cfc8 : 0x4fbab5;
   if (y < 2.1) return 0xfff3d1;
   return n > 0.2 ? 0xf6ead0 : 0xdde8b2;
@@ -233,6 +257,7 @@ export function buracoAzul() {
     ...BURACO_AZUL,
     altura: alturaDoBuracoAzul,
     escavar: escavarBuracoAzul,
+    vao: dentroDoPocoDesenhado,
     cor: corDoBuracoAzul,
   };
 }

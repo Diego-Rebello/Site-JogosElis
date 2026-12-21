@@ -22,30 +22,30 @@ const PASSOS = {
   }),
   mesa: ({ PECAS_DO_ACAMPAMENTO: L }) => ({ etapa: 'mesa', x: L.mesa.x - 0.6, z: L.mesa.z + 4.4, direcao: 0 }),
   pegadas: ({ LUGARES_DA_MESA }) => ({
-    etapa: 'pegadas', x: 1104, z: 20, y: 30, direcao: 90, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: 1104, z: 20, y: 30, direcao: 90, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
   }),
   'n2.amigo': ({ LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO: A }) => ({
-    etapa: 'pegadas', x: A.pouso.x, z: A.pouso.z, direcao: 90, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: A.pouso.x, z: A.pouso.z, direcao: 90, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     ilhas: { pegadas: { etapa: 'amigo', feitos: [], dados: {} } },
   }),
   'n2.trilhas': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.trilhaFina.x - 4, z: P.trilhaFina.z + 4, direcao: 45, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: P.trilhaFina.x - 4, z: P.trilhaFina.z + 4, direcao: 45, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     ilhas: { pegadas: { etapa: 'trilhas', feitos: [], dados: {} } },
   }),
   'n2.filhote': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.filhote.x - 5, z: P.filhote.z + 4, direcao: 65, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: P.filhote.x - 5, z: P.filhote.z + 4, direcao: 65, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     ilhas: { pegadas: { etapa: 'filhote', feitos: ['fina', 'gordinha', 'redonda'], dados: {} } },
   }),
   'n2.fujao': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.moita.x - 5, z: P.moita.z + 4, direcao: 60, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: P.moita.x - 5, z: P.moita.z + 4, direcao: 60, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     ilhas: { pegadas: { etapa: 'fujao', feitos: ['fina', 'gordinha', 'redonda', 'filhote'], dados: {} } },
   }),
   'n2.farol': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.farol.x - 9, z: P.farol.z + 5, direcao: 65, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: P.farol.x - 9, z: P.farol.z + 5, direcao: 65, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     ilhas: { pegadas: { etapa: 'farol', feitos: ['fina', 'gordinha', 'redonda', 'filhote'], dados: {} } },
   }),
   'n2.pegadona': ({ LUGARES_DA_MESA, LUGARES_PEGADAS: P }) => ({
-    etapa: 'pegadas', x: P.pegadona.x - 5, z: P.pegadona.z + 5, direcao: 45, mesa: LUGARES_DA_MESA.map(l => l.id),
+    etapa: 'pegadas', x: P.pegadona.x - 5, z: P.pegadona.z + 5, direcao: 45, mesa: LUGARES_DA_MESA.filter(l => !l.etapaMesa).map(l => l.id),
     farois: ['pegadas'],
     ilhas: { pegadas: { etapa: 'pegadona', feitos: ['fina', 'gordinha', 'redonda', 'filhote'], dados: {} } },
   }),
@@ -150,6 +150,16 @@ const PASSOS = {
     },
     daVez: 'jardim',
   }),
+  'n4.mapa': ({ LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO: A }) => ({
+    etapa: 'duas-ilhas', x: A.mesa.x - 0.6, z: A.mesa.z + 4.4, direcao: 0,
+    mesa: LUGARES_DA_MESA.map(l => l.id).filter(id => id !== 'azul'),
+    farois: ['pegadas', 'jardim'],
+    ilhas: {
+      pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+      jardim: { etapa: 'fim', feitos: ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'], dados: { jardimAberto: true } },
+    },
+    daVez: 'jardim',
+  }),
   'n4.amigo': ({ LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO: A }) => ({
     etapa: 'duas-ilhas', x: A.amigoAgua.x - 4, z: A.amigoAgua.z + 3, direcao: 65,
     mesa: LUGARES_DA_MESA.map(l => l.id),
@@ -195,7 +205,7 @@ const PASSOS = {
     daVez: 'azul',
   }),
   'n4.baleia': ({ LUGARES_DA_MESA, LUGARES_AZUL: B }) => ({
-    etapa: 'duas-ilhas', x: B.filhoteBaleia.x + 8, z: B.filhoteBaleia.z, y: 12, direcao: 270,
+    etapa: 'duas-ilhas', x: B.filhoteBaleia.x + 22, z: B.filhoteBaleia.z, y: 12, direcao: 270,
     mesa: LUGARES_DA_MESA.map(l => l.id),
     farois: ['pegadas', 'jardim'],
     ilhas: {

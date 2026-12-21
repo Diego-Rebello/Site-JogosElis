@@ -48,38 +48,48 @@ export function giroParaLivrar(dragao, cam, coluna, ladoAntes = 0) {
 }
 
 /**
- * Prende a câmera dentro do Buraco Azul (seção 3.7): abaixo de 8 m, mantém >= 1,5 m de água
- * entre a câmera e a parede em vez de subir. Dentro da caverna, respeita o teto e as paredes.
+ * Prende a câmera dentro do Buraco Azul (seção 3.7): ela fica a 1,5 m da parede e chega mais perto, em vez de subir.
+ * Com a Elis na caverna ou na frente da boca, a câmera também pode estar no corredor da caverna. Sem isso, na saída
+ * ela era puxada para o poço e parava dentro do dragão.
  */
 export function prenderCameraNoBuraco(camPos, dragaoPos, buraco) {
   if (!buraco || !camPos || !dragaoPos) return camPos;
-  if (camPos.y >= -8 && dragaoPos.y >= -8) return camPos;
   const { poco, caverna } = buraco;
-  if (caverna && dragaoPos.x >= caverna.x - 1
+  if (!poco || Math.hypot(dragaoPos.x - poco.x, dragaoPos.z - poco.z) > poco.raio + (caverna ? 16 : 4)) return camPos;
+  camPos.y = Math.max((poco.fundoY ?? -60) + 1.2, camPos.y);
+  const r = Math.hypot(camPos.x - poco.x, camPos.z - poco.z);
+  const rMax = Math.max(4, poco.raioLivre(camPos.y));
+  if (r <= rMax) return camPos;
+  const noCorredor = Boolean(caverna) && dragaoPos.x >= caverna.x - 14
     && Math.abs(dragaoPos.z - caverna.z) <= caverna.meiaLargura
-    && dragaoPos.y >= caverna.yMin && dragaoPos.y <= caverna.yMax) {
-    camPos.x = Math.min(caverna.fundoX - 1.2, Math.max(caverna.x - 10, camPos.x));
-    camPos.z = Math.max(caverna.z - (caverna.meiaLargura - 1.2), Math.min(caverna.z + (caverna.meiaLargura - 1.2), camPos.z));
-    camPos.y = Math.max(caverna.yMin + 1.2, Math.min(caverna.yMax - 1.2, camPos.y));
+    && dragaoPos.y >= caverna.yMin && dragaoPos.y <= caverna.yMax
+    && camPos.x > poco.x;
+  if (noCorredor) {
+    const prender = (v, min, max) => Math.max(min, Math.min(max, v));
+    camPos.x = Math.min(caverna.fundoX - 1.2, camPos.x);
+    camPos.z = prender(camPos.z, caverna.z - caverna.meiaLargura + 1.2, caverna.z + caverna.meiaLargura - 1.2);
+    camPos.y = prender(porCimaDela(camPos, dragaoPos), caverna.yMin + 1.2, caverna.yMax - 1.2);
     return camPos;
   }
-  if (!poco) return camPos;
-  const dxD = dragaoPos.x - poco.x;
-  const dzD = dragaoPos.z - poco.z;
-  if (Math.hypot(dxD, dzD) > poco.raio + 4) return camPos;
-  const rMax = Math.max(4, (typeof poco.raioLivre === 'function' ? poco.raioLivre(camPos.y) : poco.raio) - 1.5);
-  const dx = camPos.x - poco.x;
-  const dz = camPos.z - poco.z;
-  const r = Math.hypot(dx, dz);
-  if (r > rMax) {
-    // Em vez de subir, aproxima radialmente para dentro do poço
-    const inv = 1 / (r || 1);
-    camPos.x = poco.x + dx * inv * rMax;
-    camPos.z = poco.z + dz * inv * rMax;
-  }
-  const piso = poco.fundoY !== undefined ? poco.fundoY + 1.2 : -58.8;
-  if (camPos.y < piso) camPos.y = piso;
+  camPos.x = poco.x + ((camPos.x - poco.x) / r) * rMax;
+  camPos.z = poco.z + ((camPos.z - poco.z) / r) * rMax;
+  camPos.y = porCimaDela(camPos, dragaoPos);
   return camPos;
+}
+
+/** De costas para a rocha não sobra água atrás dela: a câmera passa por cima, e não por dentro do dragão. */
+function porCimaDela(camPos, dragaoPos) {
+  const perto = Math.hypot(camPos.x - dragaoPos.x, camPos.z - dragaoPos.z);
+  const altura = perto < 6.5 ? Math.sqrt(6.5 ** 2 - perto ** 2) * 0.75 : 0;
+  return Math.max(camPos.y, Math.min(-0.6, dragaoPos.y + altura));
+}
+
+/** Só vale dentro do poço ou da caverna: no resto do mar fundo da folha 2, a câmera é a de sempre. */
+function estaNoBuraco(p, buraco) {
+  if (!buraco?.poco) return false;
+  return Math.hypot(p.x - buraco.poco.x, p.z - buraco.poco.z) <= buraco.poco.raio + 4
+    || Boolean(buraco.caverna && p.x >= buraco.caverna.x - 1 && p.x <= buraco.caverna.fundoX
+      && Math.abs(p.z - buraco.caverna.z) <= buraco.caverna.meiaLargura);
 }
 
 /**
@@ -271,7 +281,7 @@ export function criarCamera(camera, canvas) {
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
     desviarDasColunas(estado.posicao);
-    if (estado.posicao.modo === 'mergulho' && buracoAzulCam && estado.posicao.y < -8) {
+    if (estado.posicao.modo === 'mergulho' && estado.posicao.y < -5 && estaNoBuraco(estado.posicao, buracoAzulCam)) {
       prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
     } else {
       posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
@@ -317,7 +327,7 @@ export function criarCamera(camera, canvas) {
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
     desviarDasColunas(estado.posicao);
-    const noBuraco = estado.posicao.modo === 'mergulho' && buracoAzulCam && estado.posicao.y < -8;
+    const noBuraco = estado.posicao.modo === 'mergulho' && estado.posicao.y < -5 && estaNoBuraco(estado.posicao, buracoAzulCam);
     if (noBuraco) {
       prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
     } else {

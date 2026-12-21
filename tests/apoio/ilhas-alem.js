@@ -140,3 +140,32 @@ export function criarFixtureFase4(etapa = 'amigo', {
     relogio: { dia: 51, hora },
   };
 }
+
+/**
+ * O robô que leva o filhote de baleia até a mãe, cantando como ela: chega a 40 m dele, canta para o lado da saída e
+ * espera ele vir. Devolve o estado, quantos cantos foram e os eventos.
+ */
+export function guiarFilhoteDeBaleia(fase4, estado, { dt = 0.1, aCadaPasso = null } = {}) {
+  const b = fase4.criarFilhoteBaleia(estado);
+  const eventos = [];
+  let e = estado;
+  let cantos = 0;
+  let descanso = 0;
+  for (let i = 0; i < 3000 && !b.chegou; i += 1) {
+    descanso -= dt;
+    if (!b.partindo && descanso <= 0) {
+      const d = Math.hypot(1566 - b.x, 430 - b.z);
+      const k = Math.min(1, 40 / d);
+      const r = fase4.dispararCantoBaleia(e, { x: b.x + (1566 - b.x) * k, z: b.z + (430 - b.z) * k });
+      e = r.estado;
+      eventos.push(...r.eventos);
+      cantos += 1;
+      descanso = 12;
+    }
+    const r = fase4.atualizarBaleiaAzul(b, e, dt);
+    e = r.estado;
+    eventos.push(...r.eventos);
+    aCadaPasso?.(b, e);
+  }
+  return { estado: e, baleia: b, cantos, eventos };
+}

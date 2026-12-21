@@ -71,6 +71,11 @@ export const PISTAS_DO_ALEM = Object.freeze({
     aventura: 'Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?',
     desafio: 'Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?',
   }),
+  'ultima-ilha': Object.freeze({
+    passeio: 'Na Mesa do Mapa ainda cabe mais uma ilha. Vamos lá?',
+    aventura: 'Na Mesa do Mapa ainda cabe mais uma ilha. Vamos lá?',
+    desafio: 'Na Mesa do Mapa ainda cabe mais uma ilha. Vamos lá?',
+  }),
   'sem-nevoa-ainda': Object.freeze({
     passeio: 'Ainda tem névoa demais por ali.',
     aventura: 'Ainda tem névoa demais por ali.',
@@ -154,10 +159,11 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
     if (faltaMapear) {
       const alvoMesa = PECAS_DO_ACAMPAMENTO.mesa;
       const quad = quadradoDe(alvoMesa.x, alvoMesa.z);
+      const textos = PISTAS_DO_ALEM[jardimMapeado || azulMapeado ? 'ultima-ilha' : 'duas-ilhas'];
       const naFolha = folhaDe(alvoMesa.x) === folhaDe(estado?.posicao?.x ?? 0);
       return {
         id: 'alem',
-        texto: PISTAS_DO_ALEM['duas-ilhas'][nivel] ?? PISTAS_DO_ALEM['duas-ilhas'].aventura,
+        texto: textos[nivel] ?? textos.aventura,
         guia: nivel === 'passeio' && naFolha ? { x: alvoMesa.x, y: ACAMPAMENTO.altura + 2, z: alvoMesa.z } : null,
         quadrado: nivel === 'desafio' ? null : quad,
         rumo: rumoEntre && estado?.posicao ? rumoEntre(estado.posicao, alvoMesa) : null,

@@ -3,19 +3,19 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as pedacoAlem from '../Games/ilhas-dos-dragoes/alem.js';
 import { definirAlem } from '../Games/ilhas-dos-dragoes/alem-ponte.js';
 import {
-  acenderFarolAzul, alternarLanternaAzul, anotarCorAzul, atualizarBaleiaAzul, atualizarFase4,
-  conversarComAgua, criarFilhoteBaleia, dispararCantoBaleia, dispararCantoGrave,
+  acenderFarolAzul, alternarLanternaAzul, anotarCorAzul, atualizarFase4,
+  conversarComAgua, dispararCantoGrave,
   gruposLuzesDoNivel, pegarConchaAzul, responderEstalactite, soltarFujaoAzul,
 } from '../Games/ilhas-dos-dragoes/alem-fase4.js';
 import { textoDaPistaAlem } from '../Games/ilhas-dos-dragoes/alem-fase1.js';
 import { rumoDoFarol } from '../Games/ilhas-dos-dragoes/alem-ilhas.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADAS_ORIGINAIS } from '../Games/ilhas-dos-dragoes/dados.js';
-import { BURACO_AZUL, CAVERNA_AZUL, LUGARES_AZUL, POCO_AZUL, buracoAzul } from '../Games/ilhas-dos-dragoes/buraco-azul.js';
+import { BURACO_AZUL, CAVERNA_AZUL, POCO_AZUL, buracoAzul } from '../Games/ilhas-dos-dragoes/buraco-azul.js';
 import { JARDIM_GIGANTE } from '../Games/ilhas-dos-dragoes/jardim-gigante.js';
 import { atualizarFase3 } from '../Games/ilhas-dos-dragoes/alem-fase3.js';
 import { definirIlhasExtras } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
-import { criarFixtureFase4 } from './apoio/ilhas-alem.js';
+import { criarFixtureFase4, guiarFilhoteDeBaleia } from './apoio/ilhas-alem.js';
 
 const { ilhaDasPegadas, jardimGigante } = pedacoAlem;
 
@@ -121,12 +121,7 @@ describe('N4E — farol, concha, canto grave e fechamento', () => {
     }
     expect(e.alem.ilhas.azul.etapa).toBe('baleia');
 
-    const b = criarFilhoteBaleia(e);
-    e = dispararCantoBaleia(e, { x: 1542, z: LUGARES_AZUL.abertura.z }).estado;
-    for (let i = 0; i < 400 && !b.chegou; i += 1) {
-      e = atualizarBaleiaAzul(b, e, 0.1).estado;
-    }
-    e = recarregar(e);
+    e = recarregar(guiarFilhoteDeBaleia(pedacoAlem, e).estado);
     expect(e.alem.ilhas.azul.etapa).toBe('fujao');
 
     e = recarregar(soltarFujaoAzul(e).estado);

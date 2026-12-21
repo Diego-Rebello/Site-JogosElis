@@ -1,11 +1,12 @@
 // cena.js — referência R7 do Buraco Azul (cenas fixas + modo interativo ?nadar=1).
 import * as THREE from 'three';
 import {
-  BURACO_AZUL, CAVERNA_AZUL, LUGARES_AZUL, POCO_AZUL, buracoAzul, raioLivreNoPoco,
+  BURACO_AZUL, CAVERNA_AZUL, LUGARES_AZUL, POCO_AZUL, buracoAzul, corDoBuracoAzul, dentroDoPocoDesenhado,
+  raioLivreNoPoco,
 } from './buraco-azul.js';
 import {
-  conchaPresenteMalha, criarBordaDoBuraco, criarCaminhoDeLuzes, criarCavernaAzul,
-  criarCoraisDoBuraco, criarOndasDeCanto, farolDoBuracoAzul, modeloBaleia, moitaDoFujaoAzul,
+  conchaPresenteMalha, criarCaminhoDeLuzes, criarCavernaAzul, criarCoraisDoBuraco,
+  criarOndasDeCanto, criarParedeDoPoco, criarRespingos, farolDoBuracoAzul, modeloBaleia, moitaDoFujaoAzul,
 } from './pecas-azul.js';
 import { montarTelaR7 } from './telas.js';
 import { definirIlhasExtras, alturaDoTerreno } from '../../../Games/ilhas-dos-dragoes/mundo.js';
@@ -47,16 +48,26 @@ function montarTerrenoLocal() {
     const z = pos.getZ(i) + BURACO_AZUL.z;
     const y = alturaDoTerreno(x, z);
     pos.setXYZ(i, x, y, z);
-    if (y < -48) cor.setHex(0x0b1c36);
-    else if (y < -14) cor.setHex(0x2a4968);
-    else if (y < -0.5) cor.setHex(0x5ac7c0);
-    else if (y < 2.2) cor.setHex(0xfff3d1);
-    else cor.setHex(0xebe3be);
+    cor.setHex(corDoBuracoAzul(x, y, z, 0, 0));
     cores[i * 3] = cor.r;
     cores[i * 3 + 1] = cor.g;
     cores[i * 3 + 2] = cor.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  // Como no jogo: o que cabe dentro do poço não é relevo, e sim a peça da parede, com a boca da caverna aberta
+  const passo = tam / seg;
+  const indice = [];
+  for (let l = 0; l < seg; l += 1) {
+    for (let c = 0; c < seg; c += 1) {
+      const x = BURACO_AZUL.x - tam / 2 + c * passo;
+      const z = BURACO_AZUL.z - tam / 2 + l * passo;
+      if (dentroDoPocoDesenhado(x, x + passo, z, z + passo)) continue;
+      const a = l * (seg + 1) + c;
+      const b = a + seg + 1;
+      indice.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  geo.setIndex(indice);
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }));
 }
@@ -99,7 +110,7 @@ const discoEscuro = new THREE.Mesh(
 discoEscuro.position.set(POCO_AZUL.x, 0.05, POCO_AZUL.z);
 cena.add(discoEscuro);
 
-const borda = criarBordaDoBuraco();
+const borda = criarParedeDoPoco(alturaDoTerreno);
 const corais = criarCoraisDoBuraco(alturaDoTerreno);
 const caverna = criarCavernaAzul();
 const luzes = criarCaminhoDeLuzes();
@@ -110,12 +121,14 @@ moita.position.set(LUGARES_AZUL.moita.x, Math.max(0, alturaDoTerreno(LUGARES_AZU
 const concha = conchaPresenteMalha();
 concha.position.set(LUGARES_AZUL.concha.x, LUGARES_AZUL.concha.y, LUGARES_AZUL.concha.z);
 const baleiaMae = modeloBaleia({ filhote: false });
-baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
+baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -0.95, LUGARES_AZUL.maeBaleia.z);
 const baleiaFilhote = modeloBaleia({ filhote: true });
-baleiaFilhote.position.set(LUGARES_AZUL.filhoteBaleia.x, -2.2, LUGARES_AZUL.filhoteBaleia.z);
+baleiaFilhote.position.set(LUGARES_AZUL.filhoteBaleia.x, -0.35, LUGARES_AZUL.filhoteBaleia.z);
+const respingos = criarRespingos();
+respingos.visible = false;
 const ondas = criarOndasDeCanto();
 const lanterna = new THREE.PointLight(0xd9f6ff, 0, 26, 1.3);
-cena.add(borda, corais, caverna, luzes, farol, moita, concha, baleiaMae, baleiaFilhote, ondas, lanterna);
+cena.add(borda, corais, caverna, luzes, farol, moita, concha, baleiaMae, baleiaFilhote, ondas, respingos, lanterna);
 
 // Peça de referência do dragão para provar visibilidade em 58 m
 const dragaoRef = new THREE.Mesh(
@@ -135,8 +148,8 @@ function aplicarSubmerso(p, l) {
   if (!sub) {
     cena.background.setHex(0xb8dff2);
     cena.fog.color.setHex(0xb8dff2);
-    cena.fog.near = 60;
-    cena.fog.far = 420;
+    cena.fog.near = 200;
+    cena.fog.far = 1100;
     hemi.intensity = 1.35;
     lanterna.intensity = 0;
     discoEscuro.visible = true;
@@ -148,7 +161,7 @@ function aplicarSubmerso(p, l) {
   cena.background.copy(bg);
   cena.fog.color.copy(bg);
   cena.fog.near = 4;
-  cena.fog.far = 60 - t * 30;
+  cena.fog.far = p <= 26 ? 60 - (p / 26) * 15 : 45 - ((p - 26) / 34) * 15;
   hemi.intensity = Math.max(0.32, 0.9 - t * 0.55);
   lanterna.intensity = l ? 55 : 0;
   discoEscuro.visible = false;
@@ -166,8 +179,8 @@ const VISTAS = {
   },
   'borda-cima': () => {
     aplicarSubmerso(0, false);
-    camera.position.set(1690, 26, 420);
-    camera.lookAt(1730, -10, 478);
+    camera.position.set(1760, 34, 392);
+    camera.lookAt(1724, -10, 478);
     dragaoRef.visible = false;
   },
   'borda-baixo': () => {
@@ -185,7 +198,7 @@ const VISTAS = {
   'prof-40-sem': () => { aplicarSubmerso(40, false); camera.position.set(1718, -40, 478); camera.lookAt(1752, -40, 478); dragaoRef.position.set(1726, -40, 478); },
   'prof-58-com': () => { aplicarSubmerso(58, true); camera.position.set(1722, -57, 478); camera.lookAt(1745, -58, 478); lanterna.position.set(1734, -56, 478); dragaoRef.position.set(1730, -57, 478); },
   'prof-58-sem': () => { aplicarSubmerso(58, false); camera.position.set(1722, -57, 478); camera.lookAt(1745, -58, 478); dragaoRef.position.set(1730, -57, 478); },
-  'parede-frente': () => { aplicarSubmerso(32, true); camera.position.set(1746, -32, 478); camera.lookAt(1772, -32, 478); lanterna.position.set(1756, -32, 478); dragaoRef.position.set(1752, -32, 478); },
+  'parede-frente': () => { aplicarSubmerso(32, true); camera.position.set(1744, -30, 486); camera.lookAt(1772, -26, 478); lanterna.position.set(1756, -32, 478); dragaoRef.position.set(1752, -32, 478); },
   caverna: () => {
     aplicarSubmerso(26, true);
     camera.position.set(CAVERNA_AZUL.x - 4, CAVERNA_AZUL.y, CAVERNA_AZUL.z);
@@ -202,7 +215,7 @@ const VISTAS = {
   },
   'filhote-anel': () => {
     aplicarSubmerso(0, false);
-    camera.position.set(1646, 18, 492);
+    camera.position.set(LUGARES_AZUL.filhoteBaleia.x + 14, 8, LUGARES_AZUL.filhoteBaleia.z + 16);
     camera.lookAt(LUGARES_AZUL.filhoteBaleia.x, 0, LUGARES_AZUL.filhoteBaleia.z);
     dragaoRef.visible = false;
   },
@@ -216,13 +229,17 @@ const VISTAS = {
     aplicarSubmerso(0, false);
     cena.background.setHex(0xffa970);
     cena.fog.color.setHex(0xffa970);
-    baleiaMae.position.set(1510, 8, 426);
-    baleiaMae.rotation.z = 0.7;
-    baleiaFilhote.position.set(1522, 6, 438);
-    baleiaFilhote.rotation.z = 0.85;
+    const M = LUGARES_AZUL.maeBaleia;
+    // Os dois de perfil, de sul para norte, com o Sol baixo atrás
+    for (const [b, x, y, z, ergue] of [[baleiaMae, M.x, 9, M.z, 0.1], [baleiaFilhote, M.x + 9, 5.5, M.z + 7, 0.35]]) {
+      b.position.set(x, y, z);
+      b.rotation.set(0, Math.PI / 2, ergue, 'YXZ');
+    }
+    respingos.visible = true;
+    respingos.userData.atualizar([{ x: M.x, z: M.z + 12, t: 0.7, raio: 5 }, { x: M.x + 9, z: M.z + 14.5, t: 0.4, raio: 3 }]);
     farol.userData.atualizar(1, true, { fatorNoite: 0.4 });
-    camera.position.set(1560, 12, 490);
-    camera.lookAt(1516, 6, 432);
+    camera.position.set(M.x + 38, 5.2, M.z + 5);
+    camera.lookAt(M.x, 7, M.z);
     dragaoRef.visible = false;
   },
 };
@@ -246,7 +263,7 @@ if (nadar) {
     if (teclas.has('KeyD')) pos.z += 0.4;
     if (teclas.has('Space')) pos.y = Math.min(-1, pos.y + 0.35);
     if (teclas.has('ShiftLeft')) pos.y = Math.max(-58.5, pos.y - 0.35);
-    const rMax = raioLivreNoPoco(pos.y) - 0.8;
+    const rMax = raioLivreNoPoco(pos.y);
     const dx = pos.x - POCO_AZUL.x;
     const dz = pos.z - POCO_AZUL.z;
     const r = Math.hypot(dx, dz);

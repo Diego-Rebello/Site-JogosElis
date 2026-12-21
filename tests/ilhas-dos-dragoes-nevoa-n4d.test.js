@@ -5,7 +5,7 @@ import { definirAlem } from '../Games/ilhas-dos-dragoes/alem-ponte.js';
 import { atualizarBaleiaAzul, criarFilhoteBaleia, dispararCantoBaleia } from '../Games/ilhas-dos-dragoes/alem-fase4.js';
 import { LUGARES_AZUL, buracoAzul } from '../Games/ilhas-dos-dragoes/buraco-azul.js';
 import { alturaDoTerreno, criarSorteio, definirIlhasExtras } from '../Games/ilhas-dos-dragoes/mundo.js';
-import { criarFixtureFase4 } from './apoio/ilhas-alem.js';
+import { criarFixtureFase4, guiarFilhoteDeBaleia } from './apoio/ilhas-alem.js';
 
 const { ilhaDasPegadas, jardimGigante } = pedacoAlem;
 
@@ -22,15 +22,14 @@ describe('N4D — resgate do filhote de baleia', () => {
   it('guia o filhote até a abertura nos 3 níveis e ajusta o relógio para pôr do sol', () => {
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       let e = criarFixtureFase4('baleia', { nivel, hora: 10 });
-      const b = criarFilhoteBaleia(e);
-      e = dispararCantoBaleia(e, { x: 1542, z: LUGARES_AZUL.abertura.z }).estado;
-      let chegou = false;
-      for (let i = 0; i < 400 && !chegou; i += 1) {
-        const r = atualizarBaleiaAzul(b, e, 0.1);
-        e = r.estado;
-        chegou = r.chegou;
-      }
-      expect(chegou).toBe(true);
+      const r = guiarFilhoteDeBaleia(pedacoAlem, e, {
+        aCadaPasso: b => expect(alturaDoTerreno(b.x, b.z)).toBeLessThanOrEqual(-3),
+      });
+      e = r.estado;
+      expect(r.baleia.chegou).toBe(true);
+      expect(r.cantos).toBeGreaterThanOrEqual(3);
+      expect(r.cantos).toBeLessThanOrEqual(6);
+      expect(r.eventos.filter(ev => ev.tipo === 'cenaIlha')).toEqual([{ tipo: 'cenaIlha', cena: 'azul-salto' }]);
       expect(e.alem.ilhas.azul.etapa).toBe('fujao');
       expect(e.relogio.hora).toBe(17.5);
       expect(e.caderno['baleia-jubarte']).toBeTruthy();
@@ -39,12 +38,7 @@ describe('N4D — resgate do filhote de baleia', () => {
   });
 
   it('de noite, o salto espera a manhã seguinte (6 h)', () => {
-    let e = criarFixtureFase4('baleia', { hora: 22 });
-    const b = criarFilhoteBaleia(e);
-    e = dispararCantoBaleia(e, { x: 1542, z: LUGARES_AZUL.abertura.z }).estado;
-    for (let i = 0; i < 400 && !b.chegou; i += 1) {
-      e = atualizarBaleiaAzul(b, e, 0.1).estado;
-    }
+    const e = guiarFilhoteDeBaleia(pedacoAlem, criarFixtureFase4('baleia', { hora: 22 })).estado;
     expect(e.relogio.hora).toBe(6);
     expect(e.relogio.dia).toBe(52);
   });
@@ -67,7 +61,7 @@ describe('N4D — resgate do filhote de baleia', () => {
   it('recarregar em 5 pontos restaura o filhote a até 5 m', () => {
     let e = criarFixtureFase4('baleia');
     const b = criarFilhoteBaleia(e);
-    e = dispararCantoBaleia(e, { x: 1555, z: LUGARES_AZUL.abertura.z }).estado;
+    e = dispararCantoBaleia(e, { x: LUGARES_AZUL.filhoteBaleia.x - 45, z: LUGARES_AZUL.filhoteBaleia.z + 15 }).estado;
     for (let ponto = 0; ponto < 5; ponto += 1) {
       for (let i = 0; i < 25 && !b.chegou; i += 1) {
         e = atualizarBaleiaAzul(b, e, 0.1).estado;

@@ -10,16 +10,19 @@
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
 > Atualizado em 2026-12-21 (Fase 4): **J16 “Além da névoa” — Fase 4 · Buraco Azul (R7 + Etapas N4A–N4E)**
-> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego).
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).
 > Relevo escavado de −60 m com furo no plano do fundo do mar, parede física no mergulho (sem pulos de `y`), limite de
 > 30 m no Passeio, câmera presa dentro do poço, profundímetro de 60 m com 5 corais, caverna lateral a 26 m com
-> estalactites, caminho de 6 luzes, resgate do filhote de baleia via `bando.js` (intacto), 3.º farol (45°), concha
+> estalactites, caminho de 6 luzes, resgate do filhote de baleia com o Canto, 3.º farol (45°), concha
 > presente opcional, canto grave do leste e +8 entradas no caderno (`alem` = 28, total = 153, `ENTRADAS_ORIGINAIS` = 96).
-> Piloto da Fase 4: **7/7 ok** nos 3 níveis (`pico 250 calls / 255.107 tri`, 0 erros), build limpo (`ilhas-dos-dragoes`
-> 516,36 kB, `expansao` 233,25 kB, `alem` 187,23 kB, SW 450 itens).
+> **Revisada pelo Claude no mesmo dia:** o E não fazia nada na fase inteira, o poço e a caverna não se viam, a baleia
+> ficava presa seguindo a própria seta, o salto não tinha câmera nem som, e recarregar no fundo acordava na superfície.
+> Tudo corrigido; a lista está no plano. `piloto-fase4.mjs` agora joga a ilha inteira com teclas (`passeio` **27/27**,
+> `aventura` **26/26**, `desafio` **25/25**, 0 erros). **1669 testes passando**, `typecheck`, `build`
+> (`ilhas-dos-dragoes` 516,02 kB, `expansao` 233,25 kB, `alem` 197,10 kB) e `conferir` (33 páginas, 0 com erro) limpos.
 >
 > Atualizado em 2026-12-21 (Fase 3): **J16 “Além da névoa” — Fase 3 · Jardim Gigante (R6 + Etapas N3A–N3E)**
-> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego).
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).
 > Referência R6 (`docs/planos/j16-nevoa-r6/`, **15/15 OK, `ruins: 0`**), 75 flores gigantes em
 > `InstancedMesh`, dança das abelhas com relógio parado (W10) e Sol na bússola no Desafio, pólen nas
 > asas com botões e frações no Desafio, flor da noite com mariposas e frutos ao dormir, fujão folha,
@@ -36,8 +39,7 @@
 > teto de desenho. Tudo corrigido, com as sombras dos dragões e 80% das plantas de volta; a lista está no plano.
 >
 > Atualizado em 2026-12-20 (Fase 2): **J16 “Além da névoa” — Fase 2 · Ilha das Pegadas (R5 + Etapas N2A–N2F)**
-> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego para publicar
-> junto com a Fase 1). Referência R5 (`docs/planos/j16-nevoa-r5/`), relevo definitivo com rio e raso
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4). Referência R5 (`docs/planos/j16-nevoa-r5/`), relevo definitivo com rio e raso
 > (`maxDif = 0` em `x < 1130`), `alem-ilhas.js` (`ILHAS_PRONTAS = ['pegadas']`, rumos `90°/135°/45°`),
 > corte da névoa na folha 2, Régua de pegadas acessível nos 3 níveis + página especial do caderno,
 > 9 bichos vivos com estátua > 40 m, filhote perdido em fila (`bando.js` intacto), fujão brasa (W4),
@@ -54,7 +56,7 @@
 > `docs/planos/j16-nevoa-r5/piloto-fase2.mjs` agora joga a ilha inteira nos 3 níveis; detalhes no plano.
 >
 > Atualizado em 2026-12-20: **J16 “Além da névoa” — Fase 1 · A travessia (Etapas N1A–N1D)**
-> concluída na branch `j16-alem-da-nevoa` (não mesclar na `main` até a Fase 2, decisão Z14).
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4).
 > A metade rasgada, a parede de névoa e travessia com cortina branca sem quadro escuro, o
 > acampamento com dragão-folha e sono próprio, a Mesa do Mapa (3 níveis + conta de metros no
 > Desafio) e o mapa de duas páginas (A–H e I–P) estão implementados. 1.501 testes passando,
