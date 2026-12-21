@@ -54,6 +54,7 @@ describe('o pedaço alem.js', () => {
       import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-fase2.js'),
       import('../Games/ilhas-dos-dragoes/alem-fase3.js'),
       import('../Games/ilhas-dos-dragoes/alem-telas.js'), import('../Games/ilhas-dos-dragoes/alem-telas-2.js'),
+      import('../Games/ilhas-dos-dragoes/alem-telas-3.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/pecas-pegadas.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-jardim.js'),
       import('../Games/ilhas-dos-dragoes/cena/alem.js'),

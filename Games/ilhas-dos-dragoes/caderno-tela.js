@@ -190,6 +190,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   let forcadaCadeia = false;
   let modoPasseios = false;
   let modoRegua = false;
+  let modoDanca = false;
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -511,6 +512,7 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
     alem()?.limparReguaCaderno?.(elPagEsquerda);
+    alem()?.limparDancaCaderno?.(elPagEsquerda);
     if (modoRegua && alem()?.renderizarReguaCaderno) {
       alem().renderizarReguaCaderno({
         pagEsquerda: elPagEsquerda,
@@ -519,6 +521,20 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
         aoVoltar: () => {
           tocar('clique');
           modoRegua = false;
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
+    if (modoDanca && alem()?.renderizarDancaCaderno) {
+      alem().renderizarDancaCaderno({
+        pagEsquerda: elPagEsquerda,
+        elDetalhe,
+        estado,
+        aoVoltar: () => {
+          tocar('clique');
+          modoDanca = false;
           renderizar(estadoAtual, { focarAtivo: true });
         },
       });
@@ -590,6 +606,18 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
         renderizar(estadoAtual, { focarAtivo: true });
       });
       extrasAlem.push(btnRegua);
+    }
+    if (abaAtual === 'alem' && alem()?.renderizarDancaCaderno && estado?.alem?.mesa?.includes?.('jardim') && alem().estadoJardim(estado).etapa !== 'amigo') {
+      const btnDanca = document.createElement('button');
+      btnDanca.type = 'button';
+      btnDanca.className = 'aviso-botao';
+      btnDanca.textContent = 'A dança das abelhas';
+      btnDanca.addEventListener('click', () => {
+        tocar('clique');
+        modoDanca = true;
+        renderizar(estadoAtual, { focarAtivo: true });
+      });
+      extrasAlem.push(btnDanca);
     }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
@@ -702,9 +730,11 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     forcadaCadeia = false;
     modoPasseios = false;
     modoRegua = false;
+    modoDanca = false;
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
     alem()?.limparReguaCaderno?.(elPagEsquerda);
+    alem()?.limparDancaCaderno?.(elPagEsquerda);
     if (elTela) elTela.hidden = true;
     aoFechar?.();
   }

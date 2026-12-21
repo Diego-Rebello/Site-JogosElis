@@ -2186,7 +2186,8 @@ async function iniciarJogo() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
-      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.());
+      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
+      || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.());
   }
   // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
   // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
@@ -3442,6 +3443,28 @@ async function iniciarJogo() {
       }
       return;
     }
+    if (acao.tipo === 'alem-colmeia') {
+      const a = alem();
+      if (a?.abrirDancaAbelha) {
+        const res = a.abrirDancaAbelha(estado);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        if (res.podeAbrir) {
+          garantirDancaTela()?.abrir(estado, res.hora);
+        }
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-danca') {
+      const a = alem();
+      if (a?.tentarFlorDanca) {
+        const res = a.tentarFlorDanca(estado, acao.florId);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
     if (acao.tipo === 'alem-flor-presente') {
       const a = alem();
       if (a?.pegarFlorJardim) {
@@ -4278,6 +4301,37 @@ async function iniciarJogo() {
     return reguaTela;
   }
 
+  let dancaTela = null;
+  function garantirDancaTela() {
+    if (dancaTela) return dancaTela;
+    const criar = alem()?.criarDancaTela;
+    if (!criar) return null;
+    dancaTela = criar({
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return dancaTela;
+  }
+
+  let fracaoTela = null;
+  function garantirFracaoTela() {
+    if (fracaoTela) return fracaoTela;
+    const criar = alem()?.criarFracaoTela;
+    if (!criar) return null;
+    fracaoTela = criar({
+      aoAtualizarEstado: (novoEstado, eventos = []) => {
+        estado = novoEstado;
+        if (eventos?.length) processarEventosJogo(eventos);
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return fracaoTela;
+  }
+
   /** O balão do dragão-brasa adulto, de dia: a festa é quando escurecer (3.8 da Parte 3). */
   function abrirBalaoDaFesta() {
     const exp = expansao();
@@ -4587,6 +4641,8 @@ async function iniciarJogo() {
     if (folhaRasgadaTela?.tratarTecla?.(e)) return;
     if (mesaDoMapaTela?.tratarTecla?.(e)) return;
     if (reguaTela?.tratarTecla?.(e)) return;
+    if (dancaTela?.tratarTecla?.(e)) return;
+    if (fracaoTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

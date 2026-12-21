@@ -12,6 +12,7 @@ export * from './alem-fase2.js';
 export * from './alem-fase3.js';
 export * from './alem-telas.js';
 export * from './alem-telas-2.js';
+export * from './alem-telas-3.js';
 export * from './cena/pecas-alem.js';
 export * from './cena/pecas-pegadas.js';
 export * from './cena/pecas-jardim.js';

@@ -240,10 +240,12 @@ export function tentarRespostaFracao(estado, id, resposta, { tentativa = 1, ulti
   }
   const j = estadoJardim(estado);
   const fracoesFeitas = [...new Set([...(j.dados?.fracoesFeitas ?? []), id])];
-  const novo = atualizarEstadoIlha(estado, 'jardim', {
+  const eventos = [{ tipo: 'salvar' }];
+  let novo = atualizarEstadoIlha(estado, 'jardim', {
     dados: { ...j.dados, fracoesFeitas },
   }, { daVez: 'jardim' });
-  return { acertou: true, dica: '', estado: novo, eventos: [{ tipo: 'salvar' }] };
+  novo = avancarSePolenCompleto(novo, eventos);
+  return { acertou: true, dica: '', estado: novo, eventos };
 }
 
 function avancarSePolenCompleto(estado, eventos) {
@@ -251,7 +253,7 @@ function avancarSePolenCompleto(estado, eventos) {
   if (j.etapa !== 'polen') return estado;
   const req = botoesDoNivel(estado?.nivel ?? 'aventura');
   const feitos = new Set(j.feitos);
-  if (req.every(b => feitos.has(b.id))) {
+  if (req.every(b => feitos.has(b.id)) && !perguntaFracaoPendente(estado)) {
     eventos.push({ tipo: 'falaIlha', texto: 'Quase tudo pronto! Uma flor branca lá em cima só abre de noite…', falante: FALANTE_NUVEM, duracao: 8, chave: 'polen-fim' });
     eventos.push({ tipo: 'salvar' });
     return atualizarEstadoIlha(estado, 'jardim', {

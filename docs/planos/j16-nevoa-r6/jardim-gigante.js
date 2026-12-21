@@ -96,8 +96,8 @@ export const BOTOES_JARDIM = Object.freeze([
   Object.freeze({ id: 'botao-4', cor: 'rosa', espinhos: false, x: 1702, z: -326, altura: 5.5 }),
   Object.freeze({ id: 'botao-5', cor: 'roxo', espinhos: false, x: 1698, z: -468, altura: 5.8 }),
   Object.freeze({ id: 'botao-6', cor: 'roxo', espinhos: false, x: 1720, z: -492, altura: 5.6 }),
-  Object.freeze({ id: 'botao-7', cor: 'coral', espinhos: false, x: 1756, z: -414, altura: 5.3 }),
-  Object.freeze({ id: 'botao-8', cor: 'coral', espinhos: false, x: 1712, z: -288, altura: 5.7 }),
+  Object.freeze({ id: 'botao-7', cor: 'amarelo', espinhos: false, x: 1756, z: -414, altura: 5.3 }),
+  Object.freeze({ id: 'botao-8', cor: 'rosa', espinhos: false, x: 1712, z: -288, altura: 5.7 }),
   // 4 altos com espinhos (a 14–20 m de posto (1640, -355), >= 11 m entre si)
   Object.freeze({ id: 'botao-9', cor: 'amarelo', espinhos: true, x: 1622, z: -355, altura: 7.4 }),
   Object.freeze({ id: 'botao-10', cor: 'rosa', espinhos: true, x: 1640, z: -337, altura: 7.8 }),

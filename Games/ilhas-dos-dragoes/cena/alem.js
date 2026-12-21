@@ -27,7 +27,8 @@ import {
 } from '../alem-fase2.js';
 import {
   colmeiaGigante, criarBorboletasJardim, criarFloresGigantes, criarFrutosGigantes,
-  desenhoDoRabo, farolDoJardim, florDaNoite, florPresenteMalha, modeloAbelha, moitaDoFujaoJardim,
+  criarPolenNasAsas, desenhoDoRabo, farolDoJardim, florDaNoite, florPresenteMalha,
+  modeloAbelha, moitaDoFujaoJardim,
 } from './pecas-jardim.js';
 import {
   ETAPAS_JARDIM, ehHoraAbelhaDormindo, ehHoraFlorDaNoite,
@@ -120,6 +121,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let moitaFujaoJardim = null;
   let fujaoFolha = null;
   let florPresMalha = null;
+  let polenAsas = null;
   let etapaJardimVista = null;
   let vooDoNuvem = null;
   let puloDoFujaoFolha = null;
@@ -256,6 +258,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
 
       florPresMalha = por(florPresenteMalha(), LUGARES_JARDIM.florPresente, grupoJardim);
       florPresMalha.visible = false;
+
+      polenAsas = criarPolenNasAsas();
+      grupo.add(polenAsas);
     }
   }
 
@@ -404,6 +409,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         if (posCam && t - ultimoCorte >= 0.5) {
           ultimoCorte = t;
           grupoPegadas.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.pegadas, posCam, fimNevoa);
+          if (grupoJardim) {
+            grupoJardim.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.jardim, posCam, fimNevoa);
+          }
         }
       }
       // sem `alem.ilhas.pegadas` ela ainda não falou com ele: vale como `amigo`
@@ -475,8 +483,13 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         }
         florPresMalha.visible = acesoJ && !estado?.alem?.presentes?.flor;
         if (florPresMalha.visible) florPresMalha.userData.atualizar(tVisual);
-        if (posCam && t - ultimoCorte >= 0) {
-          grupoJardim.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.jardim, posCam, fimNevoa);
+        if (polenAsas) {
+          const corPolen = jObj?.dados?.polen ?? null;
+          polenAsas.userData.atualizar(tVisual, corPolen);
+          if (corPolen && ultimaPosicao) {
+            polenAsas.position.set(ultimaPosicao.x, ultimaPosicao.y, ultimaPosicao.z);
+            polenAsas.rotation.y = Math.PI - ((ultimaPosicao.direcao ?? 0) * Math.PI) / 180;
+          }
         }
         etapaJardimVista = estado?.alem ? (etapaJ ?? 'amigo') : null;
       }

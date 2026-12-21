@@ -1,3 +1,4 @@
+import { alem } from './alem-ponte.js';
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
@@ -201,6 +202,7 @@ export function criarHud({
   // Bússola: cria os 24 marcadores uma única vez e só reposiciona quando mudar >= 0,5°
   const faixa = elBussola?.querySelector('.bussola__faixa');
   const marcadores = [];
+  let elSolBussola = null;
   if (faixa) {
     faixa.replaceChildren();
     for (let g = 0; g < 360; g += 15) {
@@ -214,6 +216,14 @@ export function criarHud({
       faixa.append(span);
       marcadores.push({ grau: g, el: span });
     }
+    elSolBussola = document.createElement('span');
+    elSolBussola.className = 'bussola__sol';
+    elSolBussola.hidden = true;
+    const imgSol = document.createElement('img');
+    imgSol.src = '/figuras/dragoes/sol.svg';
+    imgSol.alt = '';
+    elSolBussola.append(imgSol);
+    faixa.append(elSolBussola);
   }
 
   let ultimaDirecao = null;
@@ -391,6 +401,23 @@ export function criarHud({
     }
 
     atualizarBussola(posicao.direcao);
+    if (elSolBussola && elBussola) {
+      const hora = estado.relogio?.hora ?? 9;
+      const mostrarSol = Boolean(alem()?.solNaBussola?.(estado)) && hora >= 6 && hora < 18;
+      if (mostrarSol) {
+        const grauSol = alem().rumoDoSol(hora);
+        const largura = elBussola.clientWidth || 420;
+        const delta = ((grauSol - posicao.direcao + 540) % 360) - 180;
+        if (Math.abs(delta) > 70) {
+          elSolBussola.hidden = true;
+        } else {
+          elSolBussola.hidden = false;
+          elSolBussola.style.left = `${largura / 2 + delta * (largura / 140)}px`;
+        }
+      } else {
+        elSolBussola.hidden = true;
+      }
+    }
 
     const quad = quadradoDe(posicao.x, posicao.z);
     const prox = ilhaMaisProxima(posicao.x, posicao.z);
