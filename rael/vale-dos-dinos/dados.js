@@ -25,6 +25,7 @@ export const FIGURA_OVO = '/figuras/dinos/ovo-pintado.svg';
 export const FIGURA_PEDRA = '/figuras/dinos/pedra.svg';
 export const FIGURA_FILHOTE = '/figuras/dinos/filhote.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
+export const FIGURA_GOTA = '/figuras/dragoes/gota.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
 export const FIGURA_SOM = '/figuras/dragoes/som.svg';
 export const FIGURA_PEGADA_GARRA = '/figuras/dragoes/pegada-garra.svg';
@@ -126,6 +127,19 @@ export const MISSOES = Object.freeze([
     itens: Object.freeze(['m6-fim-certo']),
     fins: Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']),
     figura: FIGURA_PEGADA_GARRA,
+  }),
+  Object.freeze({
+    id: 'm7',
+    capitulo: 3,
+    ativa: true,
+    dino: 'braq',
+    tipo: 'banho',
+    amigo: 'm7-praia',
+    amigoEspecie: 'braq',
+    amigoBebe: false,
+    destino: null,
+    itens: Object.freeze(['m7-filhote-1', 'm7-filhote-2', 'm7-filhote-3']),
+    figura: FIGURA_GOTA,
   }),
 ]);
 

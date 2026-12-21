@@ -165,21 +165,21 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   const relva = criarRelva(matPlanta, { escalaQuantidade: qualidade === 'leve' ? 0.5 : 1 });
   grupo.add(relva.malha);
 
-  // ---- nuvens
-  const nuvensGrupo = new THREE.Group();
+  // ---- nuvens (1 chamada de desenho para as 9 nuvens)
+  const nuvensBrutas = new THREE.Group();
   for (let i = 0; i < 9; i += 1) {
-    const n = P.juntar(P.nuvem(i)); // 1 chamada por nuvem, e não 6
+    const n = P.juntar(P.nuvem(i));
     n.traverse((m) => { m.castShadow = false; m.receiveShadow = false; });
     const a = i * 0.72;
     n.position.set(Math.sin(a) * 190, 74 + (i % 3) * 12, -Math.cos(a) * 190);
     n.scale.setScalar(1.3);
-    nuvensGrupo.add(n);
+    nuvensBrutas.add(n);
   }
+  const nuvensGrupo = P.juntar(nuvensBrutas);
+  nuvensGrupo.traverse((m) => { m.castShadow = false; m.receiveShadow = false; });
   grupo.add(nuvensGrupo);
 
-  // ---- vulcão: fumacinha em bolas (farol do vale) e lava
-  const fumaca = new THREE.Group();
-  const bolasFumaca = [];
+  // ---- vulcão: fumacinha em bolas num único InstancedMesh (farol do vale) e lava
   const matFumaca = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 1,
@@ -188,14 +188,30 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
     transparent: true,
   });
   // as duas primeiras são pequenas e saem de dentro da cratera
-  [[-0.9, -4.6, 0.75], [-0.5, -2.6, 1.15], ...Array.from({ length: 5 }, (_, i) => [i * 1.4, i * 3.4, 1.6 + i * 0.75])]
-    .forEach(([baseX, baseY, raio]) => {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(raio, 12, 9), matFumaca);
-      b.position.set(baseX, baseY, 0);
-      fumaca.add(b);
-      bolasFumaca.push({ malha: b, baseX, baseY });
-    });
+  const bolasFumaca = [
+    [-0.9, -4.6, 0.75],
+    [-0.5, -2.6, 1.15],
+    ...Array.from({ length: 5 }, (_, i) => [i * 1.4, i * 3.4, 1.6 + i * 0.75]),
+  ].map(([baseX, baseY, raio]) => ({ baseX, baseY, raio }));
+  const fumaca = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), matFumaca, bolasFumaca.length);
   fumaca.position.set(V.CRATERA.x, 27, V.CRATERA.z);
+  const mFum = new THREE.Matrix4();
+  const qFum = new THREE.Quaternion();
+  const pFum = new THREE.Vector3();
+  const eFum = new THREE.Vector3();
+  const atualizarFumaca = (t, parado) => {
+    bolasFumaca.forEach(({ baseX, baseY, raio }, i) => {
+      const dx = parado ? 0 : Math.sin(t * 0.7 + i) * 0.25;
+      const dy = parado ? 0 : Math.sin(t * 1.1 + i * 0.9) * 0.35;
+      pFum.set(baseX + dx, baseY + dy, 0);
+      eFum.setScalar(raio);
+      mFum.compose(pFum, qFum, eFum);
+      fumaca.setMatrixAt(i, mFum);
+    });
+    fumaca.instanceMatrix.needsUpdate = true;
+  };
+  atualizarFumaca(0, true);
+  fumaca.computeBoundingSphere();
   grupo.add(fumaca);
   grupo.add(criarLava());
 
@@ -212,18 +228,8 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
     matFumaca.opacity = passoSuave(6, 12, longe);
     fumaca.visible = matFumaca.opacity > 0.02;
     const evLago = lago.atualizar(t, { parado });
-    if (parado) {
-      bolasFumaca.forEach(({ malha, baseX, baseY }) => {
-        malha.position.set(baseX, baseY, 0);
-      });
-      nuvensGrupo.rotation.y = 0;
-      return evLago;
-    }
-    bolasFumaca.forEach(({ malha, baseX, baseY }, i) => {
-      malha.position.x = baseX + Math.sin(t * 0.7 + i) * 0.25;
-      malha.position.y = baseY + Math.sin(t * 1.1 + i * 0.9) * 0.35;
-    });
-    nuvensGrupo.rotation.y = t * 0.004;
+    atualizarFumaca(t, parado);
+    nuvensGrupo.rotation.y = parado ? 0 : t * 0.004;
     return evLago;
   }
 

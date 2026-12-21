@@ -13,6 +13,10 @@ export const RAIO_ACHAR_ESCONDE = 3.0;
 export const RAIO_RISADINHA_ESCONDE = 12.0;
 export const RAIO_FIM_M6 = 3.2;
 export const RAIO_TCHAU_M6 = 6; // antes de encostar: de perto o próprio dino tapa o bichinho
+export const RAIO_BANHO = 9.0;
+export const CARGAS_AGUA_BOCA = 3;
+export const LIMITE_ENCHER_BOCA = -0.35;
+export const PONTO_ENCHER_BOCA = Object.freeze({ x: 53, z: 3 });
 
 const TIPOS_PEGADA_M6 = Object.freeze(['garra', 'gorda', 'redonda']);
 const FINS_M6 = Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']);
@@ -105,6 +109,7 @@ export function criarEstadoMissoes(salvo = {}) {
     emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
     deuTchau: {},      // { [fimId]: true } até ele se afastar: um tchau por visita
     m6ProntoParaRepetir: false,
+    aguaNaBoca: 0,     // até 3 esguichos (não salvo, igual a carregando)
   };
 }
 
@@ -202,6 +207,62 @@ export function quebrarItemDaMissao(estado, { missaoId, indice, nascidos = ['rex
   return eventos;
 }
 
+export function esguicharBanho(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
+  const res = {
+    esguichou: false,
+    gastou: false,
+    alvo: null,
+    iniciou: null,
+    entregou: [],
+    concluiu: null,
+  };
+  if (!estado || especie !== 'braq' || (estado.aguaNaBoca ?? 0) <= 0) return res;
+  res.esguichou = true;
+
+  const def = MISSAO_POR_ID.m7;
+  if (!def || !def.ativa || estado.concluidas?.m7?.feita || !podeFazerMissao(def, nascidos)) {
+    return res;
+  }
+
+  const itens = estado.atual?.id === 'm7'
+    ? estado.atual.itens
+    : garantirItens(estado, def);
+
+  let melhor = null;
+  let menorDist = RAIO_BANHO + 1e-6;
+  for (let i = 0; i < def.itens.length; i += 1) {
+    if (itens[i]) continue;
+    const id = def.itens[i];
+    const p = V.PONTO_POR_ID[id];
+    if (!p) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d <= menorDist) {
+      menorDist = d;
+      melhor = { id, indice: i, x: p.x, z: p.z };
+    }
+  }
+
+  // Sem filhote sujo por perto: faz graça e NÃO gasta água.
+  if (!melhor) return res;
+
+  ativarMissao(estado, def, res);
+  const itensAtivos = estado.atual.itens;
+  itensAtivos[melhor.indice] = true;
+  estado.aguaNaBoca = Math.max(0, estado.aguaNaBoca - 1);
+  res.gastou = true;
+  res.alvo = melhor;
+  res.entregou.push({
+    missaoId: 'm7',
+    indice: melhor.indice,
+    de: { x, z },
+    para: { x: melhor.x, z: melhor.z },
+  });
+  if (itensAtivos.every(Boolean)) {
+    concluirMissao(estado, def, nascidos, res);
+  }
+  return res;
+}
+
 export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
   if (!def) return null;
   const itens = estadoMissoes?.atual?.id === def.id
@@ -211,6 +272,9 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
     const cfg = configuracaoM6(estadoMissoes?.concluidas?.m6?.vezes ?? 0);
     const p = V.PONTO_POR_ID[cfg.fimCerto];
     return p ? { x: p.x, z: p.z, chave: `m:${def.id}:certo` } : null;
+  }
+  if (def.tipo === 'banho' && (estadoMissoes?.aguaNaBoca ?? 0) <= 0) {
+    return { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, chave: `m:${def.id}:lago`, pedeDino: def.dino };
   }
   const dest = destinoDaMissao(def);
   const carregando = estadoMissoes?.carregando?.missaoId === def.id;
@@ -300,7 +364,13 @@ export function passoMissoes(
     concluiu: null,    // { id, totalFeitas, chocar }
     tchau: null,       // { missaoId, fimId }
     avisoDino: null,   // { especieNecessaria, nascido }
+    encheuBoca: false,
   };
+
+  if (especie === 'braq' && V.alturaDoChao(x, z) <= LIMITE_ENCHER_BOCA && (estado.aguaNaBoca ?? 0) < CARGAS_AGUA_BOCA) {
+    estado.aguaNaBoca = CARGAS_AGUA_BOCA;
+    eventos.encheuBoca = true;
+  }
 
   for (const caidos of Object.values(estado.derrubados)) {
     for (const item of Object.values(caidos)) item.falta = Math.max(0, item.falta - dt);
@@ -356,7 +426,7 @@ export function passoMissoes(
 
     const amigo = def.amigo ? V.PONTO_POR_ID[def.amigo] : null;
     if (amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
-      if (!estado.carregando && estado.seguindo.length === 0) {
+      if (podeFazerMissao(def, nascidos) && !estado.carregando && estado.seguindo.length === 0) {
         ativarMissao(estado, def, eventos);
       }
     }
@@ -364,7 +434,16 @@ export function passoMissoes(
     const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
     const dest = destinoDaMissao(def);
 
-    if (def.tipo === 'quebrar') {
+    if (def.tipo === 'banho') {
+      if (especie && especie !== def.dino) {
+        const pertoAmigo = amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_AVISO + 1.2;
+        const pertoFilhote = def.itens.some((id, i) => !itens[i]
+          && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO);
+        if (pertoAmigo || pertoFilhote) {
+          eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
+        }
+      }
+    } else if (def.tipo === 'quebrar') {
       avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos);
       if (podeFazerMissao(def, nascidos) && !estado.carregando && estado.seguindo.length === 0) {
         for (let i = 0; i < def.itens.length; i += 1) {

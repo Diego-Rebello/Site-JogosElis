@@ -7,11 +7,11 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, pegarEstrelasComPescoco, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
-import { configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { RAIO_BANHO, configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, esguicharBanho, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -23,6 +23,7 @@ import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { criarMarcas } from './cena/marcas.js';
 import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
 import { criarFase2_3d } from './cena/fase2-3d.js';
+import { criarFase3_3d } from './cena/fase3-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho, suavizarCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
@@ -140,6 +141,8 @@ if (!rend) {
   cena.add(marcas.grupo);
   const fase2_3d = criarFase2_3d();
   cena.add(fase2_3d.grupo);
+  const fase3_3d = criarFase3_3d();
+  cena.add(fase3_3d.grupo);
   const salvo = carregarSalvo();
   const jogo = criarJogo(salvo, { capitulos: CAPITULOS_PRONTOS });
   const estadoEstrelas = jogo.estrelas;
@@ -375,7 +378,12 @@ if (!rend) {
         estadoMissoes,
         fila,
       });
-      if (sustoRes.riu) risadaPendente = true;
+      const sustoRes3 = fase3_3d.acionarSusto({
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+        obstaculos,
+      });
+      if (sustoRes.riu || sustoRes3.riu) risadaPendente = true;
     } else if (estadoAndar.especie === 'tri') {
       if (iniciarCabecada(estadoAndar)) {
         acaoModo = 'cabecada';
@@ -383,33 +391,75 @@ if (!rend) {
         acaoCooldown = 0.55;
       }
     } else if (estadoAndar.especie === 'braq') {
-      acaoModo = 'esticar';
-      acaoTimer = 0.75;
-      acaoCooldown = 0.85;
-      tocar('mola');
-      const resPescoco = pegarEstrelasComPescoco(estadoEstrelas, {
-        x: estadoAndar.x,
-        z: estadoAndar.z,
-        rumo: estadoAndar.rumo,
-        especie: 'braq',
-        capitulos: CAPITULOS_PRONTOS,
-      });
-      if (resPescoco.coletadas.length > 0) {
-        avancouAcao = true;
-        for (const e of resPescoco.coletadas) {
-          efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+      if ((estadoMissoes.aguaNaBoca ?? 0) > 0) {
+        const resBanho = esguicharBanho(estadoMissoes, {
+          x: estadoAndar.x,
+          z: estadoAndar.z,
+          especie: 'braq',
+          nascidos: salvo.nascidos,
+        });
+        if (resBanho.gastou) {
+          acaoModo = 'esticar';
+          acaoTimer = 0.6;
+          acaoCooldown = 0.7;
+          estadoAndar.rumo = ((Math.atan2(resBanho.alvo.x - estadoAndar.x, -(resBanho.alvo.z - estadoAndar.z)) * 180) / Math.PI + 360) % 360;
+          dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
+          fase3_3d.iniciarJato(dinoAtivo, resBanho.alvo);
+          fase3_3d.celebrarEntrega('m7', resBanho.alvo.indice);
+          efeitos.respingo(resBanho.alvo.x, V.alturaDoChao(resBanho.alvo.x, resBanho.alvo.z) + 0.8, resBanho.alvo.z, { quantidade: 10 });
+          tocar('jato');
+          tocar('risadinha');
+          tocar('acerto');
+          avancouAcao = true;
+          if (resBanho.concluiu) {
+            fase3_3d.celebrarConclusao('m7');
+            tratarConclusao(resBanho.concluiu);
+          }
+          salvarAgora();
+          return;
         }
-        tocar('estrela');
-        novaEstrelaTimer = 0.7;
-        regiaoHudAtual = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
-        atualizarHudEstrelas(regiaoHudAtual, true);
-        if (resPescoco.completouRegiao) {
-          hud?.celebrarEstrelas();
-          lancarConfete();
+        const resPescoco = coletarComPescoco();
+        if (resPescoco.coletadas.length === 0) {
+          acaoModo = 'esticar';
+          acaoTimer = 0.55;
+          acaoCooldown = 0.65;
+          fase3_3d.iniciarJato(dinoAtivo, null);
+          tocar('jato');
         }
-        salvarAgora();
+        return;
       }
+      coletarComPescoco();
     }
+  }
+
+  function coletarComPescoco() {
+    acaoModo = 'esticar';
+    acaoTimer = 0.75;
+    acaoCooldown = 0.85;
+    tocar('mola');
+    const resPescoco = pegarEstrelasComPescoco(estadoEstrelas, {
+      x: estadoAndar.x,
+      z: estadoAndar.z,
+      rumo: estadoAndar.rumo,
+      especie: 'braq',
+      capitulos: CAPITULOS_PRONTOS,
+    });
+    if (resPescoco.coletadas.length > 0) {
+      avancouAcao = true;
+      for (const e of resPescoco.coletadas) {
+        efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+      }
+      tocar('estrela');
+      novaEstrelaTimer = 0.7;
+      regiaoHudAtual = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
+      atualizarHudEstrelas(regiaoHudAtual, true);
+      if (resPescoco.completouRegiao) {
+        hud?.celebrarEstrelas();
+        lancarConfete();
+      }
+      salvarAgora();
+    }
+    return resPescoco;
   }
 
   function iconeAcaoContextual() {
@@ -438,6 +488,14 @@ if (!rend) {
       const pertoRachada = rachadas.some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
       if (pertoRachada) return FIGURA_PEDRA;
     } else if (estadoAndar.especie === 'braq') {
+      if ((estadoMissoes.aguaNaBoca ?? 0) > 0 && !estadoMissoes.concluidas.m7?.feita) {
+        const itensM7 = estadoMissoes.atual?.id === 'm7'
+          ? estadoMissoes.atual.itens
+          : (estadoMissoes.parciais.m7 ?? [false, false, false]);
+        const pertoFilhote = MISSAO_POR_ID.m7.itens.some((id, i) => !itensM7[i]
+          && Math.hypot(V.PONTO_POR_ID[id].x - estadoAndar.x, V.PONTO_POR_ID[id].z - estadoAndar.z) <= RAIO_BANHO);
+        if (pertoFilhote) return FIGURA_GOTA;
+      }
       const pertoPescoco = estrelasDisponiveis(CAPITULOS_PRONTOS).some(e => e.como === 'pescoco'
         && !estadoEstrelas.pegas.has(e.id)
         && Math.hypot(e.x - estadoAndar.x, e.z - estadoAndar.z) <= 7);
@@ -745,6 +803,7 @@ if (!rend) {
       rodadaM6: () => missoes3d.rodadaM6(),
       lugarDoAmigoM6: () => missoes3d.lugarDoAmigoM6(),
       lugarDosFilhotesM5: () => missoes3d.lugarDosFilhotesM5(),
+      fase3: () => fase3_3d.debugEstado(),
       configuracaoM6: () => configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0),
       get estadoAndar() { return estadoAndar; },
       moverPara(x, z, rumo = 0) {
@@ -861,6 +920,9 @@ if (!rend) {
       const { evEstrelas, evMissoes, precisaSalvar } = jogo.passo(estadoAndar, dt);
       const avisoDino = evEstrelas.avisoDino ?? evMissoes.avisoDino;
       if (avisoDino) hud?.mostrarAvisoDino(avisoDino.especieNecessaria, avisoDino.nascido);
+      if (evMissoes.encheuBoca) {
+        tocar('pop');
+      }
       if (evMissoes.pegou) {
         tocar('pop');
         if (evMissoes.pegou.missaoId === 'm3') {
@@ -915,7 +977,8 @@ if (!rend) {
       hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: chamarDino });
       hud?.atualizarAcao(missoes3d.eclosaoAtiva() ? null : iconeAcaoContextual());
       const { comecouARir } = missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
-      if (comecouARir && risadaPendente) {
+      const { comecouARir: riu3 } = fase3_3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { camera, parado: opcoesDev.parado });
+      if ((comecouARir || riu3) && risadaPendente) {
         risadaPendente = false;
         tocar('risadinha');
       }
@@ -952,7 +1015,10 @@ if (!rend) {
       const foco = emEclosao ? V.NINHO : (camControle.emViagem() ?? estadoAndar);
       apontarSol(foco.x, foco.z, 30);
       atualizarRodadaM6();
-      projetarBalao(emEclosao ? null : missoes3d.balaoAtivo(estadoMissoes, foco));
+      const b1 = missoes3d.balaoAtivo(estadoMissoes, foco);
+      const b3 = fase3_3d.balaoAtivo(estadoMissoes, foco);
+      const balao = b3 && (!b1 || b3.dist < Math.hypot(b1.mundo[0] - foco.x, b1.mundo[2] - foco.z)) ? b3 : b1;
+      projetarBalao(emEclosao ? null : balao);
     } else {
       estrelas3d.atualizar(estadoEstrelas, {
         t,

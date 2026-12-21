@@ -602,6 +602,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - A boca fica com uma bolha azul quando cheia; vale para 3 esguichos. O jato vira sozinho para o filhote mais perto.
 - **Aceite:** esguichar sem filhote por perto só faz graça e gasta nada.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/cena/terreno.js` (`fumaca` em `InstancedMesh` e `nuvensGrupo` mesclado com `P.juntar`, liberando ~14 chamadas), `dados.js` (`FIGURA_GOTA` e `m7`), `missoes.js` (`aguaNaBoca`, `encheuBoca`, `esguicharBanho`, `RAIO_BANHO = 9.0`, `CARGAS_AGUA_BOCA = 3`, `alvoDaMissao` e trava de `podeFazerMissao`), novo `cena/fase3-3d.js` (mamãe Braquiossauro, 3 filhotes, lama em `InstancedMesh`, bolha azul na boca, jato d'água de 16 gotas em `InstancedMesh`, sacudida alegre, sustinho e balão), `tela.js` (`1.036` linhas, limite `1.200`) e `tests/vale-dos-dinos-fase3.test.js` (`10/10`).
+> - **Medidas (Chrome `GPU=1`, 1366×768):** teste ao vivo com teclas reais encheu a boca no lago (`agua=3`, `bolhaVisivel=true`), limpou os 3 filhotes com jato automático e concluiu `m7` (`feita=true`, `agua=0`, `falas=0`, `erros=[]`). Varredura 360° em todos os pontos da M7 (após `DIST_VISIVEL = 72` e `castShadow = false` nos 3 filhotes pequenos): `maxCalls=69` (limite 80), `maxTri=240.355` (limite 250 mil) em `m7-filhote-2` `rumo=270`. Captura: `docs/planos/p21-capturas/3b-banho.jpg`.
+> - **Verificação:** `vale-dos-dinos-fase3.test.js` (`10/10`), `vale-dos-dinos-ajuda.test.js` (`5/5`), `typecheck` e `build` (SW 459 itens) limpos.
+> - **Pendências:** nenhuma na 3B. Próxima: Etapa 3C (Missão 8, Escorregador).
+
 **3C · Missão 8, Escorregador**
 - Pedras altas fixas nos 3 pontos. O filhote desce pela curva do pescoço e das costas, por osso, em 1,6 s.
 - **Aceite:** funciona dos 4 lados da pedra; o filhote nunca atravessa o corpo.

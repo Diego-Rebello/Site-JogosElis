@@ -13,6 +13,13 @@ import {
   pegarEstrelasComPescoco,
   podePegarEstrela,
 } from '../rael/vale-dos-dinos/estrelas.js';
+import {
+  CARGAS_AGUA_BOCA,
+  PONTO_ENCHER_BOCA,
+  criarEstadoMissoes,
+  esguicharBanho,
+  passoMissoes,
+} from '../rael/vale-dos-dinos/missoes.js';
 import { criarSalvoPadrao } from '../rael/vale-dos-dinos/salvar.js';
 import * as V from '../rael/vale-dos-dinos/vale.js';
 
@@ -85,6 +92,9 @@ describe('Vale dos Dinos — Etapa 3A: Braquiossauro, lago e pescoço', () => {
       m4: { feita: true, vezes: 1 },
       m5: { feita: true, vezes: 1 },
       m6: { feita: true, vezes: 1 },
+      m7: { feita: true, vezes: 1 },
+      m8: { feita: true, vezes: 1 },
+      m9: { feita: true, vezes: 1 },
     };
     const semChao = V.ESTRELAS.filter(e => e.como !== 'agua' && e.como !== 'pescoco' && e.como !== 'voo').map(e => e.id);
 
@@ -212,5 +222,66 @@ describe('Vale dos Dinos — Etapa 3A: Braquiossauro, lago e pescoço', () => {
       if (lago.atualizar(t, { parado: false }).respingoPeixe) respingos += 1;
     }
     expect(respingos).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('Vale dos Dinos — Etapa 3B: Missão 7 (Banho dos filhotes)', () => {
+  it('entrar no lago enche a boca com 3 cargas; sem filhote por perto não gasta água; limpar os 3 conclui M7', () => {
+    const salvo = { ...criarSalvoPadrao(), nascidos: ['rex', 'tri', 'braq'] };
+    const est = criarEstadoMissoes(salvo);
+
+    // Sem Braquiossauro não enche boca e M7 espera
+    expect(passoMissoes(est, { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, especie: 'rex', nascidos: ['rex'] }).encheuBoca).toBe(false);
+    const av = passoMissoes(est, { ...V.PONTO_POR_ID['m7-praia'], especie: 'rex', nascidos: ['rex'] });
+    expect(av.iniciou).toBeNull();
+    expect(av.avisoDino).toEqual({ especieNecessaria: 'braq', nascido: false });
+
+    // Braquiossauro entrando no lago enche a boca (3 cargas)
+    const rEnche = passoMissoes(est, { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, especie: 'braq', nascidos: ['rex', 'tri', 'braq'] });
+    expect(rEnche.encheuBoca).toBe(true);
+    expect(est.aguaNaBoca).toBe(CARGAS_AGUA_BOCA);
+
+    // Esguichar longe de filhote faz graça e NÃO gasta água
+    const rLonge = esguicharBanho(est, { x: 0, z: 34, especie: 'braq', nascidos: ['rex', 'tri', 'braq'] });
+    expect(rLonge.esguichou).toBe(true);
+    expect(rLonge.gastou).toBe(false);
+    expect(est.aguaNaBoca).toBe(CARGAS_AGUA_BOCA);
+
+    // Outro dino não esguicha
+    expect(esguicharBanho(est, { ...V.PONTO_POR_ID['m7-filhote-1'], especie: 'rex', nascidos: ['rex', 'tri', 'braq'] }).esguichou).toBe(false);
+
+    // Limpar os 3 filhotes conclui M7 e gasta 1 carga por filhote
+    for (const [i, id] of ['m7-filhote-1', 'm7-filhote-2', 'm7-filhote-3'].entries()) {
+      const p = V.PONTO_POR_ID[id];
+      const r = esguicharBanho(est, { x: p.x + 5, z: p.z, especie: 'braq', nascidos: ['rex', 'tri', 'braq'] });
+      expect(r.gastou).toBe(true);
+      expect(r.alvo?.indice).toBe(i);
+      expect(est.aguaNaBoca).toBe(CARGAS_AGUA_BOCA - i - 1);
+      if (i === 2) expect(r.concluiu?.id).toBe('m7');
+    }
+    expect(est.concluidas.m7?.feita).toBe(true);
+  });
+
+  it('ajuda da M7 aponta para o lago sem água e para o filhote sujo com água na boca', () => {
+    const salvo = {
+      ...criarSalvoPadrao(),
+      nascidos: ['rex', 'tri', 'braq'],
+      missoes: {
+        m1: { feita: true, vezes: 1 },
+        m2: { feita: true, vezes: 1 },
+        m3: { feita: true, vezes: 1 },
+        m4: { feita: true, vezes: 1 },
+        m5: { feita: true, vezes: 1 },
+        m6: { feita: true, vezes: 1 },
+      },
+      atual: { id: 'm7', itens: [false, false, false] },
+    };
+    const est = criarEstadoMissoes(salvo);
+    const semAgua = escolherAlvoAjuda({ salvo, dino: 'braq', x: 44, z: 7, estadoMissoes: est, capitulos: 3 });
+    expect(semAgua.chave).toBe('m:m7:lago');
+
+    est.aguaNaBoca = 2;
+    const comAgua = escolherAlvoAjuda({ salvo, dino: 'braq', x: 44, z: 7, estadoMissoes: est, capitulos: 3 });
+    expect(comAgua.chave).toMatch(/^m:m7:item:/);
   });
 });
