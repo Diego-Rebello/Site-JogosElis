@@ -461,6 +461,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Aceite:** capturas `jogo` e `tela-pausa` iguais, com ± 4 px; **nenhuma palavra visível além dos nomes das teclas**, conferido lendo o
   texto da página; todo botão tem `aria-label`; de 360 px a 1.920 px, nada se sobrepõe.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/hud.js`, `vale-dos-dinos.css`, figuras `public/figuras/dinos/{ovo-pintado,pedra,filhote}.svg`, ligação das telas `escolha`/`jogo`/`pausa` em `tela.js` e `tests/vale-dos-dinos-hud.test.js`.
+> - **Acessibilidade e movimento:** overlay de pausa com `role="dialog" aria-modal="true"` e `inert` no HUD subjacente; `:focus-visible` contrastante; animações de pulso, pulo e onda só em `@media (prefers-reduced-motion: no-preference)`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** todas as caixas `[data-ref]` (`comecar`, `estrelas`, `missao`, `casa`, `pausa`, `dino`, `ajuda`, `continuar`) **idênticas (0 px de diferença)** a `docs/planos/p21-referencia/capturas/medidas.json`. Texto visível: `""` em `escolha`, `"1 Enter"` em `jogo` e `tela-pausa` (zero palavras). Botões sem `aria-label`: `0`. Em `360×640`, `768×1024`, `1366×768` e `1920×1080`: 0 botões `< 64 px`, 0 sobreposições, 0 rolagem horizontal (ajustado breakpoint de `760px` para `900px` para evitar sobreposição em `768px`). `jogo`: `calls=38` (limite 80), `tri=208.984` (limite 250 mil), 0 erros. Capturas: `docs/planos/p21-capturas/1b-escolha.jpg`, `1b-jogo.jpg` e `1b-tela-pausa.jpg`.
+> - **Verificação:** `vale-dos-dinos-0a.test.js` (5/5), `vale-dos-dinos-estrelas.test.js` (5/5), `vale-dos-dinos-hud.test.js` (3/3), `typecheck` e `build` (SW com 458 itens) limpos.
+> - **Pendências:** na tela `escolha`, as estrelas da trilha da clareira aparecem no fundo atrás dos dinos (sem atrapalhar o botão); a mamãe e o balão entram na Etapa 1D. Próxima: Etapa 1C (a ajuda).
+
 **1C · A ajuda**
 - `ajuda.js`, `falas.js`, `caminho.js` e `marcas.js` (pegadas, facho, viagem da câmera), com tudo da seção 3.
 - **Testes:** a tabela 3.1 inteira; o teste que lê os arquivos; toda frase com até 12 palavras; caminho em menos de 8 ms.

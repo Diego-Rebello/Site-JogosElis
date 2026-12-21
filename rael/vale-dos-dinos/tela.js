@@ -5,10 +5,11 @@ import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cen
 import { tocar } from '../../shared/sons.js';
 import { lancarConfete } from '../../shared/confete.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, ORDEM_DINOS } from './dados.js';
+import { CAPITULOS_PRONTOS, FIGURA_OVO, ORDEM_DINOS } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
-import { criarEstadoEstrelas, passoEstrelas } from './estrelas.js';
+import { criarEstadoEstrelas, passoEstrelas, resumoRegiao } from './estrelas.js';
 import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
+import { criarHud } from './hud.js';
 import { criarVale } from './cena/terreno.js';
 import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
 import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
@@ -49,6 +50,7 @@ if (import.meta.env.DEV) {
     em,
     passo: url.get('passo') || '',
     qualidade: url.get('qualidade') || 'normal',
+    tela: url.get('tela') || '',
   };
 }
 
@@ -115,10 +117,23 @@ if (!rend) {
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   const retratos = gerarRetratos(rend.renderer);
+  const hud = criarHud(document.getElementById('hud'), {
+    retratos,
+    aoComecar: entrarNoJogo,
+    aoTrocarDino: (esp) => trocarDinoAtivo(esp),
+    aoAcao: () => {},
+    aoAjuda: () => {},
+    aoPausa: () => definirPausa(true),
+    aoContinuar: () => definirPausa(false),
+  });
   const dinosNaCena = [];
+  const dinosEscolha = [];
   let estadoAndar = null;
   let dinoAtivo = null;
   let tempoPoeira = 0;
+  let telaAtual = 'escolha';
+  let regiaoHudAtual = null;
+  let novaEstrelaTimer = 0;
 
   function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
     const d = criarDino(especie, opcoes);
@@ -128,6 +143,75 @@ if (!rend) {
     cena.add(d.raiz);
     dinosNaCena.push({ dino: d, pose });
     return d;
+  }
+
+  function limparEntrada() {
+    entrada.frente = false;
+    entrada.tras = false;
+    entrada.esquerda = false;
+    entrada.direita = false;
+  }
+
+  function limparDinosEscolha() {
+    while (dinosEscolha.length > 0) {
+      const d = dinosEscolha.pop();
+      cena.remove(d.raiz);
+      descartarDino(d);
+    }
+  }
+
+  function montarDinosEscolha() {
+    limparDinosEscolha();
+    [['rex', -4.8], ['tri', -1.6], ['braq', 2.0], ['ptero', 5.4]].forEach(([e, x]) => {
+      const d = criarDino(e);
+      posar(d, { t: 0.6 });
+      d.raiz.position.set(x, V.alturaDoChao(x, 27), 27);
+      d.raiz.rotation.y = giroDoRumo(172);
+      if (e === 'braq') d.raiz.scale.setScalar(0.62);
+      cena.add(d.raiz);
+      dinosEscolha.push(d);
+    });
+    camera.fov = 42;
+    camera.position.set(0.3, 4.6, 38);
+    camera.lookAt(0.3, 3.3, 26);
+    camera.updateProjectionMatrix();
+    apontarSol(0, 27, 12);
+  }
+
+  function atualizarHudEstrelas(regiaoId, nova = false) {
+    const resumo = resumoRegiao(estadoEstrelas, regiaoId, { capitulos: CAPITULOS_PRONTOS });
+    hud?.atualizarEstrelas({ pegas: resumo.pegas, total: resumo.total, nova });
+  }
+
+  function entrarNoJogo() {
+    if (telaAtual !== 'escolha') return;
+    tocar('clique');
+    limparDinosEscolha();
+    telaAtual = 'jogo';
+    const x = opcoesDev.em?.x ?? salvo.posicao.x;
+    const z = opcoesDev.em?.z ?? salvo.posicao.z;
+    const rumo = opcoesDev.em ? V.LARGADA.rumo : salvo.posicao.rumo;
+    const esp = opcoesDev.dino in DINOS ? opcoesDev.dino : (salvo.dino in DINOS ? salvo.dino : 'rex');
+    estadoAndar = criarEstadoAndar({ especie: esp, x, z, rumo });
+    dinoAtivo = colocarDino(esp, x, z, rumo, { modo: 'parado' });
+    camControle.posicionarImediato(estadoAndar);
+    apontarSol(x, z, 30);
+    regiaoHudAtual = V.regiaoDe(x, z).regiao.id;
+    hud?.atualizarDinos({ sou: esp, nascidos: salvo.nascidos });
+    atualizarHudEstrelas(regiaoHudAtual);
+    hud?.mostrarTela('jogo');
+  }
+
+  function definirPausa(pausar) {
+    if (ehVistaFixa || telaAtual === 'escolha') return;
+    if (pausar) {
+      limparEntrada();
+      telaAtual = 'pausa';
+      hud?.mostrarTela('pausa');
+    } else {
+      telaAtual = 'jogo';
+      hud?.mostrarTela('jogo');
+    }
   }
 
   function trocarDinoAtivo(novaEspecie) {
@@ -149,6 +233,7 @@ if (!rend) {
     dinosNaCena.push({ dino: novo, pose: { modo: 'parado' } });
     // Se trocou de braquiossauro dentro da água funda, este passo já leva para a beira mais perto.
     passoAndar(estadoAndar, {}, 0.01, { obstaculos });
+    hud?.atualizarDinos({ sou: novaEspecie, nascidos: salvo.nascidos });
     salvarAgora();
   }
 
@@ -199,7 +284,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -208,6 +293,8 @@ if (!rend) {
     cena.fog.near = 400;
     cena.fog.far = 700;
     apontarSol(0, 0, 130);
+    hud?.mostrarTela('escolha');
+    document.querySelector('[data-bloco="escolha"]')?.setAttribute('hidden', '');
   } else if (opcoesDev.vista === 'dinos') {
     [['ptero', -4.4], ['rex', -1.4], ['tri', 1.7], ['braq', 5.6]].forEach(([e, x], i) => {
       colocarDino(e, x, 26 + (e === 'braq' ? -1.2 : 0), 168 + i * 9, {
@@ -219,6 +306,7 @@ if (!rend) {
     camera.position.set(0.6, 5.0, 38.5);
     camera.lookAt(0.6, 4.6, 25);
     apontarSol(0, 26, 14);
+    document.querySelector('[data-bloco="escolha"]')?.setAttribute('hidden', '');
   } else if (opcoesDev.vista === 'filhotes') {
     const cores = [
       ['tri', null, null],
@@ -234,21 +322,32 @@ if (!rend) {
     camera.position.set(0, 4.3, 32.6);
     camera.lookAt(0, 2.9, 27);
     apontarSol(0, 27, 9);
+    document.querySelector('[data-bloco="escolha"]')?.setAttribute('hidden', '');
   } else if (opcoesDev.vista === 'costas') {
     colocarDino(especieInicial, 0, 28, 0, { modo: 'andar', passo: 1.1, giro: 0.6 });
     posicionarCameraAtras(0, 28, 0, CAMERA_DE_TRAS[especieInicial]);
     camera.position.lerp(new THREE.Vector3(0, 4, 28), 0.35);
+    document.querySelector('[data-bloco="escolha"]')?.setAttribute('hidden', '');
   } else if (opcoesDev.vista === 'jogo') {
     colocarDino(especieInicial, 1.5, 33, -4, { modo: 'andar', passo: 0.9 });
     posicionarCameraAtras(1.5, 33, -4, CAMERA_DE_TRAS[especieInicial]);
+    hud?.atualizarEstrelas({ pegas: 3, total: 10, nova: true });
+    hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_OVO, feitas: 1, total: 3 });
+    hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
+    hud?.mostrarTela(opcoesDev.tela === 'pausa' ? 'pausa' : 'jogo');
+  } else if (opcoesDev.vista === 'escolha') {
+    montarDinosEscolha();
+    telaAtual = 'escolha';
+    hud?.mostrarTela('escolha');
+  } else if (opcoesDev.em) {
+    // Em DEV com ?em=x,z entra direto no jogo para testes rápidos.
+    montarDinosEscolha();
+    telaAtual = 'escolha';
+    entrarNoJogo();
   } else {
-    const x = opcoesDev.em?.x ?? salvo.posicao.x;
-    const z = opcoesDev.em?.z ?? salvo.posicao.z;
-    const rumo = opcoesDev.em ? V.LARGADA.rumo : salvo.posicao.rumo;
-    estadoAndar = criarEstadoAndar({ especie: especieInicial, x, z, rumo });
-    dinoAtivo = colocarDino(especieInicial, x, z, rumo, { modo: 'parado' });
-    camControle.posicionarImediato(estadoAndar);
-    apontarSol(x, z, 30);
+    montarDinosEscolha();
+    telaAtual = 'escolha';
+    hud?.mostrarTela('escolha');
   }
   estrelas3d.atualizar(estadoEstrelas, {
     t: 0,
@@ -262,6 +361,20 @@ if (!rend) {
   if (!ehVistaFixa) {
     window.addEventListener('pagehide', salvarAgora);
     window.addEventListener('keydown', (e) => {
+      if (telaAtual === 'escolha') {
+        if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+          e.preventDefault();
+          entrarNoJogo();
+        }
+        return;
+      }
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+        e.preventDefault();
+        definirPausa(telaAtual !== 'pausa');
+        return;
+      }
+      if (telaAtual === 'pausa') return;
+
       const acao = TECLAS[e.code];
       if (acao) {
         e.preventDefault();
@@ -281,12 +394,7 @@ if (!rend) {
       const acao = TECLAS[e.code];
       if (acao) entrada[acao] = false;
     });
-    window.addEventListener('blur', () => {
-      entrada.frente = false;
-      entrada.tras = false;
-      entrada.esquerda = false;
-      entrada.direita = false;
-    });
+    window.addEventListener('blur', limparEntrada);
   }
 
   if (import.meta.env.DEV) {
@@ -313,8 +421,15 @@ if (!rend) {
 
   rend.iniciar(camera, cena, (dt, t) => {
     vale.atualizar(t, { parado: opcoesDev.parado, camera });
+    if (telaAtual === 'pausa') return;
     efeitos.atualizar(dt, { parado: opcoesDev.parado });
     if (opcoesDev.parado) return;
+
+    if (telaAtual === 'escolha') {
+      for (const d of dinosEscolha) posar(d, { t });
+      estrelas3d.atualizar(estadoEstrelas, { t, parado: false, dinoPos: null, camera, capitulos: CAPITULOS_PRONTOS });
+      return;
+    }
 
     if (estadoAndar && dinoAtivo) {
       const ev = passoAndar(estadoAndar, entrada, dt, { obstaculos });
@@ -353,15 +468,29 @@ if (!rend) {
         nascidos: salvo.nascidos,
         capitulos: CAPITULOS_PRONTOS,
       }, dt);
+      if (evEstrelas.avisoDino) {
+        hud?.mostrarAvisoDino(evEstrelas.avisoDino.especieNecessaria, evEstrelas.avisoDino.nascido);
+      }
+      const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
       if (evEstrelas.coletadas.length > 0) {
         for (const e of evEstrelas.coletadas) {
           efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
         }
         tocar('estrela');
         salvarAgora();
+        novaEstrelaTimer = 0.7;
+        regiaoHudAtual = novaRegiao;
+        atualizarHudEstrelas(regiaoHudAtual, true);
         if (evEstrelas.completouRegiao) {
+          hud?.celebrarEstrelas();
           lancarConfete();
         }
+      } else if (novaRegiao !== regiaoHudAtual) {
+        regiaoHudAtual = novaRegiao;
+        atualizarHudEstrelas(regiaoHudAtual, false);
+      } else if (novaEstrelaTimer > 0) {
+        novaEstrelaTimer = Math.max(0, novaEstrelaTimer - dt);
+        if (novaEstrelaTimer === 0) atualizarHudEstrelas(regiaoHudAtual, false);
       }
       estrelas3d.atualizar(estadoEstrelas, {
         t,
