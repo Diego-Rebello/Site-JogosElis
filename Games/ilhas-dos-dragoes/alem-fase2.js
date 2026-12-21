@@ -410,7 +410,67 @@ export function candidatosAcaoPegadas(estado) {
     }
   }
 
+  // Moita mexendo com o filhote brasa (etapa `fujao`, W4)
+  if (ip.etapa === 'fujao') {
+    const dm = dist(LUGARES_PEGADAS.moita);
+    if (dm <= RAIO_PEGADAS_E.moita && Math.abs(p.y - LUGARES_PEGADAS.moita.altura) <= 8) {
+      lista.push({ dist: dm, acao: { tipo: 'alem-fujao', rotulo: 'E: olhar a moita' } });
+    }
+  }
+
+  // Pegada de 4 m (aparece com o farol aceso)
+  if (farolAceso && ip.etapa === 'pegadona') {
+    const dpg = dist(LUGARES_PEGADAS.pegadona);
+    if (dpg <= RAIO_PEGADAS_E.pegadona && Math.abs(p.y - LUGARES_PEGADAS.pegadona.altura) <= 8) {
+      lista.push({ dist: dpg, acao: { tipo: 'alem-pegadona', rotulo: 'E: medir a pegada gigante' } });
+    }
+  }
+
+  // Presente `ramo` (W11: só aparece com farol aceso e enquanto não foi guardado)
+  if (farolAceso && !estado.alem.presentes?.ramo) {
+    const dr = dist(LUGARES_PEGADAS.ramo);
+    if (dr <= RAIO_PEGADAS_E.ramo && Math.abs(p.y - LUGARES_PEGADAS.ramo.altura) <= 7) {
+      lista.push({ dist: dr, acao: { tipo: 'alem-ramo', rotulo: 'E: pegar o ramo' } });
+    }
+  }
+
   return lista;
+}
+
+/** Solta o filhote brasa escondido na moita perto do farol (W4: só na folha 2). */
+export function soltarFujaoPegadas(estado) {
+  const ip = estadoPegadas(estado);
+  if (ip.etapa !== 'fujao') return { estado, eventos: [] };
+  const nomeBrasa = estado?.ilhaNova?.filhotes?.brasa?.nome || 'Filhote brasa';
+  const novo = atualizarEstadoIlha(estado, 'pegadas', { etapa: 'farol' }, { daVez: 'pegadas' });
+  return {
+    estado: novo,
+    eventos: [
+      { tipo: 'falaIlha', texto: FALAS_FASE2.fujaoSaiu, falante: nomeBrasa, duracao: 7, chave: 'fujao-brasa' },
+      { tipo: 'salvar' },
+    ],
+  };
+}
+
+/** Guarda o ramo brilhante perto da pegada de 4 m (W11: opcional na Fase 2, obrigatório na Fase 5). */
+export function pegarRamoPegadas(estado) {
+  const farois = estado?.alem?.farois ?? [];
+  if (!farois.includes('pegadas')) return { estado, eventos: [] };
+  if (estado?.alem?.presentes?.ramo) return { estado, eventos: [] };
+  const novo = {
+    ...estado,
+    alem: {
+      ...estado.alem,
+      presentes: { ...(estado.alem.presentes ?? {}), ramo: 'guardado' },
+    },
+  };
+  return {
+    estado: novo,
+    eventos: [
+      { tipo: 'falaIlha', texto: FALAS_FASE2.ramoGuardado, duracao: 6, chave: 'ramo-guardado' },
+      { tipo: 'salvar' },
+    ],
+  };
 }
 
 /** Acende o farol da Ilha das Pegadas (Etapa N2E — preparado desde a N2A). */

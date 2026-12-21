@@ -3290,6 +3290,26 @@ async function iniciarJogo() {
       }
       return;
     }
+    if (acao.tipo === 'alem-fujao') {
+      const a = alem();
+      if (a?.soltarFujaoPegadas) {
+        const res = a.soltarFujaoPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-ramo') {
+      const a = alem();
+      if (a?.pegarRamoPegadas) {
+        const res = a.pegarRamoPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
     if (acao.tipo === 'alem-dormir') {
       dormirAberto = true;
       const h = estado.relogio?.hora ?? 9;
@@ -4905,6 +4925,15 @@ async function iniciarJogo() {
           },
         });
         if (folhaDaCena === 2) {
+          const alvoNevoa = alem()?.nevoaAlvoFolha2?.(estado, estado.posicao, ultimoFatorNoite);
+          if (alvoNevoa) {
+            const passo = 55 * dt; // 430 -> 650 m em 4 s, sem saltos
+            const nearAtual = cena.fog.near;
+            const farAtual = cena.fog.far;
+            const proxNear = Math.abs(alvoNevoa[0] - nearAtual) <= passo ? alvoNevoa[0] : nearAtual + Math.sign(alvoNevoa[0] - nearAtual) * passo * 0.2;
+            const proxFar = Math.abs(alvoNevoa[1] - farAtual) <= passo ? alvoNevoa[1] : farAtual + Math.sign(alvoNevoa[1] - farAtual) * passo;
+            ceu.definirNevoaDaFolha?.(proxNear, proxFar);
+          }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
           espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
@@ -5025,6 +5054,15 @@ async function iniciarJogo() {
           },
         });
         if (folhaDaCena === 2) {
+          const alvoNevoa = alem()?.nevoaAlvoFolha2?.(estado, estado.posicao, ultimoFatorNoite);
+          if (alvoNevoa) {
+            const passo = 55 * dt; // 430 -> 650 m em 4 s, sem saltos
+            const nearAtual = cena.fog.near;
+            const farAtual = cena.fog.far;
+            const proxNear = Math.abs(alvoNevoa[0] - nearAtual) <= passo ? alvoNevoa[0] : nearAtual + Math.sign(alvoNevoa[0] - nearAtual) * passo * 0.2;
+            const proxFar = Math.abs(alvoNevoa[1] - farAtual) <= passo ? alvoNevoa[1] : farAtual + Math.sign(alvoNevoa[1] - farAtual) * passo;
+            ceu.definirNevoaDaFolha?.(proxNear, proxFar);
+          }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
           espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
@@ -5126,6 +5164,15 @@ async function iniciarJogo() {
           },
         });
         if (folhaDaCena === 2) {
+          const alvoNevoa = alem()?.nevoaAlvoFolha2?.(estado, estado.posicao, ultimoFatorNoite);
+          if (alvoNevoa) {
+            const passo = 55 * dt; // 430 -> 650 m em 4 s, sem saltos
+            const nearAtual = cena.fog.near;
+            const farAtual = cena.fog.far;
+            const proxNear = Math.abs(alvoNevoa[0] - nearAtual) <= passo ? alvoNevoa[0] : nearAtual + Math.sign(alvoNevoa[0] - nearAtual) * passo * 0.2;
+            const proxFar = Math.abs(alvoNevoa[1] - farAtual) <= passo ? alvoNevoa[1] : farAtual + Math.sign(alvoNevoa[1] - farAtual) * passo;
+            ceu.definirNevoaDaFolha?.(proxNear, proxFar);
+          }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
           espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
@@ -5316,6 +5363,15 @@ async function iniciarJogo() {
           },
         });
         if (folhaDaCena === 2) {
+          const alvoNevoa = alem()?.nevoaAlvoFolha2?.(estado, estado.posicao, ultimoFatorNoite);
+          if (alvoNevoa) {
+            const passo = 55 * dt; // 430 -> 650 m em 4 s, sem saltos
+            const nearAtual = cena.fog.near;
+            const farAtual = cena.fog.far;
+            const proxNear = Math.abs(alvoNevoa[0] - nearAtual) <= passo ? alvoNevoa[0] : nearAtual + Math.sign(alvoNevoa[0] - nearAtual) * passo * 0.2;
+            const proxFar = Math.abs(alvoNevoa[1] - farAtual) <= passo ? alvoNevoa[1] : farAtual + Math.sign(alvoNevoa[1] - farAtual) * passo;
+            ceu.definirNevoaDaFolha?.(proxNear, proxFar);
+          }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
           espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
@@ -5501,6 +5557,15 @@ async function iniciarJogo() {
           },
         });
         if (folhaDaCena === 2) {
+          const alvoNevoa = alem()?.nevoaAlvoFolha2?.(estado, estado.posicao, ultimoFatorNoite);
+          if (alvoNevoa) {
+            const passo = 55 * dt; // 430 -> 650 m em 4 s, sem saltos
+            const nearAtual = cena.fog.near;
+            const farAtual = cena.fog.far;
+            const proxNear = Math.abs(alvoNevoa[0] - nearAtual) <= passo ? alvoNevoa[0] : nearAtual + Math.sign(alvoNevoa[0] - nearAtual) * passo * 0.2;
+            const proxFar = Math.abs(alvoNevoa[1] - farAtual) <= passo ? alvoNevoa[1] : farAtual + Math.sign(alvoNevoa[1] - farAtual) * passo;
+            ceu.definirNevoaDaFolha?.(proxNear, proxFar);
+          }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
           espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }

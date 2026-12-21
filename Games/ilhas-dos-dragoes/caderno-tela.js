@@ -444,6 +444,16 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       filhos.push(pCur);
     }
 
+    if (registro && entrada.id === 'ilha-das-pegadas' && estado?.alem?.presentes?.ramo) {
+      const seloRamo = document.createElement('span');
+      seloRamo.className = 'presente-selo';
+      const imgR = document.createElement('img');
+      imgR.src = '/figuras/dragoes/ramo.svg';
+      imgR.alt = '';
+      seloRamo.append(imgR, document.createTextNode(estado.alem.presentes.ramo === 'entregue' ? 'Ramo do vale entregue' : 'Ramo do vale guardado'));
+      filhos.push(seloRamo);
+    }
+
     const selos = document.createElement('div');
     selos.className = 'onde-achei';
 

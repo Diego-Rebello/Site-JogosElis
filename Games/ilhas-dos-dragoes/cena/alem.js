@@ -17,6 +17,7 @@ import {
 import {
   criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso,
   modeloCacador, modeloPescocudo, modeloPterossauro, modeloTresDedos,
+  moitaDoFujao, pegadaGigante4m, ramoPresente,
 } from './pecas-pegadas.js';
 import {
   atualizarBichosPegadas, atualizarFilhotePegadas, criarBichosPegadas, criarFilhotePegadas,
@@ -83,6 +84,10 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let amigo = null;
   let grupoPegadas = null;
   let farolPegadas = null;
+  let moitaFujao = null;
+  let fujaoBrasa = null;
+  let pegadonaMalha = null;
+  let ramoMalha = null;
   let filhoteEstado = null;
   let filhoteMod = null;
   const trilhasCena = [];
@@ -149,6 +154,20 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       filhoteMod.raiz.name = 'alem-filhote-pescocudinho';
       filhoteMod.raiz.position.set(filhoteEstado.x, filhoteEstado.y, filhoteEstado.z);
       grupoPegadas.add(filhoteMod.raiz);
+
+      moitaFujao = por(moitaDoFujao(), LUGARES_PEGADAS.moita, grupoPegadas);
+      fujaoBrasa = montarDragao({ especie: 'brasa', idade: 0 });
+      fujaoBrasa.raiz.name = 'alem-fujao-brasa';
+      fujaoBrasa.raiz.position.set(LUGARES_PEGADAS.fujao.x, chao(LUGARES_PEGADAS.fujao.x, LUGARES_PEGADAS.fujao.z), LUGARES_PEGADAS.fujao.z);
+      fujaoBrasa.raiz.rotation.y = -1.2;
+      fujaoBrasa.raiz.visible = false;
+      grupoPegadas.add(fujaoBrasa.raiz);
+
+      pegadonaMalha = por(pegadaGigante4m(), LUGARES_PEGADAS.pegadona, grupoPegadas);
+      pegadonaMalha.visible = false;
+
+      ramoMalha = por(ramoPresente(), LUGARES_PEGADAS.ramo, grupoPegadas);
+      ramoMalha.visible = false;
     }
   }
 
@@ -188,6 +207,27 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       if (farolPegadas) {
         const aceso = Boolean(estado?.alem?.farois?.includes?.('pegadas'));
         farolPegadas.userData.atualizar(movimentoReduzido ? 0 : t, aceso);
+        const etapaPeg = estado?.alem?.ilhas?.pegadas?.etapa;
+        if (moitaFujao && !movimentoReduzido && etapaPeg === 'fujao') {
+          moitaFujao.rotation.z = Math.sin(t * 7.5) * 0.09;
+        } else if (moitaFujao) {
+          moitaFujao.rotation.z = 0;
+        }
+        if (fujaoBrasa) {
+          fujaoBrasa.raiz.visible = etapaPeg === 'farol' || etapaPeg === 'pegadona';
+          if (fujaoBrasa.raiz.visible) {
+            aplicarPose(fujaoBrasa, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+          }
+        }
+        if (pegadonaMalha) {
+          pegadonaMalha.visible = aceso;
+          if (aceso) pegadonaMalha.userData.atualizar(movimentoReduzido ? 0 : t);
+        }
+        if (ramoMalha) {
+          const temRamo = Boolean(estado?.alem?.presentes?.ramo);
+          ramoMalha.visible = aceso && !temRamo;
+          if (ramoMalha.visible) ramoMalha.userData.atualizar(movimentoReduzido ? 0 : t);
+        }
       }
       if (trilhasCena.length > 0) {
         const feitos = estado?.alem?.ilhas?.pegadas?.feitos ?? [];

@@ -638,6 +638,16 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     );
   }
 
+  /** Atualiza suavemente o alcance da névoa da folha 2 (ex.: 430 → 650 m em 4 s ao acender um farol). */
+  function definirNevoaDaFolha(near, far) {
+    if (!nevoaDaFolha) return;
+    nevoaDaFolha = {
+      dia: [near, far],
+      noite: [Math.max(50, near - 10), Math.max(380, far - 50)],
+    };
+    aplicarNevoa(near, far);
+  }
+
   /**
    * Troca o céu para o de outra folha do mapa, antes de montar o resto da cena: as cores, a névoa (a mesma
    * em todas as qualidades) e o lugar das nuvens. Vaga-lumes, lanterna do Ninho e chuva ficam na folha 1.
@@ -820,6 +830,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     pintarNevoaTemporaria,
     restaurarNevoaTemporaria,
     vestirFolha,
+    definirNevoaDaFolha,
     definirSubmerso,
     get submerso() {
       return submersoAtual;
