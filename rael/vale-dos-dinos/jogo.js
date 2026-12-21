@@ -31,6 +31,7 @@ export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
       x: estadoAndar.x,
       z: estadoAndar.z,
       nascidos: salvo.nascidos,
+      dt,
     });
     const precisaSalvar = evEstrelas.coletadas.length > 0
       || evMissoes.entregou.length > 0

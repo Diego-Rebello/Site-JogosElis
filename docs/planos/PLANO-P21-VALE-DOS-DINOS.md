@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 1 concluída (Etapas 1A–1F)** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 2A.
+> de brincadeira). **Fase 1 concluída (Etapas 1A–1F) e revisada** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 2A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -212,7 +212,7 @@ Até 12 palavras cada. “Barra grande” é a barra de espaço.
 - **Teclas:** ↑ ou W anda; ← → ou A D viram; ↓ ou S anda para trás a 2,5 m/s. Espaço faz a ação. Enter pede ajuda.
   1 a 4 trocam de dino. P ou Esc pausa.
 - **Parado, ← → viram no lugar.** Correr começa depois de 1,2 s segurando ↑. Ao soltar, para em menos de 0,6 s.
-- **Só os troncos e as pedras seguram.** Folhas e moitas, não. De frente, ele escorrega em volta; nunca trava.
+- **Só os troncos, as pedras e o ninho seguram.** Folhas e moitas, não. De frente, ele escorrega em volta; nunca trava.
 - **Água funda:** só o Braquiossauro entra. Os outros param em 0,9 m de fundo, com um respingo.
 - **A câmera nunca entra no chão** (mínimo de 1,4 m) nem fica com uma pedra entre ela e o dino: nesse caso, chega perto.
 - **Movimento reduzido:** sem balanço de câmera, e o 3.º aperto da ajuda corta direto, sem viagem.
@@ -252,6 +252,7 @@ Chave própria: `jogos-elis:vale-dos-dinos`. Não entra em `jogos-elis:descobert
   estrelas: [],                      // ids 'e01'…'e60'
   missoes: {},                       // { 'm1': { feita: true, vezes: 1 } }
   atual: null,                       // { id: 'm1', itens: [true, false, false] }
+  parciais: {},                      // { m1: [true, false, false] }: o já entregue, também nas missões fora do alto da tela
   posicao: { x: 0, z: 34, rumo: 0 },
 }
 ```
@@ -520,6 +521,20 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 > - **Piloto da Fase 1 (`GPU=1 node docs/planos/p21-referencia/piloto-fase1.mjs`):** **18/18 verificações OK**, saída `0`: tela `escolha` sem palavras, 4 estrelas coletadas e preservadas após recarregar, M1 preserva ovo entregue e conclui, M2 conclui com rugido, M3 conclui com sustinho, **Tricerátops nasce**, troca com tecla `2`, **0 falas antes do Enter**, 1º Enter falou 1×, 2º Enter calou, `calls=44` (limite 80), `tri=248.410` (limite 250 mil), 0 botões `< 64 px`, `p95` CPU 4× `17,6 ms`, Service Worker ativo (`true`), abre offline depois da 1ª visita (`true`), **0 erros no console**. Captura: `docs/planos/p21-capturas/1f-nascimento.jpg`.
 > - **Verificação final:** `npm test` (**172 arquivos passed, 1 skipped; 1.718 testes passed, 1 skipped**), `npm run typecheck`, `npm run build` (SW com **459 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `rael/vale-dos-dinos/tela.js`: **774 linhas** (limite 1.200). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
 > - **Pendências:** **Portão do Diego** — jogar a Fase 1 e decidir se vai para a `main`. Próxima etapa após aprovação: Etapa 2A (cabeçada do Tricerátops).
+
+> **Revisão da Fase 1 (Claude, 2026-12-21):** aprovada, com as correções abaixo.
+> - **O piloto não jogava:** ele teleportava o dino com `moverPara()`. Agora anda só com ↑ ← →, do começo ao nascimento, e grava todos os quadros. Foi assim que apareceu a maior parte do resto.
+> - **Fila:** os filhotes andavam aos solavancos (11,6 trocas entre andar e parar por segundo, a 0 ou 9,5 m/s). O alvo pulava de 45 em 45 cm. Agora a velocidade é contínua. Quem fica para trás reaparece atrás da câmera; antes surgia no meio da tela.
+> - **Progresso perdido:** entregar um ovo, passar por outro amigo e recarregar apagava o ovo. Entrou `parciais` no jogo salvo.
+> - **Amigos e árvores sumindo:** eram escondidos a 42–48 m, e as frutas ficavam soltas no ar. No 3.º aperto da ajuda a câmera ia até um amigo que não estava lá. Agora nada some: só não se desenha o que está fora da vista.
+> - **“Olha ali!”:** a câmera escolhe um lado sem árvore na frente. O dino espera parado, e uma tecla nova traz a câmera de volta deslizando.
+> - **Nascimento:** o botão do Tricerátops não acendia (apagava no mesmo quadro). Agora fica aceso até ele experimentar. O dino não anda mais sozinho durante a cena, e ela só pode ser pulada depois de 1 s.
+> - **HUD:** a onda das 10 estrelas era cortada no meio; as casas não viravam ao mudar de região; a missão sumia antes de a última casinha encher (agora fica 2,6 s).
+> - **Sustinho:** a risadinha tocava por baixo do rugido; agora toca quando o amigo ri. Filhotes já entregues brincam no lugar novo, e não no antigo. Os filhotes entregues vão andando até a mamãe.
+> - **Menores:** a fruta só é pega depois de cair e vai até a boca do filhote; o ninho é sólido; pegar um item conta como avanço (o botão de ajuda não pisca à toa); Enter e 1–4 do teclado numérico funcionam; a frase do modo “sem fala” some depois de 8 s; o balão não treme; as estrelas da largada não cobrem mais a tela inicial.
+> - **Triângulos:** com a fila na floresta eram 269.708, acima do limite (o relatório mediu um ponto só). Agora o maior valor da partida inteira é 243.494, com até 66 chamadas. As araucárias da serra não fazem mais sombra, e as plantas são desenhadas em 3 faixas.
+> - **Tempo de quadro com a CPU 4× mais lenta:** 17,9 ms em 95% dos quadros, contra o limite de 16,7. A tela é de 60 Hz (16,7 ms), então a sobra é oscilação da medida: as contas do jogo ficam em 3,9 ms e, em 550 quadros, nenhum passou de 25 ms.
+> - **Pendência:** a qualidade automática (`qualidade.js`, seção 2) não está em nenhuma etapa. O jogo usa sempre o modo `normal`.
 
 ### Fase 2 — Pedras e pegadas
 

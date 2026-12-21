@@ -7,7 +7,7 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, FIGURA_FRUTO, FIGURA_OVO, FIGURA_SOM, ORDEM_DINOS } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_SOM, ORDEM_DINOS } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, resumoRegiao } from './estrelas.js';
@@ -28,6 +28,9 @@ import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
 
 const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
+
+/** Tela inicial: as estrelas da trilha da largada ficariam na frente dos dinos e do botão. */
+const atrasDosDinos = e => (CAPITULO_POR_COMO[e.como] ?? 99) <= CAPITULOS_PRONTOS && !(Math.abs(e.x) < 6 && e.z > 18);
 
 const CEU = Object.freeze({ alto: 0x3f8fe0, baixo: 0xcfeeff });
 
@@ -77,7 +80,7 @@ if (!rend) {
   if (telaSemWebgl) telaSemWebgl.hidden = false;
 } else {
   const cena = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 700);
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 700);
   cena.background = new THREE.Color(CEU.baixo);
   cena.fog = new THREE.Fog(CEU.baixo, 95, 330);
 
@@ -160,13 +163,13 @@ if (!rend) {
       const fachoEm = itens.includes('facho') ? { x: alvo.x, z: alvo.z } : null;
       marcas.mostrar({ pegadas, fachoEm, duracao: 12 });
       if (itens.includes('camera')) {
-        camControle.iniciarViagem({ x: alvo.x, z: alvo.z }, { movimentoReduzido });
+        camControle.iniciarViagem({ x: alvo.x, z: alvo.z }, { de: estadoAndar, movimentoReduzido });
       }
     },
   });
 
   function pedirAjudaAgora() {
-    if (!estadoAndar || telaAtual !== 'jogo') return;
+    if (!estadoAndar || telaAtual !== 'jogo' || missoes3d.eclosaoAtiva()) return;
     const alvo = escolherAlvoAjuda({
       salvo,
       dino: estadoAndar.especie,
@@ -186,6 +189,9 @@ if (!rend) {
   let telaAtual = 'escolha';
   let regiaoHudAtual = null;
   let novaEstrelaTimer = 0;
+  let dinoRecemNascido = null; // o botão dele fica aceso até o jogador experimentar
+  let missaoCompleta = null;   // { resumo, falta }: as casinhas cheias ficam um instante na tela
+  let risadaPendente = false;  // uma risadinha por rugido, mesmo com vários amigos
 
   function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
     const d = criarDino(especie, opcoes);
@@ -232,7 +238,7 @@ if (!rend) {
 
   function atualizarHudEstrelas(regiaoId, nova = false) {
     const resumo = resumoRegiao(estadoEstrelas, regiaoId, { capitulos: CAPITULOS_PRONTOS });
-    hud?.atualizarEstrelas({ pegas: resumo.pegas, total: resumo.total, nova });
+    hud?.atualizarEstrelas({ regiao: regiaoId, pegas: resumo.pegas, total: resumo.total, nova });
   }
 
   function entrarNoJogo() {
@@ -269,7 +275,7 @@ if (!rend) {
   }
 
   function executarAcao() {
-    if (!estadoAndar || telaAtual !== 'jogo' || acaoCooldown > 0) return;
+    if (!estadoAndar || telaAtual !== 'jogo' || acaoCooldown > 0 || missoes3d.eclosaoAtiva()) return;
     if (estadoAndar.especie === 'rex') {
       acaoModo = 'rugir';
       acaoTimer = 0.65;
@@ -297,9 +303,7 @@ if (!rend) {
         estadoMissoes,
         fila,
       });
-      if (sustoRes.riu) {
-        tocar('risadinha');
-      }
+      if (sustoRes.riu) risadaPendente = true;
     } else if (estadoAndar.especie === 'tri') {
       acaoModo = 'cabecada';
       acaoTimer = 0.5;
@@ -339,6 +343,8 @@ if (!rend) {
     if (!salvo.nascidos.includes(novaEspecie)) return;
     const anterior = dinoAtivo;
     estadoAndar.especie = novaEspecie;
+    acaoTimer = 0; // o gesto era do outro dino
+    if (dinoRecemNascido === novaEspecie) dinoRecemNascido = null;
     salvo.dino = novaEspecie;
     const novo = criarDino(novaEspecie);
     novo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
@@ -363,6 +369,7 @@ if (!rend) {
       hud?.atualizarBalao(null);
       return;
     }
+    camera.updateMatrixWorld(); // sem isto o balão usa a câmera do quadro anterior e treme
     vProj.set(dados.mundo[0], dados.mundo[1], dados.mundo[2]).project(camera);
     if (vProj.z > 1 || vProj.z < -1) {
       hud?.atualizarBalao(null);
@@ -471,6 +478,7 @@ if (!rend) {
     hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_OVO, feitas: 1, total: 3 });
     hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
     hud?.mostrarTela(opcoesDev.tela === 'pausa' ? 'pausa' : 'jogo');
+    projetarBalao({ mundo: [6, V.alturaDoChao(6, 3) + 3.6, 3], figura: FIGURA_OVO, quantidade: 2 });
   } else if (opcoesDev.vista === 'ajuda') {
     colocarDino(especieInicial, 4, 24, 55, { modo: 'parado' });
     posicionarCameraAtras(4, 24, 84, CAMERA_DE_TRAS[especieInicial]);
@@ -525,7 +533,7 @@ if (!rend) {
     dinoPos: estadoAndar,
     camera,
     capitulos: CAPITULOS_PRONTOS,
-    filtro: opcoesDev.vista === 'vale' ? () => true : null,
+    filtro: opcoesDev.vista === 'vale' ? () => true : (telaAtual === 'escolha' && opcoesDev.vista === 'escolha' ? atrasDosDinos : null),
   });
 
   if (!ehVistaFixa) {
@@ -536,23 +544,21 @@ if (!rend) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ajudaCtrl.parar();
     });
-    window.addEventListener('pointerdown', () => {
-      const ecl = missoes3d.eclosaoAtiva();
-      if (ecl && ecl.tempo >= 0.25) {
-        missoes3d.encerrarEclosao();
-        if (estadoAndar) camControle.posicionarImediato(estadoAndar);
-      }
-    });
+    // Ele costuma chegar aqui apertando teclas: 1 s de espera evita pular o nascimento sem querer.
+    const pularEclosao = () => {
+      if (!((missoes3d.eclosaoAtiva()?.tempo ?? 0) >= 1)) return;
+      missoes3d.encerrarEclosao();
+      if (estadoAndar) camControle.posicionarImediato(estadoAndar);
+    };
+    window.addEventListener('pointerdown', pularEclosao);
     window.addEventListener('keydown', (e) => {
-      const ecl = missoes3d.eclosaoAtiva();
-      if (ecl && ecl.tempo >= 0.25 && !e.repeat) {
+      if (missoes3d.eclosaoAtiva() && telaAtual === 'jogo') {
         e.preventDefault();
-        missoes3d.encerrarEclosao();
-        if (estadoAndar) camControle.posicionarImediato(estadoAndar);
+        if (!e.repeat) pularEclosao();
         return;
       }
       if (telaAtual === 'escolha') {
-        if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+        if ((e.key === 'Enter' || e.code === 'Space') && !e.repeat) {
           e.preventDefault();
           entrarNoJogo();
         }
@@ -565,7 +571,7 @@ if (!rend) {
       }
       if (telaAtual === 'pausa') return;
 
-      if (e.code === 'Enter') {
+      if (e.key === 'Enter') { // o do teclado numérico também
         e.preventDefault();
         if (!e.repeat) pedirAjudaAgora();
         return;
@@ -574,7 +580,7 @@ if (!rend) {
       const acao = TECLAS[e.code];
       if (acao) {
         e.preventDefault();
-        camControle.cancelarViagem();
+        if (!e.repeat) camControle.cancelarViagem();
         entrada[acao] = true;
         return;
       }
@@ -583,7 +589,7 @@ if (!rend) {
         if (!e.repeat) executarAcao();
         return;
       }
-      const num = /^Digit([1-4])$/.exec(e.code);
+      const num = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
       if (num && !e.repeat) {
         trocarDinoAtivo(ORDEM_DINOS[Number(num[1]) - 1]);
       }
@@ -616,6 +622,7 @@ if (!rend) {
       },
       executarAcao,
       regiaoAtual: () => (estadoAndar ? V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id : null),
+      emViagem: () => Boolean(camControle.emViagem()),
       alturaChaoCamera: () => V.alturaDoChao(camera.position.x, camera.position.z),
       dinos: dinosNaCena.map(({ dino }) => ({
         especie: dino.especie,
@@ -635,12 +642,14 @@ if (!rend) {
 
     if (telaAtual === 'escolha') {
       for (const d of dinosEscolha) posar(d, { t });
-      estrelas3d.atualizar(estadoEstrelas, { t, parado: false, dinoPos: null, camera, capitulos: CAPITULOS_PRONTOS });
+      estrelas3d.atualizar(estadoEstrelas, { t, parado: false, dinoPos: null, camera, filtro: atrasDosDinos });
       return;
     }
 
     if (estadoAndar && dinoAtivo) {
-      const ev = passoAndar(estadoAndar, entrada, dt, { obstaculos });
+      // Com a câmera longe (nascimento ou “olha ali”) ele não vê o dino: o dino espera parado.
+      const semVer = missoes3d.eclosaoAtiva() || camControle.emViagem();
+      const ev = passoAndar(estadoAndar, semVer ? {} : entrada, dt, { obstaculos });
       dinoAtivo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
       dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
       const rad = (estadoAndar.rumo * Math.PI) / 180;
@@ -681,25 +690,27 @@ if (!rend) {
         tocar('pop');
         if (evMissoes.pegou.missaoId === 'm3') {
           const fid = `m3-filhote-${evMissoes.pegou.indice + 1}`;
-          const pf = V.PONTO_POR_ID[fid];
-          if (pf) entrarNaFila(fila, fid, { x: pf.x, z: pf.z, rumo: estadoAndar.rumo });
+          const onde = missoes3d.tirarDoLugar(fid);
+          if (onde) entrarNaFila(fila, fid, onde);
         }
       }
       for (const ent of evMissoes.entregou) {
         missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
         if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
-        tocar('acerto');
       }
+      if (evMissoes.entregou.length > 0) tocar('acerto');
       if (evMissoes.concluiu) {
         missoes3d.celebrarConclusao(evMissoes.concluiu.id);
         tocar('vitoria');
         lancarConfete();
         const res = registrarRodada('vale-dos-dinos');
+        missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(evMissoes.concluiu.id), falta: 2.6 };
         if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
         if (evMissoes.concluiu.chocar && !salvo.nascidos.includes(evMissoes.concluiu.chocar)) {
           salvo.nascidos.push(evMissoes.concluiu.chocar);
+          dinoRecemNascido = evMissoes.concluiu.chocar;
           salvarAgora();
-          hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: evMissoes.concluiu.chocar });
+          marcas.limpar();
           missoes3d.iniciarEclosao(evMissoes.concluiu.chocar);
         }
       }
@@ -727,11 +738,16 @@ if (!rend) {
         salvarAgora();
       }
       passoFila(fila, estadoAndar, dt, { obstaculos });
-      hud?.atualizarMissao(missoes3d.resumoHudMissao(estadoMissoes));
-      const chamarDino = estadoMissoes.atual?.id === 'm2' && estadoAndar.especie !== 'rex' ? 'rex' : null;
+      if (missaoCompleta && (missaoCompleta.falta -= dt) <= 0) missaoCompleta = null;
+      hud?.atualizarMissao(missaoCompleta?.resumo ?? missoes3d.resumoHudMissao(estadoMissoes));
+      const chamarDino = estadoMissoes.atual?.id === 'm2' && estadoAndar.especie !== 'rex' ? 'rex' : dinoRecemNascido;
       hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: chamarDino });
-      hud?.atualizarAcao(iconeAcaoContextual());
-      missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
+      hud?.atualizarAcao(missoes3d.eclosaoAtiva() ? null : iconeAcaoContextual());
+      const { comecouARir } = missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
+      if (comecouARir && risadaPendente) {
+        risadaPendente = false;
+        tocar('risadinha');
+      }
       estrelas3d.atualizar(estadoEstrelas, {
         t,
         parado: opcoesDev.parado,
@@ -741,6 +757,7 @@ if (!rend) {
       });
 
       const avancou = evEstrelas.coletadas.length > 0
+        || Boolean(evMissoes.pegou)
         || evMissoes.entregou.length > 0
         || Boolean(evMissoes.concluiu);
       ajudaCtrl.atualizar(dt, { avancou });
@@ -755,8 +772,9 @@ if (!rend) {
       if (!emEclosao) {
         camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
       }
-      projetarBalao(emEclosao ? null : missoes3d.balaoAtivo(estadoMissoes, estadoAndar));
-      apontarSol(emEclosao ? V.NINHO.x : estadoAndar.x, emEclosao ? V.NINHO.z : estadoAndar.z, 30);
+      const foco = emEclosao ? V.NINHO : (camControle.emViagem() ?? estadoAndar);
+      apontarSol(foco.x, foco.z, 30);
+      projetarBalao(emEclosao ? null : missoes3d.balaoAtivo(estadoMissoes, foco));
     } else {
       estrelas3d.atualizar(estadoEstrelas, {
         t,

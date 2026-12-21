@@ -95,6 +95,7 @@ describe('Vale dos Dinos — Etapa 1A: estrelas e jogo salvo', () => {
       nascidos: ['rex', 'tri'],
       estrelas: ['e01', 'e02', 'e03'],
       missoes: { m1: { feita: true, vezes: 1 } },
+      parciais: { m1: [false, true, false] },
       atual: { id: 'm2', itens: [true, false, false] },
       posicao: { x: 4.5, z: 22.25, rumo: 90 },
     };

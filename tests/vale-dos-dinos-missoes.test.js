@@ -99,4 +99,35 @@ describe('Vale dos Dinos — Etapa 1D: motor de missões e Missão 1 (Ovos perdi
     expect(fimM3.entregou).toHaveLength(4);
     expect(fimM3.concluiu).toEqual({ id: 'm3', totalFeitas: 3, chocar: 'tri' });
   });
+
+  it('trocar de missão e recarregar não perde o que já foi entregue em nenhuma', () => {
+    const salvo = criarSalvoPadrao();
+    const est = criarEstadoMissoes(salvo);
+    const P = V.PONTO_POR_ID;
+    passoMissoes(est, P['m1-ovo-1']);
+    passoMissoes(est, V.NINHO);
+    expect(passoMissoes(est, P['m2-filhote']).iniciou).toBe('m2');
+    sincronizarSalvoMissoes(est, salvo);
+
+    const est2 = criarEstadoMissoes(normalizar(JSON.stringify(salvo)));
+    expect(est2.atual.id).toBe('m2');
+    expect(est2.parciais.m1).toEqual([true, false, false]);
+    expect(passoMissoes(est2, P['m1-mae']).iniciou).toBe('m1');
+    expect(est2.atual.itens).toEqual([true, false, false]);
+
+    // Missão já feita não volta para o alto da tela, mesmo com um salvo estranho.
+    const est3 = criarEstadoMissoes({ missoes: { m1: { feita: true, vezes: 1 } }, atual: { id: 'm1', itens: [true] } });
+    expect(est3.atual).toBeNull();
+  });
+
+  it('a fruta só é pega depois de cair no chão', () => {
+    const est = criarEstadoMissoes(criarSalvoPadrao());
+    const a = V.PONTO_POR_ID['m2-arvore-1'];
+    const [{ para }] = derrubarItensComRugido(est, { x: a.x, z: a.z + 2 });
+    expect(passoMissoes(est, { ...para, dt: 0.1 }).pegou).toBeNull();
+    let t = 0.1;
+    while (!passoMissoes(est, { ...para, dt: 0.05 }).pegou) t += 0.05;
+    expect(t).toBeGreaterThan(0.4);
+    expect(t).toBeLessThan(0.7);
+  });
 });

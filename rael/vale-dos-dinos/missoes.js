@@ -8,6 +8,8 @@ export const RAIO_INICIAR_AMIGO = 8.0;
 export const RAIO_PEGAR_ITEM = 2.4;
 export const RAIO_PEGAR_FILHOTE = 2.6;
 export const RAIO_RUGIDO_FRUTA = 7.0;
+/** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
+export const TEMPO_QUEDA_FRUTA = 0.55;
 
 export function destinoDaMissao(def) {
   if (!def?.destino) return null;
@@ -28,23 +30,26 @@ export function criarEstadoMissoes(salvo = {}) {
     }
   }
 
-  let atual = null;
+  // O que já foi entregue fica guardado em todas as missões, não só na do alto da tela.
   const parciais = {};
-  if (salvo.atual && MISSAO_POR_ID[salvo.atual.id]) {
-    const def = MISSAO_POR_ID[salvo.atual.id];
-    const itens = def.itens.map((_, i) => Boolean(salvo.atual.itens?.[i]));
-    if (!itens.every(Boolean)) {
-      atual = { id: def.id, itens };
-      parciais[def.id] = [...itens];
-    }
-  }
+  const guardar = (id, itensSalvos) => {
+    const def = MISSAO_POR_ID[id];
+    if (!def || concluidas[id]?.feita) return null;
+    const itens = def.itens.map((_, i) => Boolean(itensSalvos?.[i]));
+    if (itens.every(Boolean)) return null;
+    parciais[id] = itens;
+    return itens;
+  };
+  for (const [id, itens] of Object.entries(salvo.parciais ?? {})) guardar(id, itens);
+  const itensAtuais = salvo.atual ? guardar(salvo.atual.id, salvo.atual.itens) : null;
+  const atual = itensAtuais ? { id: salvo.atual.id, itens: itensAtuais } : null;
 
   return {
     atual,         // { id, itens: boolean[] } | null
     parciais,      // { [id]: boolean[] }
     concluidas,    // { [id]: { feita, vezes } }
     carregando: null, // { missaoId, indice } | null
-    derrubados: {},   // { [missaoId]: { [indice]: { x, z } } }
+    derrubados: {},   // { [missaoId]: { [indice]: { x, z, falta } } }  falta = segundos até chegar ao chão
     seguindo: [],     // índices de filhotes seguindo na missão `juntar` ativa
     emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
   };
@@ -85,7 +90,7 @@ export function derrubarItensComRugido(estado, { x, z } = {}) {
       const ang = Math.atan2(z - arvore.z, x - arvore.x);
       const fx = arvore.x + Math.cos(ang) * 1.9;
       const fz = arvore.z + Math.sin(ang) * 1.9;
-      estado.derrubados[def.id][i] = { x: fx, z: fz };
+      estado.derrubados[def.id][i] = { x: fx, z: fz, falta: TEMPO_QUEDA_FRUTA };
       derrubados.push({ missaoId: def.id, indice: i, de: { x: arvore.x, z: arvore.z }, para: { x: fx, z: fz } });
     }
   }
@@ -110,7 +115,7 @@ function concluirMissao(estado, def, nascidos, eventos) {
 
 export function passoMissoes(
   estado,
-  { x, z, nascidos = ['rex'] } = {},
+  { x, z, nascidos = ['rex'], dt = 1 } = {},
 ) {
   const eventos = {
     iniciou: null,
@@ -118,6 +123,10 @@ export function passoMissoes(
     entregou: [],      // [{ missaoId, indice, de, para }]
     concluiu: null,    // { id, totalFeitas, chocar }
   };
+
+  for (const caidos of Object.values(estado.derrubados)) {
+    for (const item of Object.values(caidos)) item.falta = Math.max(0, item.falta - dt);
+  }
 
   for (const def of MISSOES) {
     if (!def.ativa) continue;
@@ -144,7 +153,7 @@ export function passoMissoes(
           } else {
             pos = V.PONTO_POR_ID[def.itens[i]] ?? null;
           }
-          if (!pos) continue;
+          if (!pos || pos.falta > 0) continue;
           if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_PEGAR_ITEM) {
             ativarMissao(estado, def, eventos);
             estado.carregando = { missaoId: def.id, indice: i };
@@ -179,6 +188,7 @@ export function passoMissoes(
           estado.emFilaId = def.id;
           estado.seguindo.push(i);
           eventos.pegou = { missaoId: def.id, indice: i };
+          break; // um por passo: o evento leva um filhote só
         }
       }
 
@@ -207,6 +217,10 @@ export function sincronizarSalvoMissoes(estado, salvo) {
   salvo.missoes = {};
   for (const [id, v] of Object.entries(estado.concluidas)) {
     salvo.missoes[id] = { feita: Boolean(v.feita), vezes: Math.max(0, Math.floor(Number(v.vezes) || 0)) };
+  }
+  salvo.parciais = {};
+  for (const [id, itens] of Object.entries(estado.parciais)) {
+    if (itens.some(Boolean)) salvo.parciais[id] = [...itens];
   }
   salvo.atual = estado.atual ? { id: estado.atual.id, itens: [...estado.atual.itens] } : null;
 }

@@ -25,6 +25,7 @@ export function criarSalvoPadrao() {
     nascidos: ['rex'],
     estrelas: [],
     missoes: {},
+    parciais: {},
     atual: null,
     posicao: { x: V.LARGADA.x, z: V.LARGADA.z, rumo: V.LARGADA.rumo },
   };
@@ -83,6 +84,13 @@ export function normalizar(bruto) {
     }
   }
 
+  const parciais = {};
+  if (objetoPlano(dados.parciais)) {
+    for (const [id, itens] of Object.entries(dados.parciais)) {
+      if (IDS_MISSOES.has(id) && Array.isArray(itens)) parciais[id] = itens.slice(0, 12).map(Boolean);
+    }
+  }
+
   let atual = null;
   if (objetoPlano(dados.atual) && typeof dados.atual.id === 'string' && IDS_MISSOES.has(dados.atual.id)) {
     const itensBrutos = Array.isArray(dados.atual.itens) ? dados.atual.itens : [];
@@ -114,6 +122,7 @@ export function normalizar(bruto) {
     nascidos,
     estrelas,
     missoes,
+    parciais,
     atual,
     posicao,
   };

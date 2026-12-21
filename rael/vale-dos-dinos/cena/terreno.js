@@ -33,6 +33,16 @@ function plantar(geo, mat, lista, sombra = true) {
   return m;
 }
 
+/** O mesmo que `plantar`, em 3 faixas do vale: o que está fora da vista ou longe da sombra não é desenhado. */
+function plantarEmFaixas(geo, mat, lista) {
+  const g = new THREE.Group();
+  for (const daFaixa of [o => o.x < -20, o => Math.abs(o.x) <= 20, o => o.x > 20]) {
+    const itens = lista.filter(daFaixa);
+    if (itens.length) g.add(plantar(geo, mat, itens));
+  }
+  return g;
+}
+
 /** Cor do chão num ponto: a média de 5 deixa macia a divisa entre duas cores, sem quadradinhos. */
 const umaCor = new THREE.Color();
 function corMedia(x, z, c) {
@@ -145,9 +155,11 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   // ---- plantas, pedras e relva
   const de = tipo => itens.filter(i => i.tipo === tipo);
   const matPlanta = materialDePlanta();
-  grupo.add(plantar(geoSamambaiacu(), matPlanta, de('samambaiacu')));
-  grupo.add(plantar(geoCicadea(), matPlanta, de('cicadea')));
-  grupo.add(P.instanciar(P.araucaria(), de('araucaria').map(o => noChao(o, -0.3))));
+  grupo.add(plantarEmFaixas(geoSamambaiacu(), matPlanta, de('samambaiacu')));
+  grupo.add(plantarEmFaixas(geoCicadea(), matPlanta, de('cicadea')));
+  const araucarias = P.instanciar(P.araucaria(), de('araucaria').map(o => noChao(o, -0.3)));
+  araucarias.traverse((m) => { m.castShadow = false; }); // ficam na serra, além do alcance da sombra
+  grupo.add(araucarias);
   grupo.add(P.instanciar(P.rocha(0xa89c8e), de('pedra').map(o => noChao(o))));
 
   const relva = criarRelva(matPlanta, { escalaQuantidade: qualidade === 'leve' ? 0.5 : 1 });

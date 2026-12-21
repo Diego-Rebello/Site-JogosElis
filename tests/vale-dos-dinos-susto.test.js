@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criarSorteio } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { PROFUNDIDADE_LIMITE, criarEstadoAndar, obstaculosDoVale, passoAndar } from '../rael/vale-dos-dinos/andar.js';
-import { criarFila, entrarNaFila, passoFila } from '../rael/vale-dos-dinos/fila.js';
+import { DIST_TELEPORTE, RECUO_FORA_DA_VISTA, criarFila, entrarNaFila, passoFila } from '../rael/vale-dos-dinos/fila.js';
 import { criarEstadoMissoes, passoMissoes } from '../rael/vale-dos-dinos/missoes.js';
 import { criarSalvoPadrao } from '../rael/vale-dos-dinos/salvar.js';
 import {
@@ -137,12 +137,58 @@ describe('Vale dos Dinos — Etapa 1E: sustinho (D9) e fila de filhotes', () => 
       expect(Math.hypot(fila.filhotes[id].x - antes[i].x, fila.filhotes[id].z - antes[i].z)).toBeLessThan(0.05);
     });
 
-    // Teleporte quando líder se afasta > 25 m
+    // Líder longe demais: reaparecem atrás da câmera (fora da vista) e alcançam andando, sem outro salto.
     lider.x = 0;
     lider.z = 34;
+    lider.rumo = 0;
     passoFila(fila, lider, dt, { obstaculos });
     for (const id of fila.ordem) {
-      expect(Math.hypot(fila.filhotes[id].x - lider.x, fila.filhotes[id].z - lider.z)).toBeLessThan(12);
+      const f = fila.filhotes[id];
+      expect(f.z - lider.z).toBeGreaterThan(RECUO_FORA_DA_VISTA - 3); // olhando para o norte, atrás é +z
+      expect(Math.hypot(f.x - lider.x, f.z - lider.z)).toBeLessThanOrEqual(DIST_TELEPORTE);
     }
+    for (let step = 0; step < 300; step += 1) passoFila(fila, lider, dt, { obstaculos });
+    expect(Math.hypot(fila.filhotes.f1.x - lider.x, fila.filhotes.f1.z - lider.z)).toBeLessThan(3);
+  });
+
+  it('com o líder andando, a fila anda lisa: velocidade constante e a pose não pisca', () => {
+    for (const [nome, entrada] of [['reto', () => ({ frente: true })], ['curvas', s => ({ frente: true, esquerda: s % 240 > 120 })]]) {
+      const fila = criarFila();
+      const lider = criarEstadoAndar({ especie: 'rex', x: 0, z: 60, rumo: 0 });
+      ['f1', 'f2', 'f3', 'f4'].forEach((id, i) => entrarNaFila(fila, id, { x: i, z: 62 + i }));
+      const dt = 1 / 60;
+      let trocas = 0;
+      let maiorTranco = 0;
+      const antes = {};
+      for (let step = 0; step < 720; step += 1) {
+        passoAndar(lider, entrada(step), dt, { obstaculos: [] });
+        passoFila(fila, lider, dt, { obstaculos: [] });
+        for (const id of fila.ordem) {
+          const f = fila.filhotes[id];
+          const a = antes[id];
+          const vel = a ? Math.hypot(f.x - a.x, f.z - a.z) / dt : 0;
+          if (a && step > 180) {
+            if (a.andando !== f.andando) trocas += 1;
+            maiorTranco = Math.max(maiorTranco, Math.abs(vel - a.vel));
+          }
+          antes[id] = { x: f.x, z: f.z, andando: f.andando, vel };
+        }
+      }
+      expect(trocas, `${nome}: trocas de pose`).toBe(0);
+      expect(maiorTranco, `${nome}: maior mudança de velocidade num quadro (m/s)`).toBeLessThan(1.2);
+    }
+  });
+
+  it('a risadinha começa depois do pulo e da corrida, não junto com o rugido', () => {
+    const pos = V.PONTO_POR_ID['m1-mae'];
+    const amigo = criarAmigoSusto({ id: 'n1', x: pos.x, z: pos.z });
+    dispararSusto([amigo], { x: pos.x + 2, z: pos.z });
+    let riuEm = null;
+    let vezes = 0;
+    for (let t = 0; t < 5.2; t += 1 / 60) {
+      if (passoSusto([amigo], 1 / 60, {}).comecouARir) { vezes += 1; riuEm ??= t; }
+    }
+    expect(vezes).toBe(1);
+    expect(riuEm).toBeGreaterThan(1.2);
   });
 });

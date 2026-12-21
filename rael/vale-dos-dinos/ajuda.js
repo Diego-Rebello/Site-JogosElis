@@ -13,6 +13,7 @@ import * as V from './vale.js';
 export const DEBOUNCE_AJUDA_S = 0.4;
 export const RESET_AJUDA_S = 40;
 export const INTERVALO_CHAMAR_S = 60;
+const ROTEIRO_MS = 8000; // tempo para o adulto ler a frase, no modo sem fala
 
 export function criarEstadoAjuda() {
   return {
@@ -207,6 +208,7 @@ export function criarControladorAjuda({ aoEstado = null, aoRoteiro = null, aoMos
   const estado = criarEstadoAjuda();
   let geracao = 0;
   let timerChamando = 0;
+  let timerRoteiro = 0;
 
   function notificarEstado(valor) {
     aoEstado?.(valor);
@@ -215,6 +217,7 @@ export function criarControladorAjuda({ aoEstado = null, aoRoteiro = null, aoMos
   function parar() {
     geracao += 1;
     clearTimeout(timerChamando);
+    clearTimeout(timerRoteiro);
     estado.falando = false;
     pararFala();
     aoRoteiro?.('');
@@ -240,6 +243,7 @@ export function criarControladorAjuda({ aoEstado = null, aoRoteiro = null, aoMos
     }
 
     clearTimeout(timerChamando);
+    clearTimeout(timerRoteiro);
     aoMostrar?.(res.mostrar, alvo);
     aoRoteiro?.('');
 
@@ -259,6 +263,7 @@ export function criarControladorAjuda({ aoEstado = null, aoRoteiro = null, aoMos
       notificarEstado('');
       if (como === 'sem-fala') {
         aoRoteiro?.(res.fala);
+        timerRoteiro = setTimeout(() => aoRoteiro?.(''), ROTEIRO_MS);
       }
     });
     return res;

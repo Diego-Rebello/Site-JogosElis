@@ -6,39 +6,51 @@ import * as V from './vale.js';
 
 export const ESPACO_FILA = 2.1;
 export const DIST_TELEPORTE = 25;
+/** Quem ficou para trás reaparece a esta distância: atrás até da câmera do braquiossauro (13,5 m), fora da vista. */
+export const RECUO_FORA_DA_VISTA = 16;
 export const PASSO_RASTRO = 0.45;
 export const MAX_RASTRO = 300;
-export const VEL_FILHOTE = 9.5;
+export const VEL_FILHOTE = 11;
 export const RAIO_FILHOTE = 0.45;
 const SEPARACAO_MIN = 1.25;
-const ZONA_MORTA = 0.18;
+const PRESSA = 6;            // m/s por metro de atraso: a velocidade sobe e desce aos poucos, sem trancos
+const COMECA_A_ANDAR = 0.5;  // m/s; a folga entre os dois não deixa a pose piscar
+const PARA_DE_ANDAR = 0.2;
+const SALTO_DO_LIDER = 5;    // m num passo só: ele não andou até ali, o rastro velho não serve
 
 export function criarFila() {
   return {
     ordem: [],     // ids na ordem em que entraram
     rastro: [],    // [{ x, z, s }]
-    filhotes: {},  // { [id]: { id, x, y, z, rumo, passo, andando, sRastro } }
+    filhotes: {},  // { [id]: { id, x, y, z, rumo, passo, velocidade, andando } }
   };
 }
 
-function atualizarRastro(rastro, lx, lz) {
-  if (rastro.length === 0) return [{ x: lx, z: lz, s: 0 }];
+/** Rastro novo, reto, para trás do líder: a fila sempre tem para onde ir, mesmo antes de ele andar. */
+function semearRastro(lider) {
+  const rad = (lider.rumo * Math.PI) / 180;
+  const n = Math.ceil((RECUO_FORA_DA_VISTA + 4 * ESPACO_FILA) / PASSO_RASTRO);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const recuo = (n - i) * PASSO_RASTRO;
+    return { x: lider.x - Math.sin(rad) * recuo, z: lider.z + Math.cos(rad) * recuo, s: i * PASSO_RASTRO };
+  });
+}
+
+function atualizarRastro(rastro, lider) {
+  if (rastro.length === 0) return semearRastro(lider);
   let ult = rastro[rastro.length - 1];
-  let dx = lx - ult.x;
-  let dz = lz - ult.z;
-  let dist = Math.hypot(dx, dz);
+  let dist = Math.hypot(lider.x - ult.x, lider.z - ult.z);
+  if (dist > SALTO_DO_LIDER) return semearRastro(lider);
   if (dist < PASSO_RASTRO) return rastro;
-  const ux = dx / dist;
-  const uz = dz / dist;
+  const ux = (lider.x - ult.x) / dist;
+  const uz = (lider.z - ult.z) / dist;
   while (dist >= PASSO_RASTRO) {
     const novo = { x: ult.x + ux * PASSO_RASTRO, z: ult.z + uz * PASSO_RASTRO, s: ult.s + PASSO_RASTRO };
     rastro.push(novo);
     ult = novo;
     dist -= PASSO_RASTRO;
   }
-  if (rastro.length > MAX_RASTRO) {
-    rastro.splice(0, rastro.length - MAX_RASTRO);
-  }
+  if (rastro.length > MAX_RASTRO) rastro.splice(0, rastro.length - MAX_RASTRO);
   return rastro;
 }
 
@@ -93,29 +105,18 @@ function empurrarLivre(f, obstaculos, alturaDoChao, raioDoVale) {
 }
 
 function anguloSuave(atual, alvo, t) {
-  let diff = ((alvo - atual + 540) % 360) - 180;
+  const diff = ((alvo - atual + 540) % 360) - 180;
   return (atual + diff * t + 360) % 360;
 }
 
 export function entrarNaFila(fila, id, { x, z, rumo = 0, alturaDoChao = V.alturaDoChao } = {}) {
   if (fila.ordem.includes(id)) return;
   fila.ordem.push(id);
-  const sAtual = fila.rastro.length ? fila.rastro[fila.rastro.length - 1].s : 0;
-  fila.filhotes[id] = {
-    id,
-    x,
-    y: alturaDoChao(x, z),
-    z,
-    rumo,
-    passo: 0,
-    andando: false,
-    sRastro: sAtual,
-  };
+  fila.filhotes[id] = { id, x, y: alturaDoChao(x, z), z, rumo, passo: 0, velocidade: 0, andando: false };
 }
 
 export function limparFila(fila) {
   fila.ordem.length = 0;
-  fila.rastro.length = 0;
   fila.filhotes = {};
 }
 
@@ -125,69 +126,39 @@ export function passoFila(
   dt = 0,
   { obstaculos = [], alturaDoChao = V.alturaDoChao, raioDoVale = V.RAIO_DO_VALE } = {},
 ) {
-  if (!fila || !lider || fila.ordem.length === 0) return;
+  if (!fila || !lider) return;
+  // O rastro é guardado mesmo sem ninguém na fila: o primeiro filhote já entra andando por onde ele passou.
+  fila.rastro = atualizarRastro(fila.rastro, lider);
+  if (fila.ordem.length === 0) return;
   const h = Math.max(0, Math.min(0.1, dt));
-  fila.rastro = atualizarRastro(fila.rastro, lider.x, lider.z);
-  const sLider = fila.rastro[fila.rastro.length - 1].s;
-  const sMin = fila.rastro[0].s;
-  const radLider = (lider.rumo * Math.PI) / 180;
-  const fxL = Math.sin(radLider);
-  const fzL = -Math.cos(radLider);
+  if (h <= 0) return;
+  const ult = fila.rastro[fila.rastro.length - 1];
+  // O fim do rastro acompanha o líder entre um ponto e outro; sem isto o alvo pula de 45 em 45 cm e a fila treme.
+  const sLider = ult.s + Math.hypot(lider.x - ult.x, lider.z - ult.z);
+  const partida = fila.ordem.map(id => ({ x: fila.filhotes[id].x, z: fila.filhotes[id].z }));
 
   for (let slot = 0; slot < fila.ordem.length; slot += 1) {
     const f = fila.filhotes[fila.ordem[slot]];
-    if (!f) continue;
 
-    const sAlvo = Math.max(sMin, sLider - (slot + 1) * ESPACO_FILA);
-    const distLider = Math.hypot(lider.x - f.x, lider.z - f.z);
-
-    if (distLider > DIST_TELEPORTE) {
-      const recuo = 3.5 + slot * 1.4;
-      f.x = lider.x - fxL * recuo;
-      f.z = lider.z - fzL * recuo;
+    if (Math.hypot(lider.x - f.x, lider.z - f.z) > DIST_TELEPORTE) {
+      const pt = amostrarRastro(fila.rastro, sLider - RECUO_FORA_DA_VISTA - slot * ESPACO_FILA);
+      f.x = pt.x;
+      f.z = pt.z;
       empurrarLivre(f, obstaculos, alturaDoChao, raioDoVale);
-      f.y = alturaDoChao(f.x, f.z);
       f.rumo = lider.rumo;
-      f.sRastro = sAlvo;
-      continue;
+      partida[slot] = { x: f.x, z: f.z };
     }
 
-    let alvoX;
-    let alvoZ;
-    if (sLider - (slot + 1) * ESPACO_FILA < sMin) {
-      const recuo = (slot + 1) * ESPACO_FILA;
-      alvoX = lider.x - fxL * recuo;
-      alvoZ = lider.z - fzL * recuo;
-    } else {
-      const pt = amostrarRastro(fila.rastro, sAlvo);
-      alvoX = pt.x;
-      alvoZ = pt.z;
-    }
-
-    const dx = alvoX - f.x;
-    const dz = alvoZ - f.z;
-    const distAlvo = Math.hypot(dx, dz);
-    const x0 = f.x;
-    const z0 = f.z;
-
-    if (distAlvo > ZONA_MORTA) {
-      const passoMax = Math.min(distAlvo, VEL_FILHOTE * h);
-      f.x += (dx / distAlvo) * passoMax;
-      f.z += (dz / distAlvo) * passoMax;
+    const alvo = amostrarRastro(fila.rastro, sLider - (slot + 1) * ESPACO_FILA);
+    const dx = alvo.x - f.x;
+    const dz = alvo.z - f.z;
+    const falta = Math.hypot(dx, dz);
+    if (falta > 0.02) {
+      const avanco = Math.min(falta, Math.min(VEL_FILHOTE, falta * PRESSA) * h);
+      f.x += (dx / falta) * avanco;
+      f.z += (dz / falta) * avanco;
       empurrarLivre(f, obstaculos, alturaDoChao, raioDoVale);
-      const rumoAlvo = (Math.atan2(f.x - x0, -(f.z - z0)) * 180) / Math.PI;
-      if (Math.hypot(f.x - x0, f.z - z0) > 0.01) {
-        f.rumo = anguloSuave(f.rumo, rumoAlvo, 1 - Math.exp(-10 * h));
-      }
-      f.andando = true;
-    } else {
-      f.andando = false;
     }
-
-    const andou = Math.hypot(f.x - x0, f.z - z0);
-    f.passo += andou * 2.2;
-    f.y = alturaDoChao(f.x, f.z);
-    f.sRastro = sAlvo;
   }
 
   // Separação suave entre filhotes para não empilharem.
@@ -198,19 +169,31 @@ export function passoFila(
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
-      if (d < SEPARACAO_MIN) {
-        const nx = d > 1e-4 ? dx / d : 1;
-        const nz = d > 1e-4 ? dz / d : 0;
-        const emp = (SEPARACAO_MIN - d) * 0.5;
-        a.x -= nx * emp;
-        a.z -= nz * emp;
-        b.x += nx * emp;
-        b.z += nz * emp;
-        empurrarLivre(a, obstaculos, alturaDoChao, raioDoVale);
-        empurrarLivre(b, obstaculos, alturaDoChao, raioDoVale);
-        a.y = alturaDoChao(a.x, a.z);
-        b.y = alturaDoChao(b.x, b.z);
-      }
+      if (d >= SEPARACAO_MIN) continue;
+      const nx = d > 1e-4 ? dx / d : 1;
+      const nz = d > 1e-4 ? dz / d : 0;
+      const emp = Math.min(SEPARACAO_MIN - d, 3 * h) * 0.5;
+      a.x -= nx * emp;
+      a.z -= nz * emp;
+      b.x += nx * emp;
+      b.z += nz * emp;
+      empurrarLivre(a, obstaculos, alturaDoChao, raioDoVale);
+      empurrarLivre(b, obstaculos, alturaDoChao, raioDoVale);
     }
   }
+
+  // Pose, rumo e passada saem do que cada um andou de verdade: pé não patina e ninguém marcha no lugar.
+  fila.ordem.forEach((id, slot) => {
+    const f = fila.filhotes[id];
+    const mx = f.x - partida[slot].x;
+    const mz = f.z - partida[slot].z;
+    const andou = Math.hypot(mx, mz);
+    f.velocidade += (andou / h - f.velocidade) * (1 - Math.exp(-12 * h));
+    f.andando = f.velocidade > (f.andando ? PARA_DE_ANDAR : COMECA_A_ANDAR);
+    if (f.andando && andou > 1e-4) {
+      f.rumo = anguloSuave(f.rumo, (Math.atan2(mx, -mz) * 180) / Math.PI, 1 - Math.exp(-10 * h));
+    }
+    f.passo += andou * 2.2;
+    f.y = alturaDoChao(f.x, f.z);
+  });
 }

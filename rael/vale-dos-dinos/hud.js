@@ -90,6 +90,7 @@ export function criarHud(raiz, {
   let timerAviso = 0;
   let timerFigurinha = 0;
   let ultimaEstrelaKey = '';
+  let regiaoDasEstrelas = null;
   let ultimaMissaoKey = '';
   let ultimosDinosKey = '';
   let estadoAjudaAtual = '';
@@ -150,26 +151,29 @@ export function criarHud(raiz, {
     }
   }
 
-  function atualizarEstrelas({ pegas = 0, total = 10, nova = false } = {}) {
-    const chave = `${pegas}/${total}/${nova ? 1 : 0}`;
+  /** As casas só são refeitas quando muda a região ou o total: refazer a cada estrela cortava a festa das 10. */
+  function atualizarEstrelas({ regiao = '', pegas = 0, total = 10, nova = false } = {}) {
+    const chave = `${regiao}/${pegas}/${total}/${nova ? 1 : 0}`;
     if (chave === ultimaEstrelaKey) return;
     ultimaEstrelaKey = chave;
     elEstrelas.setAttribute('aria-label', `${pegas} de ${total} estrelas`);
-    elEstrelas.innerHTML = Array.from({ length: total }, (_, i) => {
-      const classes = [];
-      if (i < pegas) classes.push('tem');
-      if (nova && i === pegas - 1) classes.push('nova');
-      return `<img src="${FIGURA_ESTRELA}" alt="" class="${classes.join(' ')}">`;
-    }).join('');
+    if (elEstrelas.children.length !== total || regiao !== regiaoDasEstrelas) {
+      const vira = regiaoDasEstrelas !== null && regiao !== regiaoDasEstrelas;
+      regiaoDasEstrelas = regiao;
+      elEstrelas.innerHTML = `<img src="${FIGURA_ESTRELA}" alt=""${vira ? ' class="vira"' : ''}>`.repeat(total);
+    }
+    [...elEstrelas.children].forEach((img, i) => {
+      img.classList.toggle('tem', i < pegas);
+      img.classList.toggle('nova', nova && i === pegas - 1);
+    });
   }
 
   function celebrarEstrelas() {
-    const imgs = elEstrelas.querySelectorAll('img.tem');
-    imgs.forEach((img, i) => {
-      img.classList.remove('onda');
+    elEstrelas.querySelectorAll('img.tem').forEach((img, i) => {
+      img.classList.remove('onda', 'vira');
       setTimeout(() => {
         img.classList.add('onda');
-        setTimeout(() => img.classList.remove('onda'), 600);
+        setTimeout(() => img.classList.remove('onda'), 1100);
       }, i * 70);
     });
   }

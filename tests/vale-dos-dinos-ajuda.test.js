@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { obstaculosDoVale } from '../rael/vale-dos-dinos/andar.js';
 import { avancarAjuda, criarEstadoAjuda, pedirAjuda } from '../rael/vale-dos-dinos/ajuda.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from '../rael/vale-dos-dinos/caminho.js';
+import { escolherLadoDaViagem } from '../rael/vale-dos-dinos/cena/camera.js';
+import { OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
+import { estrelasDisponiveis } from '../rael/vale-dos-dinos/dados.js';
+import * as V from '../rael/vale-dos-dinos/vale.js';
 import { FALAS_LIVRES, FALAS_MISSOES, FALAS_OUTRO_DINO, fraseDaAjuda } from '../rael/vale-dos-dinos/falas.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,5 +140,12 @@ describe('Vale dos Dinos — Etapa 1C: ajuda, falas, A* e regra do silêncio', (
       { x: 0, z: 0 },
       { x: 10, z: 10 },
     ]);
+  });
+
+  it('“Olha ali!”: a câmera acha um lado sem árvore nem pedra na frente do alvo', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const alvos = [...['m1-mae', 'm2-filhote', 'm3-mae', 'm1-ovo-1', 'm1-ovo-2', 'm1-ovo-3', 'm3-filhote-1', 'm3-filhote-2', 'm3-filhote-3', 'm3-filhote-4'].map(i => V.PONTO_POR_ID[i]), ...estrelasDisponiveis(1)];
+    const tapados = alvos.filter(a => escolherLadoDaViagem(a, V.LARGADA, obs).tapa > 0.35);
+    expect(tapados.map(a => a.id)).toEqual([]);
   });
 });

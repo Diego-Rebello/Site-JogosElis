@@ -155,7 +155,17 @@ export function dispararSusto(
   return { riu, afetados };
 }
 
+/** Põe o amigo num lugar novo (entregue, ou saindo da fila) e encerra a brincadeira. */
+export function mudarDeLugar(a, { x, z, rumo = a.rumo }) {
+  Object.assign(a, {
+    origemX: x, origemZ: z, origemRumo: rumo, x, z, rumo, fugaX: x, fugaZ: z,
+    fase: 'normal', tFase: 0, tTotal: 0, puloY: 0, olhosGrandes: false, rindo: false,
+  });
+}
+
+/** Devolve `comecouARir`: a risadinha toca nesse quadro, depois do susto e não por baixo do rugido. */
 export function passoSusto(amigos = [], dt = 0, { xRex = 0, zRex = 0 } = {}) {
+  let comecouARir = false;
   const h = Math.max(0, Math.min(0.25, dt));
   for (let i = 0; i < amigos.length; i += 1) {
     const a = amigos[i];
@@ -173,6 +183,7 @@ export function passoSusto(amigos = [], dt = 0, { xRex = 0, zRex = 0 } = {}) {
     if (a.fase === 'puloCurto') {
       const u = Math.min(1, a.tFase / 0.35);
       a.puloY = Math.sin(u * Math.PI) * 0.5;
+      if (u >= 0.5 && !a.rindo) comecouARir = true;
       a.rindo = u >= 0.5;
       if (a.tFase >= 0.35) {
         a.fase = 'normal';
@@ -205,6 +216,7 @@ export function passoSusto(amigos = [], dt = 0, { xRex = 0, zRex = 0 } = {}) {
         a.tFase = 0;
         a.olhosGrandes = false;
         a.rindo = true;
+        comecouARir = true;
         a.rumo = (Math.atan2(xRex - a.x, -(zRex - a.z)) * 180) / Math.PI;
       }
       continue;
@@ -238,4 +250,5 @@ export function passoSusto(amigos = [], dt = 0, { xRex = 0, zRex = 0 } = {}) {
       }
     }
   }
+  return { comecouARir };
 }
