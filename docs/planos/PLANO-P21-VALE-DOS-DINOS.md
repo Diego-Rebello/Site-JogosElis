@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Etapas 0A–0C prontas** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0D.
+> de brincadeira). **Fase 0 concluída (Etapas 0A–0D)** na branch `p21-vale-dos-dinos`. Próxima: Etapa 1A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -425,6 +425,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Testes:** 200 mil passos com teclas ao acaso, para os 4 dinos: nunca sai do vale, nunca fica dentro de tronco ou pedra
   mais de 0,2 s, nunca afunda; só o braquiossauro passa de 0,9 m de água.
 - **Aceite:** piloto com teclas dá a volta nas 6 regiões sem prender; a câmera nunca entra no chão.
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/andar.js` (puro, tabela 4.2, aceleração para correr após 1,2 s, ré a 2,5 m/s, contorno de troncos/pedras, limite de 0,9 m na água para todos menos o braquiossauro), `cena/camera.js` (tabela 4.2, arraste com mouse, aproximação atrás de pedra e altura mínima de 1,4 m), `cena/efeitos.js` (pool de 48 partículas num único `InstancedMesh` para poeira e respingo), som `passo` em `shared/sons.js`, ligação de teclado (`↑↓←→`/`WASD`, `1`–`4`) em `tela.js` e `tests/vale-dos-dinos-andar.test.js`.
+> - **Testes:** `200 mil passos` aleatórios (4 × 50 mil) passaram sem sair do vale, sem ficar em obstáculo > 0,2 s, sem afundar; só o braquiossauro passa de 0,9 m de água. Suíte completa da Fase 0: **1.694 testes passando** (1 skipped), `167` arquivos verdes.
+> - **Piloto Chrome (`GPU=1`, 1366×768):** 7/7 pontos e **6/6 regiões** visitadas com teclas reais (`clareira`, `samambaias`, `pedras`, `ossos`, `lago`, `vulcao`), sem prender; folga mínima da câmera `3,66 m` (mínimo `1,4 m`); raio máximo `71,93 m` (limite `108 m`); troca de dino `1`–`4` ok; `0d-costas.jpg` `calls=32`, `tri=199.960` (igual à referência); `0d-correndo.jpg` `calls=36` (limite 80), `tri=200.536` (limite 250 mil); 0 erros.
+> - **Verificação da Fase 0:** `typecheck`, `build` (SW com 455 itens) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na Fase 0. Próxima: Etapa 1A (estrelas e jogo salvo).
 
 ### Fase 1 — O ninho
 

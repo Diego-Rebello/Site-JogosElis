@@ -2,18 +2,17 @@
 // Regra do silêncio (seção 3 do PLANO-P21): a voz fica exclusiva de ajuda.js.
 import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
+import { tocar } from '../../shared/sons.js';
 import * as V from './vale.js';
+import { criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarVale } from './cena/terreno.js';
-import { DINOS, criarDino, posar } from './cena/dinos.js';
+import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
+import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
+import { criarEfeitos } from './cena/efeitos.js';
 import { gerarRetratos } from './cena/retratos.js';
 
-const CAMERA_DE_TRAS = Object.freeze({
-  rex: { dist: 8.6, alt: 4.3, mira: 1.9 },
-  tri: { dist: 8.2, alt: 4.2, mira: 1.6 },
-  braq: { dist: 13.5, alt: 7.4, mira: 3.6 },
-  ptero: { dist: 8.4, alt: 3.6, mira: 1.4 },
-});
-
+const ORDEM_DINOS = Object.freeze(['rex', 'tri', 'braq', 'ptero']);
+const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
 const CEU = Object.freeze({ alto: 0x3f8fe0, baixo: 0xcfeeff });
@@ -101,8 +100,17 @@ if (!rend) {
   const vale = criarVale({ qualidade: rend.qualidade });
   cena.add(vale.grupo);
 
+  const obstaculos = obstaculosDoVale(vale.itens);
+  const efeitos = criarEfeitos();
+  cena.add(efeitos.malha);
+  const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
+  const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
   const retratos = gerarRetratos(rend.renderer);
   const dinosNaCena = [];
+  let estadoAndar = null;
+  let dinoAtivo = null;
+  let tempoPoeira = 0;
 
   function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
     const d = criarDino(especie, opcoes);
@@ -112,6 +120,26 @@ if (!rend) {
     cena.add(d.raiz);
     dinosNaCena.push({ dino: d, pose });
     return d;
+  }
+
+  function trocarDinoAtivo(novaEspecie) {
+    if (!estadoAndar || !(novaEspecie in DINOS) || estadoAndar.especie === novaEspecie) return;
+    const anterior = dinoAtivo;
+    estadoAndar.especie = novaEspecie;
+    const novo = criarDino(novaEspecie);
+    novo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
+    novo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
+    cena.add(novo.raiz);
+    if (anterior) {
+      cena.remove(anterior.raiz);
+      descartarDino(anterior);
+      const idx = dinosNaCena.findIndex(item => item.dino === anterior);
+      if (idx >= 0) dinosNaCena.splice(idx, 1);
+    }
+    dinoAtivo = novo;
+    dinosNaCena.push({ dino: novo, pose: { modo: 'parado' } });
+    // Se trocou de braquiossauro dentro da água funda, o passo seguinte já empurra para o raso.
+    passoAndar(estadoAndar, {}, 0.01, { obstaculos });
   }
 
   function apontarSol(x, z, meio = 30) {
@@ -141,7 +169,15 @@ if (!rend) {
     apontarSol(x, z, 30);
   }
 
+  const entrada = { frente: false, tras: false, esquerda: false, direita: false };
+  const TECLAS = {
+    ArrowUp: 'frente', KeyW: 'frente',
+    ArrowDown: 'tras', KeyS: 'tras',
+    ArrowLeft: 'esquerda', KeyA: 'esquerda',
+    ArrowRight: 'direita', KeyD: 'direita',
+  };
   const especieInicial = opcoesDev.dino in DINOS ? opcoesDev.dino : 'rex';
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -186,8 +222,39 @@ if (!rend) {
   } else {
     const x = opcoesDev.em?.x ?? V.LARGADA.x;
     const z = opcoesDev.em?.z ?? V.LARGADA.z;
-    colocarDino(especieInicial, x, z, V.LARGADA.rumo, { modo: 'parado' });
-    posicionarCameraAtras(x, z, V.LARGADA.rumo, CAMERA_DE_TRAS[especieInicial]);
+    estadoAndar = criarEstadoAndar({ especie: especieInicial, x, z, rumo: V.LARGADA.rumo });
+    dinoAtivo = colocarDino(especieInicial, x, z, V.LARGADA.rumo, { modo: 'parado' });
+    camControle.posicionarImediato(estadoAndar);
+    apontarSol(x, z, 30);
+  }
+
+  if (!ehVistaFixa) {
+    window.addEventListener('keydown', (e) => {
+      const acao = TECLAS[e.code];
+      if (acao) {
+        e.preventDefault();
+        entrada[acao] = true;
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        return;
+      }
+      const num = /^Digit([1-4])$/.exec(e.code);
+      if (num && !e.repeat) {
+        trocarDinoAtivo(ORDEM_DINOS[Number(num[1]) - 1]);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      const acao = TECLAS[e.code];
+      if (acao) entrada[acao] = false;
+    });
+    window.addEventListener('blur', () => {
+      entrada.frente = false;
+      entrada.tras = false;
+      entrada.esquerda = false;
+      entrada.direita = false;
+    });
   }
 
   if (import.meta.env.DEV) {
@@ -197,6 +264,9 @@ if (!rend) {
       camera,
       vale,
       retratos,
+      estadoAndar,
+      regiaoAtual: () => (estadoAndar ? V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id : null),
+      alturaChaoCamera: () => V.alturaDoChao(camera.position.x, camera.position.z),
       dinos: dinosNaCena.map(({ dino }) => ({
         especie: dino.especie,
         bebe: dino.bebe,
@@ -207,9 +277,43 @@ if (!rend) {
     };
   }
 
-  rend.iniciar(camera, cena, (_dt, t) => {
+  rend.iniciar(camera, cena, (dt, t) => {
     vale.atualizar(t, { parado: opcoesDev.parado });
-    if (!opcoesDev.parado) {
+    efeitos.atualizar(dt, { parado: opcoesDev.parado });
+    if (opcoesDev.parado) return;
+
+    if (estadoAndar && dinoAtivo) {
+      const ev = passoAndar(estadoAndar, entrada, dt, { obstaculos });
+      dinoAtivo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
+      dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
+      const rad = (estadoAndar.rumo * Math.PI) / 180;
+      const fx = Math.sin(rad);
+      const fz = -Math.cos(rad);
+      const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / 4.5);
+      posar(dinoAtivo, {
+        modo: Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado',
+        t,
+        passo: estadoAndar.passo,
+        forca,
+        giro: -estadoAndar.giro,
+      });
+
+      if (ev.passoDado) {
+        tocar('passo', { fator: FATOR_PASSO[estadoAndar.especie] ?? 1 });
+      }
+      tempoPoeira = Math.max(0, tempoPoeira - dt);
+      if (ev.correndo && tempoPoeira <= 0) {
+        efeitos.poeira(estadoAndar.x - fx * 0.4, estadoAndar.y + 0.15, estadoAndar.z - fz * 0.4);
+        tempoPoeira = 0.12;
+      }
+      if (ev.respingo) {
+        efeitos.respingo(estadoAndar.x + fx * 0.7, V.NIVEL_DA_AGUA + 0.1, estadoAndar.z + fz * 0.7);
+        tocar('respingo');
+      }
+
+      camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
+      apontarSol(estadoAndar.x, estadoAndar.z, 30);
+    } else {
       for (const { dino, pose } of dinosNaCena) {
         posar(dino, { ...pose, t });
       }

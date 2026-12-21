@@ -517,6 +517,11 @@ const RECEITAS = {
   meioFio: ctx => {
     glissando(ctx, { de: 120, para: 68, duracao: 0.065, tipo: 'sine', volume: 0.09, inicio: 0 });
   },
+
+  // Passo macio e baixinho dos dinos no Vale dos Dinos (P21, 0D).
+  passo: (ctx, { fator = 1 } = {}) => {
+    glissando(ctx, { de: 110 * fator, para: 52 * fator, duracao: 0.055, tipo: 'sine', volume: 0.045, inicio: 0 });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */
