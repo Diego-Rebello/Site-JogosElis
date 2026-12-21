@@ -42,7 +42,7 @@ function geoBrasa() {
   return g;
 }
 
-function geoEstrelinha() {
+export function geoEstrelinha() {
   const f = new THREE.Shape();
   for (let i = 0; i < 10; i += 1) {
     const r = i % 2 ? 0.2 : 0.46;

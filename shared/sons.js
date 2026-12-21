@@ -558,6 +558,23 @@ const RECEITAS = {
     });
   },
 
+  // Festa das estrelas (P21, 5A): cada dança é um pedacinho de música, sempre no mesmo tom.
+  danca: (ctx, { vez = 0 } = {}) => {
+    const frase = [[0, 2, 3, 4], [4, 3, 2, 3], [0, 0, 2, 4], [3, 2, 1, 0], [0, 2, 4, 4]][vez % 5];
+    frase.forEach((n, i) => {
+      nota(ctx, { frequencia: FREQUENCIAS_NOTAS[n], duracao: 0.17, tipo: 'triangle', volume: 0.13, inicio: i * 0.2 });
+      if (i % 2 === 0) nota(ctx, { frequencia: FREQUENCIAS_NOTAS[n] / 4, duracao: 0.14, tipo: 'triangle', volume: 0.12, inicio: i * 0.2 });
+    });
+  },
+
+  // Fogo de artifício de brincadeira (P21, 5A): um “puf” macio e brilhinhos, sem estouro.
+  fogos: ctx => {
+    glissando(ctx, { de: 240, para: 130, duracao: 0.16, tipo: 'sine', volume: 0.1, inicio: 0 });
+    [1568, 2093, 1760, 2349].forEach((frequencia, i) => {
+      nota(ctx, { frequencia, duracao: 0.07, tipo: 'sine', volume: 0.035, inicio: 0.1 + i * 0.09 });
+    });
+  },
+
   // Quebrar pedra rachada na cabeçada do Tricerátops (P21, 2A): batida grave + 3 estalinhos de pedrinha.
   quebrarPedra: ctx => {
     glissando(ctx, { de: 145, para: 58, duracao: 0.16, tipo: 'triangle', volume: 0.14, inicio: 0 });

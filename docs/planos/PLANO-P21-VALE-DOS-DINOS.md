@@ -702,6 +702,19 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   tem; `confete` e fogos. Pode sair da festa a qualquer hora, e ela pode ser repetida.
 - **Aceite:** à noite, tudo continua fácil de ver; até 110 chamadas só nesta cena.
 
+> **Como ficou (2026-12-21):**
+> - `festa.js` (a conta) e `cena/festa-3d.js` + `cena/acoes-festa.js` (o que se vê). A festa abre quando as outras **11 missões**
+>   estão feitas; as 60 estrelas não são pedidas. Um balão em cima do ninho convida, e a barra grande vira “dança”.
+> - Cada Espaço é uma dança (pulinho, balanço, giro, rabo e salto) e um fogo (bola, estrela, coração, anel e palmeira). Com 5, a
+>   missão fica pronta e saem mais 5 fogos sozinhos, com menos de 2 por segundo. Depois disso a festa segue até ele andar 17 m; as
+>   danças que ele fez ficam guardadas.
+> - Convidados: os 22 amigos do vale e os 3 dinos que ele não está usando, em roda aberta do lado da câmera. Ninguém fica na
+>   frente do dino dele. A câmera se afasta e olha mais para o céu. Trocar de dino no meio da festa troca quem está na roda.
+> - Com movimento reduzido, ninguém gira nem pula, só balança.
+> - **Medidas:** pior caso de 238.201 triângulos e 85 chamadas. Para caber, a sombra dos convidados é uma mancha no chão e só os 10
+>   mais perto usam a pele fina.
+> - `acao-contextual.js` saiu da `tela.js` (agora com 1.055 linhas) e tem teste próprio.
+
 **5B · Conquistas e repetir missões**
 - Página “Vale dos Dinos” no álbum, com 6: 10 estrelas, 60 estrelas, 3 filhotes achados, esqueleto montado, 5 argolas e a
   festa. Aparecem em silêncio, com figura; a voz do álbum continua só no toque, como hoje.

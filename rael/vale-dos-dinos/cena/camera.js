@@ -8,6 +8,10 @@ const MAX_ORBITA = (120 * Math.PI) / 180;
 const ALTURA_MINIMA_CHAO = 1.4;
 const PARTE_MINIMA = 0.5; // mais perto do que metade da distância, a tela corta o dino
 const FOV_PADRAO = 52;
+const ABRE_NA_FESTA = 0.28; // quanto a câmera se afasta
+const OLHA_O_CEU = 3.6;     // m: a mira sobe
+const DESCE_NA_FESTA = 0.18; // e a câmera desce um pouco
+const FOV_DA_FESTA = 60;
 const TRONCO_PERTO_DA_LENTE = 1.5;
 
 export const CAMERA_DE_TRAS = Object.freeze({
@@ -200,7 +204,8 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     camera.updateProjectionMatrix();
   }
 
-  function atualizar(estado, dt, { movimentoReduzido = false } = {}) {
+  /** `festa` de 0 a 1: na festa a câmera abre e olha mais para o céu, onde estão as estrelas e os fogos. */
+  function atualizar(estado, dt, { movimentoReduzido = false, festa = 0 } = {}) {
     if (!arrastando && Math.abs(anguloOrbita) > 0.001) {
       anguloOrbita *= Math.exp(-3 * dt);
       if (Math.abs(anguloOrbita) < 0.002) anguloOrbita = 0;
@@ -219,6 +224,14 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     });
     posDesejada.set(...r.pos);
     alvoDesejado.set(...r.alvo);
+    if (festa > 0) {
+      const k = festa * festa * (3 - 2 * festa);
+      posDesejada.x += (posDesejada.x - estado.x) * ABRE_NA_FESTA * k;
+      posDesejada.z += (posDesejada.z - estado.z) * ABRE_NA_FESTA * k;
+      posDesejada.y -= (posDesejada.y - estado.y) * DESCE_NA_FESTA * k; // o chão continua conferido lá embaixo
+      alvoDesejado.y += OLHA_O_CEU * k;
+      r.fov += (FOV_DA_FESTA - r.fov) * k;
+    }
 
     if (viagem) {
       viagem.tempo += dt;

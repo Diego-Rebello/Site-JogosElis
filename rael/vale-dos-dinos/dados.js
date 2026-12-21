@@ -2,7 +2,7 @@
 
 import * as V from './vale.js';
 
-export const CAPITULOS_PRONTOS = 4;
+export const CAPITULOS_PRONTOS = 5;
 export const ORDEM_DINOS = Object.freeze(['rex', 'tri', 'braq', 'ptero']);
 export const CAPITULO_POR_COMO = Object.freeze({
   chao: 1,
@@ -31,6 +31,9 @@ export const FIGURA_BRASA = '/figuras/dinos/brasa.svg';
 export const FIGURA_VULCAO = '/figuras/dinos/vulcao-dormindo.svg';
 export const FIGURA_VOAR = '/figuras/dinos/voar.svg';
 export const FIGURA_POUSAR = '/figuras/dinos/pousar.svg';
+export const FIGURA_FESTA = '/figuras/dinos/festa.svg';
+export const FIGURA_FOGOS = '/figuras/dinos/fogos.svg';
+export const FIGURA_DANCA = '/figuras/dinos/danca.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
 export const FIGURA_GOTA = '/figuras/dragoes/gota.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
@@ -200,6 +203,19 @@ export const MISSOES = Object.freeze([
     destino: Object.freeze({ x: V.CRATERA.x, z: V.CRATERA.z, raio: 8 }),
     itens: Object.freeze(['m11-pedra-1', 'm11-pedra-2', 'm11-pedra-3']),
     figura: FIGURA_BRASA,
+  }),
+  Object.freeze({
+    id: 'm12',
+    capitulo: 5,
+    ativa: true,
+    dino: null,
+    tipo: 'festa', // regras em `festa.js`; começa com as outras 11 feitas
+    amigo: null,
+    amigoEspecie: FIGURA_FESTA,
+    amigoBebe: false,
+    destino: Object.freeze({ x: V.NINHO.x, z: V.NINHO.z, raio: 5 }),
+    itens: Object.freeze(['m12-danca-1', 'm12-danca-2', 'm12-danca-3', 'm12-danca-4', 'm12-danca-5']),
+    figura: FIGURA_FOGOS,
   }),
 ]);
 

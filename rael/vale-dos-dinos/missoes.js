@@ -1,6 +1,6 @@
 // missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
 // Tipos: levar (1, 2), juntar (3), quebrar (4), achar (5), rastrear (6),
-// banho (7), escorregador (8) e argolas (10). Item na mão nunca é salvo.
+// banho (7), escorregador (8), argolas (10) e festa (12, em festa.js). Item na mão nunca é salvo.
 
 import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
 import { RAIO_AVISO } from './estrelas.js';
@@ -52,6 +52,16 @@ export function configuracaoM6(vezes = 0) {
 /** Missão que pede um dino que ainda não nasceu (as pedras da M4) espera: não sobe à tela nem vira ajuda. */
 export function podeFazerMissao(def, nascidos = ['rex']) {
   return !def.dino || nascidos.includes(def.dino);
+}
+
+/** A festa (M12) espera as outras 11. Não precisa das 60 estrelas. */
+export function festaLiberada(estado) {
+  return MISSOES.every(m => m.tipo === 'festa' || !m.ativa || estado?.concluidas?.[m.id]?.feita);
+}
+
+/** Falta fazer: nunca foi feita, ou está sendo repetida (D10). */
+export function missaoAberta(estado, id) {
+  return !estado?.concluidas?.[id]?.feita || Boolean(estado.parciais?.[id]);
 }
 
 /** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
@@ -131,6 +141,20 @@ function ativarMissao(estado, def, eventos) {
   const itens = garantirItens(estado, def);
   estado.atual = { id: def.id, itens };
   eventos.iniciou = def.id;
+}
+
+/** Começa de novo uma missão já feita: a conta de vezes continua. */
+export function abrirMissao(estado, id) {
+  estado.parciais[id] = MISSAO_POR_ID[id].itens.map(() => false);
+}
+
+/** M12: mais uma dança. Quem chama já conferiu que a festa está acontecendo. */
+export function marcarDanca(estado, { nascidos = ['rex'] } = {}) {
+  const eventos = { iniciou: null, entregou: [], concluiu: null };
+  const def = MISSAO_POR_ID.m12;
+  const indice = garantirItens(estado, def).indexOf(false);
+  if (indice >= 0) marcarItem(estado, def, { indice }, { de: V.NINHO, para: V.NINHO, nascidos }, eventos);
+  return eventos;
 }
 
 export function totalMissoesFeitas(estado) {
@@ -296,6 +320,7 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
     return { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, chave: `m:${def.id}:lago`, pedeDino: def.dino };
   }
   const dest = destinoDaMissao(def);
+  if (def.tipo === 'festa') return { x: dest.x, z: dest.z, chave: `m:${def.id}:ninho` };
   const carregando = estadoMissoes?.carregando?.missaoId === def.id;
   const temSeguindo = def.tipo === 'juntar' && (estadoMissoes?.seguindo?.length ?? 0) > 0;
   if ((carregando || temSeguindo) && dest) {
@@ -411,10 +436,10 @@ export function largarOQueSoOutroLeva(estado, especie) {
   if (def?.soDino && def.dino !== especie) estado.carregando = null;
 }
 
-/** `voando`: fora do chão. `noAlto`: tão alto que passar por cima não é encostar; só entrega o que está levando. */
+/** `voando`: fora do chão. `noAlto`: tão alto que passar por cima não é encostar; só entrega o que está levando. `festa`: nada começa. */
 export function passoMissoes(
   estado,
-  { x, y = 0, z, especie = null, nascidos = ['rex'], voando = false, noAlto = false, dt = 1 } = {},
+  { x, y = 0, z, especie = null, nascidos = ['rex'], voando = false, noAlto = false, festa = false, dt = 1 } = {},
 ) {
   const eventos = {
     iniciou: null,
@@ -426,6 +451,8 @@ export function passoMissoes(
     encheuBoca: false,
   };
 
+  if (festa) return eventos; // na festa ninguém começa outra missão ao passar perto
+
   if (especie === 'braq' && V.alturaDoChao(x, z) <= LIMITE_ENCHER_BOCA && (estado.aguaNaBoca ?? 0) < CARGAS_AGUA_BOCA) {
     estado.aguaNaBoca = CARGAS_AGUA_BOCA;
     eventos.encheuBoca = true;
@@ -436,7 +463,7 @@ export function passoMissoes(
   }
 
   for (const def of MISSOES) {
-    if (!def.ativa) continue;
+    if (!def.ativa || def.tipo === 'festa') continue;
     if (noAlto && !['levar', 'juntar', 'argolas'].includes(def.tipo)) continue;
 
     // Missão rastrear (M6) pode ser repetida (D10) com a pegada e o fim trocados.

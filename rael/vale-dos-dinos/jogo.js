@@ -21,7 +21,7 @@ export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
     return salvo;
   }
 
-  function passo(estadoAndar, dt) {
+  function passo(estadoAndar, dt, { festa = false } = {}) {
     const evEstrelas = passoEstrelas(estrelas, {
       x: estadoAndar.x,
       y: estadoAndar.y,
@@ -39,6 +39,7 @@ export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
       nascidos: salvo.nascidos,
       voando: Boolean(estadoAndar.voo),
       noAlto: estaNoAlto(estadoAndar),
+      festa,
       dt,
     });
     const precisaSalvar = evEstrelas.coletadas.length > 0
