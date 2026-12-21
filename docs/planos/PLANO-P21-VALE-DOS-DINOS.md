@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Etapa 0A pronta** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0B.
+> de brincadeira). **Etapas 0A e 0B prontas** na branch `p21-vale-dos-dinos`. Próxima: Etapa 0C.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -400,6 +400,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - A cor do chão usa a média de 5 pontos, como na referência; sem isso, aparecem quadradinhos.
 - **Testes:** as contas de `conferir.mjs`; mesma semente, mesmo vale.
 - **Aceite:** vistas `vale` e `jogo`, sem dino nem HUD, iguais à referência.
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/vale.js` e `cena/plantas.js` (copiados da referência, mudando só o caminho do import de `mundo.js`), `cena/lago.js` (lago liso), `cena/relva.js` (5.200 tufos fixos com semente `7919`; 50% em `leve`), `cena/terreno.js` (4 setores de 160 m com média de 5 pontos na cor do chão, plantas, pedras, 9 nuvens, vulcão com lava e fumacinha animada e ninho), ligação em `tela.js` (vistas DEV `?vista=vale` e `?vista=jogo`) e `tests/vale-dos-dinos-vale.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=vale&parado&medir`: `calls=27`, `tri=177.128`, 0 erros; `?vista=jogo&parado&medir`: `calls=31` (limite 80), `tri=177.448` (limite 250 mil), 0 erros; página viva com teclas avançou de `frame 60` para `134`, 0 erros. Capturas: `docs/planos/p21-capturas/0b-vale.jpg` e `0b-jogo.jpg` (iguais à referência sem dino, esqueleto, estrelas e HUD).
+> - **Verificação:** `tests/vale-dos-dinos-0a.test.js` (5/5) e `tests/vale-dos-dinos-vale.test.js` (5/5, todas as contas de `conferir.mjs` + determinismo e paridade exata com a referência), `typecheck`, `build` (SW com 456 itens) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 0B. Próxima: Etapa 0C (os dinos).
 
 **0C · Os dinos**
 - `dinos.js` da referência, com `detalhe: 'leve'` para filhotes (menos lados e anéis).
