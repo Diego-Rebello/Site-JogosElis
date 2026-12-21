@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { FIGURA_FILHOTE, FIGURA_GOTA, MISSAO_POR_ID } from '../dados.js';
-import { DURACAO_ESCORREGADOR } from '../missoes.js';
+import { DURACAO_ESCORREGADOR, missaoAberta } from '../missoes.js';
+import { lugarDoItem, rodadaDaMissao } from '../lugares.js';
 import { criarAmigoSusto, dispararSusto, mudarDeLugar, passoSusto } from '../susto.js';
 import * as V from '../vale.js';
 import { criarDino, posar } from './dinos.js';
@@ -20,9 +21,11 @@ const PIVO_RABO_M9 = [0, 3.6, -2.5];
 const OPACIDADE_SOMBRA = 0.42; // com 0,24 as peças que faltam não apareciam contra a serra
 const OFFSET_CABECA_OSSO = Object.freeze({ rex: 0.72, tri: 0.78, braq: 0.58, ptero: 0.52 });
 
-/** As 3 pedras altas da Missão 8 e o esqueleto gigante da Missão 9 seguram o dino e entram no A*. */
+const PEDRAS_ALTAS = [...V.PEDRAS_ESCORREGADOR, ...V.PEDRAS_ALTAS_EXTRAS];
+
+/** As pedras altas da Missão 8 e o esqueleto gigante da Missão 9 seguram o dino e entram no A*. */
 export const OBSTACULOS_FASE3 = Object.freeze([
-  ...V.PEDRAS_ESCORREGADOR.map(p => Object.freeze({
+  ...PEDRAS_ALTAS.map(p => Object.freeze({
     x: p.x,
     z: p.z,
     raio: p.raio,
@@ -281,8 +284,9 @@ export function criarFase3_3d() {
     dino.raiz.rotation.y = giroDoRumo(rumo);
     grupo.add(dino.raiz);
     const limpa = dino.malha.geometry.attributes.color;
-    dino.malha.geometry.setAttribute('color', coresComLama(dino));
-    return { id, origem: p, rumo, dino, indice: i, limpa, limpo: false, sacodeTimer: 0 };
+    const suja = coresComLama(dino);
+    dino.malha.geometry.setAttribute('color', suja);
+    return { id, origem: p, rumo, dino, indice: i, limpa, suja, limpo: false, sacodeTimer: 0 };
   });
 
   // ---- Bolha azul na boca do Braquiossauro quando cheia (1..3 cargas)
@@ -324,7 +328,7 @@ export function criarFase3_3d() {
   let jato = null; // { de: Vector3, para: Vector3, idade, duracao }
   let festaM7 = 0;
 
-  // ---- Missão 8: 3 pedras altas (1 InstancedMesh), mamãe Tricerátops e 3 filhotes no alto
+  // ---- Missão 8: as pedras altas (1 InstancedMesh), mamãe Tricerátops e 3 filhotes no alto
   const matPedraAlta = new THREE.MeshStandardMaterial({
     color: 0x9b8d7e,
     roughness: 0.9,
@@ -333,11 +337,11 @@ export function criarFase3_3d() {
   const pedrasAltas = new THREE.InstancedMesh(
     geoPedraAlta(),
     matPedraAlta,
-    V.PEDRAS_ESCORREGADOR.length,
+    PEDRAS_ALTAS.length,
   );
   pedrasAltas.castShadow = true;
   pedrasAltas.receiveShadow = true;
-  V.PEDRAS_ESCORREGADOR.forEach((p, i) => {
+  PEDRAS_ALTAS.forEach((p, i) => {
     const chao = V.alturaDoChao(p.x, p.z);
     posTmp.set(p.x, chao + p.altura * 0.5 - 0.12, p.z);
     quatTmp.setFromEuler(new THREE.Euler(0, p.giro, 0));
@@ -582,7 +586,37 @@ export function criarFase3_3d() {
     return dispararSusto(amigosSusto, { x, z, obstaculos });
   }
 
+  const rodadas = { m7: 0, m8: 0, m9: 0 }; // a rodada desenhada agora
+
+  /** Repetindo a missão (D10): lama de novo, filhotes em outras pedras e o esqueleto desmontado, cada osso em outro canto. */
+  function conferirRodadas(estadoMissoes) {
+    for (const id of Object.keys(rodadas)) {
+      const rodada = rodadaDaMissao(estadoMissoes, id);
+      if (rodada === rodadas[id]) continue;
+      rodadas[id] = rodada;
+      const novo = i => lugarDoItem(id, i, rodada);
+      if (id === 'm7') {
+        filhotesM7.forEach((f, i) => {
+          Object.assign(f, { origem: novo(i), limpo: false, sacodeTimer: 0 });
+          f.dino.malha.geometry.setAttribute('color', f.suja);
+          mudarDeLugar(sustoPorId.get(f.id), { x: f.origem.x, z: f.origem.z, rumo: f.rumo });
+        });
+      }
+      if (id === 'm8') {
+        filhotesM8.forEach((f, i) => {
+          const pedra = novo(i);
+          Object.assign(f, { pedra, topoY: V.alturaDoChao(pedra.x, pedra.z) + pedra.altura - 0.1, salvo: false, chegada: null });
+          const s = sustoPorId.get(f.id);
+          s.noAlto = true;
+          mudarDeLugar(s, { x: pedra.x, z: pedra.z, rumo: 160 + i * 35 });
+        });
+      }
+      if (id === 'm9') pecasM9.forEach((pc, i) => Object.assign(pc, { origem: novo(i), pulo: null }));
+    }
+  }
+
   function atualizar(dt, t, estadoMissoes, dinoAtivo = null, { camera = null, parado = false } = {}) {
+    conferirRodadas(estadoMissoes);
     let comecouARir = false;
     if (!parado) {
       ({ comecouARir } = passoSusto(amigosSusto, dt, {
@@ -600,7 +634,7 @@ export function criarFase3_3d() {
     poseDoAmigo(m7Mae, sM7, t);
     aplicarSustoNoDino(m7Mae, sM7, extraM7);
 
-    const m7Concluida = Boolean(estadoMissoes?.concluidas?.m7?.feita);
+    const m7Concluida = !missaoAberta(estadoMissoes, 'm7');
     const m7Itens = estadoMissoes?.atual?.id === 'm7'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m7 ?? [false, false, false]);
@@ -707,7 +741,7 @@ export function criarFase3_3d() {
       }
     }
 
-    const m8Concluida = Boolean(estadoMissoes?.concluidas?.m8?.feita);
+    const m8Concluida = !missaoAberta(estadoMissoes, 'm8');
     const m8Itens = estadoMissoes?.atual?.id === 'm8'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m8 ?? [false, false, false]);
@@ -737,7 +771,7 @@ export function criarFase3_3d() {
       ? Math.hypot(camera.position.x - POS_ESQUELETO.x, camera.position.z - POS_ESQUELETO.z)
       : 0;
     if (!vistaOssosForcada) {
-      const m9Concluida = Boolean(estadoMissoes?.concluidas?.m9?.feita);
+      const m9Concluida = !missaoAberta(estadoMissoes, 'm9');
       const m9Itens = estadoMissoes?.atual?.id === 'm9'
         ? estadoMissoes.atual.itens
         : (estadoMissoes?.parciais?.m9 ?? [false, false, false, false, false]);

@@ -263,3 +263,7 @@ export const PEDRAS_ESCORREGADOR = Object.freeze(['m8-pedra-1', 'm8-pedra-2', 'm
     giro: i * 1.15 + 0.3,
   });
 }));
+
+/** Mais duas pedras altas, sempre no vale: ao repetir a Missão 8, os filhotes podem aparecer nelas. */
+export const PEDRAS_ALTAS_EXTRAS = Object.freeze([['m8-pedra-4', 38, -24], ['m8-pedra-5', 42, -50]].map(([id, x, z], i) => (
+  Object.freeze({ id, x, z, raio: 1.85, altura: 4.3, giro: 0.9 + i * 1.7 }))));

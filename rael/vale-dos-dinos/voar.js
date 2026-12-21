@@ -5,6 +5,7 @@
 
 import { limitar, passoSuave } from '../../Games/ilhas-dos-dragoes/mundo.js';
 import { CAPITULOS_PRONTOS, MISSAO_POR_ID, estrelasDisponiveis } from './dados.js';
+import { lugarAgora, missaoAberta } from './lugares.js';
 import * as V from './vale.js';
 
 export const DADOS_VOO = Object.freeze({
@@ -41,9 +42,9 @@ export function alvosDoVoo(estadoMissoes, estadoEstrelas, capitulos = CAPITULOS_
     if (e.como === 'voo' && !estadoEstrelas?.pegas.has(e.id)) alvos.push({ tipo: 'estrela', id: e.id, x: e.x, y: V.alturaDaEstrela(e), z: e.z, folga: DADOS_VOO.folga });
   }
   const itensDe = id => (estadoMissoes?.atual?.id === id ? estadoMissoes.atual.itens : estadoMissoes?.parciais?.[id]);
-  if (MISSAO_POR_ID.m10?.capitulo <= capitulos && !estadoMissoes?.concluidas?.m10?.feita) {
+  if (MISSAO_POR_ID.m10?.capitulo <= capitulos && missaoAberta(estadoMissoes, 'm10')) {
     const i = (itensDe('m10') ?? [false]).indexOf(false);
-    const [x, y, z] = V.ARGOLAS[Math.max(0, i)];
+    const { x, y, z } = lugarAgora(estadoMissoes, 'm10', Math.max(0, i));
     alvos.push({ tipo: 'argola', id: `argola-${i}`, x, y, z, folga: DADOS_VOO.folga });
   }
   const m11 = MISSAO_POR_ID.m11;
@@ -52,7 +53,7 @@ export function alvosDoVoo(estadoMissoes, estadoEstrelas, capitulos = CAPITULOS_
   } else if (m11 && estadoMissoes?.atual?.id === 'm11' && !estadoMissoes.carregando) {
     // Só com a Missão 11 no alto da tela: senão ele mergulharia toda vez que passasse por uma pedra.
     m11.itens.forEach((id, i) => {
-      const p = V.PONTO_POR_ID[id];
+      const p = lugarAgora(estadoMissoes, 'm11', i);
       if (!estadoMissoes.atual.itens[i]) alvos.push({ tipo: 'pedra', id, x: p.x, y: V.alturaDoChao(p.x, p.z) + 2.2, z: p.z, folga: 1.6 });
     });
   }

@@ -1,6 +1,7 @@
 // acao-contextual.js — que figura vai no botão grande agora (PURO: sem three e sem DOM). `null` = nada a fazer aqui.
 import { CAPITULOS_PRONTOS, FIGURA_ESTRELA, FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OSSO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_POUSAR, FIGURA_SOM, FIGURA_VOAR, MISSAO_POR_ID, estrelasDisponiveis } from './dados.js';
-import { RAIO_BANHO, RAIO_ESCORREGADOR, destinoDaMissao, missaoAberta } from './missoes.js';
+import { lugarAgora, missaoAberta } from './lugares.js';
+import { RAIO_BANHO, RAIO_ESCORREGADOR, destinoDaMissao } from './missoes.js';
 import * as V from './vale.js';
 
 const RAIO_DO_GESTO = 9; // m
@@ -22,7 +23,7 @@ export function iconeAcaoContextual({ estadoAndar, estadoMissoes, estadoEstrelas
   const falta = (id, raio, serve = () => true) => {
     if (!missaoAberta(estadoMissoes, id)) return false;
     const itens = estadoMissoes.atual?.id === id ? estadoMissoes.atual.itens : estadoMissoes.parciais[id];
-    return MISSAO_POR_ID[id].itens.some((item, i) => !itens?.[i] && serve(i) && perto(V.PONTO_POR_ID[item], raio));
+    return MISSAO_POR_ID[id].itens.some((_, i) => !itens?.[i] && serve(i) && perto(lugarAgora(estadoMissoes, id, i), raio));
   };
   if (especie === 'rex') {
     if (falta('m2', RAIO_DO_GESTO, i => !estadoMissoes.derrubados.m2?.[i])) return FIGURA_SOM;

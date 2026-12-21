@@ -417,6 +417,26 @@ html, body {
   display: block;
 }
 
+/* conquista do álbum: a mesma caixa, redonda como medalha, com a fita embaixo */
+.figurinha-premio--conquista {
+  border-radius: 50%;
+  border-color: #ffb300;
+  background: radial-gradient(circle, #fffdf0 55%, #ffe58a);
+}
+
+.figurinha-premio--conquista::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  z-index: -1;
+  width: 48px;
+  height: 40px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #ff5d8f 50%, #e23f74 50%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 72%, 50% 100%, 25% 72%, 0 100%);
+}
+
 /* roteiro do adulto: só aparece em modo sem-fala ou aparelho sem voz após Enter */
 .roteiro {
   position: absolute;

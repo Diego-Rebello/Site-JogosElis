@@ -4,15 +4,17 @@ import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
 import { tocar } from '../../shared/sons.js';
 import { lancarConfete } from '../../shared/confete.js';
-import { registrarRodada } from '../../shared/descobertas.js';
+import { registrarFeitos, registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
 import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { feitosDoVale } from './album.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
 import { iconeAcaoContextual } from './acao-contextual.js';
-import { configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, largarOQueSoOutroLeva, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, largarOQueSoOutroLeva, missaoAberta, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { LUGARES, lugarAgora } from './lugares.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -42,10 +44,10 @@ const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 /** Tela inicial: as estrelas da trilha da largada ficariam na frente dos dinos e do botão. */
 const atrasDosDinos = e => (CAPITULO_POR_COMO[e.como] ?? 99) <= CAPITULOS_PRONTOS && !(Math.abs(e.x) < 6 && e.z > 18);
 
-/** As 6 pedras das estrelas e as 3 da Missão 4, inteiras. */
+/** As 6 pedras das estrelas e todos os lugares em que uma pedra da Missão 4 pode estar. */
 const TODAS_AS_RACHADAS = [
   ...estrelasDisponiveis(CAPITULOS_PRONTOS).filter(e => e.como === 'cabecada').map(({ id, x, z }) => ({ id, x, z, origem: 'estrela' })),
-  ...MISSAO_POR_ID.m4.itens.map((id, indice) => ({ id, indice, x: V.PONTO_POR_ID[id].x, z: V.PONTO_POR_ID[id].z, origem: 'm4' })),
+  ...LUGARES.m4.map(({ x, z }, i) => ({ id: `m4-lugar-${i}`, x, z, origem: 'm4' })),
 ].map(p => Object.freeze({ ...p, raio: 1.45, tipo: 'pedraRachada', alto: 1.9 }));
 
 const CEU = Object.freeze({ alto: 0x3f8fe0, baixo: 0xcfeeff });
@@ -174,9 +176,12 @@ if (!rend) {
 
   function listarPedrasRachadasAtivas() {
     const itensM4 = estadoMissoes.atual?.id === 'm4' ? estadoMissoes.atual.itens : estadoMissoes.parciais.m4;
-    return TODAS_AS_RACHADAS.filter(p => (p.origem === 'estrela'
-      ? !estadoEstrelas.pegas.has(p.id) && !estadoEstrelas.quebradas.has(p.id)
-      : !estadoMissoes.concluidas.m4?.feita && !itensM4?.[p.indice]));
+    const daM4 = missaoAberta(estadoMissoes, 'm4') ? [0, 1, 2].filter(i => !itensM4?.[i]).map(i => [i, lugarAgora(estadoMissoes, 'm4', i)]) : [];
+    return TODAS_AS_RACHADAS.flatMap((p) => {
+      if (p.origem === 'estrela') return estadoEstrelas.pegas.has(p.id) || estadoEstrelas.quebradas.has(p.id) ? [] : [p];
+      const item = daM4.find(([, l]) => l.x === p.x && l.z === p.z);
+      return item ? [{ ...p, indice: item[0] }] : [];
+    });
   }
 
   function sincronizarObstaculos() {
@@ -385,13 +390,16 @@ if (!rend) {
     hud?.atualizarEstrelas({ regiao: regiaoId, pegas: resumo.pegas, total: resumo.total, nova });
   }
 
+  const mostrarConquistas = (novas = []) => novas.forEach(c => hud?.mostrarFigurinha(c.figura, { conquista: true }));
+
   function tratarConclusao(concluiu) {
     missoes3d.celebrarConclusao(concluiu.id);
     tocar('vitoria');
     lancarConfete();
-    const res = registrarRodada('vale-dos-dinos');
+    const res = registrarRodada('vale-dos-dinos', { feitos: feitosDoVale(estadoEstrelas, estadoMissoes) });
     missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(concluiu.id, estadoMissoes), falta: 2.6 };
     if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
+    mostrarConquistas(res?.conquistasNovas);
     if (concluiu.chocar && !salvo.nascidos.includes(concluiu.chocar)) {
       salvo.nascidos.push(concluiu.chocar);
       dinoRecemNascido = concluiu.chocar;
@@ -418,6 +426,7 @@ if (!rend) {
     hud?.atualizarDinos({ sou: esp, nascidos: salvo.nascidos });
     atualizarHudEstrelas(regiaoHudAtual);
     hud?.mostrarTela('jogo');
+    salvarAgora(); // quem já jogava antes de existir esta página do álbum ganha aqui o que já fez
   }
 
   function definirPausa(pausar) {
@@ -535,6 +544,7 @@ if (!rend) {
     if (ehVistaFixa) return;
     jogo.sincronizar(estadoAndar, { obstaculos });
     gravarSalvo(salvo);
+    mostrarConquistas(registrarFeitos('vale-dos-dinos', feitosDoVale(estadoEstrelas, estadoMissoes)));
   }
 
   function apontarSol(x, z, meio = 30) {
@@ -924,6 +934,12 @@ if (!rend) {
       const { evEstrelas, evMissoes, precisaSalvar } = jogo.passo(estadoAndar, dt, { festa: acoesFesta.ativa() });
       const avisoDino = evEstrelas.avisoDino ?? evMissoes.avisoDino;
       if (avisoDino) hud?.mostrarAvisoDino(avisoDino.especieNecessaria, avisoDino.nascido);
+      if (evMissoes.repetiu) { // as coisas da missão mudaram de lugar
+        const { id, x, z } = evMissoes.repetiu;
+        efeitos.brilho(x, V.alturaDoChao(x, z) + 1.6, z, { quantidade: 16 });
+        tocar('risadinha');
+        if (id === 'm4') sincronizarObstaculos();
+      }
       if (evMissoes.encheuBoca) {
         tocar('pop');
       }

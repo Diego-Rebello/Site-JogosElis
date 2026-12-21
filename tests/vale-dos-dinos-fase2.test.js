@@ -206,7 +206,7 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
     const est = criarEstadoMissoes(criarSalvoPadrao());
     passoMissoes(est, V.PONTO_POR_ID['m1-ovo-1']);
     expect(est.carregando?.missaoId).toBe('m1');
-    for (const p of V.PEDRAS_ESCONDERIJO) passoMissoes(est, posicaoDoFilhoteEscondido(p.id));
+    V.PEDRAS_ESCONDERIJO.forEach((_, i) => passoMissoes(est, posicaoDoFilhoteEscondido(i)));
     expect(est.concluidas.m5?.feita).toBe(true);
     expect(est.atual?.id).toBe('m1');
     const alvo = escolherAlvoAjuda({ salvo: { nascidos: ['rex'] }, x: 0, z: 40, estadoMissoes: est });
@@ -217,7 +217,7 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
     const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES, ...RACHADAS];
     const grade = criarGradeCaminho(obs, { podeAgua: false });
     V.PEDRAS_ESCONDERIJO.forEach((p, i) => {
-      const de = posicaoDoFilhoteEscondido(p.id);
+      const de = posicaoDoFilhoteEscondido(i);
       const rota = suavizarCaminho(calcularCaminho(grade, de, LUGAR_ENTREGUE_M5[i]), obs);
       expect(rota.at(-1)).toMatchObject({ x: LUGAR_ENTREGUE_M5[i].x, z: LUGAR_ENTREGUE_M5[i].z });
       for (let k = 1; k < rota.length; k += 1) {
@@ -233,7 +233,7 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
   it('M5: risadinha só toca <= 12 m (e ao rugir perto); achar os 3 filhotes conclui M5', () => {
     const est = criarEstadoMissoes(criarSalvoPadrao());
     const riso = criarEstadoRisadinhaEsconde();
-    const p0 = posicaoDoFilhoteEscondido('m5-esconde-1');
+    const p0 = posicaoDoFilhoteEscondido(0);
 
     // Longe (> 12 m): nunca ri
     for (let i = 0; i < 60; i += 1) {
@@ -257,9 +257,7 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
     expect(riuSusto).toBe(true);
 
     // Achar os 3 filhotes conclui M5
-    for (const id of ['m5-esconde-1', 'm5-esconde-2', 'm5-esconde-3']) {
-      passoMissoes(est, posicaoDoFilhoteEscondido(id));
-    }
+    for (const i of [0, 1, 2]) passoMissoes(est, posicaoDoFilhoteEscondido(i));
     expect(est.concluidas.m5?.feita).toBe(true);
   });
 

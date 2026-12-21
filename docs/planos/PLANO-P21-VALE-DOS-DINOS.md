@@ -721,6 +721,19 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - Repetir as 12 missões (D10).
 - **Aceite:** o álbum de quem já joga hoje não perde nada, com teste a partir de um salvo antigo.
 
+> **Como ficou (2026-12-21):**
+> - **Álbum:** página “Vale dos Dinos” com as 6. As marcas são um retrato do vale e guardam o maior de cada feito: recomeçar não
+>   tira nada. Quem já jogava ganha, ao abrir o jogo, o que já tinha feito. No jogo, a conquista aparece como medalha, sem som e
+>   sem voz, uma de cada vez.
+> - **Repetir:** só depois das 12 prontas, para uma repetição nunca entrar na frente do que falta. Aí todos os balões voltam:
+>   ele encosta no amigo e a missão recomeça. Sem amigo, o convite é o lugar (Campo das Pedras, esqueleto e cratera). A M6 continua
+>   repetindo como antes, e a festa, no botão da dança.
+> - **Outros lugares:** `lugares.js` tem 6 a 11 lugares por missão, conferidos em teste (chão seco, livre e com caminho a pé). A
+>   rodada sai de `vezes`, já salvo, então fechar o jogo no meio não muda nada de lugar. As argolas têm 3 caminhos. `PONTOS_LIVRES`
+>   não mudou: as frutas e os esconderijos novos usam árvores e pedras que já existiam, e o vale ganhou só 2 pedras altas.
+> - Repetição conta rodada e figurinha, e não faz nascer dino.
+> - **Medidas:** pior ponto do vale em 247.799 triângulos (Rex) e 75 chamadas.
+
 **5C · Tablet, offline e revisão final**
 - Setas grandes na tela só em aparelho de toque; ação e ajuda já são botões. Som desligado, sem voz, sem WebGL, sem
   armazenamento e sem internet: tudo testado.

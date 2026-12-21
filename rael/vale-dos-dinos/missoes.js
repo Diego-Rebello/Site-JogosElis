@@ -4,6 +4,7 @@
 
 import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
 import { RAIO_AVISO } from './estrelas.js';
+import { lugarAgora, missaoAberta } from './lugares.js';
 import * as V from './vale.js';
 
 export const RAIO_INICIAR_AMIGO = 8.0;
@@ -59,9 +60,40 @@ export function festaLiberada(estado) {
   return MISSOES.every(m => m.tipo === 'festa' || !m.ativa || estado?.concluidas?.[m.id]?.feita);
 }
 
-/** Falta fazer: nunca foi feita, ou está sendo repetida (D10). */
-export function missaoAberta(estado, id) {
-  return !estado?.concluidas?.[id]?.feita || Boolean(estado.parciais?.[id]);
+export { missaoAberta };
+
+/**
+ * Repetir (D10): só depois das 12 prontas, para nenhuma repetição entrar na frente do que falta. Ele se afasta do amigo e
+ * volta. Onde não há amigo, o convite é o lugar: o Campo das Pedras, o esqueleto e a cratera. A M6 e a festa têm conta própria.
+ */
+const CONVITES = Object.freeze({
+  m4: { ponto: V.PONTO_POR_ID['m4-pedra-2'], raio: 9 },
+  m9: { ponto: V.PONTO_POR_ID['m9-esqueleto'], raio: 9 },
+  m11: { ponto: V.CRATERA, raio: 11 },
+});
+const RAIO_DO_CONVITE = 6;
+const LONGE_DO_CONVITE = 6; // m a mais, para ele ter mesmo ido embora
+
+export function tudoFeito(estado) {
+  return MISSOES.every(m => !m.ativa || estado?.concluidas?.[m.id]?.feita);
+}
+
+/** Mostrar o balão do amigo: a missão está aberta, ou é só encostar nele para repetir. */
+export function temConvite(estado, id) {
+  return missaoAberta(estado, id) || Boolean(estado?.prontas?.[id]);
+}
+
+function talvezRepetir(estado, def, { x, z, noAlto, nascidos }, eventos) {
+  if (def.tipo === 'rastrear' || !tudoFeito(estado)) return;
+  const { ponto, raio } = CONVITES[def.id] ?? { ponto: V.PONTO_POR_ID[def.amigo], raio: RAIO_DO_CONVITE };
+  const dist = Math.hypot(ponto.x - x, ponto.z - z);
+  if (dist > raio + LONGE_DO_CONVITE) estado.prontas[def.id] = true;
+  if (!estado.prontas[def.id] || dist > raio || estado.carregando || estado.seguindo.length > 0) return;
+  if ((noAlto && def.dino !== 'ptero') || !podeFazerMissao(def, nascidos)) return;
+  delete estado.prontas[def.id];
+  abrirMissao(estado, def.id);
+  ativarMissao(estado, def, eventos);
+  eventos.repetiu = { id: def.id, x: ponto.x, z: ponto.z };
 }
 
 /** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
@@ -73,12 +105,10 @@ const CHOCAR_POR_TOTAL = Object.freeze([
   Object.freeze({ meta: 9, especie: 'ptero' }),
 ]);
 
-const ESCONDERIJO_POR_ID = Object.freeze(Object.fromEntries(V.PEDRAS_ESCONDERIJO.map(p => [p.id, p])));
-
-export function posicaoDoFilhoteEscondido(id) {
-  const esc = ESCONDERIJO_POR_ID[id];
-  if (esc) return { x: esc.filhoteX, z: esc.filhoteZ };
-  return V.PONTO_POR_ID[id] ?? null;
+/** Onde está o filhote da Missão 5 (`x`, `z` do lugar são da pedra). */
+export function posicaoDoFilhoteEscondido(indice, estado = null) {
+  const pedra = lugarAgora(estado, 'm5', indice);
+  return pedra ? { x: pedra.filhoteX, z: pedra.filhoteZ } : null;
 }
 
 export function destinoDaMissao(def) {
@@ -104,7 +134,9 @@ export function criarEstadoMissoes(salvo = {}) {
   const parciais = {};
   const guardar = (id, itensSalvos) => {
     const def = MISSAO_POR_ID[id];
-    if (!def || concluidas[id]?.feita || !podeFazerMissao(def, salvo.nascidos)) return null;
+    if (!def || !podeFazerMissao(def, salvo.nascidos)) return null;
+    // Já feita e com itens guardados só pode ser repetição, que existe com as 12 prontas. Repetir a M6 é só voltar ao amigo.
+    if (concluidas[id]?.feita && (id === 'm6' || !tudoFeito({ concluidas }))) return null;
     const itens = def.itens.map((_, i) => Boolean(itensSalvos?.[i]));
     if (itens.every(Boolean)) return null;
     parciais[id] = itens;
@@ -124,6 +156,7 @@ export function criarEstadoMissoes(salvo = {}) {
     emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
     deuTchau: {},      // { [fimId]: true } até ele se afastar: um tchau por visita
     m6ProntoParaRepetir: false,
+    prontas: {},       // { [id]: true }: ele se afastou, então encostar de novo no amigo repete a missão (não salvo)
     aguaNaBoca: 0,     // até 3 esguichos (não salvo, igual a carregando)
     argola: null,      // { indice, giro, lado, x, y, z }: a argola da vez e onde ele estava no quadro anterior
   };
@@ -165,14 +198,14 @@ export function derrubarItensComRugido(estado, { x, z } = {}) {
   const derrubados = [];
   for (const def of MISSOES) {
     if (!def.ativa || !def.requerRugido) continue;
-    if (estado.concluidas[def.id]?.feita) continue;
+    if (!missaoAberta(estado, def.id)) continue;
     const itens = garantirItens(estado, def);
     if (!estado.derrubados[def.id]) estado.derrubados[def.id] = {};
     for (let i = 0; i < def.itens.length; i += 1) {
       if (itens[i]) continue;
       if (estado.derrubados[def.id][i]) continue;
       if (estado.carregando?.missaoId === def.id && estado.carregando.indice === i) continue;
-      const arvore = V.PONTO_POR_ID[def.itens[i]];
+      const arvore = lugarAgora(estado, def.id, i);
       if (!arvore) continue;
       if (Math.hypot(arvore.x - x, arvore.z - z) > RAIO_RUGIDO_FRUTA) continue;
       const ang = Math.atan2(z - arvore.z, x - arvore.x);
@@ -216,14 +249,14 @@ export function quebrarItemDaMissao(estado, { missaoId, indice, nascidos = ['rex
   const eventos = { iniciou: null, pegou: null, entregou: [], concluiu: null };
   const def = MISSAO_POR_ID[missaoId];
   if (!def || !def.ativa || def.tipo !== 'quebrar') return eventos;
-  if (estado.concluidas[def.id]?.feita) return eventos;
+  if (!missaoAberta(estado, def.id)) return eventos;
   if (indice < 0 || indice >= def.itens.length) return eventos;
 
   ativarMissao(estado, def, eventos);
   const itens = garantirItens(estado, def);
   if (itens[indice]) return eventos;
 
-  const p = V.PONTO_POR_ID[def.itens[indice]];
+  const p = lugarAgora(estado, def.id, indice);
   itens[indice] = true;
   eventos.entregou.push({
     missaoId: def.id,
@@ -240,12 +273,12 @@ export function quebrarItemDaMissao(estado, { missaoId, indice, nascidos = ['rex
 /** O item que falta mais perto dele, dentro do alcance. `null` se a missão não pode ser feita agora. */
 function itemPerto(estado, def, { x, z, especie, nascidos, raio }) {
   if (!estado || especie !== def.dino || !def.ativa || !podeFazerMissao(def, nascidos)) return null;
-  if (estado.concluidas?.[def.id]?.feita) return null;
+  if (!missaoAberta(estado, def.id)) return null;
   const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
   let melhor = null;
   let menorDist = raio + 1e-6;
   def.itens.forEach((id, indice) => {
-    const p = V.PONTO_POR_ID[id];
+    const p = lugarAgora(estado, def.id, indice);
     const d = itens[indice] ? Infinity : Math.hypot(p.x - x, p.z - z);
     if (d <= menorDist) {
       menorDist = d;
@@ -313,8 +346,7 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
   if (def.tipo === 'argolas') {
     const i = itens.indexOf(false);
     if (i < 0) return null;
-    const [ax, ay, az] = V.ARGOLAS[i];
-    return { x: ax, y: ay, z: az, chave: `m:${def.id}:item:${i}`, pedeDino: def.dino };
+    return { ...lugarAgora(estadoMissoes, 'm10', i), chave: `m:${def.id}:item:${i}`, pedeDino: def.dino };
   }
   if (def.tipo === 'banho' && (estadoMissoes?.aguaNaBoca ?? 0) <= 0) {
     return { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, chave: `m:${def.id}:lago`, pedeDino: def.dino };
@@ -333,8 +365,8 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
     if (itens[i]) continue;
     if (def.tipo === 'juntar' && estadoMissoes?.seguindo?.includes(i)) continue;
     const p = def.tipo === 'achar'
-      ? posicaoDoFilhoteEscondido(def.itens[i])
-      : V.PONTO_POR_ID[def.itens[i]];
+      ? posicaoDoFilhoteEscondido(i, estadoMissoes)
+      : lugarAgora(estadoMissoes, def.id, i);
     if (!p) continue;
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < melhorDist) {
@@ -352,7 +384,7 @@ export function criarEstadoRisadinhaEsconde() {
 
 export function passoRisadinhaEsconde(estadoMissoes, estadoRiso, { x = 0, z = 0, dt = 0 } = {}) {
   const def = MISSAO_POR_ID.m5;
-  if (!def || !def.ativa || estadoMissoes?.concluidas?.m5?.feita) {
+  if (!def || !def.ativa || !missaoAberta(estadoMissoes, 'm5')) {
     estadoRiso.timer = 0;
     estadoRiso.ultimoIndice = -1;
     return { riu: false, indice: -1 };
@@ -364,7 +396,7 @@ export function passoRisadinhaEsconde(estadoMissoes, estadoRiso, { x = 0, z = 0,
   let menorDist = Infinity;
   for (let i = 0; i < def.itens.length; i += 1) {
     if (itens[i]) continue;
-    const p = posicaoDoFilhoteEscondido(def.itens[i]);
+    const p = posicaoDoFilhoteEscondido(i, estadoMissoes);
     if (!p) continue;
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < menorDist) {
@@ -389,18 +421,21 @@ export function passoRisadinhaEsconde(estadoMissoes, estadoRiso, { x = 0, z = 0,
   return { riu: false, indice: maisPerto };
 }
 
+const faltaPerto = (estado, def, itens, { x, z }, raio) => def.itens.some((_, i) => {
+  const p = itens[i] ? null : lugarAgora(estado, def.id, i);
+  return p && Math.hypot(p.x - x, p.z - z) <= raio;
+});
+
 /** Encostar na pedra com o dino errado mostra o rosto de quem quebra (ou o ovo), como nas estrelas. */
-function avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos) {
+function avisarDinoDaPedra(estado, def, itens, { x, z, especie, nascidos }, eventos) {
   if (!especie || especie === def.dino) return;
-  const perto = def.itens.find((id, i) => !itens[i]
-    && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO);
-  if (perto) eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
+  if (faltaPerto(estado, def, itens, { x, z }, RAIO_AVISO)) eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
 }
 
 /** A argola da vez, ou −1. */
 export function argolaDaVez(estado) {
   const def = MISSAO_POR_ID.m10;
-  if (!def || estado.concluidas[def.id]?.feita) return -1;
+  if (!def || !missaoAberta(estado, def.id)) return -1;
   return (estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def)).indexOf(false);
 }
 
@@ -411,7 +446,7 @@ export function argolaDaVez(estado) {
 function passouNaArgola(estado, { x, y, z, voando }) {
   const indice = argolaDaVez(estado);
   if (indice < 0) { estado.argola = null; return -1; }
-  const [ax, ay, az] = V.ARGOLAS[indice];
+  const { x: ax, y: ay, z: az } = lugarAgora(estado, 'm10', indice);
   const dist = Math.hypot(x - ax, z - az);
   if (estado.argola?.indice !== indice || dist > TRAVA_ARGOLA) {
     const giro = Math.atan2(x - ax, z - az);
@@ -449,6 +484,7 @@ export function passoMissoes(
     tchau: null,       // { missaoId, fimId }
     avisoDino: null,   // { especieNecessaria, nascido }
     encheuBoca: false,
+    repetiu: null,     // { id, x, z }: missão já feita que começou de novo
   };
 
   if (festa) return eventos; // na festa ninguém começa outra missão ao passar perto
@@ -509,7 +545,10 @@ export function passoMissoes(
       continue;
     }
 
-    if (estado.concluidas[def.id]?.feita) continue;
+    if (!missaoAberta(estado, def.id)) {
+      talvezRepetir(estado, def, { x, z, noAlto, nascidos }, eventos);
+      continue;
+    }
 
     const amigo = def.amigo ? V.PONTO_POR_ID[def.amigo] : null;
     if (amigo && (!noAlto || def.tipo === 'argolas') && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
@@ -524,7 +563,7 @@ export function passoMissoes(
     if (def.tipo === 'argolas') {
       const indice = especie === def.dino && podeFazerMissao(def, nascidos) ? passouNaArgola(estado, { x, y, z, voando }) : -1;
       if (indice >= 0) {
-        const [ax, , az] = V.ARGOLAS[indice];
+        const { x: ax, z: az } = lugarAgora(estado, 'm10', indice);
         marcarItem(estado, def, { indice }, { de: { x, z }, para: { x: ax, z: az }, nascidos }, eventos);
         // Passar levando algo não troca o que está no alto da tela.
         const naMao = estado.carregando && MISSAO_POR_ID[estado.carregando.missaoId];
@@ -533,26 +572,22 @@ export function passoMissoes(
     } else if (def.tipo === 'banho') {
       if (especie && especie !== def.dino) {
         const pertoAmigo = amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_AVISO + 1.2;
-        const pertoFilhote = def.itens.some((id, i) => !itens[i]
-          && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO);
-        if (pertoAmigo || pertoFilhote) {
+        if (pertoAmigo || faltaPerto(estado, def, itens, { x, z }, RAIO_AVISO)) {
           eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
         }
       }
     } else if (def.tipo === 'escorregador') {
       if (especie && especie !== def.dino) {
-        const pertoPedra = def.itens.some((id, i) => !itens[i]
-          && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO + 1.8);
-        if (pertoPedra) {
+        if (faltaPerto(estado, def, itens, { x, z }, RAIO_AVISO + 1.8)) {
           eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
         }
       }
     } else if (def.tipo === 'quebrar') {
-      avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos);
+      avisarDinoDaPedra(estado, def, itens, { x, z, especie, nascidos }, eventos);
       if (podeFazerMissao(def, nascidos) && !estado.carregando && estado.seguindo.length === 0) {
         for (let i = 0; i < def.itens.length; i += 1) {
           if (itens[i]) continue;
-          const p = V.PONTO_POR_ID[def.itens[i]];
+          const p = lugarAgora(estado, def.id, i);
           if (p && Math.hypot(p.x - x, p.z - z) <= RAIO_INICIAR_AMIGO) {
             ativarMissao(estado, def, eventos);
             break;
@@ -562,7 +597,7 @@ export function passoMissoes(
     } else if (def.tipo === 'achar') {
       for (let i = 0; i < def.itens.length; i += 1) {
         if (itens[i]) continue;
-        const pos = posicaoDoFilhoteEscondido(def.itens[i]);
+        const pos = posicaoDoFilhoteEscondido(i, estado);
         if (!pos) continue;
         if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_ACHAR_ESCONDE) {
           ativarMissao(estado, def, eventos);
@@ -588,7 +623,7 @@ export function passoMissoes(
       }
       // Pegar item se não estiver carregando nada.
       if (def.soDino && especie !== def.dino) {
-        avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos);
+        avisarDinoDaPedra(estado, def, itens, { x, z, especie, nascidos }, eventos);
       } else if (!estado.carregando && !noAlto) {
         for (let i = 0; i < def.itens.length; i += 1) {
           if (itens[i]) continue;
@@ -596,7 +631,7 @@ export function passoMissoes(
           if (def.requerRugido) {
             pos = estado.derrubados[def.id]?.[i] ?? null;
           } else {
-            pos = V.PONTO_POR_ID[def.itens[i]] ?? null;
+            pos = lugarAgora(estado, def.id, i);
           }
           if (!pos || pos.falta > 0) continue;
           if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_PEGAR_ITEM) {
@@ -626,7 +661,7 @@ export function passoMissoes(
       for (let i = 0; i < def.itens.length && !noAlto; i += 1) {
         if (itens[i]) continue;
         if (estado.emFilaId === def.id && estado.seguindo.includes(i)) continue;
-        const pos = V.PONTO_POR_ID[def.itens[i]];
+        const pos = lugarAgora(estado, def.id, i);
         if (!pos) continue;
         if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_PEGAR_FILHOTE) {
           ativarMissao(estado, def, eventos);

@@ -8,7 +8,7 @@ import { estaMudo } from '../../shared/sons.js';
 import { CAPITULOS_PRONTOS, DINO_POR_COMO, MISSOES, estrelasDisponiveis } from './dados.js';
 import { podePegarEstrela } from './estrelas.js';
 import { fraseDaAjuda } from './falas.js';
-import { alvoDaMissao, festaLiberada, podeFazerMissao } from './missoes.js';
+import { alvoDaMissao, festaLiberada, missaoAberta, podeFazerMissao } from './missoes.js';
 import * as V from './vale.js';
 
 export const DEBOUNCE_AJUDA_S = 0.4;
@@ -74,7 +74,8 @@ export function escolherAlvoAjuda({
   let amigoDist = Infinity;
   for (const m of MISSOES) {
     if (m.tipo === 'festa' && !festaLiberada({ concluidas: feitas })) continue;
-    if (!m.ativa || m.capitulo > capitulos || feitas[m.id]?.feita || !podeFazerMissao(m, nascidos)) continue;
+    const repetindo = Boolean(estadoMissoes?.parciais?.[m.id]) && missaoAberta(estadoMissoes, m.id);
+    if (!m.ativa || m.capitulo > capitulos || (feitas[m.id]?.feita && !repetindo) || !podeFazerMissao(m, nascidos)) continue;
     const alvoM = m.amigo ? null : alvoDaMissao(m, estadoMissoes, { x, z });
     const p = m.amigo ? V.PONTO_POR_ID[m.amigo] : alvoM;
     if (!p) continue;

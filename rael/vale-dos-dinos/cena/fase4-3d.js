@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { FIGURA_ARGOLA, MISSAO_POR_ID } from '../dados.js';
-import { RAIO_ARGOLA, argolaDaVez } from '../missoes.js';
+import { lugarDoItem, rodadaDaMissao } from '../lugares.js';
+import { RAIO_ARGOLA, argolaDaVez, missaoAberta, temConvite } from '../missoes.js';
 import * as V from '../vale.js';
 import { criarDino, posar } from './dinos.js';
 
@@ -186,6 +187,21 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
     }
   }
 
+  let caminho = 0;    // qual caminho de argolas vale agora
+  let rodadaBrasas = 0;
+  /** Repetindo (D10): outro caminho de argolas, e as pedras quentes em outros cantos da encosta. */
+  function conferirRodadas(estadoMissoes) {
+    caminho = rodadaDaMissao(estadoMissoes, 'm10');
+    const rodada = rodadaDaMissao(estadoMissoes, 'm11');
+    if (rodada === rodadaBrasas) return;
+    rodadaBrasas = rodada;
+    for (const b of brasas) {
+      const p = lugarDoItem('m11', b.indice, rodada);
+      Object.assign(b, { p, chao: V.alturaDoChao(p.x, p.z), queda: null });
+    }
+  }
+  const argola = indice => lugarDoItem('m10', indice, caminho);
+
   const itensDe = (estado, id) => (estado?.atual?.id === id ? estado.atual.itens : estado?.parciais?.[id]);
   const vCorpo = new THREE.Vector3();
 
@@ -202,7 +218,7 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
 
   function celebrarEntrega(missaoId, indice) {
     if (missaoId === 'm10') {
-      const [x, , z] = V.ARGOLAS[indice];
+      const { x, z } = argola(indice);
       estouro = { indice, giro: Math.atan2(ultimoDino.x - x, ultimoDino.z - z), idade: 0 };
       festaM10 = Math.max(festaM10, 1.4);
     } else if (missaoId === 'm11') {
@@ -223,6 +239,7 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
    * `nascido`: o Pteranodonte já nasceu; antes disso não há argolas nem filhote no poleiro.
    */
   function atualizar(dt, t, estadoMissoes, dinoAtivo = null, { nascido = false, voando = false, parado = false } = {}) {
+    conferirRodadas(estadoMissoes);
     let caiu = null;
     let acordou = false;
     if (dinoAtivo) Object.assign(ultimoDino, { x: dinoAtivo.raiz.position.x, z: dinoAtivo.raiz.position.z });
@@ -242,7 +259,7 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
     // argolas
     let n = 0;
     const porArgola = (indice, giro, escala, tom, tuboBrilha = 0) => {
-      const [x, y, z] = V.ARGOLAS[indice];
+      const { x, y, z } = argola(indice);
       quat.setFromEuler(euler.set(0, giro, 0));
       argolas.setMatrixAt(n, matriz.compose(pos.set(x, y, z), quat, esc.set(escala, escala, 1)));
       argolas.setColorAt(n, cor.copy(tom).lerp(OURO_CLARO, tuboBrilha));
@@ -250,12 +267,12 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
     };
     const vez = nascido && estadoMissoes ? argolaDaVez(estadoMissoes) : -1;
     if (vez >= 0) {
-      const [ax, , az] = V.ARGOLAS[vez];
+      const { x: ax, z: az } = argola(vez);
       const giro = estadoMissoes.argola?.indice === vez ? estadoMissoes.argola.giro : Math.atan2(ultimoDino.x - ax, ultimoDino.z - az);
       const pulso = parado ? 0 : Math.sin(t * 4);
       porArgola(vez, giro, 1 + pulso * 0.025, OURO, 0.5 + pulso * 0.5);
       if (vez + 1 < V.ARGOLAS.length) {
-        const [bx, , bz] = V.ARGOLAS[vez + 1];
+        const { x: bx, z: bz } = argola(vez + 1);
         porArgola(vez + 1, Math.atan2(ultimoDino.x - bx, ultimoDino.z - bz), 0.8, CLARINHA);
       }
     }
@@ -275,7 +292,7 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
 
     // brasas
     matBrasa.emissiveIntensity = parado ? 0.55 : 0.55 + Math.sin(t * 3.2) * 0.2;
-    const feita = Boolean(estadoMissoes?.concluidas?.m11?.feita);
+    const feita = !missaoAberta(estadoMissoes, 'm11');
     const itens = itensDe(estadoMissoes, 'm11');
     let naLava = feita ? 3 : (itens?.filter(Boolean).length ?? 0);
     for (const b of brasas) {
@@ -316,7 +333,7 @@ export function criarFase4_3d({ pintarFumaca = null } = {}) {
   }
 
   function balaoAtivo(estadoMissoes, foco) {
-    if (!foco || !amigo.raiz.visible || estadoMissoes?.concluidas?.m10?.feita) return null;
+    if (!foco || !amigo.raiz.visible || !temConvite(estadoMissoes, 'm10')) return null;
     const dist = Math.hypot(POLEIRO.x - foco.x, POLEIRO.z - foco.z);
     if (dist >= 34) return null;
     const faltam = (itensDe(estadoMissoes, 'm10') ?? MISSAO_POR_ID.m10.itens.map(() => false)).filter(v => !v).length;

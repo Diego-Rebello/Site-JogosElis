@@ -88,7 +88,7 @@ export function criarHud(raiz, {
   const btnInicio = raiz.querySelector('[data-ref="inicio"]');
 
   let timerAviso = 0;
-  let timerFigurinha = 0;
+  const premios = [];
   let ultimaEstrelaKey = '';
   let regiaoDasEstrelas = null;
   let ultimaMissaoKey = '';
@@ -256,12 +256,24 @@ export function criarHud(raiz, {
     timerAviso = setTimeout(() => { elAviso.hidden = true; }, 2000);
   }
 
-  function mostrarFigurinha(src) {
+  /** Uma de cada vez, em silêncio. `conquista` ganha a moldura de medalha. */
+  function mostrarFigurinha(src, { conquista = false } = {}) {
     if (!src) return;
-    clearTimeout(timerFigurinha);
-    elFigurinhaImg.src = src;
-    elFigurinha.hidden = false;
-    timerFigurinha = setTimeout(() => { elFigurinha.hidden = true; }, 3000);
+    premios.push({ src, conquista });
+    if (premios.length === 1) mostrarPremio();
+  }
+
+  function mostrarPremio() {
+    const [premio] = premios;
+    elFigurinha.hidden = !premio;
+    if (!premio) return;
+    elFigurinhaImg.src = premio.src;
+    elFigurinha.classList.toggle('figurinha-premio--conquista', premio.conquista);
+    setTimeout(() => {
+      premios.shift();
+      elFigurinha.hidden = true;
+      setTimeout(mostrarPremio, 250); // some e volta: dá para ver que é outra
+    }, 2800);
   }
 
   function mostrarRoteiro(texto) {

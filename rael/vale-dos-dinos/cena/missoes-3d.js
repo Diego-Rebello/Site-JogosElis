@@ -6,7 +6,8 @@ import { FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_OVO, MISSAO_POR_ID } from '../dado
 import * as V from '../vale.js';
 import { criarDino, descartarDino, posar } from './dinos.js';
 import { geoSamambaiacu, materialDePlanta } from './plantas.js';
-import { TEMPO_QUEDA_FRUTA, configuracaoM6 } from '../missoes.js';
+import { TEMPO_QUEDA_FRUTA, configuracaoM6, missaoAberta, temConvite } from '../missoes.js';
+import { lugarDoItem, rodadaDaMissao } from '../lugares.js';
 import { criarAmigoSusto, dispararSusto, mudarDeLugar, passoSusto } from '../susto.js';
 
 const POS_OVOS_NO_NINHO = [
@@ -34,6 +35,9 @@ const CORES_FILHOTES_M5 = [
   ['rex', 0x6cc9c0, 0x2f8f8a],
   ['tri', 0xf2849e, 0xc74d6e],
 ];
+
+/** Altura da fruta embaixo da copa; as árvores do vale têm tamanhos diferentes. */
+const alturaDaFruta = arvore => V.alturaDoChao(arvore.x, arvore.z) + 4.3 * (arvore.escala ?? 1);
 
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
@@ -162,7 +166,7 @@ export function criarMissoes3d() {
     arvores.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, V.alturaDoChao(p.x, p.z) - 0.06, p.z));
 
     const obj = new THREE.Mesh(geoFruta, matFruta);
-    obj.position.set(p.x, V.alturaDoChao(p.x, p.z) + 4.3, p.z);
+    obj.position.set(p.x, alturaDaFruta(p), p.z);
     obj.castShadow = true;
     grupo.add(obj);
     return { id, arvore: p, obj, queda: null, oferta: null };
@@ -403,7 +407,7 @@ export function criarMissoes3d() {
       const f = frutas[item.indice];
       f.queda = {
         deX: item.de.x,
-        deY: V.alturaDoChao(item.de.x, item.de.z) + 4.3,
+        deY: alturaDaFruta(frutas[item.indice].arvore),
         deZ: item.de.z,
         paraX: item.para.x,
         paraY: V.alturaDoChao(item.para.x, item.para.z) + 0.45,
@@ -502,8 +506,37 @@ export function criarMissoes3d() {
     f.chegada = { rota: tracarRota?.(de, para) ?? [de, para], i: 1, x: de.x, z: de.z, giro: rotation.y, andado: 0 };
   }
 
+  const rodadas = { m1: 0, m2: 0, m3: 0, m5: 0 }; // a rodada desenhada agora
+
+  /** Repetindo a missão (D10), as coisas dela aparecem em outros lugares. */
+  function conferirRodadas(estadoMissoes) {
+    for (const id of Object.keys(rodadas)) {
+      const rodada = rodadaDaMissao(estadoMissoes, id);
+      if (rodada === rodadas[id]) continue;
+      rodadas[id] = rodada;
+      const novo = i => lugarDoItem(id, i, rodada);
+      if (id === 'm1') ovos.forEach((o, i) => Object.assign(o, { origem: novo(i), pulo: null }));
+      if (id === 'm2') frutas.forEach((f, i) => Object.assign(f, { arvore: novo(i), queda: null, oferta: null }));
+      if (id === 'm3') {
+        filhotesM3.forEach((f, i) => {
+          Object.assign(f, { origem: novo(i), entregue: false, chegada: null });
+          mudarDeLugar(sustoPorId.get(f.id), { x: f.origem.x, z: f.origem.z, rumo: 140 + i * 25 });
+        });
+      }
+      if (id === 'm5') {
+        filhotesM5.forEach((f, i) => {
+          Object.assign(f, { pedra: novo(i), achado: false, chegada: null });
+          const s = sustoPorId.get(f.id);
+          s.escondido = true;
+          mudarDeLugar(s, { x: f.pedra.filhoteX, z: f.pedra.filhoteZ, rumo: f.pedra.filhoteRumo });
+        });
+      }
+    }
+  }
+
   /** Devolve `comecouARir` quando algum amigo começa a rir do sustinho. */
   function atualizar(dt, t, estadoMissoes, dinoAtivo = null, { fila = null, parado = false } = {}) {
+    conferirRodadas(estadoMissoes);
     let comecouARir = false;
     if (!parado) {
       ({ comecouARir } = passoSusto(amigosSusto, dt, {
@@ -523,7 +556,7 @@ export function criarMissoes3d() {
     aplicarSustoNoDino(m1Mae, sM1, extraM1);
 
     // M1: Ovos
-    const m1Concluida = Boolean(estadoMissoes?.concluidas?.m1?.feita);
+    const m1Concluida = !missaoAberta(estadoMissoes, 'm1');
     const m1Itens = estadoMissoes?.atual?.id === 'm1'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m1 ?? [false, false, false]);
@@ -565,7 +598,7 @@ export function criarMissoes3d() {
     aplicarSustoNoDino(m2Filhote, sM2, 0);
 
     // M2: Frutas
-    const m2Concluida = Boolean(estadoMissoes?.concluidas?.m2?.feita);
+    const m2Concluida = !missaoAberta(estadoMissoes, 'm2');
     const m2Itens = estadoMissoes?.atual?.id === 'm2'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m2 ?? [false, false, false]);
@@ -606,7 +639,7 @@ export function criarMissoes3d() {
         f.obj.position.set(d.x, V.alturaDoChao(d.x, d.z) + 0.45 + (parado ? 0 : Math.sin(t * 3 + i) * 0.08), d.z);
       } else {
         f.obj.visible = true;
-        f.obj.position.set(f.arvore.x, V.alturaDoChao(f.arvore.x, f.arvore.z) + 4.3, f.arvore.z);
+        f.obj.position.set(f.arvore.x, alturaDaFruta(f.arvore), f.arvore.z);
       }
     }
 
@@ -621,7 +654,7 @@ export function criarMissoes3d() {
     aplicarSustoNoDino(m3Mae, sM3, extraM3);
 
     // M3: Filhotes
-    const m3Concluida = Boolean(estadoMissoes?.concluidas?.m3?.feita);
+    const m3Concluida = !missaoAberta(estadoMissoes, 'm3');
     const m3Itens = estadoMissoes?.atual?.id === 'm3'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m3 ?? [false, false, false, false]);
@@ -655,7 +688,7 @@ export function criarMissoes3d() {
     poseDoAmigo(m5Mae, sM5, t);
     aplicarSustoNoDino(m5Mae, sM5, extraM5);
 
-    const m5Concluida = Boolean(estadoMissoes?.concluidas?.m5?.feita);
+    const m5Concluida = !missaoAberta(estadoMissoes, 'm5');
     const m5Itens = estadoMissoes?.atual?.id === 'm5'
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m5 ?? [false, false, false]);
@@ -757,7 +790,7 @@ export function criarMissoes3d() {
       };
     }
     for (const c of candidatos) {
-      if (estadoMissoes?.concluidas?.[c.id]?.feita) continue;
+      if (!temConvite(estadoMissoes, c.id)) continue;
       const d = Math.hypot(c.pos.x - dinoPos.x, c.pos.z - dinoPos.z);
       if (d >= melhorDist) continue;
       const def = MISSAO_POR_ID[c.id];
