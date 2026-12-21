@@ -1,0 +1,242 @@
+/* alem-fase3.css — estilos da dança das abelhas, frações, HUD de pólen e página do caderno (R6 / N3B–N3C). */
+
+.danca-modal {
+  width: min(820px, 94vw);
+  max-width: 820px;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.danca-modal__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 36px;
+}
+
+.danca-modal__topo h2 {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 28px;
+  color: var(--tinta);
+}
+
+.danca-palco {
+  background: #fcf5e2;
+  border: 3px solid var(--borda);
+  border-radius: 18px;
+  padding: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.danca-palco svg {
+  width: 100%;
+  max-width: 680px;
+  height: auto;
+  display: block;
+}
+
+.danca-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.danca-texto {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--tinta);
+  flex: 1 1 320px;
+}
+
+.danca-acoes {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.danca-acoes button {
+  min-height: 52px;
+  padding: 0 20px;
+  font-size: 19px;
+}
+
+/* Modal da fração (Desafio, N3C) */
+.fracao-modal {
+  width: min(680px, 92vw);
+  max-width: 680px;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.fracao-modal h2 {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 28px;
+  color: var(--tinta);
+  padding-right: 36px;
+}
+
+.fracao-pergunta {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.fracao-opcoes {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fracao-opcao {
+  flex: 1 1 140px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border: 3px solid var(--borda);
+  border-radius: 14px;
+  background: #fff;
+  font-family: var(--titulo);
+  font-size: 26px;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.fracao-opcao:hover,
+.fracao-opcao:focus-visible {
+  background: #fff3c4;
+  outline: 3px solid #d49b27;
+  outline-offset: 2px;
+}
+
+.fracao-dica {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fff3c4;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--tinta);
+}
+
+.fracao-dica img {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+
+/* HUD do pólen e da fração (N3C) */
+.hud-jardim {
+  position: fixed;
+  right: 16px;
+  top: 86px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+  padding: 10px 14px;
+  font-size: 18px;
+  color: var(--tinta);
+  z-index: 8;
+}
+
+.hud-jardim[hidden] {
+  display: none;
+}
+
+.hud-jardim__linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-jardim__polen {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(35, 64, 90, 0.45);
+  background: #e6eef2;
+  flex: 0 0 auto;
+}
+
+.hud-jardim__fracao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--titulo);
+  font-size: 20px;
+}
+
+.hud-jardim__flor {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+
+/* Sol na bússola (Desafio após 1.º engano na dança — N3B) */
+.bussola__sol {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+.bussola__sol img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Página especial “A dança das abelhas” no caderno */
+.danca-caderno {
+  display: grid;
+  gap: 12px;
+  padding: 6px 4px;
+  align-content: start;
+}
+
+.danca-caderno h2 {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 26px;
+  color: var(--tinta);
+}
+
+.danca-caderno p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--tinta);
+}
+
+.danca-caderno__diagrama {
+  background: #fcf5e2;
+  border: 2px solid var(--borda);
+  border-radius: 14px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+}
+
+.danca-caderno__diagrama svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+}
