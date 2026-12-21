@@ -1,7 +1,8 @@
-import { alturaDoTerreno, corDoChao, ruido } from '../mundo.js';
+import { alturaDoTerreno, corDoChao, ilhasExtras, ruido } from '../mundo.js';
 
 export const TAM_PEDACO = 100;
 export const ALTURA_SAIA = 3;
+export const ALTURA_SAIA_ESCAVADA = 12;
 
 export function srgbParaLinear(c) {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -44,16 +45,26 @@ const PASSO_DA_BEIRA = 4;
 export function dadosDoPedaco(x0, z0, passo = 4) {
   const offs = gradeDoPedaco(passo);
   const m = offs.length;
+  // A ilha que cava e que encosta neste pedaço, se houver: na folha 1 não há nenhuma, e nada muda.
+  const cavada = ilhasExtras().find(i => i.escavar
+    && Math.hypot(
+      Math.max(x0 - i.x, 0, i.x - x0 - TAM_PEDACO),
+      Math.max(z0 - i.z, 0, i.z - z0 - TAM_PEDACO),
+    ) <= i.raio) ?? null;
   const alt = new Float32Array(m * m);
   let max = -Infinity;
+  let min = Infinity;
   for (let i = 0; i < m; i += 1) {
     for (let j = 0; j < m; j += 1) {
       const h = alturaDoTerreno(x0 + offs[j], z0 + offs[i]);
       alt[i * m + j] = h;
       if (h > max) max = h;
+      if (h < min) min = h;
     }
   }
-  if (max < -9.5) return null;
+  if (max < -9.5 && min > -16) return null;
+  const escavado = min < -16;
+  const alturaSaia = escavado ? ALTURA_SAIA_ESCAVADA : ALTURA_SAIA;
 
   const celulas = (m - 1) * (m - 1);
   const pontosDaSaia = (m - 1) * 4 + 1;
@@ -97,7 +108,8 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
       normais[p + 2] = -dz * ny;
 
       const cor = hexParaLinear(corDoChao(x, y, z, Math.hypot(dx, dz), ruido(x / 9, z / 9, 5)));
-      const t = y < -0.6 ? Math.min(1, (-y - 0.6) / 9) : 0;
+      const naCavada = cavada !== null && Math.hypot(x - cavada.x, z - cavada.z) <= cavada.raio;
+      const t = y < -0.6 && !naCavada ? Math.min(1, (-y - 0.6) / 9) : 0;
       for (let c = 0; c < 3; c += 1) cores[p + c] = cor[c] + (COR_FUNDO_LINEAR[c] - cor[c]) * t;
       p += 3;
     }
@@ -116,6 +128,12 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
       const p01 = p00 + 1;
       const p10 = p00 + m;
       const p11 = p10 + 1;
+      if (cavada?.vao?.(x0 + offs[j], x0 + offs[j + 1], z0 + offs[i], z0 + offs[i + 1])) {
+        // dois triângulos sem área: quem desenha ali é a peça da ilha, e a conta de triângulos não muda
+        triangulo(p00, p00, p00);
+        triangulo(p00, p00, p00);
+        continue;
+      }
       // A diagonal alterna; `alturaDaMalha` (rios, marcas no chão) fica sempre com a mais alta das duas.
       if ((i + j) % 2) {
         triangulo(p00, p10, p11);
@@ -141,7 +159,7 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
       normais[baixo * 3 + c] = normais[topo * 3 + c];
       cores[baixo * 3 + c] = cores[topo * 3 + c];
     }
-    posicoes[baixo * 3 + 1] -= ALTURA_SAIA;
+    posicoes[baixo * 3 + 1] -= alturaSaia;
     if (n > 0) {
       triangulo(anterior, topo, baixo - 1);
       triangulo(topo, baixo, baixo - 1);

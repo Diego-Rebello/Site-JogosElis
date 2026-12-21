@@ -801,10 +801,11 @@ Seção 3.11: `foto.js`, a tecla F, o botão do cartão, o clarão e o aviso, o 
 - `MELHORIAS.md`: a Parte 3 e o que ficou para depois.
 - `npm test` **1.401 verdes, 1 pulado**; typecheck limpo; principal **161,06 kB** gzip, `expansao` **88,32 kB**.
 
-**Falta, com o Diego:**
-- **Item 3:** medir no i3, no Bonito, os 4 pontos de 3.13 com o `?medir`. Olhar com mais cuidado o grande voo (289
+**Itens que dependiam do Diego (encerrados):**
+- **Item 3: dispensado pelo Diego em 2026-12-19** (não haverá medida no i3). Era: medir no i3, no Bonito, os 4 pontos de 3.13 com o `?medir`. Olhar com mais cuidado o grande voo (289
   chamadas; o lugar já tinha 279 sem a Parte 3) e a escola (mais de 280 mil triângulos em 2 pontos).
-- **Item 4:** só depois da medida, tirar o `?medir` e os `?passo=p3.*` que não servem para teste. Os dois continuam no código.
+- **Item 4: feito em 2026-12-19.** O jogo publicado não lê mais o `?medir`. Ele e os `?passo=p3.*` continuam só no
+  `npm run dev`, para medir e capturar; não entram no build.
 - ~~Dizer se vai para a `main`.~~ **Foi em 2026-12-19, a pedido do Diego**, antes da medida no i3, junto com a
   `rajada-no-chao`.
 

@@ -448,6 +448,22 @@ const RECEITAS = {
     });
   },
 
+  // A mãe baleia responde de longe (J16 “Além da névoa”, Fase 4): dois chamados compridos, que sobem e descem.
+  cantoBaleia: ctx => {
+    glissando(ctx, { de: 220, para: 415, duracao: 0.9, tipo: 'sine', volume: 0.13, inicio: 0 });
+    glissando(ctx, { de: 440, para: 830, duracao: 0.8, tipo: 'triangle', volume: 0.03, inicio: 0.05 });
+    glissando(ctx, { de: 390, para: 175, duracao: 1.3, tipo: 'sine', volume: 0.13, inicio: 0.85 });
+    glissando(ctx, { de: 780, para: 350, duracao: 1.0, tipo: 'triangle', volume: 0.03, inicio: 0.9 });
+  },
+
+  // O canto que não é de baleia: muito mais grave. As notas de cima existem para o alto-falante do notebook, que não
+  // toca 60 Hz.
+  cantoGrave: ctx => {
+    glissando(ctx, { de: 74, para: 49, duracao: 2.6, tipo: 'sine', volume: 0.3, inicio: 0 });
+    glissando(ctx, { de: 148, para: 98, duracao: 2.4, tipo: 'triangle', volume: 0.16, inicio: 0.04 });
+    glissando(ctx, { de: 222, para: 147, duracao: 2.0, tipo: 'sine', volume: 0.05, inicio: 0.1 });
+  },
+
   // A ilha cantando (~6 s, J16 Cap. 5): gafanhotos → calango → gavião → acorde final.
   ilhaCanta: ctx => {
     for (let i = 0; i < 4; i += 1) {

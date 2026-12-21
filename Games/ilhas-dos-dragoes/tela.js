@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import {
   ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, definirIlhasExtras, ilhaMaisProxima, ilhasExtras, noChao,
 } from './mundo.js';
+import { alem, carregarAlem } from './alem-ponte.js';
 import { carregarExpansao, expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import {
   ENTRADAS_ORIGINAIS, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS,
 } from './ilha-nova-base.js';
@@ -49,12 +51,13 @@ import { pedirFoto, podeFotografar, tirarFotoSePedida } from './foto.js';
 import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
 import { alternarAlfinete } from './mapa.js';
 import {
-  marcoPorPosicao, pistaAtual, textoDaPista,
+  marcoPorPosicao, pistaAtual, rumoEntre, textoDaPista,
 } from './pistas.js';
 import {
   direcaoDaLua, direcaoDoSol, estadoClima, estrelaCadenteNoInstante,
 } from './tempo.js';
 import {
+  acordarNoNinho,
   carregar,
   estrelasDoPassaporte,
   gravarSalvo,
@@ -77,6 +80,9 @@ import { criarAmigosCena } from './cena/amigos.js';
 import { criarLugares } from './cena/lugares.js';
 import { criarModeloSegredoEstudio, criarSegredosCena } from './cena/segredos.js';
 import { criarEfeitos } from './cena/efeitos.js';
+import {
+  amigosVazios, bichosVazios, lugaresVazios, segredosVazios,
+} from './cena/vazia.js';
 import { criarRetratos } from './cena/retratos.js';
 import {
   aplicarEnfeiteDragao,
@@ -90,7 +96,7 @@ import { criarCamera } from './cena/camera.js';
 import * as P from './cena/pecas.js';
 import { criarHud } from './hud.js';
 import { criarCadernoTela, criarSvgDoOvo } from './caderno-tela.js';
-import { criarMapaTela } from './mapa-tela.js';
+import { criarMapaTela, desenharMapa } from './mapa-tela.js';
 import { definirMudo, estaMudo, tocar } from '../../shared/sons.js';
 const somLigado = () => !estaMudo();
 const definirSom = ligado => definirMudo(!ligado);
@@ -209,11 +215,6 @@ if (import.meta.env.DEV) {
     mira: lerVec3('mira'),
     fov: url.has('fov') && Number.isFinite(Number(url.get('fov'))) ? Number(url.get('fov')) : null,
   };
-} else if (new URLSearchParams(window.location.search).has('medir')) {
-  // Única opção que vale no jogo publicado: mostra a velocidade na tela e não mexe em mais nada.
-  // Serve para medir no computador da Elis (Etapa 0 e Validação V-A do PLANO-J16-VISUAL.md) e sai
-  // depois da V-A, antes de a branch j16-visual ir para a main.
-  opcoesDev.medir = true;
 }
 
 const canvas = document.getElementById('mundo');
@@ -295,7 +296,12 @@ async function iniciarJogo() {
       || VISTAS_EXPANSAO.has(opcoesDev.vista)
     )
   );
-  if (precisaExpansaoInicial) {
+  // Com a névoa aberta, o pedaço novo vem junto: é ele que tem a ilha do outro lado.
+  const passoN1 = import.meta.env.DEV && /^n[1-5]\./.test(opcoesDev.passo)
+    ? (opcoesDev.passo.startsWith('n1.') ? opcoesDev.passo.split('.')[1] : opcoesDev.passo)
+    : '';
+  const precisaAlemInicial = Boolean(salvoInicial.existe && salvoInicial.estado?.alem?.aberta) || Boolean(passoN1);
+  if (precisaExpansaoInicial || precisaAlemInicial) {
     const btnContinuarTmp = document.getElementById('btn-continuar-inicio');
     let avisoDemora = null;
     if (btnContinuarTmp && salvoInicial.existe) {
@@ -305,18 +311,21 @@ async function iniciarJogo() {
         btnContinuarTmp.textContent = 'Abrindo…';
       }, 300);
     }
-    try {
-      await carregarExpansao();
-    } catch {
-      /* offline ou indisponível: segue sem o pedaço até o próximo sono ou carregamento */
-    }
+    // offline ou indisponível: segue sem o pedaço que faltar até o próximo sono ou carregamento
+    await Promise.allSettled([
+      precisaExpansaoInicial ? carregarExpansao() : null,
+      precisaAlemInicial ? carregarAlem() : null,
+    ]);
     if (avisoDemora) clearTimeout(avisoDemora);
     if (btnContinuarTmp) {
       btnContinuarTmp.textContent = 'Continuar';
       btnContinuarTmp.disabled = false;
     }
-    if (expansao() && salvoInicial.existe) {
+    if ((expansao() || alem()) && salvoInicial.existe) {
       salvoInicial = lerSalvo(window.localStorage);
+    }
+    if (salvoInicial.existe && folhaDe(salvoInicial.estado.posicao.x) === 2 && !alem()?.ilhaDasPegadas) {
+      salvoInicial = { ...salvoInicial, estado: acordarNoNinho(salvoInicial.estado) };
     }
   }
   const expInicial = expansao();
@@ -486,9 +495,10 @@ async function iniciarJogo() {
     let faseDev = opcoesDev.ilha ?? (FASE_POR_VISTA[opcoesDev.vista] ?? null);
     if (opcoesDev.passo && expInicial) {
       const partesPasso = opcoesDev.passo.split('.');
-      const ehParte3Passo = partesPasso[0] === 'p3';
+      // os `n1.*` partem do mundo do fim da Parte 3
+      const ehParte3Passo = partesPasso[0] === 'p3' || Boolean(passoN1);
       if (ehParte3Passo) {
-        const subP3 = partesPasso[1] || 'abertura';
+        const subP3 = passoN1 ? 'fim' : (partesPasso[1] || 'abertura');
         const nivelPasso = opcoesDev.nivel || 'desafio';
         faseDev = opcoesDev.ilha ?? 3;
         const circsCap3 = expInicial.calcularCirculosDeTerra(expInicial.PRAIA_DO_BERCARIO, nivelPasso === 'passeio' ? 2 : 3);
@@ -1017,6 +1027,20 @@ async function iniciarJogo() {
     }
   }
 
+  if (import.meta.env.DEV && passoN1 && expInicial) {
+    const { aplicarPassoDoAlem } = await import('./alem-passos.js');
+    estado = aplicarPassoDoAlem(estado, passoN1, { em: opcoesDev.em, direcao: opcoesDev.direcao });
+  }
+
+  // A página monta uma folha do mapa por vez, decidida aqui: onde ela está ou, na tela inicial, onde o salvo
+  // está (V12). Trocar de folha é recarregar.
+  const posicaoDeInicio = (estado.etapa === 'jogando' ? estado : salvoInicial.estado)?.posicao;
+  const folhaDaCena = !vistaFixa && folhaDe(posicaoDeInicio?.x ?? 0) === 2 ? 2 : 1;
+  const cenario = folhaDaCena === 2 ? alem().CENARIO_DO_ALEM : null;
+  if (cenario) ceu.vestirFolha(cenario);
+  /** Para onde a tela inicial olha e onde o mundo é montado primeiro. */
+  const focoDoInicio = () => (folhaDaCena === 2 ? noChao(alem().ACAMPAMENTO) : aoLadoDe('ninho'));
+
   let focoInicial = { x: estado.posicao.x, z: estado.posicao.z };
   let detalheFixo = 0;
 
@@ -1152,27 +1176,38 @@ async function iniciarJogo() {
         break;
     }
   } else if (estado.etapa !== 'jogando') {
-    const n = aoLadoDe('ninho');
+    const n = focoDoInicio();
     focoInicial = { x: n.x, z: n.z };
   }
 
   const mudasIniciais = (estado.ilhaNova?.mudas?.length ? estado.ilhaNova.mudas : salvoInicial.estado?.ilhaNova?.mudas) ?? [];
+  if (folhaDaCena === 2 && alem()?.orientarNoFundoDoPoco) {
+    estado = alem().orientarNoFundoDoPoco(estado);
+  }
   definirMudasObstaculos(mudasIniciais);
-  const terreno = criarTerreno(cena, focoInicial, { detalheFixo, qualidade: opcoesDev.qualidade });
+  const naFolha1 = folhaDaCena === 1;
+  const furoDoFundo = !naFolha1 && alem()?.POCO_AZUL && alem()?.BURACO_AZUL
+    ? { x: alem().BURACO_AZUL.x, z: alem().BURACO_AZUL.z, raio: alem().POCO_AZUL.raioFuroFundo }
+    : null;
+  const terreno = criarTerreno(cena, focoInicial, {
+    detalheFixo, qualidade: opcoesDev.qualidade, folha: folhaDaCena, corDoFundo: cenario?.fundoDoMar, furoDoFundo,
+  });
   const agua = criarAgua(cena, {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
+    folha: folhaDaCena, tons: cenario?.mar,
   });
-  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais });
-  const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade });
-  const bichos = criarBichos(cena);
-  const amigosCena = criarAmigosCena(cena);
-  const lugares = criarLugares(cena, {
-    braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0,
-  });
+  const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais, folha: folhaDaCena });
+  const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade, folha: folhaDaCena });
+  const bichos = naFolha1 ? criarBichos(cena) : bichosVazios();
+  const amigosCena = naFolha1 ? criarAmigosCena(cena) : amigosVazios();
+  const lugares = naFolha1
+    ? criarLugares(cena, { braseirosAcesos: vistaFixa && opcoesDev.vista === 'vulcao' ? 2 : 0 })
+    : lugaresVazios();
   let ilhaNovaCena = null;
   let ilhaParte2Cena = null;
   let ilhaParte3Cena = null;
   function garantirIlhaNovaCena() {
+    if (!naFolha1) return null;
     const exp = expansao();
     if (!ilhaNovaCena && exp?.criarIlhaNovaCena) {
       ilhaNovaCena = exp.criarIlhaNovaCena(cena, { qualidade: rend.qualidade });
@@ -1186,8 +1221,8 @@ async function iniciarJogo() {
     return ilhaNovaCena;
   }
   garantirIlhaNovaCena();
-  const segredosCena = criarSegredosCena(cena);
-  const efeitos = criarEfeitos(cena);
+  const segredosCena = naFolha1 ? criarSegredosCena(cena) : segredosVazios();
+  const efeitos = criarEfeitos(cena, { folha: folhaDaCena });
   const objetoNinho = lugares.objetos.ninho;
   const objetoOvo = objetoNinho?.userData?.ovo ?? null;
 
@@ -1319,6 +1354,87 @@ async function iniciarJogo() {
         garantirIlhaNovaCena();
         garantirItensIlhaNoDragao();
         return exp;
+      })
+      .catch(() => null);
+  }
+
+  let folhaRasgadaTela = null;
+  let alemCena = null;
+  let travessiaAtiva = null;
+  function garantirCenaDoAlem() {
+    if (alemCena || vistaFixa) return alemCena;
+    const criar = alem()?.criarCenaDoAlem;
+    if (!criar) return null;
+    alemCena = criar(cena, { folha: folhaDaCena });
+    controleCamera?.definirColunas(alemCena.colunasDaCamera);
+    return alemCena;
+  }
+
+  /** Até onde a névoa da folha 2 deixa ver agora. Não sai de `cena.fog`, que vale 60 m debaixo d'água. */
+  let nevoaDoAlem = null;
+  /** A cena da expansão “Além da névoa”, a névoa da folha 2 e o que ela esconde: um lugar só para todas as cenas. */
+  /** Falas que esperam o som de antes (a mãe responde, depois o dragão-d’água comenta). Andam com o jogo, e não com a pausa. */
+  const falasQueVem = [];
+
+  function atualizarAlem(t, dt) {
+    if (!alemCena) return;
+    alemCena.atualizar(t, estado, {
+      fatorNoite: ultimoFatorNoite,
+      movimentoReduzido: movReduzido(),
+      posCam: camera.position,
+      camera,
+      fimNevoa: nevoaDoAlem?.[1],
+      dt,
+      aoAtualizarEstado: (novoEstado, evs) => {
+        estado = novoEstado;
+        if (evs?.length) processarEventosJogo(evs);
+      },
+      aoTocar: tocar,
+    });
+    for (const f of falasQueVem) f.falta -= dt;
+    while (falasQueVem.length && falasQueVem[0].falta <= 0) processarEventosJogo([falasQueVem.shift().ev]);
+    if (folhaDaCena !== 2) return;
+    const alvo = alem().nevoaAlvoFolha2(estado, estado.posicao, ultimoFatorNoite);
+    // 430 -> 650 m em 4 s, sem saltos; ao abrir o jogo, já começa no lugar certo
+    const andar = (atual, ate, velocidade) => atual + Math.max(-velocidade * dt, Math.min(velocidade * dt, ate - atual));
+    nevoaDoAlem = nevoaDoAlem ? [andar(nevoaDoAlem[0], alvo[0], 5), andar(nevoaDoAlem[1], alvo[1], 55)] : alvo;
+    ceu.definirNevoaDaFolha(nevoaDoAlem[0], nevoaDoAlem[1]);
+    terreno.atualizarCorteNevoa(camera.position, nevoaDoAlem[1]);
+    espalhar.atualizar(camera.position, { fimNevoa: nevoaDoAlem[1] });
+  }
+
+  function garantirFolhaRasgadaTela() {
+    if (folhaRasgadaTela) return folhaRasgadaTela;
+    const criar = alem()?.criarFolhaRasgadaTela;
+    if (!criar) return null;
+    folhaRasgadaTela = criar({
+      // É o mapa da avó da Coruja, desenhado inteiro (como na R4), e não o que ela já explorou.
+      desenharMapa: (canvasEl) => desenharMapa(canvasEl, { folha: 1 }),
+      aoConcluir: () => {
+        const fn = alem()?.concluirFolhaRasgada;
+        if (!fn) return;
+        const res = fn(estado);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        salvarAgora();
+        teclas.clear();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return folhaRasgadaTela;
+  }
+
+  function garantirAlemEmSegundoPlano() {
+    if (alem()) {
+      garantirCenaDoAlem();
+      return Promise.resolve(alem());
+    }
+    return carregarAlem()
+      .then((mod) => {
+        garantirCenaDoAlem();
+        return mod;
       })
       .catch(() => null);
   }
@@ -1938,6 +2054,19 @@ async function iniciarJogo() {
     dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
     controleCamera = criarCamera(camera, canvas);
+    if (!naFolha1 && alem()?.POCO_AZUL && alem()?.CAVERNA_AZUL) {
+      controleCamera.definirBuracoAzul({
+        poco: {
+          x: alem().POCO_AZUL.x,
+          z: alem().POCO_AZUL.z,
+          raio: alem().POCO_AZUL.raio,
+          fundoY: alem().POCO_AZUL.fundoY,
+          raioLivre: alem().raioLivreNoPoco,
+        },
+        caverna: alem().CAVERNA_AZUL,
+      });
+    }
+    if (alemCena) controleCamera.definirColunas(alemCena.colunasDaCamera);
 
     dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
     dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
@@ -1963,6 +2092,10 @@ async function iniciarJogo() {
   const btnDormirConfirmar = document.getElementById('btn-dormir-confirmar');
   const btnDormirCancelar = document.getElementById('btn-dormir-cancelar');
   const cortinaDormir = document.getElementById('cortina-dormir');
+  const cortinaNevoa = document.getElementById('cortina-nevoa');
+  const cortinaNevoaFala = document.getElementById('cortina-nevoa-fala');
+  const pausaLinhaAlem = document.getElementById('pausa-linha-alem');
+  const btnPausaVoltarNinho = document.getElementById('btn-pausa-voltar-ninho');
   const telaLembrete = document.getElementById('tela-lembrete');
   const avisoMundoQuebrado = document.getElementById('aviso-mundo-quebrado');
   const btnContinuarInicio = document.getElementById('btn-continuar-inicio');
@@ -2077,8 +2210,14 @@ async function iniciarJogo() {
   function temJanelaAberta() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
-      || cadernoTela.estaAberto() || mapaTela.estaAberto();
+      || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
+      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
+      || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.())
+      || Boolean(coresAzulTela?.estaAberta?.()) || Boolean(estalactiteTela?.estaAberta?.());
   }
+  // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
+  // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
+  let teclasParadasPelaNevoa = false;
 
   function abrirEmBreve(mensagem) {
     avisoBreveAberto = true;
@@ -2256,9 +2395,10 @@ async function iniciarJogo() {
   }
 
   function salvarAgora() {
-    if (!podeSalvar || estado.etapa !== 'jogando') return;
-    gravarSalvo(estado, window.localStorage);
-    tempoSemSalvar = 0;
+    if (!podeSalvar || estado.etapa !== 'jogando') return false;
+    const ok = gravarSalvo(estado, window.localStorage);
+    if (ok) tempoSemSalvar = 0;
+    return ok;
   }
 
   function registrarPassaporteSePreciso(houveEvento = false) {
@@ -2277,9 +2417,13 @@ async function iniciarJogo() {
   }
 
   let ultimoClimaCena = { posChuva: null, dirArcoIris: null, dirEstrelaCadente: null };
+  let ultimoFatorNoite = 0;
   function sincronizarAmbienteDoTempo(t = 0) {
     if (vistaFixa) return;
-    ceu.definirSubmerso(estado.posicao?.modo === 'mergulho');
+    // No salto das baleias a câmera está fora da água, mesmo que ela tenha cantado mergulhando.
+    const submersa = estado.posicao?.modo === 'mergulho' && cenaIlhaAtiva?.tipo !== 'azul-salto';
+    const profSub = submersa && !naFolha1 ? Math.max(0, -(estado.posicao?.y ?? 0)) : 0;
+    ceu.definirSubmerso(submersa, profSub);
     const h = estado.relogio?.hora ?? 9;
     const luzLuaCap7 = estado.ilhaNova?.parte2?.capitulo === 7
       && estado.ilhaNova?.parte2?.etapa === 'noite'
@@ -2288,6 +2432,7 @@ async function iniciarJogo() {
     definirBrilhoLua(dragaoJogador, brilho);
     const dia = estado.relogio?.dia ?? 1;
     const fatorNoite = ceu.atualizarTempo(h, dia, { ehVistaFixa: false });
+    ultimoFatorNoite = fatorNoite;
     definirLuzDoDia(1 - fatorNoite);
     agua.atualizarNoite(fatorNoite);
     const climaAtual = estadoClima({ dia, hora: h });
@@ -2300,7 +2445,8 @@ async function iniciarJogo() {
       climaAtual.arcoIris = true;
     }
     const cadenteAtual = estrelaCadenteNoInstante({ dia, hora: h });
-    ultimoClimaCena = ceu.atualizarClima(climaAtual, cadenteAtual, t);
+    // A chuva do dia é sempre numa ilha da folha 1: do outro lado não chove nem tem arco-íris.
+    ultimoClimaCena = ceu.atualizarClima(naFolha1 ? climaAtual : null, cadenteAtual, t);
   }
 
   // Modo Automático (2.4 / C1): começa no Normal; mede de novo ao mudar de ilha e só rebaixa
@@ -2388,10 +2534,20 @@ async function iniciarJogo() {
           : `Mandar o ${NOME_AMIGO[idComp] ?? 'amigo'} para casa`;
       }
     }
+    if (pausaLinhaAlem) {
+      pausaLinhaAlem.hidden = folhaDaCena !== 2;
+    }
   }
 
   function sincronizarFocoBalao() {
     if (!amigoBalao) return;
+    if (amigoBalao.fazer?.length === 1) {
+      amigoBalao.foco = 0;
+      btnAmigoBrincar?.classList.add('aviso-botao--foco');
+      btnAmigoVoar?.classList.remove('aviso-botao--foco');
+      btnAmigoBrincar?.focus();
+      return;
+    }
     const emBrincar = amigoBalao.foco === 0;
     btnAmigoBrincar?.classList.toggle('aviso-botao--foco', emBrincar);
     btnAmigoVoar?.classList.toggle('aviso-botao--foco', !emBrincar);
@@ -2423,7 +2579,10 @@ async function iniciarJogo() {
       document.createTextNode(texto),
     );
     if (btnAmigoBrincar) btnAmigoBrincar.textContent = botoes[0].texto;
-    if (btnAmigoVoar) btnAmigoVoar.textContent = botoes[1].texto;
+    if (btnAmigoVoar) {
+      btnAmigoVoar.hidden = botoes.length < 2;
+      if (botoes[1]) btnAmigoVoar.textContent = botoes[1].texto;
+    }
     telaAmigo?.setAttribute('aria-label', quem);
     if (telaAmigo) telaAmigo.hidden = false;
     sincronizarFocoBalao();
@@ -2463,6 +2622,7 @@ async function iniciarJogo() {
       amigoBalaoTexto.replaceChildren(strong, document.createTextNode(frase));
     }
     if (btnAmigoVoar) {
+      btnAmigoVoar.hidden = false;
       btnAmigoVoar.textContent = estado.companhia === amigoId ? 'Até logo' : 'Voar comigo';
     }
     if (telaAmigo) telaAmigo.hidden = false;
@@ -2642,13 +2802,18 @@ async function iniciarJogo() {
     cenaIlhaAtiva = {
       tipo,
       t: 0,
-      duracao: ilhaParte3Cena?.duracaoDaCena?.(tipo) ?? ilhaParte2Cena?.duracaoDaCena?.(tipo) ?? (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24)),
+      duracao: alemCena?.duracaoDaCena?.(tipo) ?? ilhaParte3Cena?.duracaoDaCena?.(tipo) ?? ilhaParte2Cena?.duracaoDaCena?.(tipo) ?? (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24)),
       falaIdx: 0,
       amigoFalando: null,
       ovosPostos: [],
       especie: extra.especie || 'brasa',
       cascaSolta: false,
     };
+    if (alemCena?.duracaoDaCena?.(tipo)) {
+      // O passo do jogo para durante a cena: sem isto, a pista antiga ficava na tela até o fim do salto.
+      const pid = pistaAtual(estado);
+      estado = { ...estado, pistaAtual: pid, pistaTexto: textoDaPista(pid, estado, estado.nivel).texto };
+    }
     if (hudFestivalPular && tipo !== 'choca') {
       if (hudFestivalPular.firstChild) hudFestivalPular.firstChild.textContent = 'Pular cena ';
       hudFestivalPular.hidden = false;
@@ -2768,6 +2933,10 @@ async function iniciarJogo() {
       else if (especieChoca === 'folha') estado = { ...estado, ilhaNova: { ...estado.ilhaNova, etapa: 'nome' } };
       abrirNomeFilhote(especieChoca);
       return;
+    } else if (alemCena?.duracaoDaCena?.(tipo)) {
+      alemCena.encerrarCenas();
+      sincronizarAmbienteDoTempo();
+      salvarAgora();
     } else if (ilhaParte2Cena?.duracaoDaCena?.(tipo)) {
       const fimP2 = expansao()?.fecharCenaParte2?.(estado, tipo);
       if (fimP2) estado = fimP2.estado;
@@ -2897,6 +3066,37 @@ async function iniciarJogo() {
         tocar('canto', { nota: ev.nota ?? 0 });
         efeitos.dispararOndaCanto(ev.pos ?? estado.posicao);
       }
+      // A manada inteira levanta o pescoço e chama o filhote (N2D)
+      if (ev.tipo === 'chamadoManada') {
+        [0, 2, 4].forEach((nota, i) => setTimeout(() => {
+          tocar('canto', { nota });
+          efeitos.dispararOndaCanto(ev.pos ?? estado.posicao);
+        }, 450 * i));
+        tempoFeliz = 2.5;
+      }
+      if (ev.tipo === 'farolAceso') {
+        tocar('crescer');
+        tempoFeliz = 2.5;
+      }
+      if (ev.tipo === 'florAbriu') {
+        tocar('acerto');
+        tempoFeliz = 1.2;
+      }
+      if (ev.tipo === 'abrirFracaoJardim' && ev.pergunta) {
+        garantirFracaoTela()?.abrir(estado, ev.pergunta);
+      }
+      if (ev.tipo === 'ondaCantoMae') {
+        alemCena?.dispararOndaMae?.();
+      }
+      if (ev.tipo === 'ondaCantoGrave') {
+        alemCena?.dispararOndaGrave?.();
+      }
+      if (ev.tipo === 'correntezaFundo') {
+        const a = alem();
+        if (a?.FALAS_FASE4?.correntezaMorna) {
+          mostrarAviso('correnteza-morna', a.FALAS_FASE4.correntezaMorna, 25);
+        }
+      }
       if (ev.tipo === 'sopro') {
         tempoSoprando = 0.65;
         if (ev.poder === 'brasa') tocar('soproFogo');
@@ -2904,6 +3104,12 @@ async function iniciarJogo() {
         if (ev.poder === 'canto') {
           tocar('cantoLivre');
           efeitos.dispararOndaCanto(estado.posicao);
+          // Na folha 2, o Canto livre perto do Buraco Azul vale o mesmo que o do E.
+          const resAzul = naFolha1 ? null : alem()?.cantarNoBuracoAzul?.(estado);
+          if (resAzul) {
+            estado = resAzul.estado;
+            processarEventosJogo(resAzul.eventos);
+          }
         }
         const rad = (estado.posicao.direcao * Math.PI) / 180;
         const { modo, velocidade, vy } = estado.posicao;
@@ -2956,10 +3162,22 @@ async function iniciarJogo() {
       }
       // O convite espera o 7.º amigo acabar de falar
       if (ev.tipo === 'conviteFestival') convitePendente = ev.texto;
+      if (ev.tipo === 'alemAbriu') {
+        salvarPorEvento = true;
+        garantirAlemEmSegundoPlano();
+      }
+      if (ev.tipo === 'balaoAcampamento') {
+        abrirBalaoAcampamento();
+      }
       if (ev.tipo === 'ilhaAbriu' || ev.tipo === 'falaIlha') {
         salvarPorEvento = true;
         if (ev.tipo === 'ilhaAbriu') garantirExpansaoEmSegundoPlano();
         if (ev.chave?.startsWith?.('pergunta-')) continue;
+        if (ev.atraso > 0) {
+          const { atraso, ...fala } = ev;
+          falasQueVem.push({ ev: fala, falta: atraso });
+          continue;
+        }
         mostrarConversaCoruja(ev.texto, ev.duracao ?? 9, ev.falante ?? null, ev.chave ?? null);
       }
       if (ev.tipo === 'descartarFala') {
@@ -3120,6 +3338,23 @@ async function iniciarJogo() {
       return;
     }
     if (acao.tipo === 'coruja') {
+      const a = alem();
+      if (estado.alem?.aberta && estado.alem.etapa === 'chamado' && a?.falaAberturaAlem) {
+        abrirBalaoDeOpcoes({
+          quem: 'Coruja',
+          figura: 'coruja',
+          texto: a.falaAberturaAlem(nomeDaCrianca()),
+          botoes: [
+            {
+              texto: 'Ver o mapa',
+              fazer: () => {
+                garantirFolhaRasgadaTela()?.abrir();
+              },
+            },
+          ],
+        });
+        return;
+      }
       const resCoruja = conversarComCoruja(estado);
       estado = resCoruja.estado;
       if (estado.ilhaNova?.capitulo === 4 && estado.ilhaNova?.etapa === 'esperar' && !estado.ilhaNova.dados?.esperarVisto) {
@@ -3142,7 +3377,270 @@ async function iniciarJogo() {
       abrirArmario();
       return;
     }
+    if (acao.tipo === 'alem-amigo') {
+      const a = alem();
+      if (estado.alem?.etapa === 'pegadas' && a?.estadoPegadas?.(estado)?.etapa === 'amigo' && a?.conversarComFolhaNoVale) {
+        const res = a.conversarComFolhaNoVale(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      } else {
+        abrirBalaoAcampamento();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-filhote') {
+      const a = alem();
+      if (a?.iniciarSeguimentoFilhote) {
+        const res = a.iniciarSeguimentoFilhote(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-fujao') {
+      const a = alem();
+      if (a?.soltarFujaoPegadas) {
+        const res = a.soltarFujaoPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-ramo') {
+      const a = alem();
+      if (a?.pegarRamoPegadas) {
+        const res = a.pegarRamoPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-dormir') {
+      dormirAberto = true;
+      const h = estado.relogio?.hora ?? 9;
+      const tit = document.getElementById('titulo-dormir');
+      const txt = telaDormir?.querySelector('p');
+      if (tit) tit.textContent = 'Descansar no acampamento';
+      if (txt) txt.textContent = 'Quer tirar um cochilo perto da fogueira quentinha?';
+      if (btnDormirConfirmar) {
+        btnDormirConfirmar.textContent = h >= 5 && h < 19 ? 'Dormir até a noite' : 'Dormir até de manhã';
+      }
+      if (telaDormir) telaDormir.hidden = false;
+      return;
+    }
+    if (acao.tipo === 'alem-mesa') {
+      garantirMesaDoMapaTela()?.abrir(estado);
+      return;
+    }
+    if (acao.tipo === 'alem-posto-folha') {
+      const a = alem();
+      if (a?.conversarComFolhaNoVale) {
+        const res = a.conversarComFolhaNoVale(estado, { rumoEntre });
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio') {
+      const a = alem();
+      if (a?.FALAS_FASE2?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE2.farolFrioAntes, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-trilha' || acao.tipo === 'alem-pegadona') {
+      garantirReguaTela()?.abrir(estado, acao.tipo === 'alem-pegadona' ? 'pegadona' : acao.trilhaId);
+      return;
+    }
+    if (acao.tipo === 'alem-farol') {
+      const a = alem();
+      if (a?.acenderFarolPegadas) {
+        const res = a.acenderFarolPegadas(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-amigo-nuvem' || acao.tipo === 'alem-posto-nuvem') {
+      const a = alem();
+      if (a?.conversarComNuvem) {
+        const res = a.conversarComNuvem(estado, { rumoEntre });
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio-jardim') {
+      const a = alem();
+      if (a?.FALAS_FASE3?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE3.farolFrioAntes, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-noite-dia') {
+      const a = alem();
+      if (a?.FALAS_FASE3?.florNoiteFechada) {
+        mostrarConversaCoruja(a.FALAS_FASE3.florNoiteFechada, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-fujao-jardim') {
+      const a = alem();
+      if (a?.soltarFujaoJardim) {
+        const res = a.soltarFujaoJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-jardim') {
+      const a = alem();
+      if (a?.acenderFarolJardim) {
+        const res = a.acenderFarolJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-colmeia') {
+      const a = alem();
+      if (a?.abrirDancaAbelha) {
+        const res = a.abrirDancaAbelha(estado);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        if (res.podeAbrir) {
+          garantirDancaTela()?.abrir(estado, res.hora);
+        }
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-danca') {
+      const a = alem();
+      if (a?.tentarFlorDanca) {
+        const res = a.tentarFlorDanca(estado, acao.florId);
+        estado = res.estado;
+        if (res.eventos?.length) processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-presente') {
+      const a = alem();
+      if (a?.pegarFlorJardim) {
+        const res = a.pegarFlorJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-amigo-agua' || acao.tipo === 'alem-posto-agua') {
+      const a = alem();
+      if (a?.conversarComAgua) {
+        const res = a.conversarComAgua(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-anotar-cor') {
+      if (estado.nivel === 'desafio') {
+        garantirCoresAzulTela()?.abrir(estado);
+        return;
+      }
+      // Aventura: o próprio E anota, sem janela. Se ainda se vê o vermelho, o dragão-d’água dá a dica.
+      const a = alem();
+      const res = a?.anotarCorAzul?.(estado, 'vermelho', { tentativa: dicasDoVermelho });
+      if (filaFalas.atual?.chave === 'azul-dica-cor') fecharConversaAtual(); // a dica de antes já não vale
+      if (res?.acertou) {
+        tocar('acerto');
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      } else if (res) {
+        dicasDoVermelho += 1;
+        mostrarConversaCoruja(res.dica, 6, a.FALANTE_AGUA, 'azul-dica-cor');
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-estalactite') {
+      garantirEstalactiteTela()?.abrir(estado);
+      return;
+    }
+    if (acao.tipo === 'alem-lanterna') {
+      const a = alem();
+      if (a?.alternarLanternaAzul) {
+        const res = a.alternarLanternaAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-canto-baleia' || acao.tipo === 'alem-canto-grave') {
+      const res = alem()?.cantarNoBuracoAzul?.(estado);
+      if (res) {
+        tocar('cantoLivre');
+        tempoSoprando = 0.65;
+        efeitos.dispararOndaCanto(estado.posicao);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-fujao-azul') {
+      const a = alem();
+      if (a?.soltarFujaoAzul) {
+        const res = a.soltarFujaoAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio-azul') {
+      const a = alem();
+      if (a?.FALAS_FASE4?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE4.farolFrioAntes, 7, a.FALANTE_AGUA);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-azul') {
+      const a = alem();
+      if (a?.acenderFarolAzul) {
+        const res = a.acenderFarolAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-concha-presente') {
+      const a = alem();
+      if (a?.pegarConchaAzul) {
+        const res = a.pegarConchaAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
     if (acao.tipo === 'dormir') {
+      const tit = document.getElementById('titulo-dormir');
+      const txt = telaDormir?.querySelector('p');
+      if (tit) tit.textContent = 'Descansar no Ninho';
+      if (txt) txt.textContent = 'Quer tirar um cochilo aqui no Ninho quentinho?';
       dormirAberto = true;
       const h = estado.relogio?.hora ?? 9;
       // Quando o sono muda a fase da ilha, ela sempre acorda na manhã seguinte (a Coruja diz
@@ -3190,6 +3688,8 @@ async function iniciarJogo() {
     fecharConfirmacao();
     cadernoTela.fechar();
     mapaTela.fechar();
+    folhaRasgadaTela?.fechar?.();
+    mesaDoMapaTela?.fechar?.();
     if (telaArmario) telaArmario.hidden = true;
     if (telaFestival) telaFestival.hidden = true;
     if (telaEmBreve) telaEmBreve.hidden = true;
@@ -3443,6 +3943,11 @@ async function iniciarJogo() {
   }
 
   function posicionarCameraNinho() {
+    if (!naFolha1) {
+      const { cam, mira } = alem().TELA_INICIAL_DO_ALEM;
+      olhar(cam, mira);
+      return;
+    }
     const n = aoLadoDe('ninho');
     if (estado.etapa === 'nome') {
       // Coloca o filhote visível no lado direito da tela, bem livre do painel
@@ -3498,7 +4003,7 @@ async function iniciarJogo() {
 
   function limparSessao() {
     try {
-      for (const k of ['ilhas-continuar', 'ilhas-cortina', 'ilhas-fala-volta', 'ilhas-novo-jogo']) {
+      for (const k of ['ilhas-continuar', 'ilhas-cortina', 'ilhas-fala-volta', 'ilhas-fala-cortina', 'ilhas-novo-jogo']) {
         window.sessionStorage.removeItem(k);
       }
     } catch {
@@ -3506,14 +4011,17 @@ async function iniciarJogo() {
     }
   }
 
-  function recarregarJogo({ continuar = true, cortina = false, falaVolta = '', novoJogo = false } = {}) {
+  function recarregarJogo({ continuar = true, cortina = false, falaVolta = '', falaCortina = '', novoJogo = false } = {}) {
     try {
       if (continuar) window.sessionStorage.setItem('ilhas-continuar', '1');
       else window.sessionStorage.removeItem('ilhas-continuar');
-      if (cortina) window.sessionStorage.setItem('ilhas-cortina', '1');
+      if (cortina === 'nevoa') window.sessionStorage.setItem('ilhas-cortina', 'nevoa');
+      else if (cortina) window.sessionStorage.setItem('ilhas-cortina', '1');
       else window.sessionStorage.removeItem('ilhas-cortina');
       if (falaVolta) window.sessionStorage.setItem('ilhas-fala-volta', falaVolta);
       else window.sessionStorage.removeItem('ilhas-fala-volta');
+      if (falaCortina) window.sessionStorage.setItem('ilhas-fala-cortina', falaCortina);
+      else window.sessionStorage.removeItem('ilhas-fala-cortina');
       if (novoJogo) window.sessionStorage.setItem('ilhas-novo-jogo', '1');
       else window.sessionStorage.removeItem('ilhas-novo-jogo');
     } catch {
@@ -3540,6 +4048,9 @@ async function iniciarJogo() {
     estado = recomecarMusicaDosCristais(exp?.retomarAoCarregar ? exp.retomarAoCarregar(novoEstado) : novoEstado);
     if (estado.ilhaNova?.aberta && !exp) {
       garantirExpansaoEmSegundoPlano();
+    }
+    if (estado.alem?.aberta && !alem()) {
+      garantirAlemEmSegundoPlano();
     }
     const pAtual = pistaAtual(estado);
     estado = {
@@ -3655,6 +4166,33 @@ async function iniciarJogo() {
     });
   });
 
+  btnPausaVoltarNinho?.addEventListener('click', () => {
+    const a = alem();
+    if (!a?.prepararVoltaAoNinho || folhaDaCena !== 2) return;
+    tocar('clique');
+    const anterior = estado;
+    const res = a.prepararVoltaAoNinho(estado);
+    estado = res.estado;
+    if (!salvarAgora()) {
+      estado = anterior;
+      pausado = false;
+      if (telaPausa) telaPausa.hidden = true;
+      mostrarConversaCoruja(a.FALA_NAO_SALVOU, 9);
+      return;
+    }
+    pausado = false;
+    if (telaPausa) telaPausa.hidden = true;
+    if (cortinaNevoa) {
+      if (cortinaNevoaFala) cortinaNevoaFala.textContent = res.falaCortina;
+      cortinaNevoa.style.transition = `opacity ${movReduzido() ? 0.8 : 0.8}s ease`;
+      cortinaNevoa.classList.add('cortina-nevoa--ativa');
+      cortinaNevoa.setAttribute('aria-hidden', 'false');
+    }
+    setTimeout(() => {
+      recarregarJogo({ continuar: true, cortina: 'nevoa', falaCortina: res.falaCortina });
+    }, movReduzido() ? 400 : 800);
+  });
+
   document.getElementById('btn-pausa-som')?.addEventListener('click', () => {
     const novo = !somLigado();
     definirSom(novo);
@@ -3750,6 +4288,30 @@ async function iniciarJogo() {
   /** O sono do Ninho: a cortina desce, o relógio anda e ela acorda (`noNinho`: levada para lá no escuro). */
   function dormirAgora({ noNinho = false } = {}) {
     tocar('clique');
+    if (folhaDaCena === 2 && alem()?.dormirNoAcampamento) {
+      dormirAberto = false;
+      dormindo = true;
+      teclas.clear();
+      if (telaDormir) telaDormir.hidden = true;
+      cortinaDormir?.classList.add('cortina-dormir--ativa');
+      setTimeout(() => {
+        const res = alem().dormirNoAcampamento(estado);
+        estado = res.estado;
+        controleCamera.posicionarImediato(estado);
+        sincronizarAmbienteDoTempo();
+        const falaDormir = res.ate === 'noite'
+          ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
+          : formatarFala(AVISOS.dormirManha, { dia: res.dia });
+        mostrarConversaCoruja(falaDormir, 6);
+        if (res.eventos?.length) processarEventosJogo(res.eventos); // “bom dia” primeiro
+        salvarAgora();
+        setTimeout(() => {
+          cortinaDormir?.classList.remove('cortina-dormir--ativa');
+          dormindo = false;
+        }, 950);
+      }, 900);
+      return;
+    }
     const expBtn = expansao();
     if (expBtn?.ehDormirLuaCheia?.(estado.ilhaNova)) {
       executarDormirLuaCheia();
@@ -3824,6 +4386,9 @@ async function iniciarJogo() {
       if (res.abriuIlha || estado.ilhaNova?.aberta) {
         garantirExpansaoEmSegundoPlano();
       }
+      if (res.abriuAlem || estado.alem?.aberta) {
+        garantirAlemEmSegundoPlano();
+      }
       sincronizarAmbienteDoTempo();
       const falaDormir = res.abriuIlha
         ? (expSono?.PISTAS_ILHA_NOVA?.['0.mar'] ?? PISTA_ILHA_ABRIU)
@@ -3833,12 +4398,134 @@ async function iniciarJogo() {
             ? formatarFala(AVISOS.dormirNoite, { nome: estado.dragao.nome })
             : formatarFala(AVISOS.dormirManha, { dia: res.dia })));
       mostrarConversaCoruja(falaDormir, res.abriuIlha || foiDormirTerra ? 10 : 6);
+      if (res.eventosAlem?.length) processarEventosJogo(res.eventosAlem); // o jardim abriu enquanto ela dormia
       salvarAgora();
       setTimeout(() => {
         cortinaDormir?.classList.remove('cortina-dormir--ativa');
         dormindo = false;
       }, 950);
     }, 900);
+  }
+
+  function abrirBalaoAcampamento() {
+    const a = alem();
+    if (!a?.FALA_ACAMPAMENTO_CONVITE) return;
+    abrirBalaoDeOpcoes({
+      quem: 'Dragão-folha',
+      figura: 'pinheiro',
+      texto: a.FALA_ACAMPAMENTO_CONVITE,
+      botoes: [
+        {
+          texto: 'Vamos!',
+          fazer: () => {
+            garantirMesaDoMapaTela()?.abrir(estado);
+          },
+        },
+        {
+          texto: 'Agora não',
+          fazer: () => {},
+        },
+      ],
+    });
+  }
+
+  let mesaDoMapaTela = null;
+  function garantirMesaDoMapaTela() {
+    if (mesaDoMapaTela) return mesaDoMapaTela;
+    const criar = alem()?.criarMesaDoMapaTela;
+    if (!criar) return null;
+    mesaDoMapaTela = criar({
+      aoAtualizarEstado: (novoEstado) => {
+        estado = novoEstado;
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return mesaDoMapaTela;
+  }
+
+  let reguaTela = null;
+  function garantirReguaTela() {
+    if (reguaTela) return reguaTela;
+    const criar = alem()?.criarReguaTela;
+    if (!criar) return null;
+    reguaTela = criar({
+      aoAtualizarEstado: (novoEstado, eventos = []) => {
+        estado = novoEstado;
+        if (eventos?.length) processarEventosJogo(eventos);
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return reguaTela;
+  }
+
+  let dancaTela = null;
+  function garantirDancaTela() {
+    if (dancaTela) return dancaTela;
+    const criar = alem()?.criarDancaTela;
+    if (!criar) return null;
+    dancaTela = criar({
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return dancaTela;
+  }
+
+  let coresAzulTela = null;
+  let dicasDoVermelho = 0;
+  function garantirCoresAzulTela() {
+    if (coresAzulTela) return coresAzulTela;
+    const criar = alem()?.criarTelaCores;
+    if (!criar) return null;
+    coresAzulTela = criar({
+      aoAtualizarEstado: (novoEstado, evs) => {
+        estado = novoEstado;
+        if (evs?.length) processarEventosJogo(evs);
+        salvarAgora();
+      },
+      aoFechar: () => {},
+    });
+    return coresAzulTela;
+  }
+
+  let estalactiteTela = null;
+  function garantirEstalactiteTela() {
+    if (estalactiteTela) return estalactiteTela;
+    const criar = alem()?.criarTelaEstalactite;
+    if (!criar) return null;
+    estalactiteTela = criar({
+      aoAtualizarEstado: (novoEstado, evs) => {
+        estado = novoEstado;
+        if (evs?.length) processarEventosJogo(evs);
+        salvarAgora();
+      },
+      aoFechar: () => {},
+    });
+    return estalactiteTela;
+  }
+
+  let fracaoTela = null;
+  function garantirFracaoTela() {
+    if (fracaoTela) return fracaoTela;
+    const criar = alem()?.criarFracaoTela;
+    if (!criar) return null;
+    fracaoTela = criar({
+      aoAtualizarEstado: (novoEstado, eventos = []) => {
+        estado = novoEstado;
+        if (eventos?.length) processarEventosJogo(eventos);
+        salvarAgora();
+      },
+      aoFechar: () => {
+        teclas.clear();
+      },
+    });
+    return fracaoTela;
   }
 
   /** O balão do dragão-brasa adulto, de dia: a festa é quando escurecer (3.8 da Parte 3). */
@@ -4055,24 +4742,53 @@ async function iniciarJogo() {
 
   // Estado inicial de câmera e UI
   const querContinuar = !modoDevEstado && !vistaFixa && salvoDisponivel && lerSessao('ilhas-continuar') === '1';
-  const querCortina = lerSessao('ilhas-cortina') === '1';
+  const tipoCortina = lerSessao('ilhas-cortina');
+  const querCortina = tipoCortina === '1';
+  const querCortinaNevoa = tipoCortina === 'nevoa';
   const falaVolta = lerSessao('ilhas-fala-volta') || '';
+  const falaCortinaInicial = lerSessao('ilhas-fala-cortina') || '';
   const querNovoJogo = !modoDevEstado && !vistaFixa && lerSessao('ilhas-novo-jogo') === '1';
   limparSessao();
+  // O public/cortina-nevoa.js liga a cortina antes do primeiro desenho. Se a página não continuar o jogo
+  // (sem salvo, ou um `?passo=` do npm run dev), ela não pode ficar branca para sempre.
+  if (querCortinaNevoa && !querContinuar && cortinaNevoa) {
+    cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+    cortinaNevoa.setAttribute('aria-hidden', 'true');
+  }
 
   if (querContinuar) {
-    if (querCortina && cortinaDormir) {
+    if (querCortinaNevoa && cortinaNevoa) {
+      cortinaNevoa.style.transition = 'none';
+      cortinaNevoa.classList.add('cortina-nevoa--ativa');
+      cortinaNevoa.setAttribute('aria-hidden', 'false');
+      if (cortinaNevoaFala && falaCortinaInicial) cortinaNevoaFala.textContent = falaCortinaInicial;
+    } else if (querCortina && cortinaDormir) {
       cortinaDormir.classList.add('cortina-dormir--ativa');
     }
     carregarEstadoJogavel(salvoDisponivel);
     if (falaVolta) {
       mostrarConversaCoruja(falaVolta, 6);
     }
-    if (querCortina && cortinaDormir) {
+    if (querCortinaNevoa && cortinaNevoa) {
+      const esperaBranco = movReduzido() ? 800 : Math.round((alem()?.TEMPOS?.minimoNoBranco ?? 1.6) * 1000);
+      const tempoAbrir = movReduzido() ? 0.8 : (alem()?.TEMPOS?.abrir ?? 2.2);
+      teclasParadasPelaNevoa = true;
+      setTimeout(() => {
+        cortinaNevoa.style.transition = `opacity ${tempoAbrir}s ease`;
+        cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+        cortinaNevoa.setAttribute('aria-hidden', 'true');
+        // As teclas voltam quando a cortina acaba de abrir (3.6).
+        setTimeout(() => {
+          teclasParadasPelaNevoa = false;
+          teclas.clear();
+        }, tempoAbrir * 1000);
+      }, esperaBranco);
+    } else if (querCortina && cortinaDormir) {
       setTimeout(() => cortinaDormir.classList.remove('cortina-dormir--ativa'), 150);
     }
   } else if (querNovoJogo) {
     estado = irParaNivel(criarEstado({ etapa: 'inicio', nivel: nivelPadraoSite }));
+    posicionarCameraNinho(); // sem isto a câmera ficava em (0, 0, 0), debaixo do mar, atrás do painel
     atualizarBotoesNivelInicio();
     atualizarTelasComeco();
   } else {
@@ -4094,13 +4810,14 @@ async function iniciarJogo() {
   // Teclado (seção 1.3)
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
-    if (dormindo) {
+    if (dormindo || travessiaAtiva || teclasParadasPelaNevoa) {
       if (TECLAS_BLOQUEADAS.has(e.code) || e.code === 'Enter') e.preventDefault();
       return;
     }
     const emCampoTexto = document.activeElement === campoNome
       || document.activeElement === armarioCampoNome
-      || document.activeElement === campoNomeFilhote;
+      || document.activeElement === campoNomeFilhote
+      || document.activeElement?.tagName === 'INPUT';
     // Em voo o Espaço/setas nunca acionam o botão com foco (senão, depois de clicar no M,
     // o Espaço para subir reabria o mapa). Já num menu ou janela aberta, Espaço e setas no
     // botão/seletor com foco funcionam como de costume (teclado sem mouse).
@@ -4117,6 +4834,13 @@ async function iniciarJogo() {
     }
     if (cadernoTela.tratarTecla(e)) return;
     if (mapaTela.tratarTecla(e)) return;
+    if (folhaRasgadaTela?.tratarTecla?.(e)) return;
+    if (mesaDoMapaTela?.tratarTecla?.(e)) return;
+    if (reguaTela?.tratarTecla?.(e)) return;
+    if (dancaTela?.tratarTecla?.(e)) return;
+    if (fracaoTela?.tratarTecla?.(e)) return;
+    if (coresAzulTela?.tratarTecla?.(e)) return;
+    if (estalactiteTela?.tratarTecla?.(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {
@@ -4166,6 +4890,7 @@ async function iniciarJogo() {
     if (amigoBalao) {
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault();
+        if (amigoBalao.fazer?.length === 1) return;
         amigoBalao.foco = amigoBalao.foco === 0 ? 1 : 0;
         sincronizarFocoBalao();
         return;
@@ -4223,6 +4948,7 @@ async function iniciarJogo() {
           cadernoTela.abrir(estado);
         }
       } else if (e.code === 'KeyE') {
+        e.preventDefault();
         acionarE();
       }
     }
@@ -4320,6 +5046,7 @@ async function iniciarJogo() {
       registroFalas,
       obterCompanhia: () => companhiaEstado,
       obterCenaIlha: () => cenaIlhaAtiva,
+      iniciarCenaIlha: tipo => iniciarCenaIlha(tipo),
       gerarRetrato: (id) => retratos.gerar(ENTRADA_POR_ID[id], estado),
       obterDragao: () => dragaoJogador,
       obterEstado: () => estado,
@@ -4332,10 +5059,13 @@ async function iniciarJogo() {
     };
   }
 
-  const movReduzido = () => Boolean(
-    estado.opcoes?.movimentoReduzido
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-  );
+  // Declaração de função (e não `const`): a cortina de névoa usa isto ao abrir a página, antes desta linha.
+  function movReduzido() {
+    return Boolean(
+      estado.opcoes?.movimentoReduzido
+      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    );
+  }
   const focoRelvaFixa = () => (opcoesDev.vista === 'geral'
     ? camera.position
     : (animados[0]?.dragao.raiz.position ?? { x: alvoControle[0], y: alvoControle[1], z: alvoControle[2] }));
@@ -4402,11 +5132,28 @@ async function iniciarJogo() {
   agua.atualizar(opcoesDev.parado ? opcoesDev.tempo : 0, focoAgua.x, focoAgua.z);
   relva.atualizar(
     opcoesDev.parado ? opcoesDev.tempo : 0,
-    vistaFixa ? focoRelvaFixa() : (estado.etapa === 'jogando' ? estado.posicao : aoLadoDe('ninho')),
+    vistaFixa ? focoRelvaFixa() : (estado.etapa === 'jogando' ? estado.posicao : focoDoInicio()),
     { imediato: opcoesDev.parado, congelarVento: movReduzido() },
   );
 
-  if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
+  if (import.meta.env.DEV && opcoesDev.tela === 'abertura' && alem()?.falaAberturaAlem) {
+    abrirBalaoDeOpcoes({
+      quem: 'Coruja',
+      figura: 'coruja',
+      texto: alem().falaAberturaAlem(nomeDaCrianca()),
+      botoes: [{ texto: 'Ver o mapa', fazer: () => garantirFolhaRasgadaTela()?.abrir() }],
+    });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'folha-rasgada') {
+    garantirFolhaRasgadaTela()?.abrir();
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'caderno-alem') {
+    cadernoTela.abrir(estado, { aba: 'alem', id: 'nevoa-do-mar' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa') {
+    garantirMesaDoMapaTela()?.abrir(estado);
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa-conta') {
+    garantirMesaDoMapaTela()?.abrir(estado, { modo: 'conta' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'mesa-pronta') {
+    garantirMesaDoMapaTela()?.abrir(estado, { modo: 'pronta' });
+  } else if (import.meta.env.DEV && opcoesDev.tela === 'passeios') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', modoPasseios: true });
   } else if (import.meta.env.DEV && opcoesDev.tela === 'quem-come-quem') {
     cadernoTela.abrir(estado, { aba: 'misteriosa', id: 'quem-come-quem', modoCadeia: true, forcadaCadeia: true });
@@ -4447,6 +5194,7 @@ async function iniciarJogo() {
   }
 
   sincronizarAmbienteDoTempo();
+  if (alem()) garantirCenaDoAlem();
 
   let ultimoSomAsa = -1;
   let ultimoSomRajada = -1;
@@ -4515,6 +5263,7 @@ async function iniciarJogo() {
           companhiaVolta,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        atualizarAlem(t, dt);
       }
       ilhaNovaCena?.atualizar?.(t, estado, camera.position, {
         mostrarTudo,
@@ -4567,8 +5316,8 @@ async function iniciarJogo() {
         terreno.atualizar(camera.position);
         espalhar.atualizar(camera.position);
         agua.atualizar(t, camera.position.x, camera.position.z);
-        relva.atualizar(t, aoLadoDe('ninho'), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
-      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua || opcoesDev.passo.startsWith('p3.'))) {
+        relva.atualizar(t, focoDoInicio(), { imediato: opcoesDev.parado, congelarVento: movReduzido() });
+      } else if (opcoesDev.parado && import.meta.env.DEV && (opcoesDev.vista === 'jogo' || opcoesDev.vista === 'caderno' || opcoesDev.vista === 'ovos' || opcoesDev.vista === 'calendario-lua' || opcoesDev.vista === 'mapa' || opcoesDev.vista === 'armario' || opcoesDev.vista === 'festival' || opcoesDev.vista === 'cartao-festival' || opcoesDev.em || opcoesDev.olharLua || opcoesDev.passo.startsWith('p3.') || passoN1)) {
         sincronizarAmbienteDoTempo(t);
         dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
         dragaoJogador.raiz.rotation.y = Math.PI - (estado.posicao.direcao * Math.PI) / 180;
@@ -4620,6 +5369,7 @@ async function iniciarJogo() {
           felizes: quadroParadoP3?.felizes ?? null,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        atualizarAlem(t, dt);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
@@ -4706,6 +5456,7 @@ async function iniciarJogo() {
             companhiaVolta,
           });
           segredosCena.atualizar(t, estado, camera.position);
+          atualizarAlem(t, dt);
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 21,
             poderes: estado.poderes,
@@ -4832,8 +5583,11 @@ async function iniciarJogo() {
               ativo: true,
             });
           } else {
-            const quadroP2 = ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
-            if (quadroP2) {
+            const quadroAlem = alemCena?.quadroDaCena?.(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, estado, camera);
+            const quadroP2 = quadroAlem ? null : ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
+            if (quadroAlem) {
+              lugarDelaNaCena = quadroAlem.ela;
+            } else if (quadroP2) {
               if (quadroP2.casca && !cenaIlhaAtiva.cascaSolta) {
                 cenaIlhaAtiva.cascaSolta = true;
                 tocar('acerto');
@@ -4881,6 +5635,7 @@ async function iniciarJogo() {
             dt,
           });
           segredosCena.atualizar(t, estado, camera.position);
+          atualizarAlem(t, dt);
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 9,
             poderes: estado.poderes,
@@ -4902,6 +5657,79 @@ async function iniciarJogo() {
           }
           return;
         }
+        if (travessiaAtiva) {
+          const a = alem();
+          const movRed = movReduzido();
+          const durFechar = movRed ? 0.8 : (a?.TEMPOS?.fechar ?? 2.2);
+          travessiaAtiva.t += dt;
+          const u = Math.min(1, travessiaAtiva.t / durFechar);
+          const sinal = travessiaAtiva.lado === 'ida' ? 1 : -1;
+          const vx = travessiaAtiva.origem.x + sinal * 12 * travessiaAtiva.t;
+          const vy = travessiaAtiva.origem.y;
+          const vz = travessiaAtiva.origem.z;
+          dragaoJogador.raiz.position.set(vx, vy, vz);
+          dragaoJogador.raiz.rotation.y = Math.PI - ((sinal > 0 ? 90 : 270) * Math.PI) / 180;
+          aplicarPose(dragaoJogador, 'planando', t, { noAr: true, planando: true, inclinacao: 0 });
+          const camX = vx - sinal * 13;
+          camera.position.set(camX, vy + 3, vz);
+          camera.lookAt(vx + sinal * 24, vy - 0.5, vz);
+          const corBranco = a?.COR_NEVOA?.branco ?? 0xeef4f6;
+          const perto = 16 - 7 * u;
+          const longe = 78 - 20 * u;
+          ceu.pintarNevoaTemporaria(corBranco, [perto, longe], { alto: corBranco });
+          alemCena?.atualizar?.(t, estado, {
+            fatorNoite: ultimoFatorNoite,
+            movimentoReduzido: movRed,
+            travessia: { lado: travessiaAtiva.lado, x: vx, y: vy, z: vz, t: travessiaAtiva.t },
+          });
+          if (cortinaNevoa && u >= 0.45 && !travessiaAtiva.cortinaLigada) {
+            travessiaAtiva.cortinaLigada = true;
+            if (cortinaNevoaFala) cortinaNevoaFala.textContent = travessiaAtiva.falaCortina;
+            cortinaNevoa.style.transition = `opacity ${movRed ? 0.4 : 0.8}s ease`;
+            cortinaNevoa.classList.add('cortina-nevoa--ativa');
+            cortinaNevoa.setAttribute('aria-hidden', 'false');
+          }
+          if (travessiaAtiva.t >= durFechar && !travessiaAtiva.finalizada) {
+            travessiaAtiva.finalizada = true;
+            const lado = travessiaAtiva.lado;
+            const anterior = estado;
+            const res = a.prepararSaidaDaTravessia(estado, lado);
+            // Muda `estado` ANTES de salvar para o `pagehide` não desfazer a travessia (seção 3.6).
+            estado = res.estado;
+            if (!salvarAgora()) {
+              const rev = a.reverterTravessiaSemSalvar(anterior, lado);
+              estado = rev.estado;
+              travessiaAtiva = null;
+              ceu.restaurarNevoaTemporaria();
+              if (cortinaNevoa) {
+                cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+                cortinaNevoa.setAttribute('aria-hidden', 'true');
+              }
+              alemCena?.atualizar?.(t, estado, { fatorNoite: ultimoFatorNoite, movimentoReduzido: movRed });
+              mostrarConversaCoruja(rev.falaCoruja, 9);
+              return;
+            }
+            recarregarJogo({ continuar: true, cortina: 'nevoa', falaCortina: res.falaCortina });
+          }
+          return;
+        }
+        const ladoTravessia = alem()?.vaiAtravessar?.(estado.posicao, Boolean(estado.alem?.aberta));
+        if (ladoTravessia && !(import.meta.env.DEV && opcoesDev.parado)) {
+          const a = alem();
+          const primeira = ladoTravessia === 'ida'
+            && (estado.alem?.etapa === 'passagem' || estado.alem?.etapa === 'chamado');
+          teclas.clear();
+          tocar('rajada');
+          travessiaAtiva = {
+            lado: ladoTravessia,
+            t: 0,
+            origem: { x: estado.posicao.x, y: estado.posicao.y, z: estado.posicao.z },
+            falaCortina: primeira ? a.FALA_CORTINA_PRIMEIRA : a.FALA_CORTINA_VOLTA,
+            cortinaLigada: false,
+            finalizada: false,
+          };
+          return;
+        }
         tempoSessaoAtivo += dt;
         tempoSemSalvar += dt;
         if (!lembreteMostrado && tempoSessaoAtivo >= 1800) {
@@ -4919,7 +5747,10 @@ async function iniciarJogo() {
           ultimoMarcoRelogio = -1;
         }
         medirQualidadeAutomatica(dt);
-        const posicoesBichos = bichos.atualizar(t, estado, camera.position);
+        const posicoesBichos = {
+          ...bichos.atualizar(t, estado, camera.position),
+          ...(alemCena?.posicoesBichosAlem?.() ?? {}),
+        };
         const posAntesMedida = import.meta.env.DEV && passoP3EmMedida && opcoesDev.medir ? estado.posicao : null;
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
@@ -4975,6 +5806,7 @@ async function iniciarJogo() {
           companhiaVolta,
         });
         segredosCena.atualizar(t, estado, camera.position);
+        atualizarAlem(t, dt);
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
           movimentoReduzido: movReduzido(),
@@ -5070,7 +5902,8 @@ async function iniciarJogo() {
         }
         ceu.focarSombra(p.x, p.y, p.z);
         terreno.atualizar(camera.position);
-        espalhar.atualizar(camera.position);
+        // na folha 2 quem mostra e esconde as plantas é o corte da névoa, em `atualizarAlem`
+        if (folhaDaCena !== 2) espalhar.atualizar(camera.position);
         agua.atualizar(t, p.x, p.z);
         // a trilha do Faro é a do quadro anterior: efeitos.atualizar vem logo abaixo
         relva.atualizar(t, p, { congelarVento: movReduzido(), trilha: efeitos.trilhaDoFaro() });

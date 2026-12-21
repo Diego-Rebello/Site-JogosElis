@@ -3,8 +3,10 @@
 // ou para baixo: Espaço sempre tira o dragão de qualquer lugar e Shift sempre chega no chão.
 
 import {
-  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasExtras, todasAsIlhas,
+  ILHAS_DO_CEU, LUGARES, alturaDoTerreno, ilhasDaFolha, ilhasExtras,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
+import { folhaDe } from './folhas.js';
 import { ALTURA_PEDRA_DA_FOCA, BICHO_POR_ID } from './bichos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { espalharMundo } from './espalhamento.js';
@@ -51,6 +53,7 @@ export const PERFIS = Object.freeze({
   basalto: ROCHA,
   rochaF: ROCHA,
   rochaC: ROCHA,
+  rochaP: ROCHA,
   rochaMenor: [[0, 0.7], [0.5, 0.65], [0.9, 0]],
   cristalR: CRISTAIS,
   cristalL: CRISTAIS,
@@ -74,6 +77,14 @@ export const PERFIS = Object.freeze({
   geodo: [[0, 1.6], [1.6, 1.4], [2.3, 0]],
   cogumeloCantor: [[0, 0.4], [1.2, 0.45], [1.8, 1], [2.5, 0]],
   ossos: [[0, 1.9], [4.8, 1.8], [5.6, 0]],
+  // Acampamento e Farol do Além da névoa (N1C / N2A)
+  barraca: [[0, 3.2], [2.4, 2.2], [4.1, 0]],
+  fogueira: [[0, 1.75], [0.9, 1.3], [1.4, 0]],
+  mesaDoMapa: [[0, 2.3], [2.1, 2.0], [2.6, 0]],
+  bandeiraAcamp: [[0, 0.28], [7.2, 0.28], [7.8, 0]],
+  farolAlem: [[0, 4.9], [2.2, 4.2], [6.2, 3.3], [11.6, 2.75], [14.5, 3.1], [19.2, 0]],
+  cauleGigante: [[0, 0.62], [4.5, 0.48], [6.5, 0.42], [8.5, 0]],
+  colmeiaJardim: [[0, 1.3], [3.0, 2.6], [6.5, 2.2], [7.5, 0]],
   // A rocha pendurada embaixo da grama de cada Ilha do Céu, em × o raio dela. A altura 0 é a beirada:
   // daí para cima quem segura é a grama (`topoDaIlhaDoCeu`). Sobe sempre abrindo, então quem voa para
   // cima por baixo dela escorrega pela encosta até sair na beirada.
@@ -218,11 +229,11 @@ export function definirMudasObstaculos(mudas = []) {
 }
 
 /**
- * Tudo que segura o dragão no arquipélago. `noLeve` é falso no que o modo Leve não desenha (ele
+ * Tudo que segura o dragão numa folha do mapa. `noLeve` é falso no que o modo Leve não desenha (ele
  * mostra só a primeira metade de cada tipo em cada ilha): pedra invisível não pode segurar ninguém.
  */
-export function criarObstaculos() {
-  const { porIlha } = espalharMundo(mudasAtivas);
+export function criarObstaculos(folha = 1) {
+  const { porIlha } = espalharMundo(mudasAtivas, folha);
   const lista = [];
   const por = (item, noLeve) => {
     const perfil = PERFIS[item.tipo];
@@ -248,7 +259,7 @@ export function criarObstaculos() {
     const s = Math.sin(item.giro) * item.escala;
     por({ ...item, tipo, x: item.x + dx * c + dz * s, z: item.z + dz * c - dx * s }, noLeve);
   };
-  for (const ilha of todasAsIlhas()) {
+  for (const ilha of ilhasDaFolha(folha)) {
     const porTipo = new Map();
     for (const item of porIlha[ilha.id]) {
       if (!PERFIS[item.tipo]) continue;
@@ -260,7 +271,11 @@ export function criarObstaculos() {
       itens.forEach((item, i) => por(item, i < mostradas));
     }
   }
-  for (const item of obstaculosDosLugares()) por(item, true);
+  if (folha === 1) {
+    for (const item of obstaculosDosLugares()) por(item, true);
+  } else if (folha === 2) {
+    for (const item of alem()?.obstaculosDoAlem?.() ?? []) por(item, true);
+  }
   return lista;
 }
 
@@ -287,24 +302,29 @@ function criarGrade(lista) {
 
 const BEIRADA = 0.5;
 
-let grades = null;
+let grades = {}; // uma por folha, feita na primeira vez que alguém pergunta
 let assinaturaGrades = null;
 
 function assinaturaIlhasExtras() {
   const ilhas = ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
   const mudas = mudasAtivas.map(m => `${m.tipo}:${m.x},${m.z}`).join(';');
-  return `${ilhas}|${mudas}`;
+  const temAlem = alem()?.obstaculosDoAlem ? '1' : '0';
+  return `${ilhas}|${mudas}|${temAlem}`;
 }
 
 /** O que pode encostar num dragão com o meio do corpo em (x, z). */
 export function obstaculosPerto(x, z, { leve = false } = {}) {
   const assinatura = assinaturaIlhasExtras();
-  if (!grades || assinaturaGrades !== assinatura) {
+  if (assinaturaGrades !== assinatura) {
     assinaturaGrades = assinatura;
-    const todos = criarObstaculos();
-    grades = { normal: criarGrade(todos), leve: criarGrade(todos.filter(o => o.noLeve)) };
+    grades = {};
   }
-  const grade = leve ? grades.leve : grades.normal;
+  const folha = folhaDe(x);
+  if (!grades[folha]) {
+    const todos = criarObstaculos(folha);
+    grades[folha] = { normal: criarGrade(todos), leve: criarGrade(todos.filter(o => o.noLeve)) };
+  }
+  const grade = leve ? grades[folha].leve : grades[folha].normal;
   return grade.get(chave(Math.floor(x / CASA), Math.floor(z / CASA))) ?? NENHUM;
 }
 

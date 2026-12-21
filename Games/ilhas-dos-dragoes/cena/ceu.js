@@ -88,6 +88,8 @@ const COR_NUVEM_NOITE = new THREE.Color(0x3a4a78);
  * as 1.600 estrelas, Cruzeiro do Sul, Três Marias, Vênus, vaga-lumes e a lanterna do ninho.
  */
 export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
+  let paletas = PRE_CORES;
+  let nevoaDaFolha = null; // { dia: [perto, longe], noite: [perto, longe] } na folha 2; null na folha 1
   const faixa = CEU[hora] ? hora : 'dia';
   const cfg = CEU[faixa];
   const q = QUALIDADES[qualidade] ?? QUALIDADES.normal;
@@ -510,7 +512,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       for (const k of KEYS_PALETA) {
         const peso = w[k];
         if (!peso) continue;
-        const p = PRE_CORES[k];
+        const p = paletas[k];
         acumularCor(corTmpTopo, p.topo, peso);
         acumularCor(corTmpHor, p.horizonte, peso);
         acumularCor(corTmpBaixo, p.baixo, peso);
@@ -530,6 +532,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       hemi.intensity = hemiInt;
       sol.color.copy(corTmpSol);
       sol.intensity = solInt;
+
+      if (nevoaDaFolha) aplicarNevoaDaFolha(fatorNoite);
 
       // Posições de Sol e Lua
       const vSol = direcaoDoSol(h);
@@ -606,18 +610,29 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   let submersoAtual = false;
   let nevoaNormal = [q.nevoa[0], q.nevoa[1]];
   const corSubmersa = new THREE.Color(0x1d6f93);
+  const corAbisso = new THREE.Color(0x051428);
+  const corSubmersaTemp = new THREE.Color();
+  let profSubmersa = 0;
 
-  function definirSubmerso(submerso) {
-    const ativo = Boolean(submerso);
-    if (ativo === submersoAtual) return;
-    submersoAtual = ativo;
-    if (ativo) {
+  /**
+   * `profundidade` só vem no Buraco Azul (folha 2): a água fecha de 60 m na superfície para 45 m na caverna e 30 m no
+   * fundo, e escurece (seção 3.7). No resto do mar, e na folha 1 inteira, a água é a de sempre.
+   */
+  function definirSubmerso(submerso, profundidade = 0) {
+    if (submerso) {
+      const prof = Math.max(0, Number(profundidade) || 0);
+      if (submersoAtual && prof === profSubmersa) return;
+      profSubmersa = prof;
       abobada.visible = false;
-      cena.background = corSubmersa;
-      cena.fog.color.copy(corSubmersa);
-      cena.fog.near = 5;
-      cena.fog.far = 60;
-    } else {
+      const t = Math.min(1, Math.max(0, (prof - 10) / 50));
+      corSubmersaTemp.copy(corSubmersa).lerp(corAbisso, t);
+      cena.background = corSubmersaTemp;
+      cena.fog.color.copy(corSubmersaTemp);
+      cena.fog.near = 5 - t * 2;
+      cena.fog.far = prof <= 26 ? 60 - (prof / 26) * 15 : Math.max(30, 45 - ((prof - 26) / 34) * 15);
+      submersoAtual = true;
+    } else if (submersoAtual) {
+      submersoAtual = false;
       abobada.visible = true;
       cena.background = null;
       cena.fog.color.copy(domo.material.uniforms.horizonte.value);
@@ -626,9 +641,79 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     }
   }
 
+  function aplicarNevoaDaFolha(fatorNoite) {
+    const { dia: deDia, noite: deNoite } = nevoaDaFolha;
+    aplicarNevoa(
+      THREE.MathUtils.lerp(deDia[0], deNoite[0], fatorNoite),
+      THREE.MathUtils.lerp(deDia[1], deNoite[1], fatorNoite),
+    );
+  }
+
+  /** Atualiza suavemente o alcance da névoa da folha 2 (ex.: 430 → 650 m em 4 s ao acender um farol). */
+  function definirNevoaDaFolha(near, far) {
+    if (!nevoaDaFolha) return;
+    // Quem chama já conta com a hora (`nevoaAlvoFolha2`): descontar a noite aqui também encurtava a névoa a cada quadro.
+    nevoaDaFolha = { dia: [near, far], noite: [near, far] };
+    aplicarNevoa(near, far);
+  }
+
+  /**
+   * Troca o céu para o de outra folha do mapa, antes de montar o resto da cena: as cores, a névoa (a mesma
+   * em todas as qualidades) e o lugar das nuvens. Vaga-lumes, lanterna do Ninho e chuva ficam na folha 1.
+   * O amanhecer e a tarde guardam um pouco da cor de sempre por baixo da névoa.
+   */
+  function vestirFolha({ x, z, nevoa, ceu: cores }) {
+    const comNevoa = (k, { topo, horizonte }, quanto) => {
+      const p = PRE_CORES[k];
+      const cor = p.horizonte.clone().lerp(new THREE.Color(horizonte), quanto);
+      return { ...p, topo: p.topo.clone().lerp(new THREE.Color(topo), quanto), horizonte: cor, baixo: cor };
+    };
+    paletas = {
+      amanhecer: comNevoa('amanhecer', cores.dia, 0.65),
+      dia: comNevoa('dia', cores.dia, 1),
+      tarde: comNevoa('tarde', cores.dia, 0.65),
+      noite: comNevoa('noite', cores.noite, 1),
+    };
+    nevoaDaFolha = nevoa;
+    for (const inst of instNuvens) inst.position.set(x, 0, z);
+    cena.remove(pontosVagalumes, luzNinho, grupoChuva);
+    atualizarTempo(faixa === 'noite' ? 22 : 9);
+  }
+
+  let nevoaTempGuardada = null;
+  function pintarNevoaTemporaria(cor, [near, far], { alto = null } = {}) {
+    if (!nevoaTempGuardada) {
+      nevoaTempGuardada = {
+        corFog: cena.fog.color.clone(),
+        near: cena.fog.near,
+        far: cena.fog.far,
+        topo: domo.material.uniforms.topo.value.clone(),
+        horizonte: domo.material.uniforms.horizonte.value.clone(),
+        baixo: domo.material.uniforms.baixo.value.clone(),
+      };
+    }
+    cena.fog.color.set(cor);
+    cena.fog.near = near;
+    cena.fog.far = far;
+    domo.material.uniforms.horizonte.value.set(cor);
+    domo.material.uniforms.baixo.value.set(cor);
+    if (alto !== null) domo.material.uniforms.topo.value.set(alto);
+  }
+
+  function restaurarNevoaTemporaria() {
+    if (!nevoaTempGuardada) return;
+    cena.fog.color.copy(nevoaTempGuardada.corFog);
+    cena.fog.near = nevoaTempGuardada.near;
+    cena.fog.far = nevoaTempGuardada.far;
+    domo.material.uniforms.topo.value.copy(nevoaTempGuardada.topo);
+    domo.material.uniforms.horizonte.value.copy(nevoaTempGuardada.horizonte);
+    domo.material.uniforms.baixo.value.copy(nevoaTempGuardada.baixo);
+    nevoaTempGuardada = null;
+  }
+
   function aplicarNevoa(near, far) {
     nevoaNormal = [near, far];
-    if (!submersoAtual) {
+    if (!submersoAtual && !nevoaTempGuardada) {
       cena.fog.near = near;
       cena.fog.far = far;
     }
@@ -636,11 +721,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
 
   function aplicarQualidade(modo) {
     const qNovo = QUALIDADES[modo] ?? QUALIDADES.normal;
-    nevoaNormal = [qNovo.nevoa[0], qNovo.nevoa[1]];
-    if (!submersoAtual) {
-      cena.fog.near = qNovo.nevoa[0];
-      cena.fog.far = qNovo.nevoa[1];
-    }
+    // Na folha 2 a névoa é da história: trocar de qualidade não pode trazer a da folha 1 de volta.
+    if (!nevoaDaFolha) aplicarNevoa(qNovo.nevoa[0], qNovo.nevoa[1]);
     sol.castShadow = qNovo.sombra;
     atualizarContagemNuvens(qNovo.nuvens);
     if (qNovo.mapaSombra) {
@@ -685,7 +767,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       }
       attrGotas.needsUpdate = true;
     }
-    grupoChuva.visible = ativoChuva;
+    grupoChuva.visible = ativoChuva && !submersoAtual;
 
     const ativoArco = Boolean(clima?.arcoIris);
     grupoArcoIris.visible = ativoArco;
@@ -754,6 +836,10 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     iluminarFesta,
     configurarSombraGeral,
     aplicarNevoa,
+    pintarNevoaTemporaria,
+    restaurarNevoaTemporaria,
+    vestirFolha,
+    definirNevoaDaFolha,
     definirSubmerso,
     get submerso() {
       return submersoAtual;

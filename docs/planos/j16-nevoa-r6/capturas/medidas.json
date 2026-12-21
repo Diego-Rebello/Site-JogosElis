@@ -1,0 +1,147 @@
+{
+  "jardim-fechado": {
+    "busca": "?vista=jardim-fechado",
+    "chamadas": 41,
+    "triangulos": 142370,
+    "caixas": {},
+    "erros": []
+  },
+  "jardim-aberto": {
+    "busca": "?vista=jardim-aberto",
+    "chamadas": 46,
+    "triangulos": 142990,
+    "caixas": {},
+    "erros": []
+  },
+  "cores-flores": {
+    "busca": "?vista=cores-flores",
+    "chamadas": 35,
+    "triangulos": 136060,
+    "caixas": {},
+    "erros": []
+  },
+  "entre-caules": {
+    "busca": "?vista=entre-caules",
+    "chamadas": 39,
+    "triangulos": 137780,
+    "caixas": {},
+    "erros": []
+  },
+  "colmeia": {
+    "busca": "?vista=colmeia",
+    "chamadas": 37,
+    "triangulos": 133538,
+    "caixas": {},
+    "erros": []
+  },
+  "polen-asas": {
+    "busca": "?vista=polen-asas",
+    "chamadas": 68,
+    "triangulos": 146666,
+    "caixas": {},
+    "erros": []
+  },
+  "flor-noite": {
+    "busca": "?vista=flor-noite",
+    "chamadas": 48,
+    "triangulos": 132298,
+    "caixas": {},
+    "erros": []
+  },
+  "frutos": {
+    "busca": "?vista=frutos",
+    "chamadas": 36,
+    "triangulos": 138684,
+    "caixas": {},
+    "erros": []
+  },
+  "borboletas-farol": {
+    "busca": "?vista=borboletas-farol",
+    "chamadas": 51,
+    "triangulos": 136322,
+    "caixas": {},
+    "erros": []
+  },
+  "rabo-cima": {
+    "busca": "?vista=rabo-cima",
+    "chamadas": 54,
+    "triangulos": 144254,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-danca-passeio": {
+    "busca": "?vista=colmeia&tela=danca&nivel=passeio",
+    "chamadas": 37,
+    "triangulos": 133538,
+    "caixas": {
+      "danca-modal": {
+        "x": 273,
+        "y": 117,
+        "l": 820,
+        "a": 534,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-danca-aventura": {
+    "busca": "?vista=colmeia&tela=danca&nivel=aventura",
+    "chamadas": 37,
+    "triangulos": 133538,
+    "caixas": {
+      "danca-modal": {
+        "x": 273,
+        "y": 117,
+        "l": 820,
+        "a": 534,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-danca-desafio": {
+    "busca": "?vista=colmeia&tela=danca&nivel=desafio",
+    "chamadas": 37,
+    "triangulos": 133538,
+    "caixas": {
+      "danca-modal": {
+        "x": 273,
+        "y": 117,
+        "l": 820,
+        "a": 534,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-fracao": {
+    "busca": "?vista=jardim-fechado&tela=fracao",
+    "chamadas": 41,
+    "triangulos": 142370,
+    "caixas": {
+      "fracao-modal": {
+        "x": 343,
+        "y": 281,
+        "l": 680,
+        "a": 206,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pagina-danca": {
+    "busca": "?vista=colmeia&tela=pagina-danca",
+    "chamadas": 37,
+    "triangulos": 133538,
+    "caixas": {
+      "pagina-danca": {
+        "x": 403,
+        "y": 150,
+        "l": 560,
+        "a": 468,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}

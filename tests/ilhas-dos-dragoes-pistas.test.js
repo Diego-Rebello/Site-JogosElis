@@ -16,7 +16,7 @@ describe('Ilhas dos Dragões — pistas da Coruja e Relógio de Sol (Etapa A6)',
     expect(ORDEM_PISTAS).toEqual([
       'andar', 'decolar', 'voar', 'pousar', 'coruja', 'relogio', 'crescer',
       'mirante-ninho', 'folha', 'brasa', 'agua', 'gelo', 'cristal',
-      'corrente', 'nuvem', 'festival', 'ilha', 'estrelas', 'explorar',
+      'corrente', 'nuvem', 'festival', 'alem', 'ilha', 'estrelas', 'explorar',
     ]);
 
     let e = criarEstado({ etapa: 'jogando' });

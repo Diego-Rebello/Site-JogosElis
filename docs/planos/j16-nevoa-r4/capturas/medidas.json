@@ -1,0 +1,1069 @@
+{
+  "parede-longe": {
+    "busca": "?vista=parede-longe",
+    "chamadas": 162,
+    "triangulos": 302234,
+    "caixas": {},
+    "erros": []
+  },
+  "parede": {
+    "busca": "?vista=parede",
+    "chamadas": 87,
+    "triangulos": 205907,
+    "caixas": {},
+    "erros": []
+  },
+  "entrando": {
+    "busca": "?vista=entrando",
+    "chamadas": 69,
+    "triangulos": 154616,
+    "caixas": {},
+    "erros": []
+  },
+  "branco": {
+    "busca": "?vista=branco",
+    "chamadas": 59,
+    "triangulos": 34256,
+    "caixas": {},
+    "erros": []
+  },
+  "chegada": {
+    "busca": "?vista=chegada",
+    "chamadas": 138,
+    "triangulos": 277499,
+    "caixas": {},
+    "erros": []
+  },
+  "volta": {
+    "busca": "?vista=volta",
+    "chamadas": 82,
+    "triangulos": 173573,
+    "caixas": {},
+    "erros": []
+  },
+  "acampamento": {
+    "busca": "?vista=acampamento",
+    "chamadas": 166,
+    "triangulos": 283878,
+    "caixas": {},
+    "erros": []
+  },
+  "acampamento-noite": {
+    "busca": "?vista=acampamento-noite",
+    "chamadas": 170,
+    "triangulos": 283914,
+    "caixas": {},
+    "erros": []
+  },
+  "mesa": {
+    "busca": "?vista=mesa",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-abertura": {
+    "busca": "?vista=coruja&tela=abertura",
+    "chamadas": 138,
+    "triangulos": 339207,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-folha-rasgada": {
+    "busca": "?vista=coruja&tela=folha-rasgada",
+    "chamadas": 138,
+    "triangulos": 339207,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "rasgada": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapas": {
+        "x": 303,
+        "y": 150,
+        "l": 760,
+        "a": 380,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pista": {
+    "busca": "?vista=parede&tela=pista",
+    "chamadas": 87,
+    "triangulos": 205907,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 555,
+        "y": 70,
+        "l": 255,
+        "a": 38,
+        "corta": false
+      },
+      "pista": {
+        "x": 16,
+        "y": 664,
+        "l": 468,
+        "a": 88,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pista-passeio": {
+    "busca": "?vista=parede&tela=pista&nivel=passeio",
+    "chamadas": 87,
+    "triangulos": 205907,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 555,
+        "y": 70,
+        "l": 255,
+        "a": 38,
+        "corta": false
+      },
+      "pista": {
+        "x": 16,
+        "y": 648,
+        "l": 468,
+        "a": 104,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-cortina": {
+    "busca": "?vista=branco&tela=cortina",
+    "chamadas": 59,
+    "triangulos": 34256,
+    "caixas": {
+      "cortina": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": true
+      },
+      "fala-cortina": {
+        "x": 299,
+        "y": 345,
+        "l": 768,
+        "a": 78,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-chegada": {
+    "busca": "?vista=chegada&tela=chegada",
+    "chamadas": 138,
+    "triangulos": 277499,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-alem": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "pista": {
+        "x": 16,
+        "y": 648,
+        "l": 468,
+        "a": 104,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-acampamento": {
+    "busca": "?vista=acampamento&tela=acampamento",
+    "chamadas": 166,
+    "triangulos": 283878,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-alem": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 578,
+        "l": 560,
+        "a": 174,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-passeio": {
+    "busca": "?vista=mesa&tela=mesa&nivel=passeio",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "quadrado": {
+        "x": 287,
+        "y": 384,
+        "l": 80,
+        "a": 80,
+        "corta": false
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 103,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 400,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-aventura": {
+    "busca": "?vista=mesa&tela=mesa&nivel=aventura",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 130,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 427,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-desafio": {
+    "busca": "?vista=mesa&tela=mesa",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 130,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 427,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-dica": {
+    "busca": "?vista=mesa&tela=mesa-dica",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "quadrado": {
+        "x": 287,
+        "y": 304,
+        "l": 80,
+        "a": 80,
+        "corta": false
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 130,
+        "corta": false
+      },
+      "dica": {
+        "x": 795,
+        "y": 427,
+        "l": 448,
+        "a": 71,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 512,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-conta": {
+    "busca": "?vista=mesa&tela=mesa-conta",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 191,
+        "corta": false
+      },
+      "respostas": {
+        "x": 813,
+        "y": 402,
+        "l": 412,
+        "a": 56,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 488,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mesa-pronta": {
+    "busca": "?vista=mesa&tela=mesa-pronta",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "mesa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "legenda": {
+        "x": 795,
+        "y": 113,
+        "l": 448,
+        "a": 156,
+        "corta": false
+      },
+      "pedido": {
+        "x": 795,
+        "y": 283,
+        "l": 448,
+        "a": 227,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 524,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mapa-folha-1": {
+    "busca": "?vista=mesa&tela=mapa&folha=1",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "tela-mapa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "folhas": {
+        "x": 795,
+        "y": 60,
+        "l": 448,
+        "a": 44,
+        "corta": false
+      },
+      "folha-1": {
+        "x": 795,
+        "y": 60,
+        "l": 173,
+        "a": 44,
+        "corta": false
+      },
+      "folha-2": {
+        "x": 976,
+        "y": 60,
+        "l": 187,
+        "a": 44,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 677,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-mapa-folha-2": {
+    "busca": "?vista=mesa&tela=mapa&folha=2",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "tela-mapa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "mapa": {
+        "x": 123,
+        "y": 60,
+        "l": 648,
+        "a": 648,
+        "corta": true
+      },
+      "folhas": {
+        "x": 795,
+        "y": 60,
+        "l": 448,
+        "a": 44,
+        "corta": false
+      },
+      "folha-1": {
+        "x": 795,
+        "y": 60,
+        "l": 173,
+        "a": 44,
+        "corta": false
+      },
+      "folha-2": {
+        "x": 976,
+        "y": 60,
+        "l": 187,
+        "a": 44,
+        "corta": false
+      },
+      "escala": {
+        "x": 795,
+        "y": 380,
+        "l": 448,
+        "a": 24,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-caderno": {
+    "busca": "?vista=mesa&tela=caderno",
+    "chamadas": 127,
+    "triangulos": 257542,
+    "caixas": {
+      "caderno": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "abas": {
+        "x": 115,
+        "y": 113,
+        "l": 540,
+        "a": 94,
+        "corta": false
+      },
+      "detalhe": {
+        "x": 683,
+        "y": 38,
+        "l": 596,
+        "a": 692,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pausa": {
+    "busca": "?vista=acampamento&tela=pausa",
+    "chamadas": 166,
+    "triangulos": 283878,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-alem": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 532,
+        "y": 70,
+        "l": 301,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "pausa": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "linha-voltar": {
+        "x": 359,
+        "y": 435,
+        "l": 648,
+        "a": 46,
+        "corta": false
+      },
+      "voltar-ninho": {
+        "x": 499,
+        "y": 436,
+        "l": 195,
+        "a": 44,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}

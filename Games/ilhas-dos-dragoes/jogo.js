@@ -7,7 +7,10 @@ import {
   FALAS_COMECAR, FALAS_FESTIVAL, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { avancar as avancarTempo, dormir as avancarDormir } from './tempo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
+import { abrirAlemSeNaHora, criarEstadoAlem } from './alem-base.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -158,6 +161,7 @@ export function criarEstado({
     },
     ilhaNova: criarEstadoIlhaNova(),
     companhia: null,
+    alem: criarEstadoAlem(),
   };
 }
 
@@ -339,6 +343,8 @@ const RELOGIO_DE_SOL = LUGARES.find(l => l.id === 'relogio-de-sol');
 export function acaoPerto(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return null;
   const p = estado.posicao;
+  // Além da névoa, nada da folha 1 compete: quem responde é o pedaço novo.
+  if (folhaDe(p.x) === 2) return alem()?.acaoPerto?.(estado, contexto) ?? null;
   const perto = (lugar, raio) => Math.hypot(p.x - lugar.x, p.z - lugar.z) <= raio;
   // 1. Falar (Coruja a 12 m, amigo a 8 m, Relógio, Armário)
   if (perto(CASA_CORUJA, 12)) {
@@ -383,7 +389,10 @@ export function acaoPerto(estado, contexto = {}) {
 export function executarAcaoE(estado, contexto = {}) {
   if (estado?.etapa !== 'jogando') return { estado, eventos: [], acao: null };
   const acao = acaoPerto(estado, contexto);
-  if (acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo)
+  // Tudo o que é do “Além da névoa” quem faz é a tela. O prefixo vale para todos: com uma lista escrita à mão,
+  // as ações da Fase 4 ficaram de fora e o E soltava fogo em vez de conversar.
+  const daTela = acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo) || acao.tipo.startsWith('alem-'));
+  if (acao && (daTela
     || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
   }
@@ -488,7 +497,10 @@ export function dormirNoNinho(estado) {
   const resP3 = expansao()?.abrirParte3SeNaHora?.(aposAbrir);
   const acordou = resP3?.estado ?? aposAbrir;
   // Dormir acaba o passeio: o filhote acorda no Santuário (3.10 da Parte 3).
-  const estadoFinal = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
+  const semPasseio = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
+  const resAlem = abrirAlemSeNaHora(semPasseio);
+  const resJ = alem()?.aplicarSonoJardim?.(resAlem.estado, res.ate);
+  const estadoFinal = resJ?.estado ?? resAlem.estado;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
@@ -496,6 +508,8 @@ export function dormirNoNinho(estado) {
     dia: res.dia,
     abriuIlha,
     abriuParte3: Boolean(resP3?.abriu),
+    abriuAlem: Boolean(resAlem.abriu),
+    eventosAlem: resJ?.eventos ?? [],
   };
 }
 
@@ -611,6 +625,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
     // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
     velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
+    // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
+    ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };
@@ -651,13 +667,22 @@ export function passo(estado, entrada, dt, contexto = {}) {
       proximo = aposAbrir;
       eventos.push({ tipo: 'ilhaAbriu', texto: expansao()?.PISTAS_ILHA_NOVA?.['0.mar'] ?? PISTA_ILHA_ABRIU });
     }
+    const resAlem = abrirAlemSeNaHora(proximo);
+    if (resAlem.abriu) {
+      proximo = resAlem.estado;
+      eventos.push({ tipo: 'alemAbriu' }, { tipo: 'salvar' });
+    }
   }
 
   // Explora a névoa do mapa
-  const bitsAtuais = deBase64(proximo.mapa);
-  const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
-  if (resMapa.mudou) {
-    proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+  // (na folha 2, não: em x = 820 o raio de 90 m ainda alcança a coluna H da folha 1)
+  const folha = folhaDe(estadoDoVoo.x);
+  if (folha === 1) {
+    const bitsAtuais = deBase64(proximo.mapa);
+    const resMapa = explorar(bitsAtuais, estadoDoVoo.x, estadoDoVoo.z, estadoDoVoo.y);
+    if (resMapa.mudou) {
+      proximo = { ...proximo, mapa: paraBase64(resMapa.bits) };
+    }
   }
 
   // Corrente de ar descobre automaticamente "corrente-de-ar" (B3)
@@ -784,6 +809,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
       if (ent.onde?.tipo === 'historia') continue;
+      if (folha === 1 && ent.aba === 'alem') continue;
       const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
       // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
       if (segInfo?.modo === 'ativo') continue;
@@ -861,10 +887,19 @@ export function passo(estado, entrada, dt, contexto = {}) {
     eventos.push({ tipo: 'conviteFestival', texto: FALAS_FESTIVAL.convite });
   }
 
-  const resIlha = expansao()?.atualizarIlhaNova?.(proximo, entrada, dt, contexto) ?? { estado: proximo, eventos: [] };
+  const resIlha = (folha === 1
+    ? expansao()?.atualizarIlhaNova?.(proximo, entrada, dt, contexto)
+    : alem()?.atualizar?.(proximo, entrada, dt, contexto)) ?? { estado: proximo, eventos: [] };
   proximo = resIlha.estado;
   if (resIlha.eventos.length > 0) {
     eventos.push(...resIlha.eventos);
+  }
+  if (folha === 1 && proximo.alem?.aberta && alem()?.atualizarFolha1) {
+    const resAlem1 = alem().atualizarFolha1(proximo, entrada, dt, contexto);
+    proximo = resAlem1.estado;
+    if (resAlem1.eventos.length > 0) {
+      eventos.push(...resAlem1.eventos);
+    }
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);

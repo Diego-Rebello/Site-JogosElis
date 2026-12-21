@@ -9,7 +9,9 @@
 //   A mesma função alturaDoTerreno(x, z) serve para desenhar o chão e para o dragão não
 //   atravessá-lo: nunca existem duas versões do relevo.
 
-export const LIMITE_DO_MUNDO = 780;      // raio a partir do centro; além disso o vento devolve
+import { centroDoQuadradoDasFolhas, folhaDe, quadradoDasFolhas } from './folhas.js';
+
+export const LIMITE_DO_MUNDO = 780;      // raio a partir do centro da folha; além disso o vento devolve
 export const ALTURA_MAXIMA_DE_VOO = 260;
 export const FUNDO_DO_MAR = -14;
 
@@ -193,6 +195,14 @@ export function todasAsIlhas() {
   return todas;
 }
 
+/**
+ * As ilhas de uma folha do mapa. Na folha 2 a Ilha Misteriosa continua em `todasAsIlhas()` (a página A–H do
+ * mapa precisa dela): quem monta cena ou lista por folha usa esta função.
+ */
+export function ilhasDaFolha(folha) {
+  return todas.filter(ilha => folhaDe(ilha.x) === folha);
+}
+
 /** O relevo "cru", antes de aplainar os lugares. */
 export function alturaBruta(x, z) {
   let h = FUNDO_DO_MAR + ruido(x / 60, z / 60, 99) * 1.5;
@@ -203,6 +213,9 @@ export function alturaBruta(x, z) {
   for (const ilha of extras) {
     const hi = ilha.altura(x, z);
     if (hi > h) h = hi;
+  }
+  for (const ilha of extras) {
+    if (ilha.escavar) h = ilha.escavar(x, z, h);
   }
   return h;
 }
@@ -253,26 +266,20 @@ export function ilhaMaisProxima(x, z) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Mapa em grade (A–H × 1–8): é o que a Coruja usa nas pistas ("procure no quadrado C5")
+// Mapa em grade (folha 1: A–H × 1–8; folha 2: I–P × 1–8, em folhas.js): é o que a Coruja usa nas pistas
 // ---------------------------------------------------------------------------------------------
 
+/** A grade da folha 1, que é também a da névoa de papel do mapa (mapa.js). */
 export const GRADE = Object.freeze({ colunas: 'ABCDEFGH', linhas: 8, tamanho: 200, origem: -800 });
 
 /** "C5" para um ponto do mundo. Coluna cresce para o leste (+x); linha cresce para o sul (+z). */
 export function quadradoDe(x, z) {
-  const c = limitar(Math.floor((x - GRADE.origem) / GRADE.tamanho), 0, 7);
-  const l = limitar(Math.floor((z - GRADE.origem) / GRADE.tamanho), 0, 7);
-  return `${GRADE.colunas[c]}${l + 1}`;
+  return quadradoDasFolhas(x, z);
 }
 
-/** Centro do quadrado "C5" no mundo. */
+/** Centro do quadrado "C5" (ou "K5", na folha 2) no mundo; null se o nome não existe. */
 export function centroDoQuadrado(nome) {
-  const c = GRADE.colunas.indexOf(nome[0].toUpperCase());
-  const l = Number(nome.slice(1)) - 1;
-  return {
-    x: GRADE.origem + (c + 0.5) * GRADE.tamanho,
-    z: GRADE.origem + (l + 0.5) * GRADE.tamanho,
-  };
+  return centroDoQuadradoDasFolhas(nome);
 }
 
 /** Rumo de bússola a partir do ângulo de direção (0 = norte, cresce no sentido horário). */

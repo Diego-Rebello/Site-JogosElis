@@ -1,8 +1,9 @@
 // espalhamento.js — posições determinísticas de árvores, pedras, plantas e corais (PURO).
 
 import {
-  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, inclinacao, ruido, todasAsIlhas,
+  ILHAS, LUGARES, RIOS, alturaDoTerreno, criarSorteio, ilhasDaFolha, inclinacao, ruido,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 
 export const REGRAS = Object.freeze({
@@ -282,15 +283,122 @@ function espalharIlhaMisteriosa(ilha, mudas = []) {
   return lista;
 }
 
-/** Espalhamento completo do arquipélago: `{ porIlha, corais, algas }`. */
-export function espalharMundo(mudas = []) {
-  const porIlha = {};
-  for (const ilha of todasAsIlhas()) {
-    porIlha[ilha.id] = ilha.id === 'misteriosa'
-      ? espalharIlhaMisteriosa(ilha, mudas)
-      : espalharIlha(ilha);
+/**
+ * A vegetação da Ilha das Pegadas (calibrada para o orçamento de 280 mil triângulos na Folha 2).
+ * Mantém livres a praia do acampamento, o rio, as 3 trilhas e todos os lugares de missão.
+ */
+const RECEITA_DAS_PEGADAS = Object.freeze([
+  ['samambaia', 1.7, 260, (y, s) => y > 4.6 && s < 0.55],
+  ['arvoreF2', 1.5, 65, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['arvore', 1.8, 45, (y, s) => y > 5.5 && y < 34 && s < 0.4],
+  ['palmeira', 1.25, 24, (y, s) => y > 1.4 && y < 4.4 && s < 0.4],
+  ['rochaP', 1.6, 42, (y, s) => y > 1 && s > 0.2],
+]);
+
+function espalharPegadas(ilha) {
+  const mod = alem();
+  const A = mod?.ACAMPAMENTO ?? { x: ilha.x, z: ilha.z, plano: 0 };
+  const lugares = mod?.LUGARES_PEGADAS ? Object.values(mod.LUGARES_PEGADAS) : [];
+  const trilhas = mod?.TRILHAS_PEGADAS ?? [];
+  const estaNoRio = mod?.estaNoRio ?? (() => false);
+  const sorteio = criarSorteio(60413);
+  const lista = [];
+  for (const [tipo, tamanho, quantos, serve] of RECEITA_DAS_PEGADAS) {
+    let postos = 0;
+    for (let k = 0; k < 9000 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = Math.sqrt(sorteio()) * (ilha.raio - 1);
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      // Praia do acampamento, centro do farol, rio e todos os lugares de missão ficam livres
+      if (Math.hypot(x - A.x, z - A.z) < A.plano + 5 || (x < A.x && Math.abs(z - A.z) < 30)) continue;
+      if (Math.hypot(x - ilha.x, z - ilha.z) < 12) continue;
+      if (estaNoRio(x, z, 4)) continue;
+      const pertoMissao = lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(8, (l.raio ?? 6) + 2));
+      if (pertoMissao) continue;
+      const pertoTrilha = trilhas.some(t => Math.hypot(x - t.fim.x, z - t.fim.z) < 8 || Math.hypot(x - t.dono.x, z - t.dono.z) < 8);
+      if (pertoTrilha) continue;
+      const y = alturaDoTerreno(x, z);
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
+      const escala = tamanho * (0.75 + sorteio() * 0.6);
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala });
+      postos += 1;
+    }
   }
-  const corais = espalharCorais();
-  const algas = espalharAlgas();
-  return { porIlha, corais, algas };
+  return lista;
+}
+
+function espalharJardim(ilha) {
+  const mod = alem();
+  const flores = mod?.FLORES_DO_JARDIM ?? [];
+  const lugares = mod?.LUGARES_JARDIM ? Object.values(mod.LUGARES_JARDIM) : [];
+  const distRabo = mod?.distanciaAoRabo ?? (() => Infinity);
+  const sorteio = criarSorteio(92477);
+  const lista = [];
+  const receita = [
+    ['samambaia', 1.4, 50, (y, s) => y > 3.2 && s < 0.45],
+    ['rochaP', 1.35, 16, (y, s) => y > 1.8 && y < 12 && s > 0.12],
+  ];
+  for (const [tipo, tamanho, quantos, serve] of receita) {
+    let postos = 0;
+    for (let k = 0; k < 2500 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = Math.sqrt(sorteio()) * (ilha.raio - 2);
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      if (lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(10, (l.raio ?? 6) + 2))) continue;
+      if (flores.some(f => Math.hypot(x - f.x, z - f.z) < 6.5)) continue;
+      if (distRabo(x, z) < 10) continue;
+      const y = alturaDoTerreno(x, z);
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala: tamanho * (0.75 + sorteio() * 0.5) });
+      postos += 1;
+    }
+  }
+  return lista;
+}
+
+function espalharAzul(ilha) {
+  const mod = alem();
+  const lugares = mod?.LUGARES_AZUL ? Object.values(mod.LUGARES_AZUL) : [];
+  const poco = mod?.POCO_AZUL ?? { x: ilha.x + 30, z: ilha.z + 48, raio: 45 };
+  const sorteio = criarSorteio(77351);
+  const lista = [];
+  const receita = [
+    ['palmeira', 1.1, 14, (y, s) => y > 1.8 && s < 0.35],
+    ['rochaP', 1.2, 10, (y, s) => y > 1.4 && s > 0.12],
+  ];
+  for (const [tipo, tamanho, quantos, serve] of receita) {
+    let postos = 0;
+    for (let k = 0; k < 1800 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = 105 + sorteio() * 52;
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      if (Math.hypot(x - poco.x, z - poco.z) < poco.raio + 14) continue;
+      if (lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(10, (l.raio ?? 6) + 2))) continue;
+      const y = alturaDoTerreno(x, z);
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala: tamanho * (0.8 + sorteio() * 0.4) });
+      postos += 1;
+    }
+  }
+  return lista;
+}
+
+const ESPALHAR_PROPRIO = {
+  misteriosa: espalharIlhaMisteriosa,
+  pegadas: espalharPegadas,
+  jardim: espalharJardim,
+  azul: espalharAzul,
+};
+
+/** Espalhamento completo de uma folha: `{ porIlha, corais, algas }`. */
+export function espalharMundo(mudas = [], folha = 1) {
+  const porIlha = {};
+  for (const ilha of ilhasDaFolha(folha)) {
+    porIlha[ilha.id] = (ESPALHAR_PROPRIO[ilha.id] ?? espalharIlha)(ilha, mudas);
+  }
+  if (folha !== 1) return { porIlha, corais: [], algas: [] };
+  return { porIlha, corais: espalharCorais(), algas: espalharAlgas() };
 }

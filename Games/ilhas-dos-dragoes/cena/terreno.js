@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOLHAS, TAMANHO_DA_FOLHA, origemDaFolha } from '../folhas.js';
 import { TAM_PEDACO, dadosDoPedaco } from './terreno-dados.js';
 
 const TAM_SETOR = 400; // 4×4 pedaços por setor -> máximo de 16 draw calls para o terreno todo
@@ -53,10 +54,13 @@ function criarMaterialDoChao(uManchas) {
 }
 
 /**
- * Monta o terreno de -800 a 800 m em pedaços de 100 m com 3 níveis de detalhe (4, 8 e 16 m),
+ * Monta o terreno da folha (na 1, de -800 a 800 m) em pedaços de 100 m com 3 níveis de detalhe (4, 8 e 16 m),
  * agrupados por setor de 400x400 m para manter poucas chamadas de desenho.
  */
-export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo = 0, qualidade = 'normal' } = {}) {
+export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, {
+  detalheFixo = 0, qualidade = 'normal', folha = 1, corDoFundo = 0x2c77a8, furoDoFundo = null,
+} = {}) {
+  const origem = origemDaFolha(folha);
   const uManchas = { value: qualidade === 'leve' ? 0 : 1 };
   const material = criarMaterialDoChao(uManchas);
 
@@ -66,8 +70,8 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
   const pedacos = [];
   const setores = new Map();
 
-  for (let x0 = -800; x0 < 800; x0 += TAM_PEDACO) {
-    for (let z0 = -800; z0 < 800; z0 += TAM_PEDACO) {
+  for (let x0 = origem.x; x0 < origem.x + TAMANHO_DA_FOLHA; x0 += TAM_PEDACO) {
+    for (let z0 = origem.z; z0 < origem.z + TAMANHO_DA_FOLHA; z0 += TAM_PEDACO) {
       const cx = x0 + TAM_PEDACO / 2;
       const cz = z0 + TAM_PEDACO / 2;
       const dist = Math.hypot(cx - posInicial.x, cz - posInicial.z);
@@ -75,8 +79,8 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
       const dados = dadosDoPedaco(x0, z0, passo);
       if (!dados) continue;
 
-      const sx = Math.floor((x0 + 800) / TAM_SETOR);
-      const sz = Math.floor((z0 + 800) / TAM_SETOR);
+      const sx = Math.floor((x0 - origem.x) / TAM_SETOR);
+      const sz = Math.floor((z0 - origem.z) / TAM_SETOR);
       const chaveSetor = `${sx},${sz}`;
       if (!setores.has(chaveSetor)) {
         setores.set(chaveSetor, { chave: chaveSetor, mesh: null, pedacos: [], sujo: true });
@@ -132,12 +136,30 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
     reconstruirSetor(setor);
   }
 
+  let geoFundo;
+  if (furoDoFundo && Number.isFinite(furoDoFundo.x) && Number.isFinite(furoDoFundo.z) && furoDoFundo.raio > 0) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-2500, -2500);
+    shape.lineTo(2500, -2500);
+    shape.lineTo(2500, 2500);
+    shape.lineTo(-2500, 2500);
+    shape.closePath();
+    const furo = new THREE.Path();
+    // Como a malha gira -π/2 em X, o +Z do mundo vira -Y local no Shape.
+    const lx = furoDoFundo.x - FOLHAS[folha].x;
+    const ly = -(furoDoFundo.z - FOLHAS[folha].z);
+    furo.absarc(lx, ly, furoDoFundo.raio, 0, Math.PI * 2, true);
+    shape.holes.push(furo);
+    geoFundo = new THREE.ShapeGeometry(shape, 48);
+  } else {
+    geoFundo = new THREE.PlaneGeometry(5000, 5000);
+  }
   const fundo = new THREE.Mesh(
-    new THREE.PlaneGeometry(5000, 5000),
-    new THREE.MeshStandardMaterial({ color: 0x2c77a8, roughness: 0.95, flatShading: true }),
+    geoFundo,
+    new THREE.MeshStandardMaterial({ color: corDoFundo, roughness: 0.95, flatShading: true }),
   );
   fundo.rotation.x = -Math.PI / 2;
-  fundo.position.y = -12.5;
+  fundo.position.set(FOLHAS[folha].x, -12.5, FOLHAS[folha].z);
   cena.add(fundo);
 
   function atualizar(posCam) {
@@ -166,12 +188,30 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, { detalheFixo 
     uManchas.value = modo === 'leve' ? 0 : 1;
   }
 
+  /**
+   * Corte da névoa (3.4, W16): esconde setores cuja borda mais próxima está além de `fimNevoa + folga`.
+   * Na folha 1 nunca é chamado, mantendo o comportamento intacto.
+   */
+  function atualizarCorteNevoa(posCam, fimNevoa, folga = 60) {
+    if (!posCam || !Number.isFinite(fimNevoa)) return;
+    const meiaDiagonal = (TAM_SETOR * Math.SQRT2) / 2;
+    for (const setor of setores.values()) {
+      if (!setor.mesh) continue;
+      const [sx, sz] = setor.chave.split(',').map(Number);
+      const cx = origem.x + (sx + 0.5) * TAM_SETOR;
+      const cz = origem.z + (sz + 0.5) * TAM_SETOR;
+      const distBorda = Math.hypot(cx - posCam.x, cz - posCam.z) - meiaDiagonal;
+      setor.mesh.visible = distBorda <= fimNevoa + folga;
+    }
+  }
+
   return {
     grupo,
     fundo,
     pedacos,
     setores,
     atualizar,
+    atualizarCorteNevoa,
     aplicarQualidade,
   };
 }

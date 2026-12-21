@@ -3,6 +3,7 @@ import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens, mapaCaderno } from './caderno.js';
 import { formatarFala } from './falas.js';
 import { ESPECIES } from './cena/dragao.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { tocar } from '../../shared/sons.js';
 
@@ -14,6 +15,7 @@ const ICONE_ILHA = {
   lagoa: 'ilha',
   canion: 'deserto',
   misteriosa: 'ilha',
+  alem: 'nevoa',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -163,6 +165,7 @@ export { criarSvgDoOvo };
 const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
   ['misteriosa', 'Ilha Misteriosa'],
+  ['alem', 'Além da Névoa'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
@@ -186,6 +189,8 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
   let modoCadeia = false;
   let forcadaCadeia = false;
   let modoPasseios = false;
+  let modoRegua = false;
+  let modoDanca = false;
 
   btnFechar?.addEventListener('click', () => {
     tocar('clique');
@@ -440,6 +445,34 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
       filhos.push(pCur);
     }
 
+    if (registro && entrada.id === 'ilha-das-pegadas' && estado?.alem?.presentes?.ramo) {
+      const seloRamo = document.createElement('span');
+      seloRamo.className = 'presente-selo';
+      const imgR = document.createElement('img');
+      imgR.src = '/figuras/dragoes/ramo.svg';
+      imgR.alt = '';
+      seloRamo.append(imgR, document.createTextNode(estado.alem.presentes.ramo === 'entregue' ? 'Ramo do vale entregue' : 'Ramo do vale guardado'));
+      filhos.push(seloRamo);
+    }
+    if (registro && entrada.id === 'jardim-gigante' && estado?.alem?.presentes?.flor) {
+      const seloFlor = document.createElement('span');
+      seloFlor.className = 'presente-selo';
+      const imgF = document.createElement('img');
+      imgF.src = '/figuras/dragoes/flor.svg';
+      imgF.alt = '';
+      seloFlor.append(imgF, document.createTextNode(estado.alem.presentes.flor === 'entregue' ? 'Flor caída entregue' : 'Flor caída guardada'));
+      filhos.push(seloFlor);
+    }
+    if (registro && entrada.id === 'anel-de-coral' && estado?.alem?.presentes?.concha) {
+      const seloConcha = document.createElement('span');
+      seloConcha.className = 'presente-selo';
+      const imgC = document.createElement('img');
+      imgC.src = '/figuras/dragoes/concha.svg';
+      imgC.alt = '';
+      seloConcha.append(imgC, document.createTextNode(estado.alem.presentes.concha === 'entregue' ? 'Concha que brilha entregue' : 'Concha que brilha guardada'));
+      filhos.push(seloConcha);
+    }
+
     const selos = document.createElement('div');
     selos.className = 'onde-achei';
 
@@ -496,6 +529,36 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     }
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
+    alem()?.limparReguaCaderno?.(elPagEsquerda);
+    alem()?.limparDancaCaderno?.(elPagEsquerda);
+    if (modoRegua && alem()?.renderizarReguaCaderno) {
+      alem().renderizarReguaCaderno({
+        pagEsquerda: elPagEsquerda,
+        elDetalhe,
+        estado,
+        aoVoltar: () => {
+          tocar('clique');
+          modoRegua = false;
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
+    if (modoDanca && alem()?.renderizarDancaCaderno) {
+      alem().renderizarDancaCaderno({
+        pagEsquerda: elPagEsquerda,
+        elDetalhe,
+        estado,
+        aoVoltar: () => {
+          tocar('clique');
+          modoDanca = false;
+          renderizar(estadoAtual, { focarAtivo: true });
+        },
+      });
+      if (focarAtivo) btnFechar?.focus();
+      return;
+    }
     if (modoPasseios && expansao()?.renderizarPasseiosCaderno) {
       expansao().renderizarPasseiosCaderno({
         pagEsquerda: elPagEsquerda,
@@ -513,9 +576,10 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     }
     const descobertasMap = mapaCaderno(estado);
     const totais = contagens(estado);
-    const abasVisiveis = ABAS_CADERNO.filter(
-      aba => aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta),
-    );
+    const abasVisiveis = ABAS_CADERNO.filter(aba => (
+      (aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta))
+      && (aba.id !== 'alem' || Boolean(estado?.alem?.aberta && estado.alem.etapa !== 'chamado'))
+    ));
     if (!abasVisiveis.some(a => a.id === abaAtual)) {
       abaAtual = 'dragoes';
     }
@@ -547,9 +611,36 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     // Cartões da aba atual
     const entradasAba = ENTRADAS.filter(e => e.aba === abaAtual);
     let btnAtivoRef = null;
+    const extrasAlem = [];
+    // A régua só chega na mão dela na conversa com o dragão-folha
+    if (abaAtual === 'alem' && alem()?.renderizarReguaCaderno && alem().estadoPegadas(estado).etapa !== 'amigo') {
+      const btnRegua = document.createElement('button');
+      btnRegua.type = 'button';
+      btnRegua.className = 'aviso-botao';
+      btnRegua.textContent = 'Régua de pegadas';
+      btnRegua.addEventListener('click', () => {
+        tocar('clique');
+        modoRegua = true;
+        renderizar(estadoAtual, { focarAtivo: true });
+      });
+      extrasAlem.push(btnRegua);
+    }
+    if (abaAtual === 'alem' && alem()?.renderizarDancaCaderno && estado?.alem?.mesa?.includes?.('jardim') && alem().estadoJardim(estado).etapa !== 'amigo') {
+      const btnDanca = document.createElement('button');
+      btnDanca.type = 'button';
+      btnDanca.className = 'aviso-botao';
+      btnDanca.textContent = 'A dança das abelhas';
+      btnDanca.addEventListener('click', () => {
+        tocar('clique');
+        modoDanca = true;
+        renderizar(estadoAtual, { focarAtivo: true });
+      });
+      extrasAlem.push(btnDanca);
+    }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
       ...(abaAtual === 'misteriosa' ? [criarSecaoOvos(estado)] : []),
+      ...extrasAlem,
       ...entradasAba.map((ent) => {
         const reg = descobertasMap[ent.id];
         const ativo = ent.id === selecionadaId;
@@ -656,8 +747,12 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     modoCadeia = false;
     forcadaCadeia = false;
     modoPasseios = false;
+    modoRegua = false;
+    modoDanca = false;
     expansao()?.limparQuemComeQuemCaderno?.(elPagEsquerda);
     expansao()?.limparPasseiosCaderno?.(elPagEsquerda);
+    alem()?.limparReguaCaderno?.(elPagEsquerda);
+    alem()?.limparDancaCaderno?.(elPagEsquerda);
     if (elTela) elTela.hidden = true;
     aoFechar?.();
   }

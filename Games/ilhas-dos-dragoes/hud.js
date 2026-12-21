@@ -1,5 +1,7 @@
+import { alem } from './alem-ponte.js';
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { expansao } from './expansao-ponte.js';
+import { folhaDe } from './folhas.js';
 import { ilhaMaisProxima, quadradoDe, rumoDe } from './mundo.js';
 import { PODERES_INFO, poderDeSoproAtual } from './poderes.js';
 
@@ -43,6 +45,8 @@ export function criarHud({
   const elDescobertasWrap = document.getElementById('hud-descobertas-wrap');
   const elIlhaWrap = document.getElementById('hud-ilha-wrap');
   const elIlha = document.getElementById('hud-ilha');
+  const elAlemWrap = document.getElementById('hud-alem-wrap');
+  const elAlem = document.getElementById('hud-alem');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
@@ -198,6 +202,7 @@ export function criarHud({
   // Bússola: cria os 24 marcadores uma única vez e só reposiciona quando mudar >= 0,5°
   const faixa = elBussola?.querySelector('.bussola__faixa');
   const marcadores = [];
+  let elSolBussola = null;
   if (faixa) {
     faixa.replaceChildren();
     for (let g = 0; g < 360; g += 15) {
@@ -211,6 +216,14 @@ export function criarHud({
       faixa.append(span);
       marcadores.push({ grau: g, el: span });
     }
+    elSolBussola = document.createElement('span');
+    elSolBussola.className = 'bussola__sol';
+    elSolBussola.hidden = true;
+    const imgSol = document.createElement('img');
+    imgSol.src = '/figuras/dragoes/sol.svg';
+    imgSol.alt = '';
+    elSolBussola.append(imgSol);
+    faixa.append(elSolBussola);
   }
 
   let ultimaDirecao = null;
@@ -228,6 +241,8 @@ export function criarHud({
   let ultimasDescobertasHud = null;
   let cntHudCache = null;
   let ultimaIlhaAberta = null;
+  let ultimaFolhaHud = null;
+  let ultimoAlem = -1;
   let ultimaPista = '';
   let ultimaFala = '';
 
@@ -293,6 +308,7 @@ export function criarHud({
       valorDev,
       bandoDev,
     });
+    alem()?.atualizarHudAlem?.(raiz, estado);
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
@@ -360,23 +376,52 @@ export function criarHud({
       elDescobertas.textContent = `${ultimasDescobertas} de 96`;
     }
     // X14: com a ilha aberta, o contador do caderno vira o da ilha (“N de 13”); o “de 96” sai.
+    // V9: na folha 2, o contador vira o da aba “Além da Névoa” (“N de 3”).
     const ilhaAberta = Boolean(estado?.ilhaNova?.aberta);
     const temIlha = cntHud.porAba?.misteriosa?.tem ?? 0;
-    if (elIlhaWrap && ilhaAberta !== ultimaIlhaAberta) {
+    const folhaHud = folhaDe(posicao.x);
+    const naFolha2Hud = folhaHud === 2;
+    const temAlem = cntHud.porAba?.alem?.tem ?? 0;
+    if (ilhaAberta !== ultimaIlhaAberta || folhaHud !== ultimaFolhaHud) {
       ultimaIlhaAberta = ilhaAberta;
-      elIlhaWrap.hidden = !ilhaAberta;
-      if (elDescobertasWrap) elDescobertasWrap.hidden = ilhaAberta;
+      ultimaFolhaHud = folhaHud;
+      if (elAlemWrap) elAlemWrap.hidden = !naFolha2Hud;
+      if (elIlhaWrap) elIlhaWrap.hidden = naFolha2Hud || !ilhaAberta;
+      if (elDescobertasWrap) {
+        elDescobertasWrap.hidden = ilhaAberta;
+        if (naFolha2Hud) elDescobertasWrap.hidden = true;
+      }
     }
-    if (ilhaAberta && elIlha && temIlha !== ultimasIlha) {
+    if (naFolha2Hud && elAlem && temAlem !== ultimoAlem) {
+      ultimoAlem = temAlem;
+      elAlem.textContent = `${ultimoAlem} de ${cntHud.porAba?.alem?.total ?? 3}`;
+    }
+    if (!naFolha2Hud && ilhaAberta && elIlha && temIlha !== ultimasIlha) {
       ultimasIlha = temIlha;
       elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }
 
     atualizarBussola(posicao.direcao);
+    if (elSolBussola && elBussola) {
+      const hora = estado.relogio?.hora ?? 9;
+      const mostrarSol = Boolean(alem()?.solNaBussola?.(estado)) && hora >= 6 && hora < 18;
+      if (mostrarSol) {
+        const grauSol = alem().rumoDoSol(hora);
+        const largura = elBussola.clientWidth || 420;
+        const delta = ((grauSol - posicao.direcao + 540) % 360) - 180;
+        // Fora da faixa, ele espera na beirada do lado para onde ela tem de virar.
+        const naFaixa = Math.max(-64, Math.min(64, delta));
+        elSolBussola.hidden = false;
+        elSolBussola.classList.toggle('bussola__sol--fora', naFaixa !== delta);
+        elSolBussola.style.left = `${largura / 2 + naFaixa * (largura / 140)}px`;
+      } else {
+        elSolBussola.hidden = true;
+      }
+    }
 
     const quad = quadradoDe(posicao.x, posicao.z);
     const prox = ilhaMaisProxima(posicao.x, posicao.z);
-    let localTexto = prox.d <= 1.15 ? prox.ilha.nome : 'Mar aberto';
+    let localTexto = prox.d <= 1.15 ? prox.ilha.nome : (folhaDe(posicao.x) === 1 ? 'Mar aberto' : 'Além da névoa');
     if (distanciaAteIlhasDoCeu(posicao) <= 8) localTexto = 'Ilhas do Céu';
     if (quad !== ultimoQuadrado || localTexto !== ultimaIlha) {
       ultimoQuadrado = quad;

@@ -3,8 +3,13 @@
 import {
   ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
 } from './mundo.js';
+import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { criarEstadoIlhaNova, normalizarIlhaNovaRaso } from './ilha-nova-base.js';
+import { IDS_DO_ALEM, criarEstadoAlem, normalizarAlem } from './alem-base.js';
+import {
+  DIVISA, TAMANHO_DA_FOLHA, distanciaAoCentroDaFolha, folhaDe,
+} from './folhas.js';
 import { definirMudasObstaculos } from './obstaculos.js';
 import { ENTRADA_POR_ID } from './dados.js';
 import { ENFEITES, enfeitesDesbloqueados } from './estrelas.js';
@@ -16,7 +21,7 @@ import {
 import { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo } from './chaves.js';
 
 export { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo };
-export const VERSAO_ATUAL = 2;
+export const VERSAO_ATUAL = 3;
 
 const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);
 const PODERES_VALIDOS = new Set(['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua']);
@@ -38,7 +43,16 @@ export const MIGRACOES = Object.freeze({
     ilhaNova: dados.ilhaNova ?? criarEstadoIlhaNova(),
     companhia: dados.companhia ?? null,
   }),
+  2: dados => ({
+    ...dados,
+    versao: 3,
+    alem: dados.alem ?? criarEstadoAlem(),
+  }),
 });
+
+const DO_ALEM = new Set(IDS_DO_ALEM);
+/** Ids que o caderno guarda: os que têm texto e os do “Além da névoa”, mesmo antes de o texto existir. */
+const idDoCaderno = id => Boolean(ENTRADA_POR_ID[id]) || DO_ALEM.has(id);
 
 /** Tamanho máximo do texto de um mundo salvo; um save real tem uns 2 KB. */
 export const TAMANHO_MAXIMO_SALVO = 64 * 1024;
@@ -95,15 +109,22 @@ function normalizarIlhaNova(bruto) {
 /** Altura a partir da qual só se chega pela corrente de ar (o topo da ilha do céu mais baixa). */
 const ALTURA_SO_PELA_CORRENTE = Math.min(...ILHAS_DO_CEU.map(ic => ic.y)) - 2;
 
-function normalizarPosicao(pos) {
+/**
+ * O limite é contado do centro da folha em que ela está. Do lado de lá com a névoa fechada (um arquivo estranho)
+ * volta para o Ninho. Não depende de o pedaço `alem` ter chegado: “Abrir uma cópia” normaliza sem ele.
+ */
+function normalizarPosicao(pos, nevoaAberta) {
   const base = criarEstado({ etapa: 'jogando' }).posicao;
   if (!pos || typeof pos !== 'object') return base;
   const x = pos.x;
   const y = pos.y;
   const z = pos.z;
   if (![x, y, z].every(v => typeof v === 'number' && Number.isFinite(v))) return base;
-  if (Math.hypot(x, z) > 785) return base;
-  const yMin = Math.max(-14, alturaDoTerreno(x, z));
+  if (x >= DIVISA && !nevoaAberta) return base;
+  if (distanciaAoCentroDaFolha(x, z) > 785) return base;
+  // No mergulho da folha 2, o Buraco Azul desce a 60 m, e a caverna dele fica embaixo do relevo: com o chão como
+  // limite, quem salvava lá dentro acordava na superfície. A água segura o resto no primeiro quadro.
+  const yMin = x >= DIVISA && pos.modo === 'mergulho' ? -60 : Math.max(-14, alturaDoTerreno(x, z));
   const yFinal = Math.min(260, Math.max(yMin, y));
   return {
     ...base,
@@ -116,6 +137,14 @@ function normalizarPosicao(pos) {
     direcao: limparNumero(pos.direcao, 0, 360, 0),
     modo: ['chao', 'voo', 'nadando', 'mergulho'].includes(pos.modo) ? pos.modo : 'chao',
   };
+}
+
+/**
+ * V13: o salvo está na folha 2, mas o pedaço novo não veio (a internet caiu no meio). Ela acorda no Ninho,
+ * com tudo o mais guardado; para voltar, é só atravessar de novo.
+ */
+export function acordarNoNinho(estado) {
+  return { ...estado, posicao: criarEstado({ etapa: 'jogando' }).posicao };
 }
 
 /** Normaliza qualquer objeto carregado, ignorando IDs desconhecidos e mantendo faixas seguras. */
@@ -133,15 +162,15 @@ export function normalizar(dados) {
   const caderno = {};
   if (src.caderno && typeof src.caderno === 'object' && !Array.isArray(src.caderno)) {
     for (const [id, reg] of Object.entries(src.caderno)) {
-      if (!ENTRADA_POR_ID[id]) continue;
+      if (!idDoCaderno(id)) continue;
       caderno[id] = {
         dia: limparNumero(Number(reg?.dia ?? 1), 1, 9999, 1),
-        quadrado: typeof reg?.quadrado === 'string' && /^[A-H][1-8]$/.test(reg.quadrado) ? reg.quadrado : 'D6',
+        quadrado: typeof reg?.quadrado === 'string' && /^[A-P][1-8]$/.test(reg.quadrado) ? reg.quadrado : 'D6',
       };
     }
   } else if (Array.isArray(src.descobertas)) {
     for (const id of src.descobertas) {
-      if (ENTRADA_POR_ID[id]) caderno[id] = { dia: 1, quadrado: 'D6' };
+      if (idDoCaderno(id)) caderno[id] = { dia: 1, quadrado: 'D6' };
     }
   }
 
@@ -179,9 +208,19 @@ export function normalizar(dados) {
     ? [...new Set(src.poderes.filter(p => PODERES_VALIDOS.has(p)))]
     : [];
 
+  const ilhaNova = normalizarIlhaNova(src.ilhaNova);
+  const alem = normalizarAlem(src.alem, {
+    limparDadosAmigo,
+    normalizarNome,
+    amigos,
+    diaDaFesta: ilhaNova.parte3?.etapa === 'fim' ? caderno['festa-dos-filhotes']?.dia ?? null : null,
+  });
+
+  // Na divisa exata o ponto já seria da folha 2: com a névoa fechada, para um passo antes.
+  const xMaximo = alem.aberta ? DIVISA + TAMANHO_DA_FOLHA : DIVISA - 0.01;
   const alfRaw = src.alfinete;
   const alfinete = alfRaw && Number.isFinite(alfRaw.x) && Number.isFinite(alfRaw.z)
-    ? { x: limparNumero(alfRaw.x, -800, 800, 0), z: limparNumero(alfRaw.z, -800, 800, 0) }
+    ? { x: limparNumero(alfRaw.x, -800, xMaximo, 0), z: limparNumero(alfRaw.z, -800, 800, 0) }
     : null;
 
   const fasesLua = Array.isArray(src.lua?.fasesAnotadas)
@@ -212,7 +251,7 @@ export function normalizar(dados) {
       enfeites,
       enfeiteUsado: enfeites.includes(src.dragao?.enfeiteUsado) ? src.dragao.enfeiteUsado : null,
     },
-    posicao: normalizarPosicao(src.posicao),
+    posicao: normalizarPosicao(src.posicao, alem.aberta),
     relogio: {
       dia: limparNumero(Math.floor(src.relogio?.dia ?? 1), 1, 9999, 1),
       hora: limparNumero(src.relogio?.hora ?? 9, 0, 23.9999, 9),
@@ -248,10 +287,11 @@ export function normalizar(dados) {
       mostrarTeclas: op.mostrarTeclas !== false,
       som: op.som !== false,
     },
-    ilhaNova: normalizarIlhaNova(src.ilhaNova),
+    ilhaNova,
     companhia: AMIGOS_VALIDOS.has(src.companhia) && amigos[src.companhia]?.etapa === 'amigo'
       ? src.companhia
       : null,
+    alem,
   };
 
   return estadoNormalizado;
@@ -301,6 +341,7 @@ export function serializar(estado) {
     opcoes: n.opcoes,
     ilhaNova: n.ilhaNova,
     companhia: n.companhia,
+    alem: n.alem,
   });
 }
 
@@ -344,8 +385,15 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   }
 
   const ilhasAntes = ilhasExtras();
-  const extra = expansao()?.criarIlhaExtra?.(atual.ilhaNova) ?? null;
-  definirIlhasExtras(extra ? [extra] : []);
+  // A Ilha das Pegadas só entra na lista de quem está na folha 2: na folha 1 ela apareceria nas listas de lá.
+  const naFolha2 = atual.alem?.aberta === true && folhaDe(atual.posicao?.x) === 2;
+  const extrasAlem = naFolha2
+    ? (alem()?.ilhasDoAlemProntas?.() ?? [alem()?.ilhaDasPegadas?.()].filter(Boolean))
+    : [];
+  definirIlhasExtras([
+    expansao()?.criarIlhaExtra?.(atual.ilhaNova),
+    ...extrasAlem,
+  ].filter(Boolean));
 
   try {
     const estadoNorm = normalizar(atual);

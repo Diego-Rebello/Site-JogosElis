@@ -9,6 +9,89 @@ const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
 const ANGULO_CEU = (35 * Math.PI) / 180;
 
+const PASSO_DO_DESVIO = (4 * Math.PI) / 180;
+
+/** O segmento (ax, az)–(bx, bz) passa dentro do círculo? */
+function cruzaCirculo(ax, az, bx, bz, { x, z }, raio) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(ax + dx * u - x, az + dz * u - z) < raio;
+}
+
+/**
+ * O menor giro (radianos) da câmera em volta do dragão que tira a coluna do meio dos dois; 0 se já está livre.
+ * `ladoAntes` (1 ou -1) segura o lado escolhido, para a câmera não ficar pulando de um para o outro.
+ */
+export function giroParaLivrar(dragao, cam, coluna, ladoAntes = 0) {
+  if (Math.min(dragao.y, cam.y) > coluna.topo) return 0;
+  // encostada na torre, ela mesma está dentro do círculo de folga: vale o que cabe
+  const raio = Math.min(coluna.raio, Math.hypot(dragao.x - coluna.x, dragao.z - coluna.z) - 0.2);
+  if (raio <= 0) return 0;
+  const dx = cam.x - dragao.x;
+  const dz = cam.z - dragao.z;
+  const livre = (giro) => {
+    const c = Math.cos(giro);
+    const s = Math.sin(giro);
+    return !cruzaCirculo(dragao.x, dragao.z, dragao.x + dx * c - dz * s, dragao.z + dx * s + dz * c, coluna, raio);
+  };
+  if (livre(0)) return 0;
+  const lados = ladoAntes ? [ladoAntes, -ladoAntes] : [1, -1];
+  const folga = ladoAntes ? 40 * GRAUS_PARA_RAD : 0; // só troca de lado se o outro for bem mais curto
+  const achar = (lado) => {
+    for (let g = PASSO_DO_DESVIO; g <= Math.PI; g += PASSO_DO_DESVIO) if (livre(g * lado)) return g;
+    return Infinity;
+  };
+  const [a, b] = lados.map(achar);
+  if (!Number.isFinite(a) && !Number.isFinite(b)) return 0;
+  return a <= b + folga ? a * lados[0] : b * lados[1];
+}
+
+/**
+ * Prende a câmera dentro do Buraco Azul (seção 3.7): ela fica a 1,5 m da parede e chega mais perto, em vez de subir.
+ * Com a Elis na caverna ou na frente da boca, a câmera também pode estar no corredor da caverna. Sem isso, na saída
+ * ela era puxada para o poço e parava dentro do dragão.
+ */
+export function prenderCameraNoBuraco(camPos, dragaoPos, buraco) {
+  if (!buraco || !camPos || !dragaoPos) return camPos;
+  const { poco, caverna } = buraco;
+  if (!poco || Math.hypot(dragaoPos.x - poco.x, dragaoPos.z - poco.z) > poco.raio + (caverna ? 16 : 4)) return camPos;
+  camPos.y = Math.max((poco.fundoY ?? -60) + 1.2, camPos.y);
+  const r = Math.hypot(camPos.x - poco.x, camPos.z - poco.z);
+  const rMax = Math.max(4, poco.raioLivre(camPos.y));
+  if (r <= rMax) return camPos;
+  const noCorredor = Boolean(caverna) && dragaoPos.x >= caverna.x - 14
+    && Math.abs(dragaoPos.z - caverna.z) <= caverna.meiaLargura
+    && dragaoPos.y >= caverna.yMin && dragaoPos.y <= caverna.yMax
+    && camPos.x > poco.x;
+  if (noCorredor) {
+    const prender = (v, min, max) => Math.max(min, Math.min(max, v));
+    camPos.x = Math.min(caverna.fundoX - 1.2, camPos.x);
+    camPos.z = prender(camPos.z, caverna.z - caverna.meiaLargura + 1.2, caverna.z + caverna.meiaLargura - 1.2);
+    camPos.y = prender(porCimaDela(camPos, dragaoPos), caverna.yMin + 1.2, caverna.yMax - 1.2);
+    return camPos;
+  }
+  camPos.x = poco.x + ((camPos.x - poco.x) / r) * rMax;
+  camPos.z = poco.z + ((camPos.z - poco.z) / r) * rMax;
+  camPos.y = porCimaDela(camPos, dragaoPos);
+  return camPos;
+}
+
+/** De costas para a rocha não sobra água atrás dela: a câmera passa por cima, e não por dentro do dragão. */
+function porCimaDela(camPos, dragaoPos) {
+  const perto = Math.hypot(camPos.x - dragaoPos.x, camPos.z - dragaoPos.z);
+  const altura = perto < 6.5 ? Math.sqrt(6.5 ** 2 - perto ** 2) * 0.75 : 0;
+  return Math.max(camPos.y, Math.min(-0.6, dragaoPos.y + altura));
+}
+
+/** Só vale dentro do poço ou da caverna: no resto do mar fundo da folha 2, a câmera é a de sempre. */
+function estaNoBuraco(p, buraco) {
+  if (!buraco?.poco) return false;
+  return Math.hypot(p.x - buraco.poco.x, p.z - buraco.poco.z) <= buraco.poco.raio + 4
+    || Boolean(buraco.caverna && p.x >= buraco.caverna.x - 1 && p.x <= buraco.caverna.fundoX
+      && Math.abs(p.z - buraco.caverna.z) <= buraco.caverna.meiaLargura);
+}
+
 /**
  * Câmera que segue o dragão no voo e no chão (seção 1.4), com arraste do mouse e tecla V.
  */
@@ -23,6 +106,49 @@ export function criarCamera(camera, canvas) {
   let ultimoX = 0;
   let olhandoCeu = 0;
   let panorama = null;
+  let colunas = [];
+  let ladoDoDesvio = 0;
+  let buracoAzulCam = null;
+
+  /** Torres por onde a câmera não pode passar: `[{ x, z, raio, topo }]`. */
+  function definirColunas(lista = []) {
+    colunas = lista;
+  }
+
+  /** Configura o poço/caverna do Buraco Azul para prender a câmera sem subir na parede. */
+  function definirBuracoAzul(info = null) {
+    buracoAzulCam = info;
+  }
+
+  /** Gira a câmera e a mira em volta do dragão (como o arraste do mouse) até a torre sair da frente. */
+  function desviarDasColunas({ x, y, z }) {
+    let desviou = false;
+    for (const coluna of colunas) {
+      const giro = giroParaLivrar({ x, y, z }, posDesejada, coluna, ladoDoDesvio);
+      if (giro === 0) continue;
+      desviou = true;
+      ladoDoDesvio = Math.sign(giro);
+      const c = Math.cos(giro);
+      const s = Math.sin(giro);
+      for (const v of [posDesejada, alvoDesejado]) {
+        const dx = v.x - x;
+        const dz = v.z - z;
+        v.x = x + dx * c - dz * s;
+        v.z = z + dx * s + dz * c;
+      }
+    }
+    if (!desviou) ladoDoDesvio = 0;
+  }
+
+  /** No caminho suave até o lugar novo, a câmera escorrega por fora da torre em vez de cortar por dentro. */
+  function sairDasColunas(pos) {
+    for (const { x, z, raio, topo } of colunas) {
+      const d = Math.hypot(pos.x - x, pos.z - z);
+      if (pos.y > topo || d >= raio || d < 1e-3) continue;
+      pos.x = x + ((pos.x - x) / d) * raio;
+      pos.z = z + ((pos.z - z) / d) * raio;
+    }
+  }
 
   function iniciarPanorama(centro, { duracao = 6, movimentoReduzido = false, direcao = 0 } = {}) {
     if (movimentoReduzido || !centro) {
@@ -154,7 +280,12 @@ export function criarCamera(camera, canvas) {
 
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    desviarDasColunas(estado.posicao);
+    if (estado.posicao.modo === 'mergulho' && estado.posicao.y < -5 && estaNoBuraco(estado.posicao, buracoAzulCam)) {
+      prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
+    } else {
+      posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    }
     posAtual.copy(posDesejada);
     alvoAtual.copy(alvoDesejado);
     camera.position.copy(posAtual);
@@ -195,12 +326,20 @@ export function criarCamera(camera, canvas) {
     olhandoCeu += (alvoCeu - olhandoCeu) * (1 - Math.exp(-8 * dt));
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    desviarDasColunas(estado.posicao);
+    const noBuraco = estado.posicao.modo === 'mergulho' && estado.posicao.y < -5 && estaNoBuraco(estado.posicao, buracoAzulCam);
+    if (noBuraco) {
+      prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
+    } else {
+      posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    }
 
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 10 : 5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 12 : 8) * dt);
     posAtual.lerp(posDesejada, kPos);
     alvoAtual.lerp(alvoDesejado, kAlvo);
+    sairDasColunas(posAtual);
+    if (noBuraco) prenderCameraNoBuraco(posAtual, estado.posicao, buracoAzulCam);
 
     const fovFinal = movimentoReduzido ? (estado.posicao.modo === 'chao' ? 50 : 55) : fovAlvo;
     if (Math.abs(camera.fov - fovFinal) > 0.05) {
@@ -398,6 +537,8 @@ export function criarCamera(camera, canvas) {
   }
 
   return {
+    definirColunas,
+    definirBuracoAzul,
     posicionarImediato,
     atualizar,
     atualizarFestival,

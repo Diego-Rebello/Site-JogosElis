@@ -9,6 +9,65 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-21 (Fase 4): **J16 “Além da névoa” — Fase 4 · Buraco Azul (R7 + Etapas N4A–N4E)**
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).
+> Relevo escavado de −60 m com furo no plano do fundo do mar, parede física no mergulho (sem pulos de `y`), limite de
+> 30 m no Passeio, câmera presa dentro do poço, profundímetro de 60 m com 5 corais, caverna lateral a 26 m com
+> estalactites, caminho de 6 luzes, resgate do filhote de baleia com o Canto, 3.º farol (45°), concha
+> presente opcional, canto grave do leste e +8 entradas no caderno (`alem` = 28, total = 153, `ENTRADAS_ORIGINAIS` = 96).
+> **Revisada pelo Claude no mesmo dia:** o E não fazia nada na fase inteira, o poço e a caverna não se viam, a baleia
+> ficava presa seguindo a própria seta, o salto não tinha câmera nem som, e recarregar no fundo acordava na superfície.
+> Tudo corrigido; a lista está no plano. `piloto-fase4.mjs` agora joga a ilha inteira com teclas (`passeio` **27/27**,
+> `aventura` **26/26**, `desafio` **25/25**, 0 erros). **1669 testes passando**, `typecheck`, `build`
+> (`ilhas-dos-dragoes` 516,02 kB, `expansao` 233,25 kB, `alem` 197,10 kB) e `conferir` (33 páginas, 0 com erro) limpos.
+>
+> Atualizado em 2026-12-21 (Fase 3): **J16 “Além da névoa” — Fase 3 · Jardim Gigante (R6 + Etapas N3A–N3E)**
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).
+> Referência R6 (`docs/planos/j16-nevoa-r6/`, **15/15 OK, `ruins: 0`**), 75 flores gigantes em
+> `InstancedMesh`, dança das abelhas com relógio parado (W10) e Sol na bússola no Desafio, pólen nas
+> asas com botões e frações no Desafio, flor da noite com mariposas e frutos ao dormir, fujão folha,
+> 2.º farol a 135°, borboletas em `InstancedMesh`, rabo de 40 m visto de cima, presente `flor` e
+> 20 entradas na aba `alem` (total 145; `ENTRADAS_ORIGINAIS` = 96). Piloto com teclas reais
+> `piloto-fase3.mjs` nos 3 níveis (`aventura` **18/18**, `240·261653`; `passeio` **18/18**,
+> `261·268063`; `desafio` **21/21**, `263·269091`) e não regressão `piloto-fase2.mjs aventura`
+> (**24/24**, `248·268447`), todos dentro do teto e com 0 erros de console. Verificação final:
+> **1.612 testes passando** (157 arquivos, 1 skipped), `typecheck` e `build` limpos
+> (`ilhas-dos-dragoes` 506,00 kB, `expansao` 233,25 kB, `alem` 147,20 kB, SW 442 itens),
+> `npm run conferir` **33 páginas / 0 erros**, recarga CPU 4× `3.061–3.443 ms` (teto ≤ 5 s).
+> **Revisada pelo Claude no mesmo dia:** as flores abriam sem pétalas, a história travava ao fechar a última
+> pergunta de fração, a abelha não dançava, a seta mandava a um botão sem pólen e o acampamento passava do
+> teto de desenho. Tudo corrigido, com as sombras dos dragões e 80% das plantas de volta; a lista está no plano.
+>
+> Atualizado em 2026-12-20 (Fase 2): **J16 “Além da névoa” — Fase 2 · Ilha das Pegadas (R5 + Etapas N2A–N2F)**
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4). Referência R5 (`docs/planos/j16-nevoa-r5/`), relevo definitivo com rio e raso
+> (`maxDif = 0` em `x < 1130`), `alem-ilhas.js` (`ILHAS_PRONTAS = ['pegadas']`, rumos `90°/135°/45°`),
+> corte da névoa na folha 2, Régua de pegadas acessível nos 3 níveis + página especial do caderno,
+> 9 bichos vivos com estátua > 40 m, filhote perdido em fila (`bando.js` intacto), fujão brasa (W4),
+> 1.º farol com transição suave de névoa (430→650 m em 4 s), pegada de 4 m, presente `ramo` (W11) e
+> 12 entradas na aba `alem` (total 137; `ENTRADAS_ORIGINAIS` = 96). Orçamento `?medir` em Bonito:
+> `n2.trilhas 146·223445`, `n2.filhote 126·220336`, `n2.pegadona 165·228752`, `n2.fim 176·231514`.
+> Verificação final: 1.539 testes passando (150 arquivos, 1 skipped), `typecheck` e `build` limpos
+> (`ilhas-dos-dragoes` 486 KB, `expansao` 228 KB, `alem` 82 KB), `npm run conferir` 33 páginas / 0 erros,
+> recarga CPU 4× mais lenta 2,74–2,95 s (teto ≤ 5 s), `piloto-fase2.mjs` ok (6 cenas + teclas em
+> `n2.trilhas` e `n2.farol`).
+> **Revisada pelo Claude no mesmo dia:** jogando com teclas, o filhote perdido nunca saía do lugar e a
+> fase não terminava. Corrigido, junto com a câmera que entrava no farol, a névoa que fechava de noite, as
+> falas com “undefined:”, a régua com letras de 8 px e os bichos que atravessavam paredão. O piloto
+> `docs/planos/j16-nevoa-r5/piloto-fase2.mjs` agora joga a ilha inteira nos 3 níveis; detalhes no plano.
+>
+> Atualizado em 2026-12-20: **J16 “Além da névoa” — Fase 1 · A travessia (Etapas N1A–N1D)**
+> concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4).
+> A metade rasgada, a parede de névoa e travessia com cortina branca sem quadro escuro, o
+> acampamento com dragão-folha e sono próprio, a Mesa do Mapa (3 níveis + conta de metros no
+> Desafio) e o mapa de duas páginas (A–H e I–P) estão implementados. 1.501 testes passando,
+> `typecheck` e `build` limpos, `npm run conferir` com 33 páginas e 0 erros, e orçamento dentro
+> dos tetos (folha 1 fechada igual à N0A; aberta +2; `n1.chegada 120·262087`,
+> `n1.acampamento 149·278850`; recarga com CPU 4× mais lenta 2,7–2,9 s).
+> **Revisada pelo Claude no mesmo dia:** jogando com teclas, a travessia congelava o jogo na
+> névoa, e a página do outro lado quebrava ao abrir. Os dois foram corrigidos, junto com a
+> folha rasgada, a Mesa pelo teclado, as marcas do mapa I–P e o robô da N1C, que nadava. Agora
+> o piloto `docs/planos/j16-nevoa-r4/piloto-fase1.mjs` joga a fase inteira; detalhes no plano.
+>
 > Planejado em 2026-11-30: **P19** (Ambulância, pedido do Rael: 6º veículo do Passeio na
 > Cidade, que busca o paciente em casa com a maca e o leva ao hospital novo; atalho na página
 > do Rael). **Fases A, B e C feitas** (faltam o ok das capturas, as validações P19-1 e P19-2 com
@@ -407,7 +466,7 @@ pelo Diego em 2026-12-02, ilhas primeiro e dragão depois.
 **J16 — Expansão Parte 3, “Os filhotes voam” (`PLANO-J16-EXPANSAO-PARTE3.md`, Etapas 3A–3G, 2026-12-19, na `main` desde 2026-12-19):**
 - **O que a Elis ganha:** escola de voo em 3 lições, o grande voo em V até o Santuário, a Festa dos Filhotes com o cartão final, os 7 filhotes morando no Santuário, um pedido de passeio por dia com carimbos no caderno e o modo foto (tecla F). A aba “Ilha Misteriosa” vai a 29 entradas.
 - **Medidas:** `npm test` 1.401 verdes; principal **161,06 kB** gzip e `expansao` **88,32 kB**; festa até 321 chamadas e grande voo 289 no Bonito.
-- **Pendente com o Diego:** medir no i3 com `?medir`, e depois tirar o `?medir` e os `?passo=p3.*` que sobrarem.
+- **Sem pendências.** A medida no i3 foi dispensada pelo Diego em 2026-12-19 (vale também para as pendências de i3 das partes anteriores), e o `?medir` saiu do jogo publicado; continua só no `npm run dev`.
 - **Ficou para depois:** os filhotes crescerem, e um álbum de fotos dentro do jogo (uma foto tem de 500 kB a 2 MB, e o `localStorage` só uns 5 MB; hoje a foto vai para a pasta de downloads).
 
 ---
