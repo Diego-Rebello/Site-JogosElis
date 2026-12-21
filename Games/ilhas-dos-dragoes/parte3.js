@@ -90,6 +90,22 @@ export const PISTAS_PARTE_3 = Object.freeze({
     aventura: 'Passe pelo anel sobre o mar e pouse no círculo de areia clara. Os filhotes copiam você!',
     desafio: 'Passe pelo anel sobre o mar e pouse no círculo de areia clara. Ele é pequeno: chegue devagar, segurando Shift.',
   }),
+  // Todos os anéis passados: falta só o pouso (a pista dos anéis dizia “Faltam 1” para sempre).
+  'p3.licao1.pouso': Object.freeze({
+    passeio: 'Você passou pelo anel! Agora pouse no círculo de areia clara.',
+    aventura: 'Você passou pelo anel! Agora pouse no círculo de areia clara.',
+    desafio: 'Você passou pelo anel! Agora pouse no círculo de areia clara. Ele é pequeno: chegue devagar, segurando Shift.',
+  }),
+  'p3.licao2.pouso': Object.freeze({
+    passeio: 'Você passou por todos os anéis! Agora pouse na ilha, onde quiser.',
+    aventura: 'Você passou por todos os anéis! Agora pouse na ilha, onde quiser.',
+    desafio: 'Você passou por todos os anéis! Agora pouse na ilha, onde quiser.',
+  }),
+  'p3.licao3.pouso': Object.freeze({
+    passeio: 'Você passou por todos os anéis! Agora pouse no círculo de areia clara.',
+    aventura: 'Você passou por todos os anéis! Agora pouse no círculo de areia clara.',
+    desafio: 'Você passou por todos os anéis! Agora pouse no círculo de areia clara, a {rumo}.',
+  }),
   'p3.licao2': Object.freeze({
     passeio: 'Suba e desça pelos 3 anéis em volta da cratera. Siga a seta!',
     aventura: 'Suba e desça pelos anéis em volta da cratera. Faltam {k}.',
@@ -1719,7 +1735,9 @@ export function atualizarParte3(estado, entrada = {}, dt = 0, _contexto = {}) {
     }
   } else {
     // Todos os anéis foram passados: verifica pouso no chão.
-    const pousouAgora = p.modo === 'chao' && dados.modoAnterior !== 'chao';
+    // Na lição 2 vale qualquer lugar da ilha, e o último anel é baixo: dá para passar por ele andando.
+    // Aí ela já está no chão, e a lição termina sem precisar decolar e pousar de novo.
+    const pousouAgora = p.modo === 'chao' && (dados.modoAnterior !== 'chao' || p3.licao === 2);
     if (pousouAgora) {
       if (p3.licao === 2) {
         if (dentroDaIlha(p.x, p.z)) {
@@ -2007,6 +2025,8 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
       && (p3.anel >= aneis.length || p3.dados?.esperandoLuaNoCirculo)
     ) {
       chave = 'p3.licao3.lua';
+    } else if (p3.anel >= aneis.length) {
+      chave = `p3.licao${p3.licao}.pouso`;
     } else if (p3.dados?.filaEsticada && (p3.dados?.vezesEsticou ?? 0) >= 2) {
       chave = 'p3.fila';
     } else {

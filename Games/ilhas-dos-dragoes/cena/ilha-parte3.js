@@ -309,14 +309,13 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     aneisBrancos.forEach((m) => { m.visible = false; });
 
     const aneis = aneisDaLicao(p3.licao, nivel, chao, circulo);
-    const idxDourado = p3.anel < aneis.length
-      ? p3.anel
-      : (p3.licao === 1 ? 0 : -1);
-
+    // Só aparecem os que faltam: o próximo, dourado, e os seguintes, brancos. O anel passado some
+    // (branco, ele parecia um anel que ela ainda não tinha achado).
     let usadosBrancos = 0;
     aneis.forEach((a, i) => {
+      if (i < p3.anel) return;
       let malha = null;
-      if (i === idxDourado) {
+      if (i === p3.anel) {
         malha = anelDourado;
       } else if (usadosBrancos < aneisBrancos.length) {
         malha = aneisBrancos[usadosBrancos];
