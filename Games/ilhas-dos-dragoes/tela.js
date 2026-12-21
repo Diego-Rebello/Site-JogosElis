@@ -5368,7 +5368,10 @@ async function iniciarJogo() {
           ultimoMarcoRelogio = -1;
         }
         medirQualidadeAutomatica(dt);
-        const posicoesBichos = bichos.atualizar(t, estado, camera.position);
+        const posicoesBichos = {
+          ...bichos.atualizar(t, estado, camera.position),
+          ...(alemCena?.posicoesBichosAlem?.() ?? {}),
+        };
         const posAntesMedida = import.meta.env.DEV && passoP3EmMedida && opcoesDev.medir ? estado.posicao : null;
         const res = passo(estado, entrada, dt, {
           posCamera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },

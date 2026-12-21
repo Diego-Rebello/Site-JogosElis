@@ -6,7 +6,7 @@ import {
   ILHA_DAS_PEGADAS, LUGARES_PEGADAS, PEGADONA, TRILHAS_PEGADAS,
   alturaDaIlhaDasPegadas,
 } from './ilha-das-pegadas.js';
-import { quadradoDe } from './mundo.js';
+import { quadradoDe, inclinacao } from './mundo.js';
 import { atualizarEstadoIlha, estadoDaIlha } from './alem-ilhas.js';
 
 export const ETAPAS_PEGADAS = Object.freeze([
@@ -427,6 +427,225 @@ export function acenderFarolPegadas(estado) {
     eventos.push({ tipo: 'descoberta', id: 'farol-das-pegadas', entrada: desc.entrada });
   }
   eventos.push({ tipo: 'salvar' });
+  return { estado: proximo, eventos };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Os 9 bichos do vale (Etapa N2C): 5 pescoçudos, 2 três-dedos, 1 caçador pequeno e 1 pterossauro
+// ---------------------------------------------------------------------------------------------
+
+const OFFSETS_MANADA = Object.freeze([
+  [0, 0], [-10, -8], [10, -7], [-11, 9], [11, 10],
+]);
+
+export function criarBichosPegadas() {
+  const M = LUGARES_PEGADAS.manada;
+  const TD = LUGARES_PEGADAS.trilhaGordinha;
+  const CA = LUGARES_PEGADAS.trilhaFina;
+  const lista = [];
+  OFFSETS_MANADA.forEach(([ox, oz], i) => {
+    const x = M.x + ox;
+    const z = M.z + oz;
+    lista.push({
+      id: `pescocudo-${i}`,
+      tipo: 'pescocudo',
+      entradaId: 'pescocudo',
+      x,
+      z,
+      y: Math.max(0, alturaDaIlhaDasPegadas(x, z)),
+      baseX: x,
+      baseZ: z,
+      giro: Math.atan2(-ox, -oz),
+      raio: 3.2,
+      fase: i * 1.3,
+      levantando: 0,
+    });
+  });
+  for (let i = 0; i < 2; i += 1) {
+    const x = TD.donoX + (i === 0 ? -4 : 5);
+    const z = TD.donoZ + (i === 0 ? -2 : 4);
+    lista.push({
+      id: `tres-dedos-${i}`,
+      tipo: 'tres-dedos',
+      entradaId: 'tres-dedos',
+      x,
+      z,
+      y: Math.max(0, alturaDaIlhaDasPegadas(x, z)),
+      baseX: x,
+      baseZ: z,
+      giro: i * 2.1,
+      raio: 1.6,
+      fase: i * 2.4,
+    });
+  }
+  lista.push({
+    id: 'cacador-0',
+    tipo: 'cacador',
+    entradaId: 'cacador-pequeno',
+    x: CA.donoX,
+    z: CA.donoZ,
+    y: Math.max(0, alturaDaIlhaDasPegadas(CA.donoX, CA.donoZ)),
+    baseX: CA.donoX,
+    baseZ: CA.donoZ,
+    giro: 0,
+    raio: 1.4,
+    fase: 0,
+    estadoRegua: 'quieto', // 'quieto' | 'correndo' | 'voltando'
+    tempoRegua: 0,
+    temRegua: false,
+    cooldownRegua: 0,
+  });
+  lista.push({
+    id: 'pterossauro-0',
+    tipo: 'pterossauro',
+    entradaId: 'pterossauro',
+    x: 1300 + 38,
+    z: -48,
+    y: 44,
+    baseX: 1300,
+    baseZ: -48,
+    giro: 0,
+    raio: 2.0,
+    fase: 0,
+    junto: false,
+  });
+  return lista;
+}
+
+function terrenoSeguroBicho(x, z) {
+  const h = alturaDaIlhaDasPegadas(x, z);
+  if (!Number.isFinite(h) || h < -0.95) return null;
+  if (inclinacao(x, z) > 0.55) return null;
+  if (Math.hypot(x - ILHA_DAS_PEGADAS.x, z - ILHA_DAS_PEGADAS.z) > ILHA_DAS_PEGADAS.raio * 0.9) return null;
+  return h;
+}
+
+/** Atualiza os 9 bichos do vale sem atravessar chão, rio fundo, paredão nem outro bicho. Ninguém caça ninguém. */
+export function atualizarBichosPegadas(bichos, estado, dt = 0.016, { chamadoManada = false } = {}) {
+  const dtL = Math.max(0, Math.min(0.1, dt));
+  const p = estado?.posicao ?? { x: 1094, y: 3, z: 20, modo: 'chao' };
+  const eventos = [];
+  let proximo = estado;
+
+  for (const b of bichos) {
+    b.fase += dtL;
+    if (b.tipo === 'pescocudo') {
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      const alvoLev = chamadoManada || d < 28 ? 1 : 0;
+      b.levantando += (alvoLev - b.levantando) * Math.min(1, dtL * 2.5);
+      b.y = Math.max(0, alturaDaIlhaDasPegadas(b.x, b.z));
+      continue;
+    }
+
+    if (b.tipo === 'tres-dedos') {
+      const ang = b.fase * 0.55;
+      const nx = b.baseX + Math.cos(ang) * 6;
+      const nz = b.baseZ + Math.sin(ang) * 5;
+      const h = terrenoSeguroBicho(nx, nz);
+      if (h !== null) {
+        const dx = nx - b.x;
+        const dz = nz - b.z;
+        if (Math.hypot(dx, dz) > 0.01) b.giro = Math.atan2(dx, dz);
+        b.x = nx;
+        b.z = nz;
+        b.y = Math.max(0, h);
+      }
+      continue;
+    }
+
+    if (b.tipo === 'cacador') {
+      if (b.cooldownRegua > 0) b.cooldownRegua = Math.max(0, b.cooldownRegua - dtL);
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (b.estadoRegua === 'quieto') {
+        b.temRegua = false;
+        if (d < 8 && b.cooldownRegua <= 0 && p.modo === 'chao') {
+          b.estadoRegua = 'correndo';
+          b.tempoRegua = 0;
+          b.temRegua = true;
+          eventos.push({ tipo: 'falaIlha', texto: FALAS_FASE2.reguaRoubada, duracao: 5, chave: 'regua-roubada' });
+        }
+      } else {
+        b.tempoRegua += dtL;
+        if (b.estadoRegua === 'correndo') {
+          const rx = b.x - p.x;
+          const rz = b.z - p.z;
+          const len = Math.hypot(rx, rz) || 1;
+          const nx = b.x + (rx / len) * 6 * dtL;
+          const nz = b.z + (rz / len) * 6 * dtL;
+          const h = terrenoSeguroBicho(nx, nz);
+          if (h !== null) {
+            b.giro = Math.atan2(rx, rz);
+            b.x = nx;
+            b.z = nz;
+            b.y = Math.max(0, h);
+          }
+          if (b.tempoRegua >= 3.2 || Math.hypot(b.x - b.baseX, b.z - b.baseZ) >= 20) {
+            b.estadoRegua = 'voltando';
+          }
+        }
+        // A régua volta sozinha para a mão dela em 5 s (só graça)
+        if (b.tempoRegua >= 5) {
+          b.temRegua = false;
+          b.estadoRegua = 'quieto';
+          b.cooldownRegua = 25;
+        }
+      }
+      continue;
+    }
+
+    if (b.tipo === 'pterossauro') {
+      const ang = b.fase * 0.25;
+      const orbX = b.baseX + Math.cos(ang) * 42;
+      const orbZ = b.baseZ + Math.sin(ang) * 42;
+      const orbY = 44 + Math.sin(b.fase * 0.7) * 4;
+      const pertoVoando = p.modo === 'voo' && Math.hypot(p.x - b.baseX, p.z - b.baseZ) < 110;
+      b.junto = pertoVoando;
+      const alvoX = pertoVoando ? p.x + 12 : orbX;
+      const alvoZ = pertoVoando ? p.z + 4 : orbZ;
+      const alvoY = pertoVoando ? Math.max(24, p.y + 2) : orbY;
+      const dx = alvoX - b.x;
+      const dz = alvoZ - b.z;
+      const dy = alvoY - b.y;
+      const k = Math.min(1, dtL * 1.4);
+      b.x += dx * k;
+      b.z += dz * k;
+      b.y += dy * k;
+      if (Math.hypot(dx, dz) > 0.05) b.giro = Math.atan2(dx, dz);
+      if (pertoVoando && proximo && !proximo.caderno?.pterossauro) {
+        const desc = descobrir(proximo, 'pterossauro', {
+          dia: Math.max(1, Math.floor(proximo.relogio?.dia ?? 1)),
+          quadrado: quadradoDe(b.x, b.z),
+        });
+        if (desc.nova) {
+          proximo = desc.estado;
+          eventos.push({ tipo: 'descoberta', id: 'pterossauro', entrada: desc.entrada }, { tipo: 'salvar' });
+        }
+      }
+    }
+  }
+
+  // Separação simples entre bichos terrestres para nunca se atravessarem
+  const terrestres = bichos.filter(b => b.tipo !== 'pterossauro');
+  for (let i = 0; i < terrestres.length; i += 1) {
+    for (let j = i + 1; j < terrestres.length; j += 1) {
+      const a = terrestres[i];
+      const b = terrestres[j];
+      const minD = a.raio + b.raio;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minD) {
+        const ux = d > 1e-4 ? dx / d : 1;
+        const uz = d > 1e-4 ? dz / d : 0;
+        const emp = (minD - d) * 0.5;
+        const ha = terrenoSeguroBicho(a.x - ux * emp, a.z - uz * emp);
+        const hb = terrenoSeguroBicho(b.x + ux * emp, b.z + uz * emp);
+        if (ha !== null) { a.x -= ux * emp; a.z -= uz * emp; a.y = Math.max(0, ha); }
+        if (hb !== null) { b.x += ux * emp; b.z += uz * emp; b.y = Math.max(0, hb); }
+      }
+    }
+  }
+
   return { estado: proximo, eventos };
 }
 

@@ -14,7 +14,11 @@ import { juntarComCores } from './pecas.js';
 import {
   COR_NEVOA, bandeiraDoAcampamento, barraca, fogueira, mesaDoMapa, paredeDeNevoa, vultosDaNevoa,
 } from './pecas-alem.js';
-import { criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso } from './pecas-pegadas.js';
+import {
+  criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso,
+  modeloCacador, modeloPescocudo, modeloPterossauro, modeloTresDedos,
+} from './pecas-pegadas.js';
+import { atualizarBichosPegadas, criarBichosPegadas } from '../alem-fase2.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -78,6 +82,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let grupoPegadas = null;
   let farolPegadas = null;
   const trilhasCena = [];
+  const bichosEstado = [];
+  const bichosMalhas = [];
   let ultimoCorte = -10;
 
   if (folha === 2) {
@@ -123,6 +129,16 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         const m = criarTrilhaNoChao(tr, alturaDoTerreno);
         grupoPegadas.add(m);
         trilhasCena.push({ id: tr.id, malha: m });
+      }
+      for (const b of criarBichosPegadas()) {
+        bichosEstado.push(b);
+        const mod = b.tipo === 'pescocudo'
+          ? modeloPescocudo()
+          : (b.tipo === 'tres-dedos' ? modeloTresDedos() : (b.tipo === 'cacador' ? modeloCacador() : modeloPterossauro()));
+        mod.raiz.position.set(b.x, b.y, b.z);
+        mod.raiz.rotation.y = b.giro;
+        grupoPegadas.add(mod.raiz);
+        bichosMalhas.push({ estado: b, mod });
       }
     }
   }
@@ -171,6 +187,30 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
           });
         }
       }
+      if (bichosEstado.length > 0) {
+        atualizarBichosPegadas(bichosEstado, estado, 0.016);
+        for (const item of bichosMalhas) {
+          const b = item.estado;
+          const m = item.mod;
+          m.raiz.position.set(b.x, b.y, b.z);
+          m.raiz.rotation.y = b.giro;
+          const longe = posCam ? Math.hypot(b.x - posCam.x, b.z - posCam.z) > 40 : false;
+          m.definirLonge(longe);
+          if (!longe && !movimentoReduzido) {
+            if (b.tipo === 'pescocudo' && m.partes.pescoco) {
+              m.partes.pescoco.rotation.x = 0.25 - (b.levantando ?? 0) * 0.45 + Math.sin(t * 1.1 + b.fase) * 0.06;
+            }
+            if (b.tipo === 'cacador' && m.partes.reguaNaBoca) {
+              m.partes.reguaNaBoca.visible = Boolean(b.temRegua);
+            }
+            if (b.tipo === 'pterossauro' && m.partes.asaE && m.partes.asaD) {
+              const bat = Math.sin(t * 2.2) * 0.14;
+              m.partes.asaE.rotation.z = bat;
+              m.partes.asaD.rotation.z = -bat;
+            }
+          }
+        }
+      }
       if (grupoPegadas && posCam && t - ultimoCorte >= 0.5) {
         ultimoCorte = t;
         grupoPegadas.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.pegadas, posCam, fimNevoa);
@@ -188,6 +228,14 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     }
   }
 
+  function posicoesBichosAlem() {
+    const mapa = {};
+    for (const b of bichosEstado) {
+      if (!mapa[b.entradaId]) mapa[b.entradaId] = { x: b.x, y: b.y, z: b.z };
+    }
+    return mapa;
+  }
+
   return {
     grupo,
     parede,
@@ -195,6 +243,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     amigo,
     luzFogueira,
     folha: folhaDe(folha === 2 ? FOLHAS[2].x : FOLHAS[1].x),
+    posicoesBichosAlem,
     atualizar,
   };
 }
