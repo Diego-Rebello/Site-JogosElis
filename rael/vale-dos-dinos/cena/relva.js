@@ -29,25 +29,32 @@ export function criarRelva(matPlanta, { escalaQuantidade = 1 } = {}) {
     tufos.push({ x, z, giro, escala });
   }
 
-  const malha = new THREE.InstancedMesh(geoTufo(), matPlanta, tufos.length);
+  // 4 quadrantes compartilhando a mesma geometria: os tufos atrás da câmera não são desenhados.
+  const geo = geoTufo();
+  const grupo = new THREE.Group();
   const matriz = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const rot = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const esc = new THREE.Vector3();
 
-  tufos.forEach((o, i) => {
-    pos.set(o.x, V.alturaDoChao(o.x, o.z) - 0.06, o.z);
-    euler.set(0, o.giro, 0);
-    rot.setFromEuler(euler);
-    esc.setScalar(o.escala);
-    matriz.compose(pos, rot, esc);
-    malha.setMatrixAt(i, matriz);
-  });
+  for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const lista = tufos.filter(o => (qx < 0 ? o.x < 0 : o.x >= 0) && (qz < 0 ? o.z < 0 : o.z >= 0));
+    if (!lista.length) continue;
+    const m = new THREE.InstancedMesh(geo, matPlanta, lista.length);
+    lista.forEach((o, i) => {
+      pos.set(o.x, V.alturaDoChao(o.x, o.z) - 0.06, o.z);
+      euler.set(0, o.giro, 0);
+      rot.setFromEuler(euler);
+      esc.setScalar(o.escala);
+      matriz.compose(pos, rot, esc);
+      m.setMatrixAt(i, matriz);
+    });
+    m.castShadow = false;
+    m.receiveShadow = true;
+    m.computeBoundingSphere();
+    grupo.add(m);
+  }
 
-  malha.castShadow = false;
-  malha.receiveShadow = true;
-  malha.computeBoundingSphere();
-
-  return { malha };
+  return { malha: grupo };
 }

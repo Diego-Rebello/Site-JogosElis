@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 1 concluída (Etapas 1A–1F) e revisada** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 2A.
+> de brincadeira). **Fase 2 concluída (Etapas 2A–2C)** na branch `p21-vale-dos-dinos` (Fase 1 revisada + Fase 2 fechada). Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -563,6 +563,14 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 **2C · Missão 6, nasce o Braquiossauro e a fase fecha**
 - Três rastros em `caminho.js`, do `m6-amigo` a cada fim, sem se cruzarem.
 - **Aceite:** piloto da fase com 0 falas; a pegada certa muda quando repete. **Portão do Diego.**
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/caminho.js` (`calcularRastrosSemCruzar` e `rastrosSeCruzam`), `dados.js` (`FIGURA_PEGADA_GARRA`, `FIGURA_PEGADA_GORDA`, `FIGURA_PEGADA_REDONDA`, `PEGADAS_M6` e `m6` `rastrear` repetível), `missoes.js` (`configuracaoM6` rotacionando tipo e destino a cada repetição, `tchauCooldown`, `m6ProntoParaRepetir` e suporte a `rastrear` em `passoMissoes`/`alvoDaMissao`), `cena/fase2-3d.js` (3 `InstancedMesh` de pegadas no chão com `polygonOffset`), `cena/missoes-3d.js` (`m6-amigo`, filhote certo, 2 bichinhos engraçados leves que dão tchau, `balaoAtivo` da M6, `resumoHudMissao`/`resumoMissaoCheia` e câmera de eclosão afastada para o Braquiossauro), `tela.js` (`evMissoes.tchau`, gesto suave do Braquiossauro, vista DEV `?vista=ossos`, `configuracaoM6` em DEV), otimização de triângulos sem perda visual em `cena/terreno.js` (cicadáceas sem sombra + grade `N = 64`) e `cena/relva.js` (5.200 tufos em 4 quadrantes com `computeBoundingSphere()`), `tests/vale-dos-dinos-fase2.test.js` e `docs/planos/p21-referencia/piloto-fase2.mjs`.
+> - **Nota sobre as figuras:** na pasta `public/figuras/dragoes/`, `tres-dedos.svg` desenha o dinossauro inteiro, enquanto `pegada-gorda.svg` desenha a pegada real de 3 dedos. Usamos `pegada-gorda.svg` no balão/HUD para manter as 3 opções como pegadas comparáveis com o chão.
+> - **Piloto da Fase 1 (`GPU=1 node docs/planos/p21-referencia/piloto-fase1.mjs`):** **OK (saída 0)**, 0 falas antes do Enter, `calls=76` (limite 80), `tri=247.642` (limite 250 mil), fila lisa (`0` trocas em `19 s`), `p95 CPU 4x=17,9 ms`, SW ativo e offline ok, 0 erros.
+> - **Piloto da Fase 2 (`GPU=1 node docs/planos/p21-referencia/piloto-fase2.mjs`):** **OK (saída 0)**, só com teclas reais (`2`, `↑←→`, `Espaço`, `3`, `Enter`): `boing` em pedra normal, M4 com persistência após recarga, estrela `cabecada` (`e28`), M5, M6 (rastro errado dá tchau sem falhar; rastro certo conclui), **Braquiossauro nasceu**, troca com tecla `3`, repetição da M6 mudou `garra/m6-fim-certo -> gorda/m6-fim-3`, **0 falas** antes do Enter, 1º Enter fala 1×, 2º Enter cala, 3º Enter viaja a câmera, `calls=76` (limite 80), `tri=246.696` (limite 250 mil), 0 botões `< 64 px`, `p95 CPU 4x=17,7 ms`, 0 erros. Capturas: `docs/planos/p21-capturas/2c-pegadas.jpg` e `2c-nascimento-braq.jpg`.
+> - **Verificação:** `npm test` (173 arquivos passed, 1 skipped; **1.737 testes passed**, 1 skipped; 63/63 em `vale-dos-dinos`), `npm run typecheck`, `npm run build` (SW com **459 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** **Portão do Diego** — jogar a Fase 2 e decidir se vai para a `main`. Próxima etapa após aprovação: Etapa 3A (Braquiossauro, lago e pescoço).
 
 ### Fase 3 — Lago e ossos
 

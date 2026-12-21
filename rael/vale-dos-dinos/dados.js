@@ -27,6 +27,15 @@ export const FIGURA_FILHOTE = '/figuras/dinos/filhote.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
 export const FIGURA_SOM = '/figuras/dragoes/som.svg';
+export const FIGURA_PEGADA_GARRA = '/figuras/dragoes/pegada-garra.svg';
+export const FIGURA_PEGADA_GORDA = '/figuras/dragoes/pegada-gorda.svg';
+export const FIGURA_PEGADA_REDONDA = '/figuras/dragoes/pegada-redonda.svg';
+
+export const PEGADAS_M6 = Object.freeze({
+  garra: Object.freeze({ id: 'garra', figura: FIGURA_PEGADA_GARRA }),
+  gorda: Object.freeze({ id: 'gorda', figura: FIGURA_PEGADA_GORDA }),
+  redonda: Object.freeze({ id: 'redonda', figura: FIGURA_PEGADA_REDONDA }),
+});
 
 /** Estrelas já disponíveis até o capítulo informado. */
 export function estrelasDisponiveis(capitulos = CAPITULOS_PRONTOS) {
@@ -103,6 +112,21 @@ export const MISSOES = Object.freeze([
     destino: Object.freeze({ ponto: 'm5-mae', raio: 5.5 }),
     itens: Object.freeze(['m5-esconde-1', 'm5-esconde-2', 'm5-esconde-3']),
     figura: FIGURA_FILHOTE,
+  }),
+  Object.freeze({
+    id: 'm6',
+    capitulo: 2,
+    ativa: true,
+    dino: null,
+    tipo: 'rastrear',
+    repetivel: true,
+    amigo: 'm6-amigo',
+    amigoEspecie: 'rex',
+    amigoBebe: false,
+    destino: null,
+    itens: Object.freeze(['m6-fim-certo']),
+    fins: Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']),
+    figura: FIGURA_PEGADA_GARRA,
   }),
 ]);
 

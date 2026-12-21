@@ -1,7 +1,7 @@
 // missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
 // Suporta `tipo: 'levar'` (1, 2, 9, 11) e `tipo: 'juntar'` (3, 5). Item na mão nunca é salvo.
 
-import { MISSAO_POR_ID, MISSOES } from './dados.js';
+import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
 import * as V from './vale.js';
 
 export const RAIO_INICIAR_AMIGO = 8.0;
@@ -10,6 +10,33 @@ export const RAIO_PEGAR_FILHOTE = 2.6;
 export const RAIO_RUGIDO_FRUTA = 7.0;
 export const RAIO_ACHAR_ESCONDE = 3.0;
 export const RAIO_RISADINHA_ESCONDE = 12.0;
+export const RAIO_FIM_M6 = 3.2;
+
+const TIPOS_PEGADA_M6 = Object.freeze(['garra', 'gorda', 'redonda']);
+const FINS_M6 = Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']);
+
+/** Rotaciona de forma determinística a pegada certa e o destino certo a cada repetição da M6 (D10). */
+export function configuracaoM6(vezes = 0) {
+  const v = Math.max(0, Math.floor(Number(vezes) || 0));
+  const idxTipo = v % 3;
+  const idxFim = (v * 2) % 3;
+  const tipoCerto = TIPOS_PEGADA_M6[idxTipo];
+  const fimCerto = FINS_M6[idxFim];
+  const outrosTipos = TIPOS_PEGADA_M6.filter(t => t !== tipoCerto);
+  const outrosFins = FINS_M6.filter(f => f !== fimCerto);
+  const rastros = [
+    { fimId: fimCerto, tipo: tipoCerto, figura: PEGADAS_M6[tipoCerto].figura, certo: true },
+    { fimId: outrosFins[0], tipo: outrosTipos[0], figura: PEGADAS_M6[outrosTipos[0]].figura, certo: false },
+    { fimId: outrosFins[1], tipo: outrosTipos[1], figura: PEGADAS_M6[outrosTipos[1]].figura, certo: false },
+  ];
+  return {
+    vezes: v,
+    tipoCerto,
+    fimCerto,
+    figuraCerta: PEGADAS_M6[tipoCerto].figura,
+    rastros,
+  };
+}
 /** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
 export const TEMPO_QUEDA_FRUTA = 0.55;
 
@@ -68,6 +95,8 @@ export function criarEstadoMissoes(salvo = {}) {
     derrubados: {},   // { [missaoId]: { [indice]: { x, z, falta } } }  falta = segundos até chegar ao chão
     seguindo: [],     // índices de filhotes seguindo na missão `juntar` ativa
     emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
+    tchauCooldown: {}, // { [fimId]: segundos }
+    m6ProntoParaRepetir: false,
   };
 }
 
@@ -167,6 +196,11 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
   const itens = estadoMissoes?.atual?.id === def.id
     ? estadoMissoes.atual.itens
     : (estadoMissoes?.parciais?.[def.id] ?? def.itens.map(() => false));
+  if (def.tipo === 'rastrear') {
+    const cfg = configuracaoM6(estadoMissoes?.concluidas?.m6?.vezes ?? 0);
+    const p = V.PONTO_POR_ID[cfg.fimCerto];
+    return p ? { x: p.x, z: p.z, chave: `m:${def.id}:certo` } : null;
+  }
   const dest = destinoDaMissao(def);
   const carregando = estadoMissoes?.carregando?.missaoId === def.id;
   const temSeguindo = def.tipo === 'juntar' && (estadoMissoes?.seguindo?.length ?? 0) > 0;
@@ -244,14 +278,59 @@ export function passoMissoes(
     pegou: null,       // { missaoId, indice }
     entregou: [],      // [{ missaoId, indice, de, para }]
     concluiu: null,    // { id, totalFeitas, chocar }
+    tchau: null,       // { missaoId, fimId }
   };
 
   for (const caidos of Object.values(estado.derrubados)) {
     for (const item of Object.values(caidos)) item.falta = Math.max(0, item.falta - dt);
   }
+  for (const fimId of Object.keys(estado.tchauCooldown)) {
+    estado.tchauCooldown[fimId] = Math.max(0, estado.tchauCooldown[fimId] - dt);
+  }
 
   for (const def of MISSOES) {
     if (!def.ativa) continue;
+
+    // Missão rastrear (M6) pode ser repetida (D10) com a pegada e o fim trocados.
+    if (def.tipo === 'rastrear') {
+      const jaFeita = Boolean(estado.concluidas[def.id]?.feita);
+      const amigoP = V.PONTO_POR_ID[def.amigo];
+      const distAmigo = amigoP ? Math.hypot(amigoP.x - x, amigoP.z - z) : Infinity;
+
+      if (jaFeita && estado.atual?.id !== def.id) {
+        if (distAmigo > 12) estado.m6ProntoParaRepetir = true;
+        if (estado.m6ProntoParaRepetir && distAmigo <= 6 && !estado.carregando && estado.seguindo.length === 0) {
+          estado.m6ProntoParaRepetir = false;
+          estado.atual = { id: def.id, itens: [false] };
+          eventos.iniciou = def.id;
+        }
+        continue;
+      }
+
+      if (!jaFeita && distAmigo <= RAIO_INICIAR_AMIGO && !estado.carregando && estado.seguindo.length === 0) {
+        ativarMissao(estado, def, eventos);
+      }
+
+      const cfg = configuracaoM6(estado.concluidas[def.id]?.vezes ?? 0);
+      for (const r of cfg.rastros) {
+        const pf = V.PONTO_POR_ID[r.fimId];
+        if (!pf || Math.hypot(pf.x - x, pf.z - z) > RAIO_FIM_M6) continue;
+        if (r.certo) {
+          ativarMissao(estado, def, eventos);
+          estado.atual.itens[0] = true;
+          eventos.entregou.push({ missaoId: def.id, indice: 0, de: { x, z }, para: { x: pf.x, z: pf.z } });
+          concluirMissao(estado, def, nascidos, eventos);
+          estado.m6ProntoParaRepetir = true;
+          break;
+        }
+        if ((estado.tchauCooldown[r.fimId] ?? 0) <= 0) {
+          estado.tchauCooldown[r.fimId] = 2.5;
+          eventos.tchau = { missaoId: def.id, fimId: r.fimId };
+        }
+      }
+      continue;
+    }
+
     if (estado.concluidas[def.id]?.feita) continue;
 
     const amigo = def.amigo ? V.PONTO_POR_ID[def.amigo] : null;
@@ -262,7 +341,12 @@ export function passoMissoes(
     }
 
     const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
-    const dest = destinoDaMissao(def);
+    if (def.tipo === 'rastrear') {
+    const cfg = configuracaoM6(estadoMissoes?.concluidas?.m6?.vezes ?? 0);
+    const p = V.PONTO_POR_ID[cfg.fimCerto];
+    return p ? { x: p.x, z: p.z, chave: `m:${def.id}:certo` } : null;
+  }
+  const dest = destinoDaMissao(def);
 
     if (def.tipo === 'quebrar') {
       if (!estado.carregando && estado.seguindo.length === 0) {

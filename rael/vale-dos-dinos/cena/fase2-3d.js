@@ -1,9 +1,46 @@
 // fase2-3d.js — peças 3D instanciadas da Fase 2 (pedras rachadas, esconderijos e pegadas da M6).
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
+import { amostrarPegadas, calcularRastrosSemCruzar } from '../caminho.js';
 import * as V from '../vale.js';
 
 const MAX_PEDRAS_RACHADAS = 9; // 6 estrelas cabecada + 3 pedras da M4
+const MAX_PEGADAS_RASTRO = 22;
+
+function criarGeoPegadaTipo(tipo) {
+  const f = new THREE.Shape();
+  if (tipo === 'garra') {
+    f.moveTo(0, -0.34);
+    f.quadraticCurveTo(0.22, -0.28, 0.16, 0);
+    f.lineTo(0.42, 0.42);
+    f.lineTo(0.14, 0.16);
+    f.lineTo(0, 0.62);
+    f.lineTo(-0.14, 0.16);
+    f.lineTo(-0.42, 0.42);
+    f.lineTo(-0.16, 0);
+    f.quadraticCurveTo(-0.22, -0.28, 0, -0.34);
+  } else if (tipo === 'gorda') {
+    f.moveTo(0, -0.4);
+    f.quadraticCurveTo(0.32, -0.35, 0.3, -0.02);
+    f.quadraticCurveTo(0.46, 0.24, 0.32, 0.38);
+    f.quadraticCurveTo(0.18, 0.32, 0.14, 0.18);
+    f.quadraticCurveTo(0.12, 0.52, 0, 0.54);
+    f.quadraticCurveTo(-0.12, 0.52, -0.14, 0.18);
+    f.quadraticCurveTo(-0.18, 0.32, -0.32, 0.38);
+    f.quadraticCurveTo(-0.46, 0.24, -0.3, -0.02);
+    f.quadraticCurveTo(-0.32, -0.35, 0, -0.4);
+  } else {
+    // 'redonda'
+    f.absarc(0, 0, 0.38, 0, Math.PI * 2, false);
+  }
+  return new THREE.ShapeGeometry(f, 8).rotateX(-Math.PI / 2);
+}
+
+const COR_PEGADA_M6 = Object.freeze({
+  garra: 0x6b4a2a,
+  gorda: 0x99582d,
+  redonda: 0x524c44,
+});
 
 function geoPedraRachada() {
   const g = new THREE.Group();
@@ -75,6 +112,55 @@ export function criarFase2_3d() {
   });
   grupo.add(P.instanciar(P.rocha(0x9a8f82), matEsconderijo));
 
+  // ---- 3 rastros distintos da Missão 6 (1 InstancedMesh por tipo = 3 chamadas)
+  const malhasRastro = {};
+  for (const tipo of ['garra', 'gorda', 'redonda']) {
+    const geoP = criarGeoPegadaTipo(tipo);
+    const matP = new THREE.MeshBasicMaterial({
+      color: COR_PEGADA_M6[tipo],
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    });
+    const inst = new THREE.InstancedMesh(geoP, matP, MAX_PEGADAS_RASTRO);
+    inst.frustumCulled = false;
+    inst.count = 0;
+    inst.visible = false;
+    grupo.add(inst);
+    malhasRastro[tipo] = inst;
+  }
+
+  let ultimaVezesM6 = -1;
+
+  function atualizarRastrosM6(grade, cfg) {
+    if (!cfg || cfg.vezes === ultimaVezesM6) return;
+    ultimaVezesM6 = cfg.vezes;
+    const inicio = V.PONTO_POR_ID['m6-amigo'];
+    const fins = cfg.rastros.map(r => V.PONTO_POR_ID[r.fimId]);
+    const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
+
+    cfg.rastros.forEach((r, idxRastro) => {
+      const inst = malhasRastro[r.tipo];
+      if (!inst) return;
+      const pegadas = amostrarPegadas(caminhos[idxRastro], { espaco: 2.3, maximo: MAX_PEGADAS_RASTRO });
+      const n = Math.min(MAX_PEGADAS_RASTRO, pegadas.length);
+      for (let i = 0; i < n; i += 1) {
+        const pg = pegadas[i];
+        pos.set(pg.x, V.alturaDoChao(pg.x, pg.z) + 0.12, pg.z);
+        euler.set(0, pg.angulo ?? 0, 0);
+        quat.setFromEuler(euler);
+        esc.setScalar(r.tipo === 'redonda' ? 1.45 : 1.35);
+        matriz.compose(pos, quat, esc);
+        inst.setMatrixAt(i, matriz);
+      }
+      inst.count = n;
+      inst.visible = n > 0;
+      if (n > 0) inst.instanceMatrix.needsUpdate = true;
+    });
+  }
+
   function atualizarPedrasRachadas(listaAtivas = []) {
     const n = Math.min(MAX_PEDRAS_RACHADAS, listaAtivas.length);
     for (let i = 0; i < n; i += 1) {
@@ -96,5 +182,6 @@ export function criarFase2_3d() {
     grupo,
     pedrasRachadas,
     atualizarPedrasRachadas,
+    atualizarRastrosM6,
   };
 }

@@ -16,7 +16,12 @@ import {
   podePegarEstrela,
   quebrarEstrelaCabecada,
 } from '../rael/vale-dos-dinos/estrelas.js';
+import { escolherAlvoAjuda } from '../rael/vale-dos-dinos/ajuda.js';
+import { calcularRastrosSemCruzar, criarGradeCaminho, rastrosSeCruzam } from '../rael/vale-dos-dinos/caminho.js';
+import { escolherLadoDaViagem } from '../rael/vale-dos-dinos/cena/camera.js';
+import { OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
 import {
+  configuracaoM6,
   criarEstadoMissoes,
   criarEstadoRisadinhaEsconde,
   passoMissoes,
@@ -133,6 +138,77 @@ describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas c
   });
 });
 
+describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braquiossauro', () => {
+  it('os 3 rastros de m6-amigo nunca se cruzam em todas as permutações', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const grade = criarGradeCaminho(obs, { podeAgua: false });
+    const inicio = V.PONTO_POR_ID['m6-amigo'];
+    for (let v = 0; v < 3; v += 1) {
+      const cfg = configuracaoM6(v);
+      const fins = cfg.rastros.map(r => V.PONTO_POR_ID[r.fimId]);
+      const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
+      expect(caminhos).toHaveLength(3);
+      expect(rastrosSeCruzam(caminhos, { raioInicio: 4.5, distMin: 1.4 }), `vezes=${v}`).toBe(false);
+    }
+  });
+
+  it('fim errado emite tchau sem falhar; fim certo conclui M6, nasce Braquiossauro na 6ª missão e repetir troca pegada/fim sem chocar de novo', () => {
+    const est = criarEstadoMissoes({
+      ...criarSalvoPadrao(),
+      missoes: {
+        m1: { feita: true, vezes: 1 },
+        m2: { feita: true, vezes: 1 },
+        m3: { feita: true, vezes: 1 },
+        m4: { feita: true, vezes: 1 },
+        m5: { feita: true, vezes: 1 },
+      },
+    });
+    const amigo = V.PONTO_POR_ID['m6-amigo'];
+    const cfg0 = configuracaoM6(0);
+
+    // Perto do amigo inicia M6
+    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 4, nascidos: ['rex', 'tri'] }).iniciou).toBe('m6');
+
+    // Ajuda aponta para o fim certo
+    const alvo = escolherAlvoAjuda({ salvo: { nascidos: ['rex', 'tri'] }, dino: 'tri', x: amigo.x, z: amigo.z, estadoMissoes: est, capitulos: 2 });
+    const pfCerto = V.PONTO_POR_ID[cfg0.fimCerto];
+    expect(alvo.x).toBe(pfCerto.x);
+    expect(alvo.z).toBe(pfCerto.z);
+
+    // Fim errado dá tchau sem encerrar
+    const errado = cfg0.rastros.find(r => !r.certo);
+    const pErr = V.PONTO_POR_ID[errado.fimId];
+    const rErr = passoMissoes(est, { x: pErr.x, z: pErr.z, nascidos: ['rex', 'tri'], dt: 0.1 });
+    expect(rErr.tchau).toEqual({ missaoId: 'm6', fimId: errado.fimId });
+    expect(rErr.concluiu).toBeNull();
+    expect(est.atual?.id).toBe('m6');
+
+    // Fim certo conclui M6 e nasce o Braquiossauro
+    const rOk = passoMissoes(est, { x: pfCerto.x, z: pfCerto.z, nascidos: ['rex', 'tri'], dt: 0.1 });
+    expect(rOk.concluiu).toEqual({ id: 'm6', totalFeitas: 6, chocar: 'braq' });
+
+    // Repetição: voltar perto do amigo inicia rodada 2 com outra pegada e outro destino, sem chocar de novo
+    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 3, nascidos: ['rex', 'tri', 'braq'] }).iniciou).toBe('m6');
+    const cfg1 = configuracaoM6(est.concluidas.m6.vezes);
+    expect(cfg1.tipoCerto).not.toBe(cfg0.tipoCerto);
+    expect(cfg1.fimCerto).not.toBe(cfg0.fimCerto);
+    const pfCerto1 = V.PONTO_POR_ID[cfg1.fimCerto];
+    const rRep = passoMissoes(est, { x: pfCerto1.x, z: pfCerto1.z, nascidos: ['rex', 'tri', 'braq'] });
+    expect(rRep.concluiu?.chocar).toBeNull();
+    expect(est.concluidas.m6.vezes).toBe(2);
+  });
+
+  it('câmera do “Olha ali!” acha lado livre para todos os pontos da Fase 2', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const pontos = [
+      'm4-pedra-1', 'm4-pedra-2', 'm4-pedra-3',
+      'm5-mae', 'm6-amigo', 'm6-fim-certo', 'm6-fim-2', 'm6-fim-3',
+    ].map(id => V.PONTO_POR_ID[id]);
+    const tapados = pontos.filter(a => escolherLadoDaViagem(a, V.LARGADA, obs).tapa > 0.35);
+    expect(tapados.map(a => a.id)).toEqual([]);
+  });
+});
+
 describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)', () => {
   it('M4: quebrar 1 pedra persiste ao recarregar; quebrar as 3 conclui M4', () => {
     const salvo = criarSalvoPadrao();
@@ -216,5 +292,76 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
         expect(visivel, `${pedra.id} ângulo ${k * 30}°`).toBe(true);
       }
     }
+  });
+});
+
+describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braquiossauro', () => {
+  it('os 3 rastros de m6-amigo nunca se cruzam em todas as permutações', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const grade = criarGradeCaminho(obs, { podeAgua: false });
+    const inicio = V.PONTO_POR_ID['m6-amigo'];
+    for (let v = 0; v < 3; v += 1) {
+      const cfg = configuracaoM6(v);
+      const fins = cfg.rastros.map(r => V.PONTO_POR_ID[r.fimId]);
+      const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
+      expect(caminhos).toHaveLength(3);
+      expect(rastrosSeCruzam(caminhos, { raioInicio: 4.5, distMin: 1.4 }), `vezes=${v}`).toBe(false);
+    }
+  });
+
+  it('fim errado emite tchau sem falhar; fim certo conclui M6, nasce Braquiossauro na 6ª missão e repetir troca pegada/fim sem chocar de novo', () => {
+    const est = criarEstadoMissoes({
+      ...criarSalvoPadrao(),
+      missoes: {
+        m1: { feita: true, vezes: 1 },
+        m2: { feita: true, vezes: 1 },
+        m3: { feita: true, vezes: 1 },
+        m4: { feita: true, vezes: 1 },
+        m5: { feita: true, vezes: 1 },
+      },
+    });
+    const amigo = V.PONTO_POR_ID['m6-amigo'];
+    const cfg0 = configuracaoM6(0);
+
+    // Perto do amigo inicia M6
+    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 4, nascidos: ['rex', 'tri'] }).iniciou).toBe('m6');
+
+    // Ajuda aponta para o fim certo
+    const alvo = escolherAlvoAjuda({ salvo: { nascidos: ['rex', 'tri'] }, dino: 'tri', x: amigo.x, z: amigo.z, estadoMissoes: est, capitulos: 2 });
+    const pfCerto = V.PONTO_POR_ID[cfg0.fimCerto];
+    expect(alvo.x).toBe(pfCerto.x);
+    expect(alvo.z).toBe(pfCerto.z);
+
+    // Fim errado dá tchau sem encerrar
+    const errado = cfg0.rastros.find(r => !r.certo);
+    const pErr = V.PONTO_POR_ID[errado.fimId];
+    const rErr = passoMissoes(est, { x: pErr.x, z: pErr.z, nascidos: ['rex', 'tri'], dt: 0.1 });
+    expect(rErr.tchau).toEqual({ missaoId: 'm6', fimId: errado.fimId });
+    expect(rErr.concluiu).toBeNull();
+    expect(est.atual?.id).toBe('m6');
+
+    // Fim certo conclui M6 e nasce o Braquiossauro
+    const rOk = passoMissoes(est, { x: pfCerto.x, z: pfCerto.z, nascidos: ['rex', 'tri'], dt: 0.1 });
+    expect(rOk.concluiu).toEqual({ id: 'm6', totalFeitas: 6, chocar: 'braq' });
+
+    // Repetição: voltar perto do amigo inicia rodada 2 com outra pegada e outro destino, sem chocar de novo
+    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 3, nascidos: ['rex', 'tri', 'braq'] }).iniciou).toBe('m6');
+    const cfg1 = configuracaoM6(est.concluidas.m6.vezes);
+    expect(cfg1.tipoCerto).not.toBe(cfg0.tipoCerto);
+    expect(cfg1.fimCerto).not.toBe(cfg0.fimCerto);
+    const pfCerto1 = V.PONTO_POR_ID[cfg1.fimCerto];
+    const rRep = passoMissoes(est, { x: pfCerto1.x, z: pfCerto1.z, nascidos: ['rex', 'tri', 'braq'] });
+    expect(rRep.concluiu?.chocar).toBeNull();
+    expect(est.concluidas.m6.vezes).toBe(2);
+  });
+
+  it('câmera do “Olha ali!” acha lado livre para todos os pontos da Fase 2', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const pontos = [
+      'm4-pedra-1', 'm4-pedra-2', 'm4-pedra-3',
+      'm5-mae', 'm6-amigo', 'm6-fim-certo', 'm6-fim-2', 'm6-fim-3',
+    ].map(id => V.PONTO_POR_ID[id]);
+    const tapados = pontos.filter(a => escolherLadoDaViagem(a, V.LARGADA, obs).tapa > 0.35);
+    expect(tapados.map(a => a.id)).toEqual([]);
   });
 });

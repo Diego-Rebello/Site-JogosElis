@@ -34,11 +34,11 @@ function plantar(geo, mat, lista, sombra = true) {
 }
 
 /** O mesmo que `plantar`, em 3 faixas do vale: o que está fora da vista ou longe da sombra não é desenhado. */
-function plantarEmFaixas(geo, mat, lista) {
+function plantarEmFaixas(geo, mat, lista, sombra = true) {
   const g = new THREE.Group();
   for (const daFaixa of [o => o.x < -20, o => Math.abs(o.x) <= 20, o => o.x > 20]) {
     const itens = lista.filter(daFaixa);
-    if (itens.length) g.add(plantar(geo, mat, itens));
+    if (itens.length) g.add(plantar(geo, mat, itens, sombra));
   }
   return g;
 }
@@ -120,7 +120,7 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   const c = new THREE.Color();
 
   for (const [sx, sz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
-    const N = 72;
+    const N = 64;
     const T = V.MEIO_LADO;
     const passo = T / N;
     const pos = [];
@@ -156,7 +156,7 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   const de = tipo => itens.filter(i => i.tipo === tipo);
   const matPlanta = materialDePlanta();
   grupo.add(plantarEmFaixas(geoSamambaiacu(), matPlanta, de('samambaiacu')));
-  grupo.add(plantarEmFaixas(geoCicadea(), matPlanta, de('cicadea')));
+  grupo.add(plantarEmFaixas(geoCicadea(), matPlanta, de('cicadea'), false));
   const araucarias = P.instanciar(P.araucaria(), de('araucaria').map(o => noChao(o, -0.3)));
   araucarias.traverse((m) => { m.castShadow = false; }); // ficam na serra, além do alcance da sombra
   grupo.add(araucarias);

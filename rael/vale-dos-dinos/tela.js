@@ -11,7 +11,7 @@ import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
-import { criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -120,6 +120,7 @@ if (!rend) {
   cena.add(vale.grupo);
 
   const obstaculosBase = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
+  const gradeBaseM6 = criarGradeCaminho(obstaculosBase, { podeAgua: false });
   let obstaculos = [...obstaculosBase];
   let gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
   const efeitos = criarEfeitos();
@@ -190,6 +191,7 @@ if (!rend) {
     gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
     camControle.definirObstaculos(obstaculos);
     fase2_3d.atualizarPedrasRachadas(rachadas);
+    fase2_3d.atualizarRastrosM6(gradeBaseM6, configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0));
   }
   sincronizarObstaculos();
 
@@ -299,8 +301,11 @@ if (!rend) {
     tocar('vitoria');
     lancarConfete();
     const res = registrarRodada('vale-dos-dinos');
-    missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(concluiu.id), falta: 2.6 };
+    missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(concluiu.id, estadoMissoes), falta: 2.6 };
     if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
+    if (concluiu.id === 'm6') {
+      fase2_3d.atualizarRastrosM6(gradeBaseM6, configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0));
+    }
     if (concluiu.chocar && !salvo.nascidos.includes(concluiu.chocar)) {
       salvo.nascidos.push(concluiu.chocar);
       dinoRecemNascido = concluiu.chocar;
@@ -379,6 +384,11 @@ if (!rend) {
         acaoTimer = 0.42;
         acaoCooldown = 0.55;
       }
+    } else if (estadoAndar.especie === 'braq') {
+      acaoModo = 'comer';
+      acaoTimer = 0.5;
+      acaoCooldown = 0.6;
+      tocar('mola');
     }
   }
 
@@ -500,7 +510,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido', 'pedras'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido', 'pedras', 'ossos'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -593,6 +603,12 @@ if (!rend) {
     hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_PEDRA, feitas: 1, total: 3 });
     hud?.atualizarDinos({ sou: 'tri', nascidos: ['rex', 'tri'] });
     hud?.atualizarAcao(FIGURA_PEDRA);
+    hud?.mostrarTela('jogo');
+  } else if (opcoesDev.vista === 'ossos') {
+    colocarDino('tri', 40.5, 60, 128, { modo: 'andar', passo: 0.8 });
+    posicionarCameraAtras(40.5, 60, 128, CAMERA_DE_TRAS.tri);
+    hud?.atualizarEstrelas({ regiao: 'ossos', pegas: 6, total: 10 });
+    hud?.atualizarDinos({ sou: 'tri', nascidos: ['rex', 'tri'] });
     hud?.mostrarTela('jogo');
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
@@ -695,6 +711,7 @@ if (!rend) {
       fila,
       amigosSusto: missoes3d.amigosSusto,
       get obstaculos() { return obstaculos; },
+      configuracaoM6: () => configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0),
       get estadoAndar() { return estadoAndar; },
       moverPara(x, z, rumo = 0) {
         if (!estadoAndar) return;
@@ -805,6 +822,10 @@ if (!rend) {
         missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
         if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
         if (ent.missaoId === 'm5') tocar('risadinha');
+      }
+      if (evMissoes.tchau) {
+        missoes3d.celebrarTchau(evMissoes.tchau.fimId);
+        tocar('risadinha');
       }
       if (evMissoes.entregou.length > 0) tocar('acerto');
       if (evMissoes.concluiu) {

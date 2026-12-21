@@ -246,3 +246,91 @@ export function amostrarPegadas(pontos, { espaco = 1.9, maximo = 24 } = {}) {
   }
   return pegadas;
 }
+
+function bloquearCaminho(bloqueado, pontos, inicio, { margem = 3.0, raioInicio = 5.0 } = {}) {
+  for (let i = 0; i < pontos.length; i += 1) {
+    const p = pontos[i];
+    if (Math.hypot(p.x - inicio.x, p.z - inicio.z) <= raioInicio) continue;
+    const x0 = paraCelula(p.x - margem);
+    const x1 = paraCelula(p.x + margem);
+    const z0 = paraCelula(p.z - margem);
+    const z1 = paraCelula(p.z + margem);
+    for (let iz = z0; iz <= z1; iz += 1) {
+      const z = paraMundo(iz);
+      for (let ix = x0; ix <= x1; ix += 1) {
+        const x = paraMundo(ix);
+        if (Math.hypot(x - p.x, z - p.z) <= margem) {
+          bloqueado[idx(ix, iz)] = 1;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Calcula 3 rastros a partir de `inicio` até cada ponto em `fins`, sem se cruzarem fora de `raioInicio`.
+ */
+export function calcularRastrosSemCruzar(grade, inicio, fins, { margem = 3.0, raioInicio = 5.0 } = {}) {
+  const bloqueadoTemp = grade?.bloqueado ? new Uint8Array(grade.bloqueado) : null;
+  const gradeTemp = bloqueadoTemp ? { lado: grade.lado, bloqueado: bloqueadoTemp } : null;
+  const rastros = [];
+
+  for (let i = 0; i < fins.length; i += 1) {
+    const fim = fins[i];
+    const pts = calcularCaminho(gradeTemp, inicio, fim);
+    rastros.push(pts);
+    if (bloqueadoTemp && i < fins.length - 1) {
+      bloquearCaminho(bloqueadoTemp, pts, inicio, { margem, raioInicio });
+    }
+  }
+  return rastros;
+}
+
+function distPontoSegmento(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const l2 = dx * dx + dz * dz;
+  const t = l2 > 1e-8 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+function orient(ax, az, bx, bz, cx, cz) {
+  return (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+}
+
+function segmentosCruzam(a, b, c, d) {
+  const o1 = orient(a.x, a.z, b.x, b.z, c.x, c.z);
+  const o2 = orient(a.x, a.z, b.x, b.z, d.x, d.z);
+  const o3 = orient(c.x, c.z, d.x, d.z, a.x, a.z);
+  const o4 = orient(c.x, c.z, d.x, d.z, b.x, b.z);
+  return (o1 * o2 < 0) && (o3 * o4 < 0);
+}
+
+/**
+ * Confere se dois rastros diferentes se cruzam ou chegam perto demais (< `distMin`) fora de `raioInicio`.
+ */
+export function rastrosSeCruzam(rastros, { raioInicio = 4.5, distMin = 1.6 } = {}) {
+  if (!Array.isArray(rastros) || rastros.length < 2) return false;
+  const inicio = rastros[0]?.[0];
+  if (!inicio) return false;
+
+  for (let i = 0; i < rastros.length; i += 1) {
+    for (let j = i + 1; j < rastros.length; j += 1) {
+      const ra = rastros[i];
+      const rb = rastros[j];
+      for (let sa = 1; sa < ra.length; sa += 1) {
+        const a0 = ra[sa - 1];
+        const a1 = ra[sa];
+        if (Math.hypot((a0.x + a1.x) * 0.5 - inicio.x, (a0.z + a1.z) * 0.5 - inicio.z) < raioInicio) continue;
+        for (let sb = 1; sb < rb.length; sb += 1) {
+          const b0 = rb[sb - 1];
+          const b1 = rb[sb];
+          if (Math.hypot((b0.x + b1.x) * 0.5 - inicio.x, (b0.z + b1.z) * 0.5 - inicio.z) < raioInicio) continue;
+          if (segmentosCruzam(a0, a1, b0, b1)) return true;
+          if (distPontoSegmento(a1.x, a1.z, b0.x, b0.z, b1.x, b1.z) < distMin) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
