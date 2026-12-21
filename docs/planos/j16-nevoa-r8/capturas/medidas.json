@@ -1,0 +1,177 @@
+{
+  "morro-longe": {
+    "busca": "?vista=morro-longe",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {},
+    "erros": []
+  },
+  "morro-perto": {
+    "busca": "?vista=morro-perto",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {},
+    "erros": []
+  },
+  "olho-abrindo": {
+    "busca": "?vista=olho-abrindo",
+    "chamadas": 29,
+    "triangulos": 23596,
+    "caixas": {},
+    "erros": []
+  },
+  "cabeca-erguida": {
+    "busca": "?vista=cabeca-erguida",
+    "chamadas": 41,
+    "triangulos": 24250,
+    "caixas": {},
+    "erros": []
+  },
+  "escala-jogo": {
+    "busca": "?vista=escala-jogo",
+    "chamadas": 44,
+    "triangulos": 24454,
+    "caixas": {},
+    "erros": []
+  },
+  "conversa": {
+    "busca": "?vista=conversa",
+    "chamadas": 39,
+    "triangulos": 24184,
+    "caixas": {},
+    "erros": []
+  },
+  "nevoa-abrindo": {
+    "busca": "?vista=nevoa-abrindo",
+    "chamadas": 50,
+    "triangulos": 24670,
+    "caixas": {},
+    "erros": []
+  },
+  "chegada-14": {
+    "busca": "?vista=chegada-14",
+    "chamadas": 52,
+    "triangulos": 24234,
+    "caixas": {},
+    "erros": []
+  },
+  "passagem-limpa": {
+    "busca": "?vista=passagem-limpa",
+    "chamadas": 3,
+    "triangulos": 482,
+    "caixas": {},
+    "erros": []
+  },
+  "morro-mar": {
+    "busca": "?vista=morro-mar",
+    "chamadas": 8,
+    "triangulos": 2618,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-rumos-passeio": {
+    "busca": "?vista=morro-longe&tela=rumos-passeio",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {
+      "rumos-passeio": {
+        "x": 106,
+        "y": 53,
+        "l": 1154,
+        "a": 662,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-rumos-aventura": {
+    "busca": "?vista=morro-longe&tela=rumos-aventura",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {
+      "rumos-aventura": {
+        "x": 106,
+        "y": 53,
+        "l": 1154,
+        "a": 662,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-rumos-desafio": {
+    "busca": "?vista=morro-longe&tela=rumos-desafio",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {
+      "rumos-desafio": {
+        "x": 106,
+        "y": 35,
+        "l": 1154,
+        "a": 699,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-rumos-dica": {
+    "busca": "?vista=morro-longe&tela=rumos-dica",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {
+      "rumos-dica": {
+        "x": 106,
+        "y": 53,
+        "l": 1154,
+        "a": 662,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-nome": {
+    "busca": "?vista=conversa&tela=nome",
+    "chamadas": 39,
+    "triangulos": 24184,
+    "caixas": {
+      "nome": {
+        "x": 288,
+        "y": 213,
+        "l": 790,
+        "a": 343,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-cartao-final": {
+    "busca": "?vista=nevoa-abrindo&tela=cartao-final",
+    "chamadas": 50,
+    "triangulos": 24670,
+    "caixas": {
+      "cartao-final": {
+        "x": 159,
+        "y": 81,
+        "l": 1048,
+        "a": 605,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-caderno-rumos": {
+    "busca": "?vista=morro-longe&tela=caderno-rumos",
+    "chamadas": 38,
+    "triangulos": 24094,
+    "caixas": {
+      "caderno-rumos": {
+        "x": 288,
+        "y": 46,
+        "l": 790,
+        "a": 676,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}
