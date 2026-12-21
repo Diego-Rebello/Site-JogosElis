@@ -33,6 +33,17 @@ import {
 import {
   ETAPAS_JARDIM, botoesDoNivel, ehHoraAbelhaDormindo, ehHoraFlorDaNoite,
 } from '../alem-fase3.js';
+import {
+  BURACO_AZUL, LUGARES_AZUL, POCO_AZUL,
+} from '../buraco-azul.js';
+import {
+  conchaPresenteMalha, criarBordaDoBuraco, criarCaminhoDeLuzes, criarCavernaAzul,
+  criarCoraisDoBuraco, criarOndasDeCanto, farolDoBuracoAzul, modeloBaleia, moitaDoFujaoAzul,
+  placaDeCorais,
+} from './pecas-azul.js';
+import {
+  ETAPAS_AZUL, atualizarBaleiaAzul, criarFilhoteBaleia, lanternaAcesaAzul,
+} from '../alem-fase4.js';
 
 /**
  * As caixas que cobrem a parede de névoa, em 12 fatias de norte a sul, com folga para as bolas que balançam.
@@ -150,6 +161,26 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let etapaJardimVista = null;
   let vooDoNuvem = null;
   let puloDoFujaoFolha = null;
+  let amigoAgua = null;
+  let grupoAzul = null;
+  let farolAzul = null;
+  let coraisAzul = null;
+  let cavernaAzul = null;
+  let luzesAzul = null;
+  let lanternaAzul = null;
+  let baleiaMae = null;
+  let baleiaFilhote = null;
+  let baleiaEstado = null;
+  let ondasCanto = null;
+  let ondaMaeT = -1;
+  let ondaGraveT = -1;
+  let saltoT = -1;
+  let moitaFujaoAzul = null;
+  let fujaoAgua = null;
+  let conchaMalha = null;
+  let etapaAzulVista = null;
+  let vooDoAgua = null;
+  let puloDoFujaoAgua = null;
   let ultimaPosicao = null;
   const colunasDaCamera = [];
   const trilhasCena = [];
@@ -339,6 +370,67 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       polenAsas = criarPolenNasAsas();
       grupo.add(polenAsas);
     }
+
+    if (ilhaPronta('azul')) {
+      // Uma luz só para o Buraco Azul (seção 3.4): criada junto com a cena e apagada.
+      lanternaAzul = new THREE.PointLight(0xd9f6ff, 0, 28, 1.3);
+      lanternaAzul.position.set(POCO_AZUL.x, -20, POCO_AZUL.z);
+      grupo.add(lanternaAzul);
+
+      amigoAgua = montarDragao({ especie: 'agua', idade: 1 });
+      amigoAgua.raiz.name = 'alem-dragao-agua';
+      amigoAgua.raiz.position.set(LUGAR.amigoAgua.x, chao(LUGAR.amigoAgua.x, LUGAR.amigoAgua.z), LUGAR.amigoAgua.z);
+      amigoAgua.raiz.rotation.y = LUGAR.amigoAgua.giro;
+      amigoAgua.raiz.visible = false;
+      grupo.add(amigoAgua.raiz);
+
+      grupoAzul = new THREE.Group();
+      grupoAzul.name = 'alem-ilha-azul';
+      grupo.add(grupoAzul);
+
+      grupoAzul.add(criarBordaDoBuraco());
+      coraisAzul = criarCoraisDoBuraco(alturaDoTerreno);
+      grupoAzul.add(coraisAzul);
+      cavernaAzul = criarCavernaAzul();
+      grupoAzul.add(cavernaAzul);
+      luzesAzul = criarCaminhoDeLuzes();
+      grupoAzul.add(luzesAzul);
+
+      const placa = placaDeCorais();
+      placa.position.set(LUGARES_AZUL.posto.x + 2.5, chao(LUGARES_AZUL.posto.x + 2.5, LUGARES_AZUL.posto.z + 1.5), LUGARES_AZUL.posto.z + 1.5);
+      grupoAzul.add(placa);
+
+      const rumoAzulRad = (rumoDoFarol('azul') * Math.PI) / 180;
+      farolAzul = farolDoBuracoAzul({ rumoRad: rumoAzulRad });
+      por(farolAzul, LUGARES_AZUL.farol, grupoAzul);
+      colunasDaCamera.push({
+        x: LUGARES_AZUL.farol.x, z: LUGARES_AZUL.farol.z, raio: 5.4, topo: farolAzul.position.y + 20,
+      });
+
+      baleiaMae = modeloBaleia({ filhote: false });
+      baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
+      grupoAzul.add(baleiaMae);
+
+      baleiaFilhote = modeloBaleia({ filhote: true });
+      baleiaFilhote.position.set(LUGARES_AZUL.filhoteBaleia.x, -2.0, LUGARES_AZUL.filhoteBaleia.z);
+      grupoAzul.add(baleiaFilhote);
+
+      ondasCanto = criarOndasDeCanto();
+      grupoAzul.add(ondasCanto);
+
+      moitaFujaoAzul = por(moitaDoFujaoAzul(), LUGARES_AZUL.moita, grupoAzul);
+      fujaoAgua = montarDragao({ especie: 'agua', idade: 0 });
+      fujaoAgua.raiz.name = 'alem-fujao-agua';
+      fujaoAgua.raiz.position.set(LUGARES_AZUL.fujao.x, chao(LUGARES_AZUL.fujao.x, LUGARES_AZUL.fujao.z), LUGARES_AZUL.fujao.z);
+      fujaoAgua.raiz.rotation.y = -1.2;
+      fujaoAgua.raiz.visible = false;
+      grupoAzul.add(fujaoAgua.raiz);
+
+      conchaMalha = conchaPresenteMalha();
+      conchaMalha.position.set(LUGARES_AZUL.concha.x, LUGARES_AZUL.concha.y, LUGARES_AZUL.concha.z);
+      conchaMalha.visible = false;
+      grupoAzul.add(conchaMalha);
+    }
   }
 
   /** O dragão-folha: no acampamento até a conversa; depois voa para o posto do vale na frente dela (W3). */
@@ -510,6 +602,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
           if (grupoJardim) {
             grupoJardim.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.jardim, posCam, fimNevoa);
           }
+          if (grupoAzul) {
+            grupoAzul.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.buracoAzul, posCam, fimNevoa);
+          }
         }
       }
       // sem `alem.ilhas.pegadas` ela ainda não falou com ele: vale como `amigo`
@@ -602,6 +697,143 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         }
         etapaJardimVista = estado?.alem ? (etapaJ ?? 'amigo') : null;
       }
+
+      if (grupoAzul && amigoAgua) {
+        const azulMapeado = Boolean(estado?.alem?.mesa?.includes?.('azul'));
+        const aObj = estado?.alem?.ilhas?.azul ?? null;
+        const etapaA = aObj?.etapa ?? (azulMapeado ? 'amigo' : null);
+        amigoAgua.raiz.visible = azulMapeado;
+        if (azulMapeado) {
+          const noPostoA = Boolean(etapaA && etapaA !== 'amigo');
+          if (noPostoA && etapaAzulVista === 'amigo' && !movimentoReduzido) vooDoAgua = { t: 0 };
+          const [deA, ateA] = [LUGAR.amigoAgua, LUGARES_AZUL.posto];
+          if (vooDoAgua) {
+            vooDoAgua.t += dt;
+            const u = Math.min(1, vooDoAgua.t / TEMPO_DO_VOO_DO_AMIGO);
+            const ax = deA.x + (ateA.x - deA.x) * suave(u);
+            const az = deA.z + (ateA.z - deA.z) * suave(u);
+            const baseA = chao(deA.x, deA.z) + (chao(ateA.x, ateA.z) - chao(deA.x, deA.z)) * u;
+            amigoAgua.raiz.position.set(ax, Math.max(baseA + Math.sin(u * Math.PI) * 16, chao(ax, az)), az);
+            amigoAgua.raiz.rotation.y = Math.atan2(ateA.x - deA.x, ateA.z - deA.z);
+            aplicarPose(amigoAgua, 'voando', t, { noAr: true, inclinacao: 0 });
+            if (u >= 1) vooDoAgua = null;
+          } else {
+            const pA = noPostoA ? ateA : deA;
+            amigoAgua.raiz.position.set(pA.x, chao(pA.x, pA.z), pA.z);
+            amigoAgua.raiz.rotation.y = noPostoA ? -1.4 : deA.giro;
+            aplicarPose(amigoAgua, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+          }
+          atualizarLodDragao('amigoAgua', amigoAgua, grupo, posCam, { maxDist: 220, emMovimento: Boolean(vooDoAgua) });
+        } else {
+          const eA = estatuas.get('amigoAgua');
+          if (eA) eA.visible = false;
+        }
+        const distBordaA = posCam ? Math.hypot(BURACO_AZUL.x - posCam.x, BURACO_AZUL.z - posCam.z) - BURACO_AZUL.raio : 0;
+        const longeA = distBordaA > 200;
+        const acesoA = Boolean(estado?.alem?.farois?.includes?.('azul'));
+        if (farolAzul) farolAzul.userData.atualizar(tVisual, acesoA, { fatorNoite });
+        const profA = ultimaPosicao?.modo === 'mergulho' ? Math.max(0, -ultimaPosicao.y) : 0;
+        const acesaLanterna = lanternaAcesaAzul(estado);
+        if (lanternaAzul) {
+          lanternaAzul.intensity = acesaLanterna ? 58 : 0;
+          if (ultimaPosicao) {
+            const radA = ((ultimaPosicao.direcao ?? 0) * Math.PI) / 180;
+            lanternaAzul.position.set(
+              ultimaPosicao.x + Math.sin(radA) * 3.5,
+              ultimaPosicao.y + 0.8,
+              ultimaPosicao.z - Math.cos(radA) * 3.5,
+            );
+          }
+        }
+        if (coraisAzul) {
+          coraisAzul.visible = !longeA;
+          if (!longeA) coraisAzul.userData.atualizarCores(profA, acesaLanterna, lanternaAzul?.position ?? null);
+        }
+        if (cavernaAzul) cavernaAzul.visible = !longeA;
+        if (luzesAzul) {
+          luzesAzul.userData.atualizar(tVisual, {
+            ativos: Math.min(5, aObj?.dados?.luzAtual ?? 0),
+            lanternaAcesa: acesaLanterna,
+            piscarForte: Boolean(aObj?.dados?.piscarForte),
+            passeio: estado?.nivel === 'passeio',
+            visivel: !longeA && etapaA === 'luzes',
+          });
+        }
+        if (!baleiaEstado && estado?.alem) {
+          baleiaEstado = criarFilhoteBaleia(estado);
+        }
+        if (baleiaEstado && aoAtualizarEstado && etapaA === 'baleia') {
+          const rb = atualizarBaleiaAzul(baleiaEstado, estado, dt);
+          if (rb.estado !== estado || rb.eventos.length > 0) aoAtualizarEstado(rb.estado, rb.eventos);
+        }
+        if (baleiaMae) {
+          baleiaMae.visible = !longeA;
+          if (saltoT >= 0) {
+            saltoT += dt;
+            const u = Math.min(1, saltoT / 6);
+            const arco = Math.sin(u * Math.PI);
+            baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x + u * 18, -2.5 + arco * 16, LUGARES_AZUL.maeBaleia.z - 4);
+            baleiaMae.rotation.z = (0.5 - u) * 1.1;
+            if (baleiaFilhote) {
+              baleiaFilhote.visible = !longeA;
+              baleiaFilhote.position.set(LUGARES_AZUL.maeBaleia.x + 12 + u * 18, -2.0 + arco * 13, LUGARES_AZUL.maeBaleia.z + 6);
+              baleiaFilhote.rotation.z = (0.5 - u) * 1.2;
+            }
+            if (u >= 1) {
+              saltoT = -1;
+              baleiaMae.rotation.z = 0;
+              baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
+              if (baleiaFilhote) baleiaFilhote.rotation.z = 0;
+            }
+          } else {
+            baleiaMae.userData.atualizar(tVisual, { nadando: !movimentoReduzido });
+            if (baleiaFilhote && baleiaEstado) {
+              baleiaFilhote.visible = !longeA;
+              baleiaFilhote.position.set(baleiaEstado.x, baleiaEstado.y, baleiaEstado.z);
+              baleiaFilhote.rotation.y = baleiaEstado.giro;
+              baleiaFilhote.userData.atualizar(tVisual, { nadando: !movimentoReduzido });
+            }
+          }
+        }
+        if (ondasCanto) {
+          ondasCanto.visible = !longeA && (ondaMaeT >= 0 || ondaGraveT >= 0);
+          if (ondaMaeT >= 0) ondaMaeT = ondaMaeT + dt > 2.4 ? -1 : ondaMaeT + dt;
+          if (ondaGraveT >= 0) ondaGraveT = ondaGraveT + dt > 3.2 ? -1 : ondaGraveT + dt;
+          ondasCanto.userData.atualizar({
+            mae: ondaMaeT >= 0 ? { x: LUGARES_AZUL.maeBaleia.x, z: LUGARES_AZUL.maeBaleia.z, u: ondaMaeT / 2.4 } : null,
+            grave: ondaGraveT >= 0 ? { x: 2110, z: 20, u: ondaGraveT / 3.2 } : null,
+          });
+        }
+        if (moitaFujaoAzul) {
+          moitaFujaoAzul.visible = !longeA;
+          moitaFujaoAzul.rotation.z = !longeA && etapaA === 'fujao' && !movimentoReduzido ? Math.sin(t * 7.5) * 0.09 : 0;
+        }
+        if (fujaoAgua) {
+          fujaoAgua.raiz.visible = etapaA ? ETAPAS_AZUL.indexOf(etapaA) > ETAPAS_AZUL.indexOf('fujao') : false;
+          if (fujaoAgua.raiz.visible) {
+            if (etapaAzulVista === 'fujao' && !movimentoReduzido) puloDoFujaoAgua = { t: 0 };
+            let uA = 1;
+            if (puloDoFujaoAgua) {
+              puloDoFujaoAgua.t += dt;
+              uA = Math.min(1, puloDoFujaoAgua.t / TEMPO_DO_PULO);
+              if (uA >= 1) puloDoFujaoAgua = null;
+            }
+            const ax = LUGARES_AZUL.moita.x + (LUGARES_AZUL.fujao.x - LUGARES_AZUL.moita.x) * uA;
+            const az = LUGARES_AZUL.moita.z + (LUGARES_AZUL.fujao.z - LUGARES_AZUL.moita.z) * uA;
+            fujaoAgua.raiz.position.set(ax, chao(ax, az) + Math.sin(uA * Math.PI) * 3.2, az);
+            aplicarPose(fujaoAgua, uA < 1 ? 'feliz' : 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+            atualizarLodDragao('fujaoAgua', fujaoAgua, grupoAzul, posCam, { maxDist: 100, emMovimento: Boolean(puloDoFujaoAgua) });
+          } else {
+            const eFA = estatuas.get('fujaoAgua');
+            if (eFA) eFA.visible = false;
+          }
+        }
+        if (conchaMalha) {
+          conchaMalha.visible = !longeA && acesoA && !estado?.alem?.presentes?.concha;
+          if (conchaMalha.visible) conchaMalha.userData.atualizar(tVisual);
+        }
+        etapaAzulVista = estado?.alem ? (etapaA ?? 'amigo') : null;
+      }
     }
 
     if (travessia) {
@@ -639,6 +871,18 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     posicoesBichosAlem,
     colunasDaCamera,
     filhotePerdido: () => filhoteEstado,
+    dispararOndaMae: () => { ondaMaeT = 0; },
+    dispararOndaGrave: () => { ondaGraveT = 0; },
+    iniciarSaltoBaleias: () => { saltoT = 0; },
+    pularSaltoBaleias: () => {
+      saltoT = -1;
+      if (baleiaMae) {
+        baleiaMae.rotation.z = 0;
+        baleiaMae.position.set(LUGARES_AZUL.maeBaleia.x, -2.5, LUGARES_AZUL.maeBaleia.z);
+      }
+      if (baleiaFilhote) baleiaFilhote.rotation.z = 0;
+    },
+    saltoBaleiasAtivo: () => saltoT >= 0,
     atualizar,
   };
 }

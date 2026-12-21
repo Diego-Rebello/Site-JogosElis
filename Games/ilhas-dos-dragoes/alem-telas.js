@@ -4,6 +4,9 @@ import { tocar } from '../../shared/sons.js';
 import { FOLHAS, centroDoQuadradoDasFolhas, origemDaFolha } from './folhas.js';
 import { ILHA_DAS_PEGADAS, alturaDaIlhaDasPegadas, corDaIlhaDasPegadas } from './ilha-das-pegadas.js';
 import { JARDIM_GIGANTE, alturaDoJardimGigante, corDoJardimGigante } from './jardim-gigante.js';
+import {
+  BURACO_AZUL, POCO_AZUL, alturaDoBuracoAzul, corDoBuracoAzul, escavarBuracoAzul,
+} from './buraco-azul.js';
 import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ruido } from './mundo.js';
 import {
@@ -76,6 +79,25 @@ export function desenharFolha2(canvas, feitos = []) {
             const h = corDoJardimGigante(x, y, z, 0.3, ruido(x / 9, z / 9, 7));
             const luz = Math.max(0.74, Math.min(1.16, 1 + (alturaDoJardimGigante(x - 4, z - 4) - y) * 0.05));
             cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(c => c * luz);
+          }
+          rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
+        }
+      }
+      if (lista.includes('azul')) {
+        const B = BURACO_AZUL;
+        const d = Math.hypot(x - B.x, z - B.z) + ruido(x / 40, z / 40, 13) * 12;
+        const tinta = Math.max(0, Math.min(1, (B.raio * 1.38 - d) / 36));
+        if (tinta > 0) {
+          const y = escavarBuracoAzul(x, z, alturaDoBuracoAzul(x, z));
+          let cor;
+          if (Math.hypot(x - POCO_AZUL.x, z - POCO_AZUL.z) <= POCO_AZUL.raio + 2) {
+            cor = [10, 34, 68];
+          } else if (y < 0) {
+            const t = Math.min(1, -y / 8);
+            cor = [96, 214, 224].map((c, i) => c + ([100, 165, 198][i] - c) * t);
+          } else {
+            const h = corDoBuracoAzul(x, y, z, 0.25, ruido(x / 9, z / 9, 9));
+            cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255];
           }
           rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
         }

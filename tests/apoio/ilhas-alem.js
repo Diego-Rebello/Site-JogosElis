@@ -107,3 +107,36 @@ export function criarFixtureFase3(etapa = 'amigo', {
     relogio: { dia: 51, hora },
   };
 }
+
+/** Fixture da Fase 4 (Buraco Azul) em qualquer etapa e nível. */
+export function criarFixtureFase4(etapa = 'amigo', {
+  nivel = 'desafio',
+  feitos = [],
+  farois = ['pegadas', 'jardim'],
+  presentes = {},
+  dados = {},
+  posicao = {},
+  hora = 9,
+  jardimEtapa = 'fim',
+  jardimFeitos = ['flor-1', 'flor-2', 'flor-3', 'flor-da-noite', 'frutos', 'rabo'],
+  jardimDados = { jardimAberto: true },
+} = {}) {
+  return {
+    ...criarFixtureAlem({
+      nivel,
+      posicao,
+      alem: criarAlem('duas-ilhas', {
+        mesa: ['passagem', 'acampamento', 'pegadas', 'jardim', 'azul'],
+        farois: [...farois],
+        presentes: { ...presentes },
+        daVez: 'azul',
+        ilhas: {
+          pegadas: { etapa: 'fim', feitos: ['fina', 'gordinha', 'redonda', 'filhote', 'pegadona'], dados: {} },
+          jardim: { etapa: jardimEtapa, feitos: [...jardimFeitos], dados: { ...jardimDados } },
+          azul: { etapa, feitos: [...feitos], dados: { ...dados } },
+        },
+      }),
+    }),
+    relogio: { dia: 51, hora },
+  };
+}

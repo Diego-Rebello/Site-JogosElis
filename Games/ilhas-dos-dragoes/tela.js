@@ -1181,9 +1181,16 @@ async function iniciarJogo() {
   }
 
   const mudasIniciais = (estado.ilhaNova?.mudas?.length ? estado.ilhaNova.mudas : salvoInicial.estado?.ilhaNova?.mudas) ?? [];
+  if (folhaDaCena === 2 && alem()?.orientarNoFundoDoPoco) {
+    estado = alem().orientarNoFundoDoPoco(estado);
+  }
   definirMudasObstaculos(mudasIniciais);
+  const naFolha1 = folhaDaCena === 1;
+  const furoDoFundo = !naFolha1 && alem()?.POCO_AZUL && alem()?.BURACO_AZUL
+    ? { x: alem().BURACO_AZUL.x, z: alem().BURACO_AZUL.z, raio: alem().POCO_AZUL.raioFuroFundo }
+    : null;
   const terreno = criarTerreno(cena, focoInicial, {
-    detalheFixo, qualidade: opcoesDev.qualidade, folha: folhaDaCena, corDoFundo: cenario?.fundoDoMar,
+    detalheFixo, qualidade: opcoesDev.qualidade, folha: folhaDaCena, corDoFundo: cenario?.fundoDoMar, furoDoFundo,
   });
   const agua = criarAgua(cena, {
     hora: opcoesDev.hora, qualidade: opcoesDev.qualidade, foco: focoInicial, imediato: opcoesDev.parado,
@@ -1191,7 +1198,6 @@ async function iniciarJogo() {
   });
   const espalhar = criarEspalhamento(cena, { qualidade: opcoesDev.qualidade, mudas: mudasIniciais, folha: folhaDaCena });
   const relva = criarRelva(cena, { qualidade: opcoesDev.qualidade, folha: folhaDaCena });
-  const naFolha1 = folhaDaCena === 1;
   const bichos = naFolha1 ? criarBichos(cena) : bichosVazios();
   const amigosCena = naFolha1 ? criarAmigosCena(cena) : amigosVazios();
   const lugares = naFolha1
@@ -2042,6 +2048,18 @@ async function iniciarJogo() {
     dragaoJogador.raiz.name = 'dragao-jogador';
     cena.add(dragaoJogador.raiz);
     controleCamera = criarCamera(camera, canvas);
+    if (!naFolha1 && alem()?.POCO_AZUL && alem()?.CAVERNA_AZUL) {
+      controleCamera.definirBuracoAzul({
+        poco: {
+          x: alem().POCO_AZUL.x,
+          z: alem().POCO_AZUL.z,
+          raio: alem().POCO_AZUL.raio,
+          fundoY: alem().POCO_AZUL.fundoY,
+          raioLivre: alem().raioLivreNoPoco,
+        },
+        caverna: alem().CAVERNA_AZUL,
+      });
+    }
     if (alemCena) controleCamera.definirColunas(alemCena.colunasDaCamera);
 
     dragaoJogador.raiz.position.set(estado.posicao.x, estado.posicao.y, estado.posicao.z);
@@ -2188,7 +2206,8 @@ async function iniciarJogo() {
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
       || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
-      || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.());
+      || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.())
+      || Boolean(coresAzulTela?.estaAberta?.()) || Boolean(estalactiteTela?.estaAberta?.());
   }
   // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
   // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
@@ -2395,7 +2414,8 @@ async function iniciarJogo() {
   let ultimoFatorNoite = 0;
   function sincronizarAmbienteDoTempo(t = 0) {
     if (vistaFixa) return;
-    ceu.definirSubmerso(estado.posicao?.modo === 'mergulho');
+    const profSub = estado.posicao?.modo === 'mergulho' ? Math.max(0, -(estado.posicao?.y ?? 0)) : 0;
+    ceu.definirSubmerso(estado.posicao?.modo === 'mergulho', profSub);
     const h = estado.relogio?.hora ?? 9;
     const luzLuaCap7 = estado.ilhaNova?.parte2?.capitulo === 7
       && estado.ilhaNova?.parte2?.etapa === 'noite'
@@ -3048,6 +3068,25 @@ async function iniciarJogo() {
       if (ev.tipo === 'abrirFracaoJardim' && ev.pergunta) {
         garantirFracaoTela()?.abrir(estado, ev.pergunta);
       }
+      if (ev.tipo === 'ondaCantoMae') {
+        alemCena?.dispararOndaMae?.();
+      }
+      if (ev.tipo === 'ondaCantoGrave') {
+        alemCena?.dispararOndaGrave?.();
+      }
+      if (ev.tipo === 'correntezaFundo') {
+        const a = alem();
+        if (a?.FALAS_FASE4?.correntezaMorna) {
+          mostrarConversaCoruja(a.FALAS_FASE4.correntezaMorna, 5);
+        }
+      }
+      if (ev.tipo === 'saltoBaleias') {
+        const a = alem();
+        if (a?.FALAS_FASE4?.saltoBaleias) {
+          mostrarConversaCoruja(a.FALAS_FASE4.saltoBaleias, 7);
+        }
+        iniciarCenaSaltoBaleias();
+      }
       if (ev.tipo === 'sopro') {
         tempoSoprando = 0.65;
         if (ev.poder === 'brasa') tocar('soproFogo');
@@ -3055,6 +3094,23 @@ async function iniciarJogo() {
         if (ev.poder === 'canto') {
           tocar('cantoLivre');
           efeitos.dispararOndaCanto(estado.posicao);
+          // Na folha 2, o Canto livre perto do Buraco Azul também guia a baleia ou dispara o canto grave.
+          if (!naFolha1 && alem()?.estadoAzul) {
+            const a = alem();
+            const etapaA = a.estadoAzul(estado).etapa;
+            if (etapaA === 'baleia' && a.dispararCantoBaleia) {
+              const rB = a.dispararCantoBaleia(estado, estado.posicao);
+              estado = rB.estado;
+              alemCena?.dispararOndaMae?.();
+              processarEventosJogo(rB.eventos);
+            } else if (etapaA === 'canto' && a.dispararCantoGrave) {
+              alemCena?.dispararOndaMae?.();
+              setTimeout(() => alemCena?.dispararOndaGrave?.(), 900);
+              const rG = a.dispararCantoGrave(estado);
+              estado = rG.estado;
+              processarEventosJogo(rG.eventos);
+            }
+          }
         }
         const rad = (estado.posicao.direcao * Math.PI) / 180;
         const { modo, velocidade, vy } = estado.posicao;
@@ -3477,6 +3533,96 @@ async function iniciarJogo() {
       const a = alem();
       if (a?.pegarFlorJardim) {
         const res = a.pegarFlorJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-amigo-agua' || acao.tipo === 'alem-posto-agua') {
+      const a = alem();
+      if (a?.conversarComAgua) {
+        const res = a.conversarComAgua(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-anotar-cor') {
+      garantirCoresAzulTela()?.abrir(estado);
+      return;
+    }
+    if (acao.tipo === 'alem-estalactite') {
+      garantirEstalactiteTela()?.abrir(estado);
+      return;
+    }
+    if (acao.tipo === 'alem-lanterna') {
+      const a = alem();
+      if (a?.alternarLanternaAzul) {
+        const res = a.alternarLanternaAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-canto-baleia') {
+      const a = alem();
+      if (a?.dispararCantoBaleia) {
+        tocar('cantoLivre');
+        const res = a.dispararCantoBaleia(estado, estado.posicao);
+        estado = res.estado;
+        alemCena?.dispararOndaMae?.();
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-fujao-azul') {
+      const a = alem();
+      if (a?.soltarFujaoAzul) {
+        const res = a.soltarFujaoAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio-azul') {
+      const a = alem();
+      if (a?.FALAS_FASE4?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE4.farolFrioAntes, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-azul') {
+      const a = alem();
+      if (a?.acenderFarolAzul) {
+        const res = a.acenderFarolAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-concha-presente') {
+      const a = alem();
+      if (a?.pegarConchaAzul) {
+        const res = a.pegarConchaAzul(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-canto-grave') {
+      const a = alem();
+      if (a?.dispararCantoGrave) {
+        tocar('cantoLivre');
+        alemCena?.dispararOndaMae?.();
+        setTimeout(() => alemCena?.dispararOndaGrave?.(), 900);
+        const res = a.dispararCantoGrave(estado);
         estado = res.estado;
         processarEventosJogo(res.eventos);
         salvarAgora();
@@ -4324,6 +4470,59 @@ async function iniciarJogo() {
     return dancaTela;
   }
 
+  let coresAzulTela = null;
+  function garantirCoresAzulTela() {
+    if (coresAzulTela) return coresAzulTela;
+    const criar = alem()?.criarTelaCores;
+    if (!criar) return null;
+    coresAzulTela = criar({
+      aoAtualizarEstado: (novoEstado, evs) => {
+        estado = novoEstado;
+        if (evs?.length) processarEventosJogo(evs);
+        salvarAgora();
+      },
+      aoFechar: () => {},
+    });
+    return coresAzulTela;
+  }
+
+  let estalactiteTela = null;
+  function garantirEstalactiteTela() {
+    if (estalactiteTela) return estalactiteTela;
+    const criar = alem()?.criarTelaEstalactite;
+    if (!criar) return null;
+    estalactiteTela = criar({
+      aoAtualizarEstado: (novoEstado, evs) => {
+        estado = novoEstado;
+        if (evs?.length) processarEventosJogo(evs);
+        salvarAgora();
+      },
+      aoFechar: () => {},
+    });
+    return estalactiteTela;
+  }
+
+  let btnPularSalto = null;
+  function encerrarCenaSaltoBaleias() {
+    alemCena?.pularSaltoBaleias?.();
+    if (btnPularSalto) btnPularSalto.hidden = true;
+  }
+  function iniciarCenaSaltoBaleias() {
+    alemCena?.iniciarSaltoBaleias?.();
+    if (!btnPularSalto) {
+      btnPularSalto = document.createElement('button');
+      btnPularSalto.type = 'button';
+      btnPularSalto.className = 'salto-pular';
+      btnPularSalto.textContent = 'Pular';
+      btnPularSalto.addEventListener('click', encerrarCenaSaltoBaleias);
+      document.body.append(btnPularSalto);
+    }
+    btnPularSalto.hidden = false;
+    setTimeout(() => {
+      if (!alemCena?.saltoBaleiasAtivo?.() && btnPularSalto) btnPularSalto.hidden = true;
+    }, 6200);
+  }
+
   let fracaoTela = null;
   function garantirFracaoTela() {
     if (fracaoTela) return fracaoTela;
@@ -4653,6 +4852,13 @@ async function iniciarJogo() {
     if (reguaTela?.tratarTecla?.(e)) return;
     if (dancaTela?.tratarTecla?.(e)) return;
     if (fracaoTela?.tratarTecla?.(e)) return;
+    if (coresAzulTela?.tratarTecla?.(e)) return;
+    if (estalactiteTela?.tratarTecla?.(e)) return;
+    if (alemCena?.saltoBaleiasAtivo?.() && (e.code === 'Escape' || e.code === 'Space')) {
+      e.preventDefault();
+      encerrarCenaSaltoBaleias();
+      return;
+    }
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

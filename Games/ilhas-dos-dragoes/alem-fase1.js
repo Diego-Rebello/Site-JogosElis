@@ -8,9 +8,13 @@ import {
 import {
   aplicarSonoJardim, atualizarFase3, candidatosAcaoJardim, estadoJardim, pistaDaFase3,
 } from './alem-fase3.js';
+import {
+  atualizarFase4, candidatosAcaoAzul, estadoAzul, pistaDaFase4,
+} from './alem-fase4.js';
 import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
 import { FLORES_DO_JARDIM, LUGARES_JARDIM } from './jardim-gigante.js';
+import { LUGARES_AZUL } from './buraco-azul.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import {
   LUGARES_DA_MESA, PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E,
@@ -93,11 +97,20 @@ export function alvoDoAlem(estado, { lugarPorId } = {}) {
       return p2?.marco ? { x: p2.marco.x, y: LUGARES_PEGADAS.farol.altura + 2, z: p2.marco.z, nome: 'Ilha das Pegadas' } : null;
     }
     case 'duas-ilhas': {
+      const daVez = estado?.alem?.daVez;
+      if (daVez === 'azul' && estado?.alem?.mesa?.includes?.('azul') && estadoAzul(estado).etapa !== 'fim') {
+        const p4 = pistaDaFase4(estado, estado?.nivel ?? 'aventura');
+        return p4?.marco ? { x: p4.marco.x, y: LUGARES_AZUL.farol.altura + 2, z: p4.marco.z, nome: 'Buraco Azul' } : null;
+      }
       if (estado?.alem?.mesa?.includes?.('jardim') && estadoJardim(estado).etapa !== 'fim') {
         const p3 = pistaDaFase3(estado, estado?.nivel ?? 'aventura');
         return p3?.marco ? { x: p3.marco.x, y: LUGARES_JARDIM.farol.altura + 2, z: p3.marco.z, nome: 'Jardim Gigante' } : null;
       }
-      if (!estado?.alem?.mesa?.includes?.('jardim')) {
+      if (estado?.alem?.mesa?.includes?.('azul') && estadoAzul(estado).etapa !== 'fim') {
+        const p4 = pistaDaFase4(estado, estado?.nivel ?? 'aventura');
+        return p4?.marco ? { x: p4.marco.x, y: LUGARES_AZUL.farol.altura + 2, z: p4.marco.z, nome: 'Buraco Azul' } : null;
+      }
+      if (!estado?.alem?.mesa?.includes?.('jardim') || !estado?.alem?.mesa?.includes?.('azul')) {
         return { x: PECAS_DO_ACAMPAMENTO.mesa.x, y: ACAMPAMENTO.altura + 2, z: PECAS_DO_ACAMPAMENTO.mesa.z, nome: 'Mesa do Mapa' };
       }
       return null;
@@ -116,12 +129,29 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
   }
   if (etapa === 'duas-ilhas') {
     const jardimMapeado = Boolean(estado?.alem?.mesa?.includes?.('jardim'));
+    const azulMapeado = Boolean(estado?.alem?.mesa?.includes?.('azul'));
     const jardimPronto = estadoJardim(estado).etapa === 'fim';
+    const azulPronto = estadoAzul(estado).etapa === 'fim';
+    const daVez = estado?.alem?.daVez;
+    if (daVez === 'azul' && azulMapeado && !azulPronto) {
+      const p4 = pistaDaFase4(estado, nivel, { rumoEntre });
+      if (p4) return p4;
+    }
+    if (daVez === 'jardim' && jardimMapeado && !jardimPronto) {
+      const p3 = pistaDaFase3(estado, nivel, { rumoEntre });
+      if (p3) return p3;
+    }
     if (jardimMapeado && !jardimPronto) {
       const p3 = pistaDaFase3(estado, nivel, { rumoEntre });
       if (p3) return p3;
     }
-    if (!jardimMapeado && ILHAS_PRONTAS.includes('jardim')) {
+    if (azulMapeado && !azulPronto) {
+      const p4 = pistaDaFase4(estado, nivel, { rumoEntre });
+      if (p4) return p4;
+    }
+    const faltaMapear = (!jardimMapeado && ILHAS_PRONTAS.includes('jardim'))
+      || (!azulMapeado && ILHAS_PRONTAS.includes('azul'));
+    if (faltaMapear) {
       const alvoMesa = PECAS_DO_ACAMPAMENTO.mesa;
       const quad = quadradoDe(alvoMesa.x, alvoMesa.z);
       const naFolha = folhaDe(alvoMesa.x) === folhaDe(estado?.posicao?.x ?? 0);
@@ -134,9 +164,11 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
         marco: nivel === 'desafio' ? null : { x: alvoMesa.x, z: alvoMesa.z, figura: 'barraca', rotulo: quad },
       };
     }
+    const farois = Array.isArray(estado?.alem?.farois) ? estado.alem.farois : [];
+    const todos3 = ['pegadas', 'jardim', 'azul'].every(id => farois.includes(id));
     return {
       id: 'alem',
-      texto: PISTAS_DO_ALEM['sem-nevoa-ainda'].aventura,
+      texto: todos3 ? 'A névoa do leste ainda é grossa demais.' : PISTAS_DO_ALEM['sem-nevoa-ainda'].aventura,
       guia: null,
       quadrado: null,
       rumo: null,
@@ -384,6 +416,7 @@ export function obstaculosDoAlem() {
     por('bandeiraAcamp', PECAS_DO_ACAMPAMENTO.bandeira),
     por('farolAlem', LUGARES_PEGADAS.farol),
     por('farolAlem', LUGARES_JARDIM.farol),
+    por('farolAlem', LUGARES_AZUL.farol),
     por('colmeiaJardim', LUGARES_JARDIM.colmeia),
     ...FLORES_DO_JARDIM.map(f => por('cauleGigante', { x: f.x, z: f.z, giro: f.giro ?? 0 })),
   ];
@@ -436,7 +469,9 @@ export function atualizar(estado, _entrada, _dt) {
   eventos.push(...fase2.eventos);
   const fase3 = atualizarFase3(fase2.estado, _entrada, _dt);
   eventos.push(...fase3.eventos);
-  return { estado: fase3.estado, eventos };
+  const fase4 = atualizarFase4(fase3.estado, _entrada, _dt);
+  eventos.push(...fase4.eventos);
+  return { estado: fase4.estado, eventos };
 }
 
 /**
@@ -468,6 +503,7 @@ export function acaoPerto(estado) {
   }
   for (const c of candidatosAcaoPegadas(estado)) candidatos.push(c);
   for (const c of candidatosAcaoJardim(estado)) candidatos.push(c);
+  for (const c of candidatosAcaoAzul(estado)) candidatos.push(c);
   if (candidatos.length === 0) return null;
   candidatos.sort((a, b) => a.dist - b.dist);
   return candidatos[0].acao;
@@ -521,6 +557,10 @@ function registrarLugarNaMesa(estado, id) {
   if (id === 'jardim' && !ilhas.jardim) {
     ilhas.jardim = { etapa: 'amigo', feitos: [], dados: {} };
     daVez = 'jardim';
+  }
+  if (id === 'azul' && !ilhas.azul) {
+    ilhas.azul = { etapa: 'amigo', feitos: [], dados: {} };
+    daVez = 'azul';
   }
   const proximo = {
     ...estado,

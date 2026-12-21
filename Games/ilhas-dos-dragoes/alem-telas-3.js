@@ -355,7 +355,10 @@ export function criarFracaoTela({ aoAtualizarEstado, aoFechar } = {}) {
 /** Atualiza o painel discreto do HUD durante a etapa `polen` do Jardim Gigante (N3C). */
 let elHudJardim = null;
 let chaveHudJardim = '';
+import { atualizarHudAzul } from './alem-telas-4.js';
+
 export function atualizarHudAlem(raizHud, estado) {
+  atualizarHudAzul(raizHud, estado);
   if (!raizHud) return;
   const j = estadoJardim(estado);
   const ativo = Boolean(estado?.alem?.aberta && j.etapa === 'polen');
