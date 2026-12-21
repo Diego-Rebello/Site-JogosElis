@@ -8,9 +8,10 @@
 
 import { ILHAS_DO_ALEM, ilhaDasPegadas } from './ilha-das-pegadas.js';
 import { jardimGigante } from './jardim-gigante.js';
+import { buracoAzul } from './buraco-azul.js';
 
 /** W18: ilhas prontas nesta versão. Cada fase acrescenta a sua. */
-export const ILHAS_PRONTAS = Object.freeze(['pegadas', 'jardim']);
+export const ILHAS_PRONTAS = Object.freeze(['pegadas', 'jardim', 'azul']);
 
 export function ilhaPronta(id) {
   return ILHAS_PRONTAS.includes(id);
@@ -21,6 +22,7 @@ export function ilhasDoAlemProntas() {
   const mapa = {
     pegadas: ilhaDasPegadas,
     jardim: jardimGigante,
+    azul: buracoAzul,
   };
   return ILHAS_PRONTAS.map(id => mapa[id]?.()).filter(Boolean);
 }

@@ -610,18 +610,26 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   let submersoAtual = false;
   let nevoaNormal = [q.nevoa[0], q.nevoa[1]];
   const corSubmersa = new THREE.Color(0x1d6f93);
+  const corAbisso = new THREE.Color(0x051428);
+  const corSubmersaTemp = new THREE.Color();
 
-  function definirSubmerso(submerso) {
+  function definirSubmerso(submerso, profundidade = 0) {
     const ativo = Boolean(submerso);
-    if (ativo === submersoAtual) return;
-    submersoAtual = ativo;
+    const prof = ativo ? Math.max(0, Number(profundidade) || 0) : 0;
     if (ativo) {
       abobada.visible = false;
-      cena.background = corSubmersa;
-      cena.fog.color.copy(corSubmersa);
-      cena.fog.near = 5;
-      cena.fog.far = 60;
-    } else {
+      const t = prof <= 10 ? 0 : Math.min(1, (prof - 10) / 50);
+      corSubmersaTemp.copy(corSubmersa).lerp(corAbisso, t);
+      cena.background = corSubmersaTemp;
+      cena.fog.color.copy(corSubmersaTemp);
+      cena.fog.near = 5 - t * 2;
+      cena.fog.far = 60 - t * 30;
+      if (t > 0) {
+        hemi.intensity = Math.max(0.28, hemi.intensity);
+      }
+      submersoAtual = true;
+    } else if (submersoAtual) {
+      submersoAtual = false;
       abobada.visible = true;
       cena.background = null;
       cena.fog.color.copy(domo.material.uniforms.horizonte.value);
@@ -756,7 +764,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       }
       attrGotas.needsUpdate = true;
     }
-    grupoChuva.visible = ativoChuva;
+    grupoChuva.visible = ativoChuva && !submersoAtual;
 
     const ativoArco = Boolean(clima?.arcoIris);
     grupoArcoIris.visible = ativoArco;

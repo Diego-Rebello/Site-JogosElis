@@ -214,6 +214,9 @@ export function alturaBruta(x, z) {
     const hi = ilha.altura(x, z);
     if (hi > h) h = hi;
   }
+  for (const ilha of extras) {
+    if (ilha.escavar) h = ilha.escavar(x, z, h);
+  }
   return h;
 }
 

@@ -1,7 +1,8 @@
-import { alturaDoTerreno, corDoChao, ruido } from '../mundo.js';
+import { alturaDoTerreno, corDoChao, ilhaMaisProxima, ruido } from '../mundo.js';
 
 export const TAM_PEDACO = 100;
 export const ALTURA_SAIA = 3;
+export const ALTURA_SAIA_ESCAVADA = 12;
 
 export function srgbParaLinear(c) {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -46,14 +47,18 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
   const m = offs.length;
   const alt = new Float32Array(m * m);
   let max = -Infinity;
+  let min = Infinity;
   for (let i = 0; i < m; i += 1) {
     for (let j = 0; j < m; j += 1) {
       const h = alturaDoTerreno(x0 + offs[j], z0 + offs[i]);
       alt[i * m + j] = h;
       if (h > max) max = h;
+      if (h < min) min = h;
     }
   }
-  if (max < -9.5) return null;
+  if (max < -9.5 && min > -16) return null;
+  const escavado = min < -16;
+  const alturaSaia = escavado ? ALTURA_SAIA_ESCAVADA : ALTURA_SAIA;
 
   const celulas = (m - 1) * (m - 1);
   const pontosDaSaia = (m - 1) * 4 + 1;
@@ -97,7 +102,8 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
       normais[p + 2] = -dz * ny;
 
       const cor = hexParaLinear(corDoChao(x, y, z, Math.hypot(dx, dz), ruido(x / 9, z / 9, 5)));
-      const t = y < -0.6 ? Math.min(1, (-y - 0.6) / 9) : 0;
+      const ehEscavada = Boolean(ilhaMaisProxima(x, z).ilha?.escavar);
+      const t = y < -0.6 && !ehEscavada ? Math.min(1, (-y - 0.6) / 9) : 0;
       for (let c = 0; c < 3; c += 1) cores[p + c] = cor[c] + (COR_FUNDO_LINEAR[c] - cor[c]) * t;
       p += 3;
     }
@@ -141,7 +147,7 @@ export function dadosDoPedaco(x0, z0, passo = 4) {
       normais[baixo * 3 + c] = normais[topo * 3 + c];
       cores[baixo * 3 + c] = cores[topo * 3 + c];
     }
-    posicoes[baixo * 3 + 1] -= ALTURA_SAIA;
+    posicoes[baixo * 3 + 1] -= alturaSaia;
     if (n > 0) {
       triangulo(anterior, topo, baixo - 1);
       triangulo(topo, baixo, baixo - 1);

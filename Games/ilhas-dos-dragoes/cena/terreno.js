@@ -58,7 +58,7 @@ function criarMaterialDoChao(uManchas) {
  * agrupados por setor de 400x400 m para manter poucas chamadas de desenho.
  */
 export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, {
-  detalheFixo = 0, qualidade = 'normal', folha = 1, corDoFundo = 0x2c77a8,
+  detalheFixo = 0, qualidade = 'normal', folha = 1, corDoFundo = 0x2c77a8, furoDoFundo = null,
 } = {}) {
   const origem = origemDaFolha(folha);
   const uManchas = { value: qualidade === 'leve' ? 0 : 1 };
@@ -136,8 +136,26 @@ export function criarTerreno(cena, posInicial = { x: 0, z: 250 }, {
     reconstruirSetor(setor);
   }
 
+  let geoFundo;
+  if (furoDoFundo && Number.isFinite(furoDoFundo.x) && Number.isFinite(furoDoFundo.z) && furoDoFundo.raio > 0) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-2500, -2500);
+    shape.lineTo(2500, -2500);
+    shape.lineTo(2500, 2500);
+    shape.lineTo(-2500, 2500);
+    shape.closePath();
+    const furo = new THREE.Path();
+    // Como a malha gira -π/2 em X, o +Z do mundo vira -Y local no Shape.
+    const lx = furoDoFundo.x - FOLHAS[folha].x;
+    const ly = -(furoDoFundo.z - FOLHAS[folha].z);
+    furo.absarc(lx, ly, furoDoFundo.raio, 0, Math.PI * 2, true);
+    shape.holes.push(furo);
+    geoFundo = new THREE.ShapeGeometry(shape, 48);
+  } else {
+    geoFundo = new THREE.PlaneGeometry(5000, 5000);
+  }
   const fundo = new THREE.Mesh(
-    new THREE.PlaneGeometry(5000, 5000),
+    geoFundo,
     new THREE.MeshStandardMaterial({ color: corDoFundo, roughness: 0.95, flatShading: true }),
   );
   fundo.rotation.x = -Math.PI / 2;

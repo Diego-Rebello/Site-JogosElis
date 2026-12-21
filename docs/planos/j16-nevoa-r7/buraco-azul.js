@@ -110,11 +110,11 @@ export function corAbsorvidaHex(hex, profundidade = 0, comLanterna = false) {
   return (r << 16) | (g << 8) | b;
 }
 
-/** Raio livre dentro do poço na altura `y` (<= 0). Usado pela parede física e pela câmera. */
+/** Raio livre dentro do poço na altura `y` (<= 0). Perfil linear invertível com folga >= 2,2 m da rocha. */
 export function raioLivreNoPoco(y = -10) {
-  if (y >= -12) return POCO_AZUL.raio;
-  const t = passoSuave(-12, -58, y);
-  return POCO_AZUL.raio - (POCO_AZUL.raio - POCO_AZUL.raioParedeBaixa) * t;
+  if (y >= -12) return POCO_AZUL.raio - 2.0;
+  const u = limitar((-y - 12) / 48, 0, 1);
+  return POCO_AZUL.raio - 11 * u - 2.2;
 }
 
 /** Os 6 grupos de bichos que brilham no modo Aventura/Desafio (18 m até 57 m). */
@@ -207,9 +207,9 @@ export function escavarBuracoAzul(x, z, h) {
   }
 
   if (r >= POCO_AZUL.raioParedeBaixa) {
-    // Parede quase vertical descendo de -12 m (em r = 45) até -60 m (em r = 34)
-    const t = passoSuave(POCO_AZUL.raio, POCO_AZUL.raioParedeBaixa, r);
-    const yParede = -12 + (POCO_AZUL.fundoY - -12) * t + nFino * 0.45;
+    // Parede linear descendo de -12 m (em r = 45) até -60 m (em r = 34)
+    const u = (POCO_AZUL.raio - r) / (POCO_AZUL.raio - POCO_AZUL.raioParedeBaixa);
+    const yParede = -12 - 48 * u + nFino * 0.4;
     return Math.min(h, yParede);
   }
 

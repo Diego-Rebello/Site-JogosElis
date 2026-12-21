@@ -48,6 +48,41 @@ export function giroParaLivrar(dragao, cam, coluna, ladoAntes = 0) {
 }
 
 /**
+ * Prende a câmera dentro do Buraco Azul (seção 3.7): abaixo de 8 m, mantém >= 1,5 m de água
+ * entre a câmera e a parede em vez de subir. Dentro da caverna, respeita o teto e as paredes.
+ */
+export function prenderCameraNoBuraco(camPos, dragaoPos, buraco) {
+  if (!buraco || !camPos || !dragaoPos) return camPos;
+  if (camPos.y >= -8 && dragaoPos.y >= -8) return camPos;
+  const { poco, caverna } = buraco;
+  if (caverna && dragaoPos.x >= caverna.x - 1
+    && Math.abs(dragaoPos.z - caverna.z) <= caverna.meiaLargura
+    && dragaoPos.y >= caverna.yMin && dragaoPos.y <= caverna.yMax) {
+    camPos.x = Math.min(caverna.fundoX - 1.2, Math.max(caverna.x - 10, camPos.x));
+    camPos.z = Math.max(caverna.z - (caverna.meiaLargura - 1.2), Math.min(caverna.z + (caverna.meiaLargura - 1.2), camPos.z));
+    camPos.y = Math.max(caverna.yMin + 1.2, Math.min(caverna.yMax - 1.2, camPos.y));
+    return camPos;
+  }
+  if (!poco) return camPos;
+  const dxD = dragaoPos.x - poco.x;
+  const dzD = dragaoPos.z - poco.z;
+  if (Math.hypot(dxD, dzD) > poco.raio + 4) return camPos;
+  const rMax = Math.max(4, (typeof poco.raioLivre === 'function' ? poco.raioLivre(camPos.y) : poco.raio) - 1.5);
+  const dx = camPos.x - poco.x;
+  const dz = camPos.z - poco.z;
+  const r = Math.hypot(dx, dz);
+  if (r > rMax) {
+    // Em vez de subir, aproxima radialmente para dentro do poço
+    const inv = 1 / (r || 1);
+    camPos.x = poco.x + dx * inv * rMax;
+    camPos.z = poco.z + dz * inv * rMax;
+  }
+  const piso = poco.fundoY !== undefined ? poco.fundoY + 1.2 : -58.8;
+  if (camPos.y < piso) camPos.y = piso;
+  return camPos;
+}
+
+/**
  * Câmera que segue o dragão no voo e no chão (seção 1.4), com arraste do mouse e tecla V.
  */
 export function criarCamera(camera, canvas) {
@@ -63,10 +98,16 @@ export function criarCamera(camera, canvas) {
   let panorama = null;
   let colunas = [];
   let ladoDoDesvio = 0;
+  let buracoAzulCam = null;
 
   /** Torres por onde a câmera não pode passar: `[{ x, z, raio, topo }]`. */
   function definirColunas(lista = []) {
     colunas = lista;
+  }
+
+  /** Configura o poço/caverna do Buraco Azul para prender a câmera sem subir na parede. */
+  function definirBuracoAzul(info = null) {
+    buracoAzulCam = info;
   }
 
   /** Gira a câmera e a mira em volta do dragão (como o arraste do mouse) até a torre sair da frente. */
@@ -230,7 +271,11 @@ export function criarCamera(camera, canvas) {
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
     desviarDasColunas(estado.posicao);
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    if (estado.posicao.modo === 'mergulho' && buracoAzulCam && estado.posicao.y < -8) {
+      prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
+    } else {
+      posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    }
     posAtual.copy(posDesejada);
     alvoAtual.copy(alvoDesejado);
     camera.position.copy(posAtual);
@@ -272,13 +317,19 @@ export function criarCamera(camera, canvas) {
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
     desviarDasColunas(estado.posicao);
-    posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    const noBuraco = estado.posicao.modo === 'mergulho' && buracoAzulCam && estado.posicao.y < -8;
+    if (noBuraco) {
+      prenderCameraNoBuraco(posDesejada, estado.posicao, buracoAzulCam);
+    } else {
+      posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
+    }
 
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 10 : 5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 12 : 8) * dt);
     posAtual.lerp(posDesejada, kPos);
     alvoAtual.lerp(alvoDesejado, kAlvo);
     sairDasColunas(posAtual);
+    if (noBuraco) prenderCameraNoBuraco(posAtual, estado.posicao, buracoAzulCam);
 
     const fovFinal = movimentoReduzido ? (estado.posicao.modo === 'chao' ? 50 : 55) : fovAlvo;
     if (Math.abs(camera.fov - fovFinal) > 0.05) {
@@ -477,6 +528,7 @@ export function criarCamera(camera, canvas) {
 
   return {
     definirColunas,
+    definirBuracoAzul,
     posicionarImediato,
     atualizar,
     atualizarFestival,

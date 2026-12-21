@@ -622,6 +622,8 @@ export function passo(estado, entrada, dt, contexto = {}) {
     obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
     // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
     velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
+    // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
+    ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
   });
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };

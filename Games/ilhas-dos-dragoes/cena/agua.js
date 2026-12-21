@@ -19,6 +19,7 @@ const MS_POR_QUADRO = 3;
 export function criarRelevoDoMar(foco = { x: 0, z: 0 }, folha = 1) {
   const centro = FOLHAS[folha];
   const ilhas = ilhasDaFolha(folha);
+  const pisoMin = folha === 2 ? -62 : MAR_FUNDO;
   const dados = new Uint16Array(PONTOS * PONTOS).fill(THREE.DataUtils.toHalfFloat(MAR_FUNDO));
   const textura = new THREE.DataTexture(dados, PONTOS, PONTOS, THREE.RedFormat, THREE.HalfFloatType);
   textura.minFilter = THREE.LinearFilter;
@@ -41,7 +42,7 @@ export function criarRelevoDoMar(foco = { x: 0, z: 0 }, folha = 1) {
       const z = centro.z + ((i + 0.5) / PONTOS - 0.5) * LADO;
       for (let j = bj; j < bj + BLOCO; j += 1) {
         const h = alturaDoTerreno(centro.x + ((j + 0.5) / PONTOS - 0.5) * LADO, z);
-        dados[i * PONTOS + j] = THREE.DataUtils.toHalfFloat(Math.max(MAR_FUNDO, Math.min(6, h)));
+        dados[i * PONTOS + j] = THREE.DataUtils.toHalfFloat(Math.max(pisoMin, Math.min(6, h)));
       }
     }
   }
@@ -78,8 +79,10 @@ export function criarAgua(cena, {
   // `atualizarNoite` repinta o mar a cada quadro: quem quer outro mar passa os `tons` aqui.
   const RASO_DIA = new THREE.Color(tons.raso ?? 0x5fe0dc);
   const FUNDO_DIA = new THREE.Color(tons.fundo ?? 0x0f6cc0);
+  const ABISMO_DIA = new THREE.Color(tons.abismo ?? 0x04122b);
   const RASO_NOITE = new THREE.Color(tons.rasoNoite ?? 0x2a6aa0);
   const FUNDO_NOITE = new THREE.Color(tons.fundoNoite ?? 0x0f2f5c);
+  const ABISMO_NOITE = new THREE.Color(tons.abismoNoite ?? 0x020816);
 
   const relevo = criarRelevoDoMar(foco, folha);
   const { x: cx, z: cz } = FOLHAS[folha];
@@ -92,6 +95,8 @@ export function criarAgua(cena, {
     uRelevo: { value: relevo.textura },
     uRaso: { value: new THREE.Color() },
     uFundo: { value: new THREE.Color() },
+    uAbismo: { value: new THREE.Color() },
+    uTemAbismo: { value: folha === 2 ? 1 : 0 },
     // a própria cor da névoa: de longe, o mar reflete o céu que está no horizonte naquela hora
     uHorizonte: { value: cena.fog?.color ?? new THREE.Color(0xc6e9ff) },
   };
@@ -112,7 +117,7 @@ export function criarAgua(cena, {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uTempo; uniform float uOndas; uniform sampler2D uRelevo;
-        uniform vec3 uRaso; uniform vec3 uFundo; uniform vec3 uHorizonte;
+        uniform vec3 uRaso; uniform vec3 uFundo; uniform vec3 uAbismo; uniform float uTemAbismo; uniform vec3 uHorizonte;
         varying vec3 vMundo;
         float acaso(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float manchas(vec2 p) {
@@ -125,6 +130,10 @@ export function criarAgua(cena, {
         float tProf = smoothstep(0.2, 7.5, prof);
         float grandes = uOndas > 0.5 ? manchas(vMundo.xz * 0.13 + uTempo * 0.03) : 0.5;
         diffuseColor.rgb = mix(uRaso, uFundo, tProf) * (0.94 + 0.14 * grandes);
+        if (uTemAbismo > 0.5) {
+          float tAbismo = smoothstep(14.0, 56.0, prof);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uAbismo, tAbismo);
+        }
         // a espuma encosta na areia, vai e volta, e solta duas ondinhas para dentro do mar
         float espuma = 0.0;
         if (prof < 3.0) {
@@ -189,6 +198,7 @@ export function criarAgua(cena, {
     const f = Math.min(1, Math.max(0, fatorNoite));
     u.uRaso.value.copy(RASO_DIA).lerp(RASO_NOITE, f);
     u.uFundo.value.copy(FUNDO_DIA).lerp(FUNDO_NOITE, f);
+    u.uAbismo.value.copy(ABISMO_DIA).lerp(ABISMO_NOITE, f);
   }
 
   function aplicarQualidade(modo) {

@@ -358,10 +358,39 @@ function espalharJardim(ilha) {
   return lista;
 }
 
+function espalharAzul(ilha) {
+  const mod = alem();
+  const lugares = mod?.LUGARES_AZUL ? Object.values(mod.LUGARES_AZUL) : [];
+  const poco = mod?.POCO_AZUL ?? { x: ilha.x + 30, z: ilha.z + 48, raio: 45 };
+  const sorteio = criarSorteio(77351);
+  const lista = [];
+  const receita = [
+    ['palmeira', 1.1, 14, (y, s) => y > 1.8 && s < 0.35],
+    ['rochaP', 1.2, 10, (y, s) => y > 1.4 && s > 0.12],
+  ];
+  for (const [tipo, tamanho, quantos, serve] of receita) {
+    let postos = 0;
+    for (let k = 0; k < 1800 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = 105 + sorteio() * 52;
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      if (Math.hypot(x - poco.x, z - poco.z) < poco.raio + 14) continue;
+      if (lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(10, (l.raio ?? 6) + 2))) continue;
+      const y = alturaDoTerreno(x, z);
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala: tamanho * (0.8 + sorteio() * 0.4) });
+      postos += 1;
+    }
+  }
+  return lista;
+}
+
 const ESPALHAR_PROPRIO = {
   misteriosa: espalharIlhaMisteriosa,
   pegadas: espalharPegadas,
   jardim: espalharJardim,
+  azul: espalharAzul,
 };
 
 /** Espalhamento completo de uma folha: `{ porIlha, corais, algas }`. */
