@@ -7,11 +7,11 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
-import { derrubarItensComRugido } from './missoes.js';
+import { criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -134,6 +134,7 @@ if (!rend) {
   const jogo = criarJogo(salvo, { capitulos: CAPITULOS_PRONTOS });
   const estadoEstrelas = jogo.estrelas;
   const estadoMissoes = jogo.missoes;
+  const estadoRisoEsconde = criarEstadoRisadinhaEsconde();
   const fila = criarFila();
   const missoes3d = criarMissoes3d();
   cena.add(missoes3d.grupo);
@@ -157,6 +158,27 @@ if (!rend) {
         raio: 1.45,
         tipo: 'pedraRachada',
         alto: 1.9,
+      });
+    }
+    const defM4 = MISSAO_POR_ID.m4;
+    if (defM4?.ativa && !estadoMissoes.concluidas.m4?.feita) {
+      const itensM4 = estadoMissoes.atual?.id === 'm4'
+        ? estadoMissoes.atual.itens
+        : (estadoMissoes.parciais.m4 ?? [false, false, false]);
+      defM4.itens.forEach((id, indice) => {
+        if (itensM4[indice]) return;
+        const p = V.PONTO_POR_ID[id];
+        if (!p) return;
+        lista.push({
+          id,
+          origem: 'm4',
+          indice,
+          x: p.x,
+          z: p.z,
+          raio: 1.45,
+          tipo: 'pedraRachada',
+          alto: 1.9,
+        });
       });
     }
     return lista;
@@ -270,6 +292,22 @@ if (!rend) {
   function atualizarHudEstrelas(regiaoId, nova = false) {
     const resumo = resumoRegiao(estadoEstrelas, regiaoId, { capitulos: CAPITULOS_PRONTOS });
     hud?.atualizarEstrelas({ regiao: regiaoId, pegas: resumo.pegas, total: resumo.total, nova });
+  }
+
+  function tratarConclusao(concluiu) {
+    missoes3d.celebrarConclusao(concluiu.id);
+    tocar('vitoria');
+    lancarConfete();
+    const res = registrarRodada('vale-dos-dinos');
+    missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(concluiu.id), falta: 2.6 };
+    if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
+    if (concluiu.chocar && !salvo.nascidos.includes(concluiu.chocar)) {
+      salvo.nascidos.push(concluiu.chocar);
+      dinoRecemNascido = concluiu.chocar;
+      salvarAgora();
+      marcas.limpar();
+      missoes3d.iniciarEclosao(concluiu.chocar);
+    }
   }
 
   function entrarNoJogo() {
@@ -734,6 +772,14 @@ if (!rend) {
           efeitos.brilho(obs.x, oy + 1.1, obs.z);
           if (obs.origem === 'estrela') {
             quebrarEstrelaCabecada(estadoEstrelas, obs.id, { capitulos: CAPITULOS_PRONTOS });
+          } else if (obs.origem === 'm4') {
+            const evQ = quebrarItemDaMissao(estadoMissoes, {
+              missaoId: 'm4',
+              indice: obs.indice,
+              nascidos: salvo.nascidos,
+            });
+            if (evQ.entregou.length > 0) tocar('acerto');
+            if (evQ.concluiu) tratarConclusao(evQ.concluiu);
           }
           sincronizarObstaculos();
           salvarAgora();
@@ -758,22 +804,11 @@ if (!rend) {
       for (const ent of evMissoes.entregou) {
         missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
         if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
+        if (ent.missaoId === 'm5') tocar('risadinha');
       }
       if (evMissoes.entregou.length > 0) tocar('acerto');
       if (evMissoes.concluiu) {
-        missoes3d.celebrarConclusao(evMissoes.concluiu.id);
-        tocar('vitoria');
-        lancarConfete();
-        const res = registrarRodada('vale-dos-dinos');
-        missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(evMissoes.concluiu.id), falta: 2.6 };
-        if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
-        if (evMissoes.concluiu.chocar && !salvo.nascidos.includes(evMissoes.concluiu.chocar)) {
-          salvo.nascidos.push(evMissoes.concluiu.chocar);
-          dinoRecemNascido = evMissoes.concluiu.chocar;
-          salvarAgora();
-          marcas.limpar();
-          missoes3d.iniciarEclosao(evMissoes.concluiu.chocar);
-        }
+        tratarConclusao(evMissoes.concluiu);
       }
       const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
       if (evEstrelas.coletadas.length > 0) {
@@ -801,12 +836,20 @@ if (!rend) {
       passoFila(fila, estadoAndar, dt, { obstaculos });
       if (missaoCompleta && (missaoCompleta.falta -= dt) <= 0) missaoCompleta = null;
       hud?.atualizarMissao(missaoCompleta?.resumo ?? missoes3d.resumoHudMissao(estadoMissoes));
-      const chamarDino = estadoMissoes.atual?.id === 'm2' && estadoAndar.especie !== 'rex' ? 'rex' : dinoRecemNascido;
+      const defAtual = estadoMissoes.atual ? MISSAO_POR_ID[estadoMissoes.atual.id] : null;
+      const chamarDino = defAtual?.dino && estadoAndar.especie !== defAtual.dino && salvo.nascidos.includes(defAtual.dino)
+        ? defAtual.dino
+        : dinoRecemNascido;
       hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: chamarDino });
       hud?.atualizarAcao(missoes3d.eclosaoAtiva() ? null : iconeAcaoContextual());
       const { comecouARir } = missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
       if (comecouARir && risadaPendente) {
         risadaPendente = false;
+        tocar('risadinha');
+      } else if (comecouARir) {
+        tocar('risadinha');
+      }
+      if (passoRisadinhaEsconde(estadoMissoes, estadoRisoEsconde, { x: estadoAndar.x, z: estadoAndar.z, dt }).riu) {
         tocar('risadinha');
       }
       estrelas3d.atualizar(estadoEstrelas, {

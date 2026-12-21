@@ -220,3 +220,30 @@ export const PONTO_POR_ID = Object.freeze(Object.fromEntries(PONTOS_LIVRES.map(p
 
 /** Missão 10: as 5 argolas, na ordem, em volta do vulcão ([x, y, z], raio 4,5 m). */
 export const ARGOLAS = Object.freeze([[-22, 16, -46], [-38, 24, -70], [-14, 34, -96], [22, 34, -94], [38, 22, -62]]);
+
+/**
+ * Missão 5 (Esconde-esconde): 3 pedras grandes fixas que escondem os filhotes sem tapá-los por completo.
+ * Separadas de `espalhar()` para manter a paridade exata com a referência P21.
+ */
+export const PEDRAS_ESCONDERIJO = Object.freeze(['m5-esconde-1', 'm5-esconde-2', 'm5-esconde-3'].map((id, i) => {
+  const p = PONTO_POR_ID[id];
+  const mae = PONTO_POR_ID['m5-mae'];
+  const dx = mae.x - p.x;
+  const dz = mae.z - p.z;
+  const mag = Math.hypot(dx, dz) || 1;
+  const ux = dx / mag;
+  const uz = dz / mag;
+  // Filhote posicionado logo atrás da pedra e orientado perpendicular a ela, para o rabinho aparecer sempre.
+  const filhoteRumo = (Math.atan2(uz, ux) * 180) / Math.PI;
+  return Object.freeze({
+    id,
+    x: Math.round((p.x + ux * 0.65) * 100) / 100,
+    z: Math.round((p.z + uz * 0.65) * 100) / 100,
+    raio: 1.35,
+    escala: 0.95,
+    giro: i * 1.35 + 0.4,
+    filhoteX: Math.round((p.x - ux * 1.35) * 100) / 100,
+    filhoteZ: Math.round((p.z - uz * 1.35) * 100) / 100,
+    filhoteRumo,
+  });
+}));

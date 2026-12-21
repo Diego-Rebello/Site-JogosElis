@@ -8,8 +8,24 @@ export const RAIO_INICIAR_AMIGO = 8.0;
 export const RAIO_PEGAR_ITEM = 2.4;
 export const RAIO_PEGAR_FILHOTE = 2.6;
 export const RAIO_RUGIDO_FRUTA = 7.0;
+export const RAIO_ACHAR_ESCONDE = 3.0;
+export const RAIO_RISADINHA_ESCONDE = 12.0;
 /** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
 export const TEMPO_QUEDA_FRUTA = 0.55;
+
+const CHOCAR_POR_TOTAL = Object.freeze([
+  Object.freeze({ meta: 3, especie: 'tri' }),
+  Object.freeze({ meta: 6, especie: 'braq' }),
+  Object.freeze({ meta: 9, especie: 'ptero' }),
+]);
+
+const ESCONDERIJO_POR_ID = Object.freeze(Object.fromEntries(V.PEDRAS_ESCONDERIJO.map(p => [p.id, p])));
+
+export function posicaoDoFilhoteEscondido(id) {
+  const esc = ESCONDERIJO_POR_ID[id];
+  if (esc) return { x: esc.filhoteX, z: esc.filhoteZ };
+  return V.PONTO_POR_ID[id] ?? null;
+}
 
 export function destinoDaMissao(def) {
   if (!def?.destino) return null;
@@ -109,8 +125,114 @@ function concluirMissao(estado, def, nascidos, eventos) {
     estado.seguindo = [];
   }
   const totalFeitas = totalMissoesFeitas(estado);
-  const chocar = totalFeitas >= 3 && !nascidos.includes('tri') ? 'tri' : null;
+  let chocar = null;
+  if (prev === 0) {
+    for (const regra of CHOCAR_POR_TOTAL) {
+      if (totalFeitas >= regra.meta && !nascidos.includes(regra.especie)) {
+        chocar = regra.especie;
+        break;
+      }
+    }
+  }
   eventos.concluiu = { id: def.id, totalFeitas, chocar };
+}
+
+export function quebrarItemDaMissao(estado, { missaoId, indice, nascidos = ['rex'] } = {}) {
+  const eventos = { iniciou: null, pegou: null, entregou: [], concluiu: null };
+  const def = MISSAO_POR_ID[missaoId];
+  if (!def || !def.ativa || def.tipo !== 'quebrar') return eventos;
+  if (estado.concluidas[def.id]?.feita) return eventos;
+  if (indice < 0 || indice >= def.itens.length) return eventos;
+
+  ativarMissao(estado, def, eventos);
+  const itens = garantirItens(estado, def);
+  if (itens[indice]) return eventos;
+
+  const p = V.PONTO_POR_ID[def.itens[indice]];
+  itens[indice] = true;
+  eventos.entregou.push({
+    missaoId: def.id,
+    indice,
+    de: p ? { x: p.x, z: p.z } : { x: 0, z: 0 },
+    para: p ? { x: p.x, z: p.z } : { x: 0, z: 0 },
+  });
+  if (itens.every(Boolean)) {
+    concluirMissao(estado, def, nascidos, eventos);
+  }
+  return eventos;
+}
+
+export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
+  if (!def) return null;
+  const itens = estadoMissoes?.atual?.id === def.id
+    ? estadoMissoes.atual.itens
+    : (estadoMissoes?.parciais?.[def.id] ?? def.itens.map(() => false));
+  const dest = destinoDaMissao(def);
+  const carregando = estadoMissoes?.carregando?.missaoId === def.id;
+  const temSeguindo = def.tipo === 'juntar' && (estadoMissoes?.seguindo?.length ?? 0) > 0;
+  if ((carregando || temSeguindo) && dest) {
+    return { x: dest.x, z: dest.z, chave: `m:${def.id}:entrega` };
+  }
+
+  let melhor = null;
+  let melhorDist = Infinity;
+  for (let i = 0; i < def.itens.length; i += 1) {
+    if (itens[i]) continue;
+    if (def.tipo === 'juntar' && estadoMissoes?.seguindo?.includes(i)) continue;
+    const p = def.tipo === 'achar'
+      ? posicaoDoFilhoteEscondido(def.itens[i])
+      : V.PONTO_POR_ID[def.itens[i]];
+    if (!p) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < melhorDist) {
+      melhorDist = d;
+      melhor = { x: p.x, z: p.z, chave: `m:${def.id}:item:${i}` };
+    }
+  }
+  return melhor;
+}
+
+export function criarEstadoRisadinhaEsconde() {
+  return { timer: 0, ultimoIndice: -1 };
+}
+
+export function passoRisadinhaEsconde(estadoMissoes, estadoRiso, { x = 0, z = 0, dt = 0 } = {}) {
+  const def = MISSAO_POR_ID.m5;
+  if (!def || !def.ativa || estadoMissoes?.concluidas?.m5?.feita) {
+    estadoRiso.timer = 0;
+    estadoRiso.ultimoIndice = -1;
+    return { riu: false, indice: -1 };
+  }
+  const itens = estadoMissoes?.atual?.id === 'm5'
+    ? estadoMissoes.atual.itens
+    : (estadoMissoes?.parciais?.m5 ?? def.itens.map(() => false));
+  let maisPerto = -1;
+  let menorDist = Infinity;
+  for (let i = 0; i < def.itens.length; i += 1) {
+    if (itens[i]) continue;
+    const p = posicaoDoFilhoteEscondido(def.itens[i]);
+    if (!p) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < menorDist) {
+      menorDist = d;
+      maisPerto = i;
+    }
+  }
+  if (maisPerto === -1 || menorDist > RAIO_RISADINHA_ESCONDE) {
+    estadoRiso.timer = 0;
+    estadoRiso.ultimoIndice = -1;
+    return { riu: false, indice: -1 };
+  }
+  if (estadoRiso.ultimoIndice !== maisPerto) {
+    estadoRiso.ultimoIndice = maisPerto;
+    estadoRiso.timer = 0.5;
+  }
+  estadoRiso.timer -= Math.max(0, dt);
+  if (estadoRiso.timer <= 0) {
+    estadoRiso.timer = 3.8;
+    return { riu: true, indice: maisPerto };
+  }
+  return { riu: false, indice: maisPerto };
 }
 
 export function passoMissoes(
@@ -132,7 +254,7 @@ export function passoMissoes(
     if (!def.ativa) continue;
     if (estado.concluidas[def.id]?.feita) continue;
 
-    const amigo = V.PONTO_POR_ID[def.amigo];
+    const amigo = def.amigo ? V.PONTO_POR_ID[def.amigo] : null;
     if (amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
       if (!estado.carregando && estado.seguindo.length === 0) {
         ativarMissao(estado, def, eventos);
@@ -142,7 +264,38 @@ export function passoMissoes(
     const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
     const dest = destinoDaMissao(def);
 
-    if (def.tipo === 'levar') {
+    if (def.tipo === 'quebrar') {
+      if (!estado.carregando && estado.seguindo.length === 0) {
+        for (let i = 0; i < def.itens.length; i += 1) {
+          if (itens[i]) continue;
+          const p = V.PONTO_POR_ID[def.itens[i]];
+          if (p && Math.hypot(p.x - x, p.z - z) <= RAIO_INICIAR_AMIGO) {
+            ativarMissao(estado, def, eventos);
+            break;
+          }
+        }
+      }
+    } else if (def.tipo === 'achar') {
+      for (let i = 0; i < def.itens.length; i += 1) {
+        if (itens[i]) continue;
+        const pos = posicaoDoFilhoteEscondido(def.itens[i]);
+        if (!pos) continue;
+        if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_ACHAR_ESCONDE) {
+          ativarMissao(estado, def, eventos);
+          itens[i] = true;
+          eventos.entregou.push({
+            missaoId: def.id,
+            indice: i,
+            de: { x: pos.x, z: pos.z },
+            para: dest ? { x: dest.x, z: dest.z } : { x: pos.x, z: pos.z },
+          });
+          if (itens.every(Boolean)) {
+            concluirMissao(estado, def, nascidos, eventos);
+          }
+          break;
+        }
+      }
+    } else if (def.tipo === 'levar') {
       // Pegar item se não estiver carregando nada.
       if (!estado.carregando) {
         for (let i = 0; i < def.itens.length; i += 1) {

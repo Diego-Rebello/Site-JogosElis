@@ -7,29 +7,41 @@ const MAX_PEDRAS_RACHADAS = 9; // 6 estrelas cabecada + 3 pedras da M4
 
 function geoPedraRachada() {
   const g = new THREE.Group();
-  const base = P.rocha(0x8b7e72);
-  base.scale.setScalar(1.15);
-  g.add(base);
-
-  // Faixas de rachadura claras, bem visíveis de longe para a criança reconhecer o que quebra.
-  const matRisco = P.mat(0xfff2b8, {
-    emissive: 0xffdc6b,
-    emissiveIntensity: 0.45,
+  const matPedra1 = P.mat(0x887c70, { flatShading: true, roughness: 0.92 });
+  const matPedra2 = P.mat(0x766a5f, { flatShading: true, roughness: 0.95 });
+  // Miolo claro e quentinho aparecendo entre as fendas da pedra rachada — legível de longe sem abas soltas.
+  const matMiolo = P.mat(0xffe07d, {
+    emissive: 0xffc83d,
+    emissiveIntensity: 0.55,
     roughness: 0.35,
+    flatShading: true,
   });
-  const faixas = [
-    { pos: [0, 1.48, 0.05], tam: [1.55, 0.14, 0.18], rot: [0.1, 0.45, -0.08] },
-    { pos: [0.18, 1.42, -0.18], tam: [0.16, 0.14, 1.35], rot: [0.08, 0.32, 0.12] },
-    { pos: [-0.62, 0.92, 0.88], tam: [0.16, 0.95, 0.18], rot: [-0.28, 0.4, 0.32] },
-    { pos: [0.68, 0.88, 0.82], tam: [0.15, 0.9, 0.18], rot: [-0.26, -0.35, -0.28] },
-    { pos: [0.05, 0.85, -1.08], tam: [0.16, 1.0, 0.18], rot: [0.22, 0.1, 0.25] },
-  ];
-  for (const f of faixas) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(...f.tam), matRisco);
-    m.position.set(...f.pos);
-    m.rotation.set(...f.rot);
-    g.add(m);
-  }
+
+  const geoDodeca = new THREE.DodecahedronGeometry(1, 0);
+  const miolo = new THREE.Mesh(geoDodeca, matMiolo);
+  miolo.position.set(0, 0.72, 0);
+  miolo.scale.set(1.52, 1.08, 1.24);
+  miolo.rotation.set(0.3, 0.5, 0.1);
+  g.add(miolo);
+
+  const blocoEsq = new THREE.Mesh(geoDodeca, matPedra1);
+  blocoEsq.position.set(-0.34, 0.72, -0.14);
+  blocoEsq.scale.set(1.28, 1.12, 1.22);
+  blocoEsq.rotation.set(0.3, 0.5, 0.22);
+  g.add(blocoEsq);
+
+  const blocoDir = new THREE.Mesh(geoDodeca, matPedra2);
+  blocoDir.position.set(0.42, 0.68, 0.18);
+  blocoDir.scale.set(1.24, 1.08, 1.18);
+  blocoDir.rotation.set(0.28, 0.42, -0.18);
+  g.add(blocoDir);
+
+  const pedrinha = new THREE.Mesh(geoDodeca, matPedra1);
+  pedrinha.position.set(1.3, 0.35, 0.62);
+  pedrinha.scale.set(0.75, 0.58, 0.68);
+  pedrinha.rotation.set(0.8, 0.2, 0.4);
+  g.add(pedrinha);
+
   const juntado = P.juntarComCores(g);
   const filho = juntado.children[0];
   return { geo: filho.geometry, mat: filho.material };
@@ -51,6 +63,17 @@ export function criarFase2_3d() {
   const quat = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const esc = new THREE.Vector3(1, 1, 1);
+
+  // ---- Pedras grandes fixas dos esconderijos (Missão 5) — 1 chamada de desenho
+  const matEsconderijo = V.PEDRAS_ESCONDERIJO.map((p) => {
+    const m = new THREE.Matrix4();
+    pos.set(p.x, V.alturaDoChao(p.x, p.z) - 0.08, p.z);
+    euler.set(0, p.giro, 0);
+    quat.setFromEuler(euler);
+    esc.setScalar(p.escala);
+    return m.compose(pos, quat, esc).clone();
+  });
+  grupo.add(P.instanciar(P.rocha(0x9a8f82), matEsconderijo));
 
   function atualizarPedrasRachadas(listaAtivas = []) {
     const n = Math.min(MAX_PEDRAS_RACHADAS, listaAtivas.length);

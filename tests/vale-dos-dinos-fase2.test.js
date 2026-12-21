@@ -16,7 +16,17 @@ import {
   podePegarEstrela,
   quebrarEstrelaCabecada,
 } from '../rael/vale-dos-dinos/estrelas.js';
-import { criarSalvoPadrao } from '../rael/vale-dos-dinos/salvar.js';
+import {
+  criarEstadoMissoes,
+  criarEstadoRisadinhaEsconde,
+  passoMissoes,
+  passoRisadinhaEsconde,
+  posicaoDoFilhoteEscondido,
+  quebrarItemDaMissao,
+  sincronizarSalvoMissoes,
+} from '../rael/vale-dos-dinos/missoes.js';
+import { criarSalvoPadrao, normalizar } from '../rael/vale-dos-dinos/salvar.js';
+import { criarAmigoSusto, dispararSusto, passoSusto } from '../rael/vale-dos-dinos/susto.js';
 import * as V from '../rael/vale-dos-dinos/vale.js';
 
 describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas cabecada', () => {
@@ -118,6 +128,92 @@ describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas c
         const dentro = obstaculos.some(o => Math.hypot(tri.x - o.x, tri.z - o.z) < o.raio + dados.raio - 0.02);
         tempoDentro = dentro ? tempoDentro + dt : 0;
         expect(tempoDentro).toBeLessThanOrEqual(0.2);
+      }
+    }
+  });
+});
+
+describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)', () => {
+  it('M4: quebrar 1 pedra persiste ao recarregar; quebrar as 3 conclui M4', () => {
+    const salvo = criarSalvoPadrao();
+    const est = criarEstadoMissoes(salvo);
+
+    const r1 = quebrarItemDaMissao(est, { missaoId: 'm4', indice: 0, nascidos: ['rex', 'tri'] });
+    expect(r1.iniciou).toBe('m4');
+    expect(r1.entregou).toHaveLength(1);
+    expect(r1.concluiu).toBeNull();
+
+    // Salvar e recarregar: pedra 0 continua quebrada
+    sincronizarSalvoMissoes(est, salvo);
+    const est2 = criarEstadoMissoes(normalizar(JSON.stringify(salvo)));
+    expect(est2.atual).toEqual({ id: 'm4', itens: [true, false, false] });
+
+    // Quebrar de novo a 0 não duplica
+    expect(quebrarItemDaMissao(est2, { missaoId: 'm4', indice: 0, nascidos: ['rex', 'tri'] }).entregou).toHaveLength(0);
+
+    quebrarItemDaMissao(est2, { missaoId: 'm4', indice: 1, nascidos: ['rex', 'tri'] });
+    const r3 = quebrarItemDaMissao(est2, { missaoId: 'm4', indice: 2, nascidos: ['rex', 'tri'] });
+    expect(r3.concluiu?.id).toBe('m4');
+    expect(est2.concluidas.m4?.feita).toBe(true);
+  });
+
+  it('M5: risadinha só toca <= 12 m (e ao rugir perto); achar os 3 filhotes conclui M5', () => {
+    const est = criarEstadoMissoes(criarSalvoPadrao());
+    const riso = criarEstadoRisadinhaEsconde();
+    const p0 = posicaoDoFilhoteEscondido('m5-esconde-1');
+
+    // Longe (> 12 m): nunca ri
+    for (let i = 0; i < 60; i += 1) {
+      expect(passoRisadinhaEsconde(est, riso, { x: p0.x + 15, z: p0.z, dt: 0.1 }).riu).toBe(false);
+    }
+
+    // Perto (<= 12 m): ri rapidamente
+    let riu = false;
+    for (let i = 0; i < 15; i += 1) {
+      if (passoRisadinhaEsconde(est, riso, { x: p0.x + 8, z: p0.z, dt: 0.1 }).riu) riu = true;
+    }
+    expect(riu).toBe(true);
+
+    // Rugir perto do escondido também dispara risadinha com atraso curto via susto.js
+    const esc = criarAmigoSusto({ id: 'm5-esconde-1', x: p0.x, z: p0.z, escondido: true });
+    expect(dispararSusto([esc], { x: p0.x + 6, z: p0.z }).riu).toBe(true);
+    let riuSusto = false;
+    for (let i = 0; i < 40; i += 1) {
+      if (passoSusto([esc], 0.05, {}).comecouARir) riuSusto = true;
+    }
+    expect(riuSusto).toBe(true);
+
+    // Achar os 3 filhotes conclui M5
+    for (const id of ['m5-esconde-1', 'm5-esconde-2', 'm5-esconde-3']) {
+      passoMissoes(est, posicaoDoFilhoteEscondido(id));
+    }
+    expect(est.concluidas.m5?.feita).toBe(true);
+  });
+
+  it('M5: de 12 ângulos a 10 m, pelo menos o topo ou o rabinho do filhote aparece fora da pedra', () => {
+    expect(V.PEDRAS_ESCONDERIJO).toHaveLength(3);
+    for (const pedra of V.PEDRAS_ESCONDERIJO) {
+      const chao = V.alturaDoChao(pedra.x, pedra.z);
+      const rad = (pedra.filhoteRumo * Math.PI) / 180;
+      // Pontos do filhote: cabeça/dorso e ponta do rabinho que balança
+      const rabo = [pedra.filhoteX - Math.sin(rad) * 1.15, chao + 0.55, pedra.filhoteZ + Math.cos(rad) * 1.15];
+      const cabeca = [pedra.filhoteX + Math.sin(rad) * 0.45, chao + 1.05, pedra.filhoteZ - Math.cos(rad) * 0.45];
+
+      for (let k = 0; k < 12; k += 1) {
+        const a = (k / 12) * Math.PI * 2;
+        const cam = [pedra.x + Math.cos(a) * 10, chao + 4.2, pedra.z + Math.sin(a) * 10];
+        const visivel = [rabo, cabeca].some((alvo) => {
+          const dx = alvo[0] - cam[0];
+          const dy = alvo[1] - cam[1];
+          const dz = alvo[2] - cam[2];
+          const len2 = dx * dx + dy * dy + dz * dz;
+          const t = Math.max(0, Math.min(1, ((pedra.x - cam[0]) * dx + ((chao + 0.7) - cam[1]) * dy + (pedra.z - cam[2]) * dz) / len2));
+          const px = cam[0] + dx * t - pedra.x;
+          const py = cam[1] + dy * t - (chao + 0.7);
+          const pz = cam[2] + dz * t - pedra.z;
+          return Math.hypot(px, py * 1.25, pz) > 1.05;
+        });
+        expect(visivel, `${pedra.id} ângulo ${k * 30}°`).toBe(true);
       }
     }
   });

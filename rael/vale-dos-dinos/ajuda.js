@@ -8,6 +8,7 @@ import { estaMudo } from '../../shared/sons.js';
 import { CAPITULOS_PRONTOS, DINO_POR_COMO, MISSOES, estrelasDisponiveis } from './dados.js';
 import { podePegarEstrela } from './estrelas.js';
 import { fraseDaAjuda } from './falas.js';
+import { alvoDaMissao } from './missoes.js';
 import * as V from './vale.js';
 
 export const DEBOUNCE_AJUDA_S = 0.4;
@@ -51,38 +52,14 @@ export function escolherAlvoAjuda({
   if (atual) {
     const def = MISSOES.find(m => m.id === atual.id && m.ativa);
     if (def) {
-      const dest = def.destino.ponto ? V.PONTO_POR_ID[def.destino.ponto] : def.destino;
-      const carregando = estadoMissoes?.carregando?.missaoId === def.id;
-      const temSeguindo = def.tipo === 'juntar' && (estadoMissoes?.seguindo?.length ?? 0) > 0;
-      if ((carregando || temSeguindo) && dest) {
+      const alvoM = alvoDaMissao(def, estadoMissoes, { x, z });
+      if (alvoM) {
         return {
           tipo: 'missao',
           missaoId: def.id,
-          chave: `m:${def.id}:entrega`,
-          x: dest.x,
-          z: dest.z,
-        };
-      }
-      let melhor = null;
-      let melhorDist = Infinity;
-      for (let i = 0; i < def.itens.length; i += 1) {
-        if (atual.itens?.[i]) continue;
-        if (def.tipo === 'juntar' && estadoMissoes?.seguindo?.includes(i)) continue;
-        const p = V.PONTO_POR_ID[def.itens[i]];
-        if (!p) continue;
-        const d = Math.hypot(p.x - x, p.z - z);
-        if (d < melhorDist) {
-          melhorDist = d;
-          melhor = { x: p.x, z: p.z, i };
-        }
-      }
-      if (melhor) {
-        return {
-          tipo: 'missao',
-          missaoId: def.id,
-          chave: `m:${def.id}:item:${melhor.i}`,
-          x: melhor.x,
-          z: melhor.z,
+          chave: alvoM.chave,
+          x: alvoM.x,
+          z: alvoM.z,
         };
       }
     }
@@ -94,7 +71,7 @@ export function escolherAlvoAjuda({
   let amigoDist = Infinity;
   for (const m of MISSOES) {
     if (!m.ativa || m.capitulo > capitulos || feitas[m.id]?.feita) continue;
-    const p = V.PONTO_POR_ID[m.amigo];
+    const p = m.amigo ? V.PONTO_POR_ID[m.amigo] : alvoDaMissao(m, estadoMissoes, { x, z });
     if (!p) continue;
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < amigoDist) {

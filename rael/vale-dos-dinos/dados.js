@@ -78,6 +78,32 @@ export const MISSOES = Object.freeze([
     itens: Object.freeze(['m3-filhote-1', 'm3-filhote-2', 'm3-filhote-3', 'm3-filhote-4']),
     figura: FIGURA_FILHOTE,
   }),
+  Object.freeze({
+    id: 'm4',
+    capitulo: 2,
+    ativa: true,
+    dino: 'tri',
+    tipo: 'quebrar',
+    amigo: null,
+    amigoEspecie: 'tri',
+    amigoBebe: false,
+    destino: null,
+    itens: Object.freeze(['m4-pedra-1', 'm4-pedra-2', 'm4-pedra-3']),
+    figura: FIGURA_PEDRA,
+  }),
+  Object.freeze({
+    id: 'm5',
+    capitulo: 2,
+    ativa: true,
+    dino: null,
+    tipo: 'achar',
+    amigo: 'm5-mae',
+    amigoEspecie: 'tri',
+    amigoBebe: false,
+    destino: Object.freeze({ ponto: 'm5-mae', raio: 5.5 }),
+    itens: Object.freeze(['m5-esconde-1', 'm5-esconde-2', 'm5-esconde-3']),
+    figura: FIGURA_FILHOTE,
+  }),
 ]);
 
 export const MISSAO_POR_ID = Object.freeze(Object.fromEntries(MISSOES.map(m => [m.id, m])));

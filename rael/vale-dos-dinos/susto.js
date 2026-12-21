@@ -43,6 +43,7 @@ export function criarAmigoSusto({
     olhosGrandes: false,
     rindo: false,
     riu: false,
+    atrasoRisoEscondido: 0,
     fugaX: x,
     fugaZ: z,
   };
@@ -95,6 +96,7 @@ export function dispararSusto(
     if (a.escondido) {
       a.riu = true;
       a.rindo = true;
+      a.atrasoRisoEscondido = 0.55;
       riu = true;
       afetados.push(a.id);
       continue;
@@ -173,6 +175,10 @@ export function passoSusto(amigos = [], dt = 0, { xRex = 0, zRex = 0 } = {}) {
       if (a) {
         a.puloY = 0;
         a.olhosGrandes = false;
+        if (a.atrasoRisoEscondido > 0) {
+          a.atrasoRisoEscondido = Math.max(0, a.atrasoRisoEscondido - h);
+          if (a.atrasoRisoEscondido === 0) comecouARir = true;
+        }
       }
       continue;
     }

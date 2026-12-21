@@ -554,6 +554,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   ele a até 12 m, ou quando ele ruge por perto.
 - **Aceite:** as pedras da missão 4 não voltam ao recarregar; de qualquer lado, dá para ver um pedaço do filhote a 10 m.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/vale.js` (`PEDRAS_ESCONDERIJO` fora de `espalhar()` para manter paridade exata com a referência; filhote a `2,0 m` do centro da pedra para zero sobreposição e `filhoteRumo = Math.atan2(uz, ux)`), `dados.js` (`m4` `quebrar` e `m5` `achar`), `missoes.js` (`CHOCAR_POR_TOTAL`, `quebrarItemDaMissao`, `alvoDaMissao`, `criarEstadoRisadinhaEsconde`, `passoRisadinhaEsconde`), `susto.js` (`atrasoRisoEscondido` para o rugido perto do escondido tocar `risadinha`), `ajuda.js` (usa `alvoDaMissao`, inclusive `m4` com `amigo: null`), `cena/fase2-3d.js` (pedras rachadas refeitas como 2 blocos de dodecaedro sobre miolo dourado brilhante, orgânicas e legíveis de longe + `InstancedMesh` das 3 pedras fixas da M5), `cena/missoes-3d.js` (`m5-mae`, 3 filhotes com rabinho abanando acelerado a `<= 12 m`, `OBSTACULOS_MISSOES`), `tela.js` (`tratarConclusao`, `chamarDino` orientado a dados) e `tests/vale-dos-dinos-fase2.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** em `(-62, 81)` olhando `m5-esconde-1`: `calls=67` (limite 80), `tri=245.144` (limite 250 mil), 0 erros. Capturas: `docs/planos/p21-capturas/2a-pedras.jpg` e `2b-esconde.jpg`.
+> - **Verificação:** `tests/vale-dos-dinos*.test.js` (10 arquivos, **57/57 testes**, incluindo persistência da M4 ao recarregar, risadinha `<= 12 m` e via susto, e visibilidade 360° em 12 ângulos a 10 m), `typecheck` e `build` (SW com 459 itens) limpos. `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 2B. Próxima: Etapa 2C (Missão 6, nascimento do Braquiossauro e piloto da Fase 2).
+
 **2C · Missão 6, nasce o Braquiossauro e a fase fecha**
 - Três rastros em `caminho.js`, do `m6-amigo` a cada fim, sem se cruzarem.
 - **Aceite:** piloto da fase com 0 falas; a pegada certa muda quando repete. **Portão do Diego.**
