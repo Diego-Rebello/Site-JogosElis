@@ -552,6 +552,41 @@ describe('Ilhas dos Dragões — Etapa 3B: Escola de voo', () => {
     expect(r2.eventos.some(e => e.tipo === 'falaIlha' && e.texto === 'Consegui!')).toBe(true);
   });
 
+  it.each(['passeio', 'aventura', 'desafio'])('%s: com todos os anéis passados, a pista manda pousar (nunca “Faltam 1”)', (nivel) => {
+    definirExpansao(expansaoMod);
+    for (const licao of [1, 2, 3]) {
+      let est = criarFixtureParte3({ nivel, etapa: 'escola', licao });
+      est = executarAcaoE(est).estado;
+      const total = aneisDaLicao(licao, nivel, alturaDoTerreno, est.ilhaNova.parte3.circulo).length;
+      est.ilhaNova.parte3.anel = total - 1;
+      expect(textoDaPistaParte3(est, nivel).texto).not.toContain('Agora pouse');
+      est.ilhaNova.parte3.anel = total;
+      const { texto } = textoDaPistaParte3(est, nivel);
+      expect(texto).toContain('Agora pouse');
+      expect(texto).not.toMatch(/Faltam|próximo|[{}]/);
+    }
+  });
+
+  it.each(['voo', 'chao'])('lição 2: depois do último anel (passado em modo %s), estar no chão da ilha termina a lição', (modo) => {
+    definirExpansao(expansaoMod);
+    let est = criarFixtureParte3({ nivel: 'desafio', etapa: 'escola', licao: 2 });
+    est = executarAcaoE(est).estado;
+    const aneis = aneisDaLicao(2, 'desafio', alturaDoTerreno, est.ilhaNova.parte3.circulo);
+    const ultimo = aneis[aneis.length - 1];
+    const yChao = Math.max(0, alturaDoTerreno(ultimo.x, ultimo.z));
+    est.ilhaNova.parte3.anel = aneis.length - 1;
+    est = { ...est, posicao: { ...est.posicao, x: ultimo.x, z: ultimo.z, y: modo === 'voo' ? ultimo.y : yChao, modo, velocidade: 0 } };
+    est = passo(est, {}, 0.05, { temposMira: new Map() }).estado;
+    expect(est.ilhaNova.parte3.anel).toBe(aneis.length);
+
+    est = { ...est, posicao: { ...est.posicao, y: yChao, modo: 'chao', velocidade: 0 } };
+    for (let i = 0; i < 100 && est.ilhaNova.parte3.licao === 2; i += 1) {
+      est = passo(est, {}, 0.05, { temposMira: new Map() }).estado;
+    }
+    expect(est.ilhaNova.parte3.licao).toBe(3);
+    expect(est.ilhaNova.parte3.emAula).toBe(false);
+  });
+
   it('lua: cochila na palmeira, bloqueia fim da lição 3 até E a 7 m e calcula rumo na pista do Desafio', () => {
     definirExpansao(expansaoMod);
     let est = criarFixtureParte3({ nivel: 'desafio', etapa: 'escola', licao: 3 });
