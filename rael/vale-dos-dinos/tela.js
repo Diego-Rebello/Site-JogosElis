@@ -18,6 +18,7 @@ import { LUGARES, lugarAgora } from './lugares.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
+import { criarSetas } from './setas.js';
 import { criarVale } from './cena/terreno.js';
 import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
 import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
@@ -357,6 +358,7 @@ if (!rend) {
     entrada.tras = false;
     entrada.esquerda = false;
     entrada.direita = false;
+    setas?.soltar();
   }
 
   function limparDinosEscolha() {
@@ -575,6 +577,7 @@ if (!rend) {
   }
 
   const entrada = { frente: false, tras: false, esquerda: false, direita: false };
+  let setas = null; // só em aparelho de toque
   const TECLAS = {
     ArrowUp: 'frente', KeyW: 'frente',
     ArrowDown: 'tras', KeyS: 'tras',
@@ -721,12 +724,18 @@ if (!rend) {
   });
 
   if (!ehVistaFixa) {
+    setas = criarSetas(document.getElementById('hud'), {
+      aoMudar: (nome, apertada) => {
+        if (apertada) camControle.cancelarViagem();
+        entrada[nome] = apertada && telaAtual === 'jogo';
+      },
+    });
     window.addEventListener('pagehide', () => {
       ajudaCtrl.parar();
       salvarAgora();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) ajudaCtrl.parar();
+      if (document.hidden) { ajudaCtrl.parar(); limparEntrada(); }
     });
     // Ele costuma chegar aqui apertando teclas: 1 s de espera evita pular o nascimento sem querer.
     const pularEclosao = () => {

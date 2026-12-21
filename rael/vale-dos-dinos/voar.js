@@ -35,6 +35,15 @@ export function estaNoAlto(estado, alturaDoChao = V.alturaDoChao) {
   return Boolean(estado?.voo) && estado.y - alturaDoChao(estado.x, estado.z) > ALTURA_NO_ALTO;
 }
 
+/**
+ * Desce até as pedras do vulcão? Com a Missão 11 no alto da tela, ou quando é a vez dela: argolas prontas e nada começado.
+ * Fora disso não, senão ele mergulharia toda vez que passasse por uma pedra.
+ */
+function buscaPedras(estado) {
+  if (estado.atual) return estado.atual.id === 'm11';
+  return Boolean(estado.concluidas?.m10?.feita) && missaoAberta(estado, 'm11');
+}
+
 /** O que ele pode ir buscar voando agora, cada um com a altura certa. */
 export function alvosDoVoo(estadoMissoes, estadoEstrelas, capitulos = CAPITULOS_PRONTOS) {
   const alvos = [];
@@ -50,11 +59,11 @@ export function alvosDoVoo(estadoMissoes, estadoEstrelas, capitulos = CAPITULOS_
   const m11 = MISSAO_POR_ID.m11;
   if (m11 && estadoMissoes?.carregando?.missaoId === 'm11') {
     alvos.push({ tipo: 'cratera', id: 'cratera', x: V.CRATERA.x, y: V.alturaDoChao(V.CRATERA.x + V.CRATERA.beirada + 1, V.CRATERA.z) + 7.5, z: V.CRATERA.z, folga: DADOS_VOO.folga });
-  } else if (m11 && estadoMissoes?.atual?.id === 'm11' && !estadoMissoes.carregando) {
-    // Só com a Missão 11 no alto da tela: senão ele mergulharia toda vez que passasse por uma pedra.
+  } else if (m11?.capitulo <= capitulos && estadoMissoes && !estadoMissoes.carregando && buscaPedras(estadoMissoes)) {
+    const itens = itensDe('m11') ?? [];
     m11.itens.forEach((id, i) => {
       const p = lugarAgora(estadoMissoes, 'm11', i);
-      if (!estadoMissoes.atual.itens[i]) alvos.push({ tipo: 'pedra', id, x: p.x, y: V.alturaDoChao(p.x, p.z) + 2.2, z: p.z, folga: 1.6 });
+      if (!itens[i]) alvos.push({ tipo: 'pedra', id, x: p.x, y: V.alturaDoChao(p.x, p.z) + 2.2, z: p.z, folga: 1.6 });
     });
   }
   return alvos;

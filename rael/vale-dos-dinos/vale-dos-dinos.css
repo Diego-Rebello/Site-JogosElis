@@ -581,6 +581,81 @@ html, body {
   100% { transform: rotateY(0); }
 }
 
+/* ---- aparelho de toque: setas na tela, sem nome de tecla (setas.js) ---- */
+.setas {
+  display: none;
+}
+
+.toque .setas {
+  display: contents;
+}
+
+.toque .tecla {
+  display: none;
+}
+
+#mundo,
+.toque .setas .seta {
+  touch-action: none;
+}
+
+.setas .seta {
+  position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 4px solid #fff;
+  border-radius: 32px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.setas .seta svg {
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+}
+
+.setas .seta--esquerda {
+  left: calc(20px + env(safe-area-inset-left, 0px));
+}
+
+.setas .seta--direita {
+  left: calc(146px + env(safe-area-inset-left, 0px));
+}
+
+.setas .seta--frente {
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  width: 128px;
+  height: 128px;
+}
+
+.setas .seta--apertada {
+  background: #ffe27a;
+  border-color: #ff9d2e;
+}
+
+/* o polegar direito fica no ↑: a ação encosta nele, a ajuda sobe, e os dinos vão para baixo das estrelas */
+.toque .acao {
+  left: auto;
+  right: calc(166px + env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: none;
+}
+
+.toque .ajuda {
+  bottom: calc(180px + env(safe-area-inset-bottom, 0px));
+}
+
+.toque .dinos {
+  top: 146px;
+  bottom: auto;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .estrelas .vira {
     animation: vira-casa 0.35s ease-out;
@@ -757,5 +832,84 @@ html, body {
   .roteiro {
     bottom: 186px;
     font-size: 0.95rem;
+  }
+}
+
+/* tablet em pé: a missão já está embaixo das estrelas; os dinos vão para baixo dela */
+@media (max-width: 900px) and (min-height: 521px) {
+  .toque .dinos {
+    top: 184px;
+  }
+}
+
+/* celular deitado: tudo um pouco menor, sem passar de 64 px para baixo */
+@media (max-height: 520px) {
+  .toque .dinos {
+    top: 108px;
+    gap: 8px;
+  }
+
+  .toque .dinos button {
+    width: 64px;
+    height: 64px;
+  }
+
+  .toque .dinos .ovo img {
+    width: 32px;
+    height: 32px;
+    margin: 12px;
+  }
+
+  .setas .seta {
+    width: 96px;
+    height: 96px;
+  }
+
+  .setas .seta--direita {
+    left: calc(128px + env(safe-area-inset-left, 0px));
+  }
+
+  .setas .seta--frente {
+    width: 104px;
+    height: 104px;
+  }
+
+  .toque .acao {
+    right: calc(138px + env(safe-area-inset-right, 0px));
+    width: 88px;
+    height: 88px;
+  }
+
+  .toque .ajuda {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+    width: 88px;
+    height: 88px;
+  }
+}
+
+/* celular em pé: a ação sobe para cima do ↑ */
+@media (max-width: 600px) {
+  .setas .seta {
+    width: 92px;
+    height: 92px;
+  }
+
+  .setas .seta--direita {
+    left: 122px;
+  }
+
+  .setas .seta--frente {
+    width: 108px;
+    height: 108px;
+  }
+
+  .toque .acao {
+    right: 32px;
+    bottom: 148px;
+  }
+
+  .toque .ajuda {
+    right: 28px;
+    bottom: 246px;
   }
 }

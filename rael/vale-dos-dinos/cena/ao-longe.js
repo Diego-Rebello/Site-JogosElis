@@ -1,12 +1,12 @@
 // ao-longe.js — os amigos e os ossos vistos de longe, todos numa chamada de desenho só.
 //
-// Ninguém some de longe: a mais de 48 m da câmera (36 m, se for filhote), cada amigo troca a pele completa (4 mil triângulos e uma
+// Ninguém some de longe: a mais de 42 m da câmera (32 m, se for filhote), cada amigo troca a pele completa (4 mil triângulos e uma
 // chamada) por uma versão simples dentro deste `BatchedMesh`. De perto, tudo volta a ser o modelo de sempre.
 import * as THREE from 'three';
 import { criarDino, criarMaterialDeDino, descartarDino, posar } from './dinos.js';
 
-export const DISTANCIA_LONGE = 48;
-export const DISTANCIA_LONGE_BEBE = 36; // o filhote tem menos da metade do tamanho
+export const DISTANCIA_LONGE = 42;
+export const DISTANCIA_LONGE_BEBE = 32; // o filhote tem menos da metade do tamanho
 
 /** Todas as peças do lote precisam dos mesmos atributos e nenhuma pode ter índice. */
 function soOBasico(geo) {

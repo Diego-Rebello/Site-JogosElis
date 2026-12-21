@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 4 concluída (Etapas 4A–4C)** na branch `p21-vale-dos-dinos`, sem push. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 5A.
+> de brincadeira). **As 5 fases estão prontas (Etapas 0A–5C)** na branch `p21-vale-dos-dinos`, sem push. Falta o Portão do Diego: jogar e decidir se vai para a `main`.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -739,6 +739,40 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   armazenamento e sem internet: tudo testado.
 - Um piloto joga do zero à festa. Medidas finais. Atualizar `README.md` e `MELHORIAS.md`.
 - **Aceite:** piloto inteiro com 0 falas, 60 estrelas e 12 missões; limites da 6.3. **Portão do Diego.**
+
+> **Como ficou (2026-12-21):**
+> - **Toque:** `setas.js` põe ← → no canto esquerdo e ↑ no direito, uma para cada polegar. Aparecem em aparelho de toque, ou no
+>   primeiro toque de um computador com tela de toque, e somem na primeira tecla. No arranjo de toque o rosto dos dinos sobe e a
+>   ação fica perto da ↑. Conferido em 1024×768, 768×1024, 844×390 e 390×844: nada em cima de nada, menor botão com 64 px.
+>   Pausar ou sair da aba solta as setas.
+> - **Quando falta alguma coisa:** som desligado (nenhuma nota, e a ajuda não fala), sem voz e voz que não responde (a ajuda
+>   escreve a frase para o adulto), sem WebGL (dino e casinha), sem armazenamento (joga, só não guarda) e sem internet (o `dist/`
+>   abre, anda e pega estrelas, sem figura quebrada).
+> - **Piloto do zero à festa:** começa sem nada salvo e só usa teclas: 12 missões, 60 estrelas, 4 dinos, fecha e abre no meio,
+>   dança, vai embora, repete a Missão 1 nos lugares novos e ganha as 6 conquistas. 0 falas e 0 erros.
+> - **Dois problemas que ele achou, corrigidos:**
+>   1. Terminando as argolas no ar, voar por cima das pedras do vulcão não pegava nada: ele só descia até elas depois de pegar a
+>      primeira a pé. Agora desce também quando a Missão 10 está pronta e não há outra começada.
+>   2. No meio da partida, perto de (−47, 42), o Tricerátops passava do limite (252.056 triângulos). A varredura só olhava de 10
+>      em 10 m, no jogo novo ou todo feito. Agora ela tem uma terceira volta, no meio do caminho, e refina em volta dos piores
+>      pontos. Os amigos trocam para a versão simples a 42 m, e não a 48 (filhotes a 32, e não a 36).
+> - **Medidas, pior ponto do vale:**
+>
+>   | | Rex | Tri | Braq | Ptero | voo |
+>   |---|---|---|---|---|---|
+>   | triângulos (limite 250.000) | 244.060 | 246.552 | 245.576 | 239.588 | 234.416 |
+>   | chamadas nesse ponto (limite 80) | 73 | 72 | 72 | 73 | 69 |
+>
+>   Na festa, 80 chamadas no piloto (limite 110).
+> - **Tempo de quadro com a CPU 4×:** as contas do jogo levam 4,1 ms no vale e 5,4 ms na festa (p95). Entre um quadro e outro o p95
+>   fica entre 17,1 e 18,6 ms, contando a espera da tela de 60 Hz; por essa medida os 16,7 ms do limite continuam passando um
+>   pouco, como nas fases anteriores. Menos de 1% dos quadros passou de 25 ms.
+> - **Scripts:** `piloto-fase5.mjs` (o relógio da página corre 8×, uns 90 s; rodar sozinho, senão ele se perde),
+>   `falhas-fase5.mjs` (uns 70 s, precisa do `build`) e `piloto-base.mjs`, a parte comum.
+> - **Verificação:** `npm test` (1.815 verdes, 1 pulado), `typecheck`, `build` (470 endereços), `conferir` (34 páginas, 0 com erro) e os
+>   pilotos das Fases 1 a 4. `tela.js`: 1.080 linhas (limite 1.200). A pasta dos dragões está igual à `main`.
+> - **Capturas:** `5c-festa-com-60-estrelas.jpg`, `5c-toque-tablet.jpg` e `5c-toque-celular.jpg`.
+> - **Pendências:** **Portão do Diego.** Num tablet de verdade ainda não foi testado, só no Chrome com toque simulado.
 
 ---
 

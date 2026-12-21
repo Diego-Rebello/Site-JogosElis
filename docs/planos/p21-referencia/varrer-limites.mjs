@@ -1,12 +1,13 @@
-// varrer-limites.mjs — chamadas e triângulos (seção 6.3 do PLANO-P21) no vale inteiro, uns 20 s por dino.
+// varrer-limites.mjs — chamadas e triângulos (seção 6.3 do PLANO-P21) no vale inteiro, uns 40 s por dino.
 //
 // Os pilotos só medem por onde passam, e nas Fases 1 a 3 o pior ponto nunca estava no caminho. Aqui a câmera de trás
-// vai a cada 10 m do vale, virada para 12 lados, com o jogo de verdade na tela. São duas voltas: jogo novo e missões
-// feitas, porque os filhotes entregues ficam juntos das mamães.
+// vai a cada 10 m do vale, virada para 12 lados, com o jogo de verdade na tela, e depois refaz de 2,5 em 2,5 m e para 24
+// lados em volta dos 8 piores lugares: um pico cabe entre dois pontos da primeira passada. São três voltas: jogo novo,
+// meio do caminho (as ímpares feitas) e tudo feito, porque os filhotes entregues ficam juntos das mamães.
 //
 // `voo` é o Pteranodonte no ar: do alto cabe muito mais vale na tela.
 //
-// Uso:  GPU=1 node docs/planos/p21-referencia/varrer-limites.mjs [rex|tri|braq|ptero|voo]
+// Uso:  GPU=1 node docs/planos/p21-referencia/varrer-limites.mjs [rex|tri|braq|ptero|voo] [novo|meio|feitas]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ const voando = process.argv[2] === 'voo';
 const especie = voando ? 'ptero' : (ESPECIES.includes(process.argv[2]) ? process.argv[2] : 'braq');
 const PORTA = voando ? 5224 : 5220 + ESPECIES.indexOf(especie); // dá para rodar os cinco ao mesmo tempo
 const FEITAS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`m${i + 1}`, { feita: true, vezes: 1 }]));
+const METADE = Object.fromEntries(Object.entries(FEITAS).filter((_, i) => i % 2 === 0));
 const salvo = missoes => ({ versao: 1, dino: especie, nascidos: ESPECIES, estrelas: [], missoes, parciais: {}, atual: null, posicao: { x: 0, z: 34, rumo: 0 } });
 
 const vite = spawn('node', ['./node_modules/vite/bin/vite.js', '--port', String(PORTA), '--strictPort'], { cwd: RAIZ, stdio: 'ignore' });
@@ -53,10 +55,10 @@ try {
   await cmd('Page.enable');
   await cmd('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `
-    const salvos = ${JSON.stringify([salvo({}), salvo(FEITAS)].map(x => JSON.stringify(x)))};
-    localStorage.setItem('jogos-elis:vale-dos-dinos', salvos[location.search === '?feitas' ? 1 : 0]);
+    const salvos = ${JSON.stringify([salvo({}), salvo(METADE), salvo(FEITAS)].map(x => JSON.stringify(x)))};
+    localStorage.setItem('jogos-elis:vale-dos-dinos', salvos[['?novo', '?meio', '?feitas'].indexOf(location.search)]);
   ` });
-  for (const volta of ['novo', 'feitas']) {
+  for (const volta of ['novo', 'meio', 'feitas'].filter(v => !process.argv[3] || v === process.argv[3])) {
     await cmd('Page.navigate', { url: `http://localhost:${PORTA}/rael/vale-dos-dinos/?${volta}` });
     await esperar(400);
     for (let i = 0; i < 80 && !(await ev('!!document.querySelector("[data-ref=comecar]")')); i += 1) await esperar(150);
@@ -72,13 +74,16 @@ try {
       let sol;
       c.cena.traverse((o) => { if (o.isDirectionalLight && o.castShadow) sol = o; });
       const medidas = [];
-      for (let x = -100; x <= 100; x += 10) {
-        for (let z = -100; z <= 100; z += 10) {
+      const feitos = new Set();
+      const olhar = (x, z, giro) => {
+          if (feitos.has(x + '/' + z + '/' + giro)) return;
+          feitos.add(x + '/' + z + '/' + giro);
           const chao = V.alturaDoChao(x, z);
-          if (Math.hypot(x, z) > 104) continue;
-          if (!${voando} && Math.hypot(x - V.CRATERA.x, z - V.CRATERA.z) < 8) continue;
-          if (!${voando} && chao < -0.9 && '${especie}' !== 'braq') continue;
-          for (let rumo = 0; rumo < 360; rumo += 30) {
+          if (Math.hypot(x, z) > 104) return;
+          if (!${voando} && Math.hypot(x - V.CRATERA.x, z - V.CRATERA.z) < 8) return;
+          if (!${voando} && chao < -0.9 && '${especie}' !== 'braq') return;
+          if (!${voando} && c.obstaculos.some(o => Math.hypot(o.x - x, o.z - z) < o.raio + 0.5)) return;
+          for (let rumo = 0; rumo < 360; rumo += giro) {
             const y = ${voando} ? alturaDeCruzeiro(x, z, rumo) : chao;
             const q = resolverPosicaoCamera({ x, y, z, rumo, especie: '${especie}', voando: ${voando}, alturaDoChao: V.alturaDoChao, obstaculos: c.obstaculos });
             c.camera.fov = q.fov;
@@ -92,7 +97,17 @@ try {
             const { triangles, calls } = c.renderer.info.render;
             medidas.push({ x, z, rumo, triangles, calls });
           }
-        }
+      };
+      for (let x = -100; x <= 100; x += 10) {
+        for (let z = -100; z <= 100; z += 10) olhar(x, z, 30);
+        await new Promise(ok => setTimeout(ok, 0));
+      }
+      const lugares = new Map();
+      for (const m of [...medidas].sort((a, b) => b.triangles - a.triangles)) {
+        if (lugares.size < 8) lugares.set(m.x + '/' + m.z, m);
+      }
+      for (const m of lugares.values()) {
+        for (let dx = -5; dx <= 5; dx += 2.5) for (let dz = -5; dz <= 5; dz += 2.5) olhar(m.x + dx, m.z + dz, 15);
         await new Promise(ok => setTimeout(ok, 0));
       }
       const pior = campo => [...medidas].sort((a, b) => b[campo] - a[campo]).slice(0, 3);

@@ -273,6 +273,16 @@ describe('Etapa 4C: vulcão dorminhoco', () => {
     expect(est.carregando).toEqual({ missaoId: 'm11', indice: 2 });
   });
 
+  it('argolas prontas e nada na tela: voar por cima da pedra já desce até ela', () => {
+    const feitas = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`m${i + 1}`, { feita: true, vezes: 1 }]));
+    const pedras = est => alvosDoVoo(est, null).filter(a => a.tipo === 'pedra').length;
+    expect(pedras(criarEstadoMissoes({ nascidos: TODOS, missoes: feitas }))).toBe(3);
+    const semArgolas = { ...feitas };
+    delete semArgolas.m10;
+    expect(pedras(criarEstadoMissoes({ nascidos: TODOS, missoes: semArgolas }))).toBe(0);
+    expect(pedras(criarEstadoMissoes({ nascidos: TODOS, missoes: { ...feitas, m11: { feita: true, vezes: 1 } } }))).toBe(0);
+  });
+
   it('outro dino não leva a pedra: aparece o rosto do Pteranodonte; trocar de dino devolve a pedra', () => {
     const est = estadoNovo();
     const p = V.PONTO_POR_ID['m11-pedra-1'];
