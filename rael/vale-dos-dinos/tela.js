@@ -15,7 +15,10 @@ import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
 import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarEstrelas3d } from './cena/estrelas-3d.js';
+import { criarMarcas } from './cena/marcas.js';
 import { gerarRetratos } from './cena/retratos.js';
+import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from './caminho.js';
+import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
 
 const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
@@ -107,10 +110,13 @@ if (!rend) {
   cena.add(vale.grupo);
 
   const obstaculos = obstaculosDoVale(vale.itens);
+  const gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
   const efeitos = criarEfeitos();
   cena.add(efeitos.malha);
   const estrelas3d = criarEstrelas3d();
   cena.add(estrelas3d.malha);
+  const marcas = criarMarcas();
+  cena.add(marcas.grupo);
   const salvo = carregarSalvo();
   const estadoEstrelas = criarEstadoEstrelas(salvo, { capitulos: CAPITULOS_PRONTOS });
   const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
@@ -122,10 +128,40 @@ if (!rend) {
     aoComecar: entrarNoJogo,
     aoTrocarDino: (esp) => trocarDinoAtivo(esp),
     aoAcao: () => {},
-    aoAjuda: () => {},
+    aoAjuda: () => pedirAjudaAgora(),
     aoPausa: () => definirPausa(true),
     aoContinuar: () => definirPausa(false),
+    aoAlternarSom: (mudo) => { if (mudo) ajudaCtrl.parar(); },
   });
+  const ajudaCtrl = criarControladorAjuda({
+    aoEstado: (st) => hud?.atualizarAjuda(st),
+    aoRoteiro: (txt) => hud?.mostrarRoteiro(txt),
+    aoMostrar: (itens, alvo) => {
+      if (!estadoAndar || !alvo || alvo.tipo === 'tudo' || !Number.isFinite(alvo.x)) return;
+      const pontos = itens.includes('pegadas')
+        ? calcularCaminho(gradeCaminho, { x: estadoAndar.x, z: estadoAndar.z }, { x: alvo.x, z: alvo.z })
+        : [];
+      const pegadas = itens.includes('pegadas') ? amostrarPegadas(pontos) : [];
+      const fachoEm = itens.includes('facho') ? { x: alvo.x, z: alvo.z } : null;
+      marcas.mostrar({ pegadas, fachoEm, duracao: 12 });
+      if (itens.includes('camera')) {
+        camControle.iniciarViagem({ x: alvo.x, z: alvo.z }, { movimentoReduzido });
+      }
+    },
+  });
+
+  function pedirAjudaAgora() {
+    if (!estadoAndar || telaAtual !== 'jogo') return;
+    const alvo = escolherAlvoAjuda({
+      salvo,
+      dino: estadoAndar.especie,
+      x: estadoAndar.x,
+      z: estadoAndar.z,
+      estadoEstrelas,
+      capitulos: CAPITULOS_PRONTOS,
+    });
+    ajudaCtrl.acionar({ alvo });
+  }
   const dinosNaCena = [];
   const dinosEscolha = [];
   let estadoAndar = null;
@@ -186,6 +222,7 @@ if (!rend) {
   function entrarNoJogo() {
     if (telaAtual !== 'escolha') return;
     tocar('clique');
+    ajudaCtrl.preparar();
     limparDinosEscolha();
     telaAtual = 'jogo';
     const x = opcoesDev.em?.x ?? salvo.posicao.x;
@@ -206,6 +243,7 @@ if (!rend) {
     if (ehVistaFixa || telaAtual === 'escolha') return;
     if (pausar) {
       limparEntrada();
+      ajudaCtrl.parar();
       telaAtual = 'pausa';
       hud?.mostrarTela('pausa');
     } else {
@@ -284,7 +322,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -335,6 +373,21 @@ if (!rend) {
     hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_OVO, feitas: 1, total: 3 });
     hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
     hud?.mostrarTela(opcoesDev.tela === 'pausa' ? 'pausa' : 'jogo');
+  } else if (opcoesDev.vista === 'ajuda') {
+    colocarDino(especieInicial, 4, 24, 55, { modo: 'parado' });
+    posicionarCameraAtras(4, 24, 84, CAMERA_DE_TRAS[especieInicial]);
+    const pts = amostrarPegadas([
+      { x: 5.5, z: 25 },
+      { x: 10, z: 25.4 },
+      { x: 16, z: 22.6 },
+      { x: 21, z: 18.6 },
+    ]);
+    marcas.mostrar({ pegadas: pts, fachoEm: { x: 22, z: 18 }, duracao: 999 });
+    hud?.atualizarEstrelas({ pegas: 5, total: 10 });
+    hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_OVO, feitas: 1, total: 3 });
+    hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
+    hud?.atualizarAjuda('falando');
+    hud?.mostrarTela('jogo');
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
     telaAtual = 'escolha';
@@ -359,7 +412,13 @@ if (!rend) {
   });
 
   if (!ehVistaFixa) {
-    window.addEventListener('pagehide', salvarAgora);
+    window.addEventListener('pagehide', () => {
+      ajudaCtrl.parar();
+      salvarAgora();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) ajudaCtrl.parar();
+    });
     window.addEventListener('keydown', (e) => {
       if (telaAtual === 'escolha') {
         if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
@@ -375,9 +434,16 @@ if (!rend) {
       }
       if (telaAtual === 'pausa') return;
 
+      if (e.code === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) pedirAjudaAgora();
+        return;
+      }
+
       const acao = TECLAS[e.code];
       if (acao) {
         e.preventDefault();
+        camControle.cancelarViagem();
         entrada[acao] = true;
         return;
       }
@@ -500,6 +566,9 @@ if (!rend) {
         capitulos: CAPITULOS_PRONTOS,
       });
 
+      const avancou = evEstrelas.coletadas.length > 0;
+      ajudaCtrl.atualizar(dt, { avancou });
+      marcas.atualizar(dt, estadoAndar);
       camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
       apontarSol(estadoAndar.x, estadoAndar.z, 30);
     } else {

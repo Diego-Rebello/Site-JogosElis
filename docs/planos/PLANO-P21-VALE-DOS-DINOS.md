@@ -474,6 +474,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Aceite:** com a voz de verdade ligada, 3 minutos passeando sem Enter: silêncio. Enter fala, Enter de novo cala. Captura
   `ajuda` igual.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/falas.js` (todas as 12 missões + livres + por dino, ≤ 12 palavras cada), `caminho.js` (grade de 2 m + A* com heap mínimo, fallback em linha reta, até 24 pegadas alternadas), `ajuda.js` (único importador de `shared/fala.js` no jogo), `cena/marcas.js` (pegadas num `InstancedMesh` + facho aditivo), viagem de câmera em `cena/camera.js` (corte direto com movimento reduzido), ligação em `tela.js` e `tests/vale-dos-dinos-ajuda.test.js`.
+> - **Regra do silêncio:** confirmada por teste estático lendo todos os `.js` de `rael/vale-dos-dinos/` (só `ajuda.js` importa `shared/fala.js`, e a única chamada a `falar()` fica dentro de `acionar()`).
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=ajuda&parado`: `calls=24` (vs 65 na referência — pegadas instanciadas!), `tri=193.196` (limite 250 mil), 0 erros. Teste ao vivo com espião de `speechSynthesis`: 0 falas antes do Enter, 1 fala no 1º Enter (`"Tem um amigo chamando você!"`), 2º Enter enquanto fala cancela sem nova fala (`cancelados: 2`), 3º Enter fala novamente (nível 2). Captura: `docs/planos/p21-capturas/1c-ajuda.jpg`.
+> - **Verificação:** `vale-dos-dinos-ajuda.test.js` (4/4: tabela 3.1 completa, ≤ 12 palavras, regra do silêncio e A* < 8 ms), `0a` (5/5), `estrelas` (5/5), `hud` (3/3), `typecheck` e `build` (SW com 459 itens) limpos.
+> - **Pendências:** nenhuma na 1C. Próxima: Etapa 1D (Missão 1, Ovos perdidos + Descobertas).
+
 **1D · Missão 1, Ovos perdidos**
 - O motor em `missoes.js` (tipo `levar`), balão do amigo, casinhas, festa do fim e figurinha.
 - `vale-dos-dinos` entra em `ATIVIDADES_DESCOBERTAS`: estreia “Primeira aventura”, fã “Amigo dos dinos”. O teste da meta do

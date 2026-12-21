@@ -83,6 +83,7 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
   let anguloOrbita = 0;
   let arrastando = false;
   let ultimoX = 0;
+  let viagem = null; // { alvoPos, alvoMira, tempo, movimentoReduzido }
 
   if (canvas) {
     canvas.addEventListener('pointerdown', (e) => {
@@ -103,6 +104,24 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
 
   function definirObstaculos(lista = []) {
     listaObstaculos = lista;
+  }
+
+  function iniciarViagem(ponto, { movimentoReduzido = false } = {}) {
+    if (!ponto) return;
+    const py = ponto.y ?? alturaDoChao(ponto.x, ponto.z);
+    const camX = ponto.x + 12;
+    const camZ = ponto.z + 12;
+    const camY = Math.max(py + 7.5, alturaDoChao(camX, camZ) + ALTURA_MINIMA_CHAO + 2);
+    viagem = {
+      pos: new THREE.Vector3(camX, camY, camZ),
+      mira: new THREE.Vector3(ponto.x, py + 1.4, ponto.z),
+      tempo: 0,
+      movimentoReduzido,
+    };
+  }
+
+  function cancelarViagem() {
+    viagem = null;
   }
 
   function posicionarImediato(estado) {
@@ -143,6 +162,41 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     posDesejada.set(...r.pos);
     alvoDesejado.set(...r.alvo);
 
+    if (viagem) {
+      viagem.tempo += dt;
+      if (viagem.movimentoReduzido) {
+        if (viagem.tempo < 1.5) {
+          camera.position.copy(viagem.pos);
+          camera.lookAt(viagem.mira);
+          return;
+        }
+        viagem = null;
+        posAtual.copy(posDesejada);
+        alvoAtual.copy(alvoDesejado);
+      } else {
+        if (viagem.tempo < 1.1) {
+          const u = viagem.tempo / 1.1;
+          const suave = u * u * (3 - 2 * u);
+          camera.position.lerpVectors(posAtual, viagem.pos, suave);
+          camera.lookAt(alvoAtual.clone().lerp(viagem.mira, suave));
+          return;
+        }
+        if (viagem.tempo < 2.1) {
+          camera.position.copy(viagem.pos);
+          camera.lookAt(viagem.mira);
+          return;
+        }
+        if (viagem.tempo < 3.1) {
+          const u = (viagem.tempo - 2.1) / 1.0;
+          const suave = u * u * (3 - 2 * u);
+          camera.position.lerpVectors(viagem.pos, posDesejada, suave);
+          camera.lookAt(viagem.mira.clone().lerp(alvoDesejado, suave));
+          return;
+        }
+        viagem = null;
+      }
+    }
+
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 14 : 6.5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 16 : 9) * dt);
     posAtual.lerp(posDesejada, kPos);
@@ -164,6 +218,8 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
 
   return {
     definirObstaculos,
+    iniciarViagem,
+    cancelarViagem,
     posicionarImediato,
     atualizar,
   };
