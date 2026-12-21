@@ -1,0 +1,45 @@
+// jogo.js — coordenação pura do estado do jogo do Vale dos Dinos (PURO: sem three e sem DOM).
+
+import { CAPITULOS_PRONTOS } from './dados.js';
+import { criarEstadoEstrelas, passoEstrelas } from './estrelas.js';
+import { criarEstadoMissoes, passoMissoes, sincronizarSalvoMissoes } from './missoes.js';
+
+export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
+  const estrelas = criarEstadoEstrelas(salvo, { capitulos });
+  const missoes = criarEstadoMissoes(salvo);
+
+  function sincronizar(estadoAndar = null) {
+    if (estadoAndar) {
+      salvo.dino = estadoAndar.especie;
+      salvo.posicao = { x: estadoAndar.x, z: estadoAndar.z, rumo: estadoAndar.rumo };
+    }
+    salvo.estrelas = [...estrelas.pegas];
+    sincronizarSalvoMissoes(missoes, salvo);
+    return salvo;
+  }
+
+  function passo(estadoAndar, dt) {
+    const evEstrelas = passoEstrelas(estrelas, {
+      x: estadoAndar.x,
+      y: estadoAndar.y,
+      z: estadoAndar.z,
+      especie: estadoAndar.especie,
+      nascidos: salvo.nascidos,
+      capitulos,
+    }, dt);
+    const evMissoes = passoMissoes(missoes, {
+      x: estadoAndar.x,
+      z: estadoAndar.z,
+      nascidos: salvo.nascidos,
+    });
+    const precisaSalvar = evEstrelas.coletadas.length > 0
+      || evMissoes.entregou.length > 0
+      || Boolean(evMissoes.concluiu);
+    if (precisaSalvar) {
+      sincronizar(estadoAndar);
+    }
+    return { evEstrelas, evMissoes, precisaSalvar };
+  }
+
+  return { estrelas, missoes, sincronizar, passo };
+}

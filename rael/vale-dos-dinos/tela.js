@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
 import { tocar } from '../../shared/sons.js';
 import { lancarConfete } from '../../shared/confete.js';
+import { registrarRodada } from '../../shared/descobertas.js';
+import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
 import { CAPITULOS_PRONTOS, FIGURA_OVO, ORDEM_DINOS } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
-import { criarEstadoEstrelas, passoEstrelas, resumoRegiao } from './estrelas.js';
+import { criarJogo } from './jogo.js';
+import { resumoRegiao } from './estrelas.js';
 import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
 import { criarVale } from './cena/terreno.js';
@@ -16,6 +19,7 @@ import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { criarMarcas } from './cena/marcas.js';
+import { criarMissoes3d } from './cena/missoes-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
@@ -118,7 +122,12 @@ if (!rend) {
   const marcas = criarMarcas();
   cena.add(marcas.grupo);
   const salvo = carregarSalvo();
-  const estadoEstrelas = criarEstadoEstrelas(salvo, { capitulos: CAPITULOS_PRONTOS });
+  const jogo = criarJogo(salvo, { capitulos: CAPITULOS_PRONTOS });
+  const estadoEstrelas = jogo.estrelas;
+  const estadoMissoes = jogo.missoes;
+  const missoes3d = criarMissoes3d();
+  cena.add(missoes3d.grupo);
+  const vProj = new THREE.Vector3();
   const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -157,6 +166,7 @@ if (!rend) {
       dino: estadoAndar.especie,
       x: estadoAndar.x,
       z: estadoAndar.z,
+      estadoMissoes,
       estadoEstrelas,
       capitulos: CAPITULOS_PRONTOS,
     });
@@ -275,13 +285,28 @@ if (!rend) {
     salvarAgora();
   }
 
+  function projetarBalao(dados) {
+    if (!dados) {
+      hud?.atualizarBalao(null);
+      return;
+    }
+    vProj.set(dados.mundo[0], dados.mundo[1], dados.mundo[2]).project(camera);
+    if (vProj.z > 1 || vProj.z < -1) {
+      hud?.atualizarBalao(null);
+      return;
+    }
+    const sx = (vProj.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-vProj.y * 0.5 + 0.5) * window.innerHeight;
+    if (sx < -40 || sx > window.innerWidth + 40 || sy < -40 || sy > window.innerHeight + 40) {
+      hud?.atualizarBalao(null);
+      return;
+    }
+    hud?.atualizarBalao({ visivel: true, x: sx, y: sy, figura: dados.figura, quantidade: dados.quantidade });
+  }
+
   function salvarAgora() {
     if (ehVistaFixa) return;
-    if (estadoAndar) {
-      salvo.dino = estadoAndar.especie;
-      salvo.posicao = { x: estadoAndar.x, z: estadoAndar.z, rumo: estadoAndar.rumo };
-    }
-    salvo.estrelas = [...estadoEstrelas.pegas];
+    jogo.sincronizar(estadoAndar);
     gravarSalvo(salvo);
   }
 
@@ -322,7 +347,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -388,6 +413,16 @@ if (!rend) {
     hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
     hud?.atualizarAjuda('falando');
     hud?.mostrarTela('jogo');
+  } else if (opcoesDev.vista === 'ovos') {
+    const d = colocarDino(especieInicial, 5.2, 10.8, -18, { modo: 'parado' });
+    posicionarCameraAtras(5.2, 10.8, -18, CAMERA_DE_TRAS[especieInicial]);
+    missoes3d.prepararVistaOvos(d);
+    hud?.atualizarEstrelas({ pegas: 8, total: 10 });
+    hud?.atualizarMissao({ quem: 'tri', figura: FIGURA_OVO, feitas: 2, total: 3 });
+    hud?.atualizarDinos({ sou: especieInicial, nascidos: ['rex'] });
+    hud?.atualizarAcao(FIGURA_OVO);
+    hud?.mostrarTela('jogo');
+    projetarBalao({ mundo: [7.2, V.alturaDoChao(7.2, 2.6) + 3.5, 2.6], figura: FIGURA_OVO, quantidade: 1 });
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
     telaAtual = 'escolha';
@@ -472,6 +507,7 @@ if (!rend) {
       retratos,
       salvo,
       estadoEstrelas,
+      estadoMissoes,
       estadoAndar,
       regiaoAtual: () => (estadoAndar ? V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id : null),
       alturaChaoCamera: () => V.alturaDoChao(camera.position.x, camera.position.z),
@@ -526,16 +562,23 @@ if (!rend) {
         tocar('respingo');
       }
 
-      const evEstrelas = passoEstrelas(estadoEstrelas, {
-        x: estadoAndar.x,
-        y: estadoAndar.y,
-        z: estadoAndar.z,
-        especie: estadoAndar.especie,
-        nascidos: salvo.nascidos,
-        capitulos: CAPITULOS_PRONTOS,
-      }, dt);
+      const { evEstrelas, evMissoes, precisaSalvar } = jogo.passo(estadoAndar, dt);
       if (evEstrelas.avisoDino) {
         hud?.mostrarAvisoDino(evEstrelas.avisoDino.especieNecessaria, evEstrelas.avisoDino.nascido);
+      }
+      if (evMissoes.pegou) {
+        tocar('pop');
+      }
+      for (const ent of evMissoes.entregou) {
+        missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
+        tocar('acerto');
+      }
+      if (evMissoes.concluiu) {
+        missoes3d.celebrarConclusao(evMissoes.concluiu.id);
+        tocar('vitoria');
+        lancarConfete();
+        const res = registrarRodada('vale-dos-dinos');
+        if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
       }
       const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
       if (evEstrelas.coletadas.length > 0) {
@@ -543,7 +586,6 @@ if (!rend) {
           efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
         }
         tocar('estrela');
-        salvarAgora();
         novaEstrelaTimer = 0.7;
         regiaoHudAtual = novaRegiao;
         atualizarHudEstrelas(regiaoHudAtual, true);
@@ -558,6 +600,16 @@ if (!rend) {
         novaEstrelaTimer = Math.max(0, novaEstrelaTimer - dt);
         if (novaEstrelaTimer === 0) atualizarHudEstrelas(regiaoHudAtual, false);
       }
+      if (precisaSalvar) {
+        salvarAgora();
+      }
+      hud?.atualizarMissao(missoes3d.resumoHudMissao(estadoMissoes));
+      if (estadoMissoes.carregando?.missaoId === 'm1' && Math.hypot(estadoAndar.x - V.NINHO.x, estadoAndar.z - V.NINHO.z) <= 8) {
+        hud?.atualizarAcao(FIGURA_OVO);
+      } else {
+        hud?.atualizarAcao(null);
+      }
+      missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { parado: opcoesDev.parado });
       estrelas3d.atualizar(estadoEstrelas, {
         t,
         parado: opcoesDev.parado,
@@ -566,10 +618,13 @@ if (!rend) {
         capitulos: CAPITULOS_PRONTOS,
       });
 
-      const avancou = evEstrelas.coletadas.length > 0;
+      const avancou = evEstrelas.coletadas.length > 0
+        || evMissoes.entregou.length > 0
+        || Boolean(evMissoes.concluiu);
       ajudaCtrl.atualizar(dt, { avancou });
       marcas.atualizar(dt, estadoAndar);
       camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
+      projetarBalao(missoes3d.balaoAtivo(estadoMissoes, estadoAndar));
       apontarSol(estadoAndar.x, estadoAndar.z, 30);
     } else {
       estrelas3d.atualizar(estadoEstrelas, {

@@ -37,6 +37,7 @@ export const ATIVIDADES_DESCOBERTAS = [
   { id: 'grande-premio', nome: 'Grande Prêmio do Rael', figura: 'corrida/carro-de-corrida', estreia: 'Primeira bandeirada', fa: 'Campeão das pistas' },
   { id: 'corrida-3d', nome: 'Corrida 3D', figura: 'corrida/carro-de-corrida', estreia: 'Primeira corrida 3D', fa: 'Piloto 3D' },
   { id: PASSEIO, nome: 'Passeio na Cidade', figura: 'carro', estreia: 'Primeiro passeio', fa: 'Motorista da cidade' },
+  { id: 'vale-dos-dinos', nome: 'Vale dos Dinos', figura: 'dinossauro', estreia: 'Primeira aventura', fa: 'Amigo dos dinos' },
 ];
 
 export const PAGINAS = [

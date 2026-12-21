@@ -445,7 +445,7 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
 
   it('entra no catálogo depois da Corrida 3D, com estreia, fã e cinco conquistas na página Cidade', () => {
     const atividades = ATIVIDADES_DESCOBERTAS.map(a => a.id);
-    expect(atividades.at(-1)).toBe(PASSEIO);
+    expect(atividades.at(-1)).toBe('vale-dos-dinos');
     expect(atividades.indexOf(PASSEIO)).toBe(atividades.indexOf('corrida-3d') + 1);
     expect(ATIVIDADES_DESCOBERTAS.find(a => a.id === PASSEIO)).toEqual({
       id: PASSEIO, nome: 'Passeio na Cidade', figura: 'carro', estreia: 'Primeiro passeio', fa: 'Motorista da cidade',
@@ -511,13 +511,26 @@ describe('Conquistas — Passeio na Cidade (P17)', () => {
     expect(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas).toEqual([]);
   });
 
-  it('“Explorador de brincadeiras” tem meta 12 e passa a exigir o Passeio na Cidade', () => {
+  it('“Explorador de brincadeiras” tem meta 13 e passa a exigir o Vale dos Dinos', () => {
     const explorador = CONQUISTAS.find(c => c.id === 'geral-todas');
-    expect(explorador.meta).toBe(12);
+    expect(explorador.meta).toBe(13);
     const armazenamento = criarArmazenamento();
-    ATIVIDADES_DESCOBERTAS.filter(a => a.id !== PASSEIO).forEach(a => registrarRodada(a.id, {}, armazenamento));
+    ATIVIDADES_DESCOBERTAS.filter(a => a.id !== 'vale-dos-dinos').forEach(a => registrarRodada(a.id, {}, armazenamento));
     expect(obterEstado(armazenamento).conquistas).not.toHaveProperty('geral-todas');
-    expect(ids(registrarRodada(PASSEIO, { feitos: passeio() }, armazenamento).conquistasNovas)).toContain('geral-todas');
+    const final = registrarRodada('vale-dos-dinos', {}, armazenamento);
+    expect(ids(final.conquistasNovas)).toContain('geral-todas');
+    expect(ids(final.conquistasNovas)).toContain('vale-dos-dinos-estreia');
+
+    // Quem já ganhou com 12 atividades num salvo antigo não perde a conquista.
+    const antigo = criarArmazenamento();
+    antigo.setItem('jogos-elis:descobertas', JSON.stringify({
+      versao: 2,
+      atividades: Object.fromEntries(
+        ATIVIDADES_DESCOBERTAS.filter(a => a.id !== 'vale-dos-dinos').map(a => [a.id, { rodadas: 1, ultimaEm: '2026-12-01T12:00:00.000Z' }]),
+      ),
+      conquistas: { 'geral-todas': '2026-12-01T12:00:00.000Z' },
+    }));
+    expect(obterAlbum(antigo).conquistas.find(c => c.id === 'geral-todas').ganha).toBe(true);
   });
 });
 

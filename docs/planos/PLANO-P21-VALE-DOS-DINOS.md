@@ -487,6 +487,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   “Explorador de brincadeiras” passa de 12 para 13; quem já ganhou não perde.
 - **Aceite:** o piloto faz a missão só com teclas; largar no meio, recarregar e continuar.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/missoes.js` (motor orientado a dados, tipos `levar` e `juntar`), `jogo.js`, `cena/missoes-3d.js` (mamãe Tricerátops, 3 ovos pintados, ovo na cabeça e pulo no ninho), `vale-dos-dinos` em `shared/conquistas-descobertas.js` (`estreia: 'Primeira aventura'`, `fa: 'Amigo dos dinos'`), atualização em `tests/conquistas-descobertas.test.js` (meta 13 + teste preservando salvo antigo), ligação em `tela.js` e `tests/vale-dos-dinos-missoes.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=ovos&parado`: `calls=42` (limite 80), `tri=237.644` (limite 250 mil), 0 erros. Captura: `docs/planos/p21-capturas/1d-ovos.jpg`.
+> - **Verificação:** `vale-dos-dinos-missoes.test.js` (2/2), `conquistas-descobertas.test.js` (68/68), `typecheck` e `build` (SW com 458 itens) limpos. `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** o piloto completo com teclas para as missões 1, 2 e 3 entra na Etapa 1F (`piloto-fase1.mjs`). Próxima: Etapa 1E (Missões 2 e 3, rugido, sustinho e fila).
+
 **1E · Missões 2 e 3**
 - Rugido (`rugido` novo em `shared/sons.js`, grave e curto, sem assustar), árvores com fruta e as 3 estrelas `rugido`.
 - `susto.js` (seção 4.6) e o som novo `risadinha`, que a 2B também usa.

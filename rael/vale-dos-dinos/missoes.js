@@ -1,0 +1,212 @@
+// missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
+// Suporta `tipo: 'levar'` (1, 2, 9, 11) e `tipo: 'juntar'` (3, 5). Item na mão nunca é salvo.
+
+import { MISSAO_POR_ID, MISSOES } from './dados.js';
+import * as V from './vale.js';
+
+export const RAIO_INICIAR_AMIGO = 8.0;
+export const RAIO_PEGAR_ITEM = 2.4;
+export const RAIO_PEGAR_FILHOTE = 2.6;
+export const RAIO_RUGIDO_FRUTA = 7.0;
+
+export function destinoDaMissao(def) {
+  if (!def?.destino) return null;
+  if (def.destino.ponto) {
+    const p = V.PONTO_POR_ID[def.destino.ponto];
+    return p ? { x: p.x, z: p.z, raio: def.destino.raio ?? 5 } : null;
+  }
+  return { x: def.destino.x, z: def.destino.z, raio: def.destino.raio ?? 5 };
+}
+
+export function criarEstadoMissoes(salvo = {}) {
+  const concluidas = {};
+  if (salvo.missoes && typeof salvo.missoes === 'object') {
+    for (const [id, v] of Object.entries(salvo.missoes)) {
+      if (v && typeof v === 'object') {
+        concluidas[id] = { feita: Boolean(v.feita), vezes: Math.max(0, Math.floor(Number(v.vezes) || 0)) };
+      }
+    }
+  }
+
+  let atual = null;
+  const parciais = {};
+  if (salvo.atual && MISSAO_POR_ID[salvo.atual.id]) {
+    const def = MISSAO_POR_ID[salvo.atual.id];
+    const itens = def.itens.map((_, i) => Boolean(salvo.atual.itens?.[i]));
+    if (!itens.every(Boolean)) {
+      atual = { id: def.id, itens };
+      parciais[def.id] = [...itens];
+    }
+  }
+
+  return {
+    atual,         // { id, itens: boolean[] } | null
+    parciais,      // { [id]: boolean[] }
+    concluidas,    // { [id]: { feita, vezes } }
+    carregando: null, // { missaoId, indice } | null
+    derrubados: {},   // { [missaoId]: { [indice]: { x, z } } }
+    seguindo: [],     // índices de filhotes seguindo na missão `juntar` ativa
+    emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
+  };
+}
+
+function garantirItens(estado, def) {
+  if (!estado.parciais[def.id]) {
+    estado.parciais[def.id] = def.itens.map(() => false);
+  }
+  return estado.parciais[def.id];
+}
+
+function ativarMissao(estado, def, eventos) {
+  if (estado.atual?.id === def.id) return;
+  const itens = garantirItens(estado, def);
+  estado.atual = { id: def.id, itens };
+  eventos.iniciou = def.id;
+}
+
+export function totalMissoesFeitas(estado) {
+  return Object.values(estado?.concluidas ?? {}).filter(m => m?.feita).length;
+}
+
+export function derrubarItensComRugido(estado, { x, z } = {}) {
+  const derrubados = [];
+  for (const def of MISSOES) {
+    if (!def.ativa || !def.requerRugido) continue;
+    if (estado.concluidas[def.id]?.feita) continue;
+    const itens = garantirItens(estado, def);
+    if (!estado.derrubados[def.id]) estado.derrubados[def.id] = {};
+    for (let i = 0; i < def.itens.length; i += 1) {
+      if (itens[i]) continue;
+      if (estado.derrubados[def.id][i]) continue;
+      if (estado.carregando?.missaoId === def.id && estado.carregando.indice === i) continue;
+      const arvore = V.PONTO_POR_ID[def.itens[i]];
+      if (!arvore) continue;
+      if (Math.hypot(arvore.x - x, arvore.z - z) > RAIO_RUGIDO_FRUTA) continue;
+      const ang = Math.atan2(z - arvore.z, x - arvore.x);
+      const fx = arvore.x + Math.cos(ang) * 1.9;
+      const fz = arvore.z + Math.sin(ang) * 1.9;
+      estado.derrubados[def.id][i] = { x: fx, z: fz };
+      derrubados.push({ missaoId: def.id, indice: i, de: { x: arvore.x, z: arvore.z }, para: { x: fx, z: fz } });
+    }
+  }
+  return derrubados;
+}
+
+function concluirMissao(estado, def, nascidos, eventos) {
+  const prev = estado.concluidas[def.id]?.vezes ?? 0;
+  estado.concluidas[def.id] = { feita: true, vezes: prev + 1 };
+  delete estado.parciais[def.id];
+  delete estado.derrubados[def.id];
+  if (estado.atual?.id === def.id) estado.atual = null;
+  if (estado.carregando?.missaoId === def.id) estado.carregando = null;
+  if (estado.emFilaId === def.id) {
+    estado.emFilaId = null;
+    estado.seguindo = [];
+  }
+  const totalFeitas = totalMissoesFeitas(estado);
+  const chocar = totalFeitas >= 3 && !nascidos.includes('tri') ? 'tri' : null;
+  eventos.concluiu = { id: def.id, totalFeitas, chocar };
+}
+
+export function passoMissoes(
+  estado,
+  { x, z, nascidos = ['rex'] } = {},
+) {
+  const eventos = {
+    iniciou: null,
+    pegou: null,       // { missaoId, indice }
+    entregou: [],      // [{ missaoId, indice, de, para }]
+    concluiu: null,    // { id, totalFeitas, chocar }
+  };
+
+  for (const def of MISSOES) {
+    if (!def.ativa) continue;
+    if (estado.concluidas[def.id]?.feita) continue;
+
+    const amigo = V.PONTO_POR_ID[def.amigo];
+    if (amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
+      if (!estado.carregando && estado.seguindo.length === 0) {
+        ativarMissao(estado, def, eventos);
+      }
+    }
+
+    const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
+    const dest = destinoDaMissao(def);
+
+    if (def.tipo === 'levar') {
+      // Pegar item se não estiver carregando nada.
+      if (!estado.carregando) {
+        for (let i = 0; i < def.itens.length; i += 1) {
+          if (itens[i]) continue;
+          let pos = null;
+          if (def.requerRugido) {
+            pos = estado.derrubados[def.id]?.[i] ?? null;
+          } else {
+            pos = V.PONTO_POR_ID[def.itens[i]] ?? null;
+          }
+          if (!pos) continue;
+          if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_PEGAR_ITEM) {
+            ativarMissao(estado, def, eventos);
+            estado.carregando = { missaoId: def.id, indice: i };
+            eventos.pegou = { missaoId: def.id, indice: i };
+            break;
+          }
+        }
+      }
+
+      // Entregar item carregado no destino fixo.
+      if (estado.carregando?.missaoId === def.id && dest) {
+        if (Math.hypot(dest.x - x, dest.z - z) <= dest.raio) {
+          const { indice } = estado.carregando;
+          estado.carregando = null;
+          itens[indice] = true;
+          if (estado.derrubados[def.id]) delete estado.derrubados[def.id][indice];
+          eventos.entregou.push({ missaoId: def.id, indice, de: { x, z }, para: { x: dest.x, z: dest.z } });
+          if (itens.every(Boolean)) {
+            concluirMissao(estado, def, nascidos, eventos);
+          }
+        }
+      }
+    } else if (def.tipo === 'juntar') {
+      // Encostar em filhote livre coloca ele na fila.
+      for (let i = 0; i < def.itens.length; i += 1) {
+        if (itens[i]) continue;
+        if (estado.emFilaId === def.id && estado.seguindo.includes(i)) continue;
+        const pos = V.PONTO_POR_ID[def.itens[i]];
+        if (!pos) continue;
+        if (Math.hypot(pos.x - x, pos.z - z) <= RAIO_PEGAR_FILHOTE) {
+          ativarMissao(estado, def, eventos);
+          estado.emFilaId = def.id;
+          estado.seguindo.push(i);
+          eventos.pegou = { missaoId: def.id, indice: i };
+        }
+      }
+
+      // Entregar todos os filhotes da fila no destino fixo (mesmo durante o sustinho da mamãe).
+      if (estado.emFilaId === def.id && estado.seguindo.length > 0 && dest) {
+        if (Math.hypot(dest.x - x, dest.z - z) <= dest.raio) {
+          const entreguesAgora = [...estado.seguindo];
+          estado.seguindo = [];
+          estado.emFilaId = null;
+          for (const indice of entreguesAgora) {
+            itens[indice] = true;
+            eventos.entregou.push({ missaoId: def.id, indice, de: { x, z }, para: { x: dest.x, z: dest.z } });
+          }
+          if (itens.every(Boolean)) {
+            concluirMissao(estado, def, nascidos, eventos);
+          }
+        }
+      }
+    }
+  }
+
+  return eventos;
+}
+
+export function sincronizarSalvoMissoes(estado, salvo) {
+  salvo.missoes = {};
+  for (const [id, v] of Object.entries(estado.concluidas)) {
+    salvo.missoes[id] = { feita: Boolean(v.feita), vezes: Math.max(0, Math.floor(Number(v.vezes) || 0)) };
+  }
+  salvo.atual = estado.atual ? { id: estado.atual.id, itens: [...estado.atual.itens] } : null;
+}
