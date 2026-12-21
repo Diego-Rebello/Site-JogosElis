@@ -110,6 +110,9 @@ function matrizDe(item) {
 
 const TIPOS_PEQUENOS = new Set(['denteLeao', 'samambaia', 'liquen', 'musgo', 'edelvais', 'alga']);
 
+/** Na folha 2 aparecem várias ilhas ao mesmo tempo: 80% das plantas rasteiras bastam, e o desenho cabe no teto. */
+const RASTEIRAS_NO_ALEM = 0.8;
+
 /**
  * Instancia árvores, pedras, plantas e corais das ilhas da folha.
  * Ilhas a mais de 1000 m da câmera são escondidas (exceto quando mostrarTudo = true).
@@ -143,15 +146,14 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
       const fabrica = FABRICAS[tipo];
       if (!fabrica) continue;
       const instGrupo = P.instanciar(fabrica(), matrizes);
-      const ehPequena = TIPOS_PEQUENOS.has(tipo);
       for (const child of instGrupo.children) {
         if (child.isInstancedMesh) {
-          child.userData.pequena = ehPequena;
+          child.userData.pequena = TIPOS_PEQUENOS.has(tipo);
           instancias.push(child);
           instanciasIlha.push(child);
         }
       }
-      if (ehPequena) {
+      if (TIPOS_PEQUENOS.has(tipo)) {
         pequenas.add(instGrupo);
       } else {
         grupo.add(instGrupo);
@@ -192,8 +194,8 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
         const vis = distBorda <= fimNevoa + 60;
         grupo.visible = vis;
         // Na folha 2 (com várias ilhas na névoa aberta), plantas rasteiras (< 1 m) só aparecem
-        // até 90 m da ilha (com 15 m elas brotavam na frente dela na chegada), sombras somem além de 60 m, e árvores/pedras da ilha
-        // vizinha além de 180 m caem pela metade.
+        // até 90 m da ilha (com 15 m elas brotavam na frente dela na chegada). As sombras somem além de 60 m,
+        // e as árvores e pedras da ilha vizinha caem pela metade além de 180 m.
         pequenas.visible = vis && distBorda <= 90;
         if (vis && instanciasIlha) {
           const fatorDist = distBorda > 180 ? 0.5 : 1;
@@ -202,8 +204,7 @@ export function criarEspalhamento(cena, { qualidade = 'normal', mudas = [], folh
             if (inst.userData.sombraOriginal === undefined) inst.userData.sombraOriginal = inst.castShadow;
             inst.castShadow = Boolean(inst.userData.sombraOriginal) && distBorda <= 60;
             const total = inst.userData.totalInstancias ?? inst.count;
-            const fItem = inst.userData.pequena ? f * 0.4 : f;
-            const alvo = Math.max(1, Math.ceil(total * fItem));
+            const alvo = Math.max(1, Math.ceil(total * f * (inst.userData.pequena ? RASTEIRAS_NO_ALEM : 1)));
             if (inst.count !== alvo) inst.count = alvo;
           }
         }

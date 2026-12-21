@@ -287,6 +287,29 @@ export function modeloAbelha() {
 // Flor da noite + mariposas
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Uma asa de borboleta ou mariposa, presa ao corpo em x = 0 e aberta para +x: dois lobos com a beirada mais
+ * escura, e meia faixa escura junto ao corpo. A outra asa é a mesma, espelhada (`scale.x = -1`).
+ */
+function geometriaDaAsa(largura, altura) {
+  const beirada = [[0, 0.1], [0.3, 0.5], [0.85, 0.66], [1, 0.4], [0.62, 0.02], [0.8, -0.3], [0.52, -0.62], [0.12, -0.4], [0, -0.1]];
+  const pos = [];
+  const cor = [];
+  const ponto = (x, y, z, luz) => { pos.push(x * largura, y * altura, z); cor.push(luz, luz, luz); };
+  for (let i = 0; i < beirada.length - 1; i += 1) {
+    ponto(0.16, 0, 0, 1);
+    ponto(...beirada[i + 1], 0, 0.62);
+    ponto(...beirada[i], 0, 0.62);
+  }
+  for (const z of [0.02, -0.02]) { // o corpo aparece dos dois lados
+    for (const [x, y] of [[0, -0.5], [0.09, -0.3], [0.09, 0.4], [0, -0.5], [0.09, 0.4], [0, 0.55]]) ponto(x, y, z, 0.12);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  return g;
+}
+
 export function florDaNoite() {
   const g = new THREE.Group();
   g.name = 'jardim-flor-da-noite';
@@ -325,14 +348,14 @@ export function florDaNoite() {
   // Mariposas orbitando a flor quando a Luz da lua está perto
   const mariposas = new THREE.Group();
   mariposas.position.y = 5.6;
-  const matMariposa = new THREE.MeshBasicMaterial({ color: 0xfff5e4, side: THREE.DoubleSide });
+  const matMariposa = new THREE.MeshBasicMaterial({ color: 0xf3e3c6, side: THREE.DoubleSide, vertexColors: true });
+  const geoMariposa = geometriaDaAsa(0.8, 0.75);
   const listaM = [];
   for (let i = 0; i < 6; i += 1) {
     const m = new THREE.Group();
-    const asa = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.65), matMariposa);
-    asa.position.x = 0.45;
-    const asa2 = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.65), matMariposa);
-    asa2.position.x = -0.45;
+    const asa = new THREE.Mesh(geoMariposa, matMariposa);
+    const asa2 = new THREE.Mesh(geoMariposa, matMariposa);
+    asa2.scale.x = -1;
     m.add(asa, asa2);
     mariposas.add(m);
     listaM.push({ g: m, asa, asa2, fase: (i / 6) * Math.PI * 2 });
@@ -390,8 +413,8 @@ export function criarBorboletasJardim(centro) {
   g.name = 'jardim-borboletas';
   const cores = [0xf6c945, 0xf26b9a, 0x9b6be8, 0xf4844b, 0x6ec7bd];
   const qtd = 18;
-  const geoAsa = new THREE.PlaneGeometry(0.9, 0.7);
-  const matAsa = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const geoAsa = geometriaDaAsa(0.9, 0.85);
+  const matAsa = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, vertexColors: true });
   const inst = new THREE.InstancedMesh(geoAsa, matAsa, qtd * 2);
   const corTmp = new THREE.Color();
   const lista = [];
@@ -418,7 +441,7 @@ export function criarBorboletasJardim(centro) {
         dummy.updateMatrix();
         const bat = Math.sin(t * 16 + b.fase) * 0.85;
         for (let s = 0; s < 2; s += 1) {
-          asaTmp.position.set(s === 0 ? -0.45 : 0.45, 0, 0);
+          asaTmp.scale.x = s === 0 ? -1 : 1;
           asaTmp.rotation.set(0, s === 0 ? bat : -bat, 0);
           asaTmp.updateMatrix();
           asaTmp.matrix.premultiply(dummy.matrix);

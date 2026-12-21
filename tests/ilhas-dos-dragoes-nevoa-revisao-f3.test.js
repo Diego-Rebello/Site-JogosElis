@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as pedacoAlem from '../Games/ilhas-dos-dragoes/alem.js';
 import { definirAlem } from '../Games/ilhas-dos-dragoes/alem-ponte.js';
 import { dormirNoNinho } from '../Games/ilhas-dos-dragoes/jogo.js';
-import { caixaDaParedeDeNevoa, criarCenaDoAlem } from '../Games/ilhas-dos-dragoes/cena/alem.js';
+import { caixasDaParedeDeNevoa, criarCenaDoAlem } from '../Games/ilhas-dos-dragoes/cena/alem.js';
 import { paredeDeNevoa } from '../Games/ilhas-dos-dragoes/cena/pecas-alem.js';
 import { alturaDoTerreno, definirIlhasExtras } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
@@ -181,11 +181,11 @@ describe('Revisão da Fase 3 — noite e frutos', () => {
 });
 
 describe('Revisão da Fase 3: o desenho no acampamento', () => {
-  it('a caixa cobre a parede de névoa inteira, em qualquer momento do balanço', () => {
+  it('as caixas cobrem a parede de névoa inteira, em qualquer momento do balanço', () => {
     for (const folha of [1, 2]) {
       const parede = paredeDeNevoa({ lado: folha === 1 ? -1 : 1 });
       parede.position.x = folha === 1 ? PASSAGEM.ida.x : PASSAGEM.volta.x;
-      const caixa = caixaDaParedeDeNevoa(folha);
+      const caixa = caixasDaParedeDeNevoa(folha).reduce((a, b) => a.union(b), new THREE.Box3());
       for (let t = 0; t < 120; t += 7) {
         parede.userData.atualizar(t);
         parede.updateMatrixWorld(true);
@@ -212,6 +212,13 @@ describe('Revisão da Fase 3: o desenho no acampamento', () => {
     };
     expect(olhar(2000)).toBe(false);
     expect(olhar(0)).toBe(true);
+    // de lado para leste, a parede continua atrás dela (uma caixa só errava aqui)
+    for (const rumo of [70, 115]) {
+      const r = (rumo * Math.PI) / 180;
+      camera.lookAt(1082 + Math.sin(r) * 100, 8, 14 - Math.cos(r) * 100);
+      alem.atualizar(1, criarFixtureFase3('danca'), { posCam: camera.position, camera, fimNevoa: 650 });
+      expect(parede.visible, `rumo ${rumo}`).toBe(false);
+    }
   });
 
   it('os amigos de longe viram estátua no mesmo lugar, e voltam a ser dragão de perto', () => {

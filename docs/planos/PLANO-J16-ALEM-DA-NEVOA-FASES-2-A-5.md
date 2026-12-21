@@ -460,6 +460,32 @@ Misteriosa não mudam; terminada a Fase 2, nenhuma pista manda para o Jardim nem
 
 ### Fase 3 — Jardim Gigante
 
+**Revisão do Claude (2026-12-21).** A R6 e as 5 etapas foram feitas pelo Gemini. Os testes passavam, mas chamavam as
+funções puras. Jogando com as teclas (`j16-nevoa-r6/piloto-fase3.mjs`, nos 3 níveis) apareceram estes defeitos, agora
+corrigidos e cobertos por `tests/ilhas-dos-dragoes-nevoa-revisao-f3.test.js`:
+
+| # | O defeito | O que mudou |
+|---|---|---|
+| 1 | **As flores abriam sem pétalas:** só aparecia o miolo | As pétalas aparecem, nas 4 cores |
+| 2 | **A história travava** no Desafio se ela fechasse com Esc a última pergunta de fração | Falar com o dragão-nuvem refaz a pergunta |
+| 3 | A seta levava a um botão sem ela ter pólen, e nada explicava. As flores da dança não davam pólen | A seta leva primeiro a uma flor aberta; qualquer flor aberta dá pólen; um aviso diz o que falta |
+| 4 | Os 12 botões da missão eram iguais aos 46 de enfeite | Os da missão são maiores e têm a cor da flor; os outros são verdinhos |
+| 5 | Flores e botões respondiam com ela voando a qualquer altura | A altura conta |
+| 6 | A abelha não dançava: “Ver de novo” e “devagar” não faziam nada | Ela percorre a dança; “devagar” é metade da velocidade |
+| 7 | O painel mostrava fração errada (5/8 como 1/2) e entregava a resposta da pergunta | `3/12` durante a pergunta, `= 1/4` só depois |
+| 8 | Uma flor boa já achada contava como engano | Não conta, e a ordem das 3 é livre |
+| 9 | O Sol sumia da bússola quando estava fora da faixa | Fica na beirada, do lado certo |
+| 10 | Dormir no Ninho perdia o que acontecia de noite na ilha, e o jardim se abria na frente dela | Os dois caminhos de dormir valem; às 6 h o jardim só abre se ela não estiver olhando |
+| 11 | O acampamento chegava a 344 chamadas e 323 mil triângulos (teto: 330 e 280 mil) | Dragões de longe viram estátua, e a parede de névoa sai do desenho quando está atrás da câmera. As sombras dos dragões ficam, com 80% das plantas rasteiras (o fechamento tinha deixado 40%, sem sombras) |
+| 12 | Borboletas e mariposas eram retângulos | Têm asas, corpo e beirada escura |
+
+**Para o Diego:** o ponto mais pesado (acampamento, com o 1.º farol aceso) fica em uns 279 mil triângulos no Bonito, perto
+do teto de 280 mil. A Fase 4 precisa medir ali antes de acrescentar o Buraco Azul.
+
+Conferido: 1.612 testes passando, `typecheck` e `build` limpos, piloto nos 3 níveis sem falha,
+`npm run conferir` com 33 páginas e 0 erros. Às vezes ele acusa “Transition was skipped” na página inicial (cliques rápidos
+nos filtros): acontece também no commit da Fase 2.
+
 #### R6 — Referência
 **Entra:** as cenas e telas da seção 2. **Aceite:** ok do Diego.
 

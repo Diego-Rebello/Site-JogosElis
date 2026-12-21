@@ -41,6 +41,7 @@ node docs/planos/j16-nevoa-r6/capturar.mjs http://localhost:5173
 - `telas.js` é um desenho parado. No jogo a abelha anda na dança, “Ver de novo” recomeça e “devagar” é metade da velocidade.
 - `pecas-jardim.js`: as pétalas voltaram a aparecer (a malha saía vazia); os 12 botões da missão são coloridos e maiores,
   os outros são verdinhos; o rabo ficou contínuo e afina na ponta; o pólen virou poeirinha nas asas.
+- Borboletas e mariposas ganharam asas de verdade (eram retângulos).
 - `jardim-gigante.js`: um fruto que nascia dentro de um caule mudou de lugar.
 - As capturas `jogo-f3-*.jpg` são do jogo de verdade, tiradas pelo `piloto-fase3.mjs`, que joga a ilha inteira:
   `node docs/planos/j16-nevoa-r6/piloto-fase3.mjs http://localhost:5173 aventura docs/planos/j16-nevoa-r6/capturas`

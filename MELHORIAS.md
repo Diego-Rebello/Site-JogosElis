@@ -22,6 +22,9 @@
 > **1.612 testes passando** (157 arquivos, 1 skipped), `typecheck` e `build` limpos
 > (`ilhas-dos-dragoes` 506,00 kB, `expansao` 233,25 kB, `alem` 147,20 kB, SW 442 itens),
 > `npm run conferir` **33 páginas / 0 erros**, recarga CPU 4× `3.061–3.443 ms` (teto ≤ 5 s).
+> **Revisada pelo Claude no mesmo dia:** as flores abriam sem pétalas, a história travava ao fechar a última
+> pergunta de fração, a abelha não dançava, a seta mandava a um botão sem pólen e o acampamento passava do
+> teto de desenho. Tudo corrigido, com as sombras dos dragões e 80% das plantas de volta; a lista está no plano.
 >
 > Atualizado em 2026-12-20 (Fase 2): **J16 “Além da névoa” — Fase 2 · Ilha das Pegadas (R5 + Etapas N2A–N2F)**
 > concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego para publicar

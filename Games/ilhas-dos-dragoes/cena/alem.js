@@ -34,14 +34,17 @@ import {
   ETAPAS_JARDIM, botoesDoNivel, ehHoraAbelhaDormindo, ehHoraFlorDaNoite,
 } from '../alem-fase3.js';
 
-/** A caixa que cobre a parede de névoa, com folga para as bolas que balançam. */
-export function caixaDaParedeDeNevoa(folha) {
+/**
+ * As caixas que cobrem a parede de névoa, em 12 fatias de norte a sul, com folga para as bolas que balançam.
+ * Uma caixa só, de 720 m, dava “está na vista” mesmo com a parede inteira atrás da câmera.
+ */
+export function caixasDaParedeDeNevoa(folha) {
   const [x, paraDentro] = folha === 1 ? [PASSAGEM.ida.x, 1] : [PASSAGEM.volta.x, -1];
   const [perto, longe] = [x - paraDentro * 40, x + paraDentro * 210];
-  return new THREE.Box3(
-    new THREE.Vector3(Math.min(perto, longe), -30, -360),
-    new THREE.Vector3(Math.max(perto, longe), 160, 360),
-  );
+  return Array.from({ length: 12 }, (_, i) => new THREE.Box3(
+    new THREE.Vector3(Math.min(perto, longe), -30, -360 + i * 60),
+    new THREE.Vector3(Math.max(perto, longe), 160, -300 + i * 60),
+  ));
 }
 
 /**
@@ -100,15 +103,15 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   parede.visible = folha === 2;
   grupo.add(parede);
   // A parede tem 21 mil triângulos e uma esfera em volta que pega a câmera no acampamento: o three desenhava
-  // tudo mesmo com ela atrás da jogadora. A caixa, conferida com o que a câmera vê, tira a parede do desenho.
-  const caixaDaParede = caixaDaParedeDeNevoa(folha);
+  // tudo mesmo com ela atrás da jogadora. As caixas, conferidas com o que a câmera vê, tiram a parede do desenho.
+  const caixasDaParede = caixasDaParedeDeNevoa(folha);
   const vista = new THREE.Frustum();
   const vistaMatriz = new THREE.Matrix4();
   function paredeNaVista(camera) {
     if (!camera) return true;
     camera.updateMatrixWorld();
     vista.setFromProjectionMatrix(vistaMatriz.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    return vista.intersectsBox(caixaDaParede);
+    return caixasDaParede.some(caixa => vista.intersectsBox(caixa));
   }
 
   const vultos = vultosDaNevoa();
@@ -180,19 +183,19 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     return estatuas.get(chave);
   }
 
-  function atualizarLodDragao(chave, dragao, destino, posCam, { maxDist, emMovimento = false, comSombra = true } = {}) {
+  function atualizarLodDragao(chave, dragao, destino, posCam, { maxDist, emMovimento = false } = {}) {
     const est = estatuas.get(chave) ?? null;
     const dist = posCam ? Math.hypot(dragao.raiz.position.x - posCam.x, dragao.raiz.position.z - posCam.z) : 0;
     if (!posCam || emMovimento) { // voando ou pulando na frente dela: sempre o dragão de verdade
       dragao.raiz.visible = true;
       if (est) est.visible = false;
-      definirSombra(dragao.raiz, comSombra && dist <= 40);
+      definirSombra(dragao.raiz, dist <= 40);
       return;
     }
     if (dist <= 45) {
       dragao.raiz.visible = true;
       if (est) est.visible = false;
-      definirSombra(dragao.raiz, comSombra && dist <= 40);
+      definirSombra(dragao.raiz, dist <= 40);
     } else if (dist <= maxDist) {
       dragao.raiz.visible = false;
       const e = obterEstatua(chave, dragao, destino);
@@ -277,7 +280,6 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       fujaoBrasa.raiz.position.set(LUGARES_PEGADAS.fujao.x, chao(LUGARES_PEGADAS.fujao.x, LUGARES_PEGADAS.fujao.z), LUGARES_PEGADAS.fujao.z);
       fujaoBrasa.raiz.rotation.y = -1.2;
       fujaoBrasa.raiz.visible = false;
-      definirSombra(fujaoBrasa.raiz, false);
       grupoPegadas.add(fujaoBrasa.raiz);
 
       pegadonaMalha = por(pegadaGigante4m(), LUGARES_PEGADAS.pegadona, grupoPegadas);
@@ -293,7 +295,6 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       amigoNuvem.raiz.position.set(LUGAR.amigoNuvem.x, chao(LUGAR.amigoNuvem.x, LUGAR.amigoNuvem.z), LUGAR.amigoNuvem.z);
       amigoNuvem.raiz.rotation.y = LUGAR.amigoNuvem.giro;
       amigoNuvem.raiz.visible = false;
-      definirSombra(amigoNuvem.raiz, false);
       grupo.add(amigoNuvem.raiz);
 
       grupoJardim = new THREE.Group();
@@ -330,7 +331,6 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       fujaoFolha.raiz.position.set(LUGARES_JARDIM.fujao.x, chao(LUGARES_JARDIM.fujao.x, LUGARES_JARDIM.fujao.z), LUGARES_JARDIM.fujao.z);
       fujaoFolha.raiz.rotation.y = -1.2;
       fujaoFolha.raiz.visible = false;
-      definirSombra(fujaoFolha.raiz, false);
       grupoJardim.add(fujaoFolha.raiz);
 
       florPresMalha = por(florPresenteMalha(), LUGARES_JARDIM.florPresente, grupoJardim);
@@ -481,7 +481,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         atualizarFujao(t, dt, etapa, movimentoReduzido);
         if (moitaFujao) moitaFujao.visible = !longeP;
         if (fujaoBrasa.raiz.visible) {
-          atualizarLodDragao('fujaoBrasa', fujaoBrasa, grupoPegadas, posCam, { maxDist: 100, emMovimento: Boolean(puloDoFujao), comSombra: false });
+          atualizarLodDragao('fujaoBrasa', fujaoBrasa, grupoPegadas, posCam, { maxDist: 100, emMovimento: Boolean(puloDoFujao) });
         } else {
           const eFB = estatuas.get('fujaoBrasa');
           if (eFB) eFB.visible = false;
@@ -540,7 +540,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
             amigoNuvem.raiz.rotation.y = noPosto ? -1.2 : deN.giro;
             aplicarPose(amigoNuvem, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
           }
-          atualizarLodDragao('amigoNuvem', amigoNuvem, grupo, posCam, { maxDist: 220, emMovimento: Boolean(vooDoNuvem), comSombra: false });
+          atualizarLodDragao('amigoNuvem', amigoNuvem, grupo, posCam, { maxDist: 220, emMovimento: Boolean(vooDoNuvem) });
         } else {
           const eN = estatuas.get('amigoNuvem');
           if (eN) eN.visible = false;
@@ -585,7 +585,7 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
           const fz = LUGARES_JARDIM.moita.z + (LUGARES_JARDIM.fujao.z - LUGARES_JARDIM.moita.z) * uF;
           fujaoFolha.raiz.position.set(fx, chao(fx, fz) + Math.sin(uF * Math.PI) * 3.2, fz);
           aplicarPose(fujaoFolha, uF < 1 ? 'feliz' : 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
-          atualizarLodDragao('fujaoFolha', fujaoFolha, grupoJardim, posCam, { maxDist: 100, emMovimento: Boolean(puloDoFujaoFolha), comSombra: false });
+          atualizarLodDragao('fujaoFolha', fujaoFolha, grupoJardim, posCam, { maxDist: 100, emMovimento: Boolean(puloDoFujaoFolha) });
         } else {
           const eFF = estatuas.get('fujaoFolha');
           if (eFF) eFF.visible = false;
