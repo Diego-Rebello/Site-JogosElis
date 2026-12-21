@@ -1,10 +1,12 @@
-// missoes-3d.js — desenho 3D das missões da Fase 1 (mamães, ovos, frutas e filhotes).
-// Baseado em docs/planos/p21-referencia/cena.js.
+// missoes-3d.js — desenho 3D das missões da Fase 1 (mamães, ovos, árvores com fruta, filhotes e sustinho).
+// Baseado em docs/planos/p21-referencia/cena.js e seção 4.6/5 do PLANO-P21.
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
-import { FIGURA_OVO, MISSAO_POR_ID } from '../dados.js';
+import { FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_OVO, MISSAO_POR_ID } from '../dados.js';
 import * as V from '../vale.js';
 import { criarDino, posar } from './dinos.js';
+import { geoSamambaiacu, materialDePlanta } from './plantas.js';
+import { criarAmigoSusto, dispararSusto, passoSusto } from '../susto.js';
 
 const POS_OVOS_NO_NINHO = [
   [-0.85, 0.52, -0.45],
@@ -19,7 +21,21 @@ const OFFSET_CABECA = Object.freeze({
   ptero: 0.52,
 });
 
+const CORES_FILHOTES_M3 = [
+  ['tri', null, null],
+  ['tri', 0xffb347, 0xd97b1f],
+  ['rex', 0x6cc9c0, 0x2f8f8a],
+  ['braq', null, null],
+];
+
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
+
+export const OBSTACULOS_MISSOES = Object.freeze(
+  ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].map((id) => {
+    const p = V.PONTO_POR_ID[id];
+    return Object.freeze({ x: p.x, z: p.z, raio: 0.45, tipo: 'samambaiacu' });
+  }),
+);
 
 export function criarMissoes3d() {
   const grupo = new THREE.Group();
@@ -27,7 +43,7 @@ export function criarMissoes3d() {
 
   // ---- Missão 1: mamãe tricerátops e 3 ovos pintados
   const m1MaePos = V.PONTO_POR_ID['m1-mae'];
-  const m1Mae = criarDino('tri');
+  const m1Mae = criarDino('tri', { detalhe: 'leve' });
   m1Mae.raiz.position.set(m1MaePos.x, V.alturaDoChao(m1MaePos.x, m1MaePos.z), m1MaePos.z);
   m1Mae.raiz.rotation.y = giroDoRumo(210);
   grupo.add(m1Mae.raiz);
@@ -41,7 +57,99 @@ export function criarMissoes3d() {
     return { id, obj, origem: p, pulo: null };
   });
 
+  // ---- Missão 2: filhote de braquiossauro e 3 árvores com fruta
+  const m2FilhotePos = V.PONTO_POR_ID['m2-filhote'];
+  const m2Filhote = criarDino('braq', { bebe: true });
+  m2Filhote.raiz.position.set(m2FilhotePos.x, V.alturaDoChao(m2FilhotePos.x, m2FilhotePos.z), m2FilhotePos.z);
+  m2Filhote.raiz.rotation.y = giroDoRumo(140);
+  grupo.add(m2Filhote.raiz);
+
+  const matPlanta = materialDePlanta();
+  const geoArvore = geoSamambaiacu();
+  const geoFruta = new THREE.SphereGeometry(0.42, 12, 10);
+  const matFruta = new THREE.MeshStandardMaterial({
+    color: 0xff8a2b,
+    emissive: 0xff6a1a,
+    emissiveIntensity: 0.25,
+    roughness: 0.45,
+  });
+
+  const frutas = ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].map((id) => {
+    const p = V.PONTO_POR_ID[id];
+    const arvore = new THREE.Mesh(geoArvore, matPlanta);
+    arvore.position.set(p.x, V.alturaDoChao(p.x, p.z) - 0.06, p.z);
+    arvore.castShadow = true;
+    arvore.receiveShadow = true;
+    grupo.add(arvore);
+
+    const obj = new THREE.Mesh(geoFruta, matFruta);
+    obj.position.set(p.x, V.alturaDoChao(p.x, p.z) + 4.3, p.z);
+    obj.castShadow = true;
+    grupo.add(obj);
+    return { id, arvore: p, arvoreMalha: arvore, obj, queda: null };
+  });
+
+  // ---- Missão 3: mamãe Tiranossauro e 4 filhotes em fila
+  const m3MaePos = V.PONTO_POR_ID['m3-mae'];
+  const m3Mae = criarDino('rex', { detalhe: 'leve' });
+  m3Mae.raiz.position.set(m3MaePos.x, V.alturaDoChao(m3MaePos.x, m3MaePos.z), m3MaePos.z);
+  m3Mae.raiz.rotation.y = giroDoRumo(110);
+  grupo.add(m3Mae.raiz);
+
+  const filhotesM3 = ['m3-filhote-1', 'm3-filhote-2', 'm3-filhote-3', 'm3-filhote-4'].map((id, i) => {
+    const p = V.PONTO_POR_ID[id];
+    const [especie, cor, escuro] = CORES_FILHOTES_M3[i];
+    const d = criarDino(especie, { bebe: true, cor, escuro });
+    d.raiz.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
+    d.raiz.rotation.y = giroDoRumo(140 + i * 25);
+    grupo.add(d.raiz);
+    return { id, origem: p, dino: d, indice: i };
+  });
+
+  // ---- Estado do sustinho (D9)
+  const amigosSusto = [
+    criarAmigoSusto({ id: 'm1-mae', x: m1MaePos.x, z: m1MaePos.z, rumo: 210, raio: 0.9 }),
+    criarAmigoSusto({ id: 'm2-filhote', x: m2FilhotePos.x, z: m2FilhotePos.z, rumo: 140, raio: 0.5 }),
+    criarAmigoSusto({ id: 'm3-mae', x: m3MaePos.x, z: m3MaePos.z, rumo: 110, raio: 0.85 }),
+    ...filhotesM3.map(f => criarAmigoSusto({ id: f.id, x: f.origem.x, z: f.origem.z, rumo: 140 + f.indice * 25, raio: 0.45 })),
+  ];
+  const sustoPorId = new Map(amigosSusto.map(a => [a.id, a]));
+
   let festaM1 = 0;
+  let comerM2 = 0;
+  let festaM3 = 0;
+
+  function acionarSusto({ x, z, obstaculos = [], estadoMissoes = null, fila = null }) {
+    // Filhotes na fila só dão pulinho e riem, sem sair da fila; sincroniza a posição atual na fila.
+    for (const f of filhotesM3) {
+      const s = sustoPorId.get(f.id);
+      if (!s) continue;
+      const naFila = Boolean(estadoMissoes?.emFilaId === 'm3' && estadoMissoes.seguindo.includes(f.indice));
+      s.naFila = naFila;
+      if (naFila && fila?.filhotes?.[f.id]) {
+        s.x = fila.filhotes[f.id].x;
+        s.z = fila.filhotes[f.id].z;
+      }
+    }
+    return dispararSusto(amigosSusto, { x, z, obstaculos });
+  }
+
+  function animarQuedaFrutas(derrubados) {
+    for (const item of derrubados) {
+      if (item.missaoId !== 'm2' || !frutas[item.indice]) continue;
+      const f = frutas[item.indice];
+      f.queda = {
+        deX: item.de.x,
+        deY: V.alturaDoChao(item.de.x, item.de.z) + 4.3,
+        deZ: item.de.z,
+        paraX: item.para.x,
+        paraY: V.alturaDoChao(item.para.x, item.para.z) + 0.45,
+        paraZ: item.para.z,
+        idade: 0,
+        duracao: 0.55,
+      };
+    }
+  }
 
   function celebrarEntrega(missaoId, indice) {
     if (missaoId === 'm1' && ovos[indice]) {
@@ -57,25 +165,55 @@ export function criarMissoes3d() {
         duracao: 0.45,
       };
       festaM1 = 1.4;
+    } else if (missaoId === 'm2') {
+      comerM2 = 1.5;
+    } else if (missaoId === 'm3') {
+      festaM3 = 1.4;
     }
   }
 
   function celebrarConclusao(missaoId) {
     if (missaoId === 'm1') festaM1 = 3.2;
+    if (missaoId === 'm2') comerM2 = 3.0;
+    if (missaoId === 'm3') festaM3 = 3.2;
   }
 
-  function atualizar(dt, t, estadoMissoes, dinoAtivo = null, { parado = false } = {}) {
-    // Mamãe Tricerátops (M1)
+  function aplicarSustoNoDino(dino, s, yExtra = 0) {
+    dino.raiz.position.set(s.x, V.alturaDoChao(s.x, s.z) + yExtra + s.puloY, s.z);
+    dino.raiz.rotation.y = giroDoRumo(s.rumo);
+    if (dino.ossos?.cabeca) {
+      const base = dino.bebe ? (dino.especie === 'braq' ? 2.3 : 1.5) : 1;
+      dino.ossos.cabeca.scale.setScalar(s.olhosGrandes ? base * 1.12 : base);
+    }
+  }
+
+  function atualizar(dt, t, estadoMissoes, dinoAtivo = null, { fila = null, parado = false } = {}) {
+    if (!parado) {
+      passoSusto(amigosSusto, dt, {
+        xRex: dinoAtivo?.raiz.position.x ?? 0,
+        zRex: dinoAtivo?.raiz.position.z ?? 0,
+      });
+    }
+
+    // Só desenha os amigos/itens da missão que estão perto da câmera — mantém triângulos <= 250 mil.
+    const refX = dinoAtivo?.raiz.position.x ?? 0;
+    const refZ = dinoAtivo?.raiz.position.z ?? 0;
+    const perto = (px, pz, max = 45) => Math.hypot(px - refX, pz - refZ) <= max;
+
+    // M1: Mamãe Tricerátops
+    const sM1 = sustoPorId.get('m1-mae');
+    m1Mae.raiz.visible = perto(sM1.x, sM1.z, 48);
+    let extraM1 = 0;
     if (festaM1 > 0 && !parado) {
       festaM1 = Math.max(0, festaM1 - dt);
-      const pulo = Math.abs(Math.sin(t * 7)) * 0.45;
-      m1Mae.raiz.position.y = V.alturaDoChao(m1MaePos.x, m1MaePos.z) + pulo;
-    } else {
-      m1Mae.raiz.position.y = V.alturaDoChao(m1MaePos.x, m1MaePos.z);
+      extraM1 = Math.abs(Math.sin(t * 7)) * 0.45;
     }
-    posar(m1Mae, { modo: 'parado', t });
+    if (m1Mae.raiz.visible) {
+      posar(m1Mae, { modo: sM1.fase === 'correndo' || sM1.fase === 'voltando' ? 'andar' : 'parado', t, passo: t * 9 });
+      aplicarSustoNoDino(m1Mae, sM1, extraM1);
+    }
 
-    // Ovos (M1)
+    // M1: Ovos
     const m1Concluida = Boolean(estadoMissoes?.concluidas?.m1?.feita);
     const m1Itens = estadoMissoes?.atual?.id === 'm1'
       ? estadoMissoes.atual.itens
@@ -94,7 +232,6 @@ export function criarMissoes3d() {
         if (u >= 1) o.pulo = null;
         continue;
       }
-
       if (m1Concluida || m1Itens[i]) {
         const [ox, oy, oz] = POS_OVOS_NO_NINHO[i];
         o.obj.position.set(V.NINHO.x + ox, 2.35 + oy, V.NINHO.z + oz);
@@ -106,9 +243,105 @@ export function criarMissoes3d() {
         o.obj.position.set(vCabeca.x, vCabeca.y + off, vCabeca.z);
         o.obj.rotation.z = 0;
       } else {
-        const y = V.alturaDoChao(o.origem.x, o.origem.z);
-        o.obj.position.set(o.origem.x, y, o.origem.z);
+        o.obj.position.set(o.origem.x, V.alturaDoChao(o.origem.x, o.origem.z), o.origem.z);
         o.obj.rotation.z = 0;
+      }
+    }
+
+    // M2: Filhote Braquiossauro
+    const sM2 = sustoPorId.get('m2-filhote');
+    if (comerM2 > 0 && !parado) comerM2 = Math.max(0, comerM2 - dt);
+    m2Filhote.raiz.visible = perto(sM2.x, sM2.z, 42);
+    if (m2Filhote.raiz.visible) {
+      posar(m2Filhote, {
+        modo: comerM2 > 0 ? 'comer' : (sM2.fase === 'correndo' || sM2.fase === 'voltando' ? 'andar' : 'parado'),
+        t,
+        passo: t * 9,
+      });
+      aplicarSustoNoDino(m2Filhote, sM2, 0);
+    }
+
+    // M2: Frutas
+    const m2Concluida = Boolean(estadoMissoes?.concluidas?.m2?.feita);
+    const m2Itens = estadoMissoes?.atual?.id === 'm2'
+      ? estadoMissoes.atual.itens
+      : (estadoMissoes?.parciais?.m2 ?? [false, false, false]);
+    for (let i = 0; i < frutas.length; i += 1) {
+      const f = frutas[i];
+      f.arvoreMalha.visible = perto(f.arvore.x, f.arvore.z, 48);
+      if (f.queda && !parado) {
+        f.queda.idade += dt;
+        const u = Math.min(1, f.queda.idade / f.queda.duracao);
+        const quique = u > 0.7 ? Math.sin(((u - 0.7) / 0.3) * Math.PI) * 0.65 : 0;
+        f.obj.visible = true;
+        f.obj.position.set(
+          f.queda.deX + (f.queda.paraX - f.queda.deX) * u,
+          f.queda.deY + (f.queda.paraY - f.queda.deY) * u * u + quique,
+          f.queda.deZ + (f.queda.paraZ - f.queda.deZ) * u,
+        );
+        if (u >= 1) f.queda = null;
+        continue;
+      }
+      if (m2Concluida || m2Itens[i]) {
+        f.obj.visible = false;
+      } else if (estadoMissoes?.carregando?.missaoId === 'm2' && estadoMissoes.carregando.indice === i && dinoAtivo) {
+        f.obj.visible = true;
+        dinoAtivo.raiz.updateMatrixWorld(true);
+        dinoAtivo.ossos.cabeca.getWorldPosition(vCabeca);
+        f.obj.position.set(vCabeca.x, vCabeca.y + (OFFSET_CABECA[dinoAtivo.especie] ?? 0.72), vCabeca.z);
+      } else if (estadoMissoes?.derrubados?.m2?.[i]) {
+        const d = estadoMissoes.derrubados.m2[i];
+        f.obj.visible = true;
+        f.obj.position.set(d.x, V.alturaDoChao(d.x, d.z) + 0.45 + (parado ? 0 : Math.sin(t * 3 + i) * 0.08), d.z);
+      } else {
+        f.obj.visible = true;
+        f.obj.position.set(f.arvore.x, V.alturaDoChao(f.arvore.x, f.arvore.z) + 4.3, f.arvore.z);
+      }
+    }
+
+    // M3: Mamãe Rex
+    const sM3 = sustoPorId.get('m3-mae');
+    let extraM3 = 0;
+    if (festaM3 > 0 && !parado) {
+      festaM3 = Math.max(0, festaM3 - dt);
+      extraM3 = Math.abs(Math.sin(t * 7)) * 0.45;
+    }
+    m3Mae.raiz.visible = perto(sM3.x, sM3.z, 45);
+    if (m3Mae.raiz.visible) {
+      posar(m3Mae, { modo: sM3.fase === 'correndo' || sM3.fase === 'voltando' ? 'andar' : 'parado', t, passo: t * 9 });
+      aplicarSustoNoDino(m3Mae, sM3, extraM3);
+    }
+
+    // M3: Filhotes
+    const m3Concluida = Boolean(estadoMissoes?.concluidas?.m3?.feita);
+    const m3Itens = estadoMissoes?.atual?.id === 'm3'
+      ? estadoMissoes.atual.itens
+      : (estadoMissoes?.parciais?.m3 ?? [false, false, false, false]);
+    for (let i = 0; i < filhotesM3.length; i += 1) {
+      const f = filhotesM3[i];
+      const sf = sustoPorId.get(f.id);
+      if (m3Concluida || m3Itens[i]) {
+        const ang = (i - 1.5) * 0.55;
+        const fx = m3MaePos.x + Math.sin(ang) * 3.2;
+        const fz = m3MaePos.z + Math.cos(ang) * 3.2;
+        f.dino.raiz.visible = perto(fx, fz, 55);
+        if (f.dino.raiz.visible) {
+          f.dino.raiz.position.set(fx, V.alturaDoChao(fx, fz) + (festaM3 > 0 ? Math.abs(Math.sin(t * 8 + i)) * 0.35 : 0), fz);
+          f.dino.raiz.rotation.y = giroDoRumo(180);
+          posar(f.dino, { modo: 'parado', t });
+        }
+      } else if (estadoMissoes?.emFilaId === 'm3' && estadoMissoes.seguindo.includes(i) && fila?.filhotes?.[f.id]) {
+        f.dino.raiz.visible = true;
+        const pf = fila.filhotes[f.id];
+        f.dino.raiz.position.set(pf.x, pf.y + sf.puloY, pf.z);
+        f.dino.raiz.rotation.y = giroDoRumo(pf.rumo);
+        posar(f.dino, { modo: pf.andando ? 'andar' : 'parado', t, passo: pf.passo });
+      } else {
+        f.dino.raiz.visible = perto(sf.x, sf.z, 55);
+        if (f.dino.raiz.visible) {
+          posar(f.dino, { modo: sf.fase === 'correndo' || sf.fase === 'voltando' ? 'andar' : 'parado', t, passo: t * 9 });
+          aplicarSustoNoDino(f.dino, sf, 0);
+        }
       }
     }
   }
@@ -127,19 +360,32 @@ export function criarMissoes3d() {
 
   function balaoAtivo(estadoMissoes, dinoPos) {
     if (!dinoPos) return null;
-    if (estadoMissoes?.concluidas?.m1?.feita) return null;
-    const m1Itens = estadoMissoes?.atual?.id === 'm1'
-      ? estadoMissoes.atual.itens
-      : (estadoMissoes?.parciais?.m1 ?? [false, false, false]);
-    const carregandoM1 = estadoMissoes?.carregando?.missaoId === 'm1' ? 1 : 0;
-    const faltam = Math.max(0, m1Itens.filter(v => !v).length - carregandoM1);
-    const dist = Math.hypot(m1MaePos.x - dinoPos.x, m1MaePos.z - dinoPos.z);
-    if (dist > 34 || faltam <= 0) return null;
-    return {
-      mundo: [m1Mae.raiz.position.x, m1Mae.raiz.position.y + 3.6, m1Mae.raiz.position.z],
-      figura: FIGURA_OVO,
-      quantidade: faltam,
-    };
+    const candidatos = [
+      { id: 'm1', dino: m1Mae, fig: FIGURA_OVO, alt: 3.6, pos: m1MaePos },
+      { id: 'm2', dino: m2Filhote, fig: FIGURA_FRUTO, alt: 2.6, pos: m2FilhotePos },
+      { id: 'm3', dino: m3Mae, fig: FIGURA_FILHOTE, alt: 3.9, pos: m3MaePos },
+    ];
+    let melhor = null;
+    let melhorDist = 34;
+    for (const c of candidatos) {
+      if (estadoMissoes?.concluidas?.[c.id]?.feita) continue;
+      const d = Math.hypot(c.pos.x - dinoPos.x, c.pos.z - dinoPos.z);
+      if (d >= melhorDist) continue;
+      const def = MISSAO_POR_ID[c.id];
+      const itens = estadoMissoes?.atual?.id === c.id
+        ? estadoMissoes.atual.itens
+        : (estadoMissoes?.parciais?.[c.id] ?? def.itens.map(() => false));
+      const emMaos = estadoMissoes?.carregando?.missaoId === c.id ? 1 : (estadoMissoes?.emFilaId === c.id ? estadoMissoes.seguindo.length : 0);
+      const faltam = Math.max(0, itens.filter(v => !v).length - emMaos);
+      if (faltam <= 0) continue;
+      melhorDist = d;
+      melhor = {
+        mundo: [c.dino.raiz.position.x, c.dino.raiz.position.y + c.alt, c.dino.raiz.position.z],
+        figura: c.fig,
+        quantidade: faltam,
+      };
+    }
+    return melhor;
   }
 
   function resumoHudMissao(estadoMissoes) {
@@ -157,6 +403,9 @@ export function criarMissoes3d() {
 
   return {
     grupo,
+    amigosSusto,
+    acionarSusto,
+    animarQuedaFrutas,
     celebrarEntrega,
     celebrarConclusao,
     atualizar,

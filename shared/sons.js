@@ -522,6 +522,41 @@ const RECEITAS = {
   passo: (ctx, { fator = 1 } = {}) => {
     glissando(ctx, { de: 110 * fator, para: 52 * fator, duracao: 0.055, tipo: 'sine', volume: 0.045, inicio: 0 });
   },
+
+  // Rugido grave, curto e brincalhão do Tiranossauro (P21, 1E): nunca assusta.
+  rugido: ctx => {
+    glissando(ctx, { de: 165, para: 82, duracao: 0.42, tipo: 'sawtooth', volume: 0.09, inicio: 0 });
+    glissando(ctx, { de: 118, para: 62, duracao: 0.45, tipo: 'triangle', volume: 0.12, inicio: 0.02 });
+    const duracao = 0.42;
+    const tamanho = Math.floor(ctx.sampleRate * duracao);
+    const buffer = ctx.createBuffer(1, tamanho, ctx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < tamanho; i += 1) dados[i] = Math.random() * 2 - 1;
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(340, ctx.currentTime);
+    filtro.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + duracao);
+    filtro.Q.setValueAtTime(1.1, ctx.currentTime);
+    const ganho = ctx.createGain();
+    const t0 = ctx.currentTime;
+    ganho.gain.setValueAtTime(0.0001, t0);
+    ganho.gain.exponentialRampToValueAtTime(0.08, t0 + 0.05);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+    fonte.connect(filtro);
+    filtro.connect(ganho);
+    ganho.connect(ctx.destination);
+    fonte.start(t0);
+    fonte.stop(t0 + duracao + 0.02);
+  },
+
+  // Risadinha alegre dos amigos no sustinho de brincadeira e no esconde-esconde (P21, 1E e 2B).
+  risadinha: ctx => {
+    [587.33, 739.99, 659.25, 880.0].forEach((freq, i) => {
+      nota(ctx, { frequencia: freq, duracao: 0.075, tipo: 'triangle', volume: 0.1, inicio: i * 0.075 });
+    });
+  },
 };
 
 /** Toca um efeito sonoro pelo nome ('clique', 'acerto', 'sireneBombeiros', etc.). Não faz nada no mudo. */

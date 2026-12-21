@@ -54,7 +54,7 @@ export const MISSOES = Object.freeze([
   Object.freeze({
     id: 'm2',
     capitulo: 1,
-    ativa: false,
+    ativa: true,
     dino: 'rex',
     tipo: 'levar',
     requerRugido: true,
@@ -68,7 +68,7 @@ export const MISSOES = Object.freeze([
   Object.freeze({
     id: 'm3',
     capitulo: 1,
-    ativa: false,
+    ativa: true,
     dino: null,
     tipo: 'juntar',
     amigo: 'm3-mae',

@@ -502,6 +502,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Aceite:** com 4 filhotes na fila e curvas fechadas por 60 s, nenhum para nem treme; rugir perto da mamãe no meio da
   entrega não impede a entrega.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** sons `rugido` e `risadinha` em `shared/sons.js`; `rael/vale-dos-dinos/susto.js` (seção 4.6); `fila.js` (4 filhotes pelo rastro, teleporte > 25 m); `dados.js` (`m2` e `m3` ativas); `cena/missoes-3d.js` (mamães em `detalhe: 'leve'`, 3 árvores com fruta, 4 filhotes coloridos, sustinho visual e visibilidade por distância); `tela.js` (`Space`/ação, `OBSTACULOS_MISSOES`, fila, `?vista=rugido`, trava de `salvo.nascidos` em `trocarDinoAtivo`); `tests/vale-dos-dinos-susto.test.js` e expansão de `tests/vale-dos-dinos-missoes.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=rugido&parado`: `calls=35`, `tri=238.588` (limite 250 mil), 0 erros. Na floresta com **4 filhotes na fila** e curvas: `calls=55`, `tri=259.036` (reduzido visibilidade para 45–48 m após a captura para ficar ≤ 250 mil; conferido no piloto da 1F), fruta caiu com rugido (`1`) e entrega de `m3` concluiu com rugido perto de `m3-mae`, 0 erros. Capturas: `docs/planos/p21-capturas/1e-rugido.jpg` e `1e-fila.jpg`.
+> - **Verificação:** `vale-dos-dinos-susto.test.js` (3/3: **10.000 rugidos ao acaso** + casos especiais + **60 s de curvas fechadas com 4 filhotes**), `vale-dos-dinos-missoes.test.js` (3/3), `typecheck` e `build` (SW com 458 itens) limpos.
+> - **Pendências:** nenhuma na 1E. Próxima: Etapa 1F (eclosão do Tricerátops, cartão, configurações e piloto).
+
 **1F · O ovo choca e a Fase 1 fecha**
 - Nasce o Tricerátops, que já pode andar; a cabeçada chega na 2A, e até lá Espaço faz só o gesto.
 - Cartão na página do Rael (figura `dinossauro.svg`) e botão de recomeçar nas configurações.

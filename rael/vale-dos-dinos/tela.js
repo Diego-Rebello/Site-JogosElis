@@ -7,10 +7,12 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, FIGURA_OVO, ORDEM_DINOS } from './dados.js';
+import { CAPITULOS_PRONTOS, FIGURA_FRUTO, FIGURA_OVO, FIGURA_SOM, ORDEM_DINOS } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
-import { resumoRegiao } from './estrelas.js';
+import { derrubarEstrelasComRugido, resumoRegiao } from './estrelas.js';
+import { derrubarItensComRugido } from './missoes.js';
+import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
 import { criarVale } from './cena/terreno.js';
@@ -19,7 +21,7 @@ import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
 import { criarEfeitos } from './cena/efeitos.js';
 import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { criarMarcas } from './cena/marcas.js';
-import { criarMissoes3d } from './cena/missoes-3d.js';
+import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
@@ -113,7 +115,7 @@ if (!rend) {
   const vale = criarVale({ qualidade: rend.qualidade });
   cena.add(vale.grupo);
 
-  const obstaculos = obstaculosDoVale(vale.itens);
+  const obstaculos = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
   const gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
   const efeitos = criarEfeitos();
   cena.add(efeitos.malha);
@@ -125,9 +127,13 @@ if (!rend) {
   const jogo = criarJogo(salvo, { capitulos: CAPITULOS_PRONTOS });
   const estadoEstrelas = jogo.estrelas;
   const estadoMissoes = jogo.missoes;
+  const fila = criarFila();
   const missoes3d = criarMissoes3d();
   cena.add(missoes3d.grupo);
   const vProj = new THREE.Vector3();
+  let acaoTimer = 0;
+  let acaoModo = 'parado';
+  let acaoCooldown = 0;
   const camControle = criarCamera(camera, canvas, { alturaDoChao: V.alturaDoChao, obstaculos });
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -136,7 +142,7 @@ if (!rend) {
     retratos,
     aoComecar: entrarNoJogo,
     aoTrocarDino: (esp) => trocarDinoAtivo(esp),
-    aoAcao: () => {},
+    aoAcao: () => executarAcao(),
     aoAjuda: () => pedirAjudaAgora(),
     aoPausa: () => definirPausa(true),
     aoContinuar: () => definirPausa(false),
@@ -262,8 +268,75 @@ if (!rend) {
     }
   }
 
+  function executarAcao() {
+    if (!estadoAndar || telaAtual !== 'jogo' || acaoCooldown > 0) return;
+    if (estadoAndar.especie === 'rex') {
+      acaoModo = 'rugir';
+      acaoTimer = 0.65;
+      acaoCooldown = 0.8;
+      tocar('rugido');
+      const derrubadasEstrelas = derrubarEstrelasComRugido(estadoEstrelas, {
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+        capitulos: CAPITULOS_PRONTOS,
+      });
+      if (derrubadasEstrelas.length > 0) {
+        for (const e of derrubadasEstrelas) efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+      }
+      const derrubadasFrutas = derrubarItensComRugido(estadoMissoes, {
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+      });
+      if (derrubadasFrutas.length > 0) {
+        missoes3d.animarQuedaFrutas(derrubadasFrutas);
+      }
+      const sustoRes = missoes3d.acionarSusto({
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+        obstaculos,
+        estadoMissoes,
+        fila,
+      });
+      if (sustoRes.riu) {
+        tocar('risadinha');
+      }
+    } else if (estadoAndar.especie === 'tri') {
+      acaoModo = 'cabecada';
+      acaoTimer = 0.5;
+      acaoCooldown = 0.6;
+      tocar('mola');
+    }
+  }
+
+  function iconeAcaoContextual() {
+    if (!estadoAndar) return null;
+    if (estadoMissoes.carregando?.missaoId === 'm1' && Math.hypot(estadoAndar.x - V.NINHO.x, estadoAndar.z - V.NINHO.z) <= 8) {
+      return FIGURA_OVO;
+    }
+    const m2Dest = V.PONTO_POR_ID['m2-filhote'];
+    if (estadoMissoes.carregando?.missaoId === 'm2' && Math.hypot(estadoAndar.x - m2Dest.x, estadoAndar.z - m2Dest.z) <= 8) {
+      return FIGURA_FRUTO;
+    }
+    if (estadoAndar.especie === 'rex') {
+      const pertoArvore = ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].some((id, i) => {
+        if (estadoMissoes.concluidas.m2?.feita) return false;
+        if (estadoMissoes.atual?.id === 'm2' && estadoMissoes.atual.itens[i]) return false;
+        if (estadoMissoes.derrubados.m2?.[i]) return false;
+        const p = V.PONTO_POR_ID[id];
+        return Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9;
+      });
+      if (pertoArvore) return FIGURA_SOM;
+      const pertoEstrelaRugido = V.ESTRELAS.some(e => e.como === 'rugido' && !estadoEstrelas.pegas.has(e.id) && !estadoEstrelas.caidas.has(e.id) && Math.hypot(e.x - estadoAndar.x, e.z - estadoAndar.z) <= 9);
+      if (pertoEstrelaRugido) return FIGURA_SOM;
+      const pertoAmigo = missoes3d.amigosSusto.some(a => Math.hypot(a.x - estadoAndar.x, a.z - estadoAndar.z) <= 9);
+      if (pertoAmigo) return FIGURA_SOM;
+    }
+    return null;
+  }
+
   function trocarDinoAtivo(novaEspecie) {
     if (!estadoAndar || !(novaEspecie in DINOS) || estadoAndar.especie === novaEspecie) return;
+    if (!salvo.nascidos.includes(novaEspecie)) return;
     const anterior = dinoAtivo;
     estadoAndar.especie = novaEspecie;
     salvo.dino = novaEspecie;
@@ -347,7 +420,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -423,6 +496,15 @@ if (!rend) {
     hud?.atualizarAcao(FIGURA_OVO);
     hud?.mostrarTela('jogo');
     projetarBalao({ mundo: [7.2, V.alturaDoChao(7.2, 2.6) + 3.5, 2.6], figura: FIGURA_OVO, quantidade: 1 });
+  } else if (opcoesDev.vista === 'rugido') {
+    colocarDino('rex', -74, -12.6, -30, { modo: 'rugir' });
+    posicionarCameraAtras(-74, -12.6, -30, CAMERA_DE_TRAS.rex);
+    hud?.atualizarEstrelas({ pegas: 7, total: 10 });
+    hud?.atualizarMissao({ quem: 'braq', figura: FIGURA_FRUTO, feitas: 1, total: 3 });
+    hud?.atualizarDinos({ sou: 'rex', nascidos: ['rex'] });
+    hud?.atualizarAcao(FIGURA_SOM);
+    hud?.atualizarAjuda('chamando');
+    hud?.mostrarTela('jogo');
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
     telaAtual = 'escolha';
@@ -484,6 +566,7 @@ if (!rend) {
       }
       if (e.code === 'Space') {
         e.preventDefault();
+        if (!e.repeat) executarAcao();
         return;
       }
       const num = /^Digit([1-4])$/.exec(e.code);
@@ -508,7 +591,16 @@ if (!rend) {
       salvo,
       estadoEstrelas,
       estadoMissoes,
-      estadoAndar,
+      fila,
+      amigosSusto: missoes3d.amigosSusto,
+      get estadoAndar() { return estadoAndar; },
+      moverPara(x, z, rumo = 0) {
+        if (!estadoAndar) return;
+        estadoAndar.x = x;
+        estadoAndar.z = z;
+        estadoAndar.rumo = rumo;
+      },
+      executarAcao,
       regiaoAtual: () => (estadoAndar ? V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id : null),
       alturaChaoCamera: () => V.alturaDoChao(camera.position.x, camera.position.z),
       dinos: dinosNaCena.map(({ dino }) => ({
@@ -541,11 +633,16 @@ if (!rend) {
       const fx = Math.sin(rad);
       const fz = -Math.cos(rad);
       const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / VELOCIDADE_RE);
+      acaoCooldown = Math.max(0, acaoCooldown - dt);
+      if (acaoTimer > 0) acaoTimer = Math.max(0, acaoTimer - dt);
+      const poseModo = acaoTimer > 0
+        ? acaoModo
+        : (Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado');
       posar(dinoAtivo, {
-        modo: Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado',
+        modo: poseModo,
         t,
         passo: estadoAndar.passo,
-        forca,
+        forca: acaoTimer > 0 ? Math.min(1, acaoTimer / 0.25) : forca,
         giro: -estadoAndar.giro,
       });
 
@@ -568,9 +665,15 @@ if (!rend) {
       }
       if (evMissoes.pegou) {
         tocar('pop');
+        if (evMissoes.pegou.missaoId === 'm3') {
+          const fid = `m3-filhote-${evMissoes.pegou.indice + 1}`;
+          const pf = V.PONTO_POR_ID[fid];
+          if (pf) entrarNaFila(fila, fid, { x: pf.x, z: pf.z, rumo: estadoAndar.rumo });
+        }
       }
       for (const ent of evMissoes.entregou) {
         missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
+        if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
         tocar('acerto');
       }
       if (evMissoes.concluiu) {
@@ -603,13 +706,12 @@ if (!rend) {
       if (precisaSalvar) {
         salvarAgora();
       }
+      passoFila(fila, estadoAndar, dt, { obstaculos });
       hud?.atualizarMissao(missoes3d.resumoHudMissao(estadoMissoes));
-      if (estadoMissoes.carregando?.missaoId === 'm1' && Math.hypot(estadoAndar.x - V.NINHO.x, estadoAndar.z - V.NINHO.z) <= 8) {
-        hud?.atualizarAcao(FIGURA_OVO);
-      } else {
-        hud?.atualizarAcao(null);
-      }
-      missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { parado: opcoesDev.parado });
+      const chamarDino = estadoMissoes.atual?.id === 'm2' && estadoAndar.especie !== 'rex' ? 'rex' : null;
+      hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: chamarDino });
+      hud?.atualizarAcao(iconeAcaoContextual());
+      missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
       estrelas3d.atualizar(estadoEstrelas, {
         t,
         parado: opcoesDev.parado,

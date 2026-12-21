@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   criarEstadoMissoes,
+  derrubarItensComRugido,
   passoMissoes,
   sincronizarSalvoMissoes,
 } from '../rael/vale-dos-dinos/missoes.js';
@@ -60,5 +61,42 @@ describe('Vale dos Dinos — Etapa 1D: motor de missões e Missão 1 (Ovos perdi
     expect(fim.concluiu).toEqual({ id: 'm1', totalFeitas: 1, chocar: null });
     expect(est2.concluidas.m1).toEqual({ feita: true, vezes: 1 });
     expect(est2.atual).toBeNull();
+  });
+
+  it('Missões 2 e 3: frutas caem com rugido, 4 filhotes entregam no destino fixo e 3ª missão nasce o Tricerátops', () => {
+    const est = criarEstadoMissoes({
+      ...criarSalvoPadrao(),
+      missoes: { m1: { feita: true, vezes: 1 } },
+    });
+
+    // M2: antes do rugido não pega fruta
+    const a1 = V.PONTO_POR_ID['m2-arvore-1'];
+    expect(passoMissoes(est, { x: a1.x, z: a1.z + 1.5 }).pegou).toBeNull();
+
+    // Rugido longe (> 7 m) não derruba
+    expect(derrubarItensComRugido(est, { x: a1.x, z: a1.z + 10 })).toHaveLength(0);
+
+    // Derruba e entrega as 3 frutas
+    const filhote = V.PONTO_POR_ID['m2-filhote'];
+    for (const id of ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3']) {
+      const a = V.PONTO_POR_ID[id];
+      const derr = derrubarItensComRugido(est, { x: a.x, z: a.z + 4 });
+      expect(derr).toHaveLength(1);
+      const p = derr[0].para;
+      expect(passoMissoes(est, { x: p.x, z: p.z }).pegou?.missaoId).toBe('m2');
+      passoMissoes(est, { x: filhote.x, z: filhote.z });
+    }
+    expect(est.concluidas.m2?.feita).toBe(true);
+
+    // M3: junta os 4 filhotes e entrega na posição fixa de m3-mae
+    for (const id of ['m3-filhote-1', 'm3-filhote-2', 'm3-filhote-3', 'm3-filhote-4']) {
+      const f = V.PONTO_POR_ID[id];
+      passoMissoes(est, { x: f.x, z: f.z });
+    }
+    expect(est.seguindo).toHaveLength(4);
+    const mae3 = V.PONTO_POR_ID['m3-mae'];
+    const fimM3 = passoMissoes(est, { x: mae3.x, z: mae3.z, nascidos: ['rex'] });
+    expect(fimM3.entregou).toHaveLength(4);
+    expect(fimM3.concluiu).toEqual({ id: 'm3', totalFeitas: 3, chocar: 'tri' });
   });
 });
