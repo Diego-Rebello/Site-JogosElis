@@ -641,10 +641,8 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   /** Atualiza suavemente o alcance da névoa da folha 2 (ex.: 430 → 650 m em 4 s ao acender um farol). */
   function definirNevoaDaFolha(near, far) {
     if (!nevoaDaFolha) return;
-    nevoaDaFolha = {
-      dia: [near, far],
-      noite: [Math.max(50, near - 10), Math.max(380, far - 50)],
-    };
+    // Quem chama já conta com a hora (`nevoaAlvoFolha2`): descontar a noite aqui também encurtava a névoa a cada quadro.
+    nevoaDaFolha = { dia: [near, far], noite: [near, far] };
     aplicarNevoa(near, far);
   }
 

@@ -578,7 +578,8 @@ export function criarCadernoTela({ retratos, aoFechar } = {}) {
     const entradasAba = ENTRADAS.filter(e => e.aba === abaAtual);
     let btnAtivoRef = null;
     const extrasAlem = [];
-    if (abaAtual === 'alem' && alem()?.renderizarReguaCaderno) {
+    // A régua só chega na mão dela na conversa com o dragão-folha
+    if (abaAtual === 'alem' && alem()?.renderizarReguaCaderno && alem().estadoPegadas(estado).etapa !== 'amigo') {
       const btnRegua = document.createElement('button');
       btnRegua.type = 'button';
       btnRegua.className = 'aviso-botao';

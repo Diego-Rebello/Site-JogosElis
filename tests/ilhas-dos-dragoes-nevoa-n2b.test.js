@@ -32,7 +32,14 @@ describe('N2B — régua de pegadas', () => {
       expect(ops.filter(v => v === tr.pernaCm)).toHaveLength(1);
       expect(new Set(opcoesRegua(tr.id)).size).toBe(3);
     }
-    expect(opcoesConta('pegadona')).toEqual([8, 12, 16]);
+    expect([...opcoesConta('pegadona')].sort((a, b) => a - b)).toEqual([8, 12, 16]);
+  });
+
+  it('a resposta certa muda de botão: nem sempre o do meio, nem sempre a maior conta', () => {
+    const certaDaRegua = TRILHAS_PEGADAS.map(t => opcoesRegua(t.id).indexOf(t.pegadaCm));
+    const certaDaConta = TRILHAS_PEGADAS.map(t => opcoesConta(t.id).indexOf(t.pernaCm));
+    expect(new Set(certaDaRegua).size).toBeGreaterThan(1);
+    expect(new Set(certaDaConta).size).toBeGreaterThan(1);
   });
 
   it('parser aceita espaço, cm, m e zero na frente; letra não trava', () => {

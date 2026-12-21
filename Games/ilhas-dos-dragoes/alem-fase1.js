@@ -3,7 +3,7 @@
 import { descobrir } from './caderno.js';
 import { folhaDe } from './folhas.js';
 import {
-  candidatosAcaoPegadas, pistaDaFase2, atualizarFase2,
+  atualizarFase2, candidatosAcaoPegadas, estadoPegadas, pistaDaFase2,
 } from './alem-fase2.js';
 import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
@@ -380,7 +380,9 @@ export function atualizar(estado, _entrada, _dt) {
     });
   }
 
-  return { estado: proximo, eventos };
+  const fase2 = atualizarFase2(proximo);
+  eventos.push(...fase2.eventos);
+  return { estado: fase2.estado, eventos };
 }
 
 /**
@@ -399,7 +401,8 @@ export function acaoPerto(estado) {
       candidatos.push({ dist: dm, acao: { tipo: 'alem-mesa', rotulo: 'E: abrir a Mesa do Mapa' } });
     }
     const da = dist(PECAS_DO_ACAMPAMENTO.amigo);
-    if (da <= RAIO_DO_E.amigo) {
+    // W3: depois da conversa ele vai para o posto, no vale. Aqui não sobra ninguém com quem falar.
+    if (da <= RAIO_DO_E.amigo && estadoPegadas(estado).etapa === 'amigo') {
       candidatos.push({ dist: da, acao: { tipo: 'alem-amigo', rotulo: 'E: conversar com o dragão-folha' } });
     }
   }

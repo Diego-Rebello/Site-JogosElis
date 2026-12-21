@@ -46,7 +46,7 @@ describe('N2C — os bichos do vale', () => {
     const bichos = criarBichosPegadas();
     const cac = bichos.find(b => b.tipo === 'cacador');
     const estado = criarFixtureAlem({
-      alem: criarAlem('pegadas'),
+      alem: criarAlem('pegadas', { ilhas: { pegadas: { etapa: 'trilhas', feitos: [], dados: {} } } }),
       posicao: { x: LUGARES_PEGADAS.trilhaFina.donoX + 2, y: 7, z: LUGARES_PEGADAS.trilhaFina.donoZ, modo: 'chao' },
     });
     const r1 = atualizarBichosPegadas(bichos, estado, 0.1);

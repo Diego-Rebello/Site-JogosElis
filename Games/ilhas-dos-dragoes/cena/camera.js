@@ -9,6 +9,44 @@ const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
 const ANGULO_CEU = (35 * Math.PI) / 180;
 
+const PASSO_DO_DESVIO = (4 * Math.PI) / 180;
+
+/** O segmento (ax, az)–(bx, bz) passa dentro do círculo? */
+function cruzaCirculo(ax, az, bx, bz, { x, z }, raio) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(ax + dx * u - x, az + dz * u - z) < raio;
+}
+
+/**
+ * O menor giro (radianos) da câmera em volta do dragão que tira a coluna do meio dos dois; 0 se já está livre.
+ * `ladoAntes` (1 ou -1) segura o lado escolhido, para a câmera não ficar pulando de um para o outro.
+ */
+export function giroParaLivrar(dragao, cam, coluna, ladoAntes = 0) {
+  if (Math.min(dragao.y, cam.y) > coluna.topo) return 0;
+  // encostada na torre, ela mesma está dentro do círculo de folga: vale o que cabe
+  const raio = Math.min(coluna.raio, Math.hypot(dragao.x - coluna.x, dragao.z - coluna.z) - 0.2);
+  if (raio <= 0) return 0;
+  const dx = cam.x - dragao.x;
+  const dz = cam.z - dragao.z;
+  const livre = (giro) => {
+    const c = Math.cos(giro);
+    const s = Math.sin(giro);
+    return !cruzaCirculo(dragao.x, dragao.z, dragao.x + dx * c - dz * s, dragao.z + dx * s + dz * c, coluna, raio);
+  };
+  if (livre(0)) return 0;
+  const lados = ladoAntes ? [ladoAntes, -ladoAntes] : [1, -1];
+  const folga = ladoAntes ? 40 * GRAUS_PARA_RAD : 0; // só troca de lado se o outro for bem mais curto
+  const achar = (lado) => {
+    for (let g = PASSO_DO_DESVIO; g <= Math.PI; g += PASSO_DO_DESVIO) if (livre(g * lado)) return g;
+    return Infinity;
+  };
+  const [a, b] = lados.map(achar);
+  if (!Number.isFinite(a) && !Number.isFinite(b)) return 0;
+  return a <= b + folga ? a * lados[0] : b * lados[1];
+}
+
 /**
  * Câmera que segue o dragão no voo e no chão (seção 1.4), com arraste do mouse e tecla V.
  */
@@ -23,6 +61,43 @@ export function criarCamera(camera, canvas) {
   let ultimoX = 0;
   let olhandoCeu = 0;
   let panorama = null;
+  let colunas = [];
+  let ladoDoDesvio = 0;
+
+  /** Torres por onde a câmera não pode passar: `[{ x, z, raio, topo }]`. */
+  function definirColunas(lista = []) {
+    colunas = lista;
+  }
+
+  /** Gira a câmera e a mira em volta do dragão (como o arraste do mouse) até a torre sair da frente. */
+  function desviarDasColunas({ x, y, z }) {
+    let desviou = false;
+    for (const coluna of colunas) {
+      const giro = giroParaLivrar({ x, y, z }, posDesejada, coluna, ladoDoDesvio);
+      if (giro === 0) continue;
+      desviou = true;
+      ladoDoDesvio = Math.sign(giro);
+      const c = Math.cos(giro);
+      const s = Math.sin(giro);
+      for (const v of [posDesejada, alvoDesejado]) {
+        const dx = v.x - x;
+        const dz = v.z - z;
+        v.x = x + dx * c - dz * s;
+        v.z = z + dx * s + dz * c;
+      }
+    }
+    if (!desviou) ladoDoDesvio = 0;
+  }
+
+  /** No caminho suave até o lugar novo, a câmera escorrega por fora da torre em vez de cortar por dentro. */
+  function sairDasColunas(pos) {
+    for (const { x, z, raio, topo } of colunas) {
+      const d = Math.hypot(pos.x - x, pos.z - z);
+      if (pos.y > topo || d >= raio || d < 1e-3) continue;
+      pos.x = x + ((pos.x - x) / d) * raio;
+      pos.z = z + ((pos.z - z) / d) * raio;
+    }
+  }
 
   function iniciarPanorama(centro, { duracao = 6, movimentoReduzido = false, direcao = 0 } = {}) {
     if (movimentoReduzido || !centro) {
@@ -154,6 +229,7 @@ export function criarCamera(camera, canvas) {
 
   function posicionarImediato(estado) {
     const fov = calcularAlvos(estado);
+    desviarDasColunas(estado.posicao);
     posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
     posAtual.copy(posDesejada);
     alvoAtual.copy(alvoDesejado);
@@ -195,12 +271,14 @@ export function criarCamera(camera, canvas) {
     olhandoCeu += (alvoCeu - olhandoCeu) * (1 - Math.exp(-8 * dt));
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
+    desviarDasColunas(estado.posicao);
     posDesejada.y = Math.max(posDesejada.y, chaoDaCamera(estado.posicao.y, estado.posicao.modo));
 
     const kPos = 1 - Math.exp(-(movimentoReduzido ? 10 : 5) * dt);
     const kAlvo = 1 - Math.exp(-(movimentoReduzido ? 12 : 8) * dt);
     posAtual.lerp(posDesejada, kPos);
     alvoAtual.lerp(alvoDesejado, kAlvo);
+    sairDasColunas(posAtual);
 
     const fovFinal = movimentoReduzido ? (estado.posicao.modo === 'chao' ? 50 : 55) : fovAlvo;
     if (Math.abs(camera.fov - fovFinal) > 0.05) {
@@ -398,6 +476,7 @@ export function criarCamera(camera, canvas) {
   }
 
   return {
+    definirColunas,
     posicionarImediato,
     atualizar,
     atualizarFestival,

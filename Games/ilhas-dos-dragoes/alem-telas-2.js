@@ -4,7 +4,7 @@ import { tocar } from '../../shared/sons.js';
 import { PEGADONA, TRILHAS_PEGADAS } from './ilha-das-pegadas.js';
 import {
   estadoPegadas, opcoesConta, opcoesDono, opcoesRegua,
-  passoAtualRegua, tentarPassoRegua, trilhaPorId,
+  passoAtualRegua, temDedoDoMeio, tentarPassoRegua, trilhaPorId,
 } from './alem-fase2.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
@@ -16,128 +16,97 @@ function el(tag, cls = '', texto = '') {
   return n;
 }
 
-function criarSvgRegua(trilhaId, { mostrarNumero = false } = {}) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const t = trilhaPorId(trilhaId) ?? TRILHAS_PEGADAS[0];
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 700 220');
-  svg.setAttribute('role', 'img');
-  const titulo = document.createElementNS(ns, 'title');
-  const max = t.id === 'pegadona' ? 5 : (t.id === 'redonda' ? 90 : 40);
-  const med = t.id === 'pegadona' ? t.pegadaM : t.pegadaCm;
-  titulo.textContent = `Pegada ${t.nome} junto da régua em ${t.unidade}`;
-  svg.append(titulo);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, atributos = {}, texto = '') {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(atributos)) n.setAttribute(k, String(v));
+  if (texto) n.textContent = texto;
+  return n;
+}
 
-  const x0 = 60;
-  const xFim = 640;
-  const pxPorU = (xFim - x0) / max;
-  const xMed = x0 + med * pxPorU;
+const TERRA = '#c9a878';
+const TERRA_FUNDA = '#a98c67';
+const TERRA_CONTORNO = '#4a3b28';
 
-  const peg = document.createElementNS(ns, 'g');
-  peg.setAttribute('fill', '#a98c67');
-  peg.setAttribute('stroke', '#4a3b28');
-  peg.setAttribute('stroke-width', '3');
-  const yMid = 84;
-  if (t.id === 'redonda' || t.id === 'pegadona') {
-    const r = Math.min(54, (xMed - x0) * 0.5);
-    const c = document.createElementNS(ns, 'ellipse');
-    c.setAttribute('cx', String(x0 + (xMed - x0) * 0.5));
-    c.setAttribute('cy', String(yMid));
-    c.setAttribute('rx', String((xMed - x0) * 0.5));
-    c.setAttribute('ry', String(r));
-    peg.append(c);
-  } else {
-    const ry = t.id === 'fina' ? 28 : 40;
-    const body = document.createElementNS(ns, 'ellipse');
-    body.setAttribute('cx', String(x0 + (xMed - x0) * 0.45));
-    body.setAttribute('cy', String(yMid));
-    body.setAttribute('rx', String((xMed - x0) * 0.42));
-    body.setAttribute('ry', String(ry));
-    peg.append(body);
-    for (const dy of [-ry * 0.65, 0, ry * 0.65]) {
-      const dedo = document.createElementNS(ns, 'line');
-      dedo.setAttribute('x1', String(x0 + (xMed - x0) * 0.55));
-      dedo.setAttribute('y1', String(yMid + dy * 0.4));
-      dedo.setAttribute('x2', String(xMed));
-      dedo.setAttribute('y2', String(yMid + dy * 0.7));
-      dedo.setAttribute('stroke', '#4a3b28');
-      dedo.setAttribute('stroke-width', t.id === 'fina' ? '12' : '22');
-      dedo.setAttribute('stroke-linecap', 'round');
-      peg.append(dedo);
+/** Os dedos de cada pegada: `[y na palma, y na ponta, comprimento]`, com 1 = até a medida certa. */
+const DEDOS = Object.freeze({
+  fina: { grossura: 14, garra: 20, palma: 0.4, meiaPalma: 19, dedos: [[-10, -40, 0.86], [0, 0, 1], [10, 40, 0.86]] },
+  gordinha: { grossura: 34, garra: 0, palma: 0.42, meiaPalma: 36, dedos: [[-14, -47, 0.84], [0, 0, 1], [14, 47, 0.84]] },
+  pegadona: { grossura: 21, garra: 24, palma: 0.55, meiaPalma: 50, dedos: [[-40, -54, 0.88], [-14, -18, 1], [14, 18, 1], [40, 54, 0.88]] },
+});
+
+/** A pegada deitada na régua: o calcanhar em x0 e a ponta (do dedo ou da garra) exatamente em xMed. */
+function desenharPegada(id, x0, xMed, y) {
+  const g = svgEl('g');
+  const comprimento = xMed - x0;
+  if (id === 'redonda') {
+    const cx = x0 + comprimento / 2;
+    g.append(
+      svgEl('ellipse', { cx, cy: y, rx: comprimento / 2 - 1.5, ry: 64, fill: TERRA, stroke: TERRA_CONTORNO, 'stroke-width': 3 }),
+      svgEl('ellipse', { cx: cx - 10, cy: y, rx: comprimento / 2 - 40, ry: 45, fill: TERRA_FUNDA }),
+    );
+    // as unhas curtas e redondas do pescoçudo
+    for (const dy of [-33, -11, 11, 33]) {
+      const rx = (comprimento / 2) * Math.sqrt(1 - (dy / 64) ** 2);
+      g.append(svgEl('ellipse', { cx: cx + rx - 17, cy: y + dy, rx: 11, ry: 8, fill: TERRA_CONTORNO }));
+    }
+    return g;
+  }
+  const { grossura, garra, palma, meiaPalma, dedos } = DEDOS[id];
+  const rxPalma = (comprimento * palma) / 2;
+  const cxPalma = x0 + rxPalma;
+  const pontas = dedos.map(([yPalma, yPonta, ate]) => {
+    const fim = x0 + comprimento * ate - (garra || 1.5);
+    return { x1: cxPalma, y1: y + yPalma * 0.6, x2: fim - grossura / 2, y2: y + yPonta };
+  });
+  // o contorno é o mesmo desenho, um pouco mais gordo, por baixo
+  for (const [cor, extra] of [[TERRA_CONTORNO, 3], [TERRA, 0]]) {
+    g.append(svgEl('ellipse', { cx: cxPalma, cy: y, rx: rxPalma - 3 + extra, ry: meiaPalma + extra, fill: cor }));
+    for (const p of pontas) g.append(svgEl('line', { ...p, stroke: cor, 'stroke-width': grossura + extra * 2, 'stroke-linecap': 'round' }));
+  }
+  g.append(svgEl('ellipse', { cx: cxPalma, cy: y, rx: rxPalma * 0.6, ry: meiaPalma * 0.58, fill: TERRA_FUNDA }));
+  if (garra) {
+    for (const p of pontas) {
+      const raiz = p.x2 + grossura / 2 - 2;
+      g.append(svgEl('path', { d: `M${raiz} ${p.y2 - 6}L${raiz + garra + 2} ${p.y2}L${raiz} ${p.y2 + 6}Z`, fill: TERRA_CONTORNO }));
     }
   }
-  svg.append(peg);
+  return g;
+}
 
-  const guia = document.createElementNS(ns, 'line');
-  guia.setAttribute('x1', String(xMed));
-  guia.setAttribute('y1', '26');
-  guia.setAttribute('x2', String(xMed));
-  guia.setAttribute('y2', '156');
-  guia.setAttribute('stroke', mostrarNumero ? '#23807a' : '#d49b27');
-  guia.setAttribute('stroke-width', '3');
-  guia.setAttribute('stroke-dasharray', '6 6');
-  svg.append(guia);
+function criarSvgRegua(trilhaId, { mostrarNumero = false } = {}) {
+  const t = trilhaPorId(trilhaId) ?? TRILHAS_PEGADAS[0];
+  const svg = svgEl('svg', { viewBox: '0 0 700 236', role: 'img' });
+  const [max, passo, risco] = { redonda: [120, 15, 5], pegadona: [6, 1, 1] }[t.id] ?? [40, 5, 1];
+  const med = t.id === 'pegadona' ? t.pegadaM : t.pegadaCm;
+  svg.append(svgEl('title', {}, `${t.nome} deitada ao lado da régua em ${t.unidade}`));
 
-  const bar = document.createElementNS(ns, 'rect');
-  bar.setAttribute('x', String(x0));
-  bar.setAttribute('y', '142');
-  bar.setAttribute('width', String(xFim - x0));
-  bar.setAttribute('height', '48');
-  bar.setAttribute('rx', '8');
-  bar.setAttribute('fill', '#ffe28a');
-  bar.setAttribute('stroke', '#8a5a2b');
-  bar.setAttribute('stroke-width', '3');
-  svg.append(bar);
+  const x0 = 40;
+  const xFim = 630;
+  const emX = v => x0 + (v / max) * (xFim - x0);
+  const xMed = emX(med);
+  svg.append(desenharPegada(t.id, x0, xMed, 104));
 
-  const passo = t.id === 'pegadona' ? 1 : (t.id === 'redonda' ? 15 : 5);
-  for (let v = 0; v <= max; v += passo) {
-    const x = x0 + v * pxPorU;
-    const tk = document.createElementNS(ns, 'line');
-    tk.setAttribute('x1', String(x));
-    tk.setAttribute('y1', '142');
-    tk.setAttribute('x2', String(x));
-    tk.setAttribute('y2', '160');
-    tk.setAttribute('stroke', '#5c3b1b');
-    tk.setAttribute('stroke-width', '2.5');
-    svg.append(tk);
-
-    const lbl = document.createElementNS(ns, 'text');
-    lbl.setAttribute('x', String(x));
-    lbl.setAttribute('y', '181');
-    lbl.setAttribute('text-anchor', 'middle');
-    lbl.setAttribute('font-size', '18');
-    lbl.setAttribute('font-weight', '700');
-    lbl.setAttribute('fill', '#4a321a');
-    lbl.textContent = String(v);
-    svg.append(lbl);
+  const corGuia = mostrarNumero ? '#23807a' : '#c07d10';
+  for (const x of [x0, xMed]) {
+    svg.append(svgEl('line', { x1: x, y1: 34, x2: x, y2: 176, stroke: corGuia, 'stroke-width': 3, 'stroke-dasharray': '6 6' }));
   }
-  const uTxt = document.createElementNS(ns, 'text');
-  uTxt.setAttribute('x', String(xFim + 18));
-  uTxt.setAttribute('y', '175');
-  uTxt.setAttribute('font-size', '20');
-  uTxt.setAttribute('font-weight', '700');
-  uTxt.setAttribute('fill', '#5c3b1b');
-  uTxt.textContent = t.unidade;
-  svg.append(uTxt);
+
+  svg.append(svgEl('rect', { x: x0 - 22, y: 176, width: xFim - x0 + 82, height: 54, rx: 8, fill: '#ffe28a', stroke: '#8a5a2b', 'stroke-width': 3 }));
+  for (let v = 0; v <= max; v += risco) {
+    const comNumero = v % passo === 0;
+    svg.append(svgEl('line', { x1: emX(v), y1: 177, x2: emX(v), y2: comNumero ? 195 : 185, stroke: '#5c3b1b', 'stroke-width': comNumero ? 3 : 1.5 }));
+    if (comNumero) {
+      svg.append(svgEl('text', { x: emX(v), y: 220, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#4a321a' }, String(v)));
+    }
+  }
+  svg.append(svgEl('text', { x: xFim + 38, y: 220, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: '#5c3b1b' }, t.unidade));
 
   if (mostrarNumero) {
-    const badge = document.createElementNS(ns, 'rect');
-    badge.setAttribute('x', String(xMed - 44));
-    badge.setAttribute('y', '6');
-    badge.setAttribute('width', '88');
-    badge.setAttribute('height', '30');
-    badge.setAttribute('rx', '15');
-    badge.setAttribute('fill', '#23807a');
-    svg.append(badge);
-    const num = document.createElementNS(ns, 'text');
-    num.setAttribute('x', String(xMed));
-    num.setAttribute('y', '27');
-    num.setAttribute('text-anchor', 'middle');
-    num.setAttribute('font-size', '18');
-    num.setAttribute('font-weight', '700');
-    num.setAttribute('fill', '#fff');
-    num.textContent = `${med} ${t.unidade}`;
-    svg.append(num);
+    svg.append(
+      svgEl('rect', { x: xMed - 48, y: 2, width: 96, height: 32, rx: 16, fill: '#1f6f6a' }),
+      svgEl('text', { x: xMed, y: 25, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 700, fill: '#fff' }, `${med} ${t.unidade}`),
+    );
   }
   return svg;
 }
@@ -224,7 +193,9 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
       filhos.push(box);
       focoEl = btnOk;
     } else if (passo === 'ler') {
-      filhos.push(el('p', 'regua-pergunta', `Quanto mede a pegada até a ponta do dedo do meio (em ${t.unidade})?`));
+      filhos.push(el('p', 'regua-pergunta', temDedoDoMeio(t.id)
+        ? `A régua começa no calcanhar. Que número está na ponta do dedo do meio (em ${t.unidade})?`
+        : `A régua começa no calcanhar. Em que número a pegada termina (em ${t.unidade})?`));
       if (nivel === 'desafio') {
         const form = el('form', 'regua-form');
         const lbl = el('label', '', `Medida (${t.unidade}):`);
@@ -290,9 +261,9 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
         filhos.push(ops);
       }
     } else {
-      filhos.push(el('p', 'regua-pergunta', t.id === 'pegadona'
-        ? '4 metros de pegada. A perna dele tem 16 metros. Quem tem pé desse tamanho?'
-        : `Quem deixou esta pegada de ${med} ${t.unidade}?`));
+      // No Passeio ela começa aqui: a medida e a conta chegam prontas, para ela ver de onde veio a perna.
+      filhos.push(el('p', 'regua-pergunta', `Esta pegada mede ${med} ${t.unidade}. A perna tem 4 × ${med} = ${perna} ${t.unidade}. ${
+        t.id === 'pegadona' ? 'Quem tem um pé desse tamanho?' : 'Quem passou por aqui?'}`));
       const ops = el('div', 'regua-opcoes');
       opcoesDono(trilhaId, nivel).forEach((op, i) => {
         const btn = el('button', 'regua-opcao', op.nome);
@@ -308,10 +279,11 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
       const pDica = el('p', 'regua-dica');
       pDica.setAttribute('aria-live', 'polite');
       const img = el('img');
-      img.src = FIG('coruja');
+      img.src = FIG('pinheiro');
       img.alt = '';
-      const span = el('span', '', dica);
+      const span = el('span');
       span.id = 'regua-dica-texto';
+      span.append(el('b', '', 'Dragão-folha: '), dica);
       pDica.append(img, span);
       filhos.push(pDica);
     }
@@ -435,7 +407,7 @@ export function renderizarReguaCaderno({ pagEsquerda, elDetalhe, estado, aoVolta
 
   elDetalhe.replaceChildren(
     el('h3', '', 'Como funciona a régua'),
-    el('p', '', '1. Coloque o zero no começo da pegada e leia o número na ponta do dedo do meio.'),
+    el('p', '', '1. Coloque o zero no calcanhar e leia o número onde a pegada termina: na ponta do dedo do meio, se ela tiver dedos.'),
     el('p', '', '2. Multiplique por 4 para estimar o tamanho da perna.'),
     el('p', '', '3. Dedos finos com garra costumam ser de carnívoro; largos e redondos, de herbívoro; redonda e enorme, de pescoçudo.'),
   );

@@ -39,6 +39,8 @@ function esfera(cor, r, seg, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
 // Farol da Ilha das Pegadas (apagado, aceso, feixe giratório e fiapos de névoa para 90°)
 // ---------------------------------------------------------------------------------------------
 
+const COR_FIAPO_NOITE = new THREE.Color(0x8fa6c4);
+
 export function farolDasPegadas({ rumoRad = Math.PI / 2 } = {}) {
   const raiz = new THREE.Group();
   raiz.name = 'farol-pegadas';
@@ -83,17 +85,27 @@ export function farolDasPegadas({ rumoRad = Math.PI / 2 } = {}) {
   chama.visible = false;
   raiz.add(chama);
 
-  // Feixe de luz giratório (malha aditiva, sem luz real — orçamento de shaders)
+  // Feixe de luz giratório (malha aditiva, sem luz real — orçamento de shaders). Fica fora da névoa: aditivo com
+  // névoa vira um triângulo branco. A luz some aos poucos até a ponta, pela cor dos vértices.
   const feixe = new THREE.Group();
   feixe.position.y = 15.8;
   const matFeixe = new THREE.MeshBasicMaterial({
-    color: 0xfff0a6, transparent: true, opacity: 0.18, side: THREE.DoubleSide,
-    depthWrite: false, blending: THREE.AdditiveBlending,
+    color: 0xffe08a, transparent: true, opacity: 0.1, side: THREE.DoubleSide, vertexColors: true,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   });
+  const COMPRIMENTO_DO_FEIXE = 95;
+  const geoFeixe = new THREE.ConeGeometry(9, COMPRIMENTO_DO_FEIXE, 14, 5, true);
+  const alturas = geoFeixe.attributes.position;
+  const coresFeixe = new Float32Array(alturas.count * 3);
+  for (let i = 0; i < alturas.count; i += 1) {
+    const luz = (alturas.getY(i) / COMPRIMENTO_DO_FEIXE + 0.5) ** 2.2; // 1 na lanterna, 0 na ponta
+    coresFeixe.set([luz, luz, luz], i * 3);
+  }
+  geoFeixe.setAttribute('color', new THREE.BufferAttribute(coresFeixe, 3));
   for (const s of [1, -1]) {
-    const coneLuz = new THREE.Mesh(new THREE.ConeGeometry(16, 130, 12, 1, true), matFeixe);
+    const coneLuz = new THREE.Mesh(geoFeixe, matFeixe);
     coneLuz.rotation.z = s * (Math.PI / 2);
-    coneLuz.position.x = s * 66;
+    coneLuz.position.x = s * (COMPRIMENTO_DO_FEIXE / 2 + 1);
     feixe.add(coneLuz);
   }
   feixe.visible = false;
@@ -101,47 +113,49 @@ export function farolDasPegadas({ rumoRad = Math.PI / 2 } = {}) {
 
   // Fiapos de névoa correndo exatamente no rumo do farol (W6: o dia inteiro quando aceso)
   const fiapos = new THREE.Group();
-  fiapos.position.y = 19.5;
+  fiapos.position.y = 21;
   // Rumo de bússola: 0 = norte (-z), 90 = leste (+x)
   const dirX = Math.sin(rumoRad);
   const dirZ = -Math.cos(rumoRad);
+  const geoFiapo = new THREE.IcosahedronGeometry(1, 1);
   const matFiapo = new THREE.MeshBasicMaterial({
-    color: 0xeef4f6, transparent: true, opacity: 0.55, depthWrite: false,
+    color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, fog: false,
   });
   const listaFiapos = [];
-  for (let i = 0; i < 6; i += 1) {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.4), matFiapo.clone());
-    f.rotation.x = -Math.PI / 2;
-    f.rotation.z = -Math.atan2(dirZ, dirX);
+  for (let i = 0; i < 9; i += 1) {
+    const f = new THREE.Mesh(geoFiapo, matFiapo.clone());
+    f.scale.set(9 + (i % 3) * 3, 0.9 + (i % 2) * 0.4, 2.4 + (i % 3) * 0.6);
+    f.rotation.y = -Math.atan2(dirZ, dirX);
     fiapos.add(f);
-    listaFiapos.push({ malha: f, fase: i / 6, lado: (i % 3 - 1) * 3.2 });
+    listaFiapos.push({ malha: f, fase: i / 9, lado: ((i * 2) % 5 - 2) * 2.6, alto: ((i * 3) % 4) * 1.1 });
   }
   fiapos.visible = false;
   raiz.add(fiapos);
 
+  const mostrar = (aceso) => {
+    vidroApagado.visible = !aceso;
+    chama.visible = aceso;
+    feixe.visible = aceso;
+    fiapos.visible = aceso;
+  };
   raiz.userData = {
-    acender(aceso) {
-      vidroApagado.visible = !aceso;
-      chama.visible = aceso;
-      feixe.visible = aceso;
-      fiapos.visible = aceso;
-    },
-    atualizar(t, aceso) {
-      vidroApagado.visible = !aceso;
-      chama.visible = aceso;
-      feixe.visible = aceso;
-      fiapos.visible = aceso;
+    acender: mostrar,
+    atualizar(t, aceso, { fatorNoite = 0 } = {}) {
+      mostrar(aceso);
       if (!aceso) return;
+      matFeixe.opacity = 0.16 + fatorNoite * 0.22;
+      matFiapo.color.setHex(0xffffff).lerp(COR_FIAPO_NOITE, fatorNoite);
       feixe.rotation.y = t * 0.45;
       const pulse = 1 + Math.sin(t * 4) * 0.05;
       brilho.scale.setScalar(pulse);
       const perpX = -dirZ;
       const perpZ = dirX;
       for (const item of listaFiapos) {
-        const u = (t * 0.22 + item.fase) % 1;
-        const dist = 10 + u * 110;
-        item.malha.position.set(dirX * dist + perpX * item.lado, Math.sin(u * Math.PI) * 3, dirZ * dist + perpZ * item.lado);
-        item.malha.material.opacity = Math.sin(u * Math.PI) * 0.62;
+        const u = (t * 0.12 + item.fase) % 1;
+        const dist = 6 + u * 170;
+        item.malha.position.set(dirX * dist + perpX * item.lado, item.alto + Math.sin(u * Math.PI) * 4, dirZ * dist + perpZ * item.lado);
+        item.malha.material.color.copy(matFiapo.color);
+        item.malha.material.opacity = Math.sin(u * Math.PI) * 0.7;
       }
     },
   };
@@ -256,27 +270,33 @@ export function criarTrilhaNoChao(trilha, alturaFn) {
   return g;
 }
 
+/** 4 m do calcanhar à ponta das garras, com os 4 dedos para o leste (o lado da ilha dele). */
 export function pegadaGigante4m() {
   const g = new THREE.Group();
   g.name = 'pegada-gigante-4m';
   const base = new THREE.Group();
-  // Palma gigante (~4 m de largura)
-  base.add(cil(0x8c7352, 2.1, 2.35, 0.22, 12, 0, 0.08, 0.35));
-  base.add(cil(0x5b4832, 1.65, 1.8, 0.18, 10, 0, 0.09, 0.35));
-  // 4 dedos enormes marcados para o leste (apontando para a ilha dele!)
-  for (const ang of [-0.6, -0.2, 0.2, 0.6]) {
-    const dx = Math.sin(ang) * 2.1;
-    const dz = -Math.cos(ang) * 2.2 + 0.25;
-    base.add(cil(0x6e593e, 0.52, 0.62, 0.22, 8, dx, 0.1, dz));
-    base.add(cone(0x4a3b28, 0.28, 0.9, 6, dx * 1.24, 0.12, dz - 0.55, -Math.PI / 2, 0, -ang));
+  // Desenhada com os dedos para -z; a malha juntada gira no fim para o leste (+x).
+  const palma = cil(0x8c7352, 1.24, 1.25, 0.2, 14, 0, 0.08, 0.75);
+  const fundo = cil(0x5b4832, 1.0, 1.02, 0.2, 14, 0, 0.1, 0.78);
+  palma.scale.x = 1.15;
+  fundo.scale.x = 1.15;
+  base.add(palma, fundo);
+  for (const ang of [-0.62, -0.21, 0.21, 0.62]) {
+    const [sx, sz] = [Math.sin(ang), -Math.cos(ang)];
+    base.add(cil(0x8c7352, 0.44, 0.46, 0.2, 9, sx * 1.66, 0.08, 0.75 + sz * 1.66));
+    base.add(cil(0x5b4832, 0.34, 0.35, 0.2, 9, sx * 1.66, 0.1, 0.75 + sz * 1.66));
+    base.add(cone(0x4a3b28, 0.2, 0.7, 6, sx * 2.4, 0.14, 0.75 + sz * 2.4, -Math.PI / 2, 0, -ang));
   }
-  g.add(juntarComCores(base));
+  const malha = juntarComCores(base);
+  malha.rotation.y = -Math.PI / 2;
+  malha.position.y = -0.1; // só a borda aparece: é uma marca no chão, não um degrau
+  g.add(malha);
   const aro = new THREE.Mesh(
-    new THREE.RingGeometry(2.7, 3.15, 20),
+    new THREE.RingGeometry(2.75, 3.1, 28),
     new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }),
   );
   aro.rotation.x = -Math.PI / 2;
-  aro.position.y = 0.2;
+  aro.position.y = 0.12;
   g.add(aro);
   g.userData = {
     atualizar(t) {
@@ -284,6 +304,16 @@ export function pegadaGigante4m() {
     },
   };
   return g;
+}
+
+/** A régua dela largada no chão pelo caçador pequeno (só graça: volta sozinha em 5 s). */
+export function reguaLargada() {
+  const g = new THREE.Group();
+  g.add(cubo(0xfbbf24, 1.7, 0.1, 0.34, 0, 0.1, 0));
+  for (let i = 0; i < 8; i += 1) g.add(cubo(0x5c3b1b, 0.04, 0.02, i % 2 ? 0.12 : 0.2, -0.75 + i * 0.215, 0.16, -0.06));
+  const malha = juntarComCores(g);
+  malha.name = 'regua-largada';
+  return malha;
 }
 
 export function ramoPresente() {
@@ -295,7 +325,8 @@ export function ramoPresente() {
     haste.add(esfera(0x4ade80, 0.42, 0, fx, fy, fz, 1.2, 0.35, 0.7));
     haste.add(esfera(0xfde047, 0.18, 0, fx + rz * 0.18, fy + 0.15, fz));
   }
-  g.add(juntarComCores(haste));
+  const ramo = juntarComCores(haste);
+  g.add(ramo);
   const brilho = new THREE.Mesh(
     new THREE.SphereGeometry(1.15, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.28, depthWrite: false }),
@@ -304,7 +335,7 @@ export function ramoPresente() {
   g.add(brilho);
   g.userData = {
     atualizar(t) {
-      haste.rotation.y = t * 0.9;
+      ramo.rotation.y = t * 0.9;
       brilho.scale.setScalar(1 + Math.sin(t * 4) * 0.12);
     },
   };

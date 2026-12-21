@@ -1,5 +1,6 @@
 // cena.js — referência R5 (“Ilha das Pegadas”), montada com os módulos do jogo.
 import * as THREE from 'three';
+import { definirAlem } from '../../../Games/ilhas-dos-dragoes/alem-ponte.js';
 import { alturaDoTerreno, definirIlhasExtras } from '../../../Games/ilhas-dos-dragoes/mundo.js';
 import { criarAgua } from '../../../Games/ilhas-dos-dragoes/cena/agua.js';
 import { criarCeu } from '../../../Games/ilhas-dos-dragoes/cena/ceu.js';
@@ -24,6 +25,8 @@ const nivel = url.get('nivel') || 'desafio';
 const hora = url.get('hora') || (vista === 'farol-noite' ? 'noite' : 'dia');
 const noite = hora === 'noite';
 
+// Sem o pedaço na ponte, o espalhamento não sabe onde fica a manada e planta árvores no meio dela.
+definirAlem(await import('../../../Games/ilhas-dos-dragoes/alem.js'));
 definirIlhasExtras([ilhaDasPegadas()]);
 const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
 
@@ -34,8 +37,8 @@ const VISTAS = {
   pescocudo: { cam: [1316, 15, 58], mira: [1330, 12, 42], aceso: false },
   'tres-dedos': { cam: [1207, 11, 102], mira: [1218, 9, 92], aceso: false },
   cacador: { cam: [1209, 10, -49], mira: [1218, 8, -58], aceso: false },
-  pterossauro: { cam: [1274, 48, -28], mira: [1300, 44, -48], aceso: false },
-  manada: { cam: [1282, 22, 118], mira: [1328, 10, 46], aceso: false },
+  pterossauro: { cam: [1330, 47, -34], mira: [1342, 44, -48], aceso: false },
+  manada: { cam: [1302, 17, 66], mira: [1330, 9, 42], aceso: false },
   fujao: { cam: [1211, 13, 28], mira: [1225, 9, 16], aceso: false },
   'farol-apagado': { cam: [1206, 20, 44], mira: [1235, 15, 20], aceso: false },
   'farol-aceso': { cam: [1192, 26, 62], mira: [1238, 18, 20], aceso: true },
@@ -81,7 +84,7 @@ criarEspalhamento(cena, { folha: 2 });
 
 const farol = farolDasPegadas({ rumoRad: Math.PI / 2 });
 farol.position.set(L.farol.x, chao(L.farol.x, L.farol.z), L.farol.z);
-farol.userData.atualizar(1.2, V.aceso);
+farol.userData.atualizar(1.2, V.aceso, { fatorNoite: noite ? 1 : 0 });
 cena.add(farol);
 
 for (const tr of TRILHAS_PEGADAS) {
@@ -130,7 +133,8 @@ cac.raiz.position.set(L.trilhaFina.donoX, chao(L.trilhaFina.donoX, L.trilhaFina.
 cena.add(cac.raiz);
 
 const ptero = modeloPterossauro();
-ptero.raiz.position.set(1300, 44, -48);
+ptero.raiz.position.set(1342, 44, -48); // na volta que ele faz em torno do vulcão, e não dentro da cratera
+ptero.raiz.rotation.y = -0.4;
 cena.add(ptero.raiz);
 
 // Ela ao lado da pegada de 4 m (escala real)

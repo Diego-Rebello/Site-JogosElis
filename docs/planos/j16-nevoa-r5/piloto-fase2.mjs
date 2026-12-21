@@ -1,22 +1,26 @@
-// Piloto com teclas da Fase 2 do “Além da névoa” (Ilha das Pegadas).
+// Piloto com teclas da Fase 2 do “Além da névoa” (Ilha das Pegadas) — revisão do Claude, 2026-12-20.
 //
-// Abre os passos n2.* com ?medir, tira capturas do vale, trilhas, filhote/manada e farol (dia e noite),
-// e verifica ausência de exceções e orçamento de chamadas/triângulos em Normal e Bonito.
+// Joga a ilha inteira numa sessão só, com as teclas dela: fala com o dragão-folha → ele voa para o vale → mede as
+// trilhas do nível (com um erro de propósito) → chama o filhote, mostra o rio fundo, passa pelo raso e chega à
+// manada → a moita → o farol → a pegada de 4 m → o ramo → a última conversa. No fim, tira as fotos do farol.
+// O piloto anterior abria cada passo já pronto e não viu que o filhote nunca saía do lugar: a fase não terminava.
 //
 // Uso, com o servidor do Vite rodando (npm run dev):
-//   node docs/planos/j16-nevoa-r5/piloto-fase2.mjs [http://localhost:5173] [pasta-das-fotos]
+//   node docs/planos/j16-nevoa-r5/piloto-fase2.mjs [http://localhost:5173] [passeio|aventura|desafio] [pasta-das-fotos]
+// Leva uns 2 minutos por nível. Usa a placa de vídeo (Metal); sem ela, o Chrome desenha a 3–5 quadros por segundo.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 
-const [base = 'http://localhost:5173', fotos = ''] = process.argv.slice(2);
+const [base = 'http://localhost:5173', nivel = 'aventura', fotos = ''] = process.argv.slice(2);
+const TETO = { chamadas: 260, triangulos: 280000 };
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const perfil = mkdtempSync(path.join(tmpdir(), 'piloto-fase2-'));
 const chrome = spawn(CHROME, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
-  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', 'about:blank',
+  '--use-angle=metal', '--enable-gpu', '--hide-scrollbars', '--mute-audio', 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsBrowser = await new Promise((resolver, rejeitar) => {
   let texto = '';
@@ -26,10 +30,9 @@ const wsBrowser = await new Promise((resolver, rejeitar) => {
 const alvos = await (await fetch(`http://127.0.0.1:${new URL(wsBrowser).port}/json`)).json();
 const ws = new WebSocket(alvos.find(a => a.type === 'page').webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener('open', r));
-
 let id = 0;
 const pendentes = new Map();
-let erros = [];
+const erros = [];
 ws.addEventListener('message', (e) => {
   const msg = JSON.parse(e.data);
   if (msg.id && pendentes.has(msg.id)) { pendentes.get(msg.id)(msg); pendentes.delete(msg.id); }
@@ -50,123 +53,233 @@ const avaliar = async (expr) => {
   const r = await cmd('Runtime.evaluate', { expression: `(async () => JSON.stringify(await (${expr})))()`, awaitPromise: true });
   return JSON.parse(r.result?.result?.value ?? 'null');
 };
-
 await cmd('Runtime.enable');
 await cmd('Page.enable');
 await cmd('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
 await cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
 if (fotos) mkdirSync(fotos, { recursive: true });
 
-const CENAS = [
-  ['jogo-f2-1-trilhas', '?passo=n2.trilhas&qualidade=bonito&medir'],
-  ['jogo-f2-2-filhote', '?passo=n2.filhote&qualidade=bonito&medir'],
-  ['jogo-f2-3-farol-dia', '?passo=n2.pegadona&qualidade=bonito&medir'],
-  ['jogo-f2-4-farol-noite', '?passo=n2.pegadona&hora=22&qualidade=bonito&medir'],
-  ['jogo-f2-5-fim', '?passo=n2.fim&qualidade=bonito&medir'],
-  ['jogo-f2-normal-fim', '?passo=n2.fim&qualidade=normal&medir'],
-];
-
-const resultados = {};
-let falhou = false;
-for (const [nome, busca] of CENAS) {
-  erros = [];
-  await cmd('Page.navigate', { url: `${base}/Games/ilhas-dos-dragoes/${busca}` });
-  let pronto = false;
-  for (let i = 0; i < 160 && !pronto; i += 1) {
-    const s = await avaliar('window.__cena?.obterEstado?.() ?? null').catch(() => null);
-    if (s?.etapa === 'jogando') pronto = true;
-    else await esperar(400);
-  }
-  await esperar(1200);
-  const render = await avaliar('window.__cena?.renderer?.info?.render ?? null');
-  if (fotos && !nome.includes('normal')) {
-    const r = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
-    if (r.result?.data) writeFileSync(path.join(fotos, `${nome}.jpg`), Buffer.from(r.result.data, 'base64'));
-  }
-  resultados[nome] = { pronto, chamadas: render?.calls, triangulos: render?.triangles, erros };
-  console.log(nome, pronto ? 'ok' : 'FALHOU', `chamadas=${render?.calls}`, `tri=${render?.triangles}`, erros.length ? erros : '');
-  if (!pronto || erros.length) falhou = true;
-}
-
-// Fluxos críticos com teclas reais (KeyE, digitação no input da Régua, Enter, Escape)
-async function tecla(code, key, kc, type) {
-  const texto = type === 'keyDown' && (key.length === 1 || code === 'Enter') ? { text: code === 'Enter' ? '\r' : key } : {};
-  await cmd('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc, ...texto });
-}
-const apertar = async (code, key = code, kc = 13) => {
-  await tecla(code, key, kc, 'keyDown');
-  await esperar(60);
-  await tecla(code, key, kc, 'keyUp');
-  await esperar(250);
+const TECLAS = {
+  KeyW: ['w', 87], KeyA: ['a', 65], KeyD: ['d', 68], KeyS: ['s', 83], KeyE: ['e', 69], Enter: ['Enter', 13], Space: [' ', 32],
+  Escape: ['Escape', 27], ArrowRight: ['ArrowRight', 39],
 };
-async function esperarEstadoPronto() {
-  for (let i = 0; i < 160; i += 1) {
-    const s = await avaliar('window.__cena?.obterEstado?.() ?? null').catch(() => null);
-    if (s?.etapa === 'jogando') return s;
-    await esperar(400);
+async function tecla(code, tipo) {
+  if (code === 'ShiftLeft') { // o Shift vindo do protocolo esconde a página: vai como evento dela mesma
+    await avaliar(`window.dispatchEvent(new KeyboardEvent('${tipo === 'keyDown' ? 'keydown' : 'keyup'}', { code: 'ShiftLeft', key: 'Shift', shiftKey: ${tipo === 'keyDown'} })) && 1`);
+    return;
   }
-  throw new Error('jogo não abriu para teste de teclas');
+  const [key, kc] = TECLAS[code];
+  const texto = tipo === 'keyDown' && (key.length === 1 || code === 'Enter') ? { text: code === 'Enter' ? '\r' : key } : {};
+  await cmd('Input.dispatchKeyEvent', { type: tipo, code, key, windowsVirtualKeyCode: kc, nativeVirtualKeyCode: kc, ...texto });
+}
+const apertar = async (code) => { await tecla(code, 'keyDown'); await esperar(60); await tecla(code, 'keyUp'); await esperar(200); };
+async function segurar(codes, ms) {
+  for (const c of codes) await tecla(c, 'keyDown');
+  await esperar(ms);
+  for (const c of codes) await tecla(c, 'keyUp');
+}
+let maior = { chamadas: 0, triangulos: 0 };
+/** O estado do jogo, medindo de passagem o que a placa desenhou no último quadro. */
+async function estado() {
+  const r = await avaliar('window.__cena?.obterEstado ? { s: window.__cena.obterEstado(), r: window.__cena.renderer?.info?.render } : null').catch(() => null);
+  if (r?.r) maior = { chamadas: Math.max(maior.chamadas, r.r.calls), triangulos: Math.max(maior.triangulos, r.r.triangles) };
+  return r?.s ?? null;
+}
+const ilha = async () => (await estado())?.alem?.ilhas?.pegadas ?? {};
+async function abrirJogo(busca) {
+  await cmd('Page.navigate', { url: `${base}/Games/ilhas-dos-dragoes/?${busca}` });
+  for (let i = 0; i < 300; i += 1) {
+    if ((await estado())?.etapa === 'jogando') { await esperar(1000); return; }
+    await esperar(200);
+  }
+  throw new Error(`o jogo não abriu: ${busca}`);
+}
+async function foto(nome) {
+  if (!fotos) return;
+  const r = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
+  if (r.result?.data) writeFileSync(path.join(fotos, `${nome}.jpg`), Buffer.from(r.result.data, 'base64'));
+}
+const rumoAte = (p, x, z) => ((Math.atan2(x - p.x, -(z - p.z)) * 180) / Math.PI + 360) % 360;
+const diferenca = (a, b) => ((a - b + 540) % 360) - 180;
+
+/** Voa (ou anda, com `aPe`) até perto de (x, z). Chega sempre no chão. */
+async function irAte(x, z, { raio = 5, aPe = false, limite = 260, aCadaPasso = null } = {}) {
+  for (let i = 0; i < limite; i += 1) {
+    const s = await estado();
+    if (!s) { await esperar(200); continue; }
+    if (await aCadaPasso?.(s)) return s;
+    const p = s.posicao;
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d <= raio && p.modo !== 'voo') return s; // no raso ela vai nadando
+    if (!aPe && p.modo === 'chao' && d > 45) { await segurar(['Space', 'KeyW'], 900); continue; }
+    const dd = diferenca(rumoAte(p, x, z), p.direcao);
+    const teclas = [];
+    if (Math.abs(dd) > 6) teclas.push(dd > 0 ? 'KeyD' : 'KeyA');
+    if (p.modo === 'voo') teclas.push(d > 30 ? 'KeyW' : 'KeyS', ...(d < 40 ? ['ShiftLeft'] : []), ...(d > 60 && p.y < 34 ? ['Space'] : []));
+    else if (Math.abs(dd) < 35) teclas.push('KeyW');
+    await segurar(teclas, p.modo === 'chao' ? Math.min(300, Math.max(120, d * 60)) : 220);
+  }
+  const s = await estado();
+  throw new Error(`não chegou em (${x}, ${z}); parou em (${s?.posicao.x.toFixed(0)}, ${s?.posicao.z.toFixed(0)}), ${s?.posicao.modo}`);
+}
+const regua = () => avaliar(`(() => { const t = document.getElementById('tela-regua'); if (!t || t.hidden) return null;
+  const svg = t.querySelector('.regua-desenho svg').getBoundingClientRect();
+  return { texto: t.innerText, dica: t.querySelector('.regua-dica')?.innerText ?? '', campo: Boolean(t.querySelector('#regua-input')),
+    botoes: [...t.querySelectorAll('.regua-opcao')].map(b => b.textContent), foco: [...t.querySelectorAll('.regua-opcao')].indexOf(document.activeElement), larguraDoDesenho: svg.width }; })()`);
+async function responder(valor) {
+  const r = await regua();
+  if (r.campo) {
+    await cmd('Input.insertText', { text: String(valor) });
+    await apertar('Enter');
+    return;
+  }
+  const alvo = r.botoes.findIndex(b => b === valor || b.startsWith(`${valor} `));
+  if (alvo < 0) throw new Error(`a régua não tem o botão “${valor}”: ${r.botoes.join(', ')}`);
+  for (let i = r.foco; i !== alvo; i = (i + 1) % r.botoes.length) await apertar('ArrowRight');
+  await apertar('Enter');
+}
+/** Mede uma pegada só com o teclado. `errarAntes`: uma resposta errada de propósito no primeiro passo. */
+async function medir(id_, medida, perna, dono, errarAntes = null, nomeDaFoto = '') {
+  await apertar('KeyE');
+  await esperar(300);
+  let r = await regua();
+  conferir(`${id_}: o E abre a régua, com o desenho grande`, Boolean(r) && r.larguraDoDesenho > 600, `${r?.larguraDoDesenho?.toFixed(0)} px`);
+  if (nivel !== 'passeio') {
+    if (errarAntes !== null) {
+      await responder(errarAntes);
+      r = await regua();
+      conferir(`${id_}: a resposta errada dá dica, sem “errado”`, r.dica.length > 0 && !/errad/i.test(r.dica), r.dica);
+      if (r.campo) await avaliar(`(document.getElementById('regua-input').value = '') || 1`);
+    }
+    if (nomeDaFoto) await foto(nomeDaFoto);
+    await responder(medida);
+    await responder(perna);
+  } else {
+    conferir(`${id_}: no Passeio a conta já vem pronta`, r.texto.includes(`4 × ${medida} = ${perna}`));
+    if (nomeDaFoto) await foto(nomeDaFoto);
+  }
+  await responder(dono);
+  await apertar('Enter'); // “Pronto”
+  const feitos = (await ilha()).feitos ?? [];
+  conferir(`${id_}: medida`, feitos.includes(id_) && !(await regua()), feitos.join(', '));
 }
 
-const testesTeclas = [];
-// 1. n2.trilhas: E abre a Régua → digita "15 cm" + Enter → "60" + Enter → Enter no dono → fecha
-erros = [];
-await cmd('Page.navigate', { url: `${base}/Games/ilhas-dos-dragoes/?passo=n2.trilhas` });
-await esperarEstadoPronto();
-await esperar(600);
-await apertar('KeyE', 'e', 69);
-await esperar(300);
-const abriuRegua = await avaliar('Boolean(document.getElementById("tela-regua") && !document.getElementById("tela-regua").hidden)');
-const nivelTrilhas = await avaliar('window.__cena?.obterEstado?.()?.nivel ?? "aventura"');
-if (nivelTrilhas === 'desafio') {
-  await cmd('Input.insertText', { text: '15 cm' });
-  await apertar('Enter', 'Enter', 13);
-  await esperar(250);
-  await cmd('Input.insertText', { text: '60' });
-  await apertar('Enter', 'Enter', 13);
-  await esperar(250);
-  await apertar('Enter', 'Enter', 13);
-} else if (nivelTrilhas === 'aventura') {
-  // Passo 1 (ler): [10, 15, 20] -> seta direita -> 15
-  await apertar('ArrowRight', 'ArrowRight', 39);
-  await apertar('Enter', 'Enter', 13);
-  await esperar(250);
-  // Passo 2 (conta): [19, 30, 60] -> 2x seta direita -> 60
-  await apertar('ArrowRight', 'ArrowRight', 39);
-  await apertar('ArrowRight', 'ArrowRight', 39);
-  await apertar('Enter', 'Enter', 13);
-  await esperar(250);
-  // Passo 3 (dono): Caçador pequeno é o 1º botão
-  await apertar('Enter', 'Enter', 13);
-} else {
-  await apertar('Enter', 'Enter', 13);
+let falhas = 0;
+function conferir(nome, ok, detalhe = '') {
+  console.log(`${ok ? 'ok    ' : 'FALHOU'}  [${nivel}] ${nome}${detalhe ? ` (${detalhe})` : ''}`);
+  if (!ok) falhas += 1;
 }
-await esperar(300);
-const estadoTrilhas = await avaliar('window.__cena?.obterEstado?.()?.alem?.ilhas?.pegadas?.feitos ?? []');
-await apertar('Escape', 'Escape', 27);
-const okTrilhas = abriuRegua && estadoTrilhas.includes('fina') && erros.length === 0;
-testesTeclas.push({ fluxo: 'n2.trilhas', abriuRegua, feitos: estadoTrilhas, erros: [...erros], ok: okTrilhas });
-console.log('teclas n2.trilhas', okTrilhas ? 'ok' : 'FALHOU', estadoTrilhas, erros.length ? erros : '');
-if (!okTrilhas) falhou = true;
+const objeto = nome => avaliar(`(() => { const o = window.__cena.cena.getObjectByName(${JSON.stringify(nome)}); return o ? { x: o.position.x, y: o.position.y, z: o.position.z, visivel: o.visible } : null; })()`);
 
-// 2. n2.farol: E acende o farol
-erros = [];
-await cmd('Page.navigate', { url: `${base}/Games/ilhas-dos-dragoes/?passo=n2.farol` });
-await esperarEstadoPronto();
-await esperar(600);
-await apertar('KeyE', 'e', 69);
-await esperar(400);
-const farois = await avaliar('window.__cena?.obterEstado?.()?.alem?.farois ?? []');
-const okFarol = farois.includes('pegadas') && erros.length === 0;
-testesTeclas.push({ fluxo: 'n2.farol', farois, erros: [...erros], ok: okFarol });
-console.log('teclas n2.farol', okFarol ? 'ok' : 'FALHOU', farois, erros.length ? erros : '');
-if (!okFarol) falhou = true;
+try {
+  await abrirJogo(`passo=n2.amigo&nivel=${nivel}&qualidade=bonito`);
 
-if (fotos) {
-  writeFileSync(path.join(fotos, 'medidas-piloto-f2.json'), `${JSON.stringify({ cenas: resultados, testesTeclas }, null, 2)}\n`);
+  const L = await avaliar(`Promise.all([import('/Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('/Games/ilhas-dos-dragoes/travessia.js')])
+    .then(([m, t]) => ({ ...Object.fromEntries(m.TRILHAS_PEGADAS.map(x => [x.id, x.inicio])), amigo: t.PECAS_DO_ACAMPAMENTO.amigo }))`);
+
+  // 1. A conversa no acampamento e o voo do dragão-folha até o vale (W3)
+  conferir('o filhote só aparece quando chega a vez dele', (await objeto('alem-filhote-pescocudinho'))?.visivel === false);
+  const { amigo: A } = L;
+  await irAte(A.x - 4, A.z - 1, { raio: 2, aPe: true });
+  await apertar('KeyE');
+  await esperar(2500);
+  conferir('a conversa leva às trilhas', (await ilha()).etapa === 'trilhas', await avaliar(`(() => { const p = window.__cena.obterEstado().posicao; return p.modo + ' ' + p.x.toFixed(1) + ' ' + p.z.toFixed(1); })()`));
+  const noAr = await objeto('alem-dragao-folha');
+  conferir('o dragão-folha vai voando, sem sumir', noAr.y > 8 && noAr.x > 1095 && noAr.x < 1168, `x ${noAr.x.toFixed(0)}, y ${noAr.y.toFixed(0)}`);
+  await foto('jogo-f2-0-voo-do-amigo');
+
+  // 2. As trilhas do nível
+  await irAte(L.fina.x, L.fina.z, { raio: 5 });
+  await foto('jogo-f2-1-trilhas');
+  await medir('fina', 15, 60, 'Caçador pequeno', 20, 'jogo-f2-regua');
+  if (nivel !== 'passeio') {
+    await irAte(L.gordinha.x, L.gordinha.z, { raio: 5 });
+    await medir('gordinha', 30, 120, 'Três-dedos');
+  }
+  await irAte(L.redonda.x, L.redonda.z, { raio: 5 });
+  await medir('redonda', 75, 300, 'Pescoçudo');
+  conferir('as trilhas do nível levam ao filhote', (await ilha()).etapa === 'filhote', (await ilha()).etapa);
+
+  // 3. O filhote perdido: pelo chão, com a volta pelo raso
+  await irAte(1234, 64, { raio: 5 });
+  await apertar('KeyE');
+  conferir('ele vem quando ela chama', (await ilha()).dados?.filhote?.seguindo === true);
+  let maiorPulo = 0;
+  let antes = null;
+  const rota = [[1256, 66], [1267, 79], [1274, 86], [1297, 85], [1306, 86], [1318, 81], [1320, 66], [1328, 56]];
+  for (const [i, [x, z]] of rota.entries()) {
+    await irAte(x, z, {
+      raio: 2.5,
+      aPe: true,
+      aCadaPasso: async (s) => {
+        const f = await objeto('alem-filhote-pescocudinho');
+        const agora = Date.now();
+        if (antes) maiorPulo = Math.max(maiorPulo, Math.hypot(f.x - antes.x, f.z - antes.z) / Math.max(0.05, (agora - antes.t) / 1000));
+        antes = { ...f, t: agora };
+        // espera por ele quando abre demais
+        for (let k = 0; k < 20 && s.alem.ilhas.pegadas.etapa === 'filhote'; k += 1) {
+          const g = await objeto('alem-filhote-pescocudinho');
+          if (Math.hypot(g.x - s.posicao.x, g.z - s.posicao.z) < 14) break;
+          await esperar(250);
+        }
+        return s.alem.ilhas.pegadas.etapa === 'fujao';
+      },
+    });
+    if (i === 2) await foto('jogo-f2-2-filhote');
+  }
+  for (let i = 0; i < 40 && (await ilha()).etapa === 'filhote'; i += 1) await esperar(250);
+  conferir('ele chega à manada pelo raso', (await ilha()).etapa === 'fujao', (await ilha()).etapa);
+  conferir('andou o caminho todo, sem se teletransportar', maiorPulo > 1 && maiorPulo < 12, `no máximo ${maiorPulo.toFixed(1)} m/s`);
+  await esperar(2500);
+  await foto('jogo-f2-3-manada');
+
+  // 4. A moita, o farol, a pegada de 4 m e o ramo
+  await irAte(1221, 11, { raio: 6 });
+  await apertar('KeyE');
+  await esperar(1500);
+  conferir('a moita solta o filhote brasa', (await ilha()).etapa === 'farol' && (await objeto('alem-fujao-brasa')).visivel);
+  await irAte(1228, 28, { raio: 5 });
+  await apertar('KeyE');
+  await esperar(5000);
+  const aceso = await estado();
+  conferir('o farol acende e a névoa abre', aceso.alem.farois.includes('pegadas') && await avaliar('window.__cena.cena.fog.far > 590'));
+  await foto('jogo-f2-4-farol-aceso');
+  await irAte(1246, 5, { raio: 5 });
+  await esperar(1500);
+  await foto('jogo-f2-5-pegadona');
+  await medir('pegadona', 4, 16, 'Nenhum desses!', nivel === 'passeio' ? null : 3);
+  await irAte(1253, 12, { raio: 4, aPe: true });
+  await apertar('KeyE');
+  conferir('o ramo fica guardado', (await estado()).alem.presentes?.ramo === 'guardado');
+
+  // 5. A última conversa
+  await irAte(1174, 14, { raio: 3 });
+  await apertar('KeyE');
+  await esperar(500);
+  const fim = await estado();
+  conferir('a ilha termina', fim.alem.ilhas.pegadas.etapa === 'fim' && fim.alem.etapa === 'duas-ilhas', `${fim.alem.ilhas.pegadas.etapa}, ${fim.alem.etapa}`);
+  // a última conversa espera as falas da pegada e do ramo acabarem
+  let caixa = '';
+  for (let i = 0; i < 80 && !/Dragão-folha: 16 metros/.test(caixa); i += 1) { await esperar(250); caixa = await avaliar('document.body.innerText'); }
+  conferir('as falas têm o nome de quem fala', !/undefined/.test(caixa) && /Dragão-folha: 16 metros/.test(caixa));
+  await foto('jogo-f2-6-fim');
+
+  // 6. O farol visto de fora, de dia e de noite
+  for (const [nome, hora] of [['jogo-f2-7-farol-dia', 11], ['jogo-f2-8-farol-noite', 22]]) {
+    await abrirJogo(`passo=n2.pegadona&nivel=${nivel}&qualidade=bonito&hora=${hora}&parado&hud=0&cam=1190,24,62&mira=1262,24,12`);
+    await esperar(1500);
+    await foto(nome);
+  }
+  conferir('dentro do teto de desenho', maior.chamadas <= TETO.chamadas && maior.triangulos <= TETO.triangulos, `${maior.chamadas} chamadas, ${maior.triangulos} triângulos`);
+  conferir('console sem erro', erros.length === 0, erros.slice(0, 3).join(' | '));
+} catch (e) {
+  await foto('piloto-parou');
+  conferir('o piloto terminou', false, `${e.message} ${erros.slice(0, 2).join(' | ')}`);
+} finally {
+  ws.close();
+  chrome.kill('SIGKILL');
+  await esperar(300);
+  try { rmSync(perfil, { recursive: true, force: true }); } catch { /* o Chrome pode ainda estar saindo */ }
 }
-ws.close();
-chrome.kill();
-await esperar(400);
-try { rmSync(perfil, { recursive: true, force: true }); } catch { /* tmp */ }
-process.exit(falhou ? 1 : 0);
+console.log(falhas ? `\n[${nivel}] ${falhas} falha(s).` : `\n[${nivel}] Tudo certo.`);
+process.exitCode = falhas ? 1 : 0;

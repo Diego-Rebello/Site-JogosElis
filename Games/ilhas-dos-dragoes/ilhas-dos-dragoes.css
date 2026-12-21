@@ -2706,8 +2706,11 @@ canvas#mundo {
 .regua-modal {
   width: min(860px, 94vw);
   max-width: 860px;
+  position: relative;
   display: grid;
   gap: 14px;
+  justify-items: stretch;
+  text-align: left;
 }
 
 .regua-modal__topo {
@@ -2715,6 +2718,7 @@ canvas#mundo {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-right: 34px; /* o ✕ fica no canto do cartão */
 }
 
 .regua-modal__topo h2 {
@@ -2755,14 +2759,13 @@ canvas#mundo {
   border: 3px solid var(--borda);
   border-radius: 18px;
   padding: 12px;
-  display: grid;
-  place-items: center;
 }
 
 .regua-desenho svg {
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   height: auto;
+  margin: 0 auto;
   display: block;
 }
 

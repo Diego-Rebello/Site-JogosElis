@@ -314,6 +314,36 @@ Vale a seção 4 do [plano das Fases 0 e 1](PLANO-J16-ALEM-DA-NEVOA-FASE-0-E-1.m
 > - `bando.js` intacto; caderno `alem` com 12 entradas (`ENTRADAS_ORIGINAIS` = 96; total = 137).
 > - Verificação final: 1.539 testes passando (150 arquivos, 1 skipped), `typecheck` e `build` limpos (`ilhas-dos-dragoes` 486 KB, `expansao` 228 KB, `alem` 82 KB), `npm run conferir` 33 páginas / 0 erros, `medir-recarga.mjs` Mac 839–937 ms / CPU 4× 2743–2949 ms (teto ≤ 5 s), `piloto-fase2.mjs` 100% verde (6 cenas + teclas em `n2.trilhas` e `n2.farol`).
 
+**Revisão do Claude (2026-12-20).** A R5 e as 6 etapas foram feitas pelo Gemini. Os 1.539 testes passavam, mas **a
+Fase 2 não dava para jogar até o fim**. O motivo é o mesmo da Fase 1: os robôs chamavam as funções puras, com o filhote
+posto à mão ao lado da manada, e o piloto abria cada passo já pronto. Agora `j16-nevoa-r5/piloto-fase2.mjs` joga a ilha
+inteira com as teclas, nos 3 níveis, e `tests/ilhas-dos-dragoes-nevoa-revisao-f2.test.js` faz o mesmo pela cena.
+
+Corrigido:
+
+| # | O defeito | O que mudou |
+|---|---|---|
+| 1 | **O filhote perdido nunca saía do lugar.** A cena o recriava a cada quadro, e a história parava ali | Ele é criado uma vez. Anda pelo rastro dela, desvia de árvore e paredão, volta andando quando se prende (antes, pulava de um lugar para outro) e corre para o meio da manada |
+| 2 | **Na pegada de 4 m, a tela ficava lisa:** a câmera entrava na torre do farol | A câmera dá a volta na torre |
+| 3 | **De noite, com o farol aceso, a névoa fechava** em 381 m em vez de abrir para 600 m | A hora só é descontada uma vez |
+| 4 | **A história travava** ao trocar para o Passeio com a fina e a redonda medidas, ou ao medir tudo antes da conversa: a função que destrava existia e ninguém chamava | Roda a cada quadro |
+| 5 | As falas da ilha saíam com **“undefined:”** e a figura da Coruja; a pista dizia “a NE daqui” | Nome e figura de quem fala; o rumo vem por extenso |
+| 6 | **A régua tinha 328 px**, com letras de uns 8 px, o ✕ fora da tela e pegadas que pareciam borrões. A redonda e a gigante pediam o “dedo do meio”, que elas não têm | O desenho tem 758 px e as pegadas foram refeitas. A resposta certa não fica sempre no mesmo botão. No Passeio, aparece “4 × 15 = 60” |
+| 7 | O feixe do farol estourava em branco de dia; a pegada “de 4 m” media 5,6 m e apontava para o norte; o ramo não girava | Refeitos na R5 e no jogo |
+| 8 | Bichos atravessavam paredão, árvore e uns aos outros; o caçador roubava a régua antes de ela ter uma; o pterossauro passava por dentro do vulcão | Todo passo confere chão, encosta, obstáculo e bicho. O caçador corre os 20 m, larga a régua no chão e olha para ela |
+| 9 | O dragão-folha **sumia** do acampamento na frente dela; o filhote brasa sumia no fim da ilha; a manada não levantava os pescoços | Ele voa até o vale em 7 s; o brasa fica; a manada levanta os pescoços e canta |
+| 10 | O corte das plantas pela névoa era desfeito no mesmo quadro, e sair de um mergulho deixava tudo branco | O bloco copiado 5 vezes no `tela.js` virou uma função, com a névoa guardada à parte |
+
+**Diferente do plano:** o filhote corre sozinho a 26 m do meio da manada, e não a 20 m. Os adultos ocupam 15 m e ele anda
+uns 4 m atrás dela: com 20 m, ela tinha de entrar no meio das pernas deles.
+
+**Para o Diego:** no Bonito, o ponto mais pesado da ilha chega a 279 mil triângulos, bem perto do teto de 280 mil. Cabe,
+mas a Fase 3 não pode acrescentar nada que apareça daqui.
+
+Conferido: 1.561 testes passando, `typecheck` e `build` limpos, `npm run conferir` com 33 páginas e 0 erros, piloto da
+Fase 2 nos 3 níveis e piloto da Fase 1 sem falha. O piloto de teclas usa os `?passo=`, que só existem no servidor de
+desenvolvimento. As capturas `j16-nevoa-r5/capturas/jogo-f2-*.jpg` são dele.
+
 #### R5 — Referência
 **Entra:** as cenas e telas da seção 2. **Aceite:** ok do Diego.
 

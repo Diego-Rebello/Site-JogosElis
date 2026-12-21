@@ -1,0 +1,214 @@
+{
+  "ilha-longe": {
+    "busca": "?vista=ilha-longe",
+    "chamadas": 105,
+    "triangulos": 177966,
+    "caixas": {},
+    "erros": []
+  },
+  "vale": {
+    "busca": "?vista=vale",
+    "chamadas": 79,
+    "triangulos": 176978,
+    "caixas": {},
+    "erros": []
+  },
+  "trilhas": {
+    "busca": "?vista=trilhas",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {},
+    "erros": []
+  },
+  "pescocudo": {
+    "busca": "?vista=pescocudo",
+    "chamadas": 43,
+    "triangulos": 161540,
+    "caixas": {},
+    "erros": []
+  },
+  "tres-dedos": {
+    "busca": "?vista=tres-dedos",
+    "chamadas": 68,
+    "triangulos": 176156,
+    "caixas": {},
+    "erros": []
+  },
+  "cacador": {
+    "busca": "?vista=cacador",
+    "chamadas": 27,
+    "triangulos": 163704,
+    "caixas": {},
+    "erros": []
+  },
+  "pterossauro": {
+    "busca": "?vista=pterossauro",
+    "chamadas": 24,
+    "triangulos": 157938,
+    "caixas": {},
+    "erros": []
+  },
+  "manada": {
+    "busca": "?vista=manada",
+    "chamadas": 53,
+    "triangulos": 166748,
+    "caixas": {},
+    "erros": []
+  },
+  "fujao": {
+    "busca": "?vista=fujao&tela=fujao",
+    "chamadas": 39,
+    "triangulos": 172500,
+    "caixas": {
+      "balao": {
+        "x": 16,
+        "y": 672,
+        "l": 560,
+        "a": 80,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "farol-apagado": {
+    "busca": "?vista=farol-apagado",
+    "chamadas": 56,
+    "triangulos": 175416,
+    "caixas": {},
+    "erros": []
+  },
+  "farol-aceso": {
+    "busca": "?vista=farol-aceso&tela=farol",
+    "chamadas": 87,
+    "triangulos": 178926,
+    "caixas": {
+      "balao": {
+        "x": 16,
+        "y": 672,
+        "l": 560,
+        "a": 80,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "farol-noite": {
+    "busca": "?vista=farol-noite",
+    "chamadas": 89,
+    "triangulos": 178938,
+    "caixas": {},
+    "erros": []
+  },
+  "pegadona": {
+    "busca": "?vista=pegadona",
+    "chamadas": 60,
+    "triangulos": 182624,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-regua-passeio": {
+    "busca": "?vista=trilhas&tela=regua&nivel=passeio",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 132,
+        "l": 860,
+        "a": 504,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-regua-aventura": {
+    "busca": "?vista=trilhas&tela=regua&nivel=aventura",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 132,
+        "l": 860,
+        "a": 504,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-regua-desafio": {
+    "busca": "?vista=trilhas&tela=regua&nivel=desafio",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 123,
+        "l": 860,
+        "a": 522,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-regua-dica": {
+    "busca": "?vista=trilhas&tela=regua-dica&nivel=aventura",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 95,
+        "l": 860,
+        "a": 578,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-regua-dono": {
+    "busca": "?vista=trilhas&tela=regua-dono&nivel=desafio",
+    "chamadas": 47,
+    "triangulos": 171422,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 132,
+        "l": 860,
+        "a": 504,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-regua-pegadona": {
+    "busca": "?vista=pegadona&tela=regua-pegadona&nivel=desafio",
+    "chamadas": 60,
+    "triangulos": 182624,
+    "caixas": {
+      "regua-modal": {
+        "x": 253,
+        "y": 123,
+        "l": 860,
+        "a": 522,
+        "corta": true
+      }
+    },
+    "erros": []
+  },
+  "tela-pagina-regua": {
+    "busca": "?vista=vale&tela=pagina-regua",
+    "chamadas": 79,
+    "triangulos": 176978,
+    "caixas": {
+      "pagina-regua": {
+        "x": 253,
+        "y": 135,
+        "l": 860,
+        "a": 498,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}

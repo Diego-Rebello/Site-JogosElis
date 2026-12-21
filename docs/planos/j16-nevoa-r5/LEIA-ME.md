@@ -33,4 +33,13 @@ node docs/planos/j16-nevoa-r5/capturar.mjs http://localhost:5173
 - Rio do vale descendo em `y = 0` com canal fundo (`y ≈ -2,2 m`) e raso em `(1288, 95)` (`y ≈ -0,65 m`, ≤ 1 m).
 - Todos os lugares de missão em `x >= 1155`, platôs secos (`y > 2,5 m`), inclinação < 0,35.
 - 4 bichos com versão viva e estátua (1 chamada) para > 40 m.
+- A pegada gigante mede 4 m do calcanhar às garras, com os 4 dedos para o leste.
 - Régua nos 3 níveis (`passeio`, `aventura`, `desafio`), com dica, dono, pegada gigante de 4 m e página especial do caderno.
+
+## Revisão do Claude (2026-12-20)
+
+- `telas.js` abre a régua e a página do caderno **do jogo**, em vez de desenhar uma cópia.
+- `pecas-pegadas.js` mudou no farol (feixe e névoa), na pegada de 4 m, no ramo e ganhou a régua largada no chão.
+- `cena.js` põe o pedaço na ponte: sem isso, nasciam árvores no meio da manada nas fotos.
+- As capturas `jogo-f2-*.jpg` são do jogo de verdade, tiradas pelo `piloto-fase2.mjs`, que joga a ilha inteira:
+  `node docs/planos/j16-nevoa-r5/piloto-fase2.mjs http://localhost:5173 aventura docs/planos/j16-nevoa-r5/capturas`

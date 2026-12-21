@@ -22,6 +22,10 @@
 > (`ilhas-dos-dragoes` 486 KB, `expansao` 228 KB, `alem` 82 KB), `npm run conferir` 33 páginas / 0 erros,
 > recarga CPU 4× mais lenta 2,74–2,95 s (teto ≤ 5 s), `piloto-fase2.mjs` ok (6 cenas + teclas em
 > `n2.trilhas` e `n2.farol`).
+> **Revisada pelo Claude no mesmo dia:** jogando com teclas, o filhote perdido nunca saía do lugar e a
+> fase não terminava. Corrigido, junto com a câmera que entrava no farol, a névoa que fechava de noite, as
+> falas com “undefined:”, a régua com letras de 8 px e os bichos que atravessavam paredão. O piloto
+> `docs/planos/j16-nevoa-r5/piloto-fase2.mjs` agora joga a ilha inteira nos 3 níveis; detalhes no plano.
 >
 > Atualizado em 2026-12-20: **J16 “Além da névoa” — Fase 1 · A travessia (Etapas N1A–N1D)**
 > concluída na branch `j16-alem-da-nevoa` (não mesclar na `main` até a Fase 2, decisão Z14).

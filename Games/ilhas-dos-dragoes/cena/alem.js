@@ -17,10 +17,10 @@ import {
 import {
   criarTrilhaNoChao, farolDasPegadas, marcadoresDoRaso,
   modeloCacador, modeloPescocudo, modeloPterossauro, modeloTresDedos,
-  moitaDoFujao, pegadaGigante4m, ramoPresente,
+  moitaDoFujao, pegadaGigante4m, ramoPresente, reguaLargada,
 } from './pecas-pegadas.js';
 import {
-  atualizarBichosPegadas, atualizarFilhotePegadas, criarBichosPegadas, criarFilhotePegadas,
+  ETAPAS_PEGADAS, atualizarBichosPegadas, atualizarFilhotePegadas, criarBichosPegadas, criarFilhotePegadas,
 } from '../alem-fase2.js';
 
 /**
@@ -56,6 +56,11 @@ const corTmpClara = new THREE.Color();
 const corTmpSombra = new THREE.Color();
 
 const chao = (x, z) => Math.max(0, alturaDoTerreno(x, z));
+/** Quantos segundos o dragão-folha leva voando do acampamento ao posto do vale (W3). */
+const TEMPO_DO_VOO_DO_AMIGO = 7;
+/** O pulo do fujão, da moita até o lado do farol. */
+const TEMPO_DO_PULO = 1.1;
+const suave = u => u * u * (3 - 2 * u);
 
 /**
  * Monta os elementos 3D da Fase 1 do “Além da névoa”:
@@ -90,6 +95,12 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let ramoMalha = null;
   let filhoteEstado = null;
   let filhoteMod = null;
+  let reguaNoChao = null;
+  let etapaVista = null; // a etapa da ilha no quadro anterior: o voo e o pulo só começam quando ela muda na frente dela
+  let vooDoAmigo = null;
+  let puloDoFujao = null;
+  let ultimaPosicao = null;
+  const colunasDaCamera = [];
   const trilhasCena = [];
   const bichosEstado = [];
   const bichosMalhas = [];
@@ -133,6 +144,10 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       const rumoRad = (rumoDoFarol('pegadas') * Math.PI) / 180;
       farolPegadas = farolDasPegadas({ rumoRad });
       por(farolPegadas, LUGARES_PEGADAS.farol, grupoPegadas);
+      // A torre tem 4,9 m de raio e 19 m de altura: a câmera dá a volta nela em vez de entrar.
+      colunasDaCamera.push({
+        x: LUGARES_PEGADAS.farol.x, z: LUGARES_PEGADAS.farol.z, raio: 5.4, topo: farolPegadas.position.y + 20,
+      });
       grupoPegadas.add(marcadoresDoRaso(RIO_PEGADAS.raso, alturaDoTerreno));
       for (const tr of TRILHAS_PEGADAS) {
         const m = criarTrilhaNoChao(tr, alturaDoTerreno);
@@ -149,11 +164,13 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         grupoPegadas.add(mod.raiz);
         bichosMalhas.push({ estado: b, mod });
       }
-      filhoteEstado = criarFilhotePegadas(null);
       filhoteMod = modeloPescocudo({ escala: 0.35, corCorpo: 0x76b8c4 });
       filhoteMod.raiz.name = 'alem-filhote-pescocudinho';
-      filhoteMod.raiz.position.set(filhoteEstado.x, filhoteEstado.y, filhoteEstado.z);
+      filhoteMod.raiz.visible = false;
       grupoPegadas.add(filhoteMod.raiz);
+      reguaNoChao = reguaLargada();
+      reguaNoChao.visible = false;
+      grupoPegadas.add(reguaNoChao);
 
       moitaFujao = por(moitaDoFujao(), LUGARES_PEGADAS.moita, grupoPegadas);
       fujaoBrasa = montarDragao({ especie: 'brasa', idade: 0 });
@@ -171,6 +188,107 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     }
   }
 
+  /** O dragão-folha: no acampamento até a conversa; depois voa para o posto do vale na frente dela (W3). */
+  function atualizarAmigo(t, dt, etapa, movimentoReduzido) {
+    const noVale = Boolean(etapa && etapa !== 'amigo');
+    if (noVale && etapaVista === 'amigo' && !movimentoReduzido) vooDoAmigo = { t: 0 };
+    const [de, ate] = [LUGAR.amigo, LUGARES_PEGADAS.posto];
+    if (vooDoAmigo) {
+      vooDoAmigo.t += dt;
+      const u = Math.min(1, vooDoAmigo.t / TEMPO_DO_VOO_DO_AMIGO);
+      const x = de.x + (ate.x - de.x) * suave(u);
+      const z = de.z + (ate.z - de.z) * suave(u);
+      const base = chao(de.x, de.z) + (chao(ate.x, ate.z) - chao(de.x, de.z)) * u;
+      const y = base + Math.sin(u * Math.PI) * 16;
+      amigo.raiz.position.set(x, Math.max(y, chao(x, z)), z);
+      amigo.raiz.rotation.y = Math.atan2(ate.x - de.x, ate.z - de.z);
+      aplicarPose(amigo, 'voando', t, { noAr: true, inclinacao: 0 });
+      if (u >= 1) vooDoAmigo = null;
+      return;
+    }
+    const lugar = noVale ? ate : de;
+    amigo.raiz.position.set(lugar.x, chao(lugar.x, lugar.z), lugar.z);
+    amigo.raiz.rotation.y = noVale ? -1.4 : de.giro;
+    aplicarPose(amigo, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+  }
+
+  function atualizarFujao(t, dt, etapa, movimentoReduzido) {
+    moitaFujao.rotation.z = etapa === 'fujao' && !movimentoReduzido ? Math.sin(t * 7.5) * 0.09 : 0;
+    fujaoBrasa.raiz.visible = ETAPAS_PEGADAS.indexOf(etapa) > ETAPAS_PEGADAS.indexOf('fujao');
+    if (!fujaoBrasa.raiz.visible) return;
+    if (etapaVista === 'fujao' && !movimentoReduzido) puloDoFujao = { t: 0 };
+    const F = LUGARES_PEGADAS.fujao;
+    const M = LUGARES_PEGADAS.moita;
+    let u = 1;
+    if (puloDoFujao) {
+      puloDoFujao.t += dt;
+      u = Math.min(1, puloDoFujao.t / TEMPO_DO_PULO);
+      if (u >= 1) puloDoFujao = null;
+    }
+    const x = M.x + (F.x - M.x) * u;
+    const z = M.z + (F.z - M.z) * u;
+    fujaoBrasa.raiz.position.set(x, chao(x, z) + Math.sin(u * Math.PI) * 3.2, z);
+    aplicarPose(fujaoBrasa, u < 1 ? 'feliz' : 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+  }
+
+  /** Os bichos e o filhote perdido. O estado só anda quando há quem o receba (`aoAtualizarEstado`). */
+  function atualizarBichos(t, dt, estado, { movimentoReduzido, posCam, aoAtualizarEstado }) {
+    const longeDaCamera = b => (posCam ? Math.hypot(b.x - posCam.x, b.z - posCam.z) > 40 : false);
+    const balanco = (fase, quanto) => (movimentoReduzido ? 0 : Math.sin(t * 1.1 + fase) * quanto);
+    const pulinho = (b, altura) => (b.andando && !movimentoReduzido ? Math.abs(Math.sin(t * 10 + (b.fase ?? 0))) * altura : 0);
+    const etapa = estado?.alem?.ilhas?.pegadas?.etapa;
+    let proximo = estado;
+    let chamadoManada = false;
+    const eventos = [];
+
+    // Um filhote só, criado uma vez a partir do que está salvo. (Refeito a cada quadro, ele nunca saía do lugar.)
+    if (!filhoteEstado && estado?.alem) {
+      filhoteEstado = criarFilhotePegadas(estado);
+      filhoteEstado.manada = bichosEstado.filter(b => b.tipo === 'pescocudo');
+    }
+    if (filhoteEstado) {
+      if (aoAtualizarEstado) {
+        const rf = atualizarFilhotePegadas(filhoteEstado, proximo, dt);
+        proximo = rf.estado;
+        chamadoManada = rf.chamadoManada;
+        eventos.push(...rf.eventos);
+      }
+      const f = filhoteEstado;
+      filhoteMod.raiz.visible = ETAPAS_PEGADAS.indexOf(etapa) >= ETAPAS_PEGADAS.indexOf('filhote');
+      const pulo = f.sentado || movimentoReduzido ? 0 : Math.abs(Math.sin(t * 9)) * 0.22;
+      filhoteMod.raiz.position.set(f.x, f.y + pulo - (f.sentado ? 0.5 : 0), f.z);
+      filhoteMod.raiz.rotation.y = f.giro;
+      filhoteMod.definirLonge(longeDaCamera(f));
+      filhoteMod.partes.pescoco.rotation.x = (f.sentado ? -0.2 : 0.15) + balanco(0, 0.08);
+    }
+
+    if (aoAtualizarEstado) {
+      const rb = atualizarBichosPegadas(bichosEstado, proximo, dt, { chamadoManada });
+      proximo = rb.estado;
+      eventos.push(...rb.eventos);
+    }
+    for (const { estado: b, mod: m } of bichosMalhas) {
+      m.raiz.position.set(b.x, b.y + pulinho(b, b.tipo === 'cacador' ? 0.25 : 0.4), b.z);
+      m.raiz.rotation.y = b.giro;
+      // Enquanto a manada chama o filhote, os pescoços levantam até de longe: a estátua não levanta.
+      m.definirLonge(longeDaCamera(b) && !(chamadoManada && b.tipo === 'pescocudo'));
+      if (b.tipo === 'pescocudo') {
+        m.partes.pescoco.rotation.x = 0.25 - (b.levantando ?? 0) * 0.45 + balanco(b.fase, 0.06);
+      } else if (b.tipo === 'cacador') {
+        m.partes.reguaNaBoca.visible = b.temRegua;
+        reguaNoChao.visible = Boolean(b.reguaNoChao);
+        if (b.reguaNoChao) {
+          reguaNoChao.position.set(b.reguaNoChao.x, chao(b.reguaNoChao.x, b.reguaNoChao.z), b.reguaNoChao.z);
+        }
+      } else if (b.tipo === 'pterossauro') {
+        const bat = movimentoReduzido ? 0.1 : Math.sin(t * 2.2) * 0.14;
+        m.partes.asaE.rotation.z = bat;
+        m.partes.asaD.rotation.z = -bat;
+      }
+    }
+    if (aoAtualizarEstado && (proximo !== estado || eventos.length > 0)) aoAtualizarEstado(proximo, eventos);
+  }
+
   function atualizar(t, estado, {
     fatorNoite = 0,
     movimentoReduzido = false,
@@ -180,116 +298,45 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     dt = 0.016,
     aoAtualizarEstado = null,
   } = {}) {
+    const tVisual = movimentoReduzido ? 0 : t;
     const aberta = Boolean(estado?.alem?.aberta);
     parede.visible = folha === 2 || aberta;
     if (parede.visible) {
       corTmpClara.copy(corDiaParede).lerp(corNoiteParede, fatorNoite);
       corTmpSombra.copy(corDiaSombra).lerp(corNoiteSombra, fatorNoite);
       parede.userData.pintar(corTmpClara, corTmpSombra);
-      parede.userData.atualizar(movimentoReduzido ? 0 : t);
+      parede.userData.atualizar(tVisual);
     }
 
     if (folha === 2) {
-      if (luzFogueira) {
-        luzFogueira.intensity = THREE.MathUtils.lerp(14, 120, fatorNoite);
-      }
+      ultimaPosicao = estado?.posicao ?? ultimaPosicao;
+      const etapa = estado?.alem?.ilhas?.pegadas?.etapa ?? null;
+      luzFogueira.intensity = THREE.MathUtils.lerp(14, 120, fatorNoite);
       const temMapa = Boolean(estado?.alem?.mesa?.includes?.('pegadas'));
-      if (mesaVazia) mesaVazia.visible = !temMapa;
-      if (mesaFeita) mesaFeita.visible = temMapa;
-      if (amigo) {
-        const etapaPeg = estado?.alem?.ilhas?.pegadas?.etapa;
-        const naIlha = Boolean(etapaPeg && etapaPeg !== 'amigo');
-        const posA = naIlha ? LUGARES_PEGADAS.posto : LUGAR.amigo;
-        amigo.raiz.position.set(posA.x, chao(posA.x, posA.z), posA.z);
-        amigo.raiz.rotation.y = naIlha ? -1.4 : LUGAR.amigo.giro;
-        aplicarPose(amigo, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
-      }
-      if (farolPegadas) {
+      mesaVazia.visible = !temMapa;
+      mesaFeita.visible = temMapa;
+      atualizarAmigo(t, dt, etapa, movimentoReduzido);
+      if (grupoPegadas) {
         const aceso = Boolean(estado?.alem?.farois?.includes?.('pegadas'));
-        farolPegadas.userData.atualizar(movimentoReduzido ? 0 : t, aceso);
-        const etapaPeg = estado?.alem?.ilhas?.pegadas?.etapa;
-        if (moitaFujao && !movimentoReduzido && etapaPeg === 'fujao') {
-          moitaFujao.rotation.z = Math.sin(t * 7.5) * 0.09;
-        } else if (moitaFujao) {
-          moitaFujao.rotation.z = 0;
-        }
-        if (fujaoBrasa) {
-          fujaoBrasa.raiz.visible = etapaPeg === 'farol' || etapaPeg === 'pegadona';
-          if (fujaoBrasa.raiz.visible) {
-            aplicarPose(fujaoBrasa, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
-          }
-        }
-        if (pegadonaMalha) {
-          pegadonaMalha.visible = aceso;
-          if (aceso) pegadonaMalha.userData.atualizar(movimentoReduzido ? 0 : t);
-        }
-        if (ramoMalha) {
-          const temRamo = Boolean(estado?.alem?.presentes?.ramo);
-          ramoMalha.visible = aceso && !temRamo;
-          if (ramoMalha.visible) ramoMalha.userData.atualizar(movimentoReduzido ? 0 : t);
-        }
-      }
-      if (trilhasCena.length > 0) {
+        farolPegadas.userData.atualizar(tVisual, aceso, { fatorNoite });
+        atualizarFujao(t, dt, etapa, movimentoReduzido);
+        pegadonaMalha.visible = aceso;
+        pegadonaMalha.userData.atualizar(tVisual);
+        ramoMalha.visible = aceso && !estado?.alem?.presentes?.ramo;
+        ramoMalha.userData.atualizar(tVisual);
         const feitos = estado?.alem?.ilhas?.pegadas?.feitos ?? [];
-        const temFaro = Boolean(estado?.poderes?.includes?.('faro'));
+        const faro = Boolean(estado?.poderes?.includes?.('faro'));
         for (const tr of trilhasCena) {
-          tr.malha.userData.atualizar(movimentoReduzido ? 0 : t, {
-            acesa: feitos.includes(tr.id),
-            faro: temFaro,
-          });
+          tr.malha.userData.atualizar(tVisual, { acesa: feitos.includes(tr.id), faro });
+        }
+        atualizarBichos(t, dt, estado, { movimentoReduzido, posCam, aoAtualizarEstado });
+        if (posCam && t - ultimoCorte >= 0.5) {
+          ultimoCorte = t;
+          grupoPegadas.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.pegadas, posCam, fimNevoa);
         }
       }
-      let estadoLoop = estado;
-      let chamadoManada = false;
-      const eventosAlem = [];
-      if (filhoteEstado && filhoteMod) {
-        const salvoF = estadoLoop?.alem?.ilhas?.pegadas?.dados?.filhote;
-        if (salvoF && !filhoteEstado._sincronizado) {
-          filhoteEstado._sincronizado = true;
-          filhoteEstado = criarFilhotePegadas(estadoLoop);
-        }
-        const rf = atualizarFilhotePegadas(filhoteEstado, estadoLoop, dt);
-        estadoLoop = rf.estado;
-        chamadoManada = rf.chamadoManada;
-        if (rf.eventos.length > 0) eventosAlem.push(...rf.eventos);
-        filhoteMod.raiz.position.set(filhoteEstado.x, filhoteEstado.y, filhoteEstado.z);
-        filhoteMod.raiz.rotation.y = filhoteEstado.giro;
-        const longeF = posCam ? Math.hypot(filhoteEstado.x - posCam.x, filhoteEstado.z - posCam.z) > 40 : false;
-        filhoteMod.definirLonge(longeF);
-      }
-      if (bichosEstado.length > 0) {
-        const rb = atualizarBichosPegadas(bichosEstado, estadoLoop, dt, { chamadoManada });
-        estadoLoop = rb.estado;
-        if (rb.eventos.length > 0) eventosAlem.push(...rb.eventos);
-        for (const item of bichosMalhas) {
-          const b = item.estado;
-          const m = item.mod;
-          m.raiz.position.set(b.x, b.y, b.z);
-          m.raiz.rotation.y = b.giro;
-          const longe = posCam ? Math.hypot(b.x - posCam.x, b.z - posCam.z) > 40 : false;
-          m.definirLonge(longe);
-          if (!longe && !movimentoReduzido) {
-            if (b.tipo === 'pescocudo' && m.partes.pescoco) {
-              m.partes.pescoco.rotation.x = 0.25 - (b.levantando ?? 0) * 0.45 + Math.sin(t * 1.1 + b.fase) * 0.06;
-            }
-            if (b.tipo === 'cacador' && m.partes.reguaNaBoca) {
-              m.partes.reguaNaBoca.visible = Boolean(b.temRegua);
-            }
-            if (b.tipo === 'pterossauro' && m.partes.asaE && m.partes.asaD) {
-              const bat = Math.sin(t * 2.2) * 0.14;
-              m.partes.asaE.rotation.z = bat;
-              m.partes.asaD.rotation.z = -bat;
-            }
-          }
-        }
-      }
-      if (aoAtualizarEstado && (estadoLoop !== estado || eventosAlem.length > 0)) {
-        aoAtualizarEstado(estadoLoop, eventosAlem);
-      }
-      if (grupoPegadas && posCam && t - ultimoCorte >= 0.5) {
-        ultimoCorte = t;
-        grupoPegadas.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.pegadas, posCam, fimNevoa);
-      }
+      // sem `alem.ilhas.pegadas` ela ainda não falou com ele: vale como `amigo`
+      etapaVista = estado?.alem ? (etapa ?? 'amigo') : null;
     }
 
     if (travessia) {
@@ -303,10 +350,13 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     }
   }
 
+  /** O lugar de cada espécie para o caderno: o bicho mais perto dela, e não sempre o primeiro da lista. */
   function posicoesBichosAlem() {
     const mapa = {};
+    const longe = b => (ultimaPosicao ? Math.hypot(b.x - ultimaPosicao.x, b.z - ultimaPosicao.z) : 0);
     for (const b of bichosEstado) {
-      if (!mapa[b.entradaId]) mapa[b.entradaId] = { x: b.x, y: b.y, z: b.z };
+      const atual = mapa[b.entradaId];
+      if (!atual || longe(b) < longe(atual)) mapa[b.entradaId] = { x: b.x, y: b.y, z: b.z };
     }
     return mapa;
   }
@@ -319,6 +369,8 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     luzFogueira,
     folha: folhaDe(folha === 2 ? FOLHAS[2].x : FOLHAS[1].x),
     posicoesBichosAlem,
+    colunasDaCamera,
+    filhotePerdido: () => filhoteEstado,
     atualizar,
   };
 }
