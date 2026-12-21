@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 0 concluída (Etapas 0A–0D)** na branch `p21-vale-dos-dinos`. Próxima: Etapa 1A.
+> de brincadeira). **Fase 1 concluída (Etapas 1A–1F)** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 2A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -514,6 +514,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - **Piloto da fase** em `docs/planos/p21-referencia/piloto-fase1.mjs`: joga do zero ao nascimento, com voz falsa.
 - **Aceite:** piloto completo com **0 falas**; limites da 6.3; funciona sem internet depois da 1.ª visita. **Portão do Diego:
   jogar e decidir se vai para a `main`.**
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** eclosão do Tricerátops no ninho em `rael/vale-dos-dinos/cena/missoes-3d.js` e `tela.js` (5 s, pulável após 0,25 s, descarte com `descartarDino`), cartão em `rael/index.html` (`dinossauro.svg`), botão `id="zerar-vale"` (“Recomeçar o Vale dos Dinos”) em `rael/configuracoes.html` com `apagarVale`, atualização de `tests/vale-dos-dinos-0a.test.js` e piloto completo em `docs/planos/p21-referencia/piloto-fase1.mjs`.
+> - **Piloto da Fase 1 (`GPU=1 node docs/planos/p21-referencia/piloto-fase1.mjs`):** **18/18 verificações OK**, saída `0`: tela `escolha` sem palavras, 4 estrelas coletadas e preservadas após recarregar, M1 preserva ovo entregue e conclui, M2 conclui com rugido, M3 conclui com sustinho, **Tricerátops nasce**, troca com tecla `2`, **0 falas antes do Enter**, 1º Enter falou 1×, 2º Enter calou, `calls=44` (limite 80), `tri=248.410` (limite 250 mil), 0 botões `< 64 px`, `p95` CPU 4× `17,6 ms`, Service Worker ativo (`true`), abre offline depois da 1ª visita (`true`), **0 erros no console**. Captura: `docs/planos/p21-capturas/1f-nascimento.jpg`.
+> - **Verificação final:** `npm test` (**172 arquivos passed, 1 skipped; 1.718 testes passed, 1 skipped**), `npm run typecheck`, `npm run build` (SW com **459 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `rael/vale-dos-dinos/tela.js`: **774 linhas** (limite 1.200). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** **Portão do Diego** — jogar a Fase 1 e decidir se vai para a `main`. Próxima etapa após aprovação: Etapa 2A (cabeçada do Tricerátops).
 
 ### Fase 2 — Pedras e pegadas
 

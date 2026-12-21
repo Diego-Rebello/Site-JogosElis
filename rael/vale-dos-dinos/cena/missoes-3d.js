@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_OVO, MISSAO_POR_ID } from '../dados.js';
 import * as V from '../vale.js';
-import { criarDino, posar } from './dinos.js';
+import { criarDino, descartarDino, posar } from './dinos.js';
 import { geoSamambaiacu, materialDePlanta } from './plantas.js';
 import { criarAmigoSusto, dispararSusto, passoSusto } from '../susto.js';
 
@@ -118,6 +118,93 @@ export function criarMissoes3d() {
   let festaM1 = 0;
   let comerM2 = 0;
   let festaM3 = 0;
+  let eclosao = null; // { especie, tempo, abriu, grupo, metadeE, metadeD, dino }
+
+  function iniciarEclosao(especie = 'tri') {
+    encerrarEclosao();
+    const eg = new THREE.Group();
+    const matBase = new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.4 });
+    const metadeE = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 16, 12, 0, Math.PI, 0, Math.PI),
+      matBase,
+    );
+    const metadeD = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 16, 12, Math.PI, Math.PI, 0, Math.PI),
+      matBase,
+    );
+    metadeE.position.set(0, 0.72, 0);
+    metadeD.position.set(0, 0.72, 0);
+    metadeE.castShadow = true;
+    metadeD.castShadow = true;
+    eg.add(metadeE, metadeD);
+    eg.position.set(V.NINHO.x, 2.85, V.NINHO.z);
+    grupo.add(eg);
+
+    const dino = criarDino(especie);
+    dino.raiz.visible = false;
+    dino.raiz.position.set(V.NINHO.x, 2.85, V.NINHO.z);
+    dino.raiz.rotation.y = giroDoRumo(180);
+    grupo.add(dino.raiz);
+
+    eclosao = { especie, tempo: 0, abriu: false, grupo: eg, metadeE, metadeD, dino, matBase };
+  }
+
+  function encerrarEclosao() {
+    if (!eclosao) return;
+    grupo.remove(eclosao.grupo);
+    eclosao.metadeE.geometry.dispose();
+    eclosao.metadeD.geometry.dispose();
+    eclosao.matBase.dispose();
+    grupo.remove(eclosao.dino.raiz);
+    descartarDino(eclosao.dino);
+    eclosao = null;
+  }
+
+  function atualizarEclosao(dt, t, camera, { aoAbrir = null } = {}) {
+    if (!eclosao) return false;
+    eclosao.tempo += dt;
+    const te = eclosao.tempo;
+
+    if (camera) {
+      camera.fov = 50;
+      camera.position.set(V.NINHO.x, 5.2, V.NINHO.z + 10.5);
+      camera.lookAt(V.NINHO.x, 3.2, V.NINHO.z);
+      camera.updateProjectionMatrix();
+    }
+
+    if (te < 1.8) {
+      const k = te / 1.8;
+      eclosao.grupo.rotation.z = Math.sin(te * (14 + k * 24)) * (0.06 + k * 0.16);
+      eclosao.grupo.position.y = 2.85 + Math.abs(Math.sin(te * 10)) * 0.14 * k;
+    } else if (te < 2.4) {
+      if (!eclosao.abriu) {
+        eclosao.abriu = true;
+        aoAbrir?.(eclosao.especie);
+      }
+      const u = (te - 1.8) / 0.6;
+      eclosao.grupo.rotation.z = 0;
+      eclosao.metadeE.position.set(-u * 1.4, 0.72 + Math.sin(u * Math.PI) * 0.5, 0);
+      eclosao.metadeE.rotation.z = u * 1.1;
+      eclosao.metadeD.position.set(u * 1.4, 0.72 + Math.sin(u * Math.PI) * 0.5, 0);
+      eclosao.metadeD.rotation.z = -u * 1.1;
+      eclosao.dino.raiz.visible = true;
+      eclosao.dino.raiz.position.y = 2.85 + Math.sin(u * Math.PI) * 0.9;
+      posar(eclosao.dino, { modo: 'parado', t });
+    } else if (te < 5.0) {
+      eclosao.grupo.visible = false;
+      eclosao.dino.raiz.visible = true;
+      eclosao.dino.raiz.position.y = 2.85 + Math.abs(Math.sin((te - 2.4) * 8)) * 0.55;
+      posar(eclosao.dino, { modo: 'parado', t });
+    } else {
+      encerrarEclosao();
+      return false;
+    }
+    return true;
+  }
+
+  function eclosaoAtiva() {
+    return eclosao ? { especie: eclosao.especie, tempo: eclosao.tempo, abriu: eclosao.abriu } : null;
+  }
 
   function acionarSusto({ x, z, obstaculos = [], estadoMissoes = null, fila = null }) {
     // Filhotes na fila só dão pulinho e riem, sem sair da fila; sincroniza a posição atual na fila.
@@ -408,6 +495,10 @@ export function criarMissoes3d() {
     animarQuedaFrutas,
     celebrarEntrega,
     celebrarConclusao,
+    iniciarEclosao,
+    encerrarEclosao,
+    atualizarEclosao,
+    eclosaoAtiva,
     atualizar,
     prepararVistaOvos,
     balaoAtivo,

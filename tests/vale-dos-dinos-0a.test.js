@@ -98,11 +98,16 @@ describe('Vale dos Dinos — Etapa 0A: página e esqueleto', () => {
     expect(semScriptsESvgs).toBe('');
   });
 
-  it('vite.config.ts registra a entrada e rael/index.html ainda não mostra cartão', () => {
+  it('vite.config.ts registra a entrada, rael/index.html tem o cartão e configuracoes.html tem zerar-vale', () => {
     const viteConfig = readFileSync(resolve(RAIZ, 'vite.config.ts'), 'utf8');
     expect(viteConfig).toContain("'rael-vale-dos-dinos': 'rael/vale-dos-dinos/index.html'");
 
     const raelIndex = readFileSync(resolve(RAIZ, 'rael/index.html'), 'utf8');
-    expect(raelIndex).not.toContain('vale-dos-dinos');
+    expect(raelIndex).toContain('vale-dos-dinos/index.html');
+    expect(raelIndex).toContain('data-rodadas="vale-dos-dinos"');
+
+    const raelCfg = readFileSync(resolve(RAIZ, 'rael/configuracoes.html'), 'utf8');
+    expect(raelCfg).toContain('id="zerar-vale"');
+    expect(raelCfg).toContain('apagarVale');
   });
 });

@@ -536,7 +536,21 @@ if (!rend) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ajudaCtrl.parar();
     });
+    window.addEventListener('pointerdown', () => {
+      const ecl = missoes3d.eclosaoAtiva();
+      if (ecl && ecl.tempo >= 0.25) {
+        missoes3d.encerrarEclosao();
+        if (estadoAndar) camControle.posicionarImediato(estadoAndar);
+      }
+    });
     window.addEventListener('keydown', (e) => {
+      const ecl = missoes3d.eclosaoAtiva();
+      if (ecl && ecl.tempo >= 0.25 && !e.repeat) {
+        e.preventDefault();
+        missoes3d.encerrarEclosao();
+        if (estadoAndar) camControle.posicionarImediato(estadoAndar);
+        return;
+      }
       if (telaAtual === 'escolha') {
         if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
           e.preventDefault();
@@ -682,6 +696,12 @@ if (!rend) {
         lancarConfete();
         const res = registrarRodada('vale-dos-dinos');
         if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
+        if (evMissoes.concluiu.chocar && !salvo.nascidos.includes(evMissoes.concluiu.chocar)) {
+          salvo.nascidos.push(evMissoes.concluiu.chocar);
+          salvarAgora();
+          hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: evMissoes.concluiu.chocar });
+          missoes3d.iniciarEclosao(evMissoes.concluiu.chocar);
+        }
       }
       const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
       if (evEstrelas.coletadas.length > 0) {
@@ -725,9 +745,18 @@ if (!rend) {
         || Boolean(evMissoes.concluiu);
       ajudaCtrl.atualizar(dt, { avancou });
       marcas.atualizar(dt, estadoAndar);
-      camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
-      projetarBalao(missoes3d.balaoAtivo(estadoMissoes, estadoAndar));
-      apontarSol(estadoAndar.x, estadoAndar.z, 30);
+      const emEclosao = missoes3d.atualizarEclosao(dt, t, camera, {
+        aoAbrir: () => {
+          tocar('crescer');
+          lancarConfete();
+          efeitos.brilho(V.NINHO.x, 3.4, V.NINHO.z, { quantidade: 18 });
+        },
+      });
+      if (!emEclosao) {
+        camControle.atualizar(estadoAndar, dt, { t, movimentoReduzido });
+      }
+      projetarBalao(emEclosao ? null : missoes3d.balaoAtivo(estadoMissoes, estadoAndar));
+      apontarSol(emEclosao ? V.NINHO.x : estadoAndar.x, emEclosao ? V.NINHO.z : estadoAndar.z, 30);
     } else {
       estrelas3d.atualizar(estadoEstrelas, {
         t,
