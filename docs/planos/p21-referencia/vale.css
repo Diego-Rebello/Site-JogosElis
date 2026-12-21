@@ -1,0 +1,57 @@
+/* vale.css — HUD e telas do Vale dos Dinos (destino: rael/vale-dos-dinos/vale-dos-dinos.css).
+   Regra da casa: NENHUM texto no jogo. Alvo de toque mínimo de 64 px. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeeff; }
+#mundo { display: block; width: 100vw; height: 100vh; }
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: 'Fredoka One', system-ui, sans-serif; color: #21384d; }
+#hud button { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; }
+.placa { background: rgba(255, 252, 242, .94); border: 4px solid #fff; border-radius: 26px; box-shadow: 0 4px 0 rgba(33, 56, 77, .22), 0 10px 24px rgba(33, 56, 77, .22); }
+.tecla { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 8px; background: #21384d; color: #fff; font-size: 15px; box-shadow: 0 3px 0 #0d1d2b; }
+.tecla--espaco { width: 74px; } .tecla--espaco::before { content: ''; width: 44px; height: 7px; border: 3px solid #fff; border-top: 0; border-radius: 2px; box-sizing: border-box; }
+
+/* estrelas da região: 10 casas, sempre */
+.estrelas { position: absolute; left: 18px; top: 18px; padding: 10px 14px; display: grid; grid-template-columns: repeat(5, 36px); gap: 4px 6px; }
+.estrelas img { width: 36px; height: 36px; filter: grayscale(1) brightness(1.7) opacity(.42); }
+.estrelas .tem { filter: none; }
+.estrelas .nova { transform: scale(1.35) rotate(-8deg); }
+
+/* a missão: quem pediu e as casas do que falta. Sem texto */
+.missao { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 20px 8px 10px; display: flex; align-items: center; gap: 12px; }
+.missao__quem { width: 76px; height: 76px; border-radius: 50%; background: #bfe3f7; border: 4px solid #fff; overflow: hidden; }
+.missao__quem img { width: 100%; height: 100%; }
+.missao__casa { position: relative; width: 58px; height: 58px; border-radius: 18px; background: #e3ecf2; border: 3px dashed #a9bccb; display: grid; place-items: center; box-sizing: border-box; }
+.missao__casa img { width: 42px; height: 42px; filter: grayscale(1) opacity(.4); }
+.missao__casa--feita { background: #fff1b8; border: 3px solid #f2b632; } .missao__casa--feita img { filter: none; }
+
+.redondo { position: absolute; display: grid; place-items: center; border-radius: 50%; padding: 0; }
+.pausa { right: 18px; top: 18px; width: 72px; height: 72px; } .pausa svg { width: 40px; height: 40px; }
+
+/* AJUDA: o único jeito de o jogo falar */
+.ajuda { right: 24px; bottom: 24px; width: 116px; height: 116px; background: #ff8a2b; border: 5px solid #fff; box-shadow: 0 6px 0 #b9560d, 0 12px 26px rgba(33, 56, 77, .3); }
+.ajuda svg { width: 74px; height: 74px; } .ajuda .tecla { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); }
+.ajuda--chamando::before { content: ''; position: absolute; inset: -16px; border-radius: 50%; border: 6px solid #ffd257; opacity: .9; }
+.ajuda--falando { background: #2f9e58; box-shadow: 0 6px 0 #1a6a38, 0 12px 26px rgba(33, 56, 77, .3); }
+.ajuda--falando::before, .ajuda--falando::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; border: 5px solid rgba(255, 255, 255, .85); }
+.ajuda--falando::after { inset: -28px; opacity: .45; }
+
+/* ação (Espaço): só aparece com alguma coisa por perto */
+.acao { left: 50%; bottom: 30px; transform: translateX(-50%); width: 104px; height: 104px; background: #fff7dc; border: 5px solid #ffc93c; }
+.acao img { width: 62px; height: 62px; } .acao .tecla { position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); }
+
+/* trocar de dino: 1 a 4; quem ainda não nasceu é um ovo */
+.dinos { position: absolute; left: 18px; bottom: 26px; display: flex; gap: 12px; }
+.dinos button { position: relative; width: 80px; height: 80px; padding: 0; border-radius: 50%; background: #cfe9f7; border: 4px solid #fff; box-shadow: 0 4px 0 rgba(33, 56, 77, .25); }
+.dinos img { width: 100%; height: 100%; border-radius: 50%; } .dinos .ovo img { width: 44px; height: 44px; margin: 14px; border-radius: 0; opacity: .75; }
+.dinos .sou { background: #ffe27a; border-color: #ff9d2e; transform: translateY(-8px) scale(1.12); } .dinos .tecla { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); }
+
+/* balão de pensamento em cima do amigo */
+.balao { position: absolute; transform: translate(-50%, -100%); display: flex; gap: 8px; padding: 12px 16px; background: #fff; border-radius: 34px; box-shadow: 0 8px 20px rgba(33, 56, 77, .25); }
+.balao img { width: 54px; height: 54px; } .balao::before, .balao::after { content: ''; position: absolute; background: #fff; border-radius: 50%; }
+.balao::before { width: 20px; height: 20px; left: calc(50% - 12px); bottom: -16px; } .balao::after { width: 11px; height: 11px; left: calc(50% + 4px); bottom: -31px; }
+
+/* pausa, começo e fim */
+.veu { position: absolute; inset: 0; background: rgba(18, 52, 78, .45); display: grid; place-items: center; }
+.menu { display: flex; gap: 26px; padding: 34px 40px; } .menu button { width: 132px; height: 132px; border-radius: 34px; border: 0; background: #0f5aa8; box-shadow: 0 7px 0 #0a3f77; display: grid; place-items: center; }
+.menu svg { width: 74px; height: 74px; } .menu .ir { background: #2f9e58; box-shadow: 0 7px 0 #1a6a38; }
+.comeco { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); } .comeco button { width: 148px; height: 148px; border-radius: 50%; border: 7px solid #fff; background: #2f9e58; box-shadow: 0 8px 0 #1a6a38, 0 18px 34px rgba(33, 56, 77, .35); display: grid; place-items: center; }
+.comeco svg { width: 84px; height: 84px; margin-left: 10px; }
+@media (max-width: 760px) { .estrelas { grid-template-columns: repeat(5, 24px); padding: 8px 10px; } .estrelas img { width: 24px; height: 24px; } .missao { top: 92px; } .dinos { gap: 6px; } .dinos button { width: 64px; height: 64px; } .dinos .ovo img { margin: 7px; } .tecla { display: none; } }

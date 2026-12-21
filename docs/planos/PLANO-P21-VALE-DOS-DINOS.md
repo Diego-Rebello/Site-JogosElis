@@ -1,0 +1,542 @@
+# Plano P21 — **Vale dos Dinos** (jogo novo do Rael, em three.js)
+
+> Plano escrito pelo Claude em 2026-12-21, a pedido do Diego: um jogo de dinossauros para o Rael, com a base das
+> [Ilhas dos Dragões](PLANO-J16-ILHAS-DOS-DRAGOES.md), estrelinhas para pegar, missões e **sem falar o tempo todo**.
+>
+> **Referência 3D pronta:** [p21-referencia/](p21-referencia/LEIA-ME.md), com 14 capturas, os 4 dinos modelados, o vale
+> e as 60 estrelas já conferidos por conta. Comece por
+> [jogo.jpg](p21-referencia/capturas/jogo.jpg), [escolha.jpg](p21-referencia/capturas/escolha.jpg) e
+> [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
+>
+> **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
+> de brincadeira). Nenhum código do jogo foi escrito. Próxima: Etapa 0A.
+> **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
+
+---
+
+## 1. Resumo para o Diego
+
+### O jogo
+
+O Rael **é um dinossauro** num vale cercado de montanhas, com um vulcão que solta fumacinha no meio da vista. Ele
+passeia, pega estrelinhas e ajuda os amigos. A cada 3 missões, um ovo choca e nasce um dino novo, que também vira dele:
+
+| Dino | Tecla | O que só ele faz (barra de espaço) |
+|---|---|---|
+| Tiranossauro (verde) | 1 | **ruge**: derruba frutas e estrelas das árvores e dá um sustinho de brincadeira nos amigos |
+| Tricerátops (azul) | 2 | dá **cabeçada** e quebra pedra rachada |
+| Braquiossauro (roxo) | 3 | estica o **pescoço** e atravessa o lago |
+| Pteranodonte (laranja) | 4 | **voa** |
+
+São **60 estrelinhas**, 10 em cada uma das 6 regiões, e **12 missões**. Não tem inimigo, fome, tempo nem jeito de perder.
+
+### Como fica a voz
+
+- **O jogo nunca fala sozinho.** Nem ao abrir, nem no começo ou no fim de uma missão, nem ao pegar estrela.
+- **Enter, ou o botão laranja no canto, é o único jeito de ouvir a voz.** Cada aperto ajuda mais um pouco:
+
+| Aperto | A voz diz | Na tela |
+|---|---|---|
+| 1.º | o que fazer: “A mamãe perdeu três ovos. Vamos procurar?” | pegadas douradas no chão até lá |
+| 2.º | como fazer: “Encoste no ovo e leve até o ninho.” | mais um facho de luz no lugar |
+| 3.º | “Olha ali!” | a câmera vai até o lugar e volta |
+
+- **Apertar enquanto ela fala faz a voz calar na hora.**
+- **Se ele ficar 40 s sem avançar**, o botão pisca uma vez, em silêncio. Quem decide é ele.
+- **Sem voz, ele entende pelas figuras:** o amigo pensa no que quer num balão, e as casinhas de cima mostram o que falta.
+- Os sons do jogo (rugido, estrela, água) continuam. O botão de som da pausa desliga tudo.
+
+### As fases
+
+| Fase | Etapas | O que o Rael ganha |
+|---|---|---|
+| **0 · Fundação** | 0A–0D | nada ainda: o vale, os dinos, andar e câmera |
+| **1 · O ninho** | 1A–1F | **primeira versão para jogar**: Tiranossauro, estrelas, botão de ajuda, 3 missões e o cartão na página dele |
+| **2 · Pedras e pegadas** | 2A–2C | Tricerátops e mais 3 missões |
+| **3 · Lago e ossos** | 3A–3D | Braquiossauro, o lago, o esqueleto gigante e mais 3 missões |
+| **4 · O céu** | 4A–4C | Pteranodonte, voo, argolas e o vulcão |
+| **5 · A festa** | 5A–5C | festa das estrelas, conquistas no álbum, tablet e revisão final |
+
+Cada fase, a partir da 1, é um jogo inteiro e pode ir para o ar sozinha.
+
+### Decisões
+
+Decididas pelo Diego em 2026-12-21. A coluna do meio é o que vale.
+
+| # | Decisão | **Decidido** | Opção descartada |
+|---|---|---|---|
+| D1 | Nome e lugar | **Vale dos Dinos**, em `rael/vale-dos-dinos/`, com cartão na página dele | outro nome |
+| D2 | Quais dinos | Tiranossauro, Tricerátops, Braquiossauro e Pteranodonte. O último é um réptil voador, não um dinossauro; a voz o chama de “pteranodonte” | trocar o voador pelo Estegossauro (sai o voo e a Fase 4 muda) |
+| D3 | Tecla da ajuda | **Enter**, grande e longe das setas, mais o botão na tela | outra tecla |
+| D4 | Quando fala | só com Enter ou botão, inclusive na 1.ª vez que ele abre | uma única fala na 1.ª vez |
+| D5 | Como anda | segurando ↑, como você decidiu no Passeio; ← → viram; solta e para. Ele acelera sozinho depois de 1,2 s | andar sozinho |
+| D6 | Dificuldade | **um nível só**. Quem regula é a ajuda | curto, médio e longo |
+| D7 | Vale aberto | anda por tudo desde o começo; só a água funda e as estrelas especiais pedem o dino certo | regiões fechadas que abrem aos poucos |
+| D8 | Texto na tela | **nenhum**, nem na pausa; só o nome da tecla (Enter, 1 a 4, espaço) nos botões. Só o modo “sem fala” das configurações mostra a frase para o adulto ler | botões com palavras |
+| D9 | Tiranossauro | **assusta de brincadeira**: além de derrubar frutas e estrelas, o rugido faz os outros dinos correrem um pouquinho e voltarem rindo. Ninguém caça, morde nem se machuca (seção 4.6) | rugido só para frutas e estrelas |
+| D10 | Depois das 12 missões | continua aberto; falar com o amigo repete a missão com as coisas em outro lugar | recomeçar do zero |
+| D11 | Quando vai para o ar | ao fim da Fase 1 e depois a cada fase, sempre com o seu ok | tudo junto no fim |
+| D12 | Teste com o Rael | quando você quiser; **não trava** nenhuma etapa. A seção 8 diz o que olhar | parar após a Fase 1 e esperar por ele |
+
+---
+
+## 2. O que vem dos dragões
+
+Conferi os imports de cada arquivo em `Games/ilhas-dos-dragoes/`. Boa parte está presa às ilhas (`mundo.js`, `amigos.js`,
+`jogo.js`), por isso há três casos. **Regra: nenhum arquivo dos dragões é alterado.** O jogo da Elis está no ar e tem
+testes de ouro.
+
+**A. Importar direto** (não dependem das ilhas):
+
+| Arquivo | O que usar | Cuidado |
+|---|---|---|
+| `cena/renderizador.js` | `criarRenderizador` (laço, redimensionar, `?medir`, `?parado`) | `QUALIDADES.nevoa` é para 1 km; o vale tem a sua: `[95, 330]` |
+| `cena/pecas.js` | `estrelaDoCeu`, `ninho`, `ovo`, `rocha`, `araucaria`, `nuvem`, `juntar`, `juntarComCores`, `instanciar` | — |
+| `qualidade.js` | medidor da qualidade automática | medir **andando**: passar `voando: true` com ele em movimento |
+| `mundo.js` | só `ruido`, `ruidoFractal`, `criarSorteio`, `limitar`, `passoSuave` | não importar ilhas nem lugares |
+
+**B. Copiar a ideia para um arquivo novo** (citar a origem no cabeçalho):
+
+| Dos dragões | No vale | O que muda |
+|---|---|---|
+| `cena/dragao-pele.js` (pele contínua) | `cena/dinos.js` — **pronto na referência** | tudo numa `SkinnedMesh` só: um dino é 1 chamada, mais 1 na sombra |
+| `voo.js` (`virarSuave`, `contatoComCirculo`, empurrão) | `andar.js` | sem ilhas, sem mergulho; voo só na 4A |
+| `cena/camera.js` (seguir, arrastar com o mouse) | `cena/camera.js` | distâncias da tabela 4.2 |
+| `cena/terreno.js` (setores) | `cena/terreno.js` | 4 setores de 160 m, um nível de detalhe |
+| `cena/agua.js` | `cena/lago.js` | só o lago |
+| `cena/relva.js` (capim em volta de quem anda) | `cena/relva.js` | começa com os tufos fixos da referência |
+| `cena/efeitos.js` | `cena/efeitos.js` | poeira, brilho da estrela, respingo |
+| `bando.js` (fila pelo rastro) | `fila.js` | 4 filhotes, só no chão |
+| `cena/retratos.js` | `cena/retratos.js` | o rosto dos 4 dinos nos botões |
+
+**C. Não vem:** mapa, caderno, bússola, textos da Coruja, fila de falas, idades, poderes e folhas. São para quem lê.
+
+**De `shared/`:** `fala.js` (só dentro de `ajuda.js`), `sons.js`, `descobertas.js`, `conquistas-descobertas.js`,
+`confete.js`, `pwa.js`, `base.css` e `tema-rael.css`.
+
+---
+
+## 3. A regra do silêncio
+
+É o pedido principal, então vira regra de código, com teste.
+
+1. **Só `ajuda.js` importa `shared/fala.js`.** Nenhum outro arquivo de `rael/vale-dos-dinos/` pode importar esse módulo
+   nem usar `speechSynthesis`.
+2. **`ajuda.js` só fala dentro de `pedirAjuda()`**, e `pedirAjuda()` só é chamada pela tecla Enter ou pelo botão.
+3. **Exceção técnica:** `preparar()` roda no toque em “brincar”. Ela manda uma fala **vazia e com volume 0** para liberar a
+   voz em alguns aparelhos. Não se ouve nada.
+4. **Testes:** um lê os arquivos e confere os itens 1 e 2. O piloto da Fase 1 joga as 3 missões com uma voz falsa e conta
+   as falas com texto: **0** sem Enter e **1** por aperto.
+
+### 3.1 A máquina da ajuda (`ajuda.js`, parte pura)
+
+```js
+// estado: { nivel: 0, chaveDoAlvo: null, desde: 0, falando: false, semAvancar: 0, ultimoAviso: -Infinity }
+pedirAjuda(estado, { alvo, agora })   // → { fala, mostrar: ['pegadas', 'facho', 'camera'], calar }
+avancarAjuda(estado, { dt, avancou, agora })   // → { chamar }  o botão pisca, sem som
+```
+
+| Situação | O que acontece |
+|---|---|
+| Enter com a voz falando | `calar: true`; o nível não muda |
+| Enter em silêncio | nível + 1, até 3; no 3, repete o 3 |
+| 40 s depois da última ajuda, alvo novo ou missão avançou | o nível volta a 0 |
+| Enter a menos de 0,4 s do anterior, ou tecla segurada (`e.repeat`) | ignorado |
+| 40 s sem estrela, item ou missão | `chamar`: 3 pulsos em 4 s, no máximo 1 vez por minuto |
+| Pausa, troca de aba ou saída | `parar()` |
+| Sem voz no aparelho ou modo “sem fala” | pegadas, facho e câmera iguais; a frase aparece em `.roteiro` para o adulto |
+| Som desligado | pegadas, facho e câmera iguais, sem frase |
+
+- **As pegadas** vão do dino ao alvo pelo caminho a pé (4.4) e somem depois de 12 s ou quando ele chega. São no máximo 24.
+- **O alvo**, nesta ordem: o que falta na missão atual; o lugar de entrega, se ele já leva o item; o amigo com missão mais
+  perto; a estrela mais perto que o dino atual consegue pegar; uma estrela de outro dino que ele já tem.
+- **Enter e foco:** com um botão em foco, o navegador também clica nele. No `keydown` de Enter durante o jogo, usar
+  `preventDefault()`, e tirar o foco do botão depois de cada clique. Na pausa, Enter volta a ser o do botão.
+
+### 3.2 As frases (`falas.js`)
+
+Até 12 palavras cada. “Barra grande” é a barra de espaço.
+
+| Missão | 1.º aperto: o quê | 2.º aperto: como |
+|---|---|---|
+| 1 Ovos perdidos | A mamãe perdeu três ovos. Vamos procurar? | Encoste no ovo e leve até o ninho. |
+| 2 Frutas do alto | O filhote quer comer três frutas. | Chegue perto da árvore e aperte a barra grande para rugir. |
+| 3 Filhotes na fila | Quatro filhotes se perderam na floresta. | Encoste neles. Eles vão andar atrás de você. |
+| 4 Pedras no caminho | Três pedras fecharam a trilha. | Fique de frente para a pedra e aperte a barra grande. |
+| 5 Esconde-esconde | Os filhotes estão brincando de esconde-esconde. | Procure os rabinhos atrás das pedras. |
+| 6 De quem é a pegada? | Um amigo passou por aqui. Vamos achar? | Siga as pegadas iguais às do balão. |
+| 7 Banho | Os filhotes estão cheios de lama! | Entre no lago, volte e aperte a barra grande perto deles. |
+| 8 Escorregador | Três filhotes subiram na pedra e não conseguem descer. | Pare ao lado da pedra e aperte a barra grande. |
+| 9 Esqueleto gigante | Vamos montar o esqueleto gigante? | Pegue um osso e leve até o lugar que brilha. |
+| 10 Argolas no céu | Tem cinco argolas no céu! | Aperte a barra grande para voar. Siga a argola que brilha. |
+| 11 Vulcão dorminhoco | O vulcão está dormindo. Vamos acordar? | Pegue a pedra que brilha e voe até o vulcão. |
+| 12 Festa das estrelas | Hoje tem festa das estrelas! | Vá até o ninho e aperte a barra grande para dançar. |
+
+| Sem missão | Frase |
+|---|---|
+| amigo esperando | Tem um amigo chamando você! |
+| estrela que ele pega agora | Tem uma estrelinha ali! |
+| estrela de outro dino que ele tem | Essa estrela é do tricerátops. Aperte o número dois. (um texto por dino) |
+| tudo feito | Você achou tudo! Pode passear à vontade. |
+| 3.º aperto, sempre | Olha ali! |
+
+---
+
+## 4. O mundo e os controles
+
+### 4.1 O vale (pronto em [vale.js](p21-referencia/vale.js))
+
+```
+                 norte: VULCÃO (0, −70)
+   SAMAMBAIAS (−68, 0)   NINHO (0, 6)   LAGO (68, −2)
+      PEDRAS (−46, 66)  largada (0, 34)  OSSOS (46, 66)
+```
+
+- Raio de 108 m para andar; a serra em volta empurra de volta. Atravessar o vale leva uns 27 s.
+- Cinco trilhas de terra saem do ninho, uma para cada região. São o mapa de quem não lê, junto com o vulcão, que aparece
+  de quase todo lugar.
+- `alturaDoChao(x, z)` desenha o chão **e** segura os pés do dino. Nunca ter duas contas de relevo.
+- `conferir.mjs` já garante: 60 estrelas, 10 por região; as do chão e os 42 pontos das missões alcançáveis a pé; nada em
+  ladeira; argolas a pelo menos 7 m do chão. Se mudar uma posição, rode de novo.
+
+### 4.2 Andar e câmera
+
+| Dino | Andar → correr (m/s) | Giro (rad/s) | Raio do corpo | Câmera: distância / altura / mira |
+|---|---|---|---|---|
+| Tiranossauro | 5,5 → 8,5 | 2,3 | 0,80 | 8,6 / 4,3 / 1,9 |
+| Tricerátops | 5,0 → 8,0 | 2,1 | 0,90 | 8,2 / 4,2 / 1,6 |
+| Braquiossauro | 4,8 → 7,5 | 1,8 | 1,10 | 13,5 / 7,4 / 3,6 |
+| Pteranodonte, no chão | 5,0 → 7,0 | 2,5 | 0,60 | 8,4 / 3,6 / 1,4 |
+| Pteranodonte, voando | 10 → 13 | 1,6 | 0,60 | 8,4 / 3,6 / 1,4 |
+
+- **Teclas:** ↑ ou W anda; ← → ou A D viram; ↓ ou S anda para trás a 2,5 m/s. Espaço faz a ação. Enter pede ajuda.
+  1 a 4 trocam de dino. P ou Esc pausa.
+- **Parado, ← → viram no lugar.** Correr começa depois de 1,2 s segurando ↑. Ao soltar, para em menos de 0,6 s.
+- **Só os troncos e as pedras seguram.** Folhas e moitas, não. De frente, ele escorrega em volta; nunca trava.
+- **Água funda:** só o Braquiossauro entra. Os outros param em 0,9 m de fundo, com um respingo.
+- **A câmera nunca entra no chão** (mínimo de 1,4 m) nem fica com uma pedra entre ela e o dino: nesse caso, chega perto.
+- **Movimento reduzido:** sem balanço de câmera, e o 3.º aperto da ajuda corta direto, sem viagem.
+
+### 4.3 As estrelas
+
+| `como` | Quantas | Como pega |
+|---|---|---|
+| `chao` | 39 | encostando: a 2,4 m ela voa até ele (ímã) |
+| `rugido` | 3 | rugir a até 7 m; ela cai e quica |
+| `cabecada` | 6 | quebrar a pedra rachada |
+| `agua` | 3 | no meio do lago |
+| `pescoco` | 4 | Espaço embaixo dela |
+| `voo` | 5 | voando |
+
+- **O painel mostra as 10 casas da região onde ele está.** Ao mudar de região, as casas viram. Ao completar 10, as estrelas
+  piscam em onda e soltam confete.
+- **Estrela que o dino de agora não alcança:** ao encostar, aparece por 2 s um balão com o rosto do dino que consegue. Se
+  esse dino ainda não nasceu, aparece o ovo.
+- **Enquanto uma fase não existir**, as estrelas que dependem dela não são desenhadas, e o painel mostra só as casas
+  possíveis. Quem decide é `CAPITULOS_PRONTOS`, em `dados.js`.
+
+### 4.4 Caminho a pé
+
+`caminho.js` (puro): grade de 2 m sobre `alturaDoChao`, com os troncos, as pedras e a água, e busca A\*. Roda só quando ele
+pede ajuda, em menos de 8 ms. Se não achar caminho, usa uma linha reta.
+
+### 4.5 O jogo salvo
+
+Chave própria: `jogos-elis:vale-dos-dinos`. Não entra em `jogos-elis:descobertas`.
+
+```js
+{
+  versao: 1,
+  dino: 'rex',                       // o de agora
+  nascidos: ['rex'],
+  estrelas: [],                      // ids 'e01'…'e60'
+  missoes: {},                       // { 'm1': { feita: true, vezes: 1 } }
+  atual: null,                       // { id: 'm1', itens: [true, false, false] }
+  posicao: { x: 0, z: 34, rumo: 0 },
+}
+```
+
+- Salva a cada estrela, item, missão, nascimento e no `pagehide`. Item na mão não é salvo: volta para o lugar dele.
+- `normalizar(bruto)` aceita qualquer coisa e devolve um estado válido: ids desconhecidos saem, posição ruim vira a largada.
+- **Armazenamento bloqueado:** o jogo roda igual, sem salvar.
+- Nas configurações do Rael entra o botão **“Recomeçar o Vale dos Dinos”**, com confirmação. “Zerar álbum” não mexe no vale.
+
+### 4.6 O sustinho (D9)
+
+Quando o Tiranossauro ruge, os amigos a até 12 m, mamães e filhotes, brincam de susto:
+
+1. Dão um pulinho com os olhos arregalados (0,3 s).
+2. Correm de 3 a 5 m para longe dele, em chão livre (até 1,2 s).
+3. Param, viram para ele, dão uma risadinha e voltam andando ao lugar de antes. Tudo em até 5 s.
+
+- **A cara é de brincadeira, nunca de medo:** ninguém chora, treme ou cai. O som é a risadinha, uma por rugido, mesmo com
+  vários amigos.
+- **Rugir de novo** durante a corrida não reinicia nada; o amigo só brinca outra vez depois de voltar.
+- **Nunca atrapalha a missão:** o destino da entrega é o lugar fixo, não o amigo; nenhum item sai do lugar nem se perde.
+- **Quem não corre:** filhote na fila (só pula e ri, sem sair da fila), filhote no alto da pedra (missão 8) e filhote
+  escondido (missão 5). O escondido ri, e isso ajuda a achá-lo.
+- Na festa (missão 12), o rugido é dança: ninguém corre.
+- A parte pura fica em `susto.js`; o desenho, em `missoes-3d.js`.
+
+---
+
+## 5. As 12 missões
+
+**Regras para todas:**
+
+- **Ninguém aceita missão.** O balão do amigo já mostra o que ele quer. Encostar no primeiro item, ou chegar a 8 m do amigo,
+  começa a missão e põe as casinhas no alto da tela.
+- **Uma por vez no alto da tela.** Dá para largar uma e começar outra; o que já foi feito fica guardado.
+- **Errar nunca desfaz nada** e não tem som de erro.
+- **No fim:** o amigo pula, sai confete, toca `vitoria`, e a missão conta como uma rodada no álbum
+  (`registrarRodada('vale-dos-dinos')`), que dá uma figurinha. A figurinha aparece por 3 s, sem parar o jogo.
+- **A cada 3 missões**, um ovo choca no ninho: ele treme, racha, e o dino novo sai pulando. O botão dele acende. Dura até 5 s
+  e pode ser pulado com qualquer tecla.
+
+| # | Missão | Dino | Onde (`PONTO_POR_ID`) | O que ele faz | Casinhas |
+|---|---|---|---|---|---|
+| 1 | **Ovos perdidos** | qualquer | `m1-*` | encosta no ovo, que sobe na cabeça; leva ao ninho (5 m), e o ovo pula sozinho | 3 ovos |
+| 2 | **Frutas do alto** | rex | `m2-*` | ruge a até 7 m da árvore; a fruta cai; encosta e leva ao filhote de braquiossauro, que mastiga | 3 frutas |
+| 3 | **Filhotes na fila** | qualquer | `m3-*` | encosta em 4 filhotes; eles seguem em fila até a mamãe | 4 filhotes |
+| | **nasce o Tricerátops** | | | | |
+| 4 | **Pedras no caminho** | tri | `m4-*` | cabeçada em 3 pedras rachadas da trilha; cada uma vira pedrinhas | 3 pedras |
+| 5 | **Esconde-esconde** | qualquer | `m5-*` | acha 3 filhotes pelo rabinho que aparece e pela risadinha a até 12 m | 3 filhotes |
+| 6 | **De quem é a pegada?** | qualquer | `m6-*` | o balão mostra uma pegada; 3 rastros diferentes saem dali; segue o igual | 1 pegada |
+| | **nasce o Braquiossauro** | | | | |
+| 7 | **Banho dos filhotes** | braq | `m7-*` | entra no lago e enche a boca; Espaço a até 9 m joga água; o filhote fica limpo e se sacode | 3 filhotes |
+| 8 | **Escorregador** | braq | `m8-*` | ao lado da pedra alta, Espaço encosta o pescoço; o filhote desce escorregando pelas costas | 3 filhotes |
+| 9 | **Esqueleto gigante** | qualquer | `m9-*` | leva 5 ossos; o lugar com a **mesma forma** brilha e o osso encaixa | 5 ossos |
+| | **nasce o Pteranodonte** | | | | |
+| 10 | **Argolas no céu** | ptero | `ARGOLAS` | passa pelas 5 argolas em volta do vulcão; errou, a argola espera | 5 argolas |
+| 11 | **Vulcão dorminhoco** | ptero | `m11-*` | leva 3 pedras que brilham e solta na cratera; na 3.ª ele acorda e espirra confete e estrelinhas | 3 pedras |
+| 12 | **Festa das estrelas** | todos | ninho | anoitece; os amigos se juntam no ninho; cada Espaço é uma dança e um fogo de artifício | 5 danças |
+
+**Detalhes que decidem se funciona:**
+
+- **Missão 6:** os rastros usam as figuras que já existem em `public/figuras/dragoes/`: `pegada-garra`, `tres-dedos` e
+  `pegada-redonda`. Seguir um errado termina num bichinho engraçado, que dá tchau, e o caminho certo continua lá.
+- **Missão 9:** as formas são cabeça, costela, perna, rabo e braço. O lugar certo acende quando ele pega o osso, então ele
+  aprende comparando, sem erro.
+- **Missão 12:** no céu da festa, cada estrela que ele já pegou aparece brilhando. **Não é preciso ter as 60.**
+- **Repetir (D10):** as posições vêm da mesma lista de pontos da região, embaralhadas com `criarSorteio`. Missão repetida
+  também conta rodada, mas não faz nascer dino.
+- **Se a missão pede outro dino**, o botão desse dino pula, em silêncio.
+
+---
+
+## 6. Regras para quem executa
+
+### 6.1 Arquivos
+
+```
+rael/vale-dos-dinos/
+  index.html  vale-dos-dinos.css  tela.js        liga tudo; só aqui e em cena/ se usa o DOM ou o three
+  vale.js  dados.js  andar.js  jogo.js  estrelas.js  missoes.js  fila.js  susto.js  caminho.js  salvar.js  falas.js   PUROS
+  ajuda.js                                        parte pura exportada + o único uso de fala.js
+  hud.js
+  cena/  terreno.js plantas.js dinos.js camera.js estrelas-3d.js efeitos.js lago.js missoes-3d.js retratos.js marcas.js
+tests/vale-dos-dinos-*.test.js
+public/figuras/dinos/*.svg
+```
+
+- **`tela.js` com até 1.200 linhas.** O dos dragões chegou a 5.951 e ficou difícil de revisar. Cada missão tem a parte
+  pura em `missoes.js` e o desenho em `missoes-3d.js`.
+- **Missão é dado**, não `if`: `{ id, capitulo, dino, tipo: 'levar' | 'juntar' | 'quebrar' | 'achar' | …, itens, destino, figura }`.
+  Os tipos `levar` (1, 2, 9, 11) e `juntar` (3, 5) servem a várias.
+
+### 6.2 Protocolo de cada etapa
+
+1. Ler este plano, o [LEIA-ME da referência](p21-referencia/LEIA-ME.md) e as regras da seção 2.2 do `MELHORIAS.md`.
+2. Conferir `git status` e `git diff` antes de gravar: outro modelo pode estar mexendo na mesma pasta.
+3. Implementar só a etapa. Copiar números, cores e medidas da referência; não reinventar.
+4. `npm test`, `npm run typecheck` e `npm run build` limpos. No fim de cada fase, também `npm run conferir`.
+5. **Jogar com teclas de verdade no Chrome** (`GPU=1`), não só com `?parado`. Defeito de congelar e de filhote que não anda
+   já passou por teste verde nos dragões.
+6. Tirar as capturas pedidas em 1366×768, pôr em `docs/planos/p21-capturas/` e comparar com a referência.
+7. Um commit, e um bloco **“Como ficou”** embaixo da etapa: o que mudou, medidas e pendências.
+8. Não atualizar dependências. Não mexer em `Games/ilhas-dos-dragoes/`. Não mesclar nem enviar.
+
+**Prompt para qualquer etapa:**
+
+```
+Abra docs/planos/PLANO-P21-VALE-DOS-DINOS.md e execute só a Etapa <ID>, seguindo o protocolo da seção 6.2.
+A regra do silêncio (seção 3) vale sempre. No fim, mostre as capturas, as medidas e o que ficou pendente.
+```
+
+### 6.3 Limites medidos
+
+| Medida | Referência hoje | Limite no jogo |
+|---|---|---|
+| Chamadas na câmera de trás | 24 a 67 | **80** |
+| Triângulos na câmera de trás, com sombra | 170 a 230 mil | **250 mil** |
+| Um dino | 9.192 a 12.840 triângulos | igual; filhote até **5 mil** |
+| Tempo de quadro no Chrome com a CPU 4× mais lenta | — | até **16,7 ms** em 95% dos quadros |
+| Botões | 72 a 116 px | nunca menos de **64 px** |
+
+As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de chamadas a menos.
+
+---
+
+## 7. As etapas
+
+### Fase 0 — Fundação
+
+**0A · Página e esqueleto**
+- `index.html`, CSS, `tela.js` e `chaves.js`; entrada `'rael-vale-dos-dinos'` no `vite.config.ts`. Sem cartão ainda.
+- Reaproveitar o renderizador e o laço. Tela “sem WebGL”: figura e botão de casa.
+- Parâmetros só no `npm run dev`: `?vista=`, `?parado`, `?medir`, `?dino=`, `?em=x,z`, `?passo=`.
+- **Aceite:** a página abre vazia, com céu, 0 erros no `npm run conferir`; nenhum arquivo dos dragões mudou (`git diff --stat`).
+
+**0B · O vale**
+- `vale.js` e `plantas.js` da referência; `terreno.js` com 4 setores; plantas, pedras, lago liso, serra, nuvens e vulcão.
+- A cor do chão usa a média de 5 pontos, como na referência; sem isso, aparecem quadradinhos.
+- **Testes:** as contas de `conferir.mjs`; mesma semente, mesmo vale.
+- **Aceite:** vistas `vale` e `jogo`, sem dino nem HUD, iguais à referência.
+
+**0C · Os dinos**
+- `dinos.js` da referência, com `detalhe: 'leve'` para filhotes (menos lados e anéis).
+- `retratos.js`: os 4 rostos, desenhados uma vez ao abrir.
+- **Testes:** cada dino é 1 malha; pesos de cada ponto somam 1; pés em y = 0 (± 5 cm) parado; leve ≤ 5 mil triângulos.
+- **Aceite:** vistas `dinos` e `filhotes` iguais; o pé não patina andando (a fase vem da distância).
+
+**0D · Andar e câmera**
+- `andar.js` puro e `camera.js`, com a tabela 4.2; poeirinha ao correr; som de passo baixinho.
+- **Testes:** 200 mil passos com teclas ao acaso, para os 4 dinos: nunca sai do vale, nunca fica dentro de tronco ou pedra
+  mais de 0,2 s, nunca afunda; só o braquiossauro passa de 0,9 m de água.
+- **Aceite:** piloto com teclas dá a volta nas 6 regiões sem prender; a câmera nunca entra no chão.
+
+### Fase 1 — O ninho
+
+**1A · Estrelas e jogo salvo**
+- `estrelas.js`, `salvar.js`, `estrelas-3d.js` (instanciadas), ímã, som `estrela`, brilho.
+- **Testes:** pegar é uma vez só; salvar e abrir dá o mesmo estado; 500 salvos estragados ao acaso não quebram.
+- **Aceite:** pegar 3, recarregar, e elas continuam pegas.
+
+**1B · O que aparece na tela**
+- `hud.js` com o CSS da referência: estrelas da região, casinhas da missão, dinos, ação e pausa. Tela inicial `escolha`, com
+  um botão só.
+- **Aceite:** capturas `jogo` e `tela-pausa` iguais, com ± 4 px; **nenhuma palavra visível além dos nomes das teclas**, conferido lendo o
+  texto da página; todo botão tem `aria-label`; de 360 px a 1.920 px, nada se sobrepõe.
+
+**1C · A ajuda**
+- `ajuda.js`, `falas.js`, `caminho.js` e `marcas.js` (pegadas, facho, viagem da câmera), com tudo da seção 3.
+- **Testes:** a tabela 3.1 inteira; o teste que lê os arquivos; toda frase com até 12 palavras; caminho em menos de 8 ms.
+- **Aceite:** com a voz de verdade ligada, 3 minutos passeando sem Enter: silêncio. Enter fala, Enter de novo cala. Captura
+  `ajuda` igual.
+
+**1D · Missão 1, Ovos perdidos**
+- O motor em `missoes.js` (tipo `levar`), balão do amigo, casinhas, festa do fim e figurinha.
+- `vale-dos-dinos` entra em `ATIVIDADES_DESCOBERTAS`: estreia “Primeira aventura”, fã “Amigo dos dinos”. O teste da meta do
+  “Explorador de brincadeiras” passa de 12 para 13; quem já ganhou não perde.
+- **Aceite:** o piloto faz a missão só com teclas; largar no meio, recarregar e continuar.
+
+**1E · Missões 2 e 3**
+- Rugido (`rugido` novo em `shared/sons.js`, grave e curto, sem assustar), árvores com fruta e as 3 estrelas `rugido`.
+- `susto.js` (seção 4.6) e o som novo `risadinha`, que a 2B também usa.
+- `fila.js`: a fila não atravessa tronco nem se perde. A mais de 25 m, o filhote reaparece atrás, fora da vista.
+- **Testes do susto:** 10 mil rugidos em lugares ao acaso: todo amigo volta ao lugar em até 5 s, nenhum entra em tronco, pedra
+  ou água funda, e o estado da missão não muda.
+- **Aceite:** com 4 filhotes na fila e curvas fechadas por 60 s, nenhum para nem treme; rugir perto da mamãe no meio da
+  entrega não impede a entrega.
+
+**1F · O ovo choca e a Fase 1 fecha**
+- Nasce o Tricerátops, que já pode andar; a cabeçada chega na 2A, e até lá Espaço faz só o gesto.
+- Cartão na página do Rael (figura `dinossauro.svg`) e botão de recomeçar nas configurações.
+- **Piloto da fase** em `docs/planos/p21-referencia/piloto-fase1.mjs`: joga do zero ao nascimento, com voz falsa.
+- **Aceite:** piloto completo com **0 falas**; limites da 6.3; funciona sem internet depois da 1.ª visita. **Portão do Diego:
+  jogar e decidir se vai para a `main`.**
+
+### Fase 2 — Pedras e pegadas
+
+**2A · Cabeçada**
+- Espaço com o Tricerátops: corridinha de 3 m e batida. Pedras rachadas (com risco claro, para ver de longe) e as 6
+  estrelas `cabecada`. Pedra normal: som `boing`, e nada quebra.
+- **Aceite:** captura `pedras`; nunca atravessa a pedra nem fica preso nela.
+
+**2B · Missões 4 e 5**
+- Os 3 esconderijos têm uma pedra grande fixa em `vale.js`; o rabinho mexe. A risadinha (som da 1E) toca só com
+  ele a até 12 m, ou quando ele ruge por perto.
+- **Aceite:** as pedras da missão 4 não voltam ao recarregar; de qualquer lado, dá para ver um pedaço do filhote a 10 m.
+
+**2C · Missão 6, nasce o Braquiossauro e a fase fecha**
+- Três rastros em `caminho.js`, do `m6-amigo` a cada fim, sem se cruzarem.
+- **Aceite:** piloto da fase com 0 falas; a pegada certa muda quando repete. **Portão do Diego.**
+
+### Fase 3 — Lago e ossos
+
+**3A · Braquiossauro, lago e pescoço**
+- Água com ondinhas e espuma na beira, respingo ao entrar, estrelas `agua` e `pescoco`. O peixinho que pula é só enfeite.
+- **Aceite:** captura `lago`; no ponto mais fundo, a cabeça fica fora da água. A câmera também.
+
+**3B · Missão 7, Banho**
+- A boca fica com uma bolha azul quando cheia; vale para 3 esguichos. O jato vira sozinho para o filhote mais perto.
+- **Aceite:** esguichar sem filhote por perto só faz graça e gasta nada.
+
+**3C · Missão 8, Escorregador**
+- Pedras altas fixas nos 3 pontos. O filhote desce pela curva do pescoço e das costas, por osso, em 1,6 s.
+- **Aceite:** funciona dos 4 lados da pedra; o filhote nunca atravessa o corpo.
+
+**3D · Missão 9, nasce o Pteranodonte e a fase fecha**
+- O esqueleto da referência separado em 5 peças; as que faltam aparecem como sombra clara. Montado, ele fica para sempre e
+  abana o rabo uma vez.
+- **Aceite:** piloto com 0 falas; salvo com 3 ossos volta com 3 no lugar. **Portão do Diego.**
+
+### Fase 4 — O céu
+
+**4A · Voar**
+- Espaço decola e pousa. **A altura é automática:** 14 m acima do chão, subindo antes do vulcão e da serra. Com uma estrela
+  ou argola do céu a até 35 m à frente, ele vai sozinho para a altura dela.
+- Sobre água funda ou pedra, pousa no lugar livre mais perto. Trocar de dino no ar pousa antes.
+- **Testes:** 200 mil passos: nunca atravessa o vulcão nem sai do vale; todas as 5 estrelas `voo` são pegas por um piloto que
+  só aponta para elas.
+- **Aceite:** captura `voo`; só com ↑ ← → dá para pegar as 5.
+
+**4B · Missão 10, Argolas**
+- `ARGOLAS` com raio de 4,5 m; a da vez brilha, e a seguinte fica apagada. O ímã ajuda a até 3 m do centro.
+- **Aceite:** passar por fora não conta, não reclama, e a argola espera.
+
+**4C · Missão 11 e a fase fecha**
+- Levar pedra voando; soltar é automático sobre a cratera. A “erupção” é de confete, estrelinhas e fumaça colorida, sem
+  tremor forte nem barulho alto.
+- **Aceite:** com movimento reduzido, a tela não treme; piloto com 0 falas. **Portão do Diego.**
+
+### Fase 5 — A festa
+
+**5A · Missão 12**
+- Anoitece em 6 s, só na festa; vaga-lumes, os 4 dinos, mamães e filhotes no ninho; uma estrela no céu para cada uma que ele
+  tem; `confete` e fogos. Pode sair da festa a qualquer hora, e ela pode ser repetida.
+- **Aceite:** à noite, tudo continua fácil de ver; até 110 chamadas só nesta cena.
+
+**5B · Conquistas e repetir missões**
+- Página “Vale dos Dinos” no álbum, com 6: 10 estrelas, 60 estrelas, 3 filhotes achados, esqueleto montado, 5 argolas e a
+  festa. Aparecem em silêncio, com figura; a voz do álbum continua só no toque, como hoje.
+- Repetir as 12 missões (D10).
+- **Aceite:** o álbum de quem já joga hoje não perde nada, com teste a partir de um salvo antigo.
+
+**5C · Tablet, offline e revisão final**
+- Setas grandes na tela só em aparelho de toque; ação e ajuda já são botões. Som desligado, sem voz, sem WebGL, sem
+  armazenamento e sem internet: tudo testado.
+- Um piloto joga do zero à festa. Medidas finais. Atualizar `README.md` e `MELHORIAS.md`.
+- **Aceite:** piloto inteiro com 0 falas, 60 estrelas e 12 missões; limites da 6.3. **Portão do Diego.**
+
+---
+
+## 8. Quando o Rael jogar
+
+Não é portão (D12). Vale olhar, sem explicar nada antes:
+
+1. Ele entende sozinho que o balão da mamãe pede ovos?
+2. Ele descobre o botão de ajuda? Usa Enter ou o mouse?
+3. Ele se perde? Olha para as trilhas e para o vulcão?
+4. Falta voz em algum momento? Se faltar, mudamos **a figura** daquele momento, não o silêncio.
+
+## 9. Riscos
+
+| Risco | O que o plano faz |
+|---|---|
+| Sem voz, ele não entender a missão | balão, casinhas, item visível desde a largada, botão que pisca; o 1.º aperto já mostra o caminho |
+| Alguém pôr uma fala automática sem perceber | teste que lê os arquivos e pilotos que contam as falas |
+| Quebrar o jogo da Elis | nenhum arquivo dos dragões muda; a 0A e o fim de cada fase conferem |
+| `tela.js` virar um arquivo gigante | limite de linhas e missões como dados |
+| Arte piorar ao virar jogo | modelos e medidas já prontos, com captura para comparar |
+| Voo confundir | altura automática; se não der certo, o voo fica só na missão 10 |
