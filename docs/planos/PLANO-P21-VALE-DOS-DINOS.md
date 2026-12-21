@@ -612,6 +612,12 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 - Pedras altas fixas nos 3 pontos. O filhote desce pela curva do pescoço e das costas, por osso, em 1,6 s.
 - **Aceite:** funciona dos 4 lados da pedra; o filhote nunca atravessa o corpo.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/vale.js` (`PEDRAS_ESCORREGADOR`, fora de `espalhar()`), `dados.js` (`m8`), `missoes.js` (`RAIO_ESCORREGADOR = 6.0`, `DURACAO_ESCORREGADOR = 1.6`, `acionarEscorregador`), `cena/dinos.js` (modo `escorregador` no Braquiossauro), `cena/fase3-3d.js` (`OBSTACULOS_FASE3`, `LUGAR_ENTREGUE_M8`, `pontosCurvaEscorregador`, 3 pedras altas em `InstancedMesh` de 8 lados, mamãe em `m8-mae`, 3 filhotes com `noAlto: true`, descida pela curva dorsal em `1,6 s` e caminhada até a mamãe; `DIST_VISIVEL = 60` e `castShadow = false` em `m8Mae`), `tela.js` (`1.075` linhas, limite `1.200`) e `tests/vale-dos-dinos-fase3.test.js` (`13/13`, incluindo **16 casos** da curva dorsal sem atravessar o corpo).
+> - **Medidas (Chrome `GPU=1`, 1366×768):** teste ao vivo com teclas reais concluiu `m8` (`feita=true`, `falas=0`, `salvosM8=[true,true,true]`, `erros=[]`); varredura 360° em `m8-mae` e `m8-pedra-1..3`: `maxCalls=67` (limite 80), `maxTri=243.321` (limite 250 mil) em `m8-pedra-2` `rumo=225`. Captura: `docs/planos/p21-capturas/3c-escorregador.jpg`.
+> - **Verificação:** `vale-dos-dinos-fase3.test.js` (`13/13`), `typecheck` e `build` (SW 459 itens) limpos.
+> - **Pendências:** nenhuma na 3C. Próxima: Etapa 3D (Missão 9, Esqueleto gigante e nascimento do Pteranodonte).
+
 **3D · Missão 9, nasce o Pteranodonte e a fase fecha**
 - O esqueleto da referência separado em 5 peças; as que faltam aparecem como sombra clara. Montado, ele fica para sempre e
   abana o rabo uma vez.

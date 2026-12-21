@@ -551,6 +551,14 @@ export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro
     o.pescoco2.position.y += 0.24 * forca;
     o.pescoco3.position.y += 0.24 * forca;
     o.cabeca.position.y += 0.22 * forca;
+  } else if (modo === 'escorregador' && o.pescoco2 && o.pescoco3) {
+    o.peito.rotation.x = 0.08 * forca;
+    o.pescoco.rotation.x = 0.22 * forca;
+    o.pescoco2.rotation.x = 0.18 * forca;
+    o.cabeca.rotation.x = -0.3 * forca;
+    if (o.cauda1) o.cauda1.rotation.x = -0.16 * forca;
+    if (o.cauda2) o.cauda2.rotation.x = -0.22 * forca;
+    if (o.cauda3) o.cauda3.rotation.x = -0.18 * forca;
   } else if (modo === 'comer' && o.boca) {
     o.boca.rotation.x = 0.16 + 0.14 * Math.sin(t * 9);
   } else if (o.boca) o.boca.rotation.x = 0.05;

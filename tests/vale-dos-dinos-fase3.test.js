@@ -13,14 +13,17 @@ import {
   pegarEstrelasComPescoco,
   podePegarEstrela,
 } from '../rael/vale-dos-dinos/estrelas.js';
+import { pontosCurvaEscorregador } from '../rael/vale-dos-dinos/cena/fase3-3d.js';
 import {
   CARGAS_AGUA_BOCA,
   PONTO_ENCHER_BOCA,
+  acionarEscorregador,
   criarEstadoMissoes,
   esguicharBanho,
   passoMissoes,
 } from '../rael/vale-dos-dinos/missoes.js';
 import { criarSalvoPadrao } from '../rael/vale-dos-dinos/salvar.js';
+import { criarAmigoSusto, dispararSusto } from '../rael/vale-dos-dinos/susto.js';
 import * as V from '../rael/vale-dos-dinos/vale.js';
 
 function pontoMaisFundoDoLago() {
@@ -283,5 +286,72 @@ describe('Vale dos Dinos — Etapa 3B: Missão 7 (Banho dos filhotes)', () => {
     est.aguaNaBoca = 2;
     const comAgua = escolherAlvoAjuda({ salvo, dino: 'braq', x: 44, z: 7, estadoMissoes: est, capitulos: 3 });
     expect(comAgua.chave).toMatch(/^m:m7:item:/);
+  });
+});
+
+describe('Vale dos Dinos — Etapa 3C: Missão 8 (Escorregador)', () => {
+  it('funciona dos 4 lados de cada pedra alta, exige Braquiossauro e conclui M8 na 3ª', () => {
+    const nascidos = ['rex', 'tri', 'braq'];
+    const lados = [[0, -3.5], [0, 3.5], [-3.5, 0], [3.5, 0]];
+    for (const [dx, dz] of lados) {
+      const est = criarEstadoMissoes({ ...criarSalvoPadrao(), nascidos });
+      for (const [i, p] of V.PEDRAS_ESCORREGADOR.entries()) {
+        expect(acionarEscorregador(est, { x: p.x + dx, z: p.z + dz, especie: 'rex', nascidos }).ativou).toBe(false);
+        const r = acionarEscorregador(est, { x: p.x + dx, z: p.z + dz, especie: 'braq', nascidos });
+        expect(r.ativou, `${p.id} lado ${dx},${dz}`).toBe(true);
+        expect(r.indice).toBe(i);
+        if (i === 2) expect(r.concluiu?.id).toBe('m8');
+      }
+      expect(est.concluidas.m8?.feita).toBe(true);
+    }
+  });
+
+  it('curva dorsal em 16 casos (4 lados × 4 direções) nunca atravessa o corpo do Braquiossauro', () => {
+    const pedra = V.PEDRAS_ESCORREGADOR[0];
+    const topoY = V.alturaDoChao(pedra.x, pedra.z) + pedra.altura - 0.1;
+    const nomes = ['cabeca', 'pescoco3', 'pescoco2', 'pescoco', 'peito', 'quadril', 'cauda1', 'cauda2', 'cauda3'];
+    const braq = criarDino('braq');
+    const vTmp = new THREE.Vector3();
+    try {
+      const lados = [[0, -3.5], [0, 3.5], [-3.5, 0], [3.5, 0]];
+      const rumos = [0, 90, 180, 270];
+      for (const [dx, dz] of lados) {
+        for (const rumo of rumos) {
+          braq.raiz.position.set(pedra.x + dx, V.alturaDoChao(pedra.x + dx, pedra.z + dz), pedra.z + dz);
+          braq.raiz.rotation.y = Math.PI - (rumo * Math.PI) / 180;
+          posar(braq, { modo: 'escorregador', forca: 1 });
+          braq.raiz.updateMatrixWorld(true);
+          const ossosMundo = {};
+          for (const nome of nomes) {
+            braq.ossos[nome].getWorldPosition(vTmp);
+            ossosMundo[nome] = [vTmp.x, vTmp.y, vTmp.z];
+          }
+          const pts = pontosCurvaEscorregador([pedra.x, topoY, pedra.z], ossosMundo, V.alturaDoChao);
+          const curva = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+          // Amostra 50 pontos: sobre o dorso, nunca abaixo do centro dos ossos
+          for (let s = 2; s <= 44; s += 1) {
+            const p = curva.getPointAt(s / 50);
+            expect(p.y).toBeGreaterThanOrEqual(V.alturaDoChao(p.x, p.z));
+          }
+          // Todos os pontos dos ossos ficam estritamente acima do centro do osso
+          for (const nome of nomes) {
+            const pOsso = pts.find(pt => Math.hypot(pt[0] - ossosMundo[nome][0], pt[2] - ossosMundo[nome][2]) < 0.01);
+            expect(pOsso[1], `${nome}`).toBeGreaterThan(ossosMundo[nome][1] + 0.15);
+          }
+          const fim = curva.getPointAt(1);
+          expect(Math.abs(fim.y - V.alturaDoChao(fim.x, fim.z))).toBeLessThan(0.2);
+        }
+      }
+    } finally {
+      descartarDino(braq);
+    }
+  });
+
+  it('filhote no alto da pedra (noAlto: true) não corre no sustinho', () => {
+    const p = V.PEDRAS_ESCORREGADOR[0];
+    const filhote = criarAmigoSusto({ id: p.id, x: p.x, z: p.z, noAlto: true });
+    const res = dispararSusto([filhote], { x: p.x + 4, z: p.z });
+    expect(res.afetados).toEqual([]);
+    expect(filhote.fase).toBe('normal');
   });
 });

@@ -247,3 +247,19 @@ export const PEDRAS_ESCONDERIJO = Object.freeze(['m5-esconde-1', 'm5-esconde-2',
     filhoteRumo,
   });
 }));
+
+/**
+ * Missão 8 (Escorregador): 3 pedras altas fixas onde os filhotes sobem e descem pelas costas do Braquiossauro.
+ * Separadas de `espalhar()` para manter a paridade exata com a referência P21.
+ */
+export const PEDRAS_ESCORREGADOR = Object.freeze(['m8-pedra-1', 'm8-pedra-2', 'm8-pedra-3'].map((id, i) => {
+  const p = PONTO_POR_ID[id];
+  return Object.freeze({
+    id,
+    x: p.x,
+    z: p.z,
+    raio: 1.85,
+    altura: 4.3,
+    giro: i * 1.15 + 0.3,
+  });
+}));

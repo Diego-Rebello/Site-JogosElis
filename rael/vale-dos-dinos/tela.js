@@ -7,11 +7,11 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
 import { derrubarEstrelasComRugido, pegarEstrelasComPescoco, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
-import { RAIO_BANHO, configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, esguicharBanho, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { RAIO_BANHO, RAIO_ESCORREGADOR, acionarEscorregador, configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, esguicharBanho, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -23,7 +23,7 @@ import { criarEstrelas3d } from './cena/estrelas-3d.js';
 import { criarMarcas } from './cena/marcas.js';
 import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
 import { criarFase2_3d } from './cena/fase2-3d.js';
-import { criarFase3_3d } from './cena/fase3-3d.js';
+import { OBSTACULOS_FASE3, criarFase3_3d } from './cena/fase3-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho, suavizarCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
@@ -126,7 +126,7 @@ if (!rend) {
   const vale = criarVale({ qualidade: rend.qualidade });
   cena.add(vale.grupo);
 
-  const obstaculosBase = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
+  const obstaculosBase = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES, ...OBSTACULOS_FASE3];
   let gradeRastrosM6 = null; // com todas as pedras rachadas inteiras: a pegada não passa por dentro de nenhuma
   let rodadaM6 = -1;         // quantas vezes a M6 tinha sido feita quando estas pegadas foram desenhadas
   let rachadas = [];
@@ -391,6 +391,33 @@ if (!rend) {
         acaoCooldown = 0.55;
       }
     } else if (estadoAndar.especie === 'braq') {
+      if (fase3_3d.escorregadorAtivo()) return;
+      const resEsc = acionarEscorregador(estadoMissoes, {
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+        especie: 'braq',
+        nascidos: salvo.nascidos,
+      });
+      if (resEsc.ativou) {
+        acaoModo = 'escorregador';
+        acaoTimer = 1.65;
+        acaoCooldown = 1.7;
+        tocar('mola');
+        avancouAcao = true;
+        fase3_3d.iniciarEscorregador(resEsc.indice, dinoAtivo, {
+          tracarRota,
+          aoTerminar: () => {
+            tocar('risadinha');
+            tocar('acerto');
+            if (resEsc.concluiu) {
+              fase3_3d.celebrarConclusao('m8');
+              tratarConclusao(resEsc.concluiu);
+            }
+          },
+        });
+        salvarAgora();
+        return;
+      }
       if ((estadoMissoes.aguaNaBoca ?? 0) > 0) {
         const resBanho = esguicharBanho(estadoMissoes, {
           x: estadoAndar.x,
@@ -488,6 +515,14 @@ if (!rend) {
       const pertoRachada = rachadas.some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
       if (pertoRachada) return FIGURA_PEDRA;
     } else if (estadoAndar.especie === 'braq') {
+      if (!estadoMissoes.concluidas.m8?.feita) {
+        const itensM8 = estadoMissoes.atual?.id === 'm8'
+          ? estadoMissoes.atual.itens
+          : (estadoMissoes.parciais.m8 ?? [false, false, false]);
+        const pertoPedra = MISSAO_POR_ID.m8.itens.some((id, i) => !itensM8[i]
+          && Math.hypot(V.PONTO_POR_ID[id].x - estadoAndar.x, V.PONTO_POR_ID[id].z - estadoAndar.z) <= RAIO_ESCORREGADOR + 0.5);
+        if (pertoPedra) return FIGURA_FILHOTE;
+      }
       if ((estadoMissoes.aguaNaBoca ?? 0) > 0 && !estadoMissoes.concluidas.m7?.feita) {
         const itensM7 = estadoMissoes.atual?.id === 'm7'
           ? estadoMissoes.atual.itens
@@ -842,8 +877,8 @@ if (!rend) {
     }
 
     if (estadoAndar && dinoAtivo) {
-      // Com a câmera longe (nascimento ou “olha ali”) ele não vê o dino: o dino espera parado.
-      const semVer = missoes3d.eclosaoAtiva() || camControle.emViagem();
+      // Com a câmera longe (nascimento ou “olha ali”) ou no escorregador, o dino espera parado.
+      const semVer = missoes3d.eclosaoAtiva() || camControle.emViagem() || fase3_3d.escorregadorAtivo();
       const ev = passoAndar(estadoAndar, semVer ? {} : entrada, dt, { obstaculos });
       dinoAtivo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
       dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
@@ -853,16 +888,20 @@ if (!rend) {
       const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / VELOCIDADE_RE);
       acaoCooldown = Math.max(0, acaoCooldown - dt);
       if (acaoTimer > 0) acaoTimer = Math.max(0, acaoTimer - dt);
-      const poseModo = acaoTimer > 0
-        ? acaoModo
-        : (Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado');
+      const poseModo = fase3_3d.escorregadorAtivo()
+        ? 'escorregador'
+        : (acaoTimer > 0
+          ? acaoModo
+          : (Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado'));
       posar(dinoAtivo, {
         modo: poseModo,
         t,
         passo: estadoAndar.passo,
-        forca: acaoTimer > 0
-          ? (acaoModo === 'esticar' ? Math.sin((acaoTimer / 0.75) * Math.PI) : Math.min(1, acaoTimer / 0.25))
-          : forca,
+        forca: fase3_3d.escorregadorAtivo()
+          ? 1
+          : (acaoTimer > 0
+            ? (acaoModo === 'esticar' ? Math.sin((acaoTimer / 0.75) * Math.PI) : Math.min(1, acaoTimer / 0.25))
+            : forca),
         giro: -estadoAndar.giro,
         pernas: acaoTimer > 0 && acaoModo === 'cabecada' ? forca : 0,
       });

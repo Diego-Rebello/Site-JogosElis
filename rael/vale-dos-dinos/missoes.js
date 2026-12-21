@@ -17,6 +17,8 @@ export const RAIO_BANHO = 9.0;
 export const CARGAS_AGUA_BOCA = 3;
 export const LIMITE_ENCHER_BOCA = -0.35;
 export const PONTO_ENCHER_BOCA = Object.freeze({ x: 53, z: 3 });
+export const RAIO_ESCORREGADOR = 6.0;
+export const DURACAO_ESCORREGADOR = 1.6;
 
 const TIPOS_PEGADA_M6 = Object.freeze(['garra', 'gorda', 'redonda']);
 const FINS_M6 = Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']);
@@ -263,6 +265,59 @@ export function esguicharBanho(estado, { x, z, especie = 'braq', nascidos = ['re
   return res;
 }
 
+export function acionarEscorregador(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
+  const res = {
+    ativou: false,
+    indice: -1,
+    pedraId: null,
+    iniciou: null,
+    entregou: [],
+    concluiu: null,
+  };
+  if (!estado || especie !== 'braq') return res;
+  const def = MISSAO_POR_ID.m8;
+  if (!def || !def.ativa || estado.concluidas?.m8?.feita || !podeFazerMissao(def, nascidos)) {
+    return res;
+  }
+
+  const itens = estado.atual?.id === 'm8'
+    ? estado.atual.itens
+    : garantirItens(estado, def);
+
+  let melhor = null;
+  let menorDist = RAIO_ESCORREGADOR + 1e-6;
+  for (let i = 0; i < def.itens.length; i += 1) {
+    if (itens[i]) continue;
+    const id = def.itens[i];
+    const p = V.PONTO_POR_ID[id];
+    if (!p) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d <= menorDist) {
+      menorDist = d;
+      melhor = { id, indice: i, x: p.x, z: p.z };
+    }
+  }
+  if (!melhor) return res;
+
+  ativarMissao(estado, def, res);
+  const itensAtivos = estado.atual.itens;
+  itensAtivos[melhor.indice] = true;
+  res.ativou = true;
+  res.indice = melhor.indice;
+  res.pedraId = melhor.id;
+  const dest = destinoDaMissao(def);
+  res.entregou.push({
+    missaoId: 'm8',
+    indice: melhor.indice,
+    de: { x: melhor.x, z: melhor.z },
+    para: dest ? { x: dest.x, z: dest.z } : { x: melhor.x, z: melhor.z },
+  });
+  if (itensAtivos.every(Boolean)) {
+    concluirMissao(estado, def, nascidos, res);
+  }
+  return res;
+}
+
 export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
   if (!def) return null;
   const itens = estadoMissoes?.atual?.id === def.id
@@ -440,6 +495,14 @@ export function passoMissoes(
         const pertoFilhote = def.itens.some((id, i) => !itens[i]
           && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO);
         if (pertoAmigo || pertoFilhote) {
+          eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
+        }
+      }
+    } else if (def.tipo === 'escorregador') {
+      if (especie && especie !== def.dino) {
+        const pertoPedra = def.itens.some((id, i) => !itens[i]
+          && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO + 1.8);
+        if (pertoPedra) {
           eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
         }
       }

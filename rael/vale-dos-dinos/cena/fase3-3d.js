@@ -1,15 +1,91 @@
 // fase3-3d.js — peças 3D da Fase 3 (Etapa 3B: Missão 7 — Banho dos filhotes).
 // Nas etapas 3C e 3D entram também M8 (Escorregador) e M9 (Esqueleto gigante).
 import * as THREE from 'three';
-import { FIGURA_GOTA, MISSAO_POR_ID } from '../dados.js';
-import { criarAmigoSusto, dispararSusto, passoSusto } from '../susto.js';
+import { FIGURA_FILHOTE, FIGURA_GOTA, MISSAO_POR_ID } from '../dados.js';
+import { DURACAO_ESCORREGADOR } from '../missoes.js';
+import { criarAmigoSusto, dispararSusto, mudarDeLugar, passoSusto } from '../susto.js';
 import * as V from '../vale.js';
 import { criarDino, posar } from './dinos.js';
 
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
-const DIST_VISIVEL = 72;
+const DIST_VISIVEL = 60;
 const DURACAO_JATO_S = 0.55;
 const GOTAS_JATO = 16;
+const VEL_CHEGADA = 4.0;
+
+/** As 3 pedras altas da Missão 8 seguram o dino e aparecem como obstáculos no A*. */
+export const OBSTACULOS_FASE3 = Object.freeze([
+  ...V.PEDRAS_ESCORREGADOR.map(p => Object.freeze({
+    x: p.x,
+    z: p.z,
+    raio: p.raio,
+    tipo: 'pedraAlta',
+    alto: p.altura,
+  })),
+]);
+
+/** Onde cada filhote da Missão 8 espera na frente da mamãe depois de descer. */
+export const LUGAR_ENTREGUE_M8 = Object.freeze([0, 1, 2].map((i) => {
+  const mae = V.PONTO_POR_ID['m8-mae'];
+  const ang = (i - 1) * 0.65;
+  return Object.freeze({ x: mae.x + Math.sin(ang) * 3.1, z: mae.z + Math.cos(ang) * 3.1, rumo: 180 });
+}));
+
+const CORES_FILHOTES_M8 = [
+  ['tri', null, null],
+  ['rex', 0x6cc9c0, 0x2f8f8a],
+  ['tri', 0xffb347, 0xd97b1f],
+];
+
+/** Folga vertical acima de cada osso do Braquiossauro para o filhote escorregar sem atravessar o corpo. */
+export const FOLGA_OSSO_BRAQ = Object.freeze({
+  cabeca: 0.48,
+  pescoco3: 0.42,
+  pescoco2: 0.48,
+  pescoco: 0.62,
+  peito: 0.92,
+  quadril: 1.02,
+  cauda1: 0.58,
+  cauda2: 0.36,
+  cauda3: 0.26,
+});
+
+const ORDEM_OSSOS_ESCORREGADOR = [
+  'cabeca', 'pescoco3', 'pescoco2', 'pescoco', 'peito', 'quadril', 'cauda1', 'cauda2', 'cauda3',
+];
+
+/**
+ * Conta pura dos pontos da curva dorsal do escorregador (da pedra alta → cabeça → pescoço → costas → cauda → chão).
+ * Funciona dos 4 lados e mantém o filhote sempre acima do raio do corpo do Braquiossauro.
+ */
+export function pontosCurvaEscorregador(origemPedra, ossosMundo, alturaDoChao = V.alturaDoChao) {
+  const [px, py, pz] = origemPedra;
+  const pontos = [[px, py, pz]];
+  const cab = ossosMundo.cabeca;
+  if (cab) {
+    pontos.push([
+      (px + cab[0]) * 0.5,
+      Math.max(py, cab[1] + FOLGA_OSSO_BRAQ.cabeca) + 0.35,
+      (pz + cab[2]) * 0.5,
+    ]);
+  }
+  for (const nome of ORDEM_OSSOS_ESCORREGADOR) {
+    const o = ossosMundo[nome];
+    if (!o) continue;
+    pontos.push([o[0], o[1] + (FOLGA_OSSO_BRAQ[nome] ?? 0.4), o[2]]);
+  }
+  const c2 = ossosMundo.cauda2;
+  const c3 = ossosMundo.cauda3;
+  if (c2 && c3) {
+    const dx = c3[0] - c2[0];
+    const dz = c3[2] - c2[2];
+    const mag = Math.hypot(dx, dz) || 1;
+    const fx = c3[0] + (dx / mag) * 1.0;
+    const fz = c3[2] + (dz / mag) * 1.0;
+    pontos.push([fx, Math.max(V.NIVEL_DA_AGUA, alturaDoChao(fx, fz)) + 0.05, fz]);
+  }
+  return pontos;
+}
 
 const CORES_FILHOTES_M7 = [
   ['tri', 0xffb347, 0xd97b1f],
@@ -112,10 +188,58 @@ export function criarFase3_3d() {
   let jato = null; // { de: Vector3, para: Vector3, idade, duracao }
   let festaM7 = 0;
 
+  // ---- Missão 8: 3 pedras altas (1 InstancedMesh), mamãe Tricerátops e 3 filhotes no alto
+  const matPedraAlta = new THREE.MeshStandardMaterial({
+    color: 0x9b8d7e,
+    roughness: 0.9,
+    flatShading: true,
+  });
+  const pedrasAltas = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(1.45, 2.05, 4.3, 8, 1),
+    matPedraAlta,
+    V.PEDRAS_ESCORREGADOR.length,
+  );
+  pedrasAltas.castShadow = true;
+  pedrasAltas.receiveShadow = true;
+  V.PEDRAS_ESCORREGADOR.forEach((p, i) => {
+    const chao = V.alturaDoChao(p.x, p.z);
+    posTmp.set(p.x, chao + p.altura * 0.5 - 0.12, p.z);
+    quatTmp.setFromEuler(new THREE.Euler(0, p.giro, 0));
+    escTmp.set(1, 1, 1);
+    matriz.compose(posTmp, quatTmp, escTmp);
+    pedrasAltas.setMatrixAt(i, matriz);
+  });
+  quatTmp.identity();
+  pedrasAltas.computeBoundingSphere();
+  grupo.add(pedrasAltas);
+
+  const m8MaePos = V.PONTO_POR_ID['m8-mae'];
+  const m8Mae = recortarForaDaVista(criarDino('tri', { detalhe: 'leve' }));
+  m8Mae.malha.castShadow = false; // mantém a cena da M8 <= 250 mil triângulos em 360°
+  m8Mae.raiz.position.set(m8MaePos.x, V.alturaDoChao(m8MaePos.x, m8MaePos.z), m8MaePos.z);
+  m8Mae.raiz.rotation.y = giroDoRumo(140);
+  grupo.add(m8Mae.raiz);
+
+  const filhotesM8 = V.PEDRAS_ESCORREGADOR.map((p, i) => {
+    const [especie, cor, escuro] = CORES_FILHOTES_M8[i];
+    const dino = recortarForaDaVista(criarDino(especie, { bebe: true, cor, escuro }), 2.0);
+    dino.malha.castShadow = false;
+    const topoY = V.alturaDoChao(p.x, p.z) + p.altura - 0.1;
+    dino.raiz.position.set(p.x, topoY, p.z);
+    dino.raiz.rotation.y = giroDoRumo(160 + i * 35);
+    grupo.add(dino.raiz);
+    return { id: p.id, pedra: p, topoY, dino, indice: i, salvo: false, chegada: null };
+  });
+
+  let descidaM8 = null; // { indice, curva, idade, duracao, tracarRota, aoTerminar }
+  let festaM8 = 0;
+
   // ---- Sustinho (D9) dos amigos da Fase 3
   const amigosSusto = [
     criarAmigoSusto({ id: 'm7-praia', x: m7MaePos.x, z: m7MaePos.z, rumo: 240, raio: 1.0 }),
     ...filhotesM7.map(f => criarAmigoSusto({ id: f.id, x: f.origem.x, z: f.origem.z, rumo: f.rumo, raio: 0.45 })),
+    criarAmigoSusto({ id: 'm8-mae', x: m8MaePos.x, z: m8MaePos.z, rumo: 140, raio: 0.9 }),
+    ...filhotesM8.map(f => criarAmigoSusto({ id: f.id, x: f.pedra.x, z: f.pedra.z, rumo: 160 + f.indice * 35, raio: 0.45, noAlto: true })),
   ];
   const sustoPorId = new Map(amigosSusto.map(a => [a.id, a]));
   const ultimaPos = new Map();
@@ -165,6 +289,53 @@ export function criarFase3_3d() {
     jato = { de, para, idade: 0, duracao: DURACAO_JATO_S };
   }
 
+  function iniciarEscorregador(indice, dinoAtivo, { tracarRota = null, aoTerminar = null } = {}) {
+    const f = filhotesM8[indice];
+    if (!f || !dinoAtivo) return false;
+    posar(dinoAtivo, { modo: 'escorregador', forca: 1 });
+    dinoAtivo.raiz.updateMatrixWorld(true);
+    const ossosMundo = {};
+    const vTmp = new THREE.Vector3();
+    for (const nome of ORDEM_OSSOS_ESCORREGADOR) {
+      const osso = dinoAtivo.ossos?.[nome];
+      if (!osso) continue;
+      osso.getWorldPosition(vTmp);
+      ossosMundo[nome] = [vTmp.x, vTmp.y, vTmp.z];
+    }
+    const pts = pontosCurvaEscorregador([f.pedra.x, f.topoY, f.pedra.z], ossosMundo, V.alturaDoChao);
+    const curva = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    f.salvo = true;
+    descidaM8 = { indice, curva, idade: 0, duracao: DURACAO_ESCORREGADOR, tracarRota, aoTerminar };
+    return true;
+  }
+
+  function escorregadorAtivo() {
+    return Boolean(descidaM8);
+  }
+
+  function andarAteAMamae(f, dt, t) {
+    const c = f.chegada;
+    let resta = VEL_CHEGADA * dt;
+    while (resta > 0 && c.i < c.rota.length) {
+      const p = c.rota[c.i];
+      const d = Math.hypot(p.x - c.x, p.z - c.z);
+      const anda = Math.min(resta, d);
+      if (d > 1e-4) {
+        c.x += ((p.x - c.x) / d) * anda;
+        c.z += ((p.z - c.z) / d) * anda;
+        const falta = Math.atan2(p.x - c.x, p.z - c.z) - c.giro;
+        if (d - anda > 0.05) c.giro += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-10 * dt));
+      }
+      c.andado += anda;
+      resta -= anda;
+      if (d - anda < 1e-4) c.i += 1;
+    }
+    f.dino.raiz.position.set(c.x, V.alturaDoChao(c.x, c.z), c.z);
+    f.dino.raiz.rotation.y = c.giro;
+    posar(f.dino, { modo: 'andar', t, passo: c.andado * 2.2 });
+    if (c.i >= c.rota.length) f.chegada = null;
+  }
+
   function celebrarEntrega(missaoId, indice) {
     if (missaoId === 'm7' && filhotesM7[indice]) {
       filhotesM7[indice].limpo = true;
@@ -175,6 +346,7 @@ export function criarFase3_3d() {
 
   function celebrarConclusao(missaoId) {
     if (missaoId === 'm7') festaM7 = 3.2;
+    if (missaoId === 'm8') festaM8 = 3.2;
   }
 
   function acionarSusto({ x, z, obstaculos = [] }) {
@@ -292,30 +464,119 @@ export function criarFase3_3d() {
       jatoMalha.visible = false;
     }
 
+    // ---- Missão 8: mamãe Tricerátops e filhotes nas pedras altas / escorregando
+    const distM8 = camera
+      ? Math.hypot(camera.position.x - m8MaePos.x, camera.position.z - m8MaePos.z)
+      : 0;
+    const visivelM8 = distM8 <= DIST_VISIVEL + 6;
+    pedrasAltas.visible = visivelM8;
+    m8Mae.raiz.visible = visivelM8;
+
+    const sM8 = sustoPorId.get('m8-mae');
+    let extraM8 = 0;
+    if (festaM8 > 0 && !parado) {
+      festaM8 = Math.max(0, festaM8 - dt);
+      extraM8 = Math.abs(Math.sin(t * 7)) * 0.42;
+    }
+    poseDoAmigo(m8Mae, sM8, t);
+    aplicarSustoNoDino(m8Mae, sM8, extraM8);
+
+    if (descidaM8 && !parado) {
+      descidaM8.idade += dt;
+      const u = Math.min(1, descidaM8.idade / descidaM8.duracao);
+      const f = filhotesM8[descidaM8.indice];
+      const pt = descidaM8.curva.getPointAt(u);
+      const tan = descidaM8.curva.getTangentAt(u);
+      f.dino.raiz.visible = true;
+      f.dino.raiz.position.copy(pt);
+      f.dino.raiz.rotation.y = Math.atan2(tan.x, tan.z);
+      posar(f.dino, { modo: 'parado', t });
+      if (u >= 1) {
+        const { tracarRota, aoTerminar, indice } = descidaM8;
+        descidaM8 = null;
+        const sf = sustoPorId.get(f.id);
+        sf.noAlto = false;
+        const para = LUGAR_ENTREGUE_M8[indice];
+        mudarDeLugar(sf, para);
+        const de = { x: pt.x, z: pt.z };
+        f.chegada = { rota: tracarRota?.(de, para) ?? [de, para], i: 1, x: de.x, z: de.z, giro: f.dino.raiz.rotation.y, andado: 0 };
+        festaM8 = Math.max(festaM8, 1.4);
+        aoTerminar?.();
+      }
+    }
+
+    const m8Concluida = Boolean(estadoMissoes?.concluidas?.m8?.feita);
+    const m8Itens = estadoMissoes?.atual?.id === 'm8'
+      ? estadoMissoes.atual.itens
+      : (estadoMissoes?.parciais?.m8 ?? [false, false, false]);
+    for (let i = 0; i < filhotesM8.length; i += 1) {
+      const f = filhotesM8[i];
+      if (descidaM8?.indice === i) continue;
+      const sf = sustoPorId.get(f.id);
+      if ((m8Concluida || m8Itens[i]) && !f.salvo) {
+        f.salvo = true;
+        sf.noAlto = false;
+        mudarDeLugar(sf, LUGAR_ENTREGUE_M8[i]);
+      }
+      f.dino.raiz.visible = visivelM8;
+      if (!visivelM8) continue;
+      if (f.chegada) {
+        andarAteAMamae(f, dt, t);
+      } else if (f.salvo) {
+        poseDoAmigo(f.dino, sf, t);
+        aplicarSustoNoDino(f.dino, sf, festaM8 > 0 ? Math.abs(Math.sin(t * 8 + i)) * 0.35 : 0);
+      } else {
+        f.dino.raiz.position.set(f.pedra.x, f.topoY, f.pedra.z);
+        f.dino.raiz.rotation.y = giroDoRumo(160 + i * 35);
+        posar(f.dino, { modo: 'parado', t });
+      }
+    }
+
     return { comecouARir };
   }
 
   function balaoAtivo(estadoMissoes, foco) {
-    if (!foco || estadoMissoes?.concluidas?.m7?.feita) return null;
-    const dist = Math.hypot(m7MaePos.x - foco.x, m7MaePos.z - foco.z);
-    if (dist >= 34) return null;
-    const def = MISSAO_POR_ID.m7;
-    const itens = estadoMissoes?.atual?.id === 'm7'
-      ? estadoMissoes.atual.itens
-      : (estadoMissoes?.parciais?.m7 ?? def.itens.map(() => false));
-    const faltam = itens.filter(v => !v).length;
-    if (faltam <= 0) return null;
-    return {
-      dist,
-      mundo: [m7Mae.raiz.position.x, m7Mae.raiz.position.y + 4.9, m7Mae.raiz.position.z],
-      figura: FIGURA_GOTA,
-      quantidade: faltam,
-    };
+    if (!foco) return null;
+    const candidatos = [];
+    if (!estadoMissoes?.concluidas?.m7?.feita) {
+      const d7 = Math.hypot(m7MaePos.x - foco.x, m7MaePos.z - foco.z);
+      const itens7 = estadoMissoes?.atual?.id === 'm7'
+        ? estadoMissoes.atual.itens
+        : (estadoMissoes?.parciais?.m7 ?? MISSAO_POR_ID.m7.itens.map(() => false));
+      const f7 = itens7.filter(v => !v).length;
+      if (d7 < 34 && f7 > 0) {
+        candidatos.push({
+          dist: d7,
+          mundo: [m7Mae.raiz.position.x, m7Mae.raiz.position.y + 4.9, m7Mae.raiz.position.z],
+          figura: FIGURA_GOTA,
+          quantidade: f7,
+        });
+      }
+    }
+    if (!estadoMissoes?.concluidas?.m8?.feita) {
+      const d8 = Math.hypot(m8MaePos.x - foco.x, m8MaePos.z - foco.z);
+      const itens8 = estadoMissoes?.atual?.id === 'm8'
+        ? estadoMissoes.atual.itens
+        : (estadoMissoes?.parciais?.m8 ?? MISSAO_POR_ID.m8.itens.map(() => false));
+      const f8 = itens8.filter(v => !v).length;
+      if (d8 < 34 && f8 > 0) {
+        candidatos.push({
+          dist: d8,
+          mundo: [m8Mae.raiz.position.x, m8Mae.raiz.position.y + 3.6, m8Mae.raiz.position.z],
+          figura: FIGURA_FILHOTE,
+          quantidade: f8,
+        });
+      }
+    }
+    candidatos.sort((a, b) => a.dist - b.dist);
+    return candidatos[0] ?? null;
   }
 
   function debugEstado() {
     return {
       limposM7: filhotesM7.map(f => f.limpo),
+      salvosM8: filhotesM8.map(f => f.salvo),
+      escorregadorAtivo: Boolean(descidaM8),
       bolhaVisivel: bolhaBoca.visible,
       jatoAtivo: Boolean(jato),
     };
@@ -325,6 +586,8 @@ export function criarFase3_3d() {
     grupo,
     amigosSusto,
     iniciarJato,
+    iniciarEscorregador,
+    escorregadorAtivo,
     celebrarEntrega,
     celebrarConclusao,
     acionarSusto,
