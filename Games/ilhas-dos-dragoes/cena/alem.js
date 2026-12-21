@@ -5,6 +5,9 @@ import { folhaDe, FOLHAS } from '../folhas.js';
 import {
   ACAMPAMENTO as A, ILHAS_DO_ALEM, LUGARES_PEGADAS, RIO_PEGADAS, TRILHAS_PEGADAS,
 } from '../ilha-das-pegadas.js';
+import {
+  BOTOES_JARDIM, JARDIM_GIGANTE, LUGARES_JARDIM,
+} from '../jardim-gigante.js';
 import { ilhaPronta, ilhaVisivelNaNevoa, rumoDoFarol } from '../alem-ilhas.js';
 import { alturaDoTerreno } from '../mundo.js';
 import { PASSAGEM, PECAS_DO_ACAMPAMENTO as LUGAR } from '../travessia.js';
@@ -22,6 +25,13 @@ import {
 import {
   ETAPAS_PEGADAS, atualizarBichosPegadas, atualizarFilhotePegadas, criarBichosPegadas, criarFilhotePegadas,
 } from '../alem-fase2.js';
+import {
+  colmeiaGigante, criarBorboletasJardim, criarFloresGigantes, criarFrutosGigantes,
+  desenhoDoRabo, farolDoJardim, florDaNoite, florPresenteMalha, modeloAbelha, moitaDoFujaoJardim,
+} from './pecas-jardim.js';
+import {
+  ETAPAS_JARDIM, ehHoraAbelhaDormindo, ehHoraFlorDaNoite,
+} from '../alem-fase3.js';
 
 /**
  * As cores e as distâncias da folha 2, para `ceu.vestirFolha` e `criarAgua`. A cor do horizonte é UMA só:
@@ -99,6 +109,20 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let etapaVista = null; // a etapa da ilha no quadro anterior: o voo e o pulo só começam quando ela muda na frente dela
   let vooDoAmigo = null;
   let puloDoFujao = null;
+  let amigoNuvem = null;
+  let grupoJardim = null;
+  let floresJardim = null;
+  let abelhaJardim = null;
+  let florNoiteJardim = null;
+  let frutosJardim = null;
+  let borboletasJardim = null;
+  let farolJardim = null;
+  let moitaFujaoJardim = null;
+  let fujaoFolha = null;
+  let florPresMalha = null;
+  let etapaJardimVista = null;
+  let vooDoNuvem = null;
+  let puloDoFujaoFolha = null;
   let ultimaPosicao = null;
   const colunasDaCamera = [];
   const trilhasCena = [];
@@ -185,6 +209,53 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
 
       ramoMalha = por(ramoPresente(), LUGARES_PEGADAS.ramo, grupoPegadas);
       ramoMalha.visible = false;
+    }
+
+    if (ilhaPronta('jardim')) {
+      amigoNuvem = montarDragao({ especie: 'nuvem', idade: 1 });
+      amigoNuvem.raiz.name = 'alem-dragao-nuvem';
+      amigoNuvem.raiz.position.set(LUGAR.amigoNuvem.x, chao(LUGAR.amigoNuvem.x, LUGAR.amigoNuvem.z), LUGAR.amigoNuvem.z);
+      amigoNuvem.raiz.rotation.y = LUGAR.amigoNuvem.giro;
+      amigoNuvem.raiz.visible = false;
+      grupo.add(amigoNuvem.raiz);
+
+      grupoJardim = new THREE.Group();
+      grupoJardim.name = 'alem-ilha-jardim';
+      grupo.add(grupoJardim);
+
+      floresJardim = criarFloresGigantes(alturaDoTerreno);
+      grupoJardim.add(floresJardim);
+
+      const colmeia = por(colmeiaGigante(), LUGARES_JARDIM.colmeia, grupoJardim);
+      abelhaJardim = modeloAbelha();
+      colmeia.add(abelhaJardim);
+
+      florNoiteJardim = por(florDaNoite(), LUGARES_JARDIM.florDaNoite, grupoJardim);
+      frutosJardim = criarFrutosGigantes(alturaDoTerreno);
+      grupoJardim.add(frutosJardim);
+
+      borboletasJardim = criarBorboletasJardim(LUGARES_JARDIM.farol);
+      grupoJardim.add(borboletasJardim);
+
+      grupoJardim.add(desenhoDoRabo(alturaDoTerreno));
+
+      const rumoJardimRad = (rumoDoFarol('jardim') * Math.PI) / 180;
+      farolJardim = farolDoJardim({ rumoRad: rumoJardimRad });
+      por(farolJardim, LUGARES_JARDIM.farol, grupoJardim);
+      colunasDaCamera.push({
+        x: LUGARES_JARDIM.farol.x, z: LUGARES_JARDIM.farol.z, raio: 5.4, topo: farolJardim.position.y + 20,
+      });
+
+      moitaFujaoJardim = por(moitaDoFujaoJardim(), LUGARES_JARDIM.moita, grupoJardim);
+      fujaoFolha = montarDragao({ especie: 'folha', idade: 0 });
+      fujaoFolha.raiz.name = 'alem-fujao-folha';
+      fujaoFolha.raiz.position.set(LUGARES_JARDIM.fujao.x, chao(LUGARES_JARDIM.fujao.x, LUGARES_JARDIM.fujao.z), LUGARES_JARDIM.fujao.z);
+      fujaoFolha.raiz.rotation.y = -1.2;
+      fujaoFolha.raiz.visible = false;
+      grupoJardim.add(fujaoFolha.raiz);
+
+      florPresMalha = por(florPresenteMalha(), LUGARES_JARDIM.florPresente, grupoJardim);
+      florPresMalha.visible = false;
     }
   }
 
@@ -337,6 +408,78 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       }
       // sem `alem.ilhas.pegadas` ela ainda não falou com ele: vale como `amigo`
       etapaVista = estado?.alem ? (etapa ?? 'amigo') : null;
+
+      if (grupoJardim && amigoNuvem) {
+        const jardimMapeado = Boolean(estado?.alem?.mesa?.includes?.('jardim'));
+        const jObj = estado?.alem?.ilhas?.jardim ?? null;
+        const etapaJ = jObj?.etapa ?? (jardimMapeado ? 'amigo' : null);
+        amigoNuvem.raiz.visible = jardimMapeado;
+        if (jardimMapeado) {
+          const noPosto = Boolean(etapaJ && etapaJ !== 'amigo');
+          if (noPosto && etapaJardimVista === 'amigo' && !movimentoReduzido) vooDoNuvem = { t: 0 };
+          const [deN, ateN] = [LUGAR.amigoNuvem, LUGARES_JARDIM.posto];
+          if (vooDoNuvem) {
+            vooDoNuvem.t += dt;
+            const u = Math.min(1, vooDoNuvem.t / TEMPO_DO_VOO_DO_AMIGO);
+            const nx = deN.x + (ateN.x - deN.x) * suave(u);
+            const nz = deN.z + (ateN.z - deN.z) * suave(u);
+            const baseN = chao(deN.x, deN.z) + (chao(ateN.x, ateN.z) - chao(deN.x, deN.z)) * u;
+            amigoNuvem.raiz.position.set(nx, Math.max(baseN + Math.sin(u * Math.PI) * 16, chao(nx, nz)), nz);
+            amigoNuvem.raiz.rotation.y = Math.atan2(ateN.x - deN.x, ateN.z - deN.z);
+            aplicarPose(amigoNuvem, 'voando', t, { noAr: true, inclinacao: 0 });
+            if (u >= 1) vooDoNuvem = null;
+          } else {
+            const pN = noPosto ? ateN : deN;
+            amigoNuvem.raiz.position.set(pN.x, chao(pN.x, pN.z), pN.z);
+            amigoNuvem.raiz.rotation.y = noPosto ? -1.2 : deN.giro;
+            aplicarPose(amigoNuvem, 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+          }
+        }
+        const horaAtual = estado?.relogio?.hora ?? 9;
+        const acesoJ = Boolean(estado?.alem?.farois?.includes?.('jardim'));
+        const feitosJ = jObj?.feitos ?? [];
+        const jardimAberto = Boolean(jObj?.dados?.jardimAberto);
+        const abertasSet = new Set(BOTOES_JARDIM.filter(b => feitosJ.includes(b.id)).map(b => b.id));
+        const bal = jObj?.dados?.balancarBotao;
+        const balancarId = bal && (estado?.tempoDeJogo ?? 0) - (bal.em ?? -99) < 0.7 ? bal.id : null;
+        const distBordaJ = posCam ? Math.hypot(JARDIM_GIGANTE.x - posCam.x, JARDIM_GIGANTE.z - posCam.z) - JARDIM_GIGANTE.raio : 0;
+        const longeJ = distBordaJ > 220;
+        floresJardim.userData.aplicarEstado({
+          abertasSet,
+          jardimAberto,
+          balancarId,
+          tempoBalanco: tVisual,
+          reduzido: longeJ,
+        });
+        abelhaJardim.userData.atualizar(tVisual, longeJ || ehHoraAbelhaDormindo(horaAtual));
+        const comMariposas = Boolean(estado?.poderes?.includes?.('lua'))
+          && Math.hypot((ultimaPosicao?.x ?? 0) - LUGARES_JARDIM.florDaNoite.x, (ultimaPosicao?.z ?? 0) - LUGARES_JARDIM.florDaNoite.z) <= 18;
+        florNoiteJardim.userData.atualizar(tVisual, { ehNoite: ehHoraFlorDaNoite(horaAtual), comMariposas: !longeJ && comMariposas });
+        frutosJardim.visible = jardimAberto;
+        borboletasJardim.userData.atualizar(tVisual, !longeJ && acesoJ);
+        farolJardim.userData.atualizar(tVisual, acesoJ, { fatorNoite });
+        moitaFujaoJardim.rotation.z = etapaJ === 'fujao' && !movimentoReduzido ? Math.sin(t * 7.5) * 0.09 : 0;
+        fujaoFolha.raiz.visible = etapaJ ? ETAPAS_JARDIM.indexOf(etapaJ) > ETAPAS_JARDIM.indexOf('fujao') : false;
+        if (fujaoFolha.raiz.visible) {
+          if (etapaJardimVista === 'fujao' && !movimentoReduzido) puloDoFujaoFolha = { t: 0 };
+          let uF = 1;
+          if (puloDoFujaoFolha) {
+            puloDoFujaoFolha.t += dt;
+            uF = Math.min(1, puloDoFujaoFolha.t / TEMPO_DO_PULO);
+            if (uF >= 1) puloDoFujaoFolha = null;
+          }
+          const fx = LUGARES_JARDIM.moita.x + (LUGARES_JARDIM.fujao.x - LUGARES_JARDIM.moita.x) * uF;
+          const fz = LUGARES_JARDIM.moita.z + (LUGARES_JARDIM.fujao.z - LUGARES_JARDIM.moita.z) * uF;
+          fujaoFolha.raiz.position.set(fx, chao(fx, fz) + Math.sin(uF * Math.PI) * 3.2, fz);
+          aplicarPose(fujaoFolha, uF < 1 ? 'feliz' : 'sentado', movimentoReduzido ? 0.97 : t, { noAr: false });
+        }
+        florPresMalha.visible = acesoJ && !estado?.alem?.presentes?.flor;
+        if (florPresMalha.visible) florPresMalha.userData.atualizar(tVisual);
+        if (posCam && t - ultimoCorte >= 0) {
+          grupoJardim.visible = ilhaVisivelNaNevoa(ILHAS_DO_ALEM.jardim, posCam, fimNevoa);
+        }
+        etapaJardimVista = estado?.alem ? (etapaJ ?? 'amigo') : null;
+      }
     }
 
     if (travessia) {

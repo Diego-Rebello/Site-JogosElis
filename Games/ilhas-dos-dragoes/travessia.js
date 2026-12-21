@@ -64,7 +64,8 @@ export const PECAS_DO_ACAMPAMENTO = Object.freeze({
   fogueira: noAcampamento(0, 0),
   barraca: noAcampamento(9.5, -6, -1.15),  // a boca olha para a fogueira e para o mar
   mesa: noAcampamento(-1.5, -10.5, 0.12),
-  amigo: noAcampamento(8, 8, -2.1),        // onde o amigo da vez espera
+  amigo: noAcampamento(8, 8, -2.1),        // onde o dragão-folha espera
+  amigoNuvem: noAcampamento(12, 3, -2.5),  // onde o dragão-nuvem espera (Fase 3)
   pouso: noAcampamento(-5, 7, -1.57),      // onde ela acorda e onde o “Voltar” a põe
   bandeira: noAcampamento(-8, -11),
 });
@@ -82,7 +83,18 @@ export const LUGARES_DA_MESA = Object.freeze([
   Object.freeze({ id: 'passagem', nome: 'A passagem', artigo: 'a', figura: 'nevoa', x: 900, z: 20 }),
   Object.freeze({ id: 'acampamento', nome: 'O acampamento', artigo: 'o', figura: 'barraca', x: A.x, z: A.z, de: 'passagem' }),
   Object.freeze({ id: 'pegadas', nome: 'Ilha das Pegadas', artigo: 'a', figura: 'pegada', x: ILHAS_DO_ALEM.pegadas.x, z: ILHAS_DO_ALEM.pegadas.z, de: 'passagem', meio: true }),
+  Object.freeze({ id: 'jardim', nome: 'Jardim Gigante', artigo: 'o', figura: 'flor-gigante', x: ILHAS_DO_ALEM.jardim.x, z: ILHAS_DO_ALEM.jardim.z, de: 'pegadas', meio: true, etapaMesa: 'duas-ilhas' }),
 ]);
+
+/** Lugares disponíveis na Mesa conforme a etapa geral do `alem` e as ilhas prontas. */
+export function lugaresDaMesaPara(etapaAlem = 'mesa', prontas = ['pegadas', 'jardim']) {
+  const iniciais = LUGARES_DA_MESA.filter(l => !l.etapaMesa);
+  if (!etapaAlem || etapaAlem === 'chamado' || etapaAlem === 'passagem' || etapaAlem === 'acampamento' || etapaAlem === 'mesa' || etapaAlem === 'pegadas') {
+    return iniciais;
+  }
+  const set = new Set(Array.isArray(prontas) ? prontas : []);
+  return LUGARES_DA_MESA.filter(l => !l.etapaMesa || set.has(l.id));
+}
 
 const POR_ID = Object.freeze(Object.fromEntries(LUGARES_DA_MESA.map(l => [l.id, l])));
 export const quadradoDoLugar = id => quadradoDasFolhas(POR_ID[id].x, POR_ID[id].z);

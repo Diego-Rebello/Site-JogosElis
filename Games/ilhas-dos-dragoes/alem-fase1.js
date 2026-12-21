@@ -5,11 +5,16 @@ import { folhaDe } from './folhas.js';
 import {
   atualizarFase2, candidatosAcaoPegadas, estadoPegadas, pistaDaFase2,
 } from './alem-fase2.js';
+import {
+  atualizarFase3, candidatosAcaoJardim, estadoJardim, pistaDaFase3,
+} from './alem-fase3.js';
+import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ACAMPAMENTO, LUGARES_PEGADAS } from './ilha-das-pegadas.js';
+import { FLORES_DO_JARDIM, LUGARES_JARDIM } from './jardim-gigante.js';
 import { LUGARES, alturaDoTerreno, quadradoDe } from './mundo.js';
 import {
   LUGARES_DA_MESA, PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E,
-  contaDoLugar, dicaDoQuadrado, quadradoDoLugar, saidaDaPassagem, textoDaConta,
+  contaDoLugar, dicaDoQuadrado, lugaresDaMesaPara, quadradoDoLugar, saidaDaPassagem, textoDaConta,
 } from './travessia.js';
 import { dormir as avancarDormir } from './tempo.js';
 
@@ -58,6 +63,11 @@ export const PISTAS_DO_ALEM = Object.freeze({
     desafio: 'Fale com o dragão-folha, no acampamento.',
   }),
   'duas-ilhas': Object.freeze({
+    passeio: 'Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?',
+    aventura: 'Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?',
+    desafio: 'Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?',
+  }),
+  'sem-nevoa-ainda': Object.freeze({
     passeio: 'Ainda tem névoa demais por ali.',
     aventura: 'Ainda tem névoa demais por ali.',
     desafio: 'Ainda tem névoa demais por ali.',
@@ -82,6 +92,16 @@ export function alvoDoAlem(estado, { lugarPorId } = {}) {
       const p2 = pistaDaFase2(estado, estado?.nivel ?? 'aventura');
       return p2?.marco ? { x: p2.marco.x, y: LUGARES_PEGADAS.farol.altura + 2, z: p2.marco.z, nome: 'Ilha das Pegadas' } : null;
     }
+    case 'duas-ilhas': {
+      if (estado?.alem?.mesa?.includes?.('jardim') && estadoJardim(estado).etapa !== 'fim') {
+        const p3 = pistaDaFase3(estado, estado?.nivel ?? 'aventura');
+        return p3?.marco ? { x: p3.marco.x, y: LUGARES_JARDIM.farol.altura + 2, z: p3.marco.z, nome: 'Jardim Gigante' } : null;
+      }
+      if (!estado?.alem?.mesa?.includes?.('jardim')) {
+        return { x: PECAS_DO_ACAMPAMENTO.mesa.x, y: ACAMPAMENTO.altura + 2, z: PECAS_DO_ACAMPAMENTO.mesa.z, nome: 'Mesa do Mapa' };
+      }
+      return null;
+    }
     default:
       return null;
   }
@@ -94,7 +114,36 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
     const p2 = pistaDaFase2(estado, nivel, { rumoEntre });
     if (p2) return p2;
   }
-  const modelos = PISTAS_DO_ALEM[etapa] ?? PISTAS_DO_ALEM['duas-ilhas'];
+  if (etapa === 'duas-ilhas') {
+    const jardimMapeado = Boolean(estado?.alem?.mesa?.includes?.('jardim'));
+    const jardimPronto = estadoJardim(estado).etapa === 'fim';
+    if (jardimMapeado && !jardimPronto) {
+      const p3 = pistaDaFase3(estado, nivel, { rumoEntre });
+      if (p3) return p3;
+    }
+    if (!jardimMapeado && ILHAS_PRONTAS.includes('jardim')) {
+      const alvoMesa = PECAS_DO_ACAMPAMENTO.mesa;
+      const quad = quadradoDe(alvoMesa.x, alvoMesa.z);
+      const naFolha = folhaDe(alvoMesa.x) === folhaDe(estado?.posicao?.x ?? 0);
+      return {
+        id: 'alem',
+        texto: PISTAS_DO_ALEM['duas-ilhas'][nivel] ?? PISTAS_DO_ALEM['duas-ilhas'].aventura,
+        guia: nivel === 'passeio' && naFolha ? { x: alvoMesa.x, y: ACAMPAMENTO.altura + 2, z: alvoMesa.z } : null,
+        quadrado: nivel === 'desafio' ? null : quad,
+        rumo: rumoEntre && estado?.posicao ? rumoEntre(estado.posicao, alvoMesa) : null,
+        marco: nivel === 'desafio' ? null : { x: alvoMesa.x, z: alvoMesa.z, figura: 'barraca', rotulo: quad },
+      };
+    }
+    return {
+      id: 'alem',
+      texto: PISTAS_DO_ALEM['sem-nevoa-ainda'].aventura,
+      guia: null,
+      quadrado: null,
+      rumo: null,
+      marco: null,
+    };
+  }
+  const modelos = PISTAS_DO_ALEM[etapa] ?? PISTAS_DO_ALEM['sem-nevoa-ainda'];
   const texto = modelos[nivel] ?? modelos.aventura;
   const alvo = alvoDoAlem(estado, { lugarPorId });
   const quadrado = alvo ? quadradoDe(alvo.x, alvo.z) : null;
@@ -334,6 +383,9 @@ export function obstaculosDoAlem() {
     por('mesaDoMapa', PECAS_DO_ACAMPAMENTO.mesa),
     por('bandeiraAcamp', PECAS_DO_ACAMPAMENTO.bandeira),
     por('farolAlem', LUGARES_PEGADAS.farol),
+    por('farolAlem', LUGARES_JARDIM.farol),
+    por('colmeiaJardim', LUGARES_JARDIM.colmeia),
+    ...FLORES_DO_JARDIM.map(f => por('cauleGigante', { x: f.x, z: f.z, giro: f.giro ?? 0 })),
   ];
 }
 
@@ -382,7 +434,9 @@ export function atualizar(estado, _entrada, _dt) {
 
   const fase2 = atualizarFase2(proximo);
   eventos.push(...fase2.eventos);
-  return { estado: fase2.estado, eventos };
+  const fase3 = atualizarFase3(fase2.estado, _entrada, _dt);
+  eventos.push(...fase3.eventos);
+  return { estado: fase3.estado, eventos };
 }
 
 /**
@@ -413,6 +467,7 @@ export function acaoPerto(estado) {
     }
   }
   for (const c of candidatosAcaoPegadas(estado)) candidatos.push(c);
+  for (const c of candidatosAcaoJardim(estado)) candidatos.push(c);
   if (candidatos.length === 0) return null;
   candidatos.sort((a, b) => a.dist - b.dist);
   return candidatos[0].acao;
@@ -446,23 +501,33 @@ export function dormirNoAcampamento(estado) {
   };
 }
 
-/** Primeiro lugar da Mesa ainda não posto no mapa, ou `null` quando os 3 já estão feitos. */
-export function proximoLugarDaMesa(mesa = []) {
+/** Primeiro lugar da Mesa ainda não posto no mapa, ou `null` quando os lugares da etapa já estão feitos. */
+export function proximoLugarDaMesa(mesa = [], etapaAlem = 'mesa') {
   const feitos = new Set(Array.isArray(mesa) ? mesa : []);
-  return LUGARES_DA_MESA.find(l => !feitos.has(l.id)) ?? null;
+  return lugaresDaMesaPara(etapaAlem, ILHAS_PRONTAS).find(l => !feitos.has(l.id)) ?? null;
 }
 
 function registrarLugarNaMesa(estado, id) {
   const atual = estado?.alem;
   const mesa = [...new Set([...(atual?.mesa ?? []), id])];
-  const pronto = LUGARES_DA_MESA.every(l => mesa.includes(l.id));
+  const disponiveis = lugaresDaMesaPara(atual?.etapa ?? 'mesa', ILHAS_PRONTAS);
+  const pronto = disponiveis.every(l => mesa.includes(l.id));
+  const proxEtapa = atual?.etapa === 'mesa' && pronto ? 'pegadas' : atual.etapa;
+  const ilhas = { ...(atual?.ilhas ?? {}) };
+  let daVez = atual?.daVez ?? null;
+  if (id === 'jardim' && !ilhas.jardim) {
+    ilhas.jardim = { etapa: 'amigo', feitos: [], dados: {} };
+    daVez = 'jardim';
+  }
   const proximo = {
     ...estado,
     alem: {
       ...atual,
       mesa,
-      etapa: pronto ? 'pegadas' : atual.etapa,
-      dados: pronto ? {} : atual.dados,
+      etapa: proxEtapa,
+      dados: atual?.etapa === 'mesa' && pronto ? {} : atual.dados,
+      ilhas,
+      daVez,
     },
   };
   return {
@@ -479,10 +544,10 @@ function registrarLugarNaMesa(estado, id) {
  * Confere um clique/Enter no quadrado da Mesa do Mapa (Etapa N1D):
  * - sempre usa `quadradoDoLugar(vez.id)` (derivado de `quadradoDe`);
  * - errar devolve dica sem som de erro e sem contar erro;
- * - no Desafio com 2+ quadrados (Ilha das Pegadas), pede a conta antes de gravar o lugar.
+ * - no Desafio com 2+ quadrados (Ilha das Pegadas / Jardim Gigante), pede a conta antes de gravar o lugar.
  */
 export function tentarQuadradoNaMesa(estado, quadrado, { tentativa = 1 } = {}) {
-  const vez = proximoLugarDaMesa(estado?.alem?.mesa);
+  const vez = proximoLugarDaMesa(estado?.alem?.mesa, estado?.alem?.etapa);
   if (!vez) return { acertou: false, dica: '', pronto: true, pedirConta: false, lugar: null, estado };
   const certo = quadradoDoLugar(vez.id);
   const nivel = estado?.nivel ?? 'aventura';

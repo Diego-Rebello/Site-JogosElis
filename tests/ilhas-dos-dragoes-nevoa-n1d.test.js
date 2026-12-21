@@ -12,12 +12,13 @@ import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
 import { criarAlem, criarFixtureAlem } from './apoio/ilhas-alem.js';
 
 const {
-  LUGARES_DA_MESA, PECAS_DO_ACAMPAMENTO,
+  lugaresDaMesaPara, PECAS_DO_ACAMPAMENTO,
   quadradoDoLugar, contaDoLugar, respostasDaConta,
   proximoLugarDaMesa, tentarQuadradoNaMesa, tentarContaNaMesa,
   concluirFolhaRasgada, prepararSaidaDaTravessia, atualizar,
   ilhaDasPegadas,
 } = pedacoAlem;
+const LUGARES_DA_MESA = lugaresDaMesaPara('mesa');
 
 const TODOS_QUADRADOS_FOLHA_2 = [...FOLHAS[2].colunas].flatMap(c => [1, 2, 3, 4, 5, 6, 7, 8].map(l => `${c}${l}`));
 

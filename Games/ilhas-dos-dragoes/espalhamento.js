@@ -328,9 +328,40 @@ function espalharPegadas(ilha) {
   return lista;
 }
 
+function espalharJardim(ilha) {
+  const mod = alem();
+  const flores = mod?.FLORES_DO_JARDIM ?? [];
+  const lugares = mod?.LUGARES_JARDIM ? Object.values(mod.LUGARES_JARDIM) : [];
+  const distRabo = mod?.distanciaAoRabo ?? (() => Infinity);
+  const sorteio = criarSorteio(92477);
+  const lista = [];
+  const receita = [
+    ['samambaia', 1.4, 50, (y, s) => y > 3.2 && s < 0.45],
+    ['rochaP', 1.35, 16, (y, s) => y > 1.8 && y < 12 && s > 0.12],
+  ];
+  for (const [tipo, tamanho, quantos, serve] of receita) {
+    let postos = 0;
+    for (let k = 0; k < 2500 && postos < quantos; k += 1) {
+      const ang = sorteio() * Math.PI * 2;
+      const r = Math.sqrt(sorteio()) * (ilha.raio - 2);
+      const x = ilha.x + Math.cos(ang) * r;
+      const z = ilha.z + Math.sin(ang) * r;
+      if (lugares.some(l => Math.hypot(x - l.x, z - l.z) < Math.max(10, (l.raio ?? 6) + 2))) continue;
+      if (flores.some(f => Math.hypot(x - f.x, z - f.z) < 6.5)) continue;
+      if (distRabo(x, z) < 10) continue;
+      const y = alturaDoTerreno(x, z);
+      if (y < 1.2 || !serve(y, inclinacao(x, z))) continue;
+      lista.push({ tipo, x, y: y - 0.15, z, giro: sorteio() * 6.28, escala: tamanho * (0.75 + sorteio() * 0.5) });
+      postos += 1;
+    }
+  }
+  return lista;
+}
+
 const ESPALHAR_PROPRIO = {
   misteriosa: espalharIlhaMisteriosa,
   pegadas: espalharPegadas,
+  jardim: espalharJardim,
 };
 
 /** Espalhamento completo de uma folha: `{ porIlha, corais, algas }`. */

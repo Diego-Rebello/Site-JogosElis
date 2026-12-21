@@ -3398,6 +3398,60 @@ async function iniciarJogo() {
       }
       return;
     }
+    if (acao.tipo === 'alem-amigo-nuvem' || acao.tipo === 'alem-posto-nuvem') {
+      const a = alem();
+      if (a?.conversarComNuvem) {
+        const res = a.conversarComNuvem(estado, { rumoEntre });
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-frio-jardim') {
+      const a = alem();
+      if (a?.FALAS_FASE3?.farolFrioAntes) {
+        mostrarConversaCoruja(a.FALAS_FASE3.farolFrioAntes, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-noite-dia') {
+      const a = alem();
+      if (a?.FALAS_FASE3?.florNoiteFechada) {
+        mostrarConversaCoruja(a.FALAS_FASE3.florNoiteFechada, 7);
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-fujao-jardim') {
+      const a = alem();
+      if (a?.soltarFujaoJardim) {
+        const res = a.soltarFujaoJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-farol-jardim') {
+      const a = alem();
+      if (a?.acenderFarolJardim) {
+        const res = a.acenderFarolJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
+    if (acao.tipo === 'alem-flor-presente') {
+      const a = alem();
+      if (a?.pegarFlorJardim) {
+        const res = a.pegarFlorJardim(estado);
+        estado = res.estado;
+        processarEventosJogo(res.eventos);
+        salvarAgora();
+      }
+      return;
+    }
     if (acao.tipo === 'dormir') {
       const tit = document.getElementById('titulo-dormir');
       const txt = telaDormir?.querySelector('p');

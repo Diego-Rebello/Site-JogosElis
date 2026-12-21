@@ -6,13 +6,23 @@
 // - helpers de etapa e `feitos` em `alem.ilhas[id]`;
 // - corte da névoa (3.4, W16) e alcance alvo da névoa da folha 2.
 
-import { ILHAS_DO_ALEM } from './ilha-das-pegadas.js';
+import { ILHAS_DO_ALEM, ilhaDasPegadas } from './ilha-das-pegadas.js';
+import { jardimGigante } from './jardim-gigante.js';
 
 /** W18: ilhas prontas nesta versão. Cada fase acrescenta a sua. */
-export const ILHAS_PRONTAS = Object.freeze(['pegadas']);
+export const ILHAS_PRONTAS = Object.freeze(['pegadas', 'jardim']);
 
 export function ilhaPronta(id) {
   return ILHAS_PRONTAS.includes(id);
+}
+
+/** Devolve as definições de relevo/cor das ilhas prontas da folha 2. */
+export function ilhasDoAlemProntas() {
+  const mapa = {
+    pegadas: ilhaDasPegadas,
+    jardim: jardimGigante,
+  };
+  return ILHAS_PRONTAS.map(id => mapa[id]?.()).filter(Boolean);
 }
 
 /** Posição de cada farol da folha 2. O Buraco Azul fica no centro (1700, 430); o buraco é que sai do centro. */

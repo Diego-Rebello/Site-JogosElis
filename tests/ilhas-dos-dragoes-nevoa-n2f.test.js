@@ -12,7 +12,7 @@ import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
 import { criarAlem, criarFixtureAlem } from './apoio/ilhas-alem.js';
 
 const {
-  LUGARES_DA_MESA, LUGARES_PEGADAS, PECAS_DO_ACAMPAMENTO, TRILHAS_PEGADAS,
+  lugaresDaMesaPara, LUGARES_PEGADAS, PECAS_DO_ACAMPAMENTO, TRILHAS_PEGADAS,
   quadradoDoLugar, contaDoLugar, tentarQuadradoNaMesa, tentarContaNaMesa,
   concluirFolhaRasgada, prepararSaidaDaTravessia, atualizar,
   conversarComFolhaNoVale, tentarPassoRegua, trilhasDoNivel,
@@ -20,6 +20,7 @@ const {
   soltarFujaoPegadas, acenderFarolPegadas, pegarRamoPegadas,
   ilhaDasPegadas,
 } = pedacoAlem;
+const LUGARES_DA_MESA = lugaresDaMesaPara('mesa');
 
 beforeEach(() => {
   definirAlem(pedacoAlem);
@@ -42,13 +43,28 @@ describe('N2F — fechamento da Fase 2', () => {
     expect(entradasComBrilho({ ...base, posicao: { x: 0, y: 6, z: 250 } }).some(e => e.aba === 'alem')).toBe(false);
   });
 
-  it('terminada a Fase 2, nenhuma pista manda para o Jardim nem para o Buraco Azul', () => {
+  it('terminada a Fase 2 com o Jardim já pronto, a pista aponta para a Mesa do Mapa (e sem mapear)', () => {
     const base = criarFixtureAlem({
       alem: criarAlem('duas-ilhas', { farois: ['pegadas'], ilhas: { pegadas: { etapa: 'fim', feitos: [], dados: {} } } }),
       posicao: { x: 1235, y: 8, z: 20, modo: 'chao' },
     });
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       const p = textoDaPista('alem', base, nivel);
+      expect(p.texto).toBe('Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?');
+    }
+    const depois = criarFixtureAlem({
+      alem: criarAlem('duas-ilhas', {
+        mesa: ['passagem', 'acampamento', 'pegadas', 'jardim'],
+        farois: ['pegadas', 'jardim'],
+        ilhas: {
+          pegadas: { etapa: 'fim', feitos: [], dados: {} },
+          jardim: { etapa: 'fim', feitos: [], dados: {} },
+        },
+      }),
+      posicao: { x: 1695, y: 8, z: -395, modo: 'chao' },
+    });
+    for (const nivel of ['passeio', 'aventura', 'desafio']) {
+      const p = textoDaPista('alem', depois, nivel);
       expect(p.texto).toBe('Ainda tem névoa demais por ali.');
       expect(p.marco).toBeNull();
       expect(p.guia).toBeNull();

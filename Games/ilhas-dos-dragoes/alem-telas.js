@@ -3,9 +3,11 @@
 import { tocar } from '../../shared/sons.js';
 import { FOLHAS, centroDoQuadradoDasFolhas, origemDaFolha } from './folhas.js';
 import { ILHA_DAS_PEGADAS, alturaDaIlhaDasPegadas, corDaIlhaDasPegadas } from './ilha-das-pegadas.js';
+import { JARDIM_GIGANTE, alturaDoJardimGigante, corDoJardimGigante } from './jardim-gigante.js';
+import { ILHAS_PRONTAS } from './alem-ilhas.js';
 import { ruido } from './mundo.js';
 import {
-  LUGARES_DA_MESA, pedidoDaMesa, quadradoDoLugar, respostasDaConta, textoDaConta,
+  LUGARES_DA_MESA, lugaresDaMesaPara, pedidoDaMesa, quadradoDoLugar, respostasDaConta, textoDaConta,
 } from './travessia.js';
 import { proximoLugarDaMesa, tentarContaNaMesa, tentarQuadradoNaMesa } from './alem-fase1.js';
 
@@ -55,6 +57,24 @@ export function desenharFolha2(canvas, feitos = []) {
           } else {
             const h = corDaIlhaDasPegadas(x, y, z, 0.3, ruido(x / 9, z / 9, 5));
             const luz = Math.max(0.74, Math.min(1.16, 1 + (alturaDaIlhaDasPegadas(x - 4, z - 4) - y) * 0.05));
+            cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(c => c * luz);
+          }
+          rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
+        }
+      }
+      if (lista.includes('jardim')) {
+        const J = JARDIM_GIGANTE;
+        const d = Math.hypot(x - J.x, z - J.z) + ruido(x / 40, z / 40, 11) * 14;
+        const tinta = Math.max(0, Math.min(1, (J.raio * 1.42 - d) / 40));
+        if (tinta > 0) {
+          const y = alturaDoJardimGigante(x, z);
+          let cor;
+          if (y < 0) {
+            const t = Math.min(1, -y / 8);
+            cor = [96, 214, 224].map((c, i) => c + ([120, 176, 205][i] - c) * t);
+          } else {
+            const h = corDoJardimGigante(x, y, z, 0.3, ruido(x / 9, z / 9, 7));
+            const luz = Math.max(0.74, Math.min(1.16, 1 + (alturaDoJardimGigante(x - 4, z - 4) - y) * 0.05));
             cor = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(c => c * luz);
           }
           rgb = rgb.map((c, i) => c + (cor[i] - c) * tinta);
@@ -356,10 +376,12 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
   function renderizar() {
     if (!aberta || !estadoAtual || !canvas || !camadaMarcas || !elLegenda || !elPedidoWrap) return;
     const mesaFeita = estadoAtual.alem?.mesa ?? [];
-    const vez = proximoLugarDaMesa(mesaFeita);
+    const etapaAlem = estadoAtual.alem?.etapa ?? 'mesa';
+    const disponiveis = lugaresDaMesaPara(etapaAlem, ILHAS_PRONTAS);
+    const vez = proximoLugarDaMesa(mesaFeita, etapaAlem);
     const jaPos = modo === 'conta' && lugarConta
       ? [...new Set([...mesaFeita, lugarConta.id])]
-      : (modo === 'pronta' ? LUGARES_DA_MESA.map(l => l.id) : mesaFeita);
+      : (modo === 'pronta' ? disponiveis.map(l => l.id) : mesaFeita);
     const chaveCanvas = jaPos.join(',');
     if (chaveCanvas !== ultimosFeitos) {
       ultimosFeitos = chaveCanvas;
@@ -400,7 +422,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     }
     camadaMarcas.replaceChildren(...marcas);
 
-    elLegenda.replaceChildren(...LUGARES_DA_MESA.map((l) => {
+    elLegenda.replaceChildren(...disponiveis.map((l) => {
       const pronto = jaPos.includes(l.id);
       const agora = !pronto && l.id === vez?.id;
       const li = document.createElement('li');
@@ -449,7 +471,8 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       p.textContent = 'Antes era só papel. Agora tem uma ilha, e foi você quem desenhou.';
       const pConta = document.createElement('p');
       pConta.className = 'mesa__conta';
-      pConta.textContent = textoDaConta('pegadas')?.resumo ?? '';
+      const ultimoId = disponiveis[disponiveis.length - 1]?.id ?? 'pegadas';
+      pConta.textContent = textoDaConta(ultimoId)?.resumo ?? '';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'botao-primario';
@@ -492,7 +515,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
   function abrir(estado, opcoesDev = null) {
     garantirDom();
     estadoAtual = estado;
-    const vez = proximoLugarDaMesa(estado?.alem?.mesa);
+    const vez = proximoLugarDaMesa(estado?.alem?.mesa, estado?.alem?.etapa);
     modo = opcoesDev?.modo ?? (vez ? 'pedido' : 'pronta');
     lugarConta = opcoesDev?.modo === 'conta' ? (vez ?? LUGARES_DA_MESA[2]) : null;
     dica = opcoesDev?.dica ?? '';

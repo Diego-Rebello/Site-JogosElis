@@ -233,6 +233,13 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
         nomeEl.textContent = 'Ilha das Pegadas';
         marcas.push(nomeEl);
       }
+      if (mesaFeita.includes('jardim')) {
+        const nomeEl = document.createElement('div');
+        nomeEl.className = 'mapa__nome';
+        Object.assign(nomeEl.style, noMapa(1695, -210, 2));
+        nomeEl.textContent = 'Jardim Gigante';
+        marcas.push(nomeEl);
+      }
       if (estado.alfinete && folhaDe(estado.alfinete.x) === 2) {
         marcas.push(iconeNoMapa({
           x: estado.alfinete.x,
@@ -278,7 +285,23 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
           li.append(img, b, bar);
           itens.push(li);
         }
-        for (let k = 0; k < 2; k += 1) {
+        if (mesaFeita.includes('jardim')) {
+          const li = document.createElement('li');
+          const img = document.createElement('img');
+          img.src = '/figuras/dragoes/flor-gigante.svg';
+          img.alt = '';
+          const b = document.createElement('b');
+          b.textContent = 'Jardim Gigante';
+          const bar = document.createElement('span');
+          bar.className = 'barrinha';
+          const fill = document.createElement('i');
+          fill.style.width = '8%';
+          bar.append(fill);
+          li.append(img, b, bar);
+          itens.push(li);
+        }
+        const faltam = Math.max(0, 2 - (mesaFeita.includes('jardim') ? 1 : 0));
+        for (let k = 0; k < faltam; k += 1) {
           const li = document.createElement('li');
           li.className = 'nevoa';
           const img = document.createElement('img');

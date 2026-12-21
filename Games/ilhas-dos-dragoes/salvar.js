@@ -385,9 +385,12 @@ export function carregar(texto, { versaoAtual = VERSAO_ATUAL, migracoes = MIGRAC
   const ilhasAntes = ilhasExtras();
   // A Ilha das Pegadas só entra na lista de quem está na folha 2: na folha 1 ela apareceria nas listas de lá.
   const naFolha2 = atual.alem?.aberta === true && folhaDe(atual.posicao?.x) === 2;
+  const extrasAlem = naFolha2
+    ? (alem()?.ilhasDoAlemProntas?.() ?? [alem()?.ilhaDasPegadas?.()].filter(Boolean))
+    : [];
   definirIlhasExtras([
     expansao()?.criarIlhaExtra?.(atual.ilhaNova),
-    naFolha2 ? alem()?.ilhaDasPegadas?.() : null,
+    ...extrasAlem,
   ].filter(Boolean));
 
   try {

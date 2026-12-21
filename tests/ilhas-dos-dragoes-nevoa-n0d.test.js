@@ -48,11 +48,14 @@ describe('o pedaço alem.js', () => {
 
   it('exporta tudo o que os arquivos dele exportam (um nome repetido sumiria calado)', async () => {
     const arquivos = await Promise.all([
-      import('../Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('../Games/ilhas-dos-dragoes/travessia.js'),
+      import('../Games/ilhas-dos-dragoes/ilha-das-pegadas.js'), import('../Games/ilhas-dos-dragoes/jardim-gigante.js'),
+      import('../Games/ilhas-dos-dragoes/travessia.js'),
       import('../Games/ilhas-dos-dragoes/alem-ilhas.js'),
       import('../Games/ilhas-dos-dragoes/alem-fase1.js'), import('../Games/ilhas-dos-dragoes/alem-fase2.js'),
+      import('../Games/ilhas-dos-dragoes/alem-fase3.js'),
       import('../Games/ilhas-dos-dragoes/alem-telas.js'), import('../Games/ilhas-dos-dragoes/alem-telas-2.js'),
       import('../Games/ilhas-dos-dragoes/cena/pecas-alem.js'), import('../Games/ilhas-dos-dragoes/cena/pecas-pegadas.js'),
+      import('../Games/ilhas-dos-dragoes/cena/pecas-jardim.js'),
       import('../Games/ilhas-dos-dragoes/cena/alem.js'),
     ]);
     const todos = arquivos.flatMap(a => Object.keys(a));
@@ -61,9 +64,10 @@ describe('o pedaço alem.js', () => {
 
   it.each([
     ['ilha-das-pegadas.js', R5 + 'ilha-das-pegadas.js'],
-    ['travessia.js', R4 + 'travessia.js'],
     ['cena/pecas-alem.js', R4 + 'pecas-alem.js'],
     ['cena/pecas-pegadas.js', R5 + 'pecas-pegadas.js'],
+    ['jardim-gigante.js', 'docs/planos/j16-nevoa-r6/jardim-gigante.js'],
+    ['cena/pecas-jardim.js', 'docs/planos/j16-nevoa-r6/pecas-jardim.js'],
   ])('%s é a cópia da referência, trocando só os imports', (noJogo, naRef) => {
     expect(semImports(ler(JOGO + noJogo))).toBe(semImports(ler(naRef)));
   });
@@ -224,7 +228,7 @@ describe('a cena da folha 2', () => {
 describe('obstáculos e capim por folha', () => {
   it('cada folha tem a sua lista, e as árvores da ilha nova seguram o dragão', () => {
     const daFolha2 = criarObstaculos(2);
-    expect(daFolha2.length).toBe(65 + 45 + 24 + 42 + 5);
+    expect(daFolha2.length).toBe(65 + 45 + 24 + 42 + 5 + 2 + 75);
     expect(daFolha2.every(o => folhaDe(o.x) === 2)).toBe(true);
     expect(criarObstaculos().every(o => folhaDe(o.x) === 1)).toBe(true);
     const arvore = daFolha2.find(o => o.tipo === 'arvoreF2');

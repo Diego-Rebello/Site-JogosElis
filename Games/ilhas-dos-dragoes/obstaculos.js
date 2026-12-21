@@ -83,6 +83,8 @@ export const PERFIS = Object.freeze({
   mesaDoMapa: [[0, 2.3], [2.1, 2.0], [2.6, 0]],
   bandeiraAcamp: [[0, 0.28], [7.2, 0.28], [7.8, 0]],
   farolAlem: [[0, 4.9], [2.2, 4.2], [6.2, 3.3], [11.6, 2.75], [14.5, 3.1], [19.2, 0]],
+  cauleGigante: [[0, 0.62], [4.5, 0.48], [6.5, 0.42], [8.5, 0]],
+  colmeiaJardim: [[0, 1.3], [3.0, 2.6], [6.5, 2.2], [7.5, 0]],
   // A rocha pendurada embaixo da grama de cada Ilha do Céu, em × o raio dela. A altura 0 é a beirada:
   // daí para cima quem segura é a grama (`topoDaIlhaDoCeu`). Sobe sempre abrindo, então quem voa para
   // cima por baixo dela escorrega pela encosta até sair na beirada.
