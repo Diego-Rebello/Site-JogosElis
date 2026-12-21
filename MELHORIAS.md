@@ -17,6 +17,10 @@
 > `typecheck` e `build` limpos, `npm run conferir` com 33 páginas e 0 erros, e orçamento dentro
 > dos tetos (folha 1 fechada igual à N0A; aberta +2; `n1.chegada 120·262087`,
 > `n1.acampamento 149·278850`; recarga com CPU 4× mais lenta 2,7–2,9 s).
+> **Revisada pelo Claude no mesmo dia:** jogando com teclas, a travessia congelava o jogo na
+> névoa, e a página do outro lado quebrava ao abrir. Os dois foram corrigidos, junto com a
+> folha rasgada, a Mesa pelo teclado, as marcas do mapa I–P e o robô da N1C, que nadava. Agora
+> o piloto `docs/planos/j16-nevoa-r4/piloto-fase1.mjs` joga a fase inteira; detalhes no plano.
 >
 > Planejado em 2026-11-30: **P19** (Ambulância, pedido do Rael: 6º veículo do Passeio na
 > Cidade, que busca o paciente em casa com a maca e o leva ao hospital novo; atalho na página

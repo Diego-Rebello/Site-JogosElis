@@ -120,7 +120,8 @@ for (const [nome, rate] of [['Mac', 1], ['CPU 4× mais lenta', 4]]) {
   const paineis = [];
   for (let k = 0; k < Number(vezes); k += 1) {
     // O mesmo caminho do jogo ao acordar e, depois, da travessia: recarrega já continuando, atrás da cortina.
-    await avaliar("sessionStorage.setItem('ilhas-continuar', '1'); sessionStorage.setItem('ilhas-cortina', '1'); window.__pronto = 0;");
+    // Com CORTINA=nevoa, a cortina é a da travessia (revisão da Fase 1): use um salvo na folha 2.
+    await avaliar(`sessionStorage.setItem('ilhas-continuar', '1'); sessionStorage.setItem('ilhas-cortina', '${process.env.CORTINA === 'nevoa' ? 'nevoa' : '1'}'); window.__pronto = 0;`);
     await cmd('Page.reload');
     let ms = 0;
     for (let i = 0; i < 400 && !ms; i += 1) {

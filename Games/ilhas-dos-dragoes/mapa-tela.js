@@ -1,5 +1,7 @@
 import { alem } from './alem-ponte.js';
-import { FOLHAS, TAMANHO_DA_FOLHA, folhaDe, origemDaFolha } from './folhas.js';
+import {
+  FOLHAS, TAMANHO_DA_FOLHA, centroDoQuadradoDasFolhas, folhaDe, origemDaFolha,
+} from './folhas.js';
 import {
   LUGARES, alturaDoTerreno, corDoChao, ilhasDaFolha, inclinacao, quadradoDe, ruido, rumoDe,
 } from './mundo.js';
@@ -217,10 +219,12 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       }
       const marcas = [];
       const lugaresMesa = alem()?.LUGARES_DA_MESA ?? [];
+      // Cada símbolo fica no meio do quadrado em que ela o pôs na Mesa (como na R4), e não no ponto exato.
       for (const id of mesaFeita) {
         const l = lugaresMesa.find(v => v.id === id);
-        if (!l) continue;
-        marcas.push(iconeNoMapa({ x: l.x, z: l.z, figura: l.figura, classe: 'mapa__marca--feita', folha: 2 }));
+        const c = l && centroDoQuadradoDasFolhas(alem()?.quadradoDoLugar?.(id) ?? '');
+        if (!l || !c) continue;
+        marcas.push(iconeNoMapa({ x: c.x, z: c.z, figura: l.figura, classe: 'mapa__marca--feita', folha: 2 }));
       }
       if (mesaFeita.includes('pegadas')) {
         const nomeEl = document.createElement('div');

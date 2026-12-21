@@ -206,8 +206,9 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
   let elPedidoWrap = null;
   let btnFechar = null;
 
+  // O foco do teclado começa no canto (I1), e não no I5: lá ele já seria a resposta da passagem.
   let focoCol = 0; // 0..7 (I..P)
-  let focoLin = 4; // 0..7 (1..8) -> I5
+  let focoLin = 0; // 0..7 (1..8)
   let modo = 'pedido'; // 'pedido' | 'conta' | 'pronta'
   let lugarConta = null;
   let dica = '';
@@ -314,6 +315,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       modo = 'conta';
       lugarConta = res.lugar;
       renderizar();
+      focarBotaoDoPedido();
       return;
     }
     tocar('acerto');
@@ -322,14 +324,23 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     modo = res.pronto ? 'pronta' : 'pedido';
     lugarConta = null;
     renderizar();
+    if (modo === 'pronta') focarBotaoDoPedido();
+  }
+
+  /** Na conta e no mapa pronto, o foco vai para os botões: com ele no ✕, o Enter fecharia a Mesa. */
+  function focarBotaoDoPedido(indice = 0) {
+    const botoes = elPedidoWrap ? [...elPedidoWrap.querySelectorAll('button')] : [];
+    botoes[Math.max(0, Math.min(botoes.length - 1, indice))]?.focus();
   }
 
   function escolherRespostaConta(valor) {
     if (!estadoAtual || modo !== 'conta' || !lugarConta) return;
     const res = tentarContaNaMesa(estadoAtual, lugarConta.id, valor);
     if (!res.acertou) {
+      const indice = respostasDaConta(lugarConta.id).indexOf(valor);
       dica = res.dica;
       renderizar();
+      focarBotaoDoPedido(indice);
       return;
     }
     tocar('acerto');
@@ -339,6 +350,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     modo = res.pronto ? 'pronta' : 'pedido';
     lugarConta = null;
     renderizar();
+    focarBotaoDoPedido();
   }
 
   function renderizar() {
@@ -486,7 +498,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     dica = opcoesDev?.dica ?? '';
     tentativa = 0;
     focoCol = 0;
-    focoLin = 4;
+    focoLin = 0;
     ultimosFeitos = '';
     aberta = true;
     raiz.hidden = false;
@@ -543,6 +555,15 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
         escolherQuadrado(quadradoFoco());
         return true;
       }
+    }
+    if (modo === 'conta' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      e.preventDefault();
+      const botoes = [...(elPedidoWrap?.querySelectorAll('.mesa__resposta') ?? [])];
+      const i = botoes.indexOf(document.activeElement);
+      const passo = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1;
+      const j = i === -1 ? 0 : Math.max(0, Math.min(botoes.length - 1, i + passo));
+      botoes[j]?.focus();
+      return true;
     }
     if (e.code === 'Tab' && raiz) {
       const focaveis = Array.from(raiz.querySelectorAll('button:not([disabled])'));

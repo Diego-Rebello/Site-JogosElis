@@ -49,7 +49,7 @@ import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
 import { pedirFoto, podeFotografar, tirarFotoSePedida } from './foto.js';
 import { ENFEITES, ESTRELAS_DO_MUNDO, enfeitesDesbloqueados } from './estrelas.js';
-import { alternarAlfinete, deBase64, nevoaSuave } from './mapa.js';
+import { alternarAlfinete } from './mapa.js';
 import {
   marcoPorPosicao, pistaAtual, textoDaPista,
 } from './pistas.js';
@@ -1366,10 +1366,8 @@ async function iniciarJogo() {
     const criar = alem()?.criarFolhaRasgadaTela;
     if (!criar) return null;
     folhaRasgadaTela = criar({
-      desenharMapa: (canvasEl) => {
-        const bits = deBase64(estado.mapa || '');
-        desenharMapa(canvasEl, { explorado: (x, z) => nevoaSuave(bits, x, z), folha: 1 });
-      },
+      // É o mapa da avó da Coruja, desenhado inteiro (como na R4), e não o que ela já explorou.
+      desenharMapa: (canvasEl) => desenharMapa(canvasEl, { folha: 1 }),
       aoConcluir: () => {
         const fn = alem()?.concluirFolhaRasgada;
         if (!fn) return;
@@ -2158,8 +2156,11 @@ async function iniciarJogo() {
     return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
-      || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(travessiaAtiva);
+      || Boolean(mesaDoMapaTela?.estaAberta?.());
   }
+  // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
+  // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
+  let teclasParadasPelaNevoa = false;
 
   function abrirEmBreve(mensagem) {
     avisoBreveAberto = true;
@@ -4315,6 +4316,12 @@ async function iniciarJogo() {
   const falaCortinaInicial = lerSessao('ilhas-fala-cortina') || '';
   const querNovoJogo = !modoDevEstado && !vistaFixa && lerSessao('ilhas-novo-jogo') === '1';
   limparSessao();
+  // O public/cortina-nevoa.js liga a cortina antes do primeiro desenho. Se a página não continuar o jogo
+  // (sem salvo, ou um `?passo=` do npm run dev), ela não pode ficar branca para sempre.
+  if (querCortinaNevoa && !querContinuar && cortinaNevoa) {
+    cortinaNevoa.classList.remove('cortina-nevoa--ativa');
+    cortinaNevoa.setAttribute('aria-hidden', 'true');
+  }
 
   if (querContinuar) {
     if (querCortinaNevoa && cortinaNevoa) {
@@ -4332,10 +4339,16 @@ async function iniciarJogo() {
     if (querCortinaNevoa && cortinaNevoa) {
       const esperaBranco = movReduzido() ? 800 : Math.round((alem()?.TEMPOS?.minimoNoBranco ?? 1.6) * 1000);
       const tempoAbrir = movReduzido() ? 0.8 : (alem()?.TEMPOS?.abrir ?? 2.2);
+      teclasParadasPelaNevoa = true;
       setTimeout(() => {
         cortinaNevoa.style.transition = `opacity ${tempoAbrir}s ease`;
         cortinaNevoa.classList.remove('cortina-nevoa--ativa');
         cortinaNevoa.setAttribute('aria-hidden', 'true');
+        // As teclas voltam quando a cortina acaba de abrir (3.6).
+        setTimeout(() => {
+          teclasParadasPelaNevoa = false;
+          teclas.clear();
+        }, tempoAbrir * 1000);
       }, esperaBranco);
     } else if (querCortina && cortinaDormir) {
       setTimeout(() => cortinaDormir.classList.remove('cortina-dormir--ativa'), 150);
@@ -4364,7 +4377,7 @@ async function iniciarJogo() {
   // Teclado (seção 1.3)
   const TECLAS_BLOQUEADAS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
-    if (dormindo) {
+    if (dormindo || travessiaAtiva || teclasParadasPelaNevoa) {
       if (TECLAS_BLOQUEADAS.has(e.code) || e.code === 'Enter') e.preventDefault();
       return;
     }
@@ -4605,10 +4618,13 @@ async function iniciarJogo() {
     };
   }
 
-  const movReduzido = () => Boolean(
-    estado.opcoes?.movimentoReduzido
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-  );
+  // Declaração de função (e não `const`): a cortina de névoa usa isto ao abrir a página, antes desta linha.
+  function movReduzido() {
+    return Boolean(
+      estado.opcoes?.movimentoReduzido
+      || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    );
+  }
   const focoRelvaFixa = () => (opcoesDev.vista === 'geral'
     ? camera.position
     : (animados[0]?.dragao.raiz.position ?? { x: alvoControle[0], y: alvoControle[1], z: alvoControle[2] }));

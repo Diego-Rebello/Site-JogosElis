@@ -204,6 +204,7 @@ export function prepararSaidaDaTravessia(estado, lado) {
     proximo = {
       ...proximo,
       companhia: null,
+      passeioParte3: null, // o filhote que voava junto (só na memória), como em desfazerPasseioParte3
       ilhaNova,
       alem: {
         ...atual,

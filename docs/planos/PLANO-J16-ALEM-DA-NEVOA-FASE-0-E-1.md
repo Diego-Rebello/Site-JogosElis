@@ -641,6 +641,52 @@ acampamento”.
 - **Recarga (`medir-recarga.mjs`, `dist/`):** Mac `930, 839, 833, 843, 861 ms`; CPU 4× mais lenta `2.763, 2.722, 2.890, 2.705, 2.748 ms` (teto ≤ 5.000 ms), `erros: []`.
 - **Pendente:** não mesclar na `main` até a Fase 2 (Z14); rodar com `ILHAS_SALVO_ELIS` quando o arquivo estiver disponível; próximo passo é a R5.
 
+**Revisão do Claude (2026-12-20).** As 4 etapas foram feitas pelo Gemini. Os 1.501 testes passavam, mas **a Fase 1
+não dava para jogar até o fim**. Os robôs dos testes chamam as funções puras e não passam pelo `tela.js`, e nenhum
+piloto com teclas tinha sido rodado. Também não havia nenhuma captura do jogo da Fase 1. Joguei com teclas no
+Chrome sem janela e deixei o piloto em `j16-nevoa-r4/piloto-fase1.mjs`. Ele faz numa sessão só, salvando de
+verdade: sono → Coruja → folha rasgada → parede → travessia → acampamento → Mesa no Desafio (errando o quadrado e a
+conta) → volta pela névoa.
+
+Corrigido:
+
+| # | O defeito | O que mudou |
+|---|---|---|
+| 1 | **A travessia congelava o jogo.** A `travessiaAtiva` estava em `temJanelaAberta()`, e o laço só anda o `fechar` quando não há janela aberta. Ela entrava na névoa e ficava parada para sempre, sem cortina | A travessia saiu de `temJanelaAberta()`. As teclas param por uma variável própria (`teclasParadasPelaNevoa`), durante o `fechar` e **até a cortina acabar de abrir** do outro lado, como a 3.6 pede. Isso não estava feito |
+| 2 | **A página nova quebrava** ao abrir depois da travessia: a cortina chamava `movReduzido()` antes da linha do `const` (erro de inicialização). Mesmo sem o defeito 1, ela não chegaria ao outro lado | `movReduzido` virou declaração de função |
+| 3 | Com `ilhas-cortina = 'nevoa'` e uma página que não continua o jogo (sem salvo, ou um `?passo=`), **a cortina branca ficava para sempre** | A cortina sai nesse caso |
+| 4 | **A folha rasgada** desenhava a névoa do que ela explorou. A fala diz “Minha avó desenhou o mapa inteiro”, e a R4 mostra o mapa inteiro | O mapa vai sem névoa |
+| 5 | **Mesa pelo teclado:** o foco começava no I5, que já é a resposta da passagem (um Enter respondia). Na conta e no mapa pronto, o foco ficava no ✕, e o Enter fecharia a Mesa | O foco começa no I1. Na conta, vai para as respostas, e as setas andam entre elas. Depois de um erro, fica na resposta errada. No mapa pronto, vai para “Guardar o mapa” |
+| 6 | **Mapa I–P:** os símbolos ficavam no ponto exato de cada lugar, e a seta “você está aqui” tampava a barraca | Ficam no meio do quadrado, como na Mesa e na R4 |
+| 7 | **O robô da N1C nadava.** A fixture passa pelo `carregar`, que refaz a lista de ilhas para a folha 1. O “chão” do acampamento virava mar, e o teste aceitava parar a 12 m da fogueira | O teste repõe a ilha. Nos 3 níveis, o robô pousa, anda sem nadar até 6 m da fogueira, e o E é dormir. O teste do sono confere que ela acorda no chão (y = 3) |
+| 8 | Atravessar com um filhote passeando limpava o passeio do salvo, mas não o da memória (`passeioParte3`) | Limpa os dois, como o `desfazerPasseioParte3` |
+
+Testes novos em `tests/ilhas-dos-dragoes-nevoa-revisao-f1.test.js`: eles leem o `tela.js` e travam os defeitos 1, 2, 4
+e 5. `medir-recarga.mjs` ganhou `CORTINA=nevoa`, para medir com a cortina da travessia.
+
+**Conferido jogando, e está certo:**
+- dormir no Ninho na noite da festa abre a névoa às 6 h do dia seguinte;
+- a Coruja e a folha rasgada levam a `passagem`;
+- a “Névoa do mar” aparece a até 250 m;
+- ida e volta: ela sai em x = 915 e x = 685, no mesmo z e na mesma altura; a pista volta a ser o pedido do dia;
+- nenhum quadro escuro na gravação da volta;
+- V5: com o salvamento recusado, ela vira, nada recarrega e a Coruja avisa;
+- V7: o dragão-folha que voava junto espera em casa e volta para o lado dela no “Voltar para o Ninho”;
+- o acampamento: o balão, a descoberta e o “1 de 3” no HUD;
+- dormir na fogueira: das 22 h às 6 h, acordando no `pouso`;
+- a Mesa nos erros e o mapa com duas páginas.
+
+**Para o Diego:**
+- **O tempo da travessia nunca tinha sido medido de verdade**, porque ela não funcionava. Os números “Recarga” acima
+  são do recarregar na folha 1, com a cortina do sono. Medido agora, com a cortina de névoa e um salvo na folha 2:
+  com a CPU 4 vezes mais lenta, o jogo fica pronto em **1.349, 1.372, 1.359, 1.347 e 1.388 ms**, e no Mac, em
+  450–780 ms. Somando o branco mínimo de 1,6 s, a cortina começa a abrir em uns 3 s, abaixo do teto de 5 s.
+  Comando: `CORTINA=nevoa node docs/planos/j16-nevoa-r4/medir-recarga.mjs 5 <salvo-na-folha-2.json>`.
+- As capturas do piloto (qualidade Leve, câmera do jogo) estão em `j16-nevoa-r4/capturas/jogo-f1-*.jpg`. Elas
+  ficam ao lado das da R4.
+- O dragão-folha do acampamento parece menor que na `tela-acampamento.jpg`, e a chama da fogueira fica atrás dela.
+  Os dois vêm da câmera do jogo, que fica logo atrás da Elis. O modelo e a fogueira são os mesmos da R4.
+
 ---
 
 ## 6. Riscos

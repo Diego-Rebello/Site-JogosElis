@@ -81,11 +81,14 @@ describe('N1C — dormir, descobrir o acampamento e ações do E', () => {
       posicao: { x: PECAS_DO_ACAMPAMENTO.fogueira.x, y: 3, z: PECAS_DO_ACAMPAMENTO.fogueira.z + 2, modo: 'chao' },
     });
     const ilhaAntes = JSON.stringify(noite.ilhaNova);
+    definirIlhasExtras([ilhaDasPegadas()]); // a fixture refez a lista para a folha 1
 
     const rNoite = dormirNoAcampamento({ ...noite, relogio: { dia: 51, hora: 22 } });
     expect(rNoite.estado.relogio).toEqual({ dia: 52, hora: 6 });
     expect(rNoite.estado.posicao.x).toBe(PECAS_DO_ACAMPAMENTO.pouso.x);
     expect(rNoite.estado.posicao.z).toBe(PECAS_DO_ACAMPAMENTO.pouso.z);
+    expect(rNoite.estado.posicao.y).toBeCloseTo(3, 1); // no chão do terraço, e não no mar
+    expect(rNoite.estado.posicao.modo).toBe('chao');
     expect(JSON.stringify(rNoite.estado.ilhaNova)).toBe(ilhaAntes);
 
     const rDia = dormirNoAcampamento({ ...noite, relogio: { dia: 51, hora: 10 } });
@@ -111,25 +114,41 @@ describe('N1C — dormir, descobrir o acampamento e ações do E', () => {
     expect(volta.estado.alem.companhiaDeCasa).toBeNull();
   });
 
-  it('robô pousa na praia vindo da passagem e anda até a fogueira sem prender', () => {
+  it.each(['passeio', 'aventura', 'desafio'])('robô pousa na praia vindo da passagem e anda até a fogueira sem prender (%s)', (nivel) => {
     let estado = criarFixtureAlem({
+      nivel,
       alem: criarAlem('acampamento'),
       posicao: { x: 915, y: 20, z: 20, direcao: 90, modo: 'voo', velocidade: 15 },
     });
-    for (let i = 0; i < 400; i += 1) {
+    // A fixture passa pelo `carregar`, que refaz a lista de ilhas para a folha 1: sem isto, o “chão” do
+    // acampamento é mar, e o robô chega nadando (Revisão do Claude).
+    definirIlhasExtras([ilhaDasPegadas()]);
+    expect(alturaDoTerreno(PECAS_DO_ACAMPAMENTO.fogueira.x, PECAS_DO_ACAMPAMENTO.fogueira.z)).toBeCloseTo(3, 1);
+    let nadou = false;
+    for (let i = 0; i < 600; i += 1) {
       const dx = PECAS_DO_ACAMPAMENTO.fogueira.x - estado.posicao.x;
       const dz = PECAS_DO_ACAMPAMENTO.fogueira.z - estado.posicao.z;
       const d = Math.hypot(dx, dz);
-      if (d <= 6) break;
+      if (d <= RAIO_DO_E.fogueira - 0.5 && estado.posicao.modo === 'chao') break;
       const direcao = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
       estado = { ...estado, posicao: { ...estado.posicao, direcao } };
-      const descer = d < 40 && estado.posicao.modo === 'voo';
-      estado = passo(estado, { frente: true, descer }, 0.1).estado;
+      const voando = estado.posicao.modo === 'voo';
+      // Como uma criança: perto da fogueira, freia e desce até pousar; depois anda.
+      const entrada = voando
+        ? { frente: d > 25, freio: d <= 25, descer: d < 60 }
+        : { frente: true };
+      estado = passo(estado, entrada, 0.1).estado;
+      if (estado.posicao.modo === 'nadando' || estado.posicao.modo === 'mergulho') nadou = true;
     }
     const distFinal = Math.hypot(
       estado.posicao.x - PECAS_DO_ACAMPAMENTO.fogueira.x,
       estado.posicao.z - PECAS_DO_ACAMPAMENTO.fogueira.z,
     );
-    expect(distFinal).toBeLessThanOrEqual(RAIO_DO_E.fogueira + 6);
+    expect(nadou).toBe(false);
+    expect(estado.posicao.modo).toBe('chao');
+    expect(estado.alem.etapa).toBe('mesa');
+    expect(distFinal).toBeLessThanOrEqual(RAIO_DO_E.fogueira);
+    expect(distFinal).toBeGreaterThan(1.4); // a fogueira segura: ela não entra no fogo
+    expect(acaoPerto(estado)?.tipo).toBe('alem-dormir');
   });
 });
