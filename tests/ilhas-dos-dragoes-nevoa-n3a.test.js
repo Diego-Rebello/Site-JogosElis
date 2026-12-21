@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe('N3A — ilha fechada, relevo e caules', () => {
   it('ILHAS_PRONTAS inclui pegadas e jardim', () => {
-    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul']);
+    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul', 'nevoa']);
     expect(ilhaPronta('jardim')).toBe(true);
     expect(ilhaPronta('azul')).toBe(true);
   });

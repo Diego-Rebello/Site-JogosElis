@@ -9,6 +9,7 @@ import { descobrir, pontosDaEntrada } from './caderno.js';
 import { criarCompanhia, passoDaCompanhia } from './companhia.js';
 import { ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
+import { folhaDe } from './folhas.js';
 import {
   ILHA_MISTERIOSA, LADOS, PRAIA_DO_BERCARIO, alturaDaIlhaMisteriosa,
 } from './ilha-misteriosa.js';
@@ -1080,7 +1081,50 @@ const NOME_NA_FRASE = Object.freeze({
   barriguda: 'a barriguda',
   orquidea: 'a orquídea',
   bromelia: 'a bromélia',
+  // Os 15 pedidos do Além da Névoa (Fase 5, seção 3.8).
+  'o-acampamento': 'o Acampamento',
+  'a-passagem': 'a Passagem',
+  'ilha-das-pegadas': 'a Ilha das Pegadas',
+  'farol-das-pegadas': 'o Farol das Pegadas',
+  pescocudo: 'o pescoçudo',
+  'tres-dedos': 'o três-dedos',
+  'cacador-pequeno': 'o caçador pequeno',
+  'jardim-gigante': 'o Jardim Gigante',
+  'farol-do-jardim': 'o Farol do Jardim',
+  'flor-gigante': 'a flor gigante',
+  abelha: 'a abelha',
+  'fruto-gigante': 'o fruto gigante',
+  'anel-de-coral': 'a Ilha do Buraco Azul',
+  'farol-do-buraco-azul': 'o Farol do Buraco Azul',
+  'ilha-escondida': 'a ilha escondida',
 });
+/** Os 15 pedidos novos do lado de lá (só entram na roda depois do `alem.etapa === 'fim'`). */
+export const PEDIDOS_DO_ALEM = Object.freeze([
+  'o-acampamento', 'a-passagem', 'ilha-das-pegadas', 'farol-das-pegadas', 'pescocudo',
+  'tres-dedos', 'cacador-pequeno', 'jardim-gigante', 'farol-do-jardim', 'flor-gigante',
+  'abelha', 'fruto-gigante', 'anel-de-coral', 'farol-do-buraco-azul', 'ilha-escondida',
+]);
+const SET_PEDIDOS_DO_ALEM = new Set(PEDIDOS_DO_ALEM);
+export const ehPedidoDoAlem = id => SET_PEDIDOS_DO_ALEM.has(id);
+
+const PONTOS_PEDIDOS_ALEM = Object.freeze({
+  'o-acampamento': Object.freeze({ x: 1094, y: 3.5, z: 20 }),
+  'a-passagem': Object.freeze({ x: 915, y: 27, z: 0 }),
+  'ilha-das-pegadas': Object.freeze({ x: 1235, y: 7.4, z: 20 }),
+  'farol-das-pegadas': Object.freeze({ x: 1235, y: 7.4, z: 20 }),
+  pescocudo: Object.freeze({ x: 1330, y: 6.6, z: 42 }),
+  'tres-dedos': Object.freeze({ x: 1218, y: 6.6, z: 92 }),
+  'cacador-pequeno': Object.freeze({ x: 1218, y: 6.6, z: -58 }),
+  'jardim-gigante': Object.freeze({ x: 1695, y: 6.2, z: -395 }),
+  'farol-do-jardim': Object.freeze({ x: 1695, y: 6.2, z: -395 }),
+  'flor-gigante': Object.freeze({ x: 1670, y: 6.2, z: -395 }),
+  abelha: Object.freeze({ x: 1670, y: 8.5, z: -395 }),
+  'fruto-gigante': Object.freeze({ x: 1742, y: 6.4, z: -445 }),
+  'anel-de-coral': Object.freeze({ x: 1700, y: 3.6, z: 430 }),
+  'farol-do-buraco-azul': Object.freeze({ x: 1700, y: 3.6, z: 430 }),
+  'ilha-escondida': Object.freeze({ x: 2024, y: 3.0, z: 20 }),
+});
+
 const PRONOME = Object.freeze({ a: 'Ela', o: 'Ele', os: 'Eles', as: 'Elas' });
 /** [em, até]: “no Monte Brasa”, “até o Monte Brasa”. */
 const NOME_DA_ILHA = Object.freeze({
@@ -1091,6 +1135,7 @@ const NOME_DA_ILHA = Object.freeze({
   lagoa: ['na Lagoa de Cristal', 'a Lagoa de Cristal'],
   canion: ['no Cânion Cantante', 'o Cânion Cantante'],
   ceu: ['nas Ilhas do Céu', 'as Ilhas do Céu'],
+  alem: ['Além da Névoa', 'Além da Névoa'],
 });
 
 /** “o pinguim”, “a Geleira”: o nome da entrada com o artigo. */
@@ -1124,6 +1169,21 @@ export function listaDePedidos() {
   return listaPronta;
 }
 
+let listaAlemPronta = null;
+/** Os ids dos 15 pedidos novos do lado de lá, sempre na mesma ordem embaralhada. */
+export function listaDePedidosDoAlem() {
+  if (!listaAlemPronta) {
+    const ids = [...PEDIDOS_DO_ALEM];
+    const sorteio = criarSorteio(SEMENTE_DOS_PEDIDOS + 501);
+    for (let i = ids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(sorteio() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    listaAlemPronta = Object.freeze(ids);
+  }
+  return listaAlemPronta;
+}
+
 /** O dia em que a festa acabou (o dia 0 dos pedidos). */
 function diaDoFim(estado) {
   return Math.floor(estado?.caderno?.['festa-dos-filhotes']?.dia ?? obterParte3(estado?.ilhaNova).diaAbre ?? 1);
@@ -1133,9 +1193,19 @@ function diaDoFim(estado) {
 export function pedidoDoDia(estado, dia = diaDe(estado)) {
   const il = estado?.ilhaNova;
   if (!parte2Completa(il) || obterParte3(il).etapa !== 'fim') return null;
-  const n = Math.max(0, Math.floor(dia) - diaDoFim(estado));
-  const lista = listaDePedidos();
+  const diaInt = Math.floor(dia);
+  const n = Math.max(0, diaInt - diaDoFim(estado));
   const ordem = ordemDaFila(il);
+  // Seção 3.8: depois do fim do Além da Névoa, dia ímpar sorteia dos 15 novos; dia par, dos 25 antigos.
+  const usarAlem = estado?.alem?.etapa === 'fim' && diaInt % 2 === 1;
+  if (usarAlem) {
+    const listaAlem = listaDePedidosDoAlem();
+    for (let k = 0; k < listaAlem.length; k += 1) {
+      const entrada = listaAlem[(n + k) % listaAlem.length];
+      if (estado.caderno?.[entrada]) return { especie: ordem[n % ordem.length], entrada };
+    }
+  }
+  const lista = listaDePedidos();
   for (let k = 0; k < lista.length; k += 1) {
     const entrada = lista[(n + k) % lista.length];
     if (estado.caderno?.[entrada]) return { especie: ordem[n % ordem.length], entrada };
@@ -1168,9 +1238,12 @@ export function pedidoDoFilhote(estado, especie) {
 
 /** O ponto da entrada mais perto de `pos` (com o `y` de verdade). */
 export function pontoDoPasseio(entradaId, pos) {
+  const fixoAlem = PONTOS_PEDIDOS_ALEM[entradaId];
+  const pts = pontosDaEntrada(ENTRADA_POR_ID[entradaId]);
+  const lista = pts.length > 0 ? pts : (fixoAlem ? [fixoAlem] : []);
   let melhor = null;
   let menor = Infinity;
-  for (const pt of pontosDaEntrada(ENTRADA_POR_ID[entradaId])) {
+  for (const pt of lista) {
     const d = Math.hypot(pt.x - (pos?.x ?? 0), pt.y - (pos?.y ?? 0), pt.z - (pos?.z ?? 0));
     if (d < menor) {
       menor = d;
@@ -1220,7 +1293,15 @@ function alvoDoPedido(estado, p3) {
     return { x: f.x, y: f.y + 4, z: f.z, nome: nomeDoFilhote(estado.ilhaNova, pedido.especie) };
   }
   const pt = pontoDoPasseio(pedido.entrada, estado.posicao);
-  return pt ? { x: pt.x, y: pt.y + 3, z: pt.z, nome: ENTRADA_POR_ID[pedido.entrada].nome } : null;
+  if (!pt) return null;
+  const folhaAqui = folhaDe(estado?.posicao?.x ?? 0);
+  const folhaAlvo = folhaDe(pt.x);
+  if (folhaAqui !== folhaAlvo) {
+    return folhaAqui === 1
+      ? { x: 700, y: 27, z: 0, nome: 'A passagem' }
+      : { x: 900, y: 27, z: 0, nome: 'A passagem' };
+  }
+  return { x: pt.x, y: pt.y + 3, z: pt.z, nome: ENTRADA_POR_ID[pedido.entrada].nome };
 }
 
 const comParte3 = (estado, mudanca) => ({
@@ -1332,6 +1413,11 @@ function passoDoPasseio(estado, dt) {
       { tipo: 'salvar' },
     ],
   };
+}
+
+/** Wrapper público para atualizar o passeio do filhote também na folha 2 (N5D). */
+export function atualizarPasseioParte3(estado, dt) {
+  return passoDoPasseio(estado, dt);
 }
 
 /** A página “Passeios” mostra os 4 carimbos mais novos de cada filhote. */

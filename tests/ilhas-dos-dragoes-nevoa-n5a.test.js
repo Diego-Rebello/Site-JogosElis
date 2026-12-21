@@ -84,6 +84,7 @@ describe('N5A — Os três rumos', () => {
     expect(res.acertou).toBe(true);
     expect(res.estado.alem.etapa).toBe('morro');
     expect(res.estado.alem.mesa).toContain('nevoa');
+    expect(res.estado.caderno['ilha-escondida']).toBeTruthy();
   });
 
   it('todos os quadrados de mar livre do morro ficam a >= 90 m de qualquer ilha', () => {

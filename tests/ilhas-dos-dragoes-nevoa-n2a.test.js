@@ -76,7 +76,7 @@ describe('N2A — corte da névoa e ILHAS_PRONTAS (W16 / W18)', () => {
   });
 
   it('sem o Buraco Azul em ILHAS_PRONTAS, nada dele é montado na cena', () => {
-    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul']);
+    expect(ILHAS_PRONTAS).toEqual(['pegadas', 'jardim', 'azul', 'nevoa']);
     expect(ilhaPronta('azul')).toBe(true);
     const cena = new THREE.Scene();
     const alemCena = criarCenaDoAlem(cena, { folha: 2 });

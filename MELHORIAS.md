@@ -9,6 +9,18 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-21 (Fase 5): **J16 “Além da névoa” — Fase 5 · O Dragão-Névoa (R8 + Etapas N5A–N5D)**
+> concluída na branch `j16-alem-da-nevoa` (aguardando ok do Diego para a `main`).
+> Referência R8 (`docs/planos/j16-nevoa-r8/`, **17/17 OK, 0 erros**), tela dos três rumos na Mesa do Mapa (512 combinações
+> validadas, abrindo `O5` só com `90°/135°/45°`) e página especial “Os três rumos” no caderno, Ilha do Dragão-Névoa com
+> modelo de 82 m (corpo mesclado, cabeça/pálpebra/ponta do rabo animados), sustos e aproximação a pé com os 3 presentes
+> (`ramo`, `flor`, `concha`), conversa e escolha do nome (`Sereno`, `Nimbo`, `Vovô`), cena final de 40 s pulável com os 14
+> dragões em estátua, cartão “O mapa inteiro” reabrível pelo caderno, passagem limpa com arco-íris (W14), morro dormindo no
+> mar em 1 de cada 3 dias, 15 pedidos novos (`PEDIDOS_DO_ALEM`) com travessia do filhote e +4 entradas no caderno (`alem` =
+> **32**, total = **157**, `ENTRADAS_ORIGINAIS` = **96**). Piloto `piloto-fase5.mjs` nos 3 níveis (`passeio` **13/13**,
+> `aventura` **13/13**, `desafio` **13/13**, 0 erros). **1840 testes passando**, `typecheck`, `build`
+> (`ilhas-dos-dragoes` 483,14 kB, `expansao` 236,48 kB, `alem` 232,39 kB, SW 474 itens) e `conferir` (**34 páginas, 0 com erro**) limpos.
+>
 > Atualizado em 2026-12-21 (Fase 4): **J16 “Além da névoa” — Fase 4 · Buraco Azul (R7 + Etapas N4A–N4E)**
 > concluída na branch `j16-alem-da-nevoa` (na `main` desde 2026-12-21, com as Fases 1 a 4, a pedido do Diego).
 > Relevo escavado de −60 m com furo no plano do fundo do mar, parede física no mergulho (sem pulos de `y`), limite de

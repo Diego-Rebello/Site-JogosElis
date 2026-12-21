@@ -825,6 +825,17 @@ longo ou com símbolos segue a regra dos filhotes; Pular leva ao cartão.
 
 **Aceite:** ok do Diego. **A Fase 5 vai para a `main`.**
 
+**Fechamento (2026-12-21, branch `j16-alem-da-nevoa`):**
+- Etapas `R8` + `N5A`–`N5D` implementadas e testadas na branch `j16-alem-da-nevoa` (aguardando ok do Diego para mesclar na `main`).
+- Referência R8 (`docs/planos/j16-nevoa-r8/capturar.mjs`): **17/17 OK, 0 erros** (`passagem-limpa` 3 chamadas, `morro-mar` 8, `morro-longe` 38, `chegada-14` 52).
+- `N5A`: 512 combinações dos 3 faróis validadas (1 abre `O5`, todas com dica nunca vazia e sem dizer "errado"); tela na Mesa do Mapa com traços distintos por farol e página especial “Os três rumos” no caderno.
+- `N5B`: aproximação com `passo()` real nos 3 níveis (`passeio`, `aventura`, `desafio`), sustos (voo rápido, Rajada, sopro, perto demais, mexer com cabeça erguida), aviso de 3 s após 3 sustos no mesmo trecho, 3 presentes (`ramo`, `flor`, `concha`), colisão física em corpo/rabo/patas e modelo próprio de 82 m com corpo mesclado.
+- `N5C`: conversa em 3 frases, nome (`Sereno`, `Nimbo`, `Vovô`) com `normalizarNome`, cena final de 40 s pulável com os 14 dragões em estátua, `alem.etapa = 'fim'` salvo antes do cartão “O mapa inteiro” (com `textContent` seguro para o nome), `F` para foto e reabertura pelo caderno.
+- `N5D`: passagem limpa com `nuvensDaPassagem` (W14) e cortina arco-íris, morro dormindo no mar em 1 de cada 3 dias (`J3, K2, K7, M5, O3, O6`), `PEDIDOS_DO_ALEM` (15 pedidos novos em dias ímpares após `fim`, com travessia do filhote; V7 preservado nos 25 antigos), e +4 entradas no caderno (`alem` = **32**, total = **157**, `ENTRADAS_ORIGINAIS` = **96**).
+- Piloto `docs/planos/j16-nevoa-r8/piloto-fase5.mjs`: `passeio` **13/13 OK**, `aventura` **13/13 OK**, `desafio` **13/13 OK**, **0 erros de console**.
+- `medir-folha-1.mjs`: Ninho `230 · 532283`, Santuário `270 · 467194` (Normal) / `297 · 478678` (Bonito), G5 leste `108 · 261674`, Monte Brasa `156 · 223622`, Ilha Misteriosa `199 · 243497` / `201 · 243569`, Ilhas do Céu `169 · 308654`.
+- Verificação final: **1840 testes passando** (181 arquivos + 1 skipped), `typecheck` limpo, `build` limpo (`ilhas-dos-dragoes` **483,14 kB** / **165,06 kB** gzip, `expansao` **236,48 kB** / **79,77 kB** gzip, `alem` **232,39 kB** / **76,57 kB** gzip, SW **474 endereços**), `npm run conferir` **34 páginas, 0 com erro**.
+
 ---
 
 ## 6. Riscos

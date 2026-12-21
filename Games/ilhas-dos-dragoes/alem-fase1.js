@@ -1,6 +1,7 @@
 // alem-fase1.js — pistas, abertura e etapas da Fase 1 (“A travessia”) do “Além da névoa” (PURO).
 
 import { descobrir } from './caderno.js';
+import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import {
   atualizarFase2, candidatosAcaoPegadas, estadoPegadas, pistaDaFase2,
@@ -143,6 +144,11 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
   if (['tres-rumos', 'morro', 'nome', 'festa'].includes(etapa)) {
     const p5 = pistaDaFase5(estado, nivel, { rumoEntre });
     if (p5) return p5;
+  }
+  if (etapa === 'fim') {
+    const p3 = expansao()?.textoDaPistaIlha?.(estado, nivel, { lugarPorId, rumoEntre });
+    if (p3) return p3;
+    return { id: 'alem', texto: 'O mapa inteiro está pronto!', guia: null, quadrado: null, rumo: null, marco: null };
   }
   if (etapa === 'duas-ilhas') {
     const jardimMapeado = Boolean(estado?.alem?.mesa?.includes?.('jardim'));
@@ -313,13 +319,14 @@ export function prepararSaidaDaTravessia(estado, lado) {
       falaAmigo = { amigoId: companhiaAntes, texto: FALA_AMIGO_ESPERA };
     }
     const parte3Atual = proximo.ilhaNova?.parte3;
-    const ilhaNova = parte3Atual?.passeio
+    const atravessaFilhote = atual.etapa === 'fim' && Boolean(expansao()?.ehPedidoDoAlem?.(parte3Atual?.passeio?.entrada));
+    const ilhaNova = parte3Atual?.passeio && !atravessaFilhote
       ? { ...proximo.ilhaNova, parte3: { ...parte3Atual, passeio: null } }
       : proximo.ilhaNova;
     proximo = {
       ...proximo,
       companhia: null,
-      passeioParte3: null, // o filhote que voava junto (só na memória), como em desfazerPasseioParte3
+      passeioParte3: atravessaFilhote ? proximo.passeioParte3 : null,
       ilhaNova,
       alem: {
         ...atual,
@@ -344,9 +351,16 @@ export function prepararSaidaDaTravessia(estado, lado) {
     const voltaCom = companhiaCasa && proximo.amigos?.[companhiaCasa]?.etapa === 'amigo'
       ? companhiaCasa
       : null;
+    const parte3Atual = proximo.ilhaNova?.parte3;
+    const atravessaFilhote = atual.etapa === 'fim' && Boolean(expansao()?.ehPedidoDoAlem?.(parte3Atual?.passeio?.entrada));
+    const ilhaNova = parte3Atual?.passeio && !atravessaFilhote
+      ? { ...proximo.ilhaNova, parte3: { ...parte3Atual, passeio: null } }
+      : proximo.ilhaNova;
     proximo = {
       ...proximo,
       companhia: voltaCom,
+      passeioParte3: atravessaFilhote ? proximo.passeioParte3 : null,
+      ilhaNova,
       alem: {
         ...atual,
         companhiaDeCasa: null,
@@ -492,7 +506,13 @@ export function atualizar(estado, _entrada, _dt) {
   const promovido = promoverParaTresRumosSePronto(fase4.estado);
   const fase5 = atualizarFase5(promovido, _entrada, _dt);
   eventos.push(...fase5.eventos);
-  return { estado: fase5.estado, eventos };
+  let estadoFinal = fase5.estado;
+  if (estadoFinal.ilhaNova?.parte3?.passeio && expansao()?.atualizarPasseioParte3) {
+    const resP = expansao().atualizarPasseioParte3(estadoFinal, _dt);
+    estadoFinal = resP.estado;
+    eventos.push(...resP.eventos);
+  }
+  return { estado: estadoFinal, eventos };
 }
 
 /**
@@ -526,7 +546,7 @@ export function acaoPerto(estado) {
   for (const c of candidatosAcaoJardim(estado)) candidatos.push(c);
   for (const c of candidatosAcaoAzul(estado)) candidatos.push(c);
   for (const c of candidatosAcaoNevoa(estado)) candidatos.push(c);
-  if (candidatos.length === 0) return null;
+  if (candidatos.length === 0) return expansao()?.ateLogoPerto?.(estado) ?? null;
   candidatos.sort((a, b) => a.dist - b.dist);
   return candidatos[0].acao;
 }

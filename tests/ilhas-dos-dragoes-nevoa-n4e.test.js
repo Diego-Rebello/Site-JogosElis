@@ -57,17 +57,18 @@ describe('N4E — farol, concha, canto grave e fechamento', () => {
     expect(r.eventos.some(ev => ev.tipo === 'ondaCantoGrave')).toBe(true);
   });
 
-  it('com os 3 faróis acesos sem Fase 5, a pista diz que a névoa do leste ainda é grossa demais', () => {
+  it('com os 3 faróis acesos e Fase 5 pronta, promove para tres-rumos e aponta para a Mesa do Mapa', () => {
     const e = criarFixtureFase4('fim', { farois: ['pegadas', 'jardim', 'azul'], jardimEtapa: 'fim' });
-    const p = textoDaPistaAlem(e, 'desafio');
-    expect(p.texto).toMatch(/névoa do leste/i);
-    expect(p.marco).toBeNull();
+    const p = pedacoAlem.promoverParaTresRumosSePronto(e);
+    expect(p.alem.etapa).toBe('tres-rumos');
+    const pista = textoDaPistaAlem(p, 'desafio');
+    expect(pista.texto).toMatch(/Mesa do Mapa/i);
   });
 
-  it('aba alem chega a 28 entradas mantendo ENTRADAS_ORIGINAIS = 96', () => {
+  it('aba alem chega a 32 entradas mantendo ENTRADAS_ORIGINAIS = 96', () => {
     expect(ENTRADAS_ORIGINAIS).toHaveLength(96);
-    expect(ABAS_CADERNO.find(a => a.id === 'alem')?.total).toBe(28);
-    expect(ENTRADAS.filter(e => e.aba === 'alem')).toHaveLength(28);
+    expect(ABAS_CADERNO.find(a => a.id === 'alem')?.total).toBe(32);
+    expect(ENTRADAS.filter(e => e.aba === 'alem')).toHaveLength(32);
   });
 
   it('Jardim e Buraco Azul funcionam nas duas ordens e misturados nos 3 níveis', () => {
