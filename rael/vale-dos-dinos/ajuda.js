@@ -53,6 +53,7 @@ export function escolherAlvoAjuda({
     missaoId: def.id,
     chave: alvoM.chave,
     x: alvoM.x,
+    y: alvoM.y,
     z: alvoM.z,
     trocarPara: alvoM.pedeDino && alvoM.pedeDino !== dino ? alvoM.pedeDino : null,
   });
@@ -97,12 +98,13 @@ export function escolherAlvoAjuda({
     const podeAgora = podePegarEstrela(e, { especie: dino, caida: caidas.has(e.id), quebrada: estadoEstrelas?.quebradas?.has(e.id) })
       || (e.como === 'rugido' && dino === 'rex')
       || (e.como === 'cabecada' && dino === 'tri')
-      || (e.como === 'pescoco' && dino === 'braq');
+      || (e.como === 'pescoco' && dino === 'braq')
+      || (e.como === 'voo' && dino === 'ptero');
     if (!podeAgora) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d < estrelaDist) {
       estrelaDist = d;
-      estrelaAlvo = { tipo: 'estrela', estrelaId: e.id, chave: `e:${e.id}`, x: e.x, z: e.z };
+      estrelaAlvo = { tipo: 'estrela', estrelaId: e.id, chave: `e:${e.id}`, x: e.x, z: e.z, ...(e.como === 'voo' ? { y: V.alturaDaEstrela(e) } : {}) };
     }
   }
   if (estrelaAlvo) return estrelaAlvo;

@@ -4,7 +4,9 @@
 // vai a cada 10 m do vale, virada para 12 lados, com o jogo de verdade na tela. São duas voltas: jogo novo e missões
 // feitas, porque os filhotes entregues ficam juntos das mamães.
 //
-// Uso:  GPU=1 node docs/planos/p21-referencia/varrer-limites.mjs [rex|tri|braq|ptero]
+// `voo` é o Pteranodonte no ar: do alto cabe muito mais vale na tela.
+//
+// Uso:  GPU=1 node docs/planos/p21-referencia/varrer-limites.mjs [rex|tri|braq|ptero|voo]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,8 +17,9 @@ import { setTimeout as esperar } from 'node:timers/promises';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ESPECIES = ['rex', 'tri', 'braq', 'ptero'];
-const especie = ESPECIES.includes(process.argv[2]) ? process.argv[2] : 'braq';
-const PORTA = 5220 + ESPECIES.indexOf(especie); // dá para rodar os quatro ao mesmo tempo
+const voando = process.argv[2] === 'voo';
+const especie = voando ? 'ptero' : (ESPECIES.includes(process.argv[2]) ? process.argv[2] : 'braq');
+const PORTA = voando ? 5224 : 5220 + ESPECIES.indexOf(especie); // dá para rodar os cinco ao mesmo tempo
 const FEITAS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`m${i + 1}`, { feita: true, vezes: 1 }]));
 const salvo = missoes => ({ versao: 1, dino: especie, nascidos: ESPECIES, estrelas: [], missoes, parciais: {}, atual: null, posicao: { x: 0, z: 34, rumo: 0 } });
 
@@ -64,22 +67,25 @@ try {
     const r = await ev(`(async () => {
       const { resolverPosicaoCamera } = await import('/rael/vale-dos-dinos/cena/camera.js');
       const V = await import('/rael/vale-dos-dinos/vale.js');
+      const { alturaDeCruzeiro } = await import('/rael/vale-dos-dinos/voar.js');
       const c = window.__cena;
       let sol;
       c.cena.traverse((o) => { if (o.isDirectionalLight && o.castShadow) sol = o; });
       const medidas = [];
       for (let x = -100; x <= 100; x += 10) {
         for (let z = -100; z <= 100; z += 10) {
-          const y = V.alturaDoChao(x, z);
-          if (Math.hypot(x, z) > 104 || Math.hypot(x - V.CRATERA.x, z - V.CRATERA.z) < 8) continue;
-          if (y < -0.9 && '${especie}' !== 'braq') continue;
+          const chao = V.alturaDoChao(x, z);
+          if (Math.hypot(x, z) > 104) continue;
+          if (!${voando} && Math.hypot(x - V.CRATERA.x, z - V.CRATERA.z) < 8) continue;
+          if (!${voando} && chao < -0.9 && '${especie}' !== 'braq') continue;
           for (let rumo = 0; rumo < 360; rumo += 30) {
-            const q = resolverPosicaoCamera({ x, y, z, rumo, especie: '${especie}', alturaDoChao: V.alturaDoChao, obstaculos: c.obstaculos });
+            const y = ${voando} ? alturaDeCruzeiro(x, z, rumo) : chao;
+            const q = resolverPosicaoCamera({ x, y, z, rumo, especie: '${especie}', voando: ${voando}, alturaDoChao: V.alturaDoChao, obstaculos: c.obstaculos });
             c.camera.fov = q.fov;
             c.camera.position.set(...q.pos);
             c.camera.lookAt(...q.alvo);
             c.camera.updateProjectionMatrix();
-            sol.target.position.set(x, y, z);
+            sol.target.position.set(x, chao, z);
             sol.position.set(x - 34, 62, z + 26);
             c.prepararVista();
             c.renderer.render(c.cena, c.camera);
@@ -95,7 +101,7 @@ try {
     const texto = l => l.map(m => `${m.triangles} tri / ${m.calls} chamadas em (${m.x}, ${m.z}) rumo ${m.rumo}`).join('\n     ');
     const passou = r.triangulos[0].triangles <= 250000 && r.chamadas[0].calls <= 80;
     falhou ||= !passou;
-    console.log(`${passou ? 'OK  ' : 'FAIL'} ${especie}, ${volta}: ${r.vistas} vistas\n     ${texto(r.triangulos)}\n  e  ${texto(r.chamadas.slice(0, 1))}`);
+    console.log(`${passou ? 'OK  ' : 'FAIL'} ${voando ? 'voo' : especie}, ${volta}: ${r.vistas} vistas\n     ${texto(r.triangulos)}\n  e  ${texto(r.chamadas.slice(0, 1))}`);
   }
   ws.close();
 } finally {

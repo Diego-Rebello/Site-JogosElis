@@ -245,7 +245,7 @@ export function criarHud(raiz, {
     elBalao.hidden = false;
     elBalao.style.left = `${Math.round(x)}px`;
     elBalao.style.top = `${Math.round(y)}px`;
-    const html = `<img src="${figura}" alt="">`.repeat(Math.max(1, Math.min(4, quantidade)));
+    const html = `<img src="${figura}" alt="">`.repeat(Math.max(1, Math.min(5, quantidade)));
     if (elBalao.innerHTML !== html) elBalao.innerHTML = html;
   }
 

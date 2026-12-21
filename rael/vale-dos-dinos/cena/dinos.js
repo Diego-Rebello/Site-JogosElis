@@ -542,7 +542,7 @@ export function descartarDino(dino) {
  * da passada em radianos (vem da distância andada, para o pé não patinar); `forca` de 0 a 1. `pernas` faz as
  * pernas andarem junto com outro gesto (a corridinha da cabeçada). `olhar` vira o pescoço do Braquiossauro (rad).
  */
-export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0, olhar = 0 } = {}) {
+export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0, olhar = 0, abre = 1 } = {}) {
   const o = dino.ossos;
   for (const b of Object.values(o)) {
     b.rotation.set(0, 0, 0);
@@ -600,6 +600,15 @@ export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro
       o.quadril.rotation.x = 0.35; o.pescoco.rotation.x = -0.3; o.cabeca.rotation.x = 0.05;
       o.pernaE.rotation.x = 1.15; o.pernaD.rotation.x = 1.15;
       for (const [l, a, p] of [[1, o.asaE, o.pontaE], [-1, o.asaD, o.pontaD]]) { p.scale.setScalar(1); a.rotation.z = l * (0.12 + bate); p.rotation.z = l * (bate * 0.6 - 0.05); a.rotation.x = -0.2; }
+      if (abre < 1) {
+        // Abrindo ou fechando as asas (decolagem e pouso): do dobrado ao aberto, sem pulo.
+        for (const b of [o.quadril, o.pescoco, o.pernaE, o.pernaD]) b.rotation.x *= abre;
+        for (const [l, a, p] of [[1, o.asaE, o.pontaE], [-1, o.asaD, o.pontaD]]) {
+          a.rotation.set(a.rotation.x * abre, l * 1.05 * (1 - abre), a.rotation.z * abre - l * 0.3 * (1 - abre));
+          p.rotation.set(0, l * 0.1 * (1 - abre), p.rotation.z * abre + l * 0.55 * (1 - abre));
+          p.scale.setScalar(0.5 + 0.5 * abre);
+        }
+      }
     } else {
       for (const [l, a, p] of [[1, o.asaE, o.pontaE], [-1, o.asaD, o.pontaD]]) { a.rotation.set(0, l * 1.05, -l * 0.3); p.rotation.set(0, l * 0.1, l * 0.55); p.scale.setScalar(0.5); }
     }

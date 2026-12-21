@@ -1,6 +1,6 @@
 // missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
 // Tipos: levar (1, 2), juntar (3), quebrar (4), achar (5), rastrear (6),
-// banho (7) e escorregador (8). Item na mão nunca é salvo.
+// banho (7), escorregador (8) e argolas (10). Item na mão nunca é salvo.
 
 import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
 import { RAIO_AVISO } from './estrelas.js';
@@ -20,6 +20,8 @@ export const LIMITE_ENCHER_BOCA = -0.35;
 export const PONTO_ENCHER_BOCA = Object.freeze({ x: 53, z: 3 });
 export const RAIO_ESCORREGADOR = 6.0;
 export const DURACAO_ESCORREGADOR = 1.6;
+export const RAIO_ARGOLA = 4.5;
+export const TRAVA_ARGOLA = 12; // m: de longe a argola vira de frente para ele; mais perto do que isto, fica parada
 
 const TIPOS_PEGADA_M6 = Object.freeze(['garra', 'gorda', 'redonda']);
 const FINS_M6 = Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']);
@@ -113,6 +115,7 @@ export function criarEstadoMissoes(salvo = {}) {
     deuTchau: {},      // { [fimId]: true } até ele se afastar: um tchau por visita
     m6ProntoParaRepetir: false,
     aguaNaBoca: 0,     // até 3 esguichos (não salvo, igual a carregando)
+    argola: null,      // { indice, giro, lado, x, y, z }: a argola da vez e onde ele estava no quadro anterior
   };
 }
 
@@ -283,6 +286,12 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
     const p = V.PONTO_POR_ID[cfg.fimCerto];
     return p ? { x: p.x, z: p.z, chave: `m:${def.id}:certo` } : null;
   }
+  if (def.tipo === 'argolas') {
+    const i = itens.indexOf(false);
+    if (i < 0) return null;
+    const [ax, ay, az] = V.ARGOLAS[i];
+    return { x: ax, y: ay, z: az, chave: `m:${def.id}:item:${i}`, pedeDino: def.dino };
+  }
   if (def.tipo === 'banho' && (estadoMissoes?.aguaNaBoca ?? 0) <= 0) {
     return { x: PONTO_ENCHER_BOCA.x, z: PONTO_ENCHER_BOCA.z, chave: `m:${def.id}:lago`, pedeDino: def.dino };
   }
@@ -363,9 +372,49 @@ function avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos) {
   if (perto) eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
 }
 
+/** A argola da vez, ou −1. */
+export function argolaDaVez(estado) {
+  const def = MISSAO_POR_ID.m10;
+  if (!def || estado.concluidas[def.id]?.feita) return -1;
+  return (estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def)).indexOf(false);
+}
+
+/**
+ * M10: passou por dentro? Conta quando ele cruza o plano da argola a até 4,5 m do centro. Por fora não acontece nada,
+ * e ela espera. De longe a argola vira de frente para ele, então serve de qualquer lado.
+ */
+function passouNaArgola(estado, { x, y, z, voando }) {
+  const indice = argolaDaVez(estado);
+  if (indice < 0) { estado.argola = null; return -1; }
+  const [ax, ay, az] = V.ARGOLAS[indice];
+  const dist = Math.hypot(x - ax, z - az);
+  if (estado.argola?.indice !== indice || dist > TRAVA_ARGOLA) {
+    const giro = Math.atan2(x - ax, z - az);
+    estado.argola = { indice, giro, lado: dist, x, y, z };
+    return -1;
+  }
+  const a = estado.argola;
+  const lado = (x - ax) * Math.sin(a.giro) + (z - az) * Math.cos(a.giro);
+  let passou = false;
+  if (voando && lado * a.lado <= 0 && lado !== a.lado) {
+    const u = a.lado / (a.lado - lado);
+    const [px, py, pz] = [a.x + (x - a.x) * u, a.y + (y - a.y) * u, a.z + (z - a.z) * u];
+    passou = Math.hypot(px - ax, py - ay, pz - az) <= RAIO_ARGOLA;
+  }
+  Object.assign(a, { lado, x, y, z });
+  return passou ? indice : -1;
+}
+
+/** Trocou de dino com a pedra do vulcão nas garras: ela volta para o lugar dela. */
+export function largarOQueSoOutroLeva(estado, especie) {
+  const def = MISSAO_POR_ID[estado.carregando?.missaoId];
+  if (def?.soDino && def.dino !== especie) estado.carregando = null;
+}
+
+/** `voando`: fora do chão. `noAlto`: tão alto que passar por cima não é encostar; só entrega o que está levando. */
 export function passoMissoes(
   estado,
-  { x, z, especie = null, nascidos = ['rex'], dt = 1 } = {},
+  { x, y = 0, z, especie = null, nascidos = ['rex'], voando = false, noAlto = false, dt = 1 } = {},
 ) {
   const eventos = {
     iniciou: null,
@@ -388,6 +437,7 @@ export function passoMissoes(
 
   for (const def of MISSOES) {
     if (!def.ativa) continue;
+    if (noAlto && !['levar', 'juntar', 'argolas'].includes(def.tipo)) continue;
 
     // Missão rastrear (M6) pode ser repetida (D10) com a pegada e o fim trocados.
     if (def.tipo === 'rastrear') {
@@ -435,7 +485,7 @@ export function passoMissoes(
     if (estado.concluidas[def.id]?.feita) continue;
 
     const amigo = def.amigo ? V.PONTO_POR_ID[def.amigo] : null;
-    if (amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
+    if (amigo && (!noAlto || def.tipo === 'argolas') && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_INICIAR_AMIGO) {
       if (podeFazerMissao(def, nascidos) && !estado.carregando && estado.seguindo.length === 0) {
         ativarMissao(estado, def, eventos);
       }
@@ -444,7 +494,16 @@ export function passoMissoes(
     const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
     const dest = destinoDaMissao(def);
 
-    if (def.tipo === 'banho') {
+    if (def.tipo === 'argolas') {
+      const indice = especie === def.dino && podeFazerMissao(def, nascidos) ? passouNaArgola(estado, { x, y, z, voando }) : -1;
+      if (indice >= 0) {
+        const [ax, , az] = V.ARGOLAS[indice];
+        marcarItem(estado, def, { indice }, { de: { x, z }, para: { x: ax, z: az }, nascidos }, eventos);
+        // Passar levando algo não troca o que está no alto da tela.
+        const naMao = estado.carregando && MISSAO_POR_ID[estado.carregando.missaoId];
+        if (naMao && !eventos.concluiu) estado.atual = { id: naMao.id, itens: garantirItens(estado, naMao) };
+      }
+    } else if (def.tipo === 'banho') {
       if (especie && especie !== def.dino) {
         const pertoAmigo = amigo && Math.hypot(amigo.x - x, amigo.z - z) <= RAIO_AVISO + 1.2;
         const pertoFilhote = def.itens.some((id, i) => !itens[i]
@@ -495,13 +554,15 @@ export function passoMissoes(
       }
     } else if (def.tipo === 'levar') {
       // Missão `levar` sem amigo (ex.: M9 esqueleto): chegar perto do destino já mostra as casinhas.
-      if (!def.amigo && dest && !estado.carregando && estado.seguindo.length === 0) {
+      if (!def.amigo && dest && podeFazerMissao(def, nascidos) && (!noAlto || def.dino === 'ptero') && !estado.carregando && estado.seguindo.length === 0) {
         if (Math.hypot(dest.x - x, dest.z - z) <= RAIO_INICIAR_AMIGO) {
           ativarMissao(estado, def, eventos);
         }
       }
       // Pegar item se não estiver carregando nada.
-      if (!estado.carregando) {
+      if (def.soDino && especie !== def.dino) {
+        avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos);
+      } else if (!estado.carregando && !noAlto) {
         for (let i = 0; i < def.itens.length; i += 1) {
           if (itens[i]) continue;
           let pos = null;
@@ -535,7 +596,7 @@ export function passoMissoes(
       }
     } else if (def.tipo === 'juntar') {
       // Encostar em filhote livre coloca ele na fila.
-      for (let i = 0; i < def.itens.length; i += 1) {
+      for (let i = 0; i < def.itens.length && !noAlto; i += 1) {
         if (itens[i]) continue;
         if (estado.emFilaId === def.id && estado.seguindo.includes(i)) continue;
         const pos = V.PONTO_POR_ID[def.itens[i]];

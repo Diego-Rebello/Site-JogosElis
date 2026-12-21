@@ -101,6 +101,8 @@ function criarTopoDoVulcao(mat) {
   return malha;
 }
 
+const CORES_FUMACA = [0xff9ec4, 0xffe27a, 0x9fdcff, 0xc4a6ff, 0xffb98a, 0xa8ecb0, 0xff9ec4];
+
 function criarLava() {
   const geo = new THREE.CircleGeometry(V.CRATERA.beirada - 0.4, 40).rotateX(-Math.PI / 2);
   const [meio, beira] = [new THREE.Color(0xffc24a), new THREE.Color(0xff6a22)];
@@ -210,6 +212,19 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
     });
     fumaca.instanceMatrix.needsUpdate = true;
   };
+  const branco = new THREE.Color(0xffffff);
+  bolasFumaca.forEach((_, i) => fumaca.setColorAt(i, branco));
+  /** Missão 11: cada pedra que cai na cratera pinta um pouco mais a fumaça. Com as três, ela fica colorida para sempre. */
+  let pintada = 0;
+  const pintarFumaca = (pedras) => {
+    if (pedras === pintada) return;
+    pintada = pedras;
+    bolasFumaca.forEach((_, i) => {
+      const vez = i % 3 < pedras;
+      fumaca.setColorAt(i, vez ? new THREE.Color(CORES_FUMACA[i % CORES_FUMACA.length]) : branco);
+    });
+    fumaca.instanceColor.needsUpdate = true;
+  };
   atualizarFumaca(0, true);
   fumaca.computeBoundingSphere();
   grupo.add(fumaca);
@@ -237,6 +252,7 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
     grupo,
     itens,
     lago,
+    pintarFumaca,
     atualizar,
   };
 }

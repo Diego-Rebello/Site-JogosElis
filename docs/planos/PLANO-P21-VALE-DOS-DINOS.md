@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 3 concluída (Etapas 3A–3D) e revisada** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 4A.
+> de brincadeira). **Fase 4 concluída (Etapas 4A–4C)** na branch `p21-vale-dos-dinos`, sem push. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 5A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -652,14 +652,48 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
   só aponta para elas.
 - **Aceite:** captura `voo`; só com ↑ ← → dá para pegar as 5.
 
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `voar.js` (regras puras: decolar, altura, alvo da frente, pouso), `cena/acoes-ptero.js` (tecla, pose e troca de dino) e as figuras `voar.svg` e `pousar.svg` no botão do Espaço.
+> - **Voo:** Espaço sobe e desce. A altura muda sozinha: 14 m do chão, subindo antes do vulcão e da serra, ou a altura da estrela ou argola que estiver até 35 m à frente. O pouso procura o lugar livre mais perto; trocar de dino no ar pousa antes. Fechar o jogo voando salva um lugar no chão.
+> - **Estrelas do céu:** contam a até 3,2 m de lado e 3,6 m de altura. Voando alto, ele não pega estrela do chão nem começa missão por cima dela.
+> - **Medidas:** 200 mil passos sem atravessar o vulcão nem sair do vale. Em 40 mil posições sorteadas de voo e pouso, o terreno nunca tapou o dino (folga mínima de 0,84 m). O piloto pega as 5 estrelas com teclas.
+> - **Captura:** `4a-voo.jpg`; `?vista=voo` confere com a referência.
+
 **4B · Missão 10, Argolas**
 - `ARGOLAS` com raio de 4,5 m; a da vez brilha, e a seguinte fica apagada. O ímã ajuda a até 3 m do centro.
 - **Aceite:** passar por fora não conta, não reclama, e a argola espera.
+
+> **Como ficou (2026-12-21):**
+> - **Missão:** começa no poleiro, onde fica um Pteranodonte filhote (só depois que o grande nasce). A argola da vez é dourada e pulsa; a seguinte aparece clara. O alto da tela mostra as 5 argolas, e as já feitas continuam feitas depois de recarregar.
+> - **Ímã:** ajuda até 3 m do centro. Por fora não conta, não há aviso, e a argola espera.
+> - **Desenho:** todas as argolas saem juntas, num `InstancedMesh`.
+> - **Captura:** `4b-argolas.jpg`.
 
 **4C · Missão 11 e a fase fecha**
 - Levar pedra voando; soltar é automático sobre a cratera. A “erupção” é de confete, estrelinhas e fumaça colorida, sem
   tremor forte nem barulho alto.
 - **Aceite:** com movimento reduzido, a tela não treme; piloto com 0 falas. **Portão do Diego.**
+
+> **Como ficou (2026-12-21):**
+> - **Missão:** 3 pedras de brasa, que só o Pteranodonte leva: na cabeça a pé, nas garras voando. Dá para pegar sem pousar. Sobre a cratera a pedra cai sozinha. Na terceira o vulcão acorda, com confete, estrelinhas, fumaça colorida e um tremor leve.
+> - **Movimento reduzido:** tremor medido em 0.
+> - **Limites** (`varrer-limites.mjs`, agora também com `voo`):
+>
+>   | Dino | Pior ponto | Triângulos | Chamadas |
+>   |---|---|---|---|
+>   | Tiranossauro | (-40, 40) | 247.619 | 69 |
+>   | Tricerátops | (-40, 40) | 246.215 | 68 |
+>   | Braquiossauro | (40, 0) | 243.343 | 69 |
+>   | Pteranodonte no chão | (-40, 40) | 243.299 | 69 |
+>   | Pteranodonte voando | — | 231.625 | 65 |
+>
+>   O maior número de chamadas da tabela é o do pior ponto em triângulos; nos pilotos o máximo foi 71. **Sobram uns 2 mil triângulos para a Fase 5**: peça nova precisa sair de outra.
+> - **Tempo de quadro com a CPU 4×:** 18,4 ms, acima dos 16,7 ms do limite, como nas fases anteriores (18,2 na Fase 3).
+> - **Piloto:** `GPU=1 node docs/planos/p21-referencia/piloto-fase4.mjs`, só com teclas, uns 2 min: 0 falas antes do Enter, 0 erros, nenhum botão abaixo de 64 px. Os pilotos das Fases 1, 2 e 3 continuam com saída 0.
+> - **Verificação:** `npm test` (1.780 verdes, 1 pulado), `typecheck`, `build` (466 endereços) e `conferir` (34 páginas, 0 com erro). `tela.js`: 1.083 linhas (limite 1.200). A pasta dos dragões está igual à `main`.
+> - **Commit:** as três etapas foram num só, porque dividem os mesmos arquivos.
+> - **Capturas:** `4c-brasa.jpg` e `4c-erupcao.jpg`.
+> - **Pendências:** **Portão do Diego.** Próxima: Etapa 5A.
 
 ### Fase 5 — A festa
 

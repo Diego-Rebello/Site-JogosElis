@@ -3,15 +3,18 @@
 import { CAPITULOS_PRONTOS } from './dados.js';
 import { criarEstadoEstrelas, passoEstrelas } from './estrelas.js';
 import { criarEstadoMissoes, passoMissoes, sincronizarSalvoMissoes } from './missoes.js';
+import { estaNoAlto, lugarDePouso } from './voar.js';
 
 export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
   const estrelas = criarEstadoEstrelas(salvo, { capitulos });
   const missoes = criarEstadoMissoes(salvo);
 
-  function sincronizar(estadoAndar = null) {
+  function sincronizar(estadoAndar = null, { obstaculos = [] } = {}) {
     if (estadoAndar) {
       salvo.dino = estadoAndar.especie;
-      salvo.posicao = { x: estadoAndar.x, z: estadoAndar.z, rumo: estadoAndar.rumo };
+      // Salvou voando: volta no chão, no lugar livre mais perto (nem no fundo do lago, nem na lava).
+      const onde = estadoAndar.voo ? lugarDePouso(estadoAndar.x, estadoAndar.z, { obstaculos }) : estadoAndar;
+      salvo.posicao = { x: onde.x, z: onde.z, rumo: estadoAndar.rumo };
     }
     salvo.estrelas = [...estrelas.pegas];
     sincronizarSalvoMissoes(missoes, salvo);
@@ -26,12 +29,16 @@ export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
       especie: estadoAndar.especie,
       nascidos: salvo.nascidos,
       capitulos,
+      voando: Boolean(estadoAndar.voo),
     }, dt);
     const evMissoes = passoMissoes(missoes, {
       x: estadoAndar.x,
+      y: estadoAndar.y,
       z: estadoAndar.z,
       especie: estadoAndar.especie,
       nascidos: salvo.nascidos,
+      voando: Boolean(estadoAndar.voo),
+      noAlto: estaNoAlto(estadoAndar),
       dt,
     });
     const precisaSalvar = evEstrelas.coletadas.length > 0

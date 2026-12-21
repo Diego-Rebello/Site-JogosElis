@@ -7,6 +7,8 @@ export const RAIO_IMA = 2.4;
 export const RAIO_AVISO = 2.8;
 export const RAIO_RUGIDO_ESTRELA = 7.0;
 export const RAIO_PESCOCO_ESTRELA = 3.6;
+export const RAIO_VOO_ESTRELA = 3.2;     // no ar, o ímã é um pouco maior…
+export const ALTURA_VOO_ESTRELA = 3.6;   // …mas conta a altura: passar por baixo ou por cima não pega
 export const DURACAO_VOO_ESTRELA = 0.24;
 
 const GRAVIDADE = 18;
@@ -174,9 +176,11 @@ export function passoEstrelas(
     const quebrada = estado.quebradas.has(e.id);
     const caindoItem = estado.caindo.find(c => c.id === e.id);
     const distXZ = Math.hypot(e.x - x, e.z - z);
+    const doAr = e.como === 'voo';
+    const naAltura = !dinoVoando || Math.abs((doAr ? V.alturaDaEstrela(e) : Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(e.x, e.z)) + ALTURA_POUSADA) - y) <= ALTURA_VOO_ESTRELA;
     const alcancavel = podePegarEstrela(e, { especie, caida, quebrada, voando: dinoVoando });
 
-    if (alcancavel && !caindoItem && distXZ <= RAIO_IMA) {
+    if (alcancavel && naAltura && !caindoItem && distXZ <= (doAr ? RAIO_VOO_ESTRELA : RAIO_IMA)) {
       estado.pegas.add(e.id);
       estado.ultimaPegaId = e.id;
       const yOrigem = caida || quebrada
@@ -197,7 +201,7 @@ export function passoEstrelas(
         estado.regioesCompletas.add(e.regiao);
         completouRegiao = e.regiao;
       }
-    } else if (!alcancavel && !caindoItem && distXZ <= RAIO_AVISO && !avisoDino) {
+    } else if (!alcancavel && !dinoVoando && !caindoItem && distXZ <= RAIO_AVISO && !avisoDino) {
       const especieNecessaria = DINO_POR_COMO[e.como];
       if (especieNecessaria && especieNecessaria !== especie) {
         avisoDino = {

@@ -29,6 +29,7 @@ export function resolverPosicaoCamera({
   rumo = 0,
   especie = 'rex',
   anguloOrbita = 0,
+  voando = false,
   alturaDoChao,
   obstaculos = [],
 }) {
@@ -45,6 +46,7 @@ export function resolverPosicaoCamera({
   for (let i = 0; i < obstaculos.length; i += 1) {
     const o = obstaculos[i];
     if (o.tipo === 'cratera') continue; // buraco não tapa ninguém
+    if (voando && y > alturaDoChao(o.x, o.z) + (o.alto ?? 5)) continue; // já passou por cima
     // Vetor do dino para trás (direção da câmera) é (-fx, -fz).
     const dx = o.x - x;
     const dz = o.z - z;
@@ -83,7 +85,7 @@ const VIAGEM = Object.freeze({ dist: 13, alt: 6.5, copa: 3.2, lados: 16 });
  * De onde olhar para `alvo` no “olha ali”: o lado sem árvore nem pedra na frente, de preferência o mais perto
  * de onde o dino está, para ele reconhecer o caminho. Conta pura, sem three.
  */
-export function escolherLadoDaViagem(alvo, de, obstaculos = []) {
+export function escolherLadoDaViagem(alvo, de, obstaculos = [], dist = VIAGEM.dist) {
   const base = Math.atan2(de.x - alvo.x, de.z - alvo.z);
   let melhor = null;
   for (let i = 0; i < VIAGEM.lados; i += 1) {
@@ -97,12 +99,12 @@ export function escolherLadoDaViagem(alvo, de, obstaculos = []) {
       const dx = o.x - alvo.x;
       const dz = o.z - alvo.z;
       const t = dx * ux + dz * uz;
-      if (t <= 0.5 || t > VIAGEM.dist + 3) continue; // árvore no próprio alvo (fruta) não conta
+      if (t <= 0.5 || t > dist + 3) continue; // árvore no próprio alvo (fruta) não conta
       const folga = o.tipo === 'samambaiacu' ? VIAGEM.copa : o.raio + 0.8;
       tapa += Math.max(0, 1 - Math.abs(dx * uz - dz * ux) / folga);
     }
     const nota = tapa * 10 + Math.abs(passo) * 0.1;
-    if (!melhor || nota < melhor.nota - 1e-9) melhor = { nota, tapa, x: alvo.x + ux * VIAGEM.dist, z: alvo.z + uz * VIAGEM.dist };
+    if (!melhor || nota < melhor.nota - 1e-9) melhor = { nota, tapa, x: alvo.x + ux * dist, z: alvo.z + uz * dist };
   }
   return melhor;
 }
@@ -141,15 +143,17 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     listaObstaculos = lista;
   }
 
-  function iniciarViagem(ponto, { de = null, movimentoReduzido = false } = {}) {
+  /** `dist`, `alt` e `fica` (s) mudam o enquadramento: a erupção precisa de mais espaço do que uma estrela. */
+  function iniciarViagem(ponto, { de = null, movimentoReduzido = false, dist = VIAGEM.dist, alt = VIAGEM.alt, fica = 1 } = {}) {
     if (!ponto || viagem) return; // já está indo: outro aperto não faz a câmera pular de volta
     const py = ponto.y ?? Math.max(NIVEL_DA_AGUA, alturaDoChao(ponto.x, ponto.z));
-    const { x: camX, z: camZ } = escolherLadoDaViagem(ponto, de ?? posAtual, listaObstaculos);
-    const camY = Math.max(py + VIAGEM.alt, Math.max(NIVEL_DA_AGUA, alturaDoChao(camX, camZ)) + ALTURA_MINIMA_CHAO + 2);
+    const { x: camX, z: camZ } = escolherLadoDaViagem(ponto, de ?? posAtual, listaObstaculos, dist);
+    const camY = Math.max(py + alt, Math.max(NIVEL_DA_AGUA, alturaDoChao(camX, camZ)) + ALTURA_MINIMA_CHAO + 2);
     viagem = {
       pos: new THREE.Vector3(camX, camY, camZ),
       mira: new THREE.Vector3(ponto.x, py + 1.4, ponto.z),
       tempo: 0,
+      fica,
       movimentoReduzido,
     };
   }
@@ -183,6 +187,7 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
       z: estado.z,
       rumo: estado.rumo,
       especie: estado.especie,
+      voando: Boolean(estado.voo),
       anguloOrbita,
       alturaDoChao,
       obstaculos: listaObstaculos,
@@ -207,6 +212,7 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
       z: estado.z,
       rumo: estado.rumo,
       especie: estado.especie,
+      voando: Boolean(estado.voo),
       anguloOrbita,
       alturaDoChao,
       obstaculos: listaObstaculos,
@@ -217,7 +223,7 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     if (viagem) {
       viagem.tempo += dt;
       if (viagem.movimentoReduzido) {
-        if (viagem.tempo < 1.5) {
+        if (viagem.tempo < viagem.fica + 0.5) {
           camera.position.copy(viagem.pos);
           camera.lookAt(viagem.mira);
           return;
@@ -233,13 +239,14 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
           olharNaViagem(alvoAtual.clone().lerp(viagem.mira, suave));
           return;
         }
-        if (viagem.tempo < 2.1) {
+        const volta = 1.1 + viagem.fica;
+        if (viagem.tempo < volta) {
           camera.position.copy(viagem.pos);
           olharNaViagem(viagem.mira);
           return;
         }
-        if (viagem.tempo < 3.1) {
-          const u = (viagem.tempo - 2.1) / 1.0;
+        if (viagem.tempo < volta + 1) {
+          const u = viagem.tempo - volta;
           const suave = u * u * (3 - 2 * u);
           camera.position.lerpVectors(viagem.pos, posDesejada, suave);
           olharNaViagem(viagem.mira.clone().lerp(alvoDesejado, suave));

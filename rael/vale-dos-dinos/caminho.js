@@ -356,3 +356,13 @@ export function rastrosSeCruzam(rastros, { raioInicio = 4.5, distMin = 1.6 } = {
   }
   return false;
 }
+
+/** Voando, a trilha da ajuda vai pelo ar, em linha reta, na altura dele até a altura do alvo, por cima dos morros. */
+export function pegadasNoAr(de, alvo, { alturaDoChao = V.alturaDoChao, espaco = 3.2 } = {}) {
+  const total = Math.hypot(alvo.x - de.x, alvo.z - de.z);
+  const ate = alvo.y ?? alturaDoChao(alvo.x, alvo.z) + 2;
+  return amostrarPegadas([de, alvo], { espaco }).map((p) => {
+    const u = Math.min(1, Math.hypot(p.x - de.x, p.z - de.z) / Math.max(1, total));
+    return { ...p, y: Math.max(de.y + (ate - de.y) * u - 1, alturaDoChao(p.x, p.z) + 4) };
+  });
+}

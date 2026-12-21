@@ -72,7 +72,7 @@ export function criarMarcas() {
     const n = Math.min(MAX_PEGADAS, pegadas.length);
     for (let i = 0; i < n; i += 1) {
       const p = pegadas[i];
-      pos.set(p.x, Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(p.x, p.z)) + 0.14, p.z);
+      pos.set(p.x, p.y ?? Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(p.x, p.z)) + 0.14, p.z);
       euler.set(0, p.angulo ?? 0, 0);
       quat.setFromEuler(euler);
       matriz.compose(pos, quat, esc);

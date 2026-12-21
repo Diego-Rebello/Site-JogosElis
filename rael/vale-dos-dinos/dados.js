@@ -2,7 +2,7 @@
 
 import * as V from './vale.js';
 
-export const CAPITULOS_PRONTOS = 3;
+export const CAPITULOS_PRONTOS = 4;
 export const ORDEM_DINOS = Object.freeze(['rex', 'tri', 'braq', 'ptero']);
 export const CAPITULO_POR_COMO = Object.freeze({
   chao: 1,
@@ -26,6 +26,11 @@ export const FIGURA_PEDRA = '/figuras/dinos/pedra.svg';
 export const FIGURA_FILHOTE = '/figuras/dinos/filhote.svg';
 export const FIGURA_OSSO = '/figuras/dinos/osso.svg';
 export const FIGURA_ESQUELETO = '/figuras/dinos/esqueleto.svg';
+export const FIGURA_ARGOLA = '/figuras/dinos/argola.svg';
+export const FIGURA_BRASA = '/figuras/dinos/brasa.svg';
+export const FIGURA_VULCAO = '/figuras/dinos/vulcao-dormindo.svg';
+export const FIGURA_VOAR = '/figuras/dinos/voar.svg';
+export const FIGURA_POUSAR = '/figuras/dinos/pousar.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
 export const FIGURA_GOTA = '/figuras/dragoes/gota.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
@@ -168,6 +173,33 @@ export const MISSOES = Object.freeze([
     destino: Object.freeze({ ponto: 'm9-esqueleto', raio: 6.5 }),
     itens: Object.freeze(['m9-osso-1', 'm9-osso-2', 'm9-osso-3', 'm9-osso-4', 'm9-osso-5']),
     figura: FIGURA_OSSO,
+  }),
+  Object.freeze({
+    id: 'm10',
+    capitulo: 4,
+    ativa: true,
+    dino: 'ptero',
+    tipo: 'argolas',
+    amigo: 'm10-poleiro',
+    amigoEspecie: 'ptero',
+    amigoBebe: true,
+    destino: null,
+    itens: Object.freeze(V.ARGOLAS.map((_, i) => `m10-argola-${i + 1}`)), // lugares em `V.ARGOLAS`, na ordem
+    figura: FIGURA_ARGOLA,
+  }),
+  Object.freeze({
+    id: 'm11',
+    capitulo: 4,
+    ativa: true,
+    dino: 'ptero',
+    soDino: true, // só ele leva: com outro dino, a pedra mostra o rosto dele (ou o ovo)
+    tipo: 'levar',
+    amigo: null,
+    amigoEspecie: FIGURA_VULCAO,
+    amigoBebe: false,
+    destino: Object.freeze({ x: V.CRATERA.x, z: V.CRATERA.z, raio: 8 }),
+    itens: Object.freeze(['m11-pedra-1', 'm11-pedra-2', 'm11-pedra-3']),
+    figura: FIGURA_BRASA,
   }),
 ]);
 
