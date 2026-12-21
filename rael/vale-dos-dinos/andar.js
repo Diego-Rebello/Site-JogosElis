@@ -146,7 +146,8 @@ export function passoAndar(
   const { frente = false, tras = false, esquerda = false, direita = false } = entrada;
   const giroEntrada = (direita ? 1 : 0) - (esquerda ? 1 : 0);
   if (estado.cabecada && estado.especie !== 'tri') {
-    estado.cabecada = null;
+    estado.cabecada = null; // trocou de dino no meio da corridinha
+    estado.velocidade = 0;
   }
   const n = Math.max(1, Math.ceil(dtLim / (estado.cabecada ? 0.015 : 0.025)));
   const h = dtLim / n;
@@ -210,6 +211,9 @@ export function passoAndar(
           if (bateu.tipo === 'pedraRachada') {
             impacto = { tipo: 'quebrou', obstaculo: bateu };
             estado.cabecada = null;
+            estado.velocidade = 0;
+          } else if (bateu.tipo === 'cratera') {
+            estado.cabecada = null; // a beirada da lava é um buraco: não há em que bater
             estado.velocidade = 0;
           } else {
             impacto = { tipo: 'boing', obstaculo: bateu };

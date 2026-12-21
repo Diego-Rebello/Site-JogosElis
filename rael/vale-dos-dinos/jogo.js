@@ -30,6 +30,7 @@ export function criarJogo(salvo, { capitulos = CAPITULOS_PRONTOS } = {}) {
     const evMissoes = passoMissoes(missoes, {
       x: estadoAndar.x,
       z: estadoAndar.z,
+      especie: estadoAndar.especie,
       nascidos: salvo.nascidos,
       dt,
     });

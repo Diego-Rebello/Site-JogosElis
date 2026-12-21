@@ -1,7 +1,8 @@
 // missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
-// Suporta `tipo: 'levar'` (1, 2, 9, 11) e `tipo: 'juntar'` (3, 5). Item na mão nunca é salvo.
+// Tipos: levar (1, 2), juntar (3), quebrar (4), achar (5) e rastrear (6). Item na mão nunca é salvo.
 
 import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
+import { RAIO_AVISO } from './estrelas.js';
 import * as V from './vale.js';
 
 export const RAIO_INICIAR_AMIGO = 8.0;
@@ -11,6 +12,7 @@ export const RAIO_RUGIDO_FRUTA = 7.0;
 export const RAIO_ACHAR_ESCONDE = 3.0;
 export const RAIO_RISADINHA_ESCONDE = 12.0;
 export const RAIO_FIM_M6 = 3.2;
+export const RAIO_TCHAU_M6 = 6; // antes de encostar: de perto o próprio dino tapa o bichinho
 
 const TIPOS_PEGADA_M6 = Object.freeze(['garra', 'gorda', 'redonda']);
 const FINS_M6 = Object.freeze(['m6-fim-certo', 'm6-fim-2', 'm6-fim-3']);
@@ -37,6 +39,12 @@ export function configuracaoM6(vezes = 0) {
     rastros,
   };
 }
+
+/** Missão que pede um dino que ainda não nasceu (as pedras da M4) espera: não sobe à tela nem vira ajuda. */
+export function podeFazerMissao(def, nascidos = ['rex']) {
+  return !def.dino || nascidos.includes(def.dino);
+}
+
 /** A fruta leva este tempo para cair e quicar; só depois dá para pegar, senão ela pula do ar para a cabeça. */
 export const TEMPO_QUEDA_FRUTA = 0.55;
 
@@ -77,7 +85,7 @@ export function criarEstadoMissoes(salvo = {}) {
   const parciais = {};
   const guardar = (id, itensSalvos) => {
     const def = MISSAO_POR_ID[id];
-    if (!def || concluidas[id]?.feita) return null;
+    if (!def || concluidas[id]?.feita || !podeFazerMissao(def, salvo.nascidos)) return null;
     const itens = def.itens.map((_, i) => Boolean(itensSalvos?.[i]));
     if (itens.every(Boolean)) return null;
     parciais[id] = itens;
@@ -95,7 +103,7 @@ export function criarEstadoMissoes(salvo = {}) {
     derrubados: {},   // { [missaoId]: { [indice]: { x, z, falta } } }  falta = segundos até chegar ao chão
     seguindo: [],     // índices de filhotes seguindo na missão `juntar` ativa
     emFilaId: null,   // id da missão `juntar` cujos filhotes estão na fila
-    tchauCooldown: {}, // { [fimId]: segundos }
+    deuTchau: {},      // { [fimId]: true } até ele se afastar: um tchau por visita
     m6ProntoParaRepetir: false,
   };
 }
@@ -153,6 +161,9 @@ function concluirMissao(estado, def, nascidos, eventos) {
     estado.emFilaId = null;
     estado.seguindo = [];
   }
+  // Terminou uma missão com o ovo de outra na cabeça: a do ovo volta para o alto da tela.
+  const naMao = MISSAO_POR_ID[estado.carregando?.missaoId ?? estado.emFilaId];
+  if (naMao) estado.atual = { id: naMao.id, itens: garantirItens(estado, naMao) };
   const totalFeitas = totalMissoesFeitas(estado);
   let chocar = null;
   if (prev === 0) {
@@ -220,7 +231,8 @@ export function alvoDaMissao(def, estadoMissoes, { x = 0, z = 0 } = {}) {
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < melhorDist) {
       melhorDist = d;
-      melhor = { x: p.x, z: p.z, chave: `m:${def.id}:item:${i}` };
+      const noChao = Boolean(estadoMissoes?.derrubados?.[def.id]?.[i]); // a fruta caída qualquer dino leva
+      melhor = { x: p.x, z: p.z, chave: `m:${def.id}:item:${i}`, pedeDino: noChao ? null : def.dino };
     }
   }
   return melhor;
@@ -269,9 +281,17 @@ export function passoRisadinhaEsconde(estadoMissoes, estadoRiso, { x = 0, z = 0,
   return { riu: false, indice: maisPerto };
 }
 
+/** Encostar na pedra com o dino errado mostra o rosto de quem quebra (ou o ovo), como nas estrelas. */
+function avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos) {
+  if (!especie || especie === def.dino) return;
+  const perto = def.itens.find((id, i) => !itens[i]
+    && Math.hypot(V.PONTO_POR_ID[id].x - x, V.PONTO_POR_ID[id].z - z) <= RAIO_AVISO);
+  if (perto) eventos.avisoDino = { especieNecessaria: def.dino, nascido: nascidos.includes(def.dino) };
+}
+
 export function passoMissoes(
   estado,
-  { x, z, nascidos = ['rex'], dt = 1 } = {},
+  { x, z, especie = null, nascidos = ['rex'], dt = 1 } = {},
 ) {
   const eventos = {
     iniciou: null,
@@ -279,13 +299,11 @@ export function passoMissoes(
     entregou: [],      // [{ missaoId, indice, de, para }]
     concluiu: null,    // { id, totalFeitas, chocar }
     tchau: null,       // { missaoId, fimId }
+    avisoDino: null,   // { especieNecessaria, nascido }
   };
 
   for (const caidos of Object.values(estado.derrubados)) {
     for (const item of Object.values(caidos)) item.falta = Math.max(0, item.falta - dt);
-  }
-  for (const fimId of Object.keys(estado.tchauCooldown)) {
-    estado.tchauCooldown[fimId] = Math.max(0, estado.tchauCooldown[fimId] - dt);
   }
 
   for (const def of MISSOES) {
@@ -314,8 +332,10 @@ export function passoMissoes(
       const cfg = configuracaoM6(estado.concluidas[def.id]?.vezes ?? 0);
       for (const r of cfg.rastros) {
         const pf = V.PONTO_POR_ID[r.fimId];
-        if (!pf || Math.hypot(pf.x - x, pf.z - z) > RAIO_FIM_M6) continue;
+        if (!pf) continue;
+        const dist = Math.hypot(pf.x - x, pf.z - z);
         if (r.certo) {
+          if (dist > RAIO_FIM_M6) continue;
           ativarMissao(estado, def, eventos);
           estado.atual.itens[0] = true;
           eventos.entregou.push({ missaoId: def.id, indice: 0, de: { x, z }, para: { x: pf.x, z: pf.z } });
@@ -323,8 +343,9 @@ export function passoMissoes(
           estado.m6ProntoParaRepetir = true;
           break;
         }
-        if ((estado.tchauCooldown[r.fimId] ?? 0) <= 0) {
-          estado.tchauCooldown[r.fimId] = 2.5;
+        if (dist > RAIO_TCHAU_M6 + 4) delete estado.deuTchau[r.fimId];
+        if (dist <= RAIO_TCHAU_M6 && !estado.deuTchau[r.fimId]) {
+          estado.deuTchau[r.fimId] = true;
           eventos.tchau = { missaoId: def.id, fimId: r.fimId };
         }
       }
@@ -341,15 +362,11 @@ export function passoMissoes(
     }
 
     const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
-    if (def.tipo === 'rastrear') {
-    const cfg = configuracaoM6(estadoMissoes?.concluidas?.m6?.vezes ?? 0);
-    const p = V.PONTO_POR_ID[cfg.fimCerto];
-    return p ? { x: p.x, z: p.z, chave: `m:${def.id}:certo` } : null;
-  }
-  const dest = destinoDaMissao(def);
+    const dest = destinoDaMissao(def);
 
     if (def.tipo === 'quebrar') {
-      if (!estado.carregando && estado.seguindo.length === 0) {
+      avisarDinoDaPedra(def, itens, { x, z, especie, nascidos }, eventos);
+      if (podeFazerMissao(def, nascidos) && !estado.carregando && estado.seguindo.length === 0) {
         for (let i = 0; i < def.itens.length; i += 1) {
           if (itens[i]) continue;
           const p = V.PONTO_POR_ID[def.itens[i]];

@@ -66,13 +66,22 @@ export const FALAS_OUTRO_DINO = Object.freeze({
   ptero: 'Essa estrela é do pteranodonte. Aperte o número quatro.',
 });
 
+/** 2.º aperto quando a missão pede outro dino: a barra grande do dino de agora não resolveria. */
+export const FALAS_TROCAR_DINO = Object.freeze({
+  rex: 'Chame o tiranossauro. Aperte o número um.',
+  tri: 'Chame o tricerátops. Aperte o número dois.',
+  braq: 'Chame o braquiossauro. Aperte o número três.',
+  ptero: 'Chame o pteranodonte. Aperte o número quatro.',
+});
+
 export function fraseDaAjuda(alvo, nivel = 1) {
   if (!alvo || alvo.tipo === 'tudo') return FALAS_LIVRES.tudo;
   if (nivel >= 3) return FALAS_LIVRES.olhaAli;
   if (alvo.tipo === 'missao') {
     const f = FALAS_MISSOES[alvo.missaoId];
     if (!f) return FALAS_LIVRES.olhaAli;
-    return nivel === 1 ? f.oQue : f.como;
+    if (nivel === 1) return f.oQue;
+    return FALAS_TROCAR_DINO[alvo.trocarPara] ?? f.como;
   }
   if (alvo.tipo === 'amigo') return FALAS_LIVRES.amigo;
   if (alvo.tipo === 'estrelaOutroDino') {

@@ -17,9 +17,10 @@ import {
   quebrarEstrelaCabecada,
 } from '../rael/vale-dos-dinos/estrelas.js';
 import { escolherAlvoAjuda } from '../rael/vale-dos-dinos/ajuda.js';
-import { calcularRastrosSemCruzar, criarGradeCaminho, rastrosSeCruzam } from '../rael/vale-dos-dinos/caminho.js';
+import { fraseDaAjuda } from '../rael/vale-dos-dinos/falas.js';
+import { amostrarPegadas, calcularCaminho, calcularRastrosSemCruzar, criarGradeCaminho, rastrosSeCruzam, suavizarCaminho } from '../rael/vale-dos-dinos/caminho.js';
 import { escolherLadoDaViagem } from '../rael/vale-dos-dinos/cena/camera.js';
-import { OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
+import { LUGAR_ENTREGUE_M5, OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
 import {
   configuracaoM6,
   criarEstadoMissoes,
@@ -33,6 +34,9 @@ import {
 import { criarSalvoPadrao, normalizar } from '../rael/vale-dos-dinos/salvar.js';
 import { criarAmigoSusto, dispararSusto, passoSusto } from '../rael/vale-dos-dinos/susto.js';
 import * as V from '../rael/vale-dos-dinos/vale.js';
+
+const RACHADAS = [...V.ESTRELAS.filter(e => e.como === 'cabecada'), ...['m4-pedra-1', 'm4-pedra-2', 'm4-pedra-3'].map(id => V.PONTO_POR_ID[id])]
+  .map(p => ({ id: p.id, x: p.x, z: p.z, raio: 1.45, tipo: 'pedraRachada' }));
 
 describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas cabecada', () => {
   it('CAPITULOS_PRONTOS é >= 2 e estrelasDisponiveis(2) inclui as 6 estrelas cabecada', () => {
@@ -112,8 +116,24 @@ describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas c
     expect(tri.cabecada).toBeNull();
   });
 
-  it('5.000 cabeçadas ao acaso: nunca entra em obstáculo > 0,2 s, nunca sai do vale nem afunda', () => {
+  it('na beirada da cratera ele só para: não há em que bater', () => {
     const obstaculos = obstaculosDoVale();
+    const tri = criarEstadoAndar({ especie: 'tri', x: V.CRATERA.x, z: V.CRATERA.z + V.CRATERA.segura + 1.6, rumo: 0 });
+    iniciarCabecada(tri);
+    for (let i = 0; i < 40; i += 1) expect(passoAndar(tri, {}, 0.02, { obstaculos }).impacto).toBeNull();
+    expect(Math.hypot(tri.x - V.CRATERA.x, tri.z - V.CRATERA.z)).toBeGreaterThanOrEqual(V.CRATERA.segura);
+  });
+
+  it('trocar de dino no meio da cabeçada não lança o outro para a frente', () => {
+    const e = criarEstadoAndar({ especie: 'tri', x: 0, z: 34, rumo: 0, alturaDoChao: () => 2 });
+    iniciarCabecada(e);
+    passoAndar(e, {}, 0.05);
+    e.especie = 'rex';
+    expect(passoAndar(e, {}, 0.05).andou).toBeLessThan(0.05);
+  });
+
+  it('5.000 cabeçadas ao acaso: nunca entra em obstáculo > 0,2 s, nunca sai do vale nem afunda', () => {
+    const obstaculos = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES, ...RACHADAS];
     const sorteio = criarSorteio(20262026);
     const tri = criarEstadoAndar({ especie: 'tri', x: -46, z: 66, rumo: 0 });
     const dados = DADOS_ANDAR.tri;
@@ -138,80 +158,9 @@ describe('Vale dos Dinos — Etapa 2A: cabeçada, pedras rachadas e 6 estrelas c
   });
 });
 
-describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braquiossauro', () => {
-  it('os 3 rastros de m6-amigo nunca se cruzam em todas as permutações', () => {
-    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
-    const grade = criarGradeCaminho(obs, { podeAgua: false });
-    const inicio = V.PONTO_POR_ID['m6-amigo'];
-    for (let v = 0; v < 3; v += 1) {
-      const cfg = configuracaoM6(v);
-      const fins = cfg.rastros.map(r => V.PONTO_POR_ID[r.fimId]);
-      const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
-      expect(caminhos).toHaveLength(3);
-      expect(rastrosSeCruzam(caminhos, { raioInicio: 4.5, distMin: 1.4 }), `vezes=${v}`).toBe(false);
-    }
-  });
-
-  it('fim errado emite tchau sem falhar; fim certo conclui M6, nasce Braquiossauro na 6ª missão e repetir troca pegada/fim sem chocar de novo', () => {
-    const est = criarEstadoMissoes({
-      ...criarSalvoPadrao(),
-      missoes: {
-        m1: { feita: true, vezes: 1 },
-        m2: { feita: true, vezes: 1 },
-        m3: { feita: true, vezes: 1 },
-        m4: { feita: true, vezes: 1 },
-        m5: { feita: true, vezes: 1 },
-      },
-    });
-    const amigo = V.PONTO_POR_ID['m6-amigo'];
-    const cfg0 = configuracaoM6(0);
-
-    // Perto do amigo inicia M6
-    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 4, nascidos: ['rex', 'tri'] }).iniciou).toBe('m6');
-
-    // Ajuda aponta para o fim certo
-    const alvo = escolherAlvoAjuda({ salvo: { nascidos: ['rex', 'tri'] }, dino: 'tri', x: amigo.x, z: amigo.z, estadoMissoes: est, capitulos: 2 });
-    const pfCerto = V.PONTO_POR_ID[cfg0.fimCerto];
-    expect(alvo.x).toBe(pfCerto.x);
-    expect(alvo.z).toBe(pfCerto.z);
-
-    // Fim errado dá tchau sem encerrar
-    const errado = cfg0.rastros.find(r => !r.certo);
-    const pErr = V.PONTO_POR_ID[errado.fimId];
-    const rErr = passoMissoes(est, { x: pErr.x, z: pErr.z, nascidos: ['rex', 'tri'], dt: 0.1 });
-    expect(rErr.tchau).toEqual({ missaoId: 'm6', fimId: errado.fimId });
-    expect(rErr.concluiu).toBeNull();
-    expect(est.atual?.id).toBe('m6');
-
-    // Fim certo conclui M6 e nasce o Braquiossauro
-    const rOk = passoMissoes(est, { x: pfCerto.x, z: pfCerto.z, nascidos: ['rex', 'tri'], dt: 0.1 });
-    expect(rOk.concluiu).toEqual({ id: 'm6', totalFeitas: 6, chocar: 'braq' });
-
-    // Repetição: voltar perto do amigo inicia rodada 2 com outra pegada e outro destino, sem chocar de novo
-    expect(passoMissoes(est, { x: amigo.x, z: amigo.z + 3, nascidos: ['rex', 'tri', 'braq'] }).iniciou).toBe('m6');
-    const cfg1 = configuracaoM6(est.concluidas.m6.vezes);
-    expect(cfg1.tipoCerto).not.toBe(cfg0.tipoCerto);
-    expect(cfg1.fimCerto).not.toBe(cfg0.fimCerto);
-    const pfCerto1 = V.PONTO_POR_ID[cfg1.fimCerto];
-    const rRep = passoMissoes(est, { x: pfCerto1.x, z: pfCerto1.z, nascidos: ['rex', 'tri', 'braq'] });
-    expect(rRep.concluiu?.chocar).toBeNull();
-    expect(est.concluidas.m6.vezes).toBe(2);
-  });
-
-  it('câmera do “Olha ali!” acha lado livre para todos os pontos da Fase 2', () => {
-    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
-    const pontos = [
-      'm4-pedra-1', 'm4-pedra-2', 'm4-pedra-3',
-      'm5-mae', 'm6-amigo', 'm6-fim-certo', 'm6-fim-2', 'm6-fim-3',
-    ].map(id => V.PONTO_POR_ID[id]);
-    const tapados = pontos.filter(a => escolherLadoDaViagem(a, V.LARGADA, obs).tapa > 0.35);
-    expect(tapados.map(a => a.id)).toEqual([]);
-  });
-});
-
 describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)', () => {
   it('M4: quebrar 1 pedra persiste ao recarregar; quebrar as 3 conclui M4', () => {
-    const salvo = criarSalvoPadrao();
+    const salvo = { ...criarSalvoPadrao(), nascidos: ['rex', 'tri'] };
     const est = criarEstadoMissoes(salvo);
 
     const r1 = quebrarItemDaMissao(est, { missaoId: 'm4', indice: 0, nascidos: ['rex', 'tri'] });
@@ -231,6 +180,54 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
     const r3 = quebrarItemDaMissao(est2, { missaoId: 'm4', indice: 2, nascidos: ['rex', 'tri'] });
     expect(r3.concluiu?.id).toBe('m4');
     expect(est2.concluidas.m4?.feita).toBe(true);
+  });
+
+  it('jogo novo: sem Tricerátops, a Missão 4 espera e a primeira ajuda leva à mamãe dos ovos', () => {
+    const salvo = criarSalvoPadrao();
+    const est = criarEstadoMissoes(salvo);
+    const ajuda = (dino, nascidos, p) => escolherAlvoAjuda({ salvo: { ...salvo, nascidos }, dino, ...p, estadoMissoes: est });
+    expect(ajuda('rex', ['rex'], V.LARGADA).missaoId).toBe('m1');
+
+    const pedra = V.PONTO_POR_ID['m4-pedra-1'];
+    const r = passoMissoes(est, { x: pedra.x, z: pedra.z + 2.4, especie: 'rex', nascidos: ['rex'] });
+    expect(r.iniciou).toBeNull();
+    expect(r.avisoDino).toEqual({ especieNecessaria: 'tri', nascido: false });
+    expect(criarEstadoMissoes({ ...salvo, atual: { id: 'm4', itens: [false, false, false] } }).atual).toBeNull();
+
+    // Com ele nascido, a ajuda fala das pedras (não há amigo chamando) e diz qual dino chamar
+    const alvo = ajuda('rex', ['rex', 'tri'], pedra);
+    expect(alvo).toMatchObject({ tipo: 'missao', missaoId: 'm4', trocarPara: 'tri' });
+    expect(fraseDaAjuda(alvo, 1)).toBe('Três pedras fecharam a trilha.');
+    expect(fraseDaAjuda(alvo, 2)).toBe('Chame o tricerátops. Aperte o número dois.');
+    expect(fraseDaAjuda(ajuda('tri', ['rex', 'tri'], pedra), 2)).toContain('Fique de frente');
+  });
+
+  it('terminar outra missão com o ovo na cabeça devolve a missão do ovo ao alto da tela', () => {
+    const est = criarEstadoMissoes(criarSalvoPadrao());
+    passoMissoes(est, V.PONTO_POR_ID['m1-ovo-1']);
+    expect(est.carregando?.missaoId).toBe('m1');
+    for (const p of V.PEDRAS_ESCONDERIJO) passoMissoes(est, posicaoDoFilhoteEscondido(p.id));
+    expect(est.concluidas.m5?.feita).toBe(true);
+    expect(est.atual?.id).toBe('m1');
+    const alvo = escolherAlvoAjuda({ salvo: { nascidos: ['rex'] }, x: 0, z: 40, estadoMissoes: est });
+    expect(alvo.chave).toBe('m:m1:entrega');
+  });
+
+  it('M5: o filhote achado volta para a mamãe sem atravessar pedra nem tronco', () => {
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES, ...RACHADAS];
+    const grade = criarGradeCaminho(obs, { podeAgua: false });
+    V.PEDRAS_ESCONDERIJO.forEach((p, i) => {
+      const de = posicaoDoFilhoteEscondido(p.id);
+      const rota = suavizarCaminho(calcularCaminho(grade, de, LUGAR_ENTREGUE_M5[i]), obs);
+      expect(rota.at(-1)).toMatchObject({ x: LUGAR_ENTREGUE_M5[i].x, z: LUGAR_ENTREGUE_M5[i].z });
+      for (let k = 1; k < rota.length; k += 1) {
+        for (let u = 0; u <= 1; u += 0.02) {
+          const x = rota[k - 1].x + (rota[k].x - rota[k - 1].x) * u;
+          const z = rota[k - 1].z + (rota[k].z - rota[k - 1].z) * u;
+          for (const o of obs) expect(Math.hypot(o.x - x, o.z - z), `${p.id} em ${o.tipo}`).toBeGreaterThan(o.raio + 0.25);
+        }
+      }
+    });
   });
 
   it('M5: risadinha só toca <= 12 m (e ao rugir perto); achar os 3 filhotes conclui M5', () => {
@@ -297,7 +294,7 @@ describe('Vale dos Dinos — Etapa 2B: Missões 4 e 5 (pedras e esconde-esconde)
 
 describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braquiossauro', () => {
   it('os 3 rastros de m6-amigo nunca se cruzam em todas as permutações', () => {
-    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES];
+    const obs = [...obstaculosDoVale(), ...OBSTACULOS_MISSOES, ...RACHADAS];
     const grade = criarGradeCaminho(obs, { podeAgua: false });
     const inicio = V.PONTO_POR_ID['m6-amigo'];
     for (let v = 0; v < 3; v += 1) {
@@ -306,6 +303,9 @@ describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braqu
       const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
       expect(caminhos).toHaveLength(3);
       expect(rastrosSeCruzam(caminhos, { raioInicio: 4.5, distMin: 1.4 }), `vezes=${v}`).toBe(false);
+      for (const pg of caminhos.flatMap(c => amostrarPegadas(c, { espaco: 2.3, maximo: 22 }))) {
+        for (const o of obs) expect(Math.hypot(o.x - pg.x, o.z - pg.z)).toBeGreaterThan(o.raio);
+      }
     }
   });
 
@@ -339,6 +339,10 @@ describe('Vale dos Dinos — Etapa 2C: Missão 6 (pegadas) e nascimento do Braqu
     expect(rErr.tchau).toEqual({ missaoId: 'm6', fimId: errado.fimId });
     expect(rErr.concluiu).toBeNull();
     expect(est.atual?.id).toBe('m6');
+    // Um tchau por visita: parado ali ele não repete; voltando depois, sim
+    for (let i = 0; i < 60; i += 1) expect(passoMissoes(est, { ...pErr, nascidos: ['rex', 'tri'], dt: 0.1 }).tchau).toBeNull();
+    passoMissoes(est, { x: pErr.x + 15, z: pErr.z, nascidos: ['rex', 'tri'], dt: 0.1 });
+    expect(passoMissoes(est, { ...pErr, nascidos: ['rex', 'tri'], dt: 0.1 }).tchau?.fimId).toBe(errado.fimId);
 
     // Fim certo conclui M6 e nasce o Braquiossauro
     const rOk = passoMissoes(est, { x: pfCerto.x, z: pfCerto.z, nascidos: ['rex', 'tri'], dt: 0.1 });

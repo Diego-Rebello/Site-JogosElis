@@ -1,4 +1,4 @@
-// dados.js — constantes e tabelas da Fase 1 do Vale dos Dinos (PURO: sem three e sem DOM).
+// dados.js — constantes e tabelas do Vale dos Dinos (PURO: sem three e sem DOM).
 
 import * as V from './vale.js';
 
@@ -43,8 +43,7 @@ export function estrelasDisponiveis(capitulos = CAPITULOS_PRONTOS) {
 }
 
 /**
- * Missões da Fase 1 (seção 5 do plano). Missão é dado, não `if`.
- * As missões 2 e 3 entram ativas na Etapa 1E (flag `ativa`).
+ * Missões das fases prontas (seção 5 do plano). Missão é dado, não `if`.
  */
 export const MISSOES = Object.freeze([
   Object.freeze({

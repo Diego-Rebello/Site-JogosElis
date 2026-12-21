@@ -244,10 +244,24 @@ try {
 
   // 4. Missão 5: acha os 3 filhotes escondidos
   conferir(await andarAte(P['m5-mae'], 6.5), 'Chegou na mamãe da M5');
-  for (const pedra of V.PEDRAS_ESCONDERIJO) {
+  // Grava onde cada filhote pisa a caminho da mamãe: nenhum pode atravessar pedra ou tronco.
+  await ev(`(() => { window.__m5 = { pior: 99, passos: 0 }; const f = () => {
+    if (!window.__m5) return; requestAnimationFrame(f);
+    for (const p of window.__cena.lugarDosFilhotesM5()) if (p.andando) { window.__m5.passos += 1;
+      for (const o of window.__cena.obstaculos) window.__m5.pior = Math.min(window.__m5.pior, Math.hypot(o.x - p.x, o.z - p.z) - o.raio); }
+  }; f(); return 1; })()`);
+  for (const [i, pedra] of V.PEDRAS_ESCONDERIJO.entries()) {
+    if (i === 0) {
+      await andarAte({ x: pedra.x - 9, z: pedra.z + 2 }, 2);
+      await virarPara(pedra);
+      await esperar(500);
+      await foto('2b-esconde.jpg');
+    }
     await andarAte({ x: pedra.filhoteX, z: pedra.filhoteZ }, 2.4, 22000);
   }
-  await esperar(200);
+  for (let i = 0; i < 80 && (await ev('window.__cena.lugarDosFilhotesM5().some(p => p.andando)')); i += 1) await esperar(100);
+  const m5 = await ev('window.__m5');
+  conferir(m5.passos > 60 && m5.pior > 0.2, `Filhotes voltam à mamãe sem atravessar nada (folga mínima ${m5.pior.toFixed(2)} m em ${m5.passos} posições)`);
   conferir((await missoes()).concluidas.m5?.feita === true, 'Missão 5 concluída só com teclas');
 
   // 5. Missão 6: chega no amigo, captura 2c-pegadas.jpg, visita fim errado, depois fim certo -> Braquiossauro nasce!
@@ -269,6 +283,8 @@ try {
   await foto('2c-nascimento-braq.jpg');
   await espaco(); // pula o resto da eclosão
   await esperar(250);
+  const achado = await ev('window.__cena.lugarDoAmigoM6()');
+  conferir(Math.hypot(achado.x - P[cfg0.fimCerto].x, achado.z - P[cfg0.fimCerto].z) < 0.1, 'O amigo achado continua ali depois do nascimento');
   await tecla('Digit3', '3', 51, 80);
   await esperar(200);
   conferir((await lerDino()).especie === 'braq', 'Trocou para Braquiossauro com a tecla 3');
@@ -278,6 +294,9 @@ try {
   conferir(cfg1.tipoCerto !== cfg0.tipoCerto && cfg1.fimCerto !== cfg0.fimCerto, `M6 mudou ao repetir (${cfg0.tipoCerto}/${cfg0.fimCerto} -> ${cfg1.tipoCerto}/${cfg1.fimCerto})`);
   conferir(await andarAte(P['m6-amigo'], 5.0, 28000), 'Voltou em m6-amigo para repetir M6');
   conferir((await missoes()).atual?.id === 'm6', 'M6 reiniciou em repetição');
+  await esperar(100);
+  const naTela = await ev('window.__cena.rodadaM6()');
+  conferir(naTela.vezes === 1 && naTela.fimCerto === cfg1.fimCerto, 'Pegadas e amigo da tela já são os da repetição');
 
   // 7. Regra do silêncio + ajuda
   const falasAntes = await ev('window.__falas.length');

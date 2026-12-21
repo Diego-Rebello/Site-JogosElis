@@ -132,11 +132,8 @@ export function criarFase2_3d() {
     malhasRastro[tipo] = inst;
   }
 
-  let ultimaVezesM6 = -1;
-
+  /** Desenha as pegadas da rodada `cfg`. Quem decide a hora é a tela: nunca na frente do amigo recém-achado. */
   function atualizarRastrosM6(grade, cfg) {
-    if (!cfg || cfg.vezes === ultimaVezesM6) return;
-    ultimaVezesM6 = cfg.vezes;
     const inicio = V.PONTO_POR_ID['m6-amigo'];
     const fins = cfg.rastros.map(r => V.PONTO_POR_ID[r.fimId]);
     const caminhos = calcularRastrosSemCruzar(grade, inicio, fins, { margem: 3.0, raioInicio: 5.0 });
@@ -166,10 +163,9 @@ export function criarFase2_3d() {
     for (let i = 0; i < n; i += 1) {
       const p = listaAtivas[i];
       pos.set(p.x, V.alturaDoChao(p.x, p.z) - 0.08, p.z);
-      euler.set(0, p.giro ?? (i * 1.13), 0);
+      euler.set(0, p.x * 1.7 + p.z, 0); // do lugar, não da ordem: as outras não giram quando uma quebra
       quat.setFromEuler(euler);
-      const s = p.escala ?? 1;
-      esc.set(s, s, s);
+      esc.setScalar(1);
       matriz.compose(pos, quat, esc);
       pedrasRachadas.setMatrixAt(i, matriz);
     }

@@ -87,19 +87,20 @@ export function criarEfeitos() {
     }
   }
 
-  function pedrinhas(x, y, z, { quantidade = 14 } = {}) {
+  /** Voam alto e para os lados: a pedra quebra na frente do dino, que tapa o meio da tela. */
+  function pedrinhas(x, y, z, { quantidade = 20 } = {}) {
     for (let i = 0; i < quantidade; i += 1) {
       const a = (i / quantidade) * Math.PI * 2 + Math.random() * 0.4;
-      const vel = 1.6 + Math.random() * 2.4;
+      const vel = 2.2 + Math.random() * 3;
       nascer(
         x + Math.cos(a) * 0.35,
         y + Math.random() * 0.4,
         z + Math.sin(a) * 0.35,
         Math.cos(a) * vel,
-        2.4 + Math.random() * 2.6,
+        4.8 + Math.random() * 3.2,
         Math.sin(a) * vel,
-        0.65,
-        0.65 + Math.random() * 0.65,
+        1.1,
+        1 + Math.random() * 0.9,
         COR_PEDRA,
       );
     }

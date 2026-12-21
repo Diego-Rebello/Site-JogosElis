@@ -8,7 +8,7 @@ import { estaMudo } from '../../shared/sons.js';
 import { CAPITULOS_PRONTOS, DINO_POR_COMO, MISSOES, estrelasDisponiveis } from './dados.js';
 import { podePegarEstrela } from './estrelas.js';
 import { fraseDaAjuda } from './falas.js';
-import { alvoDaMissao } from './missoes.js';
+import { alvoDaMissao, podeFazerMissao } from './missoes.js';
 import * as V from './vale.js';
 
 export const DEBOUNCE_AJUDA_S = 0.4;
@@ -47,21 +47,23 @@ export function escolherAlvoAjuda({
 } = {}) {
   const nascidos = Array.isArray(salvo.nascidos) ? salvo.nascidos : ['rex'];
 
+  /** `trocarPara`: o dino que a missão pede, quando não é o de agora. */
+  const alvoDe = (def, alvoM) => ({
+    tipo: 'missao',
+    missaoId: def.id,
+    chave: alvoM.chave,
+    x: alvoM.x,
+    z: alvoM.z,
+    trocarPara: alvoM.pedeDino && alvoM.pedeDino !== dino ? alvoM.pedeDino : null,
+  });
+
   // 1. Missão atual.
   const atual = estadoMissoes?.atual ?? salvo.atual;
   if (atual) {
-    const def = MISSOES.find(m => m.id === atual.id && m.ativa);
+    const def = MISSOES.find(m => m.id === atual.id && m.ativa && podeFazerMissao(m, nascidos));
     if (def) {
       const alvoM = alvoDaMissao(def, estadoMissoes, { x, z });
-      if (alvoM) {
-        return {
-          tipo: 'missao',
-          missaoId: def.id,
-          chave: alvoM.chave,
-          x: alvoM.x,
-          z: alvoM.z,
-        };
-      }
+      if (alvoM) return alvoDe(def, alvoM);
     }
   }
 
@@ -70,13 +72,15 @@ export function escolherAlvoAjuda({
   let amigoAlvo = null;
   let amigoDist = Infinity;
   for (const m of MISSOES) {
-    if (!m.ativa || m.capitulo > capitulos || feitas[m.id]?.feita) continue;
-    const p = m.amigo ? V.PONTO_POR_ID[m.amigo] : alvoDaMissao(m, estadoMissoes, { x, z });
+    if (!m.ativa || m.capitulo > capitulos || feitas[m.id]?.feita || !podeFazerMissao(m, nascidos)) continue;
+    const alvoM = m.amigo ? null : alvoDaMissao(m, estadoMissoes, { x, z });
+    const p = m.amigo ? V.PONTO_POR_ID[m.amigo] : alvoM;
     if (!p) continue;
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < amigoDist) {
       amigoDist = d;
-      amigoAlvo = { tipo: 'amigo', missaoId: m.id, chave: `amigo:${m.id}`, x: p.x, z: p.z };
+      // Sem amigo no lugar (as pedras da M4), a voz já diz o que é: não há ninguém chamando.
+      amigoAlvo = alvoM ? alvoDe(m, alvoM) : { tipo: 'amigo', missaoId: m.id, chave: `amigo:${m.id}`, x: p.x, z: p.z };
     }
   }
   if (amigoAlvo) return amigoAlvo;

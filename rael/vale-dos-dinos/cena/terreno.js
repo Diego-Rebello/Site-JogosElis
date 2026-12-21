@@ -33,10 +33,10 @@ function plantar(geo, mat, lista, sombra = true) {
   return m;
 }
 
-/** O mesmo que `plantar`, em 3 faixas do vale: o que está fora da vista ou longe da sombra não é desenhado. */
+/** O mesmo que `plantar`, em partes do vale (a floresta em duas, e o Campo das Pedras à parte): o que está fora da vista ou longe da sombra não é desenhado. */
 function plantarEmFaixas(geo, mat, lista, sombra = true) {
   const g = new THREE.Group();
-  for (const daFaixa of [o => o.x < -20, o => Math.abs(o.x) <= 20, o => o.x > 20]) {
+  for (const daFaixa of [o => o.x < -20 && o.z < 0, o => o.x < -20 && o.z >= 0 && o.z < 35, o => o.x < -20 && o.z >= 35, o => Math.abs(o.x) <= 20, o => o.x > 20]) {
     const itens = lista.filter(daFaixa);
     if (itens.length) g.add(plantar(geo, mat, itens, sombra));
   }
@@ -168,7 +168,8 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   // ---- nuvens
   const nuvensGrupo = new THREE.Group();
   for (let i = 0; i < 9; i += 1) {
-    const n = P.nuvem(i);
+    const n = P.juntar(P.nuvem(i)); // 1 chamada por nuvem, e não 6
+    n.traverse((m) => { m.castShadow = false; m.receiveShadow = false; });
     const a = i * 0.72;
     n.position.set(Math.sin(a) * 190, 74 + (i % 3) * 12, -Math.cos(a) * 190);
     n.scale.setScalar(1.3);

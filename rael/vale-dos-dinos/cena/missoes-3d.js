@@ -1,4 +1,4 @@
-// missoes-3d.js — desenho 3D das missões da Fase 1 (mamães, ovos, árvores com fruta, filhotes e sustinho).
+// missoes-3d.js — desenho 3D das missões (mamães, ovos, árvores com fruta, filhotes, bichinhos e sustinho).
 // Baseado em docs/planos/p21-referencia/cena.js e seção 4.6/5 do PLANO-P21.
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
@@ -103,6 +103,7 @@ export const LUGAR_ENTREGUE_M3 = Object.freeze([0, 1, 2, 3].map((i) => {
   return Object.freeze({ x: mae.x + Math.sin(ang) * 3.2, z: mae.z + Math.cos(ang) * 3.2, rumo: 180 });
 }));
 
+const TEMPO_TCHAU = 2.7; // três pulos altos: ele aparece por cima do dino, que está na frente da câmera
 const VEL_CHEGADA = 4; // m/s do filhote saindo da fila até a mamãe
 
 /**
@@ -152,13 +153,13 @@ export function criarMissoes3d() {
     roughness: 0.45,
   });
 
-  const frutas = ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].map((id) => {
+  const arvores = new THREE.InstancedMesh(geoArvore, matPlanta, 3); // 1 chamada para as três
+  arvores.castShadow = true;
+  arvores.receiveShadow = true;
+  grupo.add(arvores);
+  const frutas = ['m2-arvore-1', 'm2-arvore-2', 'm2-arvore-3'].map((id, i) => {
     const p = V.PONTO_POR_ID[id];
-    const arvore = new THREE.Mesh(geoArvore, matPlanta);
-    arvore.position.set(p.x, V.alturaDoChao(p.x, p.z) - 0.06, p.z);
-    arvore.castShadow = true;
-    arvore.receiveShadow = true;
-    grupo.add(arvore);
+    arvores.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, V.alturaDoChao(p.x, p.z) - 0.06, p.z));
 
     const obj = new THREE.Mesh(geoFruta, matFruta);
     obj.position.set(p.x, V.alturaDoChao(p.x, p.z) + 4.3, p.z);
@@ -166,6 +167,8 @@ export function criarMissoes3d() {
     grupo.add(obj);
     return { id, arvore: p, obj, queda: null, oferta: null };
   });
+
+  arvores.computeBoundingSphere();
 
   // ---- Missão 3: mamãe Tiranossauro e 4 filhotes em fila
   const m3MaePos = V.PONTO_POR_ID['m3-mae'];
@@ -213,29 +216,41 @@ export function criarMissoes3d() {
   const bichinhosM6 = [criarBichinhoEngracado(0), criarBichinhoEngracado(1)];
   bichinhosM6.forEach(b => grupo.add(b));
   const tchauTimer = { 'm6-fim-certo': 0, 'm6-fim-2': 0, 'm6-fim-3': 0 };
-  let ultimaVezesM6Visual = -1;
+  let rodadaM6 = null; // configuração desenhada agora; a lógica pode já estar na seguinte
 
-  function posicionarFinsM6(vezes) {
-    if (vezes === ultimaVezesM6Visual) return;
-    ultimaVezesM6Visual = vezes;
-    const cfg = configuracaoM6(vezes);
-    let idxBicho = 0;
-    for (const r of cfg.rastros) {
-      const p = V.PONTO_POR_ID[r.fimId];
-      if (!p) continue;
-      if (r.certo) {
-        m6FilhoteCerto.raiz.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
-        m6FilhoteCerto.raiz.rotation.y = giroDoRumo(220);
-      } else if (bichinhosM6[idxBicho]) {
-        const b = bichinhosM6[idxBicho];
-        b.userData.fimId = r.fimId;
-        b.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
-        b.rotation.y = Math.atan2(m6AmigoPos.x - p.x, m6AmigoPos.z - p.z);
-        idxBicho += 1;
-      }
-    }
+  /** Troca o amigo e os bichinhos de lugar. Só mexe no bichinho que estava onde o amigo vai ficar. */
+  function trocarRodadaM6(vezes) {
+    const nova = configuracaoM6(vezes);
+    const livre = rodadaM6?.fimCerto;
+    const errados = nova.rastros.filter(r => !r.certo).map(r => r.fimId);
+    bichinhosM6.forEach((b, i) => {
+      const fimId = rodadaM6 && b.userData.fimId !== nova.fimCerto ? b.userData.fimId : (livre ?? errados[i]);
+      const p = V.PONTO_POR_ID[fimId];
+      b.userData.fimId = fimId;
+      b.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
+      b.rotation.y = Math.atan2(m6AmigoPos.x - p.x, m6AmigoPos.z - p.z);
+    });
+    const p = V.PONTO_POR_ID[nova.fimCerto];
+    m6FilhoteCerto.raiz.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
+    m6FilhoteCerto.raiz.rotation.y = Math.atan2(m6AmigoPos.x - p.x, m6AmigoPos.z - p.z);
+    rodadaM6 = nova;
   }
-  posicionarFinsM6(0);
+  trocarRodadaM6(0);
+
+  /** O amigo achado (ou o bichinho que vai dar lugar a ele) está na tela? Então a troca espera. */
+  const visao = new THREE.Frustum();
+  const mVisao = new THREE.Matrix4();
+  const bola = new THREE.Sphere(new THREE.Vector3(), 2.5);
+  function vendoTrocaM6(camera, vezes) {
+    if (festaM6 > 0) return true;
+    camera.updateMatrixWorld();
+    visao.setFromProjectionMatrix(mVisao.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    return [rodadaM6.fimCerto, configuracaoM6(vezes).fimCerto].some((id) => {
+      const p = V.PONTO_POR_ID[id];
+      bola.center.set(p.x, V.alturaDoChao(p.x, p.z) + 1, p.z);
+      return visao.intersectsSphere(bola);
+    });
+  }
 
   // ---- Estado do sustinho (D9)
   const amigosSusto = [
@@ -399,7 +414,7 @@ export function criarMissoes3d() {
     }
   }
 
-  function celebrarEntrega(missaoId, indice) {
+  function celebrarEntrega(missaoId, indice, { tracarRota = null } = {}) {
     if (missaoId === 'm1' && ovos[indice]) {
       const o = ovos[indice];
       o.pulo = {
@@ -422,32 +437,20 @@ export function criarMissoes3d() {
       comerM2 = 2.0;
     } else if (missaoId === 'm3' && filhotesM3[indice]) {
       // Sai de onde estava na fila e vai andando até a frente da mamãe.
-      const { dino, id } = filhotesM3[indice];
-      const de = { x: dino.raiz.position.x, z: dino.raiz.position.z };
-      const para = LUGAR_ENTREGUE_M3[indice];
-      const dist = Math.hypot(para.x - de.x, para.z - de.z);
-      mudarDeLugar(sustoPorId.get(id), para);
       filhotesM3[indice].entregue = true;
-      filhotesM3[indice].chegada = { de, para, idade: 0, duracao: Math.max(0.4, dist / VEL_CHEGADA), dist };
+      mandarParaAMamae(filhotesM3[indice], LUGAR_ENTREGUE_M3[indice], tracarRota);
       festaM3 = 1.4;
     } else if (missaoId === 'm5' && filhotesM5[indice]) {
       const f = filhotesM5[indice];
-      const s = sustoPorId.get(f.id);
-      if (s) {
-        s.escondido = false;
-        mudarDeLugar(s, LUGAR_ENTREGUE_M5[indice]);
-      }
-      const de = { x: f.dino.raiz.position.x, z: f.dino.raiz.position.z };
-      const para = LUGAR_ENTREGUE_M5[indice];
-      const dist = Math.hypot(para.x - de.x, para.z - de.z);
       f.achado = true;
-      f.chegada = { de, para, idade: 0, duracao: Math.max(0.45, dist / VEL_CHEGADA), dist };
+      sustoPorId.get(f.id).escondido = false;
+      mandarParaAMamae(f, LUGAR_ENTREGUE_M5[indice], tracarRota);
       festaM5 = 1.4;
     }
   }
 
   function celebrarTchau(fimId) {
-    if (fimId in tchauTimer) tchauTimer[fimId] = 1.8;
+    if (fimId in tchauTimer) tchauTimer[fimId] = TEMPO_TCHAU;
   }
 
   function celebrarConclusao(missaoId) {
@@ -465,6 +468,38 @@ export function criarMissoes3d() {
       const base = dino.bebe ? (dino.especie === 'braq' ? 2.3 : 1.5) : 1;
       dino.ossos.cabeca.scale.setScalar(s.olhosGrandes ? base * 1.12 : base);
     }
+  }
+
+  /** Passo do filhote pela rota da entrega, virando macio nas curvas. */
+  function andarAteAMamae(f, dt, t) {
+    const c = f.chegada;
+    let resta = VEL_CHEGADA * dt;
+    while (resta > 0 && c.i < c.rota.length) {
+      const p = c.rota[c.i];
+      const d = Math.hypot(p.x - c.x, p.z - c.z);
+      const anda = Math.min(resta, d);
+      if (d > 1e-4) {
+        c.x += ((p.x - c.x) / d) * anda;
+        c.z += ((p.z - c.z) / d) * anda;
+        const falta = Math.atan2(p.x - c.x, p.z - c.z) - c.giro;
+        if (d - anda > 0.05) c.giro += Math.atan2(Math.sin(falta), Math.cos(falta)) * (1 - Math.exp(-10 * dt));
+      }
+      c.andado += anda;
+      resta -= anda;
+      if (d - anda < 1e-4) c.i += 1;
+    }
+    f.dino.raiz.position.set(c.x, V.alturaDoChao(c.x, c.z), c.z);
+    f.dino.raiz.rotation.y = c.giro;
+    posar(f.dino, { modo: 'andar', t, passo: c.andado * 2.2 });
+    if (c.i >= c.rota.length) f.chegada = null;
+  }
+
+  /** Começa a caminhada do filhote até a frente da mamãe, contornando pedras e troncos (`tracarRota`). */
+  function mandarParaAMamae(f, para, tracarRota) {
+    const { position, rotation } = f.dino.raiz;
+    const de = { x: position.x, z: position.z };
+    mudarDeLugar(sustoPorId.get(f.id), para);
+    f.chegada = { rota: tracarRota?.(de, para) ?? [de, para], i: 1, x: de.x, z: de.z, giro: rotation.y, andado: 0 };
   }
 
   /** Devolve `comecouARir` quando algum amigo começa a rir do sustinho. */
@@ -599,15 +634,7 @@ export function criarMissoes3d() {
         mudarDeLugar(sf, LUGAR_ENTREGUE_M3[i]);
       }
       if (f.chegada) {
-        const c = f.chegada;
-        c.idade += dt;
-        const u = Math.min(1, c.idade / c.duracao);
-        const x = c.de.x + (c.para.x - c.de.x) * u;
-        const z = c.de.z + (c.para.z - c.de.z) * u;
-        f.dino.raiz.position.set(x, V.alturaDoChao(x, z), z);
-        if (c.dist > 0.2) f.dino.raiz.rotation.y = Math.atan2(c.para.x - c.de.x, c.para.z - c.de.z);
-        posar(f.dino, { modo: 'andar', t, passo: u * c.dist * 2.2 });
-        if (u >= 1) f.chegada = null;
+        andarAteAMamae(f, dt, t);
       } else if (estadoMissoes?.emFilaId === 'm3' && estadoMissoes.seguindo.includes(i) && fila?.filhotes?.[f.id]) {
         const pf = fila.filhotes[f.id];
         f.dino.raiz.position.set(pf.x, pf.y + sf.puloY, pf.z);
@@ -641,15 +668,7 @@ export function criarMissoes3d() {
         mudarDeLugar(sf, LUGAR_ENTREGUE_M5[i]);
       }
       if (f.chegada) {
-        const c = f.chegada;
-        c.idade += dt;
-        const u = Math.min(1, c.idade / c.duracao);
-        const x = c.de.x + (c.para.x - c.de.x) * u;
-        const z = c.de.z + (c.para.z - c.de.z) * u;
-        f.dino.raiz.position.set(x, V.alturaDoChao(x, z), z);
-        if (c.dist > 0.2) f.dino.raiz.rotation.y = Math.atan2(c.para.x - c.de.x, c.para.z - c.de.z);
-        posar(f.dino, { modo: 'andar', t, passo: u * c.dist * 2.2 });
-        if (u >= 1) f.chegada = null;
+        andarAteAMamae(f, dt, t);
       } else if (f.achado) {
         poseDoAmigo(f.dino, sf, t);
         aplicarSustoNoDino(f.dino, sf, festaM5 > 0 ? Math.abs(Math.sin(t * 8 + i)) * 0.35 : 0);
@@ -666,8 +685,6 @@ export function criarMissoes3d() {
     }
 
     // M6: Amigo das pegadas, filhote certo e 2 bichinhos engraçados dando tchau
-    const vezesM6 = estadoMissoes?.concluidas?.m6?.vezes ?? 0;
-    posicionarFinsM6(vezesM6);
     const sM6 = sustoPorId.get('m6-amigo');
     let extraM6 = 0;
     if (festaM6 > 0 && !parado) {
@@ -677,15 +694,16 @@ export function criarMissoes3d() {
     poseDoAmigo(m6Amigo, sM6, t);
     aplicarSustoNoDino(m6Amigo, sM6, extraM6);
     posar(m6FilhoteCerto, { modo: 'parado', t });
-    m6FilhoteCerto.raiz.position.y = V.alturaDoChao(m6FilhoteCerto.raiz.position.x, m6FilhoteCerto.raiz.position.z) + (festaM6 > 0 ? Math.abs(Math.sin(t * 9)) * 0.45 : 0);
+    m6FilhoteCerto.raiz.position.y = V.alturaDoChao(m6FilhoteCerto.raiz.position.x, m6FilhoteCerto.raiz.position.z) + (festaM6 > 0 ? Math.abs(Math.sin(t * 3.4)) * 2.4 : 0);
 
     for (const b of bichinhosM6) {
       const fid = b.userData.fimId;
       const baseY = V.alturaDoChao(b.position.x, b.position.z);
       if (fid && tchauTimer[fid] > 0 && !parado) {
         tchauTimer[fid] = Math.max(0, tchauTimer[fid] - dt);
-        b.position.y = baseY + Math.abs(Math.sin(t * 10)) * 0.55;
-        b.rotation.z = Math.sin(t * 14) * 0.22;
+        const u = 1 - tchauTimer[fid] / TEMPO_TCHAU;
+        b.position.y = baseY + Math.abs(Math.sin(u * Math.PI * 3)) * 2.3;
+        b.rotation.z = Math.sin(t * 14) * 0.3;
       } else {
         b.position.y = baseY;
         b.rotation.z = 0;
@@ -728,12 +746,13 @@ export function criarMissoes3d() {
     // M6 mostra sempre a pegada certa da rodada no balão (inclusive ao repetir).
     const m6Feita = Boolean(estadoMissoes?.concluidas?.m6?.feita);
     const m6Ativa = estadoMissoes?.atual?.id === 'm6';
+    const vezesM6 = estadoMissoes?.concluidas?.m6?.vezes ?? 0;
     const dM6 = Math.hypot(m6AmigoPos.x - dinoPos.x, m6AmigoPos.z - dinoPos.z);
-    if (dM6 < melhorDist && (!m6Feita || m6Ativa || estadoMissoes?.m6ProntoParaRepetir)) {
+    if (dM6 < melhorDist && (!m6Feita || m6Ativa || (estadoMissoes?.m6ProntoParaRepetir && rodadaM6.vezes === vezesM6))) {
       melhorDist = dM6;
       melhor = {
         mundo: [m6Amigo.raiz.position.x, m6Amigo.raiz.position.y + 3.9, m6Amigo.raiz.position.z],
-        figura: configuracaoM6(estadoMissoes?.concluidas?.m6?.vezes ?? 0).figuraCerta,
+        figura: rodadaM6.figuraCerta,
         quantidade: 1,
       };
     }
@@ -793,6 +812,11 @@ export function criarMissoes3d() {
     celebrarEntrega,
     celebrarTchau,
     celebrarConclusao,
+    trocarRodadaM6,
+    vendoTrocaM6,
+    rodadaM6: () => rodadaM6,
+    lugarDosFilhotesM5: () => filhotesM5.map(({ dino, chegada }) => ({ x: dino.raiz.position.x, z: dino.raiz.position.z, andando: Boolean(chegada) })),
+    lugarDoAmigoM6: () => ({ x: m6FilhoteCerto.raiz.position.x, z: m6FilhoteCerto.raiz.position.z }),
     iniciarEclosao,
     encerrarEclosao,
     atualizarEclosao,

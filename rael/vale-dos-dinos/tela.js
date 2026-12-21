@@ -24,7 +24,7 @@ import { criarMarcas } from './cena/marcas.js';
 import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
 import { criarFase2_3d } from './cena/fase2-3d.js';
 import { gerarRetratos } from './cena/retratos.js';
-import { amostrarPegadas, calcularCaminho, criarGradeCaminho } from './caminho.js';
+import { amostrarPegadas, calcularCaminho, criarGradeCaminho, suavizarCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
 
 const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
@@ -32,6 +32,12 @@ const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
 /** Tela inicial: as estrelas da trilha da largada ficariam na frente dos dinos e do botão. */
 const atrasDosDinos = e => (CAPITULO_POR_COMO[e.como] ?? 99) <= CAPITULOS_PRONTOS && !(Math.abs(e.x) < 6 && e.z > 18);
+
+/** As 6 pedras das estrelas e as 3 da Missão 4, inteiras. */
+const TODAS_AS_RACHADAS = [
+  ...estrelasDisponiveis(CAPITULOS_PRONTOS).filter(e => e.como === 'cabecada').map(({ id, x, z }) => ({ id, x, z, origem: 'estrela' })),
+  ...MISSAO_POR_ID.m4.itens.map((id, indice) => ({ id, indice, x: V.PONTO_POR_ID[id].x, z: V.PONTO_POR_ID[id].z, origem: 'm4' })),
+].map(p => Object.freeze({ ...p, raio: 1.45, tipo: 'pedraRachada', alto: 1.9 }));
 
 const CEU = Object.freeze({ alto: 0x3f8fe0, baixo: 0xcfeeff });
 
@@ -120,7 +126,9 @@ if (!rend) {
   cena.add(vale.grupo);
 
   const obstaculosBase = [...obstaculosDoVale(vale.itens), ...OBSTACULOS_MISSOES];
-  const gradeBaseM6 = criarGradeCaminho(obstaculosBase, { podeAgua: false });
+  let gradeRastrosM6 = null; // com todas as pedras rachadas inteiras: a pegada não passa por dentro de nenhuma
+  let rodadaM6 = -1;         // quantas vezes a M6 tinha sido feita quando estas pegadas foram desenhadas
+  let rachadas = [];
   let obstaculos = [...obstaculosBase];
   let gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
   const efeitos = criarEfeitos();
@@ -147,53 +155,38 @@ if (!rend) {
   const movimentoReduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   function listarPedrasRachadasAtivas() {
-    const lista = [];
-    for (const e of estrelasDisponiveis(CAPITULOS_PRONTOS)) {
-      if (e.como !== 'cabecada') continue;
-      if (estadoEstrelas.pegas.has(e.id) || estadoEstrelas.quebradas.has(e.id)) continue;
-      lista.push({
-        id: e.id,
-        origem: 'estrela',
-        x: e.x,
-        z: e.z,
-        raio: 1.45,
-        tipo: 'pedraRachada',
-        alto: 1.9,
-      });
-    }
-    const defM4 = MISSAO_POR_ID.m4;
-    if (defM4?.ativa && !estadoMissoes.concluidas.m4?.feita) {
-      const itensM4 = estadoMissoes.atual?.id === 'm4'
-        ? estadoMissoes.atual.itens
-        : (estadoMissoes.parciais.m4 ?? [false, false, false]);
-      defM4.itens.forEach((id, indice) => {
-        if (itensM4[indice]) return;
-        const p = V.PONTO_POR_ID[id];
-        if (!p) return;
-        lista.push({
-          id,
-          origem: 'm4',
-          indice,
-          x: p.x,
-          z: p.z,
-          raio: 1.45,
-          tipo: 'pedraRachada',
-          alto: 1.9,
-        });
-      });
-    }
-    return lista;
+    const itensM4 = estadoMissoes.atual?.id === 'm4' ? estadoMissoes.atual.itens : estadoMissoes.parciais.m4;
+    return TODAS_AS_RACHADAS.filter(p => (p.origem === 'estrela'
+      ? !estadoEstrelas.pegas.has(p.id) && !estadoEstrelas.quebradas.has(p.id)
+      : !estadoMissoes.concluidas.m4?.feita && !itensM4?.[p.indice]));
   }
 
   function sincronizarObstaculos() {
-    const rachadas = listarPedrasRachadasAtivas();
+    rachadas = listarPedrasRachadasAtivas();
     obstaculos = [...obstaculosBase, ...rachadas];
     gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
     camControle.definirObstaculos(obstaculos);
     fase2_3d.atualizarPedrasRachadas(rachadas);
-    fase2_3d.atualizarRastrosM6(gradeBaseM6, configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0));
   }
   sincronizarObstaculos();
+
+  function trocarRodadaM6(vezes) {
+    rodadaM6 = vezes;
+    gradeRastrosM6 ??= criarGradeCaminho([...obstaculosBase, ...TODAS_AS_RACHADAS], { podeAgua: false });
+    fase2_3d.atualizarRastrosM6(gradeRastrosM6, configuracaoM6(vezes));
+    missoes3d.trocarRodadaM6(vezes);
+  }
+  trocarRodadaM6(estadoMissoes.concluidas.m6?.vezes ?? 0);
+
+  /** Depois de achado, o amigo da M6 fica ali até sair da vista. Voltar para repetir troca na hora. */
+  function atualizarRodadaM6() {
+    const vezes = estadoMissoes.concluidas.m6?.vezes ?? 0;
+    if (vezes === rodadaM6 || missoes3d.eclosaoAtiva()) return;
+    if (estadoMissoes.atual?.id === 'm6' || !missoes3d.vendoTrocaM6(camera, vezes)) trocarRodadaM6(vezes);
+  }
+
+  /** Rota do filhote até a mamãe, sem atravessar pedra nem tronco. */
+  const tracarRota = (de, para) => suavizarCaminho(calcularCaminho(gradeCaminho, de, para), obstaculos);
 
   const retratos = gerarRetratos(rend.renderer);
   const hud = criarHud(document.getElementById('hud'), {
@@ -303,9 +296,6 @@ if (!rend) {
     const res = registrarRodada('vale-dos-dinos');
     missaoCompleta = { resumo: missoes3d.resumoMissaoCheia(concluiu.id, estadoMissoes), falta: 2.6 };
     if (res?.figurinha) hud?.mostrarFigurinha(caminhoDaFigura(res.figurinha));
-    if (concluiu.id === 'm6') {
-      fase2_3d.atualizarRastrosM6(gradeBaseM6, configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0));
-    }
     if (concluiu.chocar && !salvo.nascidos.includes(concluiu.chocar)) {
       salvo.nascidos.push(concluiu.chocar);
       dinoRecemNascido = concluiu.chocar;
@@ -415,7 +405,7 @@ if (!rend) {
       const pertoAmigo = missoes3d.amigosSusto.some(a => Math.hypot(a.x - estadoAndar.x, a.z - estadoAndar.z) <= 9);
       if (pertoAmigo) return FIGURA_SOM;
     } else if (estadoAndar.especie === 'tri') {
-      const pertoRachada = listarPedrasRachadasAtivas().some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
+      const pertoRachada = rachadas.some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
       if (pertoRachada) return FIGURA_PEDRA;
     }
     return null;
@@ -711,6 +701,9 @@ if (!rend) {
       fila,
       amigosSusto: missoes3d.amigosSusto,
       get obstaculos() { return obstaculos; },
+      rodadaM6: () => missoes3d.rodadaM6(),
+      lugarDoAmigoM6: () => missoes3d.lugarDoAmigoM6(),
+      lugarDosFilhotesM5: () => missoes3d.lugarDosFilhotesM5(),
       configuracaoM6: () => configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0),
       get estadoAndar() { return estadoAndar; },
       moverPara(x, z, rumo = 0) {
@@ -766,6 +759,7 @@ if (!rend) {
         passo: estadoAndar.passo,
         forca: acaoTimer > 0 ? Math.min(1, acaoTimer / 0.25) : forca,
         giro: -estadoAndar.giro,
+        pernas: acaoTimer > 0 && acaoModo === 'cabecada' ? forca : 0,
       });
 
       if (ev.passoDado) {
@@ -780,6 +774,7 @@ if (!rend) {
         efeitos.respingo(estadoAndar.x + fx * 0.7, V.NIVEL_DA_AGUA + 0.1, estadoAndar.z + fz * 0.7);
         tocar('respingo');
       }
+      let quebrouPedra = false;
       if (ev.impacto) {
         if (ev.impacto.tipo === 'quebrou') {
           const obs = ev.impacto.obstaculo;
@@ -795,7 +790,8 @@ if (!rend) {
               indice: obs.indice,
               nascidos: salvo.nascidos,
             });
-            if (evQ.entregou.length > 0) tocar('acerto');
+            quebrouPedra = evQ.entregou.length > 0;
+            if (quebrouPedra) tocar('acerto');
             if (evQ.concluiu) tratarConclusao(evQ.concluiu);
           }
           sincronizarObstaculos();
@@ -807,9 +803,8 @@ if (!rend) {
       }
 
       const { evEstrelas, evMissoes, precisaSalvar } = jogo.passo(estadoAndar, dt);
-      if (evEstrelas.avisoDino) {
-        hud?.mostrarAvisoDino(evEstrelas.avisoDino.especieNecessaria, evEstrelas.avisoDino.nascido);
-      }
+      const avisoDino = evEstrelas.avisoDino ?? evMissoes.avisoDino;
+      if (avisoDino) hud?.mostrarAvisoDino(avisoDino.especieNecessaria, avisoDino.nascido);
       if (evMissoes.pegou) {
         tocar('pop');
         if (evMissoes.pegou.missaoId === 'm3') {
@@ -819,7 +814,7 @@ if (!rend) {
         }
       }
       for (const ent of evMissoes.entregou) {
-        missoes3d.celebrarEntrega(ent.missaoId, ent.indice);
+        missoes3d.celebrarEntrega(ent.missaoId, ent.indice, { tracarRota });
         if (ent.missaoId === 'm3' && estadoMissoes.seguindo.length === 0) limparFila(fila);
         if (ent.missaoId === 'm5') tocar('risadinha');
       }
@@ -867,8 +862,6 @@ if (!rend) {
       if (comecouARir && risadaPendente) {
         risadaPendente = false;
         tocar('risadinha');
-      } else if (comecouARir) {
-        tocar('risadinha');
       }
       if (passoRisadinhaEsconde(estadoMissoes, estadoRisoEsconde, { x: estadoAndar.x, z: estadoAndar.z, dt }).riu) {
         tocar('risadinha');
@@ -882,6 +875,7 @@ if (!rend) {
       });
 
       const avancou = evEstrelas.coletadas.length > 0
+        || quebrouPedra
         || Boolean(evMissoes.pegou)
         || evMissoes.entregou.length > 0
         || Boolean(evMissoes.concluiu);
@@ -899,6 +893,7 @@ if (!rend) {
       }
       const foco = emEclosao ? V.NINHO : (camControle.emViagem() ?? estadoAndar);
       apontarSol(foco.x, foco.z, 30);
+      atualizarRodadaM6();
       projetarBalao(emEclosao ? null : missoes3d.balaoAtivo(estadoMissoes, foco));
     } else {
       estrelas3d.atualizar(estadoEstrelas, {

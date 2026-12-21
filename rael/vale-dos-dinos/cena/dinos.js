@@ -510,13 +510,14 @@ export function descartarDino(dino) {
 
 /**
  * Pose. `modo`: parado | andar | rugir | cabecada | comer | voar. `t` em segundos; `passo` é a fase
- * da passada em radianos (vem da distância andada, para o pé não patinar); `forca` de 0 a 1.
+ * da passada em radianos (vem da distância andada, para o pé não patinar); `forca` de 0 a 1. `pernas` faz as
+ * pernas andarem junto com outro gesto (a corridinha da cabeçada).
  */
-export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0 } = {}) {
+export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0 } = {}) {
   const o = dino.ossos;
   for (const b of Object.values(o)) b.rotation.set(0, 0, 0);
   o.quadril.position.copy(o.quadril.userData.repouso);
-  const anda = modo === 'andar' ? forca : 0;
+  const anda = modo === 'andar' ? forca : pernas;
   const respira = Math.sin(t * 2.1);
   const s = Math.sin(passo);
   const bipede = dino.especie === 'rex' || dino.especie === 'ptero';

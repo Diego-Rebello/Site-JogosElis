@@ -247,6 +247,28 @@ export function amostrarPegadas(pontos, { espaco = 1.9, maximo = 24 } = {}) {
   return pegadas;
 }
 
+/**
+ * Tira os cantos do caminho da grade: liga cada ponto ao mais distante que dá para ver, sem encostar em nada.
+ * O começo pode estar colado numa pedra (o filhote escondido), por isso a folga de lá não conta.
+ */
+export function suavizarCaminho(pontos, obstaculos = [], raio = 0.45) {
+  if (pontos.length < 3) return pontos;
+  const inicio = pontos[0];
+  const livre = (a, b) => obstaculos.every((o) => {
+    const minimo = Math.min(o.raio + raio, Math.hypot(o.x - inicio.x, o.z - inicio.z) - 0.02);
+    return distPontoSegmento(o.x, o.z, a.x, a.z, b.x, b.z) >= minimo;
+  });
+  const saida = [inicio];
+  let i = 0;
+  while (i < pontos.length - 1) {
+    let j = pontos.length - 1;
+    while (j > i + 1 && !livre(pontos[i], pontos[j])) j -= 1;
+    saida.push(pontos[j]);
+    i = j;
+  }
+  return saida;
+}
+
 function bloquearCaminho(bloqueado, pontos, inicio, { margem = 3.0, raioInicio = 5.0 } = {}) {
   for (let i = 0; i < pontos.length; i += 1) {
     const p = pontos[i];

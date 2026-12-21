@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 2 concluída (Etapas 2A–2C)** na branch `p21-vale-dos-dinos` (Fase 1 revisada + Fase 2 fechada). Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3A.
+> de brincadeira). **Fase 2 concluída (Etapas 2A–2C)** na branch `p21-vale-dos-dinos` (Fases 1 e 2 revisadas). Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -177,6 +177,7 @@ Até 12 palavras cada. “Barra grande” é a barra de espaço.
 | amigo esperando | Tem um amigo chamando você! |
 | estrela que ele pega agora | Tem uma estrelinha ali! |
 | estrela de outro dino que ele tem | Essa estrela é do tricerátops. Aperte o número dois. (um texto por dino) |
+| 2.º aperto, quando a missão pede outro dino | Chame o tricerátops. Aperte o número dois. (um texto por dino) |
 | tudo feito | Você achou tudo! Pode passear à vontade. |
 | 3.º aperto, sempre | Olha ali! |
 
@@ -571,6 +572,18 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 > - **Piloto da Fase 2 (`GPU=1 node docs/planos/p21-referencia/piloto-fase2.mjs`):** **OK (saída 0)**, só com teclas reais (`2`, `↑←→`, `Espaço`, `3`, `Enter`): `boing` em pedra normal, M4 com persistência após recarga, estrela `cabecada` (`e28`), M5, M6 (rastro errado dá tchau sem falhar; rastro certo conclui), **Braquiossauro nasceu**, troca com tecla `3`, repetição da M6 mudou `garra/m6-fim-certo -> gorda/m6-fim-3`, **0 falas** antes do Enter, 1º Enter fala 1×, 2º Enter cala, 3º Enter viaja a câmera, `calls=76` (limite 80), `tri=246.696` (limite 250 mil), 0 botões `< 64 px`, `p95 CPU 4x=17,7 ms`, 0 erros. Capturas: `docs/planos/p21-capturas/2c-pegadas.jpg` e `2c-nascimento-braq.jpg`.
 > - **Verificação:** `npm test` (173 arquivos passed, 1 skipped; **1.737 testes passed**, 1 skipped; 63/63 em `vale-dos-dinos`), `npm run typecheck`, `npm run build` (SW com **459 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
 > - **Pendências:** **Portão do Diego** — jogar a Fase 2 e decidir se vai para a `main`. Próxima etapa após aprovação: Etapa 3A (Braquiossauro, lago e pescoço).
+
+> **Revisão da Fase 2 (Claude, 2026-12-21):** aprovada, com as correções abaixo.
+> - **A ajuda mandava para uma missão impossível:** num jogo novo, o 1.º Enter levava à pedra da Missão 4, que só o Tricerátops quebra, antes de ele nascer. O piloto não via porque começava com a Fase 1 já feita. Agora a missão que pede um dino que ainda não nasceu espera: não sobe à tela nem vira ajuda (`podeFazerMissao`). Encostar na pedra com outro dino mostra o rosto do Tricerátops, ou o ovo.
+> - **Frases da Missão 4:** a voz dizia “Tem um amigo chamando você!”, mas ali não há amigo. Agora diz “Três pedras fecharam a trilha.” E, com o dino errado, o 2.º aperto diz “Chame o tricerátops. Aperte o número dois.” (vale também para a Missão 2).
+> - **Missão 5:** o filhote achado voltava em linha reta, por dentro da própria pedra. Agora contorna pedras e troncos (`suavizarCaminho`; folga mínima medida: 0,55 m).
+> - **Missão 6:** o amigo sumia no instante em que era achado, porque a rodada seguinte entrava no mesmo quadro. Agora ele fica até sair da vista. O bichinho do tchau e o amigo ficavam escondidos atrás do dino; agora pulam alto, e o tchau começa a 6 m, uma vez por visita. Nenhuma pegada passa por dentro de pedra rachada.
+> - **Ovo na cabeça:** terminar outra missão levando um ovo apagava a missão do ovo da tela e da ajuda. Agora ela volta.
+> - **Cabeçada:** as pernas andam na corridinha; as pedrinhas voam alto e aparecem; as outras pedras não giram mais quando uma quebra; quebrar conta como avanço para o botão de ajuda; na beirada da cratera ele só para; trocar de dino no meio não lança o outro para a frente.
+> - **Sustinho:** voltou a ser uma risadinha por rugido. Com vários amigos tocava várias.
+> - **Limites:** no Campo das Pedras o jogo chegava a 84 chamadas e 250.676 triângulos, em pontos que os pilotos não visitavam. Agora o pior ponto medido tem 78 e 242.372: estrelas fora da tela não são desenhadas, cada nuvem é 1 chamada em vez de 6, as árvores das frutas são 1, e a sombra da floresta é dividida. **Sobram só 2 chamadas:** a Fase 3 precisa instanciar o que acrescentar.
+> - **Tempo de quadro com a CPU 4× mais lenta:** 18,3 ms em 95% dos quadros, igual a antes da revisão (17,9 a 18,2); segue pouco acima dos 16,7 ms do limite, como na Fase 1.
+> - **Limpeza:** saíram um trecho morto em `missoes.js`, que citava uma variável inexistente, e um bloco de testes repetido. `tela.js`: 912 linhas.
 
 ### Fase 3 — Lago e ossos
 

@@ -6,6 +6,7 @@ import * as V from '../vale.js';
 
 const ESCALA_ESTRELA = 0.52;
 const ALTURA_POUSADA = 1.3;
+const FOLGA_DA_VISTA = 8; // m além da borda da tela: cobre a sombra e o giro da câmera entre dois quadros
 
 export function criarEstrelas3d() {
   const modelo = P.estrelaDoCeu();
@@ -24,6 +25,9 @@ export function criarEstrelas3d() {
   const quat = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const esc = new THREE.Vector3();
+  const visao = new THREE.Frustum();
+  const mVisao = new THREE.Matrix4();
+  const bola = new THREE.Sphere(new THREE.Vector3(), FOLGA_DA_VISTA);
 
   const porId = new Map(V.ESTRELAS.map(e => [e.id, e]));
 
@@ -37,6 +41,12 @@ export function criarEstrelas3d() {
   } = {}) {
     const lista = filtro ? V.ESTRELAS.filter(filtro) : estrelasDisponiveis(capitulos);
     let idx = 0;
+    // São 474 triângulos por estrela, mais a sombra: as que estão fora da tela não entram no desenho.
+    const recortar = Boolean(camera) && !parado && !filtro;
+    if (recortar) {
+      camera.updateMatrixWorld();
+      visao.setFromProjectionMatrix(mVisao.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
 
     for (let i = 0; i < lista.length; i += 1) {
       const e = lista[i];
@@ -59,6 +69,7 @@ export function criarEstrelas3d() {
       }
 
       pos.set(e.x, y, e.z);
+      if (recortar && !visao.intersectsSphere(bola.set(pos, FOLGA_DA_VISTA))) continue;
       if (parado && camera) {
         const ang = Math.atan2(camera.position.x - e.x, camera.position.z - e.z) + 0.35;
         euler.set(0, ang, 0);
