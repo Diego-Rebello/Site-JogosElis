@@ -17,6 +17,8 @@ export const DADOS_ANDAR = Object.freeze({
 export const VELOCIDADE_RE = 2.5;
 export const TEMPO_PARA_CORRER = 1.2;
 export const PROFUNDIDADE_LIMITE = -0.9;
+export const LIMITE_ENTRAR_AGUA = -0.12;
+export const LIMITE_NA_AGUA = -0.08;
 export const DISTANCIA_CABECADA = 3.0;
 export const VELOCIDADE_CABECADA = 12.0;
 const VELOCIDADE_RECUO_CABECADA = 3.6;
@@ -76,6 +78,8 @@ export function criarEstadoAndar({
     correndo: false,
     passo: 0,
     cooldownRespingo: 0,
+    naAgua: alturaDoChao(x, z) < LIMITE_ENTRAR_AGUA,
+    cooldownEntradaAgua: 0,
     cabecada: null,
   };
 }
@@ -140,7 +144,15 @@ export function passoAndar(
   const dtLim = limitar(dt, 0, 0.1);
   if (dtLim <= 0) {
     estado.y = alturaDoChao(estado.x, estado.z);
-    return { andou: 0, passoDado: false, respingo: false, correndo: false };
+    estado.naAgua = estado.y < LIMITE_NA_AGUA;
+    return {
+      andou: 0,
+      passoDado: false,
+      respingo: false,
+      entrouNaAgua: false,
+      naAgua: estado.naAgua,
+      correndo: false,
+    };
   }
 
   const { frente = false, tras = false, esquerda = false, direita = false } = entrada;
@@ -154,6 +166,7 @@ export function passoAndar(
   let andou = 0;
   let passoDado = false;
   let respingo = false;
+  let entrouNaAgua = false;
   let impacto = null;
 
   if (estado.especie !== 'braq' && alturaDoChao(estado.x, estado.z) < PROFUNDIDADE_LIMITE - 0.05) {
@@ -306,6 +319,14 @@ export function passoAndar(
       estado.passo += dist * dados.passoPorMetro * (estado.velocidade < 0 ? -1 : 1);
       if (Math.floor(estado.passo / Math.PI) !== meioPassoAntes) passoDado = true;
       estado.y = alturaDoChao(estado.x, estado.z);
+      const estavaNaAguaCab = Boolean(estado.naAgua);
+      const agoraNaAguaCab = estado.y < LIMITE_ENTRAR_AGUA;
+      estado.cooldownEntradaAgua = Math.max(0, (estado.cooldownEntradaAgua ?? 0) - h);
+      if (!estavaNaAguaCab && agoraNaAguaCab && estado.cooldownEntradaAgua <= 0) {
+        entrouNaAgua = true;
+        estado.cooldownEntradaAgua = 0.8;
+      }
+      estado.naAgua = estado.y < LIMITE_NA_AGUA;
       estado.correndo = false;
       estado.cooldownRespingo = Math.max(0, estado.cooldownRespingo - h);
       continue;
@@ -395,6 +416,14 @@ export function passoAndar(
     if (Math.floor(estado.passo / Math.PI) !== meioPassoAntes) passoDado = true;
 
     estado.y = alturaDoChao(estado.x, estado.z);
+    const estavaNaAgua = Boolean(estado.naAgua);
+    const agoraNaAgua = estado.y < LIMITE_ENTRAR_AGUA;
+    estado.cooldownEntradaAgua = Math.max(0, (estado.cooldownEntradaAgua ?? 0) - h);
+    if (!estavaNaAgua && agoraNaAgua && estado.cooldownEntradaAgua <= 0) {
+      entrouNaAgua = true;
+      estado.cooldownEntradaAgua = 0.8;
+    }
+    estado.naAgua = estado.y < LIMITE_NA_AGUA;
     estado.correndo = estado.tempoFrente >= TEMPO_PARA_CORRER && (dist / h) > dados.andar * 1.05;
 
     estado.cooldownRespingo = Math.max(0, estado.cooldownRespingo - h);
@@ -408,6 +437,8 @@ export function passoAndar(
     andou,
     passoDado,
     respingo,
+    entrouNaAgua,
+    naAgua: Boolean(estado.naAgua),
     correndo: estado.correndo,
     impacto,
     emCabecada: Boolean(estado.cabecada),

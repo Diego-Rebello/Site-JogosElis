@@ -2,7 +2,7 @@
 
 import * as V from './vale.js';
 
-export const CAPITULOS_PRONTOS = 2;
+export const CAPITULOS_PRONTOS = 3;
 export const ORDEM_DINOS = Object.freeze(['rex', 'tri', 'braq', 'ptero']);
 export const CAPITULO_POR_COMO = Object.freeze({
   chao: 1,

@@ -149,7 +149,7 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   grupo.add(criarTopoDoVulcao(matChao));
 
   // ---- lago
-  const lago = criarLago();
+  const lago = criarLago({ qualidade });
   grupo.add(lago.grupo);
 
   // ---- plantas, pedras e relva
@@ -211,19 +211,20 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
       : Infinity;
     matFumaca.opacity = passoSuave(6, 12, longe);
     fumaca.visible = matFumaca.opacity > 0.02;
-    lago.atualizar(t, { parado });
+    const evLago = lago.atualizar(t, { parado });
     if (parado) {
       bolasFumaca.forEach(({ malha, baseX, baseY }) => {
         malha.position.set(baseX, baseY, 0);
       });
       nuvensGrupo.rotation.y = 0;
-      return;
+      return evLago;
     }
     bolasFumaca.forEach(({ malha, baseX, baseY }, i) => {
       malha.position.x = baseX + Math.sin(t * 0.7 + i) * 0.25;
       malha.position.y = baseY + Math.sin(t * 1.1 + i * 0.9) * 0.35;
     });
     nuvensGrupo.rotation.y = t * 0.004;
+    return evLago;
   }
 
   return {

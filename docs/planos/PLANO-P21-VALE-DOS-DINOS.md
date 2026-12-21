@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 2 concluída (Etapas 2A–2C)** na branch `p21-vale-dos-dinos` (Fases 1 e 2 revisadas). Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3A.
+> de brincadeira). **Fases 1 e 2 concluídas e revisadas; Etapa 3A concluída** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 3B.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -590,6 +590,13 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 **3A · Braquiossauro, lago e pescoço**
 - Água com ondinhas e espuma na beira, respingo ao entrar, estrelas `agua` e `pescoco`. O peixinho que pula é só enfeite.
 - **Aceite:** captura `lago`; no ponto mais fundo, a cabeça fica fora da água. A câmera também.
+
+> **Como ficou (2026-12-21):**
+> - **Arquivos:** `rael/vale-dos-dinos/dados.js` (`CAPITULOS_PRONTOS = 3`, 55 estrelas: +3 `agua` e +4 `pescoco`, mantendo `voo` fora), `estrelas.js` (`RAIO_PESCOCO_ESTRELA = 3.6`, `agua` exclusiva de `braq`, `pegarEstrelasComPescoco`), `andar.js` (`LIMITE_ENTRAR_AGUA`, `entrouNaAgua` e `naAgua`, preservando `ev.respingo`), `ajuda.js` (`pescoco` para `braq` e `agua`/`pescoco` como `estrelaOutroDino` para os demais), `cena/dinos.js` (`posLocal` e modo `esticar` no pescoço do Braquiossauro), `cena/camera.js` (câmera e viagem sempre acima de `NIVEL_DA_AGUA + 1.4`), `cena/estrelas-3d.js` (ímã até a cabeça do Braquiossauro e acima da água), `cena/marcas.js` (pegadas e facho acima da água), `cena/lago.js` (mapa de relevo 128×128, shader com ondinhas suaves, marolas, gradiente de profundidade, espuma animada na beira e peixinho que pula como enfeite em 1 malha só), `cena/terreno.js`, `tela.js` (970 linhas, limite 1.200; vista DEV `?vista=lago`, `gradeCaminhoAgua`, ação `esticar`, `FIGURA_ESTRELA` contextual, respingo de entrada/peixe e gotas na água) e `tests/vale-dos-dinos-fase3.test.js`.
+> - **Medidas (Chrome `GPU=1`, 1366×768):** `?vista=lago&parado&medir`: `calls=27` (limite 80), `tri=102.973` (limite 250 mil), texto visível `"1 2 3 Enter"`, `camY=4,09 m`. Teste ao vivo com teclas reais: ponto mais fundo `(68.1, -3.4, -2)` com `camY=3,98 m`, coletou `["e46","e47","e48"]` (`agua`), `e49` (`pescoco`) não pegou ao encostar e pegou com `Espaço`, `0` falas antes do Enter, `1` fala no Enter (`"Tem uma estrelinha ali!"`), `maxCalls=45`, `maxTri=177.677`, `minCamY=3,81 m`, `0` erros. Captura: `docs/planos/p21-capturas/3a-lago.jpg`.
+> - **Não regressão (`piloto-fase2.mjs`):** saída `0`, `calls=77` (limite 80), `tri=245.300` em `(-70, 74)` (limite 250 mil), `camMin=2,98 m`, `pequenos=0`, `p95 CPU 4x=18 ms`, `0` falas antes do Enter, `0` erros.
+> - **Verificação:** `npm test` (175 arquivos, **1.747/1.747** verdes, 1 skipped), `npm run typecheck`, `npm run build` (SW com **459 endereços**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
+> - **Pendências:** nenhuma na 3A. Próxima: Etapa 3B (Missão 7, Banho).
 
 **3B · Missão 7, Banho**
 - A boca fica com uma bolha azul quando cheia; vale para 3 esguichos. O jato vira sozinho para o filhote mais perto.

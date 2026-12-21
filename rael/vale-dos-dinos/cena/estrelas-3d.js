@@ -90,9 +90,10 @@ export function criarEstrelas3d() {
         if (!porId.has(v.id)) continue;
         const u = Math.min(1, v.idade / v.duracao);
         const suave = 1 - (1 - u) * (1 - u);
+        const alvoY = Math.max(V.NIVEL_DA_AGUA + 1.4, dinoPos.y + (dinoPos.especie === 'braq' ? 4.8 : 1.5));
         pos.set(
           v.deX + (dinoPos.x - v.deX) * suave,
-          v.deY + (dinoPos.y + 1.5 - v.deY) * suave + Math.sin(u * Math.PI) * 1.1,
+          v.deY + (alvoY - v.deY) * suave + Math.sin(u * Math.PI) * 1.1,
           v.deZ + (dinoPos.z - v.deZ) * suave,
         );
         euler.set(0, t * 8 + i, 0);

@@ -7,10 +7,10 @@ import { lancarConfete } from '../../shared/confete.js';
 import { registrarRodada } from '../../shared/descobertas.js';
 import { caminhoDaFigura } from '../../shared/catalogo-figuras.js';
 import * as V from './vale.js';
-import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
+import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FRUTO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
-import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
+import { derrubarEstrelasComRugido, pegarEstrelasComPescoco, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
 import { configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
@@ -131,6 +131,7 @@ if (!rend) {
   let rachadas = [];
   let obstaculos = [...obstaculosBase];
   let gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
+  let gradeCaminhoAgua = null;
   const efeitos = criarEfeitos();
   cena.add(efeitos.malha);
   const estrelas3d = criarEstrelas3d();
@@ -165,6 +166,7 @@ if (!rend) {
     rachadas = listarPedrasRachadasAtivas();
     obstaculos = [...obstaculosBase, ...rachadas];
     gradeCaminho = criarGradeCaminho(obstaculos, { podeAgua: false });
+    gradeCaminhoAgua = null;
     camControle.definirObstaculos(obstaculos);
     fase2_3d.atualizarPedrasRachadas(rachadas);
   }
@@ -204,8 +206,13 @@ if (!rend) {
     aoRoteiro: (txt) => hud?.mostrarRoteiro(txt),
     aoMostrar: (itens, alvo) => {
       if (!estadoAndar || !alvo || alvo.tipo === 'tudo' || !Number.isFinite(alvo.x)) return;
+      const usaAgua = estadoAndar.especie === 'braq';
+      if (usaAgua && !gradeCaminhoAgua) {
+        gradeCaminhoAgua = criarGradeCaminho(obstaculos, { podeAgua: true });
+      }
+      const gradeUsada = usaAgua ? gradeCaminhoAgua : gradeCaminho;
       const pontos = itens.includes('pegadas')
-        ? calcularCaminho(gradeCaminho, { x: estadoAndar.x, z: estadoAndar.z }, { x: alvo.x, z: alvo.z })
+        ? calcularCaminho(gradeUsada, { x: estadoAndar.x, z: estadoAndar.z }, { x: alvo.x, z: alvo.z })
         : [];
       const pegadas = itens.includes('pegadas') ? amostrarPegadas(pontos) : [];
       const fachoEm = itens.includes('facho') ? { x: alvo.x, z: alvo.z } : null;
@@ -240,6 +247,7 @@ if (!rend) {
   let dinoRecemNascido = null; // o botão dele fica aceso até o jogador experimentar
   let missaoCompleta = null;   // { resumo, falta }: as casinhas cheias ficam um instante na tela
   let risadaPendente = false;  // uma risadinha por rugido, mesmo com vários amigos
+  let avancouAcao = false;     // estrela pega com Espaço (pescoço do braquiossauro)
 
   function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
     const d = criarDino(especie, opcoes);
@@ -375,10 +383,32 @@ if (!rend) {
         acaoCooldown = 0.55;
       }
     } else if (estadoAndar.especie === 'braq') {
-      acaoModo = 'comer';
-      acaoTimer = 0.5;
-      acaoCooldown = 0.6;
+      acaoModo = 'esticar';
+      acaoTimer = 0.75;
+      acaoCooldown = 0.85;
       tocar('mola');
+      const resPescoco = pegarEstrelasComPescoco(estadoEstrelas, {
+        x: estadoAndar.x,
+        z: estadoAndar.z,
+        rumo: estadoAndar.rumo,
+        especie: 'braq',
+        capitulos: CAPITULOS_PRONTOS,
+      });
+      if (resPescoco.coletadas.length > 0) {
+        avancouAcao = true;
+        for (const e of resPescoco.coletadas) {
+          efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+        }
+        tocar('estrela');
+        novaEstrelaTimer = 0.7;
+        regiaoHudAtual = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
+        atualizarHudEstrelas(regiaoHudAtual, true);
+        if (resPescoco.completouRegiao) {
+          hud?.celebrarEstrelas();
+          lancarConfete();
+        }
+        salvarAgora();
+      }
     }
   }
 
@@ -407,6 +437,11 @@ if (!rend) {
     } else if (estadoAndar.especie === 'tri') {
       const pertoRachada = rachadas.some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
       if (pertoRachada) return FIGURA_PEDRA;
+    } else if (estadoAndar.especie === 'braq') {
+      const pertoPescoco = estrelasDisponiveis(CAPITULOS_PRONTOS).some(e => e.como === 'pescoco'
+        && !estadoEstrelas.pegas.has(e.id)
+        && Math.hypot(e.x - estadoAndar.x, e.z - estadoAndar.z) <= 7);
+      if (pertoPescoco) return FIGURA_ESTRELA;
     }
     return null;
   }
@@ -485,7 +520,7 @@ if (!rend) {
     const cx = x - fx * dist;
     const cz = z - fz * dist;
     camera.fov = 52;
-    camera.position.set(cx, Math.max(y + alt, V.alturaDoChao(cx, cz) + 1.4), cz);
+    camera.position.set(cx, Math.max(y + alt, Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(cx, cz)) + 1.4), cz);
     camera.lookAt(x + fx * 4.5, y + mira, z + fz * 4.5);
     apontarSol(x, z, 30);
   }
@@ -500,7 +535,7 @@ if (!rend) {
   const especieInicial = opcoesDev.dino in DINOS
     ? opcoesDev.dino
     : (salvo.dino in DINOS ? salvo.dino : 'rex');
-  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido', 'pedras', 'ossos'].includes(opcoesDev.vista);
+  const ehVistaFixa = ['vale', 'dinos', 'filhotes', 'costas', 'jogo', 'escolha', 'ajuda', 'ovos', 'rugido', 'pedras', 'ossos', 'lago'].includes(opcoesDev.vista);
 
   if (opcoesDev.vista === 'vale') {
     camera.fov = 50;
@@ -599,6 +634,12 @@ if (!rend) {
     posicionarCameraAtras(40.5, 60, 128, CAMERA_DE_TRAS.tri);
     hud?.atualizarEstrelas({ regiao: 'ossos', pegas: 6, total: 10 });
     hud?.atualizarDinos({ sou: 'tri', nascidos: ['rex', 'tri'] });
+    hud?.mostrarTela('jogo');
+  } else if (opcoesDev.vista === 'lago') {
+    colocarDino('braq', 58, 4, 62, { modo: 'andar', passo: 1 });
+    posicionarCameraAtras(58, 4, 62, CAMERA_DE_TRAS.braq);
+    hud?.atualizarEstrelas({ regiao: 'lago', pegas: 4, total: 10 });
+    hud?.atualizarDinos({ sou: 'braq', nascidos: ['rex', 'tri', 'braq'] });
     hud?.mostrarTela('jogo');
   } else if (opcoesDev.vista === 'escolha') {
     montarDinosEscolha();
@@ -727,8 +768,11 @@ if (!rend) {
   }
 
   rend.iniciar(camera, cena, (dt, t) => {
-    vale.atualizar(t, { parado: opcoesDev.parado, camera });
+    const evVale = vale.atualizar(t, { parado: opcoesDev.parado, camera });
     if (telaAtual === 'pausa') return;
+    if (evVale?.respingoPeixe && estadoAndar && Math.hypot(estadoAndar.x - 70, estadoAndar.z + 2) <= 55) {
+      efeitos.respingo(evVale.respingoPeixe.x, V.NIVEL_DA_AGUA + 0.08, evVale.respingoPeixe.z, { quantidade: 5 });
+    }
     efeitos.atualizar(dt, { parado: opcoesDev.parado });
     if (opcoesDev.parado) return;
 
@@ -757,7 +801,9 @@ if (!rend) {
         modo: poseModo,
         t,
         passo: estadoAndar.passo,
-        forca: acaoTimer > 0 ? Math.min(1, acaoTimer / 0.25) : forca,
+        forca: acaoTimer > 0
+          ? (acaoModo === 'esticar' ? Math.sin((acaoTimer / 0.75) * Math.PI) : Math.min(1, acaoTimer / 0.25))
+          : forca,
         giro: -estadoAndar.giro,
         pernas: acaoTimer > 0 && acaoModo === 'cabecada' ? forca : 0,
       });
@@ -766,12 +812,22 @@ if (!rend) {
         tocar('passo', { fator: FATOR_PASSO[estadoAndar.especie] ?? 1 });
       }
       tempoPoeira = Math.max(0, tempoPoeira - dt);
-      if (ev.correndo && tempoPoeira <= 0) {
+      if (ev.naAgua) {
+        if (Math.abs(estadoAndar.velocidade) > 1.5 && tempoPoeira <= 0) {
+          efeitos.respingo(estadoAndar.x, V.NIVEL_DA_AGUA + 0.08, estadoAndar.z, { quantidade: 3 });
+          tempoPoeira = 0.22;
+        }
+      } else if (ev.correndo && tempoPoeira <= 0) {
         efeitos.poeira(estadoAndar.x - fx * 0.4, estadoAndar.y + 0.15, estadoAndar.z - fz * 0.4);
         tempoPoeira = 0.12;
       }
-      if (ev.respingo) {
-        efeitos.respingo(estadoAndar.x + fx * 0.7, V.NIVEL_DA_AGUA + 0.1, estadoAndar.z + fz * 0.7);
+      if (ev.respingo || ev.entrouNaAgua) {
+        efeitos.respingo(
+          estadoAndar.x + (ev.respingo ? fx * 0.7 : 0),
+          V.NIVEL_DA_AGUA + 0.1,
+          estadoAndar.z + (ev.respingo ? fz * 0.7 : 0),
+          { quantidade: ev.entrouNaAgua ? 12 : 8 },
+        );
         tocar('respingo');
       }
       let quebrouPedra = false;
@@ -874,11 +930,13 @@ if (!rend) {
         capitulos: CAPITULOS_PRONTOS,
       });
 
-      const avancou = evEstrelas.coletadas.length > 0
+      const avancou = avancouAcao
+        || evEstrelas.coletadas.length > 0
         || quebrouPedra
         || Boolean(evMissoes.pegou)
         || evMissoes.entregou.length > 0
         || Boolean(evMissoes.concluiu);
+      avancouAcao = false;
       ajudaCtrl.atualizar(dt, { avancou });
       marcas.atualizar(dt, estadoAndar);
       const emEclosao = missoes3d.atualizarEclosao(dt, t, camera, {

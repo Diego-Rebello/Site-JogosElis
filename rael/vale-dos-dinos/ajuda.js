@@ -96,7 +96,8 @@ export function escolherAlvoAjuda({
     if (pegas.has(e.id)) continue;
     const podeAgora = podePegarEstrela(e, { especie: dino, caida: caidas.has(e.id), quebrada: estadoEstrelas?.quebradas?.has(e.id) })
       || (e.como === 'rugido' && dino === 'rex')
-      || (e.como === 'cabecada' && dino === 'tri');
+      || (e.como === 'cabecada' && dino === 'tri')
+      || (e.como === 'pescoco' && dino === 'braq');
     if (!podeAgora) continue;
     const d = Math.hypot(e.x - x, e.z - z);
     if (d < estrelaDist) {

@@ -113,6 +113,7 @@ function construtor(ossosDef, cfg) {
     const pai = o.pai ? ossos[indice[o.pai]] : null;
     ossos[i].position.copy(ossos[i].userData.repouso);
     if (pai) { ossos[i].position.sub(pai.userData.repouso); pai.add(ossos[i]); }
+    ossos[i].userData.posLocal = ossos[i].position.clone();
   });
   const partes = [];
 
@@ -509,14 +510,16 @@ export function descartarDino(dino) {
 }
 
 /**
- * Pose. `modo`: parado | andar | rugir | cabecada | comer | voar. `t` em segundos; `passo` é a fase
+ * Pose. `modo`: parado | andar | rugir | cabecada | esticar | comer | voar. `t` em segundos; `passo` é a fase
  * da passada em radianos (vem da distância andada, para o pé não patinar); `forca` de 0 a 1. `pernas` faz as
  * pernas andarem junto com outro gesto (a corridinha da cabeçada).
  */
 export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0 } = {}) {
   const o = dino.ossos;
-  for (const b of Object.values(o)) b.rotation.set(0, 0, 0);
-  o.quadril.position.copy(o.quadril.userData.repouso);
+  for (const b of Object.values(o)) {
+    b.rotation.set(0, 0, 0);
+    if (b.userData.posLocal) b.position.copy(b.userData.posLocal);
+  }
   const anda = modo === 'andar' ? forca : pernas;
   const respira = Math.sin(t * 2.1);
   const s = Math.sin(passo);
@@ -537,6 +540,17 @@ export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro
     if (o.boca) o.boca.rotation.x = 0.62 * forca;
   } else if (modo === 'cabecada') {
     o.peito.rotation.x = 0.1 * forca; o.pescoco.rotation.x = 0.3 * forca; o.cabeca.rotation.x = 0.25 * forca;
+  } else if (modo === 'esticar' && o.pescoco2 && o.pescoco3) {
+    o.peito.rotation.x = -0.10 * forca;
+    o.pescoco.rotation.x = -0.15 * forca;
+    o.pescoco2.rotation.x = -0.08 * forca;
+    o.pescoco3.rotation.x = -0.04 * forca;
+    o.cabeca.rotation.x = 0.16 * forca;
+    if (o.boca) o.boca.rotation.x = 0.22 * forca;
+    o.pescoco.position.y += 0.14 * forca;
+    o.pescoco2.position.y += 0.24 * forca;
+    o.pescoco3.position.y += 0.24 * forca;
+    o.cabeca.position.y += 0.22 * forca;
   } else if (modo === 'comer' && o.boca) {
     o.boca.rotation.x = 0.16 + 0.14 * Math.sin(t * 9);
   } else if (o.boca) o.boca.rotation.x = 0.05;

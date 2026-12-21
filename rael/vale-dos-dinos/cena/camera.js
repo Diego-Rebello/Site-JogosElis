@@ -1,6 +1,7 @@
 // camera.js — câmera de trás do Vale dos Dinos (Etapa 0D).
 // Inspirado em Games/ilhas-dos-dragoes/cena/camera.js e tabela 4.2 do PLANO-P21.
 import * as THREE from 'three';
+import { NIVEL_DA_AGUA } from '../vale.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
@@ -36,7 +37,9 @@ export function resolverPosicaoCamera({
   const fx = Math.sin(rad);
   const fz = -Math.cos(rad);
   let dist = c.dist;
-  const yCheio = Math.max(y + c.alt, alturaDoChao(x - fx * c.dist, z - fz * c.dist) + ALTURA_MINIMA_CHAO);
+  const cxCheio = x - fx * c.dist;
+  const czCheio = z - fz * c.dist;
+  const yCheio = Math.max(y + c.alt, Math.max(NIVEL_DA_AGUA, alturaDoChao(cxCheio, czCheio)) + ALTURA_MINIMA_CHAO);
   const yCorpo = y + c.mira * 0.9;
 
   for (let i = 0; i < obstaculos.length; i += 1) {
@@ -60,7 +63,8 @@ export function resolverPosicaoCamera({
 
   const cx = x - fx * dist;
   const cz = z - fz * dist;
-  const cy = Math.max(y + c.alt, alturaDoChao(cx, cz) + ALTURA_MINIMA_CHAO);
+  const pisoCam = Math.max(NIVEL_DA_AGUA, alturaDoChao(cx, cz));
+  const cy = Math.max(y + c.alt, pisoCam + ALTURA_MINIMA_CHAO);
   const mx = x + fx * 4.5;
   const my = y + c.mira;
   const mz = z + fz * 4.5;
@@ -139,9 +143,9 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
 
   function iniciarViagem(ponto, { de = null, movimentoReduzido = false } = {}) {
     if (!ponto || viagem) return; // já está indo: outro aperto não faz a câmera pular de volta
-    const py = ponto.y ?? alturaDoChao(ponto.x, ponto.z);
+    const py = ponto.y ?? Math.max(NIVEL_DA_AGUA, alturaDoChao(ponto.x, ponto.z));
     const { x: camX, z: camZ } = escolherLadoDaViagem(ponto, de ?? posAtual, listaObstaculos);
-    const camY = Math.max(py + VIAGEM.alt, alturaDoChao(camX, camZ) + ALTURA_MINIMA_CHAO + 2);
+    const camY = Math.max(py + VIAGEM.alt, Math.max(NIVEL_DA_AGUA, alturaDoChao(camX, camZ)) + ALTURA_MINIMA_CHAO + 2);
     viagem = {
       pos: new THREE.Vector3(camX, camY, camZ),
       mira: new THREE.Vector3(ponto.x, py + 1.4, ponto.z),
@@ -168,7 +172,7 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
   function olharNaViagem(mira) {
     miraDaViagem.copy(mira);
     // Entre um lugar e outro pode haver morro ou o vulcão: a câmera passa por cima.
-    camera.position.y = Math.max(camera.position.y, alturaDoChao(camera.position.x, camera.position.z) + ALTURA_MINIMA_CHAO);
+    camera.position.y = Math.max(camera.position.y, Math.max(NIVEL_DA_AGUA, alturaDoChao(camera.position.x, camera.position.z)) + ALTURA_MINIMA_CHAO);
     camera.lookAt(miraDaViagem);
   }
 
@@ -255,8 +259,8 @@ export function criarCamera(camera, canvas, { alturaDoChao, obstaculos = [] } = 
     if (!movimentoReduzido && estado.correndo) {
       posAtual.y += Math.sin(estado.passo * 2) * 0.04;
     }
-    // Garantia pós-interpolação: nunca entra no chão mesmo subindo ou descendo morro rápido.
-    posAtual.y = Math.max(posAtual.y, alturaDoChao(posAtual.x, posAtual.z) + ALTURA_MINIMA_CHAO);
+    // Garantia pós-interpolação: nunca entra no chão nem abaixo da água mesmo subindo ou descendo morro rápido.
+    posAtual.y = Math.max(posAtual.y, Math.max(NIVEL_DA_AGUA, alturaDoChao(posAtual.x, posAtual.z)) + ALTURA_MINIMA_CHAO);
 
     if (Math.abs(camera.fov - r.fov) > 0.05) {
       camera.fov = r.fov;

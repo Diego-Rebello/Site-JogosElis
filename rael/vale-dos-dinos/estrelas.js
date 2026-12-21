@@ -6,6 +6,7 @@ import * as V from './vale.js';
 export const RAIO_IMA = 2.4;
 export const RAIO_AVISO = 2.8;
 export const RAIO_RUGIDO_ESTRELA = 7.0;
+export const RAIO_PESCOCO_ESTRELA = 3.6;
 export const DURACAO_VOO_ESTRELA = 0.24;
 
 const GRAVIDADE = 18;
@@ -34,13 +35,61 @@ export function criarEstadoEstrelas(salvo = {}, { capitulos = CAPITULOS_PRONTOS 
   };
 }
 
-export function podePegarEstrela(estrela, { caida = false, quebrada = false, voando = false } = {}) {
+export function podePegarEstrela(estrela, { especie = 'rex', caida = false, quebrada = false, voando = false } = {}) {
   if (!estrela) return false;
   if (estrela.como === 'chao') return true;
   if (estrela.como === 'rugido') return caida;
   if (estrela.como === 'cabecada') return Boolean(quebrada);
+  if (estrela.como === 'agua') return especie === 'braq';
   if (estrela.como === 'voo') return voando;
   return false;
+}
+
+export function pegarEstrelasComPescoco(
+  estado,
+  {
+    x,
+    z,
+    rumo = null,
+    especie = 'braq',
+    capitulos = CAPITULOS_PRONTOS,
+  } = {},
+) {
+  const coletadas = [];
+  let completouRegiao = null;
+  if (especie !== 'braq') return { coletadas, completouRegiao };
+
+  const rad = rumo !== null ? (rumo * Math.PI) / 180 : null;
+  const hx = rad !== null ? x + Math.sin(rad) * 2.0 : x;
+  const hz = rad !== null ? z - Math.cos(rad) * 2.0 : z;
+
+  const disponiveis = estrelasDisponiveis(capitulos);
+  for (const e of disponiveis) {
+    if (e.como !== 'pescoco') continue;
+    if (estado.pegas.has(e.id)) continue;
+    const pertoCorpo = Math.hypot(e.x - x, e.z - z) <= RAIO_PESCOCO_ESTRELA;
+    const pertoCabeca = rad !== null && Math.hypot(e.x - hx, e.z - hz) <= 2.8;
+    if (!pertoCorpo && !pertoCabeca) continue;
+
+    estado.pegas.add(e.id);
+    estado.ultimaPegaId = e.id;
+    estado.voando.push({
+      id: e.id,
+      deX: e.x,
+      deY: V.alturaDaEstrela(e),
+      deZ: e.z,
+      idade: 0,
+      duracao: DURACAO_VOO_ESTRELA,
+    });
+    coletadas.push(e);
+
+    const resumo = resumoRegiao(estado, e.regiao, { capitulos });
+    if (resumo.total > 0 && resumo.pegas === resumo.total && !estado.regioesCompletas.has(e.regiao)) {
+      estado.regioesCompletas.add(e.regiao);
+      completouRegiao = e.regiao;
+    }
+  }
+  return { coletadas, completouRegiao };
 }
 
 export function quebrarEstrelaCabecada(estado, estrelaId, { capitulos = CAPITULOS_PRONTOS } = {}) {
