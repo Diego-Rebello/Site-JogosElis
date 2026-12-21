@@ -44,6 +44,15 @@ import {
 import {
   ETAPAS_AZUL, LUGAR_DO_CANTO_GRAVE, atualizarBaleiaAzul, criarFilhoteBaleia, lanternaAcesaAzul,
 } from '../alem-fase4.js';
+import {
+  ILHA_DA_NEVOA, LUGARES_NEVOA,
+} from '../ilha-da-nevoa.js';
+import {
+  modeloDragaoNevoa, nevoaPuxada, nuvensDaPassagem, presenteNoChao,
+} from './pecas-nevoa.js';
+import {
+  DURACAO_CENA_FINAL, estadoVisualDragaoNevoa, presentesEntregues, todosPresentesComEla,
+} from '../alem-fase5.js';
 
 /**
  * As caixas que cobrem a parede de névoa, em 12 fatias de norte a sul, com folga para as bolas que balançam.
@@ -114,6 +123,11 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   parede.position.set(folha === 1 ? PASSAGEM.ida.x : PASSAGEM.volta.x, 0, 0);
   parede.visible = folha === 2;
   grupo.add(parede);
+
+  const nuvensLimpas = nuvensDaPassagem({ lado: folha === 1 ? -1 : 1 });
+  nuvensLimpas.position.set(folha === 1 ? PASSAGEM.ida.x : PASSAGEM.volta.x, 0, 0);
+  nuvensLimpas.visible = false;
+  grupo.add(nuvensLimpas);
   // A parede tem 21 mil triângulos e uma esfera em volta que pega a câmera no acampamento: o three desenhava
   // tudo mesmo com ela atrás da jogadora. As caixas, conferidas com o que a câmera vê, tiram a parede do desenho.
   const caixasDaParede = caixasDaParedeDeNevoa(folha);
@@ -182,6 +196,16 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   let etapaAzulVista = null;
   let vooDoAgua = null;
   let puloDoFujaoAgua = null;
+  let grupoNevoa = null;
+  let dragaoNevoa = null;
+  let nevoaPuxadaMalha = null;
+  let anelMarcaNevoa = null;
+  const presentesNevoa = {};
+  let finalAtivo = false;
+  let grupoChegada14 = null;
+  const estatuas14 = [];
+  let passeioFilhote = null;
+  let passeioFilhoteEspecie = null;
   let ultimaPosicao = null;
   const colunasDaCamera = [];
   const trilhasCena = [];
@@ -435,6 +459,57 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
       conchaMalha.visible = false;
       grupoAzul.add(conchaMalha);
     }
+
+    if (ilhaPronta('nevoa')) {
+      grupoNevoa = new THREE.Group();
+      grupoNevoa.name = 'alem-ilha-nevoa';
+      grupo.add(grupoNevoa);
+
+      dragaoNevoa = modeloDragaoNevoa();
+      dragaoNevoa.position.set(LUGARES_NEVOA.dragao.x, LUGARES_NEVOA.dragao.altura, LUGARES_NEVOA.dragao.z);
+      dragaoNevoa.rotation.y = -Math.PI / 2;
+      grupoNevoa.add(dragaoNevoa);
+
+      nevoaPuxadaMalha = nevoaPuxada();
+      nevoaPuxadaMalha.position.set(LUGARES_NEVOA.cabeca.x, 2, LUGARES_NEVOA.cabeca.z);
+      grupoNevoa.add(nevoaPuxadaMalha);
+
+      for (const m of LUGARES_NEVOA.marcas) {
+        const pm = presenteNoChao(m.id);
+        pm.position.set(m.x, chao(m.x, m.z), m.z);
+        pm.visible = false;
+        grupoNevoa.add(pm);
+        presentesNevoa[m.id] = pm;
+      }
+
+      anelMarcaNevoa = new THREE.Mesh(
+        new THREE.RingGeometry(1.8, 2.5, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffe066, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }),
+      );
+      anelMarcaNevoa.rotation.x = -Math.PI / 2;
+      anelMarcaNevoa.visible = false;
+      grupoNevoa.add(anelMarcaNevoa);
+
+      grupoChegada14 = new THREE.Group();
+      grupoChegada14.name = 'alem-chegada-14';
+      grupoChegada14.visible = false;
+      const especies14 = ['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua'];
+      LUGARES_NEVOA.chegada14.forEach((pos, idx) => {
+        const esp = especies14[idx % especies14.length];
+        const dr = montarDragao({ especie: esp, idade: idx < 7 ? 1 : 0 });
+        aplicarPose(dr, 'sentado', 0.97, { noAr: false });
+        const est = estatuaDoDragao(dr);
+        for (const mm of est.children) {
+          mm.castShadow = false;
+          mm.receiveShadow = false;
+        }
+        est.position.set(pos.x, chao(pos.x, pos.z), pos.z);
+        est.rotation.y = pos.giro;
+        grupoChegada14.add(est);
+        estatuas14.push(est);
+      });
+      grupoNevoa.add(grupoChegada14);
+    }
   }
 
   /** O dragão-folha: no acampamento até a conversa; depois voa para o posto do vale na frente dela (W3). */
@@ -551,7 +626,9 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
   } = {}) {
     const tVisual = movimentoReduzido ? 0 : t;
     const aberta = Boolean(estado?.alem?.aberta);
-    parede.visible = (folha === 2
+    const terminouAlem = estado?.alem?.etapa === 'fim';
+    nuvensLimpas.visible = aberta && terminouAlem && (folha === 1 || !posCam || (posCam.x - PASSAGEM.volta.x) <= fimNevoa + 60) && paredeNaVista(camera);
+    parede.visible = !terminouAlem && (folha === 2
       ? (!posCam || (posCam.x - PASSAGEM.volta.x) <= fimNevoa + 60)
       : aberta) && paredeNaVista(camera);
     if (parede.visible) {
@@ -835,6 +912,61 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
         }
         etapaAzulVista = estado?.alem ? (etapaA ?? 'amigo') : null;
       }
+
+      if (grupoNevoa && dragaoNevoa) {
+        const etapaGeral = estado?.alem?.etapa;
+        const descoberta = Boolean(estado?.alem?.mesa?.includes?.('nevoa')) || ['morro', 'nome', 'festa', 'fim'].includes(etapaGeral);
+        const vis = estadoVisualDragaoNevoa(estado);
+        const posD = vis.pos;
+        const distD = posCam ? Math.hypot(posD.x - posCam.x, posD.z - posCam.z) : 0;
+        const pertoD = vis.noMar ? distD <= fimNevoa + 160 : ilhaVisivelNaNevoa(ILHA_DA_NEVOA, posCam, fimNevoa, 80);
+        grupoNevoa.visible = descoberta && (pertoD || finalAtivo);
+        if (grupoNevoa.visible && !finalAtivo) {
+          dragaoNevoa.position.set(posD.x, posD.y, posD.z);
+          dragaoNevoa.rotation.y = posD.giro;
+          dragaoNevoa.userData.atualizar(tVisual, {
+            respirar: vis.respirar && !movimentoReduzido,
+            olhoAberto: vis.olhoAberto,
+            cabecaErguida: vis.cabecaErguida,
+            musgoEscorregando: vis.musgoEscorregando && !movimentoReduzido,
+            noMar: vis.noMar,
+          });
+          nevoaPuxadaMalha?.userData?.atualizar(tVisual, 0);
+          for (const m of LUGARES_NEVOA.marcas) {
+            if (presentesNevoa[m.id]) {
+              presentesNevoa[m.id].visible = !vis.noMar && estado?.alem?.presentes?.[m.id] === 'entregue';
+            }
+          }
+          if (anelMarcaNevoa) {
+            const entregues = presentesEntregues(estado);
+            const proxMarca = etapaGeral === 'morro' && todosPresentesComEla(estado)
+              ? LUGARES_NEVOA.marcas[entregues.length]
+              : null;
+            anelMarcaNevoa.visible = Boolean(proxMarca);
+            if (proxMarca) {
+              anelMarcaNevoa.position.set(proxMarca.x, chao(proxMarca.x, proxMarca.z) + 0.14, proxMarca.z);
+            }
+          }
+          if (grupoChegada14) grupoChegada14.visible = false;
+        }
+      }
+
+      // Filhote da Parte 3 acompanhando em passeio do lado de lá (N5D, seção 3.8).
+      const pass = estado?.passeioParte3;
+      if (pass?.amigoId) {
+        if (!passeioFilhote || passeioFilhoteEspecie !== pass.amigoId) {
+          if (passeioFilhote) grupo.remove(passeioFilhote.raiz);
+          passeioFilhote = montarDragao({ especie: pass.amigoId, idade: 0 });
+          passeioFilhoteEspecie = pass.amigoId;
+          grupo.add(passeioFilhote.raiz);
+        }
+        passeioFilhote.raiz.visible = true;
+        passeioFilhote.raiz.position.set(pass.x, pass.y, pass.z);
+        passeioFilhote.raiz.rotation.y = Math.PI - ((pass.direcao ?? 0) * Math.PI) / 180;
+        aplicarPose(passeioFilhote, pass.noChao ? 'sentado' : 'voando', movimentoReduzido ? 0.97 : t, { noAr: !pass.noChao });
+      } else if (passeioFilhote) {
+        passeioFilhote.raiz.visible = false;
+      }
     }
 
     if (travessia) {
@@ -859,6 +991,37 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
    * para lá; de manhã, a leste. Ela olha a cena do ar, ao lado da câmera.
    */
   function quadroDaCena(tipo, tempo, estado, camera) {
+    if (tipo === 'nevoa-final' && dragaoNevoa) {
+      finalAtivo = true;
+      if (grupoNevoa) grupoNevoa.visible = true;
+      const u = Math.min(1, tempo / DURACAO_CENA_FINAL);
+      const puxar = u < 0.35 ? u / 0.35 : Math.max(0, 1 - (u - 0.35) / 0.35);
+      const lev = Math.min(1, u / 0.3);
+      dragaoNevoa.position.set(LUGARES_NEVOA.dragao.x, LUGARES_NEVOA.dragao.altura, LUGARES_NEVOA.dragao.z);
+      dragaoNevoa.rotation.y = -Math.PI / 2;
+      dragaoNevoa.userData.atualizar(tempo, {
+        respirar: true,
+        olhoAberto: 1,
+        cabecaErguida: 1,
+        levantando: lev,
+      });
+      nevoaPuxadaMalha?.userData?.atualizar(tempo, puxar);
+      if (grupoChegada14) {
+        grupoChegada14.visible = u >= 0.28;
+        const k = Math.min(1, Math.max(0, (u - 0.28) / 0.42));
+        estatuas14.forEach((est, i) => {
+          const destino = LUGARES_NEVOA.chegada14[i];
+          const x = destino.x - (1 - k) * 90;
+          const y = chao(destino.x, destino.z) + (1 - k) * 32;
+          est.position.set(x, y, destino.z);
+        });
+      }
+      camera.position.set(2012 - u * 16, 22 + u * 8, 86 + u * 10);
+      camera.fov = 56;
+      camera.updateProjectionMatrix();
+      camera.lookAt(2095, 14, 20);
+      return { ela: { x: 2042, y: chao(2042, 20), z: 20, direcao: 90, modo: 'chao' } };
+    }
     if (tipo !== 'azul-salto' || !baleiaMae) return null;
     saltoAtivo = true;
     const deManha = (estado?.relogio?.hora ?? 17.5) < 12;
@@ -918,11 +1081,14 @@ export function criarCenaDoAlem(cena, { folha = 1 } = {}) {
     filhotePerdido: () => filhoteEstado,
     dispararOndaMae: () => { ondas.mae = { t: -0.9, dura: 3.2 }; },
     dispararOndaGrave: () => { ondas.grave = { t: -3.6, dura: 3.6 }; },
-    duracaoDaCena: tipo => (tipo === 'azul-salto' ? DURACAO_DO_SALTO : null),
+    duracaoDaCena: tipo => (tipo === 'azul-salto' ? DURACAO_DO_SALTO : (tipo === 'nevoa-final' ? DURACAO_CENA_FINAL : null)),
     quadroDaCena,
     encerrarCenas: () => {
       saltoAtivo = false;
+      finalAtivo = false;
       if (respingos) respingos.visible = false;
+      if (nevoaPuxadaMalha) nevoaPuxadaMalha.userData.atualizar(0, 0);
+      if (grupoChegada14) grupoChegada14.visible = false;
       for (const b of [baleiaMae, baleiaFilhote]) b?.rotation.set(0, 0, 0, 'XYZ');
     },
     atualizar,

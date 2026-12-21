@@ -105,6 +105,9 @@ export function ilhaVisivelNaNevoa(ilha, posCam, fimNevoa, folga = 60) {
 export function nevoaAlvoFolha2(estado, pos, fatorNoite = 0) {
   const n = Math.max(0, Math.min(1, fatorNoite));
   const lerp = (a, b) => a + (b - a) * n;
+  if (estado?.alem?.etapa === 'morro' && (estado?.alem?.dados?.sustoT ?? 0) > 0) {
+    return [12, 48];
+  }
   if (estado?.alem?.etapa === 'fim') {
     return [lerp(90, 80), 1100];
   }
