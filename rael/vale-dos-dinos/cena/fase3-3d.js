@@ -1,5 +1,4 @@
-// fase3-3d.js — peças 3D da Fase 3 (Etapa 3B: Missão 7 — Banho dos filhotes).
-// Nas etapas 3C e 3D entram também M8 (Escorregador) e M9 (Esqueleto gigante).
+// fase3-3d.js — peças 3D da Fase 3: Banho (M7), Escorregador (M8) e Esqueleto gigante (M9).
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
 import { FIGURA_FILHOTE, FIGURA_GOTA, MISSAO_POR_ID } from '../dados.js';
@@ -9,13 +8,16 @@ import * as V from '../vale.js';
 import { criarDino, posar } from './dinos.js';
 
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
-const DIST_VISIVEL = 60;
 const DURACAO_JATO_S = 0.55;
+const CHEGADA_DO_JATO = 0.6; // parte da duração em que a primeira água toca o filhote
 const GOTAS_JATO = 16;
 const VEL_CHEGADA = 4.0;
+const DURACAO_ENCAIXE_S = 0.6;
+const DURACAO_ABANO_S = 1.6;
 const POS_ESQUELETO = V.PONTO_POR_ID['m9-esqueleto'];
 const GIRO_ESQUELETO = -2.3;
 const PIVO_RABO_M9 = [0, 3.6, -2.5];
+const OPACIDADE_SOMBRA = 0.42; // com 0,24 as peças que faltam não apareciam contra a serra
 const OFFSET_CABECA_OSSO = Object.freeze({ rex: 0.72, tri: 0.78, braq: 0.58, ptero: 0.52 });
 
 /** As 3 pedras altas da Missão 8 e o esqueleto gigante da Missão 9 seguram o dino e entram no A*. */
@@ -37,13 +39,13 @@ export const OBSTACULOS_FASE3 = Object.freeze([
 ]);
 
 /** Monta as 5 peças anatômicas do esqueleto gigante da referência P21: cabeca, costela, perna, rabo, braco. */
-function criarPecasEsqueleto() {
+function criarPecasEsqueleto({ longe = false } = {}) {
   const mOsso = P.mat(0xfff3dc, { roughness: 0.7 });
   const mOlho = P.mat(0x5b4636);
   const esp = t => [0, 3.4 + Math.sin(t * Math.PI) * 1.4 - (t < 0.3 ? (0.3 - t) * 8 : 0) + (t > 0.8 ? (t - 0.8) * 9 : 0), -7 + t * 13];
   const osso = (alvo, a, b, r) => {
     const [A, B] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
-    const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, A.distanceTo(B), 4, 8), mOsso);
+    const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, A.distanceTo(B), longe ? 1 : 4, longe ? 5 : 8), mOsso);
     o.position.copy(A).lerp(B, 0.5);
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
     o.castShadow = true;
@@ -60,18 +62,18 @@ function criarPecasEsqueleto() {
   // 0 · cabeca
   const gCabeca = new THREE.Group();
   for (let i = 12; i <= 14; i += 1) vertebra(gCabeca, i);
-  const cr = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mOsso);
+  const cr = new THREE.Mesh(new THREE.SphereGeometry(1, longe ? 8 : 14, longe ? 6 : 10), mOsso);
   cr.scale.set(0.95, 0.85, 1.1);
   cr.position.set(0, 6, 6.9);
   cr.castShadow = true;
   gCabeca.add(cr);
-  const fo = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.1, 5, 10), mOsso);
+  const fo = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.1, longe ? 2 : 5, longe ? 6 : 10), mOsso);
   fo.rotation.x = Math.PI / 2 + 0.12;
   fo.position.set(0, 5.6, 8);
   fo.castShadow = true;
   gCabeca.add(fo);
   for (const l of [1, -1]) {
-    const o = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), mOlho);
+    const o = new THREE.Mesh(new THREE.SphereGeometry(0.27, longe ? 6 : 12, longe ? 4 : 10), mOlho);
     o.position.set(l * 0.62, 6.2, 7.55);
     gCabeca.add(o);
   }
@@ -90,7 +92,7 @@ function criarPecasEsqueleto() {
         [l * R * 1.02, y - 2, z + 0.1],
         [l * R * 0.45, y - 3, z + 0.25],
       ].map(p => new THREE.Vector3(...p)));
-      const o = new THREE.Mesh(new THREE.TubeGeometry(c, 12, 0.14, 7), mOsso);
+      const o = new THREE.Mesh(new THREE.TubeGeometry(c, longe ? 5 : 12, 0.14, longe ? 4 : 7), mOsso);
       o.castShadow = true;
       gCostela.add(o);
     }
@@ -149,15 +151,15 @@ const CORES_FILHOTES_M8 = [
 
 /** Folga vertical acima de cada osso do Braquiossauro para o filhote escorregar sem atravessar o corpo. */
 export const FOLGA_OSSO_BRAQ = Object.freeze({
-  cabeca: 0.48,
-  pescoco3: 0.42,
-  pescoco2: 0.48,
-  pescoco: 0.62,
+  cabeca: 0.6,
+  pescoco3: 0.6,
+  pescoco2: 0.56,
+  pescoco: 0.66,
   peito: 0.92,
   quadril: 1.02,
-  cauda1: 0.58,
-  cauda2: 0.36,
-  cauda3: 0.26,
+  cauda1: 0.7,
+  cauda2: 0.5,
+  cauda3: 0.32,
 });
 
 const ORDEM_OSSOS_ESCORREGADOR = [
@@ -203,17 +205,53 @@ const CORES_FILHOTES_M7 = [
   ['tri', 0xf2849e, 0xc74d6e],
 ];
 
-const OFFSETS_LAMA = [
-  [0.26, 0.55, 0.14],
-  [-0.24, 0.62, -0.08],
-  [0.08, 0.72, -0.28],
-  [-0.14, 0.42, 0.34],
-];
+const OLHOS = { tri: [0.34, 1.62, 1.74, 0.24], rex: [0.32, 2.8, 1.5, 0.27] }; // [±x, y, z, raio] no modelo
+const COR_LAMA = new THREE.Color(0x6b4423);
 
-function recortarForaDaVista(dino, raio = 3.2) {
-  dino.malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, dino.bebe ? 0.9 : 1.8, 0), raio);
+/**
+ * As cores da pele com manchas de lama por cima, menos nos olhos. Fica na própria pele: acompanha o corpo quando
+ * ele corre e não custa nenhuma chamada de desenho.
+ */
+function coresComLama(dino) {
+  const { position: p, color } = dino.malha.geometry.attributes;
+  const [ox, oy, oz, or] = OLHOS[dino.especie];
+  const cores = color.clone();
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i += 1) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    if (Math.hypot(Math.abs(x) - ox, y - oy, z - oz) < or) continue;
+    const mancha = Math.sin(x * 4.3 + 1.1) * Math.sin(y * 3.7 - 0.4) + Math.sin(z * 3.1 + x * 1.7) * 0.6 + Math.sin(y * 6.1 + z * 5.3) * 0.3;
+    const baixo = Math.max(0, 1 - y / 1.1) * 0.7; // patas e barriga, que encostam no chão, ficam mais sujas
+    const forca = Math.min(1, Math.max(0, (mancha + baixo - 0.05) * 5));
+    c.fromBufferAttribute(color, i).lerp(COR_LAMA, forca * 0.92);
+    cores.setXYZ(i, c.r, c.g, c.b);
+  }
+  return cores;
+}
+
+/** Esfera na escala do modelo, com folga para o pulo e para o pescoço do Braquiossauro. */
+function recortarForaDaVista(dino) {
+  dino.malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.4, 0), 4.6);
   dino.malha.frustumCulled = true;
   return dino;
+}
+
+/** Pedra alta de lados tortos: um cilindro liso parecia um toco de árvore. Topo plano, para o filhote ficar em pé. */
+function geoPedraAlta() {
+  const g = new THREE.CylinderGeometry(1.4, 2.05, 4.3, 9, 4);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    if (Math.hypot(x, z) < 1e-3) continue;
+    const ang = Math.round((Math.atan2(z, x) * 9) / (Math.PI * 2));
+    const topo = y > 2.1;
+    // mesma conta para vértices repetidos na emenda, senão a pedra abre
+    const torto = Math.sin(((ang + 9) % 9) * 2.7 + Math.round(y * 10) * 1.9);
+    const k = 1 + torto * (topo ? 0.05 : 0.09);
+    p.setXYZ(i, x * k, topo ? y : y + torto * 0.16, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
 export function criarFase3_3d() {
@@ -229,7 +267,6 @@ export function criarFase3_3d() {
   // ---- Missão 7: mamãe Braquiossauro na praia e 3 filhotes com lama
   const m7MaePos = V.PONTO_POR_ID['m7-praia'];
   const m7Mae = recortarForaDaVista(criarDino('braq', { detalhe: 'leve' }));
-  m7Mae.malha.castShadow = false; // mantém corredor entre M7 e M8 <= 250 mil triângulos
   m7Mae.raiz.scale.setScalar(0.78);
   m7Mae.raiz.position.set(m7MaePos.x, V.alturaDoChao(m7MaePos.x, m7MaePos.z), m7MaePos.z);
   m7Mae.raiz.rotation.y = giroDoRumo(240);
@@ -238,27 +275,15 @@ export function criarFase3_3d() {
   const filhotesM7 = ['m7-filhote-1', 'm7-filhote-2', 'm7-filhote-3'].map((id, i) => {
     const p = V.PONTO_POR_ID[id];
     const [especie, cor, escuro] = CORES_FILHOTES_M7[i];
-    const dino = recortarForaDaVista(criarDino(especie, { bebe: true, cor, escuro }), 2.0);
-    dino.malha.castShadow = false; // mantém a cena do lago <= 250 mil triângulos olhando para oeste
+    const dino = recortarForaDaVista(criarDino(especie, { bebe: true, cor, escuro }));
     const rumo = 220 + i * 28;
     dino.raiz.position.set(p.x, V.alturaDoChao(p.x, p.z), p.z);
     dino.raiz.rotation.y = giroDoRumo(rumo);
     grupo.add(dino.raiz);
-    return { id, origem: p, rumo, dino, indice: i, limpo: false, sacodeTimer: 0 };
+    const limpa = dino.malha.geometry.attributes.color;
+    dino.malha.geometry.setAttribute('color', coresComLama(dino));
+    return { id, origem: p, rumo, dino, indice: i, limpa, limpo: false, sacodeTimer: 0 };
   });
-
-  // ---- Manchas de lama nos filhotes sujos (1 InstancedMesh, 0 chamadas quando limpos)
-  const lamaMalha = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.16, 6, 5),
-    new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.95 }),
-    filhotesM7.length * OFFSETS_LAMA.length,
-  );
-  lamaMalha.castShadow = false;
-  lamaMalha.receiveShadow = false;
-  lamaMalha.frustumCulled = false;
-  lamaMalha.count = 0;
-  lamaMalha.visible = false;
-  grupo.add(lamaMalha);
 
   // ---- Bolha azul na boca do Braquiossauro quando cheia (1..3 cargas)
   const bolhaBoca = new THREE.Mesh(
@@ -306,7 +331,7 @@ export function criarFase3_3d() {
     flatShading: true,
   });
   const pedrasAltas = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(1.45, 2.05, 4.3, 8, 1),
+    geoPedraAlta(),
     matPedraAlta,
     V.PEDRAS_ESCORREGADOR.length,
   );
@@ -326,15 +351,13 @@ export function criarFase3_3d() {
 
   const m8MaePos = V.PONTO_POR_ID['m8-mae'];
   const m8Mae = recortarForaDaVista(criarDino('tri', { detalhe: 'leve' }));
-  m8Mae.malha.castShadow = false; // mantém a cena da M8 <= 250 mil triângulos em 360°
   m8Mae.raiz.position.set(m8MaePos.x, V.alturaDoChao(m8MaePos.x, m8MaePos.z), m8MaePos.z);
   m8Mae.raiz.rotation.y = giroDoRumo(140);
   grupo.add(m8Mae.raiz);
 
   const filhotesM8 = V.PEDRAS_ESCORREGADOR.map((p, i) => {
     const [especie, cor, escuro] = CORES_FILHOTES_M8[i];
-    const dino = recortarForaDaVista(criarDino(especie, { bebe: true, cor, escuro }), 2.0);
-    dino.malha.castShadow = false;
+    const dino = recortarForaDaVista(criarDino(especie, { bebe: true, cor, escuro }));
     const topoY = V.alturaDoChao(p.x, p.z) + p.altura - 0.1;
     dino.raiz.position.set(p.x, topoY, p.z);
     dino.raiz.rotation.y = giroDoRumo(160 + i * 35);
@@ -350,9 +373,11 @@ export function criarFase3_3d() {
   esqueletoGrupo.name = 'esqueleto-gigante';
   esqueletoGrupo.position.set(POS_ESQUELETO.x, V.alturaDoChao(POS_ESQUELETO.x, POS_ESQUELETO.z), POS_ESQUELETO.z);
   esqueletoGrupo.rotation.y = GIRO_ESQUELETO;
+  esqueletoGrupo.updateMatrix();
   grupo.add(esqueletoGrupo);
 
   const pecasDef = criarPecasEsqueleto();
+  const pecasLonge = criarPecasEsqueleto({ longe: true });
   const vCentro = new THREE.Vector3();
   const vCabecaOsso = new THREE.Vector3();
   let vistaOssosForcada = false;
@@ -374,7 +399,7 @@ export function criarFase3_3d() {
       emissive: 0x000000,
       emissiveIntensity: 0,
       transparent: true,
-      opacity: 0.24,
+      opacity: OPACIDADE_SOMBRA,
       depthWrite: false,
       roughness: 0.9,
     });
@@ -392,9 +417,10 @@ export function criarFase3_3d() {
     const ossoChao = new THREE.Group();
     const miniatura = new THREE.Mesh(def.geo, def.mat);
     miniatura.position.set(-vCentro.x, -vCentro.y, -vCentro.z);
-    miniatura.castShadow = false;
+    miniatura.castShadow = true;
     ossoChao.add(miniatura);
-    ossoChao.scale.setScalar(def.nome === 'costela' ? 0.34 : 0.42);
+    const escalaNoChao = def.nome === 'costela' ? 0.34 : 0.42;
+    ossoChao.scale.setScalar(escalaNoChao);
     ossoChao.position.set(origem.x, V.alturaDoChao(origem.x, origem.z) + 0.72, origem.z);
     grupo.add(ossoChao);
 
@@ -406,6 +432,10 @@ export function criarFase3_3d() {
       sombra,
       matSombra,
       ossoChao,
+      miniatura,
+      escalaNoChao,
+      lugar: vCentro.clone().add(pivo.position).applyMatrix4(esqueletoGrupo.matrix),
+      montada: false,
       origem,
       pulo: null,
     };
@@ -450,7 +480,8 @@ export function criarFase3_3d() {
     return dinoAtivo.raiz.position.clone().add(new THREE.Vector3(0, 4.8, 0));
   }
 
-  function iniciarJato(dinoAtivo, alvo = null) {
+  /** `aoChegar` roda quando a água toca o alvo: é aí que o filhote fica limpo. */
+  function iniciarJato(dinoAtivo, alvo = null, { aoChegar = null } = {}) {
     const de = obterPosicaoBoca(dinoAtivo);
     const para = new THREE.Vector3();
     if (alvo) {
@@ -463,14 +494,13 @@ export function criarFase3_3d() {
       const tz = de.z + fz * 7.0;
       para.set(tx, Math.max(V.NIVEL_DA_AGUA, V.alturaDoChao(tx, tz)) + 0.4, tz);
     }
-    jato = { de, para, idade: 0, duracao: DURACAO_JATO_S };
+    jato = { de, para, idade: 0, duracao: DURACAO_JATO_S, aoChegar };
   }
 
   function iniciarEscorregador(indice, dinoAtivo, { tracarRota = null, aoTerminar = null } = {}) {
     const f = filhotesM8[indice];
     if (!f || !dinoAtivo) return false;
-    posar(dinoAtivo, { modo: 'escorregador', forca: 1 });
-    dinoAtivo.raiz.updateMatrixWorld(true);
+    dinoAtivo.raiz.updateMatrixWorld(true); // já parado, virado para a pedra e na pose
     const ossosMundo = {};
     const vTmp = new THREE.Vector3();
     for (const nome of ORDEM_OSSOS_ESCORREGADOR) {
@@ -513,18 +543,22 @@ export function criarFase3_3d() {
     if (c.i >= c.rota.length) f.chegada = null;
   }
 
+  function limpar(f) {
+    f.limpo = true;
+    f.dino.malha.geometry.setAttribute('color', f.limpa);
+  }
+
   function celebrarEntrega(missaoId, indice) {
     if (missaoId === 'm7' && filhotesM7[indice]) {
-      filhotesM7[indice].limpo = true;
+      limpar(filhotesM7[indice]);
       filhotesM7[indice].sacodeTimer = 1.4;
       festaM7 = 1.3;
     } else if (missaoId === 'm9' && pecasM9[indice]) {
       const pc = pecasM9[indice];
       pc.pulo = {
         de: pc.ossoChao.position.clone(),
-        para: new THREE.Vector3(POS_ESQUELETO.x, V.alturaDoChao(POS_ESQUELETO.x, POS_ESQUELETO.z) + 3.4, POS_ESQUELETO.z),
+        giro: pc.ossoChao.rotation.y,
         idade: 0,
-        duracao: 0.45,
       };
     }
   }
@@ -532,7 +566,7 @@ export function criarFase3_3d() {
   function celebrarConclusao(missaoId) {
     if (missaoId === 'm7') festaM7 = 3.2;
     if (missaoId === 'm8') festaM8 = 3.2;
-    if (missaoId === 'm9') abanoRaboM9 = 1.6;
+    if (missaoId === 'm9') abanoRaboM9 = DURACAO_ENCAIXE_S + DURACAO_ABANO_S; // abana depois de o último osso encaixar
   }
 
   function prepararVistaOssos() {
@@ -557,12 +591,6 @@ export function criarFase3_3d() {
       }));
     }
 
-    const distM7 = camera
-      ? Math.hypot(camera.position.x - m7MaePos.x, camera.position.z - m7MaePos.z)
-      : 0;
-    const visivelM7 = distM7 <= DIST_VISIVEL;
-    m7Mae.raiz.visible = visivelM7;
-
     const sM7 = sustoPorId.get('m7-praia');
     let extraM7 = 0;
     if (festaM7 > 0 && !parado) {
@@ -577,14 +605,10 @@ export function criarFase3_3d() {
       ? estadoMissoes.atual.itens
       : (estadoMissoes?.parciais?.m7 ?? [false, false, false]);
 
-    let lamaIdx = 0;
     for (let i = 0; i < filhotesM7.length; i += 1) {
       const f = filhotesM7[i];
       const sf = sustoPorId.get(f.id);
-      if (m7Concluida || m7Itens[i]) f.limpo = true;
-      f.dino.raiz.visible = visivelM7;
-      if (!visivelM7) continue;
-
+      if ((m7Concluida || m7Itens[i]) && !f.limpo) limpar(f);
       if (f.sacodeTimer > 0 && !parado) {
         f.sacodeTimer = Math.max(0, f.sacodeTimer - dt);
       }
@@ -600,21 +624,7 @@ export function criarFase3_3d() {
       } else {
         f.dino.raiz.rotation.z = 0;
       }
-
-      if (!f.limpo) {
-        for (let k = 0; k < OFFSETS_LAMA.length; k += 1) {
-          const [ox, oy, oz] = OFFSETS_LAMA[k];
-          posTmp.set(f.dino.raiz.position.x + ox, f.dino.raiz.position.y + oy, f.dino.raiz.position.z + oz);
-          escTmp.setScalar(k % 2 ? 0.95 : 1.15);
-          matriz.compose(posTmp, quatTmp, escTmp);
-          lamaMalha.setMatrixAt(lamaIdx, matriz);
-          lamaIdx += 1;
-        }
-      }
     }
-    lamaMalha.count = lamaIdx;
-    lamaMalha.visible = lamaIdx > 0 && visivelM7;
-    if (lamaIdx > 0) lamaMalha.instanceMatrix.needsUpdate = true;
 
     // Bolha azul na boca do Braquiossauro
     const cargas = estadoMissoes?.aguaNaBoca ?? 0;
@@ -632,6 +642,11 @@ export function criarFase3_3d() {
     // Jato d'água animado
     if (jato && !parado) {
       jato.idade += dt;
+      if (jato.aoChegar && jato.idade >= jato.duracao * CHEGADA_DO_JATO) {
+        const { aoChegar } = jato;
+        jato.aoChegar = null;
+        aoChegar();
+      }
       if (jato.idade >= jato.duracao) {
         jato = null;
         jatoMalha.count = 0;
@@ -660,13 +675,6 @@ export function criarFase3_3d() {
     }
 
     // ---- Missão 8: mamãe Tricerátops e filhotes nas pedras altas / escorregando
-    const distM8 = camera
-      ? Math.hypot(camera.position.x - m8MaePos.x, camera.position.z - m8MaePos.z)
-      : 0;
-    const visivelM8 = distM8 <= DIST_VISIVEL + 6;
-    pedrasAltas.visible = visivelM8;
-    m8Mae.raiz.visible = visivelM8;
-
     const sM8 = sustoPorId.get('m8-mae');
     let extraM8 = 0;
     if (festaM8 > 0 && !parado) {
@@ -682,7 +690,6 @@ export function criarFase3_3d() {
       const f = filhotesM8[descidaM8.indice];
       const pt = descidaM8.curva.getPointAt(u);
       const tan = descidaM8.curva.getTangentAt(u);
-      f.dino.raiz.visible = true;
       f.dino.raiz.position.copy(pt);
       f.dino.raiz.rotation.y = Math.atan2(tan.x, tan.z);
       posar(f.dino, { modo: 'parado', t });
@@ -713,8 +720,6 @@ export function criarFase3_3d() {
         sf.noAlto = false;
         mudarDeLugar(sf, LUGAR_ENTREGUE_M8[i]);
       }
-      f.dino.raiz.visible = visivelM8;
-      if (!visivelM8) continue;
       if (f.chegada) {
         andarAteAMamae(f, dt, t);
       } else if (f.salvo) {
@@ -741,9 +746,10 @@ export function criarFase3_3d() {
       for (let i = 0; i < pecasM9.length; i += 1) {
         const pc = pecasM9[i];
         const encaixada = m9Concluida || Boolean(m9Itens[i]);
+        pc.montada = encaixada;
         pc.solida.visible = encaixada && !pc.pulo;
-        pc.solida.castShadow = distM9 <= 55;
-        pc.sombra.visible = !encaixada || Boolean(pc.pulo);
+        const nitidez = 1 - Math.min(1, Math.max(0, (distM9 - 50) / 15)); // de longe a sombra clara some aos poucos
+        pc.sombra.visible = (!encaixada || Boolean(pc.pulo)) && (nitidez > 0 || carregandoM9 === i);
 
         if (pc.sombra.visible) {
           if (carregandoM9 === i) {
@@ -752,19 +758,23 @@ export function criarFase3_3d() {
             pc.matSombra.emissiveIntensity = 0.85;
             pc.matSombra.opacity = 0.62 + (parado ? 0 : Math.sin(t * 6) * 0.16);
           } else {
-            pc.matSombra.color.setHex(0xf7ecd4);
-            pc.matSombra.emissive.setHex(0x000000);
-            pc.matSombra.emissiveIntensity = 0;
-            pc.matSombra.opacity = 0.24;
+            pc.matSombra.color.setHex(0xfffaf0);
+            pc.matSombra.emissive.setHex(0xfff3dc);
+            pc.matSombra.emissiveIntensity = 0.3;
+            pc.matSombra.opacity = OPACIDADE_SOMBRA * nitidez;
           }
         }
 
         if (pc.pulo && !parado) {
           pc.pulo.idade += dt;
-          const u = Math.min(1, pc.pulo.idade / pc.pulo.duracao);
+          // Cresce e vira no ar até cair exatamente no lugar dele.
+          const u = Math.min(1, pc.pulo.idade / DURACAO_ENCAIXE_S);
+          const falta = GIRO_ESQUELETO - pc.pulo.giro;
           pc.ossoChao.visible = true;
-          pc.ossoChao.position.lerpVectors(pc.pulo.de, pc.pulo.para, u);
+          pc.ossoChao.position.lerpVectors(pc.pulo.de, pc.lugar, u);
           pc.ossoChao.position.y += Math.sin(u * Math.PI) * 1.8;
+          pc.ossoChao.rotation.y = pc.pulo.giro + Math.atan2(Math.sin(falta), Math.cos(falta)) * u;
+          pc.ossoChao.scale.setScalar(pc.escalaNoChao + (1 - pc.escalaNoChao) * u);
           if (u >= 1) pc.pulo = null;
         } else if (encaixada) {
           pc.ossoChao.visible = false;
@@ -775,7 +785,7 @@ export function criarFase3_3d() {
           pc.ossoChao.position.set(vCabecaOsso.x, vCabecaOsso.y + (OFFSET_CABECA_OSSO[dinoAtivo.especie] ?? 0.72), vCabecaOsso.z);
           pc.ossoChao.rotation.y = parado ? 0 : t * 1.5;
         } else {
-          pc.ossoChao.visible = distM9 <= 75;
+          pc.ossoChao.visible = true;
           pc.ossoChao.position.set(pc.origem.x, V.alturaDoChao(pc.origem.x, pc.origem.z) + 0.72 + (parado ? 0 : Math.sin(t * 2.4 + i) * 0.12), pc.origem.z);
           pc.ossoChao.rotation.y = parado ? 0.35 : t * 1.2 + i * 0.8;
         }
@@ -783,8 +793,8 @@ export function criarFase3_3d() {
 
       if (abanoRaboM9 > 0 && !parado) {
         abanoRaboM9 = Math.max(0, abanoRaboM9 - dt);
-        const u = 1 - abanoRaboM9 / 1.6;
-        pecasM9[3].pivo.rotation.y = Math.sin(u * Math.PI * 2) * 0.45 * Math.sin(u * Math.PI);
+        const u = Math.max(0, 1 - abanoRaboM9 / DURACAO_ABANO_S);
+        pecasM9[3].pivo.rotation.y = Math.sin(u * Math.PI * 4) * 0.5 * Math.sin(u * Math.PI);
       } else {
         pecasM9[3].pivo.rotation.y = 0;
       }
@@ -835,7 +845,8 @@ export function criarFase3_3d() {
       limposM7: filhotesM7.map(f => f.limpo),
       salvosM8: filhotesM8.map(f => f.salvo),
       escorregadorAtivo: Boolean(descidaM8),
-      ossosMontadosM9: pecasM9.map(p => p.solida.visible),
+      descida: descidaM8 ? filhotesM8[descidaM8.indice].dino.raiz.position.toArray() : null,
+      ossosMontadosM9: pecasM9.map(p => p.montada),
       bolhaVisivel: bolhaBoca.visible,
       jatoAtivo: Boolean(jato),
     };
@@ -844,6 +855,11 @@ export function criarFase3_3d() {
   return {
     grupo,
     amigosSusto,
+    dinos: [m7Mae, m8Mae, ...filhotesM7.map(f => f.dino), ...filhotesM8.map(f => f.dino)],
+    pecasDeLonge: pecasM9.flatMap(({ solida, miniatura, ossoChao, indice }) => {
+      const { geo } = pecasLonge[indice];
+      return [{ malha: solida, geo }, { malha: miniatura, dono: ossoChao, geo }];
+    }),
     iniciarJato,
     iniciarEscorregador,
     escorregadorAtivo,

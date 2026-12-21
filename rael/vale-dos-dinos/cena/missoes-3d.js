@@ -805,6 +805,7 @@ export function criarMissoes3d() {
   return {
     grupo,
     amigosSusto,
+    dinos: [m1Mae, m2Filhote, m3Mae, m5Mae, m6Amigo, m6FilhoteCerto, ...filhotesM3.map(f => f.dino), ...filhotesM5.map(f => f.dino)],
     resumoMissaoCheia,
     tirarDoLugar,
     acionarSusto,

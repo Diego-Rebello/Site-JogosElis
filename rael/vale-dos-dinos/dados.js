@@ -25,6 +25,7 @@ export const FIGURA_OVO = '/figuras/dinos/ovo-pintado.svg';
 export const FIGURA_PEDRA = '/figuras/dinos/pedra.svg';
 export const FIGURA_FILHOTE = '/figuras/dinos/filhote.svg';
 export const FIGURA_OSSO = '/figuras/dinos/osso.svg';
+export const FIGURA_ESQUELETO = '/figuras/dinos/esqueleto.svg';
 export const FIGURA_FRUTO = '/figuras/dragoes/fruto.svg';
 export const FIGURA_GOTA = '/figuras/dragoes/gota.svg';
 export const FIGURA_ESTRELA = '/figuras/dragoes/estrela.svg';
@@ -162,7 +163,7 @@ export const MISSOES = Object.freeze([
     dino: null,
     tipo: 'levar',
     amigo: null,
-    amigoEspecie: 'ptero',
+    amigoEspecie: FIGURA_ESQUELETO, // aqui não há amigo, e o rosto do Pteranodonte contaria o segredo do ovo
     amigoBebe: false,
     destino: Object.freeze({ ponto: 'm9-esqueleto', raio: 6.5 }),
     itens: Object.freeze(['m9-osso-1', 'm9-osso-2', 'm9-osso-3', 'm9-osso-4', 'm9-osso-5']),

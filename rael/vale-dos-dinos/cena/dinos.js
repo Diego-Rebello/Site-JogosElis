@@ -61,6 +61,30 @@ const DETALHES = Object.freeze({
     fatorPontaRad: 0.65,
     escudo: [24, 4],
     membrana: [8, 3],
+    minLados: 8,
+    minPassos: 2,
+    minPontaSeg: 4,
+    minPontaRad: 5,
+  },
+  // Só para `ao-longe.js`: a mais de 48 m da câmera um amigo tem uns 60 px.
+  longe: {
+    nome: 'longe',
+    bolaSeg: [6, 4],
+    bolinhaSeg: [4, 3],
+    coneSeg: 4,
+    calotaSeg: [6, 1],
+    palpebraSeg: [6, 2],
+    fatorLados: 0.35,
+    fatorPassos: 0.35,
+    fatorPontaSeg: 0.2,
+    fatorPontaRad: 0.4,
+    escudo: [14, 2],
+    membrana: [3, 1],
+    minLados: 7,
+    minPassos: 1,
+    minPontaSeg: 2,
+    minPontaRad: 3,
+    menorPeca: 0.1, // dente, narina e brilho do olho não aparecem dessa distância
   },
 });
 
@@ -88,7 +112,7 @@ function calota(cfg, r, abre) {
 }
 
 /** Luz própria leve e contorno claro, como na pele do dragão: o lado da sombra não fica preto. */
-function criarMaterial() {
+export function criarMaterialDeDino() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   m.customProgramCacheKey = () => 'dino-do-vale';
   m.onBeforeCompile = (s) => {
@@ -130,8 +154,8 @@ function construtor(ossosDef, cfg) {
 
   /** Tubo de anéis `[y, z, rx, ry, osso, x?]`. `pintar(cor, { y, z, cos, u })` colore cada ponto. */
   function tubo(aneis, pintar, { lados = 20, passos = 5, quadrado = 2 } = {}) {
-    const nl = cfg.nome === 'leve' ? Math.max(8, Math.round(lados * cfg.fatorLados)) : lados;
-    const np = cfg.nome === 'leve' ? Math.max(2, Math.round(passos * cfg.fatorPassos)) : passos;
+    const nl = cfg.minLados ? Math.max(cfg.minLados, Math.round(lados * cfg.fatorLados)) : lados;
+    const np = cfg.minPassos ? Math.max(cfg.minPassos, Math.round(passos * cfg.fatorPassos)) : passos;
     const centro = new THREE.CatmullRomCurve3(aneis.map(a => new THREE.Vector3(a[5] ?? 0, a[0], a[1])), false, 'catmullrom', 0.5);
     const raio = new THREE.CatmullRomCurve3(aneis.map(a => new THREE.Vector3(a[2], a[3], 0)), false, 'catmullrom', 0.5);
     const total = (aneis.length - 1) * np + 1;
@@ -178,6 +202,10 @@ function construtor(ossosDef, cfg) {
     const g = geo.index ? geo.clone() : geo.clone().setIndex([...Array(geo.attributes.position.count).keys()]);
     const e = Array.isArray(esc) ? esc : [esc, esc, esc];
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...e)));
+    if (cfg.menorPeca) {
+      g.computeBoundingSphere();
+      if (g.boundingSphere.radius < cfg.menorPeca) { g.dispose(); return; }
+    }
     const n = g.attributes.position.count;
     const k = lin(hex);
     const [cor, idx, peso] = [[], [], []];
@@ -195,8 +223,8 @@ function construtor(ossosDef, cfg) {
 
   /** Chifre, dedo ou garra: tubo afinado por pontos [x, y, z]. */
   function ponta(pontos, r0, r1, hex, osso, seg = 10, rad = 8) {
-    const ns = cfg.nome === 'leve' ? Math.max(4, Math.round(seg * cfg.fatorPontaSeg)) : seg;
-    const nr = cfg.nome === 'leve' ? Math.max(5, Math.round(rad * cfg.fatorPontaRad)) : rad;
+    const ns = cfg.minPontaSeg ? Math.max(cfg.minPontaSeg, Math.round(seg * cfg.fatorPontaSeg)) : seg;
+    const nr = cfg.minPontaRad ? Math.max(cfg.minPontaRad, Math.round(rad * cfg.fatorPontaRad)) : rad;
     const curva = new THREE.CatmullRomCurve3(pontos.map(p => new THREE.Vector3(...p)));
     const g = new THREE.TubeGeometry(curva, ns, 1, nr, false);
     const p = g.attributes.position;
@@ -215,7 +243,7 @@ function construtor(ossosDef, cfg) {
   }
 
   function terminar() {
-    materialUnico ??= criarMaterial();
+    materialUnico ??= criarMaterialDeDino();
     const geo = mergeGeometries(partes, false);
     partes.forEach(p => p.dispose());
     const malha = new THREE.SkinnedMesh(geo, materialUnico);
@@ -500,7 +528,7 @@ export function criarDino(especie = 'rex', {
     ossos.cabeca.scale.setScalar(1.5);
     if (especie === 'braq') { ossos.pescoco2.scale.setScalar(0.8); ossos.cabeca.scale.setScalar(2.3); }
   }
-  return { raiz, malha, ossos, especie, bebe, detalhe: cfg.nome, triangulos };
+  return { raiz, malha, ossos, especie, bebe, cor, escuro, detalhe: cfg.nome, triangulos };
 }
 
 /** Descarta a geometria e a textura de ossos de um dino (não descarta o material compartilhado). */
@@ -510,11 +538,11 @@ export function descartarDino(dino) {
 }
 
 /**
- * Pose. `modo`: parado | andar | rugir | cabecada | esticar | comer | voar. `t` em segundos; `passo` é a fase
+ * Pose. `modo`: parado | andar | rugir | cabecada | esticar | escorregador | comer | voar. `t` em segundos; `passo` é a fase
  * da passada em radianos (vem da distância andada, para o pé não patinar); `forca` de 0 a 1. `pernas` faz as
- * pernas andarem junto com outro gesto (a corridinha da cabeçada).
+ * pernas andarem junto com outro gesto (a corridinha da cabeçada). `olhar` vira o pescoço do Braquiossauro (rad).
  */
-export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0 } = {}) {
+export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro = 0, pernas = 0, olhar = 0 } = {}) {
   const o = dino.ossos;
   for (const b of Object.values(o)) {
     b.rotation.set(0, 0, 0);
@@ -562,6 +590,10 @@ export function posar(dino, { modo = 'parado', t = 0, passo = 0, forca = 1, giro
   } else if (modo === 'comer' && o.boca) {
     o.boca.rotation.x = 0.16 + 0.14 * Math.sin(t * 9);
   } else if (o.boca) o.boca.rotation.x = 0.05;
+  if (olhar && o.pescoco3) {
+    o.pescoco.rotation.y = olhar * 0.25; o.pescoco2.rotation.y = olhar * 0.25;
+    o.pescoco3.rotation.y = olhar * 0.25; o.cabeca.rotation.y = olhar * 0.25;
+  }
   if (dino.especie === 'ptero') {
     if (modo === 'voar') {
       const bate = Math.sin(t * 5.2) * 0.42 * forca;

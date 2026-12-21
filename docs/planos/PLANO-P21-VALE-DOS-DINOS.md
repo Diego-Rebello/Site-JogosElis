@@ -9,7 +9,7 @@
 > [ajuda.jpg](p21-referencia/capturas/ajuda.jpg).
 >
 > **Situação:** D1–D12 decididas pelo Diego em 2026-12-21: tudo como recomendado, menos a **D9** (o rugido também assusta
-> de brincadeira). **Fase 3 concluída (Etapas 3A–3D)** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 4A.
+> de brincadeira). **Fase 3 concluída (Etapas 3A–3D) e revisada** na branch `p21-vale-dos-dinos`. Portão do Diego: jogar e decidir se vai para a `main`. Próxima: Etapa 4A.
 > **Branch:** `p21-vale-dos-dinos`, saindo da `main`. Um commit por etapa. **Nunca mesclar nem enviar sem o Diego.**
 
 ---
@@ -629,6 +629,18 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 > - **Não regressão (`piloto-fase2.mjs`):** `calls=73` (limite 80), `tri=247.400` em `(-70, 74)` (limite 250 mil), `camMin=2,98 m`, `pequenos=0`, `0` falas antes do Enter, `0` erros (na volta de `m6-fim-certo` para `m6-amigo`, o piloto passou sobre um osso da M9 e, corretamente, não reiniciou a M6 com item na mão).
 > - **Verificação:** `npm test` (175 arquivos, **1.755/1.755** + 17/17 em `fase3`, 1 skipped), `npm run typecheck`, `npm run build` (SW **460 endereços**) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
 > - **Pendências:** **Portão do Diego** — jogar a Fase 3 e decidir se vai para a `main`. Próxima etapa: Etapa 4A (voo do Pteranodonte).
+
+> **Revisão da Fase 3 (Claude, 2026-12-21):** aprovada, com as correções abaixo.
+> - **Escorregador (M8):** se ele estava correndo, seguia deslizando (0,88 m medidos) e o filhote descia no ar; dava para trocar de dino no meio; de costas para a pedra, o filhote voava por cima do pescoço; encostado nela, a cabeça ficava dentro do filhote. Agora ele freia, vira para a pedra, dá um passinho para trás, estica o pescoço e só então o filhote desce. A troca de dino espera. O teste antigo dos 16 casos não media a pele; o novo mede.
+> - **Banho (M7):** ele virava 90° num quadro só e tapava o filhote. Agora vira aos poucos, para ao lado, e o pescoço faz o resto. O filhote só fica limpo quando a água chega. A lama eram bolinhas soltas, que não apareciam de frente e flutuavam na corrida; agora é pintada na pele.
+> - **Esqueleto (M9):** o osso voava para o meio do esqueleto; agora vai para o lugar exato dele. O ovo chocava antes de o rabo abanar; agora espera a festa (`ESPERA_ECLOSAO`). As peças que faltam quase não se viam; estão mais fortes de perto. O cartão mostrava o Pteranodonte antes de ele nascer; agora mostra uma caveira (`esqueleto.svg`).
+> - **Nada mais some de longe:** amigos, pedras e ossos desapareciam a 60–75 m, no meio da vista. Agora os distantes são desenhados juntos, em 1 chamada, com menos detalhe (`cena/ao-longe.js`), e as sombras de perto voltaram.
+> - **Limites:** o piloto mediu 246.869 triângulos, mas o jogo chegava a 261.257 em `(-70, 0)`, onde ele não passa. Agora o pior ponto do vale, medido com os quatro dinos (cerca de 32 mil vistas), tem 246.039 triângulos e 74 chamadas. **Sobram uns 4 mil triângulos e 6 chamadas para a Fase 4.** Tempo de quadro com a CPU 4×: 18,2 ms (era 18,4), ainda pouco acima dos 16,7 ms do limite, como nas fases anteriores.
+> - **Ferramenta nova:** `GPU=1 node docs/planos/p21-referencia/varrer-limites.mjs [rex|tri|braq|ptero]` mede o vale inteiro, com o jogo novo e com as missões feitas. **Rodar no fim de cada etapa da Fase 4**: os pilotos só veem o caminho deles.
+> - **Pilotos:** o da Fase 3 agora aperta Espaço correndo, encostado na pedra, e tenta trocar de dino no meio. O da Fase 2 saía com erro, porque o caminho de volta passa por um osso e com ele na mão a M6 não recomeça (certo); agora ele entrega o osso e confere que ela recomeça.
+> - **Código:** as ações do Braquiossauro saíram de `tela.js` para `cena/acoes-braq.js`. `tela.js`: 1.038 linhas (limite 1.200).
+> - **Verificação:** `npm test` (1.761 verdes, 1 pulado), `typecheck`, `build` (461 endereços), `conferir` (34 páginas, 0 com erro) e os pilotos das Fases 1, 2 e 3 com saída 0 e 0 falas antes do Enter. A pasta dos dragões está igual à `main`.
+> - **Pendências:** **Portão do Diego.** Próxima: Etapa 4A.
 
 ### Fase 4 — O céu
 

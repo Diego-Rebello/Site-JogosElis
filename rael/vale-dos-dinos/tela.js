@@ -10,8 +10,8 @@ import * as V from './vale.js';
 import { CAPITULOS_PRONTOS, CAPITULO_POR_COMO, FIGURA_ESTRELA, FIGURA_FILHOTE, FIGURA_FRUTO, FIGURA_GOTA, FIGURA_OSSO, FIGURA_OVO, FIGURA_PEDRA, FIGURA_SOM, MISSAO_POR_ID, ORDEM_DINOS, estrelasDisponiveis } from './dados.js';
 import { carregarSalvo, gravarSalvo } from './salvar.js';
 import { criarJogo } from './jogo.js';
-import { derrubarEstrelasComRugido, pegarEstrelasComPescoco, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
-import { RAIO_BANHO, RAIO_ESCORREGADOR, acionarEscorregador, configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, esguicharBanho, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
+import { derrubarEstrelasComRugido, quebrarEstrelaCabecada, resumoRegiao } from './estrelas.js';
+import { RAIO_BANHO, RAIO_ESCORREGADOR, configuracaoM6, criarEstadoRisadinhaEsconde, derrubarItensComRugido, passoRisadinhaEsconde, quebrarItemDaMissao } from './missoes.js';
 import { criarFila, entrarNaFila, limparFila, passoFila } from './fila.js';
 import { VELOCIDADE_RE, criarEstadoAndar, iniciarCabecada, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarHud } from './hud.js';
@@ -24,10 +24,13 @@ import { criarMarcas } from './cena/marcas.js';
 import { OBSTACULOS_MISSOES, criarMissoes3d } from './cena/missoes-3d.js';
 import { criarFase2_3d } from './cena/fase2-3d.js';
 import { OBSTACULOS_FASE3, criarFase3_3d } from './cena/fase3-3d.js';
+import { criarAcoesBraq } from './cena/acoes-braq.js';
+import { criarAoLonge } from './cena/ao-longe.js';
 import { gerarRetratos } from './cena/retratos.js';
 import { amostrarPegadas, calcularCaminho, criarGradeCaminho, suavizarCaminho } from './caminho.js';
 import { criarControladorAjuda, escolherAlvoAjuda } from './ajuda.js';
 
+const ESPERA_ECLOSAO = { m7: 1.4, m8: 1.4, m9: 2.4 }; // s: dá para ver a festa do lugar antes de a câmera ir ao ninho
 const FATOR_PASSO = Object.freeze({ rex: 0.9, tri: 0.95, braq: 0.72, ptero: 1.25 });
 const giroDoRumo = rumo => Math.PI - (rumo * Math.PI) / 180;
 
@@ -151,6 +154,8 @@ if (!rend) {
   const fila = criarFila();
   const missoes3d = criarMissoes3d();
   cena.add(missoes3d.grupo);
+  const aoLonge = criarAoLonge({ dinos: [...missoes3d.dinos, ...fase3_3d.dinos], pecas: fase3_3d.pecasDeLonge });
+  cena.add(aoLonge.malha);
   const vProj = new THREE.Vector3();
   let acaoTimer = 0;
   let acaoModo = 'parado';
@@ -250,7 +255,48 @@ if (!rend) {
   let dinoRecemNascido = null; // o botão dele fica aceso até o jogador experimentar
   let missaoCompleta = null;   // { resumo, falta }: as casinhas cheias ficam um instante na tela
   let risadaPendente = false;  // uma risadinha por rugido, mesmo com vários amigos
-  let avancouAcao = false;     // estrela pega com Espaço (pescoço do braquiossauro)
+  let avancouAcao = false;     // o Braquiossauro pegou estrela, deu banho ou desceu um filhote
+  let eclosaoPendente = null;  // { especie, falta }: o ovo espera o fim da festa (o esqueleto abanando o rabo)
+
+  const acoesBraq = criarAcoesBraq({
+    estadoMissoes,
+    estadoEstrelas,
+    salvo,
+    fase3: fase3_3d,
+    capitulos: CAPITULOS_PRONTOS,
+    tracarRota,
+    aoSom: tocar,
+    aoPegarEstrelas: ({ coletadas, completouRegiao }) => {
+      avancouAcao = true;
+      festejarEstrelas(coletadas, completouRegiao);
+      salvarAgora();
+    },
+    aoEntregar: ({ missaoId, indice, para }) => {
+      avancouAcao = true;
+      fase3_3d.celebrarEntrega(missaoId, indice);
+      if (missaoId === 'm7') efeitos.respingo(para.x, V.alturaDoChao(para.x, para.z) + 0.8, para.z, { quantidade: 12 });
+      salvarAgora();
+    },
+    aoConcluir: (concluiu) => {
+      fase3_3d.celebrarConclusao(concluiu.id);
+      tratarConclusao(concluiu);
+    },
+  });
+
+  function festejarEstrelas(coletadas, completouRegiao) {
+    for (const e of coletadas) efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
+    tocar('estrela');
+    novaEstrelaTimer = 0.7;
+    regiaoHudAtual = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
+    atualizarHudEstrelas(regiaoHudAtual, true);
+    if (completouRegiao) {
+      hud?.celebrarEstrelas();
+      lancarConfete();
+    }
+  }
+
+  /** O dino novo já está salvo, mas o botão dele só acende quando o ovo choca. */
+  const nascidosNaTela = () => salvo.nascidos.filter(e => e !== eclosaoPendente?.especie);
 
   function colocarDino(especie, x, z, rumo, pose = {}, opcoes = {}, y = 0) {
     const d = criarDino(especie, opcoes);
@@ -311,8 +357,7 @@ if (!rend) {
       salvo.nascidos.push(concluiu.chocar);
       dinoRecemNascido = concluiu.chocar;
       salvarAgora();
-      marcas.limpar();
-      missoes3d.iniciarEclosao(concluiu.chocar);
+      eclosaoPendente = { especie: concluiu.chocar, falta: ESPERA_ECLOSAO[concluiu.id] ?? 0 };
     }
   }
 
@@ -391,107 +436,13 @@ if (!rend) {
         acaoCooldown = 0.55;
       }
     } else if (estadoAndar.especie === 'braq') {
-      if (fase3_3d.escorregadorAtivo()) return;
-      const resEsc = acionarEscorregador(estadoMissoes, {
-        x: estadoAndar.x,
-        z: estadoAndar.z,
-        especie: 'braq',
-        nascidos: salvo.nascidos,
-      });
-      if (resEsc.ativou) {
-        acaoModo = 'escorregador';
-        acaoTimer = 1.65;
-        acaoCooldown = 1.7;
-        tocar('mola');
-        avancouAcao = true;
-        fase3_3d.iniciarEscorregador(resEsc.indice, dinoAtivo, {
-          tracarRota,
-          aoTerminar: () => {
-            tocar('risadinha');
-            tocar('acerto');
-            if (resEsc.concluiu) {
-              fase3_3d.celebrarConclusao('m8');
-              tratarConclusao(resEsc.concluiu);
-            }
-          },
-        });
-        salvarAgora();
-        return;
-      }
-      if ((estadoMissoes.aguaNaBoca ?? 0) > 0) {
-        const resBanho = esguicharBanho(estadoMissoes, {
-          x: estadoAndar.x,
-          z: estadoAndar.z,
-          especie: 'braq',
-          nascidos: salvo.nascidos,
-        });
-        if (resBanho.gastou) {
-          acaoModo = 'esticar';
-          acaoTimer = 0.6;
-          acaoCooldown = 0.7;
-          estadoAndar.rumo = ((Math.atan2(resBanho.alvo.x - estadoAndar.x, -(resBanho.alvo.z - estadoAndar.z)) * 180) / Math.PI + 360) % 360;
-          dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
-          fase3_3d.iniciarJato(dinoAtivo, resBanho.alvo);
-          fase3_3d.celebrarEntrega('m7', resBanho.alvo.indice);
-          efeitos.respingo(resBanho.alvo.x, V.alturaDoChao(resBanho.alvo.x, resBanho.alvo.z) + 0.8, resBanho.alvo.z, { quantidade: 10 });
-          tocar('jato');
-          tocar('risadinha');
-          tocar('acerto');
-          avancouAcao = true;
-          if (resBanho.concluiu) {
-            fase3_3d.celebrarConclusao('m7');
-            tratarConclusao(resBanho.concluiu);
-          }
-          salvarAgora();
-          return;
-        }
-        const resPescoco = coletarComPescoco();
-        if (resPescoco.coletadas.length === 0) {
-          acaoModo = 'esticar';
-          acaoTimer = 0.55;
-          acaoCooldown = 0.65;
-          fase3_3d.iniciarJato(dinoAtivo, null);
-          tocar('jato');
-        }
-        return;
-      }
-      coletarComPescoco();
+      acoesBraq.executar(estadoAndar);
     } else if (estadoAndar.especie === 'ptero') {
       acaoModo = 'voar';
       acaoTimer = 0.55;
       acaoCooldown = 0.65;
       tocar('asa');
     }
-  }
-
-  function coletarComPescoco() {
-    acaoModo = 'esticar';
-    acaoTimer = 0.75;
-    acaoCooldown = 0.85;
-    tocar('mola');
-    const resPescoco = pegarEstrelasComPescoco(estadoEstrelas, {
-      x: estadoAndar.x,
-      z: estadoAndar.z,
-      rumo: estadoAndar.rumo,
-      especie: 'braq',
-      capitulos: CAPITULOS_PRONTOS,
-    });
-    if (resPescoco.coletadas.length > 0) {
-      avancouAcao = true;
-      for (const e of resPescoco.coletadas) {
-        efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
-      }
-      tocar('estrela');
-      novaEstrelaTimer = 0.7;
-      regiaoHudAtual = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
-      atualizarHudEstrelas(regiaoHudAtual, true);
-      if (resPescoco.completouRegiao) {
-        hud?.celebrarEstrelas();
-        lancarConfete();
-      }
-      salvarAgora();
-    }
-    return resPescoco;
   }
 
   function iconeAcaoContextual() {
@@ -518,7 +469,7 @@ if (!rend) {
       if (pertoArvore) return FIGURA_SOM;
       const pertoEstrelaRugido = V.ESTRELAS.some(e => e.como === 'rugido' && !estadoEstrelas.pegas.has(e.id) && !estadoEstrelas.caidas.has(e.id) && Math.hypot(e.x - estadoAndar.x, e.z - estadoAndar.z) <= 9);
       if (pertoEstrelaRugido) return FIGURA_SOM;
-      const pertoAmigo = missoes3d.amigosSusto.some(a => Math.hypot(a.x - estadoAndar.x, a.z - estadoAndar.z) <= 9);
+      const pertoAmigo = [...missoes3d.amigosSusto, ...fase3_3d.amigosSusto].some(a => !a.noAlto &&  Math.hypot(a.x - estadoAndar.x, a.z - estadoAndar.z) <= 9);
       if (pertoAmigo) return FIGURA_SOM;
     } else if (estadoAndar.especie === 'tri') {
       const pertoRachada = rachadas.some(p => Math.hypot(p.x - estadoAndar.x, p.z - estadoAndar.z) <= 9);
@@ -550,7 +501,8 @@ if (!rend) {
 
   function trocarDinoAtivo(novaEspecie) {
     if (!estadoAndar || !(novaEspecie in DINOS) || estadoAndar.especie === novaEspecie) return;
-    if (!salvo.nascidos.includes(novaEspecie)) return;
+    if (!nascidosNaTela().includes(novaEspecie) || acoesBraq.ocupado()) return;
+    acoesBraq.cancelar();
     const anterior = dinoAtivo;
     estadoAndar.especie = novaEspecie;
     acaoTimer = 0; // o gesto era do outro dino
@@ -570,7 +522,7 @@ if (!rend) {
     dinosNaCena.push({ dino: novo, pose: { modo: 'parado' } });
     // Se trocou de braquiossauro dentro da água funda, este passo já leva para a beira mais perto.
     passoAndar(estadoAndar, {}, 0.01, { obstaculos });
-    hud?.atualizarDinos({ sou: novaEspecie, nascidos: salvo.nascidos });
+    hud?.atualizarDinos({ sou: novaEspecie, nascidos: nascidosNaTela() });
     salvarAgora();
   }
 
@@ -848,7 +800,13 @@ if (!rend) {
       rodadaM6: () => missoes3d.rodadaM6(),
       lugarDoAmigoM6: () => missoes3d.lugarDoAmigoM6(),
       lugarDosFilhotesM5: () => missoes3d.lugarDosFilhotesM5(),
-      fase3: () => fase3_3d.debugEstado(),
+      /** Refaz o que depende da câmera; `varrer-limites.mjs` chama antes de medir cada vista. */
+      prepararVista() {
+        camera.updateMatrixWorld();
+        aoLonge.atualizar(camera);
+        estrelas3d.atualizar(estadoEstrelas, { t: 0, parado: false, dinoPos: estadoAndar, camera, capitulos: CAPITULOS_PRONTOS });
+      },
+      fase3: () => ({ ...fase3_3d.debugEstado(), gesto: acoesBraq.pose(), ocupado: acoesBraq.ocupado() }),
       configuracaoM6: () => configuracaoM6(estadoMissoes.concluidas.m6?.vezes ?? 0),
       get estadoAndar() { return estadoAndar; },
       moverPara(x, z, rumo = 0) {
@@ -887,9 +845,15 @@ if (!rend) {
     }
 
     if (estadoAndar && dinoAtivo) {
-      // Com a câmera longe (nascimento ou “olha ali”) ou no escorregador, o dino espera parado.
-      const semVer = missoes3d.eclosaoAtiva() || camControle.emViagem() || fase3_3d.escorregadorAtivo();
-      const ev = passoAndar(estadoAndar, semVer ? {} : entrada, dt, { obstaculos });
+      if (eclosaoPendente && (eclosaoPendente.falta -= dt) <= 0) {
+        marcas.limpar();
+        missoes3d.iniciarEclosao(eclosaoPendente.especie);
+        eclosaoPendente = null;
+      }
+      // Com a câmera longe (nascimento ou “olha ali”), dando banho ou de escorregador, o dino espera parado.
+      acoesBraq.atualizar(estadoAndar, dinoAtivo, dt);
+      const semVer = missoes3d.eclosaoAtiva() || camControle.emViagem() || acoesBraq.ocupado();
+      const ev = passoAndar(estadoAndar, semVer ? acoesBraq.entrada() : entrada, dt, { obstaculos });
       dinoAtivo.raiz.position.set(estadoAndar.x, estadoAndar.y, estadoAndar.z);
       dinoAtivo.raiz.rotation.y = giroDoRumo(estadoAndar.rumo);
       const rad = (estadoAndar.rumo * Math.PI) / 180;
@@ -898,22 +862,16 @@ if (!rend) {
       const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / VELOCIDADE_RE);
       acaoCooldown = Math.max(0, acaoCooldown - dt);
       if (acaoTimer > 0) acaoTimer = Math.max(0, acaoTimer - dt);
-      const poseModo = fase3_3d.escorregadorAtivo()
-        ? 'escorregador'
-        : (acaoTimer > 0
-          ? acaoModo
-          : (Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado'));
+      const gesto = acoesBraq.pose() ?? (acaoTimer > 0 ? { modo: acaoModo, forca: Math.min(1, acaoTimer / 0.25) } : null);
+      const andando = Math.abs(estadoAndar.velocidade) > 0.15;
       posar(dinoAtivo, {
-        modo: poseModo,
+        modo: gesto?.forca === 0 && andando ? 'andar' : (gesto?.modo ?? (andando ? 'andar' : 'parado')),
         t,
         passo: estadoAndar.passo,
-        forca: fase3_3d.escorregadorAtivo()
-          ? 1
-          : (acaoTimer > 0
-            ? (acaoModo === 'esticar' ? Math.sin((acaoTimer / 0.75) * Math.PI) : Math.min(1, acaoTimer / 0.25))
-            : forca),
+        forca: gesto?.forca === 0 && andando ? forca : (gesto?.forca ?? forca),
+        olhar: gesto?.olhar ?? 0,
         giro: -estadoAndar.giro,
-        pernas: acaoTimer > 0 && acaoModo === 'cabecada' ? forca : 0,
+        pernas: ['cabecada', 'esticar'].includes(gesto?.modo) && andando ? forca : 0, // esticando o pescoço ele segue andando
       });
 
       if (ev.passoDado) {
@@ -997,17 +955,7 @@ if (!rend) {
       }
       const novaRegiao = V.regiaoDe(estadoAndar.x, estadoAndar.z).regiao.id;
       if (evEstrelas.coletadas.length > 0) {
-        for (const e of evEstrelas.coletadas) {
-          efeitos.brilho(e.x, V.alturaDaEstrela(e), e.z);
-        }
-        tocar('estrela');
-        novaEstrelaTimer = 0.7;
-        regiaoHudAtual = novaRegiao;
-        atualizarHudEstrelas(regiaoHudAtual, true);
-        if (evEstrelas.completouRegiao) {
-          hud?.celebrarEstrelas();
-          lancarConfete();
-        }
+        festejarEstrelas(evEstrelas.coletadas, evEstrelas.completouRegiao);
       } else if (novaRegiao !== regiaoHudAtual) {
         regiaoHudAtual = novaRegiao;
         atualizarHudEstrelas(regiaoHudAtual, false);
@@ -1022,10 +970,10 @@ if (!rend) {
       if (missaoCompleta && (missaoCompleta.falta -= dt) <= 0) missaoCompleta = null;
       hud?.atualizarMissao(missaoCompleta?.resumo ?? missoes3d.resumoHudMissao(estadoMissoes));
       const defAtual = estadoMissoes.atual ? MISSAO_POR_ID[estadoMissoes.atual.id] : null;
-      const chamarDino = defAtual?.dino && estadoAndar.especie !== defAtual.dino && salvo.nascidos.includes(defAtual.dino)
+      const chamarDino = defAtual?.dino && estadoAndar.especie !== defAtual.dino && nascidosNaTela().includes(defAtual.dino)
         ? defAtual.dino
-        : dinoRecemNascido;
-      hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: salvo.nascidos, chamar: chamarDino });
+        : (eclosaoPendente ? null : dinoRecemNascido);
+      hud?.atualizarDinos({ sou: estadoAndar.especie, nascidos: nascidosNaTela(), chamar: chamarDino });
       hud?.atualizarAcao(missoes3d.eclosaoAtiva() ? null : iconeAcaoContextual());
       const { comecouARir } = missoes3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { fila, parado: opcoesDev.parado });
       const { comecouARir: riu3 } = fase3_3d.atualizar(dt, t, estadoMissoes, dinoAtivo, { camera, parado: opcoesDev.parado });
@@ -1048,6 +996,7 @@ if (!rend) {
         || evEstrelas.coletadas.length > 0
         || quebrouPedra
         || Boolean(evMissoes.pegou)
+        || evMissoes.encheuBoca
         || evMissoes.entregou.length > 0
         || Boolean(evMissoes.concluiu);
       avancouAcao = false;
@@ -1067,9 +1016,11 @@ if (!rend) {
       apontarSol(foco.x, foco.z, 30);
       atualizarRodadaM6();
       const b1 = missoes3d.balaoAtivo(estadoMissoes, foco);
-      const b3 = fase3_3d.balaoAtivo(estadoMissoes, foco);
+      // Antes de o Braquiossauro nascer, o pedido seria impossível: o balão espera, como a missão e a ajuda.
+      const b3 = salvo.nascidos.includes('braq') ? fase3_3d.balaoAtivo(estadoMissoes, foco) : null;
       const balao = b3 && (!b1 || b3.dist < Math.hypot(b1.mundo[0] - foco.x, b1.mundo[2] - foco.z)) ? b3 : b1;
       projetarBalao(emEclosao ? null : balao);
+      aoLonge.atualizar(camera);
     } else {
       estrelas3d.atualizar(estadoEstrelas, {
         t,

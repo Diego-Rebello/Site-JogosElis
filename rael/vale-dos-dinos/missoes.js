@@ -1,5 +1,6 @@
 // missoes.js — motor puro de missões orientado a dados do Vale dos Dinos (PURO: sem three e sem DOM).
-// Tipos: levar (1, 2), juntar (3), quebrar (4), achar (5) e rastrear (6). Item na mão nunca é salvo.
+// Tipos: levar (1, 2), juntar (3), quebrar (4), achar (5), rastrear (6),
+// banho (7) e escorregador (8). Item na mão nunca é salvo.
 
 import { MISSAO_POR_ID, MISSOES, PEGADAS_M6 } from './dados.js';
 import { RAIO_AVISO } from './estrelas.js';
@@ -209,112 +210,66 @@ export function quebrarItemDaMissao(estado, { missaoId, indice, nascidos = ['rex
   return eventos;
 }
 
-export function esguicharBanho(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
-  const res = {
-    esguichou: false,
-    gastou: false,
-    alvo: null,
-    iniciou: null,
-    entregou: [],
-    concluiu: null,
-  };
-  if (!estado || especie !== 'braq' || (estado.aguaNaBoca ?? 0) <= 0) return res;
-  res.esguichou = true;
-
-  const def = MISSAO_POR_ID.m7;
-  if (!def || !def.ativa || estado.concluidas?.m7?.feita || !podeFazerMissao(def, nascidos)) {
-    return res;
-  }
-
-  const itens = estado.atual?.id === 'm7'
-    ? estado.atual.itens
-    : garantirItens(estado, def);
-
+/** O item que falta mais perto dele, dentro do alcance. `null` se a missão não pode ser feita agora. */
+function itemPerto(estado, def, { x, z, especie, nascidos, raio }) {
+  if (!estado || especie !== def.dino || !def.ativa || !podeFazerMissao(def, nascidos)) return null;
+  if (estado.concluidas?.[def.id]?.feita) return null;
+  const itens = estado.atual?.id === def.id ? estado.atual.itens : garantirItens(estado, def);
   let melhor = null;
-  let menorDist = RAIO_BANHO + 1e-6;
-  for (let i = 0; i < def.itens.length; i += 1) {
-    if (itens[i]) continue;
-    const id = def.itens[i];
+  let menorDist = raio + 1e-6;
+  def.itens.forEach((id, indice) => {
     const p = V.PONTO_POR_ID[id];
-    if (!p) continue;
-    const d = Math.hypot(p.x - x, p.z - z);
+    const d = itens[indice] ? Infinity : Math.hypot(p.x - x, p.z - z);
     if (d <= menorDist) {
       menorDist = d;
-      melhor = { id, indice: i, x: p.x, z: p.z };
+      melhor = { id, indice, x: p.x, z: p.z };
     }
-  }
+  });
+  return melhor;
+}
 
-  // Sem filhote sujo por perto: faz graça e NÃO gasta água.
-  if (!melhor) return res;
+function marcarItem(estado, def, alvo, { de, para, nascidos }, eventos) {
+  ativarMissao(estado, def, eventos);
+  const itens = estado.atual.itens;
+  itens[alvo.indice] = true;
+  eventos.entregou.push({ missaoId: def.id, indice: alvo.indice, de, para });
+  if (itens.every(Boolean)) concluirMissao(estado, def, nascidos, eventos);
+}
 
-  ativarMissao(estado, def, res);
-  const itensAtivos = estado.atual.itens;
-  itensAtivos[melhor.indice] = true;
+/** M7: o filhote com lama que o jato alcança. Só olha; quem conta é `esguicharBanho`, quando a água chega. */
+export function alvoDoBanho(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
+  if ((estado?.aguaNaBoca ?? 0) <= 0) return null;
+  return itemPerto(estado, MISSAO_POR_ID.m7, { x, z, especie, nascidos, raio: RAIO_BANHO });
+}
+
+export function esguicharBanho(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
+  const res = { esguichou: false, gastou: false, alvo: null, iniciou: null, entregou: [], concluiu: null };
+  if (!estado || especie !== 'braq' || (estado.aguaNaBoca ?? 0) <= 0) return res;
+  res.esguichou = true;
+  const alvo = alvoDoBanho(estado, { x, z, especie, nascidos });
+  if (!alvo) return res; // sem filhote sujo por perto: faz graça e NÃO gasta água
   estado.aguaNaBoca = Math.max(0, estado.aguaNaBoca - 1);
   res.gastou = true;
-  res.alvo = melhor;
-  res.entregou.push({
-    missaoId: 'm7',
-    indice: melhor.indice,
-    de: { x, z },
-    para: { x: melhor.x, z: melhor.z },
-  });
-  if (itensAtivos.every(Boolean)) {
-    concluirMissao(estado, def, nascidos, res);
-  }
+  res.alvo = alvo;
+  marcarItem(estado, MISSAO_POR_ID.m7, alvo, { de: { x, z }, para: { x: alvo.x, z: alvo.z }, nascidos }, res);
   return res;
 }
 
+/** M8: a pedra alta ao lado dele. Só olha; quem conta é `acionarEscorregador`, quando o filhote chega ao chão. */
+export function alvoDoEscorregador(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
+  return itemPerto(estado, MISSAO_POR_ID.m8, { x, z, especie, nascidos, raio: RAIO_ESCORREGADOR });
+}
+
 export function acionarEscorregador(estado, { x, z, especie = 'braq', nascidos = ['rex'] } = {}) {
-  const res = {
-    ativou: false,
-    indice: -1,
-    pedraId: null,
-    iniciou: null,
-    entregou: [],
-    concluiu: null,
-  };
-  if (!estado || especie !== 'braq') return res;
-  const def = MISSAO_POR_ID.m8;
-  if (!def || !def.ativa || estado.concluidas?.m8?.feita || !podeFazerMissao(def, nascidos)) {
-    return res;
-  }
-
-  const itens = estado.atual?.id === 'm8'
-    ? estado.atual.itens
-    : garantirItens(estado, def);
-
-  let melhor = null;
-  let menorDist = RAIO_ESCORREGADOR + 1e-6;
-  for (let i = 0; i < def.itens.length; i += 1) {
-    if (itens[i]) continue;
-    const id = def.itens[i];
-    const p = V.PONTO_POR_ID[id];
-    if (!p) continue;
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d <= menorDist) {
-      menorDist = d;
-      melhor = { id, indice: i, x: p.x, z: p.z };
-    }
-  }
-  if (!melhor) return res;
-
-  ativarMissao(estado, def, res);
-  const itensAtivos = estado.atual.itens;
-  itensAtivos[melhor.indice] = true;
+  const res = { ativou: false, indice: -1, pedraId: null, iniciou: null, entregou: [], concluiu: null };
+  const alvo = alvoDoEscorregador(estado, { x, z, especie, nascidos });
+  if (!alvo) return res;
   res.ativou = true;
-  res.indice = melhor.indice;
-  res.pedraId = melhor.id;
+  res.indice = alvo.indice;
+  res.pedraId = alvo.id;
+  const def = MISSAO_POR_ID.m8;
   const dest = destinoDaMissao(def);
-  res.entregou.push({
-    missaoId: 'm8',
-    indice: melhor.indice,
-    de: { x: melhor.x, z: melhor.z },
-    para: dest ? { x: dest.x, z: dest.z } : { x: melhor.x, z: melhor.z },
-  });
-  if (itensAtivos.every(Boolean)) {
-    concluirMissao(estado, def, nascidos, res);
-  }
+  marcarItem(estado, def, alvo, { de: { x: alvo.x, z: alvo.z }, para: { x: dest.x, z: dest.z }, nascidos }, res);
   return res;
 }
 

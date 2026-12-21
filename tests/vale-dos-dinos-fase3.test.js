@@ -7,6 +7,8 @@ import { escolherAlvoAjuda } from '../rael/vale-dos-dinos/ajuda.js';
 import { criarEstadoAndar, obstaculosDoVale, passoAndar } from '../rael/vale-dos-dinos/andar.js';
 import { calcularCaminho, criarGradeCaminho } from '../rael/vale-dos-dinos/caminho.js';
 import { escolherLadoDaViagem, resolverPosicaoCamera } from '../rael/vale-dos-dinos/cena/camera.js';
+import { LONGE_DA_PEDRA, criarAcoesBraq, virarPara } from '../rael/vale-dos-dinos/cena/acoes-braq.js';
+import { DISTANCIA_LONGE, criarAoLonge, geometriaDeLonge } from '../rael/vale-dos-dinos/cena/ao-longe.js';
 import { criarDino, descartarDino, posar } from '../rael/vale-dos-dinos/cena/dinos.js';
 import { OBSTACULOS_FASE3, criarFase3_3d, pontosCurvaEscorregador } from '../rael/vale-dos-dinos/cena/fase3-3d.js';
 import { OBSTACULOS_MISSOES } from '../rael/vale-dos-dinos/cena/missoes-3d.js';
@@ -313,45 +315,48 @@ describe('Vale dos Dinos — Etapa 3C: Missão 8 (Escorregador)', () => {
     }
   });
 
-  it('curva dorsal em 16 casos (4 lados × 4 direções) nunca atravessa o corpo do Braquiossauro', () => {
-    const pedra = V.PEDRAS_ESCORREGADOR[0];
-    const topoY = V.alturaDoChao(pedra.x, pedra.z) + pedra.altura - 0.1;
+  it('virado para a pedra, de 4 lados e 2 distâncias, o filhote desce por cima do corpo e nunca por dentro', () => {
     const nomes = ['cabeca', 'pescoco3', 'pescoco2', 'pescoco', 'peito', 'quadril', 'cauda1', 'cauda2', 'cauda3'];
     const braq = criarDino('braq');
-    const vTmp = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    const pos = braq.malha.geometry.attributes.position;
+    let menorFolga = Infinity;
     try {
-      const lados = [[0, -3.5], [0, 3.5], [-3.5, 0], [3.5, 0]];
-      const rumos = [0, 90, 180, 270];
-      for (const [dx, dz] of lados) {
-        for (const rumo of rumos) {
-          braq.raiz.position.set(pedra.x + dx, V.alturaDoChao(pedra.x + dx, pedra.z + dz), pedra.z + dz);
-          braq.raiz.rotation.y = Math.PI - (rumo * Math.PI) / 180;
-          posar(braq, { modo: 'escorregador', forca: 1 });
-          braq.raiz.updateMatrixWorld(true);
-          const ossosMundo = {};
-          for (const nome of nomes) {
-            braq.ossos[nome].getWorldPosition(vTmp);
-            ossosMundo[nome] = [vTmp.x, vTmp.y, vTmp.z];
+      for (const pedra of V.PEDRAS_ESCORREGADOR) {
+        const topoY = V.alturaDoChao(pedra.x, pedra.z) + pedra.altura - 0.1;
+        for (const dist of [LONGE_DA_PEDRA, 6]) {
+          for (const [ux, uz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+            const e = { x: pedra.x + ux * dist, z: pedra.z + uz * dist, rumo: 77 };
+            for (let i = 0; i < 200; i += 1) virarPara(e, pedra, 1 / 60);
+            braq.raiz.position.set(e.x, V.alturaDoChao(e.x, e.z), e.z);
+            braq.raiz.rotation.y = Math.PI - (e.rumo * Math.PI) / 180;
+            posar(braq, { modo: 'escorregador', forca: 1 });
+            braq.raiz.updateMatrixWorld(true);
+            const ossosMundo = {};
+            for (const nome of nomes) ossosMundo[nome] = braq.ossos[nome].getWorldPosition(v).toArray();
+            const pele = [];
+            for (let i = 0; i < pos.count; i += 1) {
+              pele.push(braq.malha.applyBoneTransform(i, v.fromBufferAttribute(pos, i)).applyMatrix4(braq.malha.matrixWorld).toArray());
+            }
+            const pts = pontosCurvaEscorregador([pedra.x, topoY, pedra.z], ossosMundo, V.alturaDoChao);
+            const curva = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+            for (let s = 0; s <= 40; s += 1) {
+              const p = curva.getPointAt(s / 40);
+              expect(p.y).toBeGreaterThanOrEqual(V.alturaDoChao(p.x, p.z) - 0.05);
+              let topo = -Infinity;
+              for (const q of pele) {
+                const [dx, dz] = [q[0] - p.x, q[2] - p.z];
+                if (dx * dx + dz * dz < 0.0144 && q[1] > topo) topo = q[1];
+              }
+              if (Number.isFinite(topo)) menorFolga = Math.min(menorFolga, p.y - topo);
+            }
           }
-          const pts = pontosCurvaEscorregador([pedra.x, topoY, pedra.z], ossosMundo, V.alturaDoChao);
-          const curva = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
-          // Amostra 50 pontos: sobre o dorso, nunca abaixo do centro dos ossos
-          for (let s = 2; s <= 44; s += 1) {
-            const p = curva.getPointAt(s / 50);
-            expect(p.y).toBeGreaterThanOrEqual(V.alturaDoChao(p.x, p.z));
-          }
-          // Todos os pontos dos ossos ficam estritamente acima do centro do osso
-          for (const nome of nomes) {
-            const pOsso = pts.find(pt => Math.hypot(pt[0] - ossosMundo[nome][0], pt[2] - ossosMundo[nome][2]) < 0.01);
-            expect(pOsso[1], `${nome}`).toBeGreaterThan(ossosMundo[nome][1] + 0.15);
-          }
-          const fim = curva.getPointAt(1);
-          expect(Math.abs(fim.y - V.alturaDoChao(fim.x, fim.z))).toBeLessThan(0.2);
         }
       }
     } finally {
       descartarDino(braq);
     }
+    expect(menorFolga).toBeGreaterThan(-0.1); // os pés encostam na pele; o corpo do filhote tem mais de 1 m
   });
 
   it('filhote no alto da pedra (noAlto: true) não corre no sustinho', () => {
@@ -442,5 +447,122 @@ describe('Vale dos Dinos — Etapa 3D: Missão 9 (Esqueleto gigante) e nasciment
     const chao = V.alturaDoChao(V.PONTO_POR_ID['m9-esqueleto'].x, V.PONTO_POR_ID['m9-esqueleto'].z);
     expect(box.min.y).toBeGreaterThan(chao + 0.4);
     expect(box.max.y).toBeLessThan(chao + 5.2);
+  });
+});
+
+describe('Vale dos Dinos — Revisão da Fase 3', () => {
+  const montar = (salvo = {}) => {
+    const estadoMissoes = criarEstadoMissoes({ nascidos: ['rex', 'tri', 'braq'], ...salvo });
+    const chamadas = [];
+    const fim = {};
+    const acoes = criarAcoesBraq({
+      estadoMissoes,
+      estadoEstrelas: { pegas: new Set(), voando: [], regioesCompletas: new Set() },
+      salvo: { nascidos: ['rex', 'tri', 'braq'] },
+      capitulos: CAPITULOS_PRONTOS,
+      fase3: {
+        iniciarJato: (_, alvo, { aoChegar } = {}) => { chamadas.push(alvo ? 'jato' : 'graca'); fim.agora = aoChegar; },
+        iniciarEscorregador: (i, _, { aoTerminar }) => { chamadas.push(`desce${i}`); fim.agora = aoTerminar; },
+      },
+      aoSom: () => {},
+      aoPegarEstrelas: () => {},
+      aoEntregar: e => chamadas.push(`entregou ${e.missaoId}`),
+      aoConcluir: () => {},
+      tracarRota: null,
+    });
+    const rodar = (e, s) => { for (let t = 0; t < s; t += 1 / 60) {
+        acoes.atualizar(e, {}, 1 / 60);
+        passoAndar(e, acoes.entrada(), 1 / 60, { obstaculos: [...obstaculosDoVale(), ...OBSTACULOS_FASE3] });
+      } };
+    return { estadoMissoes, acoes, chamadas, fim, rodar };
+  };
+
+  it('escorregador: ele freia, vira para a pedra e a missão só conta quando o filhote chega ao chão', () => {
+    const { estadoMissoes, acoes, chamadas, fim, rodar } = montar();
+    const p = V.PEDRAS_ESCORREGADOR[1];
+    const e = criarEstadoAndar({ especie: 'braq', x: p.x, z: p.z - 3, rumo: 0 }); // de costas e encostado na pedra
+    e.velocidade = 7;
+    acoes.executar(e);
+    expect(e.velocidade).toBe(0);
+    expect(acoes.ocupado()).toBe(true);
+    rodar(e, 0.5);
+    expect(chamadas).toEqual([]); // ainda virando
+    rodar(e, 1.7);
+    expect(Math.abs(e.rumo - 180)).toBeLessThan(0.5);
+    expect(Math.hypot(e.x - p.x, e.z - p.z)).toBeGreaterThan(LONGE_DA_PEDRA - 0.1); // deu o passinho para trás
+    expect(chamadas).toEqual(['desce1']);
+    expect(estadoMissoes.parciais.m8?.[1] ?? false).toBe(false); // sair agora não perde nem conta nada
+    acoes.executar(e); // Espaço de novo no meio não faz nada
+    fim.agora();
+    expect(estadoMissoes.atual).toEqual({ id: 'm8', itens: [false, true, false] });
+    expect(chamadas).toEqual(['desce1', 'entregou m8']);
+    expect(acoes.ocupado()).toBe(false);
+    rodar(e, 0.5);
+    expect(acoes.ativo()).toBe(false);
+  });
+
+  it('banho: o corpo para ao lado do filhote, a cabeça vira o resto e a água só é gasta quando chega', () => {
+    const { estadoMissoes, acoes, chamadas, fim, rodar } = montar();
+    estadoMissoes.aguaNaBoca = 3;
+    const p = V.PONTO_POR_ID['m7-filhote-2'];
+    const e = criarEstadoAndar({ especie: 'braq', x: p.x, z: p.z + 7, rumo: 90 }); // filhote à esquerda
+    acoes.executar(e);
+    rodar(e, 1);
+    expect(e.rumo).toBeGreaterThan(30);
+    expect(e.rumo).toBeLessThan(42);
+    expect(acoes.pose().olhar).toBeGreaterThan(0.5);
+    expect(chamadas).toEqual(['jato']);
+    expect(estadoMissoes.aguaNaBoca).toBe(3);
+    fim.agora();
+    expect(estadoMissoes.aguaNaBoca).toBe(2);
+    expect(estadoMissoes.atual.itens).toEqual([false, true, false]);
+  });
+
+  it('com água e sem filhote por perto, só faz graça: não gasta, não prende o dino', () => {
+    const { estadoMissoes, acoes, chamadas, rodar } = montar();
+    estadoMissoes.aguaNaBoca = 3;
+    const e = criarEstadoAndar({ especie: 'braq', x: 68, z: -2, rumo: 0 });
+    acoes.executar(e);
+    expect(acoes.ocupado()).toBe(false);
+    rodar(e, 1);
+    expect(chamadas).toEqual(['graca']);
+    expect(estadoMissoes.aguaNaBoca).toBe(3);
+    expect(acoes.ativo()).toBe(false);
+  });
+
+  it('ninguém some de longe: cada amigo aparece no modelo de perto ou no de longe, nunca nos dois', () => {
+    for (const especie of ['rex', 'tri', 'braq']) {
+      expect(geometriaDeLonge({ especie, bebe: true }).attributes.position.count / 3).toBeLessThan(1300);
+    }
+    const dinos = [criarDino('tri', { detalhe: 'leve' }), criarDino('rex', { bebe: true })];
+    dinos[1].raiz.position.set(0, 0, DISTANCIA_LONGE + 20);
+    const longe = criarAoLonge({ dinos });
+    const camera = new THREE.PerspectiveCamera();
+    longe.atualizar(camera);
+    expect(dinos.map(d => d.malha.visible)).toEqual([true, false]);
+    expect([0, 1].map(i => longe.malha.getVisibleAt(i))).toEqual([false, true]);
+    camera.position.set(0, 0, DISTANCIA_LONGE + 20);
+    longe.atualizar(camera);
+    expect(dinos.map(d => d.malha.visible)).toEqual([false, true]);
+    expect([0, 1].map(i => longe.malha.getVisibleAt(i))).toEqual([true, false]);
+    dinos.forEach(descartarDino);
+  });
+
+  it('a lama está na pele dos 3 filhotes e sai com o banho', () => {
+    const cena = criarFase3_3d();
+    const filhotes = cena.dinos.slice(2, 5);
+    const cores = d => d.malha.geometry.attributes.color;
+    const sujas = filhotes.map(cores);
+    const estado = criarEstadoMissoes({ nascidos: ['rex', 'tri', 'braq'], parciais: { m7: [true, true, false] } });
+    cena.atualizar(1 / 60, 0, estado);
+    expect(cores(filhotes[2])).toBe(sujas[2]);
+    for (const i of [0, 1]) {
+      const limpa = cores(filhotes[i]);
+      let mudou = 0;
+      for (let k = 0; k < limpa.count; k += 1) {
+        if (Math.abs(limpa.getX(k) - sujas[i].getX(k)) + Math.abs(limpa.getY(k) - sujas[i].getY(k)) > 0.08) mudou += 1;
+      }
+      expect(mudou / limpa.count).toBeGreaterThan(0.25);
+    }
   });
 });

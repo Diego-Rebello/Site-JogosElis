@@ -158,7 +158,7 @@ async function virarPara(alvo) {
 
 const pronto = async () => { for (let i = 0; i < 60 && !(await ev('!!document.querySelector("[data-ref=comecar]")')); i += 1) await esperar(150); };
 const abrir = async () => { await cmd('Page.navigate', { url: 'http://localhost:5212/rael/vale-dos-dinos/' }); await pronto(); await esperar(350); };
-const missoes = () => ev('(({ atual, parciais, concluidas }) => ({ atual, parciais, concluidas }))(window.__cena.estadoMissoes)');
+const missoes = () => ev('(({ atual, parciais, concluidas, carregando }) => ({ atual, parciais, concluidas, carregando }))(window.__cena.estadoMissoes)');
 const foto = async (nome) => {
   const f = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
   writeFileSync(path.join(CAPTURAS, nome), Buffer.from(f.result.data, 'base64'));
@@ -293,6 +293,13 @@ try {
   const cfg1 = await ev('window.__cena.configuracaoM6()');
   conferir(cfg1.tipoCerto !== cfg0.tipoCerto && cfg1.fimCerto !== cfg0.fimCerto, `M6 mudou ao repetir (${cfg0.tipoCerto}/${cfg0.fimCerto} -> ${cfg1.tipoCerto}/${cfg1.fimCerto})`);
   conferir(await andarAte(P['m6-amigo'], 5.0, 28000), 'Voltou em m6-amigo para repetir M6');
+  if ((await missoes()).carregando) { // o caminho passa por um osso da M9: com ele na mão a M6 espera
+    conferir((await missoes()).atual?.id !== 'm6', 'Com um osso na mão, a M6 não recomeça');
+    conferir(await andarAte(P['m9-esqueleto'], 5.5, 40000), 'Levou o osso ao esqueleto');
+    await esperar(300);
+    conferir(!(await missoes()).carregando, 'O osso ficou no lugar');
+    conferir(await andarAte(P['m6-amigo'], 5.0, 40000), 'Voltou em m6-amigo de mãos livres');
+  }
   conferir((await missoes()).atual?.id === 'm6', 'M6 reiniciou em repetição');
   await esperar(100);
   const naTela = await ev('window.__cena.rodadaM6()');

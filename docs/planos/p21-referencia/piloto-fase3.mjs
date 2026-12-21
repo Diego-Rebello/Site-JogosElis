@@ -151,6 +151,8 @@ const gravados = [];
 const guardarGravacao = async () => gravados.push(await ev('window.__grav'));
 const espaco = () => tecla('Space', ' ', 32, 80);
 const enter = () => tecla('Enter', 'Enter', 13, 80);
+/** Espera o gesto do Braquiossauro (banho ou escorregador) acabar. */
+const livre = async () => { for (let i = 0; i < 60 && await ev('window.__cena.fase3().ocupado'); i += 1) await esperar(100); await esperar(150); };
 
 try {
   const salvoF2 = {
@@ -188,15 +190,27 @@ try {
   for (const idF of ['m7-filhote-1', 'm7-filhote-2', 'm7-filhote-3']) {
     conferir(await andarAte(P[idF], 5.5, 22000), `Aproximou de ${idF}`);
     await espaco();
-    await esperar(820);
+    await livre();
   }
   conferir((await missoes()).concluidas.m7?.feita === true, 'Missão 7 concluída só com teclas');
 
   // 2. M8 (Escorregador)
-  for (const p of V.PEDRAS_ESCORREGADOR) {
-    conferir(await andarAte(p, 4.6, 28000), `Aproximou de ${p.id}`);
+  // 1.ª pedra: Espaço correndo, sem soltar a seta. 2.ª: tenta trocar de dino no meio. 3.ª: encostado na pedra.
+  for (const [i, p] of V.PEDRAS_ESCORREGADOR.entries()) {
+    conferir(await andarAte(p, [5.6, 4.6, 3.2][i], 28000), `Aproximou de ${p.id}`);
+    if (i === 0) await segurar('frente', true);
     await espaco();
-    await esperar(1800);
+    await esperar(1300);
+    const meio = await lerDino();
+    if (i === 1) await tecla('Digit1', '1', 49, 60);
+    await esperar(300);
+    const depois = await lerDino();
+    if (i === 0) {
+      conferir(Math.hypot(depois.x - meio.x, depois.z - meio.z) < 0.05, 'Correndo: ele freia e fica parado embaixo do filhote');
+      await segurar('frente', false);
+    }
+    if (i === 1) conferir(depois.especie === 'braq', 'Não troca de dino com o filhote nas costas');
+    await livre();
   }
   conferir((await missoes()).concluidas.m8?.feita === true, 'Missão 8 concluída só com teclas');
 
@@ -231,11 +245,12 @@ try {
   }
   conferir((await missoes()).concluidas.m9?.feita === true, 'Missão 9 concluída só com teclas');
   conferir(await ev('window.__cena.salvo.nascidos.includes("ptero")'), 'Pteranodonte nasceu após as 9 missões');
-  await esperar(2800);
+  await esperar(1500);
+  await foto('3d-esqueleto.jpg'); // montado e abanando o rabo, antes de a câmera ir ao ninho
+  await esperar(3900);
   await foto('3d-nascimento-ptero.jpg');
   await espaco(); // pula o resto da eclosão
   await esperar(300);
-  await foto('3d-esqueleto.jpg');
   await tecla('Digit4', '4', 52, 80);
   await esperar(250);
   conferir((await lerDino()).especie === 'ptero', 'Trocou para Pteranodonte com a tecla 4');
