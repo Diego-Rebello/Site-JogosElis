@@ -1,5 +1,5 @@
 // vale.js — o Vale dos Dinos em números (PURO: não importa three, não toca no DOM).
-// Copiado da referência P21 (docs/planos/p21-referencia/vale.js), Etapa 0B.
+// Copiado da referência P21 (docs/planos/p21-referencia/vale.js), Etapa 0B. Só a cratera do vulcão mudou.
 //
 // Convenções iguais às dos dragões: 1 unidade = 1 metro; norte = −z, leste = +x, y = altura;
 // a mesma alturaDoChao(x, z) desenha o chão e segura os pés do dino. A água do lago fica em y = 0.
@@ -22,6 +22,11 @@ export const REGIOES = Object.freeze([
 export const REGIAO_POR_ID = Object.freeze(Object.fromEntries(REGIOES.map(r => [r.id, r])));
 
 const VULCAO = { x: 0, z: -72, raio: 34, altura: 30 };
+/**
+ * Cratera, em metros a partir do meio do vulcão: a encosta acaba em `borda`, dali até `beirada` é um anel plano
+ * onde o dino passeia, e da beirada para dentro o chão desce `funda` metros. Ninguém a pé passa de `segura`.
+ */
+export const CRATERA = Object.freeze({ x: VULCAO.x, z: VULCAO.z, borda: 8.8, beirada: 6.6, fundo: 3.4, funda: 5, segura: 6.6 });
 const LAGO = { x: 70, z: -2, raio: 21, fundo: -3.4 };
 export const NINHO = Object.freeze({ x: 0, z: 6 });
 
@@ -32,9 +37,9 @@ export function alturaDoChao(x, z) {
   // vulcão: cone com cratera, base redonda
   const dv = Math.hypot(x - VULCAO.x, z - VULCAO.z) / VULCAO.raio;
   if (dv < 1.2) {
-    const cone = limitar(1 - dv, 0, 1) ** 1.25 * VULCAO.altura;
-    const cratera = 1 - passoSuave(0.1, 0.2, dv);
-    h += cone - cratera * 6;
+    const cone = limitar(1 - Math.max(dv, CRATERA.borda / VULCAO.raio), 0, 1) ** 1.25 * VULCAO.altura;
+    const cratera = 1 - passoSuave(CRATERA.fundo / VULCAO.raio, CRATERA.beirada / VULCAO.raio, dv);
+    h += cone - cratera * CRATERA.funda;
   }
   // lago: bacia com praia larga
   const dl = Math.hypot(x - LAGO.x, z - LAGO.z) + ruido(x / 12, z / 12, 77) * 2;
@@ -51,6 +56,9 @@ export function alturaDoChao(x, z) {
   }
   return h;
 }
+
+/** A lava fica dentro da cratera, uns 2,5 m abaixo da borda. */
+export const NIVEL_DA_LAVA = alturaDoChao(CRATERA.x, CRATERA.z) + CRATERA.funda / 2;
 
 export function inclinacao(x, z, p = 1) {
   return Math.hypot(alturaDoChao(x + p, z) - alturaDoChao(x - p, z), alturaDoChao(x, z + p) - alturaDoChao(x, z - p)) / (2 * p);

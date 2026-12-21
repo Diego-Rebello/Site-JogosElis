@@ -432,6 +432,15 @@ As estrelas viram um `InstancedMesh` na 1A: na vista `jogo`, são dezenas de cha
 > - **Piloto Chrome (`GPU=1`, 1366×768):** 7/7 pontos e **6/6 regiões** visitadas com teclas reais (`clareira`, `samambaias`, `pedras`, `ossos`, `lago`, `vulcao`), sem prender; folga mínima da câmera `3,66 m` (mínimo `1,4 m`); raio máximo `71,93 m` (limite `108 m`); troca de dino `1`–`4` ok; `0d-costas.jpg` `calls=32`, `tri=199.960` (igual à referência); `0d-correndo.jpg` `calls=36` (limite 80), `tri=200.536` (limite 250 mil); 0 erros.
 > - **Verificação da Fase 0:** `typecheck`, `build` (SW com 455 itens) e `npm run conferir` (**34 páginas, 0 com erro**). `git diff --stat main -- Games/ilhas-dos-dragoes/` vazio.
 > - **Pendências:** nenhuma na Fase 0. Próxima: Etapa 1A (estrelas e jogo salvo).
+>
+> **Revisão da Fase 0 (Claude, 2026-12-21):** aprovada, com quatro correções. Cada uma ganhou teste.
+> - **Lago:** trocar o braquiossauro por outro dino no meio do lago deixava o novo andando no fundo (y = −3,40). Agora ele aparece na beira livre mais perto.
+> - **Memória:** cada troca de dino deixava uma textura de ossos para trás (8 → 48 em 40 trocas). Agora fica em 4.
+> - **Ré:** as pernas andavam para a frente e o pé patinava. Agora a passada volta.
+> - **Câmera:** qualquer pedra ou tronco atrás do dino puxava a câmera até 2,4 m e cortava o corpo na tela. Agora só conta pedra que tapa mesmo o dino, e a câmera chega no máximo à metade da distância. Com o Tiranossauro em volta das pedras: de 1.542 para 331 aproximações em 8.752 posições.
+> - **Medidas:** volta com teclas nas 6 regiões em 51 s, sem prender; até 35 chamadas e 200.312 triângulos; CPU 4× mais lenta: 16,8 ms em 95% dos quadros; 1.700 testes, `typecheck`, `build` e `conferir` (34 páginas, 0 com erro).
+> - **Vulcão (decisão do Diego em 2026-12-21: pode subir a pé):** a referência não tinha cratera, e a lava era um disco solto no ar. Agora há uma cratera de verdade, só no jogo (`CRATERA` e `NIVEL_DA_LAVA` em `vale.js`). O topo ficou uns 2 m mais baixo, com um anel plano de 2,2 m para passear. De frente para a lava o dino para; de lado, segue pela borda. A fumaça sai de dentro e some quando a câmera passa por ela. O topo tem malha própria. Até 38 chamadas e 202.760 triângulos na volta. Capturas: `0-revisao-cratera.jpg` e `0-revisao-vista-do-vulcao.jpg`.
+> - **Para a Fase 4:** a cratera entra em `obstaculosDoVale` com `tipo: 'cratera'` e só vale para quem está no chão; o voo (4A) e a entrega das pedras (4C) devem ignorá-la.
 
 ### Fase 1 — O ninho
 

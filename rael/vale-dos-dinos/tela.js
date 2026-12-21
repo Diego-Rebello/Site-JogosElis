@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { QUALIDADES, criarRenderizador } from '../../Games/ilhas-dos-dragoes/cena/renderizador.js';
 import { tocar } from '../../shared/sons.js';
 import * as V from './vale.js';
-import { criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
+import { VELOCIDADE_RE, criarEstadoAndar, obstaculosDoVale, passoAndar } from './andar.js';
 import { criarVale } from './cena/terreno.js';
 import { DINOS, criarDino, descartarDino, posar } from './cena/dinos.js';
 import { CAMERA_DE_TRAS, criarCamera } from './cena/camera.js';
@@ -138,7 +138,7 @@ if (!rend) {
     }
     dinoAtivo = novo;
     dinosNaCena.push({ dino: novo, pose: { modo: 'parado' } });
-    // Se trocou de braquiossauro dentro da água funda, o passo seguinte já empurra para o raso.
+    // Se trocou de braquiossauro dentro da água funda, este passo já leva para a beira mais perto.
     passoAndar(estadoAndar, {}, 0.01, { obstaculos });
   }
 
@@ -278,7 +278,7 @@ if (!rend) {
   }
 
   rend.iniciar(camera, cena, (dt, t) => {
-    vale.atualizar(t, { parado: opcoesDev.parado });
+    vale.atualizar(t, { parado: opcoesDev.parado, camera });
     efeitos.atualizar(dt, { parado: opcoesDev.parado });
     if (opcoesDev.parado) return;
 
@@ -289,7 +289,7 @@ if (!rend) {
       const rad = (estadoAndar.rumo * Math.PI) / 180;
       const fx = Math.sin(rad);
       const fz = -Math.cos(rad);
-      const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / 4.5);
+      const forca = Math.min(1, Math.abs(estadoAndar.velocidade) / VELOCIDADE_RE);
       posar(dinoAtivo, {
         modo: Math.abs(estadoAndar.velocidade) > 0.15 ? 'andar' : 'parado',
         t,

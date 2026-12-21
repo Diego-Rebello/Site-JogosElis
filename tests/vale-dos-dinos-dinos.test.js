@@ -113,6 +113,15 @@ describe('Vale dos Dinos — Etapa 0C: os dinos', () => {
     }
   });
 
+  it('descartarDino libera a textura de ossos (trocar de dino não acumula memória)', () => {
+    const dino = criarDino('rex');
+    dino.malha.skeleton.computeBoneTexture();
+    let liberou = false;
+    dino.malha.skeleton.boneTexture.addEventListener('dispose', () => { liberou = true; });
+    descartarDino(dino);
+    expect(liberou).toBe(true);
+  });
+
   it('fase da passada vem da distância e gira as pernas em oposição', () => {
     for (const especie of ESPECIES) {
       expect(avancarPasso(0, especie, 0)).toBe(0);

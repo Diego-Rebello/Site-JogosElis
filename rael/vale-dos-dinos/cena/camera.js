@@ -5,8 +5,9 @@ import * as THREE from 'three';
 const GRAUS_PARA_RAD = Math.PI / 180;
 const MAX_ORBITA = (120 * Math.PI) / 180;
 const ALTURA_MINIMA_CHAO = 1.4;
-const DIST_MINIMA = 2.4;
+const PARTE_MINIMA = 0.5; // mais perto do que metade da distância, a tela corta o dino
 const FOV_PADRAO = 52;
+const TRONCO_PERTO_DA_LENTE = 1.5;
 
 export const CAMERA_DE_TRAS = Object.freeze({
   rex: Object.freeze({ dist: 8.6, alt: 4.3, mira: 1.9 }),
@@ -17,7 +18,8 @@ export const CAMERA_DE_TRAS = Object.freeze({
 
 /**
  * Conta pura da posição e mira da câmera: nunca entra no chão (mínimo 1,4 m) e chega perto
- * quando há tronco ou pedra entre ela e o dino.
+ * só quando uma pedra tapa mesmo o dino. Pedra baixa (`alto`) fica abaixo da vista e não conta;
+ * tronco é fino e só conta quando fica colado na lente.
  */
 export function resolverPosicaoCamera({
   x,
@@ -34,18 +36,26 @@ export function resolverPosicaoCamera({
   const fx = Math.sin(rad);
   const fz = -Math.cos(rad);
   let dist = c.dist;
+  const yCheio = Math.max(y + c.alt, alturaDoChao(x - fx * c.dist, z - fz * c.dist) + ALTURA_MINIMA_CHAO);
+  const yCorpo = y + c.mira * 0.9;
 
   for (let i = 0; i < obstaculos.length; i += 1) {
     const o = obstaculos[i];
+    if (o.tipo === 'cratera') continue; // buraco não tapa ninguém
     // Vetor do dino para trás (direção da câmera) é (-fx, -fz).
     const dx = o.x - x;
     const dz = o.z - z;
     const t = -dx * fx - dz * fz;
     if (t <= 0.5 || t >= dist) continue;
     const perp = Math.abs(dx * fz - dz * fx);
-    if (perp < o.raio + 0.6) {
-      dist = Math.min(dist, Math.max(DIST_MINIMA, t - o.raio - 0.6));
+    if (perp >= o.raio + 0.6) continue;
+    if (o.tipo === 'samambaiacu' && t < c.dist - TRONCO_PERTO_DA_LENTE) continue;
+    if (o.alto) {
+      // altura da linha câmera → corpo em cima do meio da pedra, onde ela é mais alta
+      const vista = yCorpo + (yCheio - yCorpo) * (t / c.dist);
+      if (vista > alturaDoChao(o.x, o.z) + o.alto) continue;
     }
+    dist = Math.min(dist, Math.max(c.dist * PARTE_MINIMA, t - o.raio - 0.6));
   }
 
   const cx = x - fx * dist;

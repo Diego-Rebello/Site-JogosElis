@@ -2,7 +2,7 @@
 // Inspirado em Games/ilhas-dos-dragoes/cena/terreno.js e docs/planos/p21-referencia/cena.js.
 import * as THREE from 'three';
 import * as P from '../../../Games/ilhas-dos-dragoes/cena/pecas.js';
-import { ruido } from '../../../Games/ilhas-dos-dragoes/mundo.js';
+import { passoSuave, ruido } from '../../../Games/ilhas-dos-dragoes/mundo.js';
 import * as V from '../vale.js';
 import { geoCicadea, geoSamambaiacu, materialDePlanta } from './plantas.js';
 import { criarLago } from './lago.js';
@@ -33,13 +33,81 @@ function plantar(geo, mat, lista, sombra = true) {
   return m;
 }
 
+/** Cor do chão num ponto: a média de 5 deixa macia a divisa entre duas cores, sem quadradinhos. */
+const umaCor = new THREE.Color();
+function corMedia(x, z, c) {
+  c.setRGB(0, 0, 0);
+  for (const [ox, oz] of OFFSETS_MEDIA) {
+    const h = V.alturaDoChao(x + ox, z + oz);
+    const hex = V.corDoChao(x + ox, h, z + oz, V.inclinacao(x + ox, z + oz), ruido((x + ox) / 15, (z + oz) / 15, 5));
+    c.add(umaCor.set(hex));
+  }
+  return c.multiplyScalar(0.2 * (0.97 + 0.05 * ruido(x / 3, z / 3, 9)));
+}
+
+function malhaDoChao(pos, cor, tri, mat) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.setIndex(tri);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  m.receiveShadow = true;
+  return m;
+}
+
+// O topo do vulcão tem malha própria, em anéis: a do chão (2,2 m por quadrado) entortaria a cratera.
+// A do chão afunda por baixo dela até AFUNDA_ATE; os anéis passam disso e o último mergulha no chão.
+const AFUNDA_ATE = 9.2;
+const ANEIS_DO_TOPO = [0, 1.7, 3.4, 4, 4.5, 5, 5.5, 6, 6.6, 7.3, 8, 8.8, 9.3, 10.3, 11.4, 12.5, 13];
+
+function criarTopoDoVulcao(mat) {
+  const LADOS = 64;
+  const { x: cx, z: cz, beirada, fundo } = V.CRATERA;
+  const [pos, cor, tri, nor] = [[], [], [], []];
+  const c = new THREE.Color();
+  const n = new THREE.Vector3();
+  const brasa = new THREE.Color(0xa8431f);
+  ANEIS_DO_TOPO.forEach((r, i) => {
+    for (let l = 0; l <= LADOS; l += 1) {
+      const a = (l / LADOS) * Math.PI * 2;
+      const x = cx + Math.sin(a) * r;
+      const z = cz + Math.cos(a) * r;
+      pos.push(x, V.alturaDoChao(x, z) + (i === ANEIS_DO_TOPO.length - 1 ? -0.3 : 0.04), z);
+      n.set(V.alturaDoChao(x - 0.3, z) - V.alturaDoChao(x + 0.3, z), 0.6, V.alturaDoChao(x, z - 0.3) - V.alturaDoChao(x, z + 0.3)).normalize();
+      nor.push(n.x, n.y, n.z);
+      corMedia(x, z, c).lerp(brasa, 0.75 * THREE.MathUtils.clamp((beirada - r) / (beirada - fundo), 0, 1));
+      cor.push(c.r, c.g, c.b);
+      if (i && l) {
+        const v = i * (LADOS + 1) + l;
+        const w = v - LADOS - 1;
+        tri.push(w - 1, v - 1, w, w, v - 1, v);
+      }
+    }
+  });
+  const malha = malhaDoChao(pos, cor, tri, mat);
+  // normais do próprio relevo: nem a volta dos anéis nem a emenda com o chão aparecem
+  malha.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return malha;
+}
+
+function criarLava() {
+  const geo = new THREE.CircleGeometry(V.CRATERA.beirada - 0.4, 40).rotateX(-Math.PI / 2);
+  const [meio, beira] = [new THREE.Color(0xffc24a), new THREE.Color(0xff6a22)];
+  const cores = [];
+  for (let i = 0; i < geo.attributes.position.count; i += 1) cores.push(...(i ? beira : meio).toArray());
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  const lava = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  lava.position.set(V.CRATERA.x, V.NIVEL_DA_LAVA, V.CRATERA.z);
+  return lava;
+}
+
 export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   const grupo = new THREE.Group();
 
   // ---- chão: 4 setores de 160 m, cor por vértice com média de 5 pontos
   const matChao = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const c = new THREE.Color();
-  const um = new THREE.Color();
 
   for (const [sx, sz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
     const N = 72;
@@ -53,17 +121,9 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
       for (let j = 0; j <= N; j += 1) {
         const x = sx * T + j * passo;
         const z = sz * T + i * passo;
-        const y = V.alturaDoChao(x, z);
-        pos.push(x, y, z);
-
-        // média de 5 pontos: a divisa entre duas cores fica macia, sem quadradinhos
-        c.setRGB(0, 0, 0);
-        for (const [ox, oz] of OFFSETS_MEDIA) {
-          const h = V.alturaDoChao(x + ox, z + oz);
-          const hex = V.corDoChao(x + ox, h, z + oz, V.inclinacao(x + ox, z + oz), ruido((x + ox) / 15, (z + oz) / 15, 5));
-          c.add(um.set(hex));
-        }
-        c.multiplyScalar(0.2 * (0.97 + 0.05 * ruido(x / 3, z / 3, 9)));
+        const noTopo = Math.hypot(x - V.CRATERA.x, z - V.CRATERA.z) < AFUNDA_ATE;
+        pos.push(x, V.alturaDoChao(x, z) - (noTopo ? 4 : 0), z);
+        corMedia(x, z, c);
         cor.push(c.r, c.g, c.b);
 
         if (i && j) {
@@ -74,15 +134,9 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
       }
     }
 
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
-    g.setIndex(tri);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, matChao);
-    m.receiveShadow = true;
-    grupo.add(m);
+    grupo.add(malhaDoChao(pos, cor, tri, matChao));
   }
+  grupo.add(criarTopoDoVulcao(matChao));
 
   // ---- lago
   const lago = criarLago();
@@ -113,38 +167,37 @@ export function criarVale({ qualidade = 'normal', itens = V.espalhar() } = {}) {
   // ---- vulcão: fumacinha em bolas (farol do vale) e lava
   const fumaca = new THREE.Group();
   const bolasFumaca = [];
-  for (let i = 0; i < 5; i += 1) {
-    const b = new THREE.Mesh(
-      new THREE.SphereGeometry(1.6 + i * 0.75, 12, 9),
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 1,
-        emissive: 0xffffff,
-        emissiveIntensity: 0.15,
-      }),
-    );
-    const baseX = i * 1.4;
-    const baseY = i * 3.4;
-    b.position.set(baseX, baseY, 0);
-    fumaca.add(b);
-    bolasFumaca.push({ malha: b, baseX, baseY });
-  }
-  fumaca.position.set(0, 27, -72);
+  const matFumaca = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 1,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.15,
+    transparent: true,
+  });
+  // as duas primeiras são pequenas e saem de dentro da cratera
+  [[-0.9, -4.6, 0.75], [-0.5, -2.6, 1.15], ...Array.from({ length: 5 }, (_, i) => [i * 1.4, i * 3.4, 1.6 + i * 0.75])]
+    .forEach(([baseX, baseY, raio]) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(raio, 12, 9), matFumaca);
+      b.position.set(baseX, baseY, 0);
+      fumaca.add(b);
+      bolasFumaca.push({ malha: b, baseX, baseY });
+    });
+  fumaca.position.set(V.CRATERA.x, 27, V.CRATERA.z);
   grupo.add(fumaca);
-
-  const lava = new THREE.Mesh(
-    new THREE.CircleGeometry(5.4, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xff7a2a }),
-  );
-  lava.position.set(0, V.alturaDoChao(0, -72) + 1.4, -72);
-  grupo.add(lava);
+  grupo.add(criarLava());
 
   // ---- ninho
   const ninho = P.juntar(P.ninho({ comOvo: false }));
   ninho.position.set(V.NINHO.x, 2.35, V.NINHO.z);
   grupo.add(ninho);
 
-  function atualizar(t, { parado = false } = {}) {
+  function atualizar(t, { parado = false, camera = null } = {}) {
+    // Com a câmera no meio da cratera, a fumaça some para não tapar o dino.
+    const longe = camera
+      ? Math.hypot(camera.position.x - V.CRATERA.x, camera.position.z - V.CRATERA.z) + Math.max(0, camera.position.y - 45)
+      : Infinity;
+    matFumaca.opacity = passoSuave(6, 12, longe);
+    fumaca.visible = matFumaca.opacity > 0.02;
     lago.atualizar(t, { parado });
     if (parado) {
       bolasFumaca.forEach(({ malha, baseX, baseY }) => {

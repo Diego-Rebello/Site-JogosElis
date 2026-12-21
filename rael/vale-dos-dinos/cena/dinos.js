@@ -502,9 +502,10 @@ export function criarDino(especie = 'rex', {
   return { raiz, malha, ossos, especie, bebe, detalhe: cfg.nome, triangulos };
 }
 
-/** Descarta a geometria de uma instância de dino (não descarta o material compartilhado). */
+/** Descarta a geometria e a textura de ossos de um dino (não descarta o material compartilhado). */
 export function descartarDino(dino) {
   dino?.malha?.geometry?.dispose();
+  dino?.malha?.skeleton?.dispose();
 }
 
 /**

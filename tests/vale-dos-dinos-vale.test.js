@@ -111,6 +111,17 @@ describe('Vale dos Dinos — Etapa 0B: o vale (contas de conferir.mjs)', () => {
     }
   });
 
+  it('a cratera é um buraco com a lava dentro, e a borda é um anel plano', () => {
+    const { x, z, borda, beirada, fundo } = V.CRATERA;
+    for (let a = 0; a < Math.PI * 2; a += 0.2) {
+      const em = r => V.alturaDoChao(x + Math.sin(a) * r, z + Math.cos(a) * r);
+      expect(em(beirada) - V.NIVEL_DA_LAVA).toBeGreaterThan(1.8);
+      expect(em(fundo)).toBeLessThan(V.NIVEL_DA_LAVA - 1.5);
+      expect(Math.abs(em(borda) - em(beirada))).toBeLessThan(0.3);
+      expect(em(borda + 2)).toBeLessThan(em(borda) - 1);
+    }
+  });
+
   it('mesma semente, mesmo vale (determinismo e paridade com a referência)', () => {
     const a = V.espalhar();
     const b = V.espalhar();
@@ -127,7 +138,7 @@ describe('Vale dos Dinos — Etapa 0B: o vale (contas de conferir.mjs)', () => {
     const amostras = [
       [0, 6],
       [0, 34],
-      [0, -72],
+      [0, -60], // a encosta; a cratera é só do jogo
       [70, -2],
       [-68, 0],
       [-46, 66],

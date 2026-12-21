@@ -27,16 +27,20 @@ const TEMPO_PARA_FECHAR = 0.7;
 
 const normalizarAngulo = graus => ((graus % 360) + 360) % 360;
 
-/** Só troncos e pedras (`r > 0`) seguram o dino; folhas e moitas não. */
+/** Altura da `rocha` com escala 1 (1,70 m na malha, mais folga): a câmera passa por cima das que ficam abaixo da vista. */
+const ALTURA_DA_PEDRA = 1.9;
+
+/** Só troncos e pedras (`r > 0`) seguram o dino; folhas e moitas não. A cratera entra junto: ninguém cai na lava. */
 export function obstaculosDoVale(itens = V.espalhar()) {
-  return itens
+  return [...itens
     .filter(i => i.r > 0)
     .map(i => Object.freeze({
       x: i.x,
       z: i.z,
       raio: i.r * (i.escala ?? 1),
       tipo: i.tipo,
-    }));
+      ...(i.tipo === 'pedra' ? { alto: ALTURA_DA_PEDRA * (i.escala ?? 1) } : {}),
+    })), Object.freeze({ x: V.CRATERA.x, z: V.CRATERA.z, raio: V.CRATERA.segura, tipo: 'cratera' })];
 }
 
 export function criarEstadoAndar({
@@ -72,6 +76,28 @@ function virarSuave(estado, giroEntrada, giroMaxRad, h) {
   estado.giro = giro + (alvo - giro) * (1 - Math.exp(-(mesmoLado ? CURVA.entra : CURVA.sai) * h));
   if (giroEntrada === 0 && Math.abs(estado.giro) < 1e-3) estado.giro = 0;
   estado.rumo = normalizarAngulo(estado.rumo + estado.giro * giroMaxRad * RAD_PARA_GRAUS * h);
+}
+
+/**
+ * Quem não é o braquiossauro e aparece na água funda (trocou de dino no meio do lago, ou o salvo ficou lá)
+ * vai para a beira livre mais perto. O fundo do lago é plano: a ladeira não diz para onde sair.
+ */
+function levarParaABeira(estado, raioDoCorpo, { obstaculos, alturaDoChao, raioDoVale }) {
+  for (let r = 0.5; r <= 60; r += 0.5) {
+    const n = Math.max(12, Math.ceil(r * 4));
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      const x = estado.x + Math.sin(a) * r;
+      const z = estado.z - Math.cos(a) * r;
+      if (Math.hypot(x, z) > raioDoVale - 1 || alturaDoChao(x, z) < PROFUNDIDADE_LIMITE + 0.3) continue;
+      if (obstaculos.some(o => Math.hypot(o.x - x, o.z - z) < o.raio + raioDoCorpo)) continue;
+      estado.x = x;
+      estado.z = z;
+      estado.velocidade = 0;
+      return true;
+    }
+  }
+  return false;
 }
 
 function empurrarParaForaDaAgua(estado, alturaDoChao, x0, z0) {
@@ -111,6 +137,13 @@ export function passoAndar(
   let andou = 0;
   let passoDado = false;
   let respingo = false;
+
+  if (estado.especie !== 'braq' && alturaDoChao(estado.x, estado.z) < PROFUNDIDADE_LIMITE - 0.05) {
+    if (levarParaABeira(estado, dados.raio, { obstaculos, alturaDoChao, raioDoVale })) {
+      respingo = true;
+      estado.cooldownRespingo = 0.6;
+    }
+  }
 
   for (let s = 0; s < n; s += 1) {
     virarSuave(estado, giroEntrada, dados.giro, h);
@@ -158,6 +191,12 @@ export function passoAndar(
           const nz = dz / dist;
           estado.x = o.x + nx * (soma + 1e-4);
           estado.z = o.z + nz * (soma + 1e-4);
+          // De frente para a lava ele para e olha; de lado, segue passeando pela borda.
+          if (o.tipo === 'cratera' && -(nx * fx + nz * fz) * Math.sign(estado.velocidade) > 0.8) {
+            estado.velocidade = 0;
+            estado.tempoFrente = 0;
+            continue;
+          }
           // De frente para o obstáculo, um leve desvio tangencial faz escorregar em vez de travar.
           if (Math.abs(estado.velocidade) > 0.2 && Math.abs(dx * fz - dz * fx) < 0.08 * dist) {
             estado.x += -nz * 0.03 * soma;
@@ -186,8 +225,9 @@ export function passoAndar(
     andou += dist;
 
     const meioPassoAntes = Math.floor(estado.passo / Math.PI);
-    estado.passo += dist * dados.passoPorMetro;
-    if (Math.floor(estado.passo / Math.PI) > meioPassoAntes) passoDado = true;
+    // De ré, a passada volta: as pernas empurram para trás e o pé não patina.
+    estado.passo += dist * dados.passoPorMetro * (estado.velocidade < 0 ? -1 : 1);
+    if (Math.floor(estado.passo / Math.PI) !== meioPassoAntes) passoDado = true;
 
     estado.y = alturaDoChao(estado.x, estado.z);
     estado.correndo = estado.tempoFrente >= TEMPO_PARA_CORRER && (dist / h) > dados.andar * 1.05;

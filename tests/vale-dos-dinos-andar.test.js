@@ -9,6 +9,7 @@ import {
   obstaculosDoVale,
   passoAndar,
 } from '../rael/vale-dos-dinos/andar.js';
+import { PASSO_POR_METRO } from '../rael/vale-dos-dinos/cena/dinos.js';
 import { CAMERA_DE_TRAS, resolverPosicaoCamera } from '../rael/vale-dos-dinos/cena/camera.js';
 
 const ESPECIES = Object.keys(DADOS_ANDAR);
@@ -78,6 +79,66 @@ describe('Vale dos Dinos — Etapa 0D: andar e câmera', () => {
         expect(minY).toBeGreaterThanOrEqual(PROFUNDIDADE_LIMITE - 1e-3);
         expect(respingou).toBe(true);
       }
+    }
+  });
+
+  it('trocar o braquiossauro por outro no meio do lago leva para a beira na hora', () => {
+    const obstaculos = obstaculosDoVale();
+    for (const especie of ESPECIES.filter(e => e !== 'braq')) {
+      for (const [x, z] of [[70, -2], [66, 4], [74, 2], [80, -10], [60, -2]]) {
+        const e = criarEstadoAndar({ especie: 'braq', x, z });
+        expect(e.y).toBeLessThan(PROFUNDIDADE_LIMITE);
+        e.especie = especie;
+        passoAndar(e, {}, 0.01, { obstaculos });
+        expect(e.y, `${especie} em ${x},${z}`).toBeGreaterThanOrEqual(PROFUNDIDADE_LIMITE);
+        expect(obstaculos.some(o => Math.hypot(e.x - o.x, e.z - o.z) < o.raio + DADOS_ANDAR[especie].raio - 1e-3)).toBe(false);
+        const [bx, bz] = [e.x, e.z];
+        passoAndar(e, {}, 0.05, { obstaculos });
+        expect([e.x, e.z]).toEqual([bx, bz]);
+      }
+    }
+  });
+
+  it('sobe o vulcão, para na borda de frente para a lava e consegue sair', () => {
+    const obstaculos = obstaculosDoVale();
+    const doMeio = e => Math.hypot(e.x - V.CRATERA.x, e.z - V.CRATERA.z);
+    for (const especie of ESPECIES) {
+      for (const lado of [0, 90, 180, 270]) {
+        const r = (lado * Math.PI) / 180;
+        const e = criarEstadoAndar({
+          especie, x: V.CRATERA.x - Math.sin(r) * 34, z: V.CRATERA.z + Math.cos(r) * 34, rumo: lado,
+        });
+        for (let i = 0; i < 300; i += 1) passoAndar(e, { frente: true }, 0.05, { obstaculos });
+        expect(doMeio(e), `${especie} ${lado}`).toBeGreaterThanOrEqual(V.CRATERA.segura);
+        expect(doMeio(e), `${especie} ${lado}`).toBeLessThan(V.CRATERA.borda);
+        expect(e.velocidade).toBe(0);
+        for (let i = 0; i < 30; i += 1) passoAndar(e, { direita: true }, 0.05, { obstaculos });
+        for (let i = 0; i < 160; i += 1) passoAndar(e, { frente: true }, 0.05, { obstaculos });
+        expect(doMeio(e), `${especie} ${lado} saiu`).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('de ré a passada volta, e a fase por metro é a mesma do desenho', () => {
+    for (const especie of ESPECIES) {
+      const e = criarEstadoAndar({ especie, x: 0, z: 34, rumo: 0 });
+      let passos = 0;
+      for (let i = 0; i < 40; i += 1) if (passoAndar(e, { tras: true }, 0.05).passoDado) passos += 1;
+      expect(e.passo).toBeLessThan(0);
+      expect(passos).toBeGreaterThan(0);
+      expect(DADOS_ANDAR[especie].passoPorMetro).toBe(PASSO_POR_METRO[especie]);
+    }
+  });
+
+  it('câmera não chega perto por causa de pedra baixa nem de tronco no meio do caminho', () => {
+    const base = { x: 0, y: 2, z: 20, rumo: 0, alturaDoChao: () => 2 };
+    for (const especie of ESPECIES) {
+      const { dist } = CAMERA_DE_TRAS[especie];
+      const com = o => resolverPosicaoCamera({ ...base, especie, obstaculos: [o] }).dist;
+      expect(com({ x: 0, z: 25, raio: 1.2, tipo: 'pedra', alto: 0.8 })).toBe(dist);
+      expect(com({ x: 0, z: 25, raio: 1.2, tipo: 'pedra', alto: 8 })).toBeLessThan(dist);
+      expect(com({ x: 0, z: 23, raio: 0.45, tipo: 'samambaiacu' })).toBe(dist);
+      expect(com({ x: 0, z: 20 + dist - 0.5, raio: 0.45, tipo: 'samambaiacu' })).toBeLessThan(dist);
     }
   });
 
