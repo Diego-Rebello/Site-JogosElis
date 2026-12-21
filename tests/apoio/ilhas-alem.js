@@ -54,3 +54,27 @@ export function alemCheio() {
     nome: 'Sereno',
   });
 }
+
+/** Fixture da Fase 2 (Ilha das Pegadas) em qualquer etapa e nível. */
+export function criarFixtureFase2(etapa = 'amigo', {
+  nivel = 'desafio',
+  feitos = [],
+  farois = [],
+  presentes = {},
+  dados = {},
+  posicao = {},
+} = {}) {
+  return criarFixtureAlem({
+    nivel,
+    posicao,
+    alem: criarAlem(etapa === 'fim' ? 'duas-ilhas' : 'pegadas', {
+      mesa: ['passagem', 'acampamento', 'pegadas'],
+      farois: [...farois],
+      presentes: { ...presentes },
+      daVez: 'pegadas',
+      ilhas: {
+        pegadas: { etapa, feitos: [...feitos], dados: { ...dados } },
+      },
+    }),
+  });
+}

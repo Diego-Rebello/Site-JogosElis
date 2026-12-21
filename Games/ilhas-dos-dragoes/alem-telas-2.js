@@ -172,7 +172,7 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
     const res = tentarPassoRegua(estadoAtual, trilhaId, passo, valor, { tentativa, ultimaDica: dica });
     if (!res.acertou) {
       dica = res.dica;
-      renderizar();
+      renderizar({ focar: true });
       return;
     }
     tocar('acerto');
@@ -329,6 +329,9 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
     aberta = true;
     raiz.hidden = false;
     renderizar({ focar: true });
+    setTimeout(() => {
+      if (aberta) card?.querySelector('#regua-input, .regua-opcao, .botao-primario')?.focus();
+    }, 0);
   }
 
   function fechar() {
@@ -344,6 +347,17 @@ export function criarReguaTela({ aoAtualizarEstado, aoFechar } = {}) {
       e.preventDefault();
       tocar('clique');
       fechar();
+      return true;
+    }
+    if (e.code === 'Enter' && document.activeElement?.id === 'regua-input') {
+      e.preventDefault();
+      tocar('clique');
+      responder(document.activeElement.value);
+      return true;
+    }
+    if (e.code === 'Enter' && document.activeElement?.tagName === 'BUTTON' && raiz?.contains(document.activeElement)) {
+      e.preventDefault();
+      document.activeElement.click();
       return true;
     }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && raiz) {

@@ -1,0 +1,59 @@
+{
+  "cenas": {
+    "jogo-f2-1-trilhas": {
+      "pronto": true,
+      "chamadas": 146,
+      "triangulos": 223445,
+      "erros": []
+    },
+    "jogo-f2-2-filhote": {
+      "pronto": true,
+      "chamadas": 126,
+      "triangulos": 220336,
+      "erros": []
+    },
+    "jogo-f2-3-farol-dia": {
+      "pronto": true,
+      "chamadas": 165,
+      "triangulos": 228752,
+      "erros": []
+    },
+    "jogo-f2-4-farol-noite": {
+      "pronto": true,
+      "chamadas": 166,
+      "triangulos": 228752,
+      "erros": []
+    },
+    "jogo-f2-5-fim": {
+      "pronto": true,
+      "chamadas": 176,
+      "triangulos": 231514,
+      "erros": []
+    },
+    "jogo-f2-normal-fim": {
+      "pronto": true,
+      "chamadas": 176,
+      "triangulos": 231514,
+      "erros": []
+    }
+  },
+  "testesTeclas": [
+    {
+      "fluxo": "n2.trilhas",
+      "abriuRegua": true,
+      "feitos": [
+        "fina"
+      ],
+      "erros": [],
+      "ok": true
+    },
+    {
+      "fluxo": "n2.farol",
+      "farois": [
+        "pegadas"
+      ],
+      "erros": [],
+      "ok": true
+    }
+  ]
+}

@@ -9,6 +9,20 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-20 (Fase 2): **J16 “Além da névoa” — Fase 2 · Ilha das Pegadas (R5 + Etapas N2A–N2F)**
+> concluída na branch `j16-alem-da-nevoa` (não mesclada na `main`; aguardando ok do Diego para publicar
+> junto com a Fase 1). Referência R5 (`docs/planos/j16-nevoa-r5/`), relevo definitivo com rio e raso
+> (`maxDif = 0` em `x < 1130`), `alem-ilhas.js` (`ILHAS_PRONTAS = ['pegadas']`, rumos `90°/135°/45°`),
+> corte da névoa na folha 2, Régua de pegadas acessível nos 3 níveis + página especial do caderno,
+> 9 bichos vivos com estátua > 40 m, filhote perdido em fila (`bando.js` intacto), fujão brasa (W4),
+> 1.º farol com transição suave de névoa (430→650 m em 4 s), pegada de 4 m, presente `ramo` (W11) e
+> 12 entradas na aba `alem` (total 137; `ENTRADAS_ORIGINAIS` = 96). Orçamento `?medir` em Bonito:
+> `n2.trilhas 146·223445`, `n2.filhote 126·220336`, `n2.pegadona 165·228752`, `n2.fim 176·231514`.
+> Verificação final: 1.539 testes passando (150 arquivos, 1 skipped), `typecheck` e `build` limpos
+> (`ilhas-dos-dragoes` 486 KB, `expansao` 228 KB, `alem` 82 KB), `npm run conferir` 33 páginas / 0 erros,
+> recarga CPU 4× mais lenta 2,74–2,95 s (teto ≤ 5 s), `piloto-fase2.mjs` ok (6 cenas + teclas em
+> `n2.trilhas` e `n2.farol`).
+>
 > Atualizado em 2026-12-20: **J16 “Além da névoa” — Fase 1 · A travessia (Etapas N1A–N1D)**
 > concluída na branch `j16-alem-da-nevoa` (não mesclar na `main` até a Fase 2, decisão Z14).
 > A metade rasgada, a parede de névoa e travessia com cortina branca sem quadro escuro, o

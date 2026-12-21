@@ -3,6 +3,7 @@
 import {
   ILHAS_DO_CEU, LUGARES, alturaDoTerreno, todasAsIlhas, topoDaIlhaDoCeu,
 } from './mundo.js';
+import { folhaDe } from './folhas.js';
 import { expansao } from './expansao-ponte.js';
 import { espalharIlha } from './espalhamento.js';
 import {
@@ -63,7 +64,7 @@ export function alcanceBrilho(nivel) {
 export function pontosDaEntrada(entrada, contexto = null) {
   if (!entrada?.onde) return [];
   const o = entrada.onde;
-  if (entrada.aba === 'bichos' && contexto?.posicoesBichos?.[entrada.id]) {
+  if ((entrada.aba === 'bichos' || entrada.aba === 'alem') && contexto?.posicoesBichos?.[entrada.id]) {
     const p = contexto.posicoesBichos[entrada.id];
     return [{ x: p.x, y: p.y + 0.5, z: p.z }];
   }
@@ -387,6 +388,7 @@ export function entradasComBrilho(estado, contexto = {}) {
   return ENTRADAS.filter((e) => {
     if (descobertasMap[e.id]) return false;
     if (!faseAtiva(e.fase, faseAtual)) return false;
+    if (e.aba === 'alem' && (!estado?.alem?.aberta || folhaDe(estado?.posicao?.x ?? 0) !== 2)) return false;
     if (!e.onde || e.onde.tipo === 'ceu' || e.onde.tipo === 'ilha' || e.onde.tipo === 'historia') return false;
     const soChegando = e.requisito?.tipo === 'pouso' || e.requisito?.tipo === 'corrente';
     if (e.requisito && !soChegando && !requisitoCumprido(e, ctx)) return false;

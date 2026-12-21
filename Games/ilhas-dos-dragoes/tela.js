@@ -4600,6 +4600,7 @@ async function iniciarJogo() {
           cadernoTela.abrir(estado);
         }
       } else if (e.code === 'KeyE') {
+        e.preventDefault();
         acionarE();
       }
     }
@@ -4935,7 +4936,7 @@ async function iniciarJogo() {
             ceu.definirNevoaDaFolha?.(proxNear, proxFar);
           }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
-          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+          espalhar.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
       }
       ilhaNovaCena?.atualizar?.(t, estado, camera.position, {
@@ -5064,7 +5065,7 @@ async function iniciarJogo() {
             ceu.definirNevoaDaFolha?.(proxNear, proxFar);
           }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
-          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+          espalhar.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {
@@ -5174,7 +5175,7 @@ async function iniciarJogo() {
             ceu.definirNevoaDaFolha?.(proxNear, proxFar);
           }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
-          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+          espalhar.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 21,
@@ -5373,7 +5374,7 @@ async function iniciarJogo() {
             ceu.definirNevoaDaFolha?.(proxNear, proxFar);
           }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
-          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+          espalhar.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
           efeitos.atualizar(t, estado, {
             hora: estado.relogio?.hora ?? 9,
@@ -5567,7 +5568,7 @@ async function iniciarJogo() {
             ceu.definirNevoaDaFolha?.(proxNear, proxFar);
           }
           terreno.atualizarCorteNevoa?.(camera.position, cena.fog.far);
-          espalhamento.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
+          espalhar.atualizar?.(camera.position, { fimNevoa: cena.fog.far });
         }
         ilhaNovaCena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido() });
         ilhaParte2Cena?.atualizar?.(t, estado, camera.position, {

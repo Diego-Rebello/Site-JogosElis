@@ -308,6 +308,12 @@ Vale a seção 4 do [plano das Fases 0 e 1](PLANO-J16-ALEM-DA-NEVOA-FASE-0-E-1.m
 
 ### Fase 2 — Ilha das Pegadas
 
+> **Concluída na branch `j16-alem-da-nevoa` em 2026-12-20** (commits `R5` + `N2A`–`N2F`). Aguardando revisão do Diego para mesclar as Fases 1 e 2 na `main`.
+> - Praia oeste (`x < 1130`): `maxDif = 0` vs R4; farol em `(1235, 20)` → rumo `90,00°`; rio fundo (`-2,20 m`) e raso (`-0,65 m`).
+> - `?medir` em Bonito: `n2.trilhas 146·223445`, `n2.filhote 126·220336`, `n2.pegadona 165·228752`, `n2.pegadona (noite) 166·228752`, `n2.fim 176·231514` (Normal `176·231514`) — todos abaixo do teto `260·280000`.
+> - `bando.js` intacto; caderno `alem` com 12 entradas (`ENTRADAS_ORIGINAIS` = 96; total = 137).
+> - Verificação final: 1.539 testes passando (150 arquivos, 1 skipped), `typecheck` e `build` limpos (`ilhas-dos-dragoes` 486 KB, `expansao` 228 KB, `alem` 82 KB), `npm run conferir` 33 páginas / 0 erros, `medir-recarga.mjs` Mac 839–937 ms / CPU 4× 2743–2949 ms (teto ≤ 5 s), `piloto-fase2.mjs` 100% verde (6 cenas + teclas em `n2.trilhas` e `n2.farol`).
+
 #### R5 — Referência
 **Entra:** as cenas e telas da seção 2. **Aceite:** ok do Diego.
 

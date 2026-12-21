@@ -802,6 +802,7 @@ export function passo(estado, entrada, dt, contexto = {}) {
       if (mapAtual[ent.id] || !faseAtiva(ent.fase, faseAtual)) continue;
       if (ent.requisito?.tipo === 'chocar') continue;
       if (ent.onde?.tipo === 'historia') continue;
+      if (folha === 1 && ent.aba === 'alem') continue;
       const segInfo = ent.aba === 'segredos' ? SEGREDO_POR_ID[ent.id] : null;
       // Segredos ativos (Brasa/Gelo/Canto) são descobertos pelo botão E no local, nunca só mirando.
       if (segInfo?.modo === 'ativo') continue;
