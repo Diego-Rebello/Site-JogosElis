@@ -171,7 +171,7 @@ export function tentarFlorDanca(estado, florId) {
 /** Botões exigidos pelo nível atual (Passeio: 4/2 cores; Aventura: 8/3 cores; Desafio: 12/4 cores). */
 export function botoesDoNivel(nivel = 'aventura') {
   if (nivel === 'passeio') {
-    return BOTOES_JARDIM.filter(b => !b.espinhos && (b.cor === 'amarelo' || b.cor === 'rosa'));
+    return BOTOES_JARDIM.filter(b => !b.espinhos && (b.cor === 'amarelo' || b.cor === 'rosa')).slice(0, 4);
   }
   if (nivel === 'aventura') {
     return BOTOES_JARDIM.filter(b => !b.espinhos);

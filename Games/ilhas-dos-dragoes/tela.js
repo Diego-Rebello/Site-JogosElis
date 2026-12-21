@@ -3040,6 +3040,9 @@ async function iniciarJogo() {
         tocar('crescer');
         tempoFeliz = 2.5;
       }
+      if (ev.tipo === 'abrirFracaoJardim' && ev.pergunta) {
+        garantirFracaoTela()?.abrir(estado, ev.pergunta);
+      }
       if (ev.tipo === 'sopro') {
         tempoSoprando = 0.65;
         if (ev.poder === 'brasa') tocar('soproFogo');

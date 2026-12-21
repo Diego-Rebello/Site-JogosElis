@@ -308,6 +308,7 @@ export function criarHud({
       valorDev,
       bandoDev,
     });
+    alem()?.atualizarHudAlem?.(raiz, estado);
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
     const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
