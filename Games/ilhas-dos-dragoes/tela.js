@@ -1462,6 +1462,11 @@ async function iniciarJogo() {
       },
       aoConcluirBrinquedo: especie => aplicarCasas(casas().concluirBrinquedo(estado, especie)),
       aoGuardarObra: (blocos) => { estado = casas().guardarObraDeGelo(estado, blocos); },
+      aoAcaoNuvem: (qual) => {
+        const c = casas();
+        if (qual === 'pena') aplicarCasas(c.soltarPenaDaNuvem(estado));
+        else if (qual === 'descer') aplicarCasas(c.descerNaCasaDaNuvem(estado));
+      },
       semMovimento: movReduzido,
       aoFechar: () => {
         teclas.clear();
@@ -1512,6 +1517,10 @@ async function iniciarJogo() {
     if (tipo === 'casas-pedir') aplicarCasas(c.comecarPedido(estado, lugarDoFilhoteNaCena(especie)));
     if (tipo === 'casas-construir') casasTelas?.abrirBrinquedo(especie, 'construir');
     if (tipo === 'casas-brinquedo') aplicarCasas(c.responderConversaDaCasa(estado, especie, 'comecar'));
+    if (tipo === 'casas-subir-nuvem') aplicarCasas(c.subirNaNuvem(estado));
+    if (tipo === 'casas-chover') aplicarCasas(c.choverDaNuvem(estado));
+    if (tipo === 'casas-pena') aplicarCasas(c.soltarPenaDaNuvem(estado));
+    if (tipo === 'casas-descer-nuvem') aplicarCasas(c.descerNaCasaDaNuvem(estado));
   }
 
   /** Um sopro do filhote até o alvo, com o som do poder da família dele. */
@@ -1530,12 +1539,13 @@ async function iniciarJogo() {
     if (ev.tipo === 'casasNoMundo') sincronizarCasasNoMundo();
     else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie, ev.painel);
     else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
+    else if (ev.tipo === 'casaChuva') tocar('respingo');
     else if (ev.tipo === 'casaCresceu') {
       const c = casas();
       tocar('vitoria');
       tempoFeliz = 3;
       casasTelas?.mostrarCresceu(ev.especie, ev.luzes);
-      if (!c.casaDaPista(estado)) convitePendente = c.FALAS_DAS_CASAS.fimDaFaseA;
+      if (!c.casaDaPista(estado)) convitePendente = c.FALAS_DAS_CASAS.fimDaFaseB;
       abrirBalaoDeOpcoes({
         quem: c.nomeDoDono(estado, ev.especie),
         texto: c.HISTORIA_DAS_CASAS[ev.especie].falas.cresceu,
@@ -5142,6 +5152,11 @@ async function iniciarJogo() {
     if (nomeNevoaTela?.tratarTecla?.(e)) return;
     if (mapaInteiroTela?.tratarTecla?.(e)) return;
     if (casasTelas?.tratarTecla(e)) return;
+    if (estado.casaNuvem?.emCima && e.code === 'KeyP') {
+      e.preventDefault();
+      aplicarCasas(casas().soltarPenaDaNuvem(estado));
+      return;
+    }
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

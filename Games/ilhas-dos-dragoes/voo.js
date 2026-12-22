@@ -2,7 +2,9 @@
 // Segue a seção 1.3 e o Apêndice C.1 do plano J16.
 
 import { FOLHAS, folhaDe } from './folhas.js';
-import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
+import {
+  ALTURA_MAXIMA_DE_VOO, ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu,
+} from './mundo.js';
 import { circuloNaFaixa } from './obstaculos.js';
 import { pisoExtraEm } from './pisos.js';
 
@@ -421,6 +423,7 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
     fundoMaximo = null,
     caverna = null,
     poco = null,
+    tetoExtra = null,
   } = contexto;
   // Limite de quem decide fora daqui (o grande voo da Parte 3): no ar ela não passa dele, e a Rajada
   // não acelera. Sem o campo, nada muda.
@@ -642,7 +645,8 @@ export function passoDoVoo(estadoDoVoo, entrada = {}, dt = 1 / 60, contexto = {}
       }
 
       const zonaAtiva = (zonaDoCeu || s.naZonaDoCeu) && idade !== 'filhote';
-      const teto = zonaAtiva ? TETO_ZONA_DO_CEU : dados.teto;
+      const tetoBase = zonaAtiva ? TETO_ZONA_DO_CEU : dados.teto;
+      const teto = Number.isFinite(tetoExtra) ? Math.max(tetoBase, Math.min(ALTURA_MAXIMA_DE_VOO, tetoExtra)) : tetoBase;
       if (s.y > teto) {
         s.vy = Math.min(s.vy, -3);
         if (!s.avisoTetoFeito) {

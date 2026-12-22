@@ -2,7 +2,7 @@
 // Vai para Games/ilhas-dos-dragoes/casas-lugares.js (4A e 4B), trocando só o import.
 // Cada casa é desenhada com a porta para +z local; `giro` vira a porta para o lado certo do mundo.
 
-import { alturaDoTerreno } from './mundo.js';
+import { ILHAS_DO_CEU, alturaDoTerreno, topoDaIlhaDoCeu } from './mundo.js';
 
 /** Os 7 pontos (seção 5 do plano). `cor` é a da luz da lanterna. */
 export const CASAS = Object.freeze({
@@ -10,13 +10,13 @@ export const CASAS = Object.freeze({
   gelo: Object.freeze({ x: 312.5, z: -288.5, quadrado: 'F3', piso: 26.8, raio: 4.8, giro: Math.PI * 0.2, cor: 0x9fe4ff, lugar: 'Picos Gelados' }),
   folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', piso: 38.2, raio: 5.8, giro: -Math.PI * 0.65, cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
   agua: Object.freeze({ x: 349, z: 169, quadrado: 'F5', piso: 9.75, raio: 5.8, giro: Math.PI * 0.25, cor: 0x58b8ff, lugar: 'Lagoa de Cristal' }),
-  nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
+  nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', piso: 163.3, raio: 5.5, giro: -Math.PI * 0.12, cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
   cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
   lua: Object.freeze({ x: -97, z: 217, quadrado: 'D6', cor: 0xfff0a8, lugar: 'Ilha do Ninho' }),
 });
 
 /** As casas que já estão no ar (cresce uma fase por vez). */
-export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo', 'folha', 'agua']);
+export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo', 'folha', 'agua', 'nuvem']);
 export const PASSOS = Object.freeze(['convite', 'problema', 'brinquedo', 'luz', 'pronta']);
 
 /** Ponto local (x para o lado, z para a frente da porta) → mundo. */
@@ -49,7 +49,14 @@ export const PECAS = Object.freeze({
     lanterna: { x: -4.2, z: 2.3 },
     latoes: { x: 2.4, z: 3.8 },
   }),
+  nuvem: Object.freeze({
+    cupula: { x: 0, z: -1.4, raio: 3.3 },
+    lanterna: { x: -3.9, z: 2.3 },
+    doca: { x: 2.8, z: 4.5 },
+  }),
 });
+
+const CEU_4 = ILHAS_DO_CEU.find(ic => ic.id === 'ceu-4');
 
 /** O chão de blocos do gelo: 8 × 8 lugares de 1 m, ao lado do iglu. `x, z` é o meio dele. */
 export const LAJE = Object.freeze({ x: 307.5, z: -277.5, lado: 8, topo: 27.35, giro: 0 });
@@ -57,6 +64,7 @@ export const LAJE = Object.freeze({ x: 307.5, z: -277.5, lado: 8, topo: 27.35, g
 /** Altura em que se pisa: o relevo, a base da casa ou a laje. */
 export function pisoEm(x, z) {
   let y = Math.max(0, alturaDoTerreno(x, z));
+  if (CEU_4) y = Math.max(y, topoDaIlhaDoCeu(CEU_4, x, z));
   for (const c of Object.values(CASAS)) {
     if (c.piso && Math.hypot(x - c.x, z - c.z) <= c.raio) y = Math.max(y, c.piso);
   }

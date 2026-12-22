@@ -1,7 +1,7 @@
 // salvar.js — esquema do mundo salvo, normalização, migrações, cópia e passaporte (PURO).
 
 import {
-  ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras,
+  ILHAS_DO_CEU, alturaDoTerreno, definirIlhasExtras, ilhasExtras, topoDaIlhaDoCeu,
 } from './mundo.js';
 import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
@@ -112,6 +112,17 @@ function normalizarIlhaNova(bruto) {
   return normalizarIlhaNovaRaso(bruto);
 }
 
+/** Ilha do céu mais próxima de `(x, z)` com a altura na grama (usada ao acordar fora da nuvem). */
+function ilhaDoCeuSegura(x, z) {
+  let melhor = ILHAS_DO_CEU[0];
+  let menorD = Infinity;
+  for (const ic of ILHAS_DO_CEU) {
+    const d = Math.hypot(x - ic.x, z - ic.z);
+    if (d < menorD) { menorD = d; melhor = ic; }
+  }
+  return { x: melhor.x, y: topoDaIlhaDoCeu(melhor, melhor.x, melhor.z), z: melhor.z, modo: 'chao', naZonaDoCeu: true };
+}
+
 /** Altura a partir da qual só se chega pela corrente de ar (o topo da ilha do céu mais baixa). */
 const ALTURA_SO_PELA_CORRENTE = Math.min(...ILHAS_DO_CEU.map(ic => ic.y)) - 2;
 
@@ -132,6 +143,10 @@ function normalizarPosicao(pos, nevoaAberta) {
   // limite, quem salvava lá dentro acordava na superfície. A água segura o resto no primeiro quadro.
   const yMin = x >= DIVISA && pos.modo === 'mergulho' ? -60 : Math.max(-14, alturaDoTerreno(x, z));
   const yFinal = Math.min(260, Math.max(yMin, y));
+  // Salvo em cima da nuvem (chão acima das ilhas do céu): acorda na ilha do céu mais perto.
+  if (pos.modo === 'chao' && yFinal >= 172 && dentroDaZonaDoCeu(x, z)) {
+    return { ...base, ...ilhaDoCeuSegura(x, z), direcao: limparNumero(pos.direcao, 0, 360, 0) };
+  }
   return {
     ...base,
     x,
@@ -323,13 +338,24 @@ export function serializar(estado) {
       enfeites: n.dragao.enfeites,
       enfeiteUsado: n.dragao.enfeiteUsado,
     },
-    posicao: {
-      x: Math.round(n.posicao.x * 100) / 100,
-      y: Math.round(n.posicao.y * 100) / 100,
-      z: Math.round(n.posicao.z * 100) / 100,
-      direcao: Math.round(n.posicao.direcao * 10) / 10,
-      modo: n.posicao.modo,
-    },
+    posicao: estado?.casaNuvem?.emCima
+      ? (() => {
+        const s = ilhaDoCeuSegura(n.posicao.x, n.posicao.z);
+        return {
+          x: Math.round(s.x * 100) / 100,
+          y: Math.round(s.y * 100) / 100,
+          z: Math.round(s.z * 100) / 100,
+          direcao: Math.round(n.posicao.direcao * 10) / 10,
+          modo: 'chao',
+        };
+      })()
+      : {
+        x: Math.round(n.posicao.x * 100) / 100,
+        y: Math.round(n.posicao.y * 100) / 100,
+        z: Math.round(n.posicao.z * 100) / 100,
+        direcao: Math.round(n.posicao.direcao * 10) / 10,
+        modo: n.posicao.modo,
+      },
     relogio: {
       dia: n.relogio.dia,
       hora: Math.round(n.relogio.hora * 10000) / 10000,

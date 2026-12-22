@@ -198,12 +198,17 @@ describe('4A — o pedaço casas.js', () => {
     definirCasas(null);
     expect(casas()).toBeNull();
     const a = await carregarCasas();
-    expect(a.CASAS_PRONTAS).toEqual(['brasa', 'gelo']);
+    expect(a.CASAS_PRONTAS).toEqual(['brasa', 'gelo', 'folha', 'agua', 'nuvem']);
     expect(await carregarCasas()).toBe(a);
   });
 
-  it('os lugares são a cópia da referência, trocando só o import', () => {
-    const semImports = t => t.replace(/ from '[^']*';/g, '');
-    expect(semImports(ler(`${JOGO}casas-lugares.js`))).toBe(semImports(ler('docs/planos/j16-parte4-r9/casas-lugares.js')));
+  it('os lugares da Fase A (brasa, gelo e laje) continuam os da referência', async () => {
+    const ref = await import('../docs/planos/j16-parte4-r9/casas-lugares.js');
+    const jogo = await import('../Games/ilhas-dos-dragoes/casas-lugares.js');
+    expect(jogo.CASAS.brasa).toEqual(ref.CASAS.brasa);
+    expect(jogo.CASAS.gelo).toEqual(ref.CASAS.gelo);
+    expect(jogo.LAJE).toEqual(ref.LAJE);
+    expect(jogo.PECAS.brasa).toEqual(ref.PECAS.brasa);
+    expect(jogo.PECAS.gelo).toEqual(ref.PECAS.gelo);
   });
 });

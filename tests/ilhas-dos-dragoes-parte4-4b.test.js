@@ -89,7 +89,7 @@ describe('4B — o chamado e a pista', () => {
     const r = pedaco.concluirDesenhos(e);
     expect(r.eventos.map(x => x.tipo)).toEqual(['casasNoMundo', 'salvar']);
     expect(r.estado.casas).toMatchObject({ etapa: 'casas', daVez: 'brasa' });
-    expect(pedaco.pisosDasCasas(r.estado)).toHaveLength(3);
+    expect(pedaco.pisosDasCasas(r.estado)).toHaveLength(6);
     for (const nivel of NIVEIS) {
       expect(textoDaPista('casas', { ...r.estado, nivel }, nivel).texto).toContain(pedaco.nomeDoDono(e, 'brasa'));
     }
@@ -100,12 +100,12 @@ describe('4B — o chamado e a pista', () => {
     const e = pedaco.concluirDesenhos(criarFixtureParte4()).estado;
     expect(DONOS_DAS_CASAS.filter(id => pedaco.podeComecar(e, id))).toEqual(['brasa']);
     const depois = comLuzes(['brasa']);
-    expect(DONOS_DAS_CASAS.filter(id => pedaco.podeComecar(depois, id))).toEqual(['brasa', 'gelo']);
+    expect(DONOS_DAS_CASAS.filter(id => pedaco.podeComecar(depois, id))).toEqual(['brasa', 'nuvem', 'folha', 'agua', 'gelo']);
     expect(pedaco.aindaPensando(depois, 'lua')).not.toBe('');
     expect(pedaco.aindaPensando(depois, 'brasa')).toBe('');
     expect(pedaco.conversaDaCasa(depois, 'lua')).toBeNull();
-    expect(pedaco.casaDaPista(comLuzes(['brasa', 'gelo']))).toBeNull();
-    expect(pistaAtual(comLuzes(['brasa', 'gelo']))).not.toBe('casas');
+    expect(pedaco.casaDaPista(comLuzes(CASAS_PRONTAS))).toBeNull();
+    expect(pistaAtual(comLuzes(CASAS_PRONTAS))).not.toBe('casas');
   });
 });
 
@@ -180,8 +180,8 @@ describe('4B — onde cada um mora (tabela da 6.1)', () => {
 });
 
 describe('4B — os 5 passos, com o jogo de verdade', () => {
-  it.each(CASAS_PRONTAS)('%s: convite → ida → problema → pedido → luz → jovem', (id) => {
-    let e = criarFixtureParte4({ casas: criarCasas('casas', { daVez: id, ...(id === 'gelo' ? { luzes: ['brasa'], casa: { brasa: { etapa: 'pronta', feitos: [], dados: {} } } } : {}) }), relogio: { hora: 12 } });
+  it.each(['brasa', 'gelo', 'folha', 'agua'])('%s: convite → ida → problema → pedido → luz → jovem', (id) => {
+    let e = criarFixtureParte4({ casas: criarCasas('casas', { daVez: id, ...(id !== 'brasa' ? { luzes: ['brasa'], casa: { brasa: { etapa: 'pronta', feitos: [], dados: {} } } } : {}) }), relogio: { hora: 12 } });
     definirPisosExtras(pedaco.pisosDasCasas(e));
     definirCasasObstaculos(pedaco.obstaculosDasCasas(e));
     const casa = lugarDoFilhote(e, id);
@@ -340,7 +340,7 @@ describe('4B — textos e cópias da R9', () => {
     }
   });
 
-  it('os desenhos e as peças são os aprovados na R9', () => {
+  it('os desenhos da Fase A são os aprovados na R9', () => {
     const corpo = t => t.slice(t.indexOf('\nconst '));
     const semImports = t => t.replace(/^import[\s\S]*?;\n/gm, '');
     const jogo = ler('Games/ilhas-dos-dragoes/desenhos.js');

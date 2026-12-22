@@ -20,7 +20,7 @@ export const LINHAS_CANTEIROS = 5;
 /** Duração (s) da chuva acelerada nas três rampas. */
 export const TEMPO_DA_CHUVA = 3.5;
 
-export const ETAPAS_JARDIM = Object.freeze({
+export const ETAPAS_CANTEIROS = Object.freeze({
   passeio: Object.freeze([
     Object.freeze({ meta: 10, parte: 'a metade', pedirConta: false }),
   ]),
@@ -114,7 +114,7 @@ export function tomDaAgua(plantados) {
   return { indice, ...TONS_AGUA[indice] };
 }
 
-export const etapasDaFolha = nivel => ETAPAS_JARDIM[nivel] ?? ETAPAS_JARDIM.desafio;
+export const etapasDaFolha = nivel => ETAPAS_CANTEIROS[nivel] ?? ETAPAS_CANTEIROS.desafio;
 export const etapaAtualFolha = (b, nivel) => {
   const lista = etapasDaFolha(nivel);
   return lista[Math.min(Math.max(0, b.passo), lista.length - 1)];

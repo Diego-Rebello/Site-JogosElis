@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { criarSorteio } from '../mundo.js';
 import { COLUNAS_CANTEIROS, LINHAS_CANTEIROS, RAMPAS, TOTAL_CANTEIROS } from '../casa-folha.js';
 import { LATAO_POR_ID, LATOES, OBJETOS_PRAIA } from '../casa-agua.js';
+import { FAIXAS_DE_VENTO } from '../casa-nuvem.js';
+import { ILHAS_DO_CEU, topoDaIlhaDoCeu } from '../mundo.js';
 import { juntar, juntarComCores, mat } from './pecas.js';
 import { COR_CASAS } from './pecas-casas-a.js';
 
@@ -393,5 +395,162 @@ export function lixoDaPraia(alturaEm) {
     }
   };
   g.userData.atualizar();
+  return g;
+}
+
+// ------------------------------------------------------------------------------------- 4G — casa da nuvem
+
+/** A casa da nuvem na ceu-4: pavilhão fofo com arco celeste e sinos de vento. */
+export function casaDaNuvem({ pronta = false } = {}) {
+  const g = new THREE.Group();
+  g.name = 'casa-da-nuvem';
+  const nuvem = faceta(0xf5f9ff);
+  const nuvemSombra = faceta(0xd8e8f8);
+  const arco = faceta(0x7cc4f0);
+  const madeira = faceta(0xd6ba8c);
+
+  // Nuvens fofas formando as paredes
+  for (const [x, y, z, r] of [
+    [-2.4, 0.9, -1.6, 1.45], [2.4, 0.9, -1.6, 1.45], [0, 1.0, -2.5, 1.6],
+    [-2.7, 0.9, 0.6, 1.25], [2.7, 0.9, 0.6, 1.25],
+  ]) {
+    g.add(malha(geos.bola, x < 0 ? nuvem : nuvemSombra, { pos: [x, y, z], esc: [r, r * 0.78, r] }));
+  }
+  // Pilares leves e arco da porta (+z)
+  for (const l of [-1, 1]) {
+    g.add(malha(geos.cil6, madeira, { pos: [l * 1.4, 1.45, 2.0], esc: [0.22, 2.9, 0.22] }));
+  }
+  g.add(malha(geos.caixa, arco, { pos: [0, 2.85, 2.0], esc: [3.3, 0.34, 0.38] }));
+
+  if (pronta) {
+    // Teto macio de nuvem e sinos de vento coloridos
+    g.add(malha(geos.bola, nuvem, { pos: [0, 3.6, -0.4], esc: [3.1, 1.2, 2.8] }));
+    g.add(malha(geos.bola, nuvemSombra, { pos: [-1.8, 3.3, 0.2], esc: [1.5, 0.9, 1.4] }));
+    g.add(malha(geos.bola, nuvemSombra, { pos: [1.8, 3.3, 0.2], esc: [1.5, 0.9, 1.4] }));
+    for (const [x, cor] of [[-0.9, 0xffcf4d], [0, 0x8fd4ff], [0.9, 0xff9ec2]]) {
+      g.add(malha(geos.cil6, faceta(cor), { pos: [x, 2.25, 2.0], esc: [0.1, 0.7, 0.1], sombra: false }));
+    }
+  }
+  const cama = caminha(1.35, 0xf2e4b3);
+  cama.position.set(0, 0, -0.6);
+  g.add(cama);
+  return g;
+}
+
+/** A nuvem de carona com topo plano, gotas de chuva e pena flutuando ao soltar. */
+export function nuvemDeCarona() {
+  const g = new THREE.Group();
+  g.name = 'nuvem-de-carona';
+  const topo = faceta(0xffffff);
+  const baixo = faceta(0xd8e8fb);
+  g.add(malha(geos.cil, topo, { pos: [0, 0, 0], esc: [3.2, 0.9, 3.2], sombra: false }));
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    g.add(malha(geos.bola, i % 2 ? topo : baixo, { pos: [Math.cos(a) * 2.2, -0.15, Math.sin(a) * 2.2], esc: [1.7, 0.95, 1.7], sombra: false }));
+  }
+  const matChuva = new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.78 });
+  const gotas = [];
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2;
+    const r = 1.2 + (i % 3) * 0.7;
+    const m = malha(geos.caixa, matChuva, { pos: [Math.cos(a) * r, -4, Math.sin(a) * r], esc: [0.12, 3.2, 0.12], sombra: false });
+    m.visible = false;
+    g.add(m);
+    gotas.push({ m, fase: i * 0.31 });
+  }
+  const pena = malha(geos.caixa, new THREE.MeshBasicMaterial({ color: 0xffd24d }), { esc: [0.35, 0.12, 1.0], sombra: false });
+  pena.visible = false;
+
+  g.userData.pena = pena;
+  g.userData.atualizar = (nuvem, t = 0) => {
+    if (!nuvem) { g.visible = false; pena.visible = false; return; }
+    g.visible = true;
+    g.position.set(nuvem.x, nuvem.y, nuvem.z);
+    const chovendo = Boolean(nuvem.chovendo);
+    for (const gt of gotas) {
+      gt.m.visible = chovendo;
+      if (chovendo) gt.m.position.y = -2 - ((t * 14 + gt.fase * 5) % 16);
+    }
+    if (nuvem.pena) {
+      pena.visible = true;
+      pena.position.set(nuvem.pena.x, nuvem.pena.y, nuvem.pena.z);
+      pena.rotation.y = nuvem.pena.faixa === 'leste' || nuvem.pena.faixa === 'oeste' ? Math.PI / 2 : 0;
+    } else {
+      pena.visible = false;
+    }
+  };
+  return g;
+}
+
+/** Fitas de vento em 4 alturas (182, 197, 212, 227 m) para ler os rumos sem precisar ler texto. */
+export function fitasDeVento() {
+  const g = new THREE.Group();
+  g.name = 'fitas-de-vento';
+  const grupos = {};
+  for (const f of FAIXAS_DE_VENTO) {
+    const gf = new THREE.Group();
+    const y = (f.min + f.max) / 2;
+    const matFita = new THREE.MeshBasicMaterial({ color: f.cor, transparent: true, opacity: 0.72 });
+    const ang = Math.atan2(f.dx, f.dz);
+    const fitas = [];
+    for (let i = 0; i < 6; i += 1) {
+      const m = malha(geos.cone, matFita, { pos: [0, y, 0], esc: [0.9, 3.6, 0.35], rot: [Math.PI / 2, 0, -ang], sombra: false });
+      gf.add(m);
+      fitas.push({ m, off: i * 32, lado: ((i % 3) - 1) * 38 });
+    }
+    g.add(gf);
+    grupos[f.id] = { gf, f, fitas };
+  }
+  g.userData.atualizar = ({ nivel = 'desafio', penas = 0, t = 0 } = {}) => {
+    for (const f of FAIXAS_DE_VENTO) {
+      const { gf, fitas } = grupos[f.id];
+      const visivel = nivel !== 'desafio' || Boolean((penas >>> f.bit) & 1);
+      gf.visible = visivel;
+      if (!visivel) continue;
+      for (const ft of fitas) {
+        const avanco = ((t * 16 + ft.off) % 160) - 80;
+        const x = -90 + f.dx * avanco + f.dz * ft.lado;
+        const z = -95 + f.dz * avanco + f.dx * ft.lado;
+        ft.m.position.set(x, (f.min + f.max) / 2, z);
+      }
+    }
+  };
+  return g;
+}
+
+/** Tufos de plantinhas nas 5 ilhas do céu: amareladas quando secas, verdes com flor quando regadas. */
+export function plantasDasIlhasDoCeu() {
+  const g = new THREE.Group();
+  g.name = 'plantas-ilhas-do-ceu';
+  const itens = ILHAS_DO_CEU.map((ic, idx) => {
+    const grupo = new THREE.Group();
+    const mFolha = faceta(0xd8b84a);
+    const mFlor = faceta(0xff8fb8);
+    const flores = [];
+    for (let k = 0; k < 5; k += 1) {
+      const a = (k / 5) * Math.PI * 2 + idx * 0.4;
+      const r = ic.raio * 0.36;
+      const x = ic.x + Math.cos(a) * r;
+      const z = ic.z + Math.sin(a) * r;
+      const y = topoDaIlhaDoCeu(ic, x, z);
+      grupo.add(malha(geos.cone, mFolha, { pos: [x, y + 0.5, z], esc: [0.6, 1.0, 0.6], sombra: false }));
+      const fl = malha(geos.bola, mFlor, { pos: [x, y + 1.1, z], esc: [0.24, 0.24, 0.24], sombra: false });
+      fl.visible = false;
+      grupo.add(fl);
+      flores.push(fl);
+    }
+    g.add(grupo);
+    return { idx, mFolha, flores };
+  });
+  let antes = -1;
+  g.userData.atualizar = (regadas = 0) => {
+    if (regadas === antes) return;
+    antes = regadas;
+    for (const it of itens) {
+      const ok = Boolean((regadas >>> it.idx) & 1);
+      it.mFolha.color.setHex(ok ? 0x52c458 : 0xd8b84a);
+      for (const fl of it.flores) fl.visible = ok;
+    }
+  };
   return g;
 }

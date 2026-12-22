@@ -4,6 +4,9 @@
 // escreve, então entra sempre como texto, nunca como HTML.
 
 import { criarBrinquedoAgua, criarBrinquedoBrasa, criarBrinquedoFolha, criarBrinquedoGelo, criarConstrucaoLivre } from './casas-brinquedos.js';
+import {
+  FAIXAS_DE_VENTO, faixaDoVento, ilhaRegada, ilhasAlvoDoNivel, lerBrinquedoNuvem, quantasRegadas, ventoDescoberto,
+} from './casa-nuvem.js';
 import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
@@ -34,7 +37,7 @@ function prenderFoco(e, raiz) {
  * `aoFechar()`: uma tela que parava o jogo saiu da frente.
  */
 export function criarTelasDasCasas({
-  obterEstado, aoVerDesenhos, aoGuardarBrinquedo, aoConcluirBrinquedo, aoGuardarObra, aoFechar = () => {}, tocar = () => {}, semMovimento = () => false,
+  obterEstado, aoVerDesenhos, aoGuardarBrinquedo, aoConcluirBrinquedo, aoGuardarObra, aoAcaoNuvem = () => {}, aoFechar = () => {}, tocar = () => {}, semMovimento = () => false,
 }) {
   let brinquedo = null;
   let desenhos = null;
@@ -42,6 +45,7 @@ export function criarTelasDasCasas({
   let faixaResta = 0;
   let prova = null;
   let provaResta = 0;
+  let nuvemHud = null;
 
   function abrirDesenhos() {
     if (desenhos) return;
@@ -140,6 +144,44 @@ export function criarTelasDasCasas({
     provaResta = 0;
   }
 
+  function atualizarNuvemHud(estado) {
+    const n = estado.casaNuvem;
+    if (!n?.emCima) {
+      if (nuvemHud) { nuvemHud.raiz.remove(); nuvemHud = null; }
+      return;
+    }
+    if (!nuvemHud) {
+      const alt = el('b');
+      const rega = el('span');
+      const lista = el('ul', { class: 'nuvem-ventos' });
+      const acoes = el('div', { class: 'nuvem-hud__acoes' },
+        el('button', { type: 'button', class: 'aviso-botao', texto: 'Soltar pena (P)', fazer: () => aoAcaoNuvem('pena') }),
+        el('button', { type: 'button', class: 'aviso-botao', texto: 'Voltar para a casa', fazer: () => aoAcaoNuvem('descer') }));
+      const raiz = el('aside', { class: 'casa-nuvem-hud painel', role: 'status', 'aria-live': 'polite', 'aria-label': 'Carona no vento' },
+        el('div', { class: 'casa-nuvem-hud__topo' }, alt, rega),
+        lista,
+        el('p', { class: 'casa-nota', texto: 'W sobe · S desce · E chove ou solta pena · Espaço decola' }),
+        acoes);
+      nuvemHud = { raiz, alt, rega, lista, assinatura: '' };
+      document.body.append(raiz);
+    }
+    const f = faixaDoVento(n.y);
+    const b = lerBrinquedoNuvem(estado.casas?.casa?.nuvem?.dados);
+    const alvos = ilhasAlvoDoNivel(estado.nivel);
+    nuvemHud.alt.textContent = `${Math.round(n.y)} m`;
+    nuvemHud.rega.textContent = n.livre ? 'passeio livre' : `${quantasRegadas(b, estado.nivel)} de ${alvos.length} ilhas`;
+    const sig = `${f.id}:${estado.nivel}:${b.penas}:${b.regadas}`;
+    if (nuvemHud.assinatura !== sig) {
+      nuvemHud.assinatura = sig;
+      nuvemHud.lista.replaceChildren(...FAIXAS_DE_VENTO.map((v) => {
+        const sabe = estado.nivel !== 'desafio' || ventoDescoberto(b, v.id);
+        return el('li', { class: `nuvem-vento${v.id === f.id ? ' nuvem-vento--ativa' : ''}` },
+          el('span', { texto: `${v.min}–${v.max} m` }),
+          el('b', { texto: sabe ? `${v.seta} ${v.nome}` : '?' }));
+      }));
+    }
+  }
+
   /** Um quadro, com o jogo andando. */
   function atualizar(dt, estado) {
     if (faixa) {
@@ -156,6 +198,7 @@ export function criarTelasDasCasas({
       if (ped) mostrarProva(PROVA_DA_PAREDE.ate);
       if (provaResta <= 0 || estado.casaCena) esconderProva();
     }
+    atualizarNuvemHud(estado);
   }
 
   return {
@@ -189,6 +232,7 @@ export function criarTelasDasCasas({
       fecharBrinquedo();
       esconderCresceu();
       esconderProva();
+      if (nuvemHud) { nuvemHud.raiz.remove(); nuvemHud = null; }
     },
   };
 }

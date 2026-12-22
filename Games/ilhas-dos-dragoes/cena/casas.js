@@ -15,7 +15,11 @@ import {
   bancadaDasPlacas, blocosDeGelo, casaDoBrasa, casaDoGelo, casaInteira, cursorDeBloco, lajeDosBlocos, lanternaDaCasa,
   marcaDoPedido, varalDosDesenhos,
 } from './pecas-casas-a.js';
-import { bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, latoesDaPraia, lixoDaPraia } from './pecas-casas-b.js';
+import {
+  bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, casaDaNuvem, fitasDeVento, latoesDaPraia,
+  lixoDaPraia, nuvemDeCarona, plantasDasIlhasDoCeu,
+} from './pecas-casas-b.js';
+import { lerBrinquedoNuvem } from '../casa-nuvem.js';
 import { alturaDoTerreno } from '../mundo.js';
 
 /** Além disto (m) da câmera, só a luz da casa aparece. */
@@ -27,6 +31,7 @@ const BASES = Object.freeze({
   gelo: Object.freeze({ fundo: 4, cor: 0x7f98ab, corClara: 0xa9c4d6, corPiso: 0xdcebf4 }),
   folha: Object.freeze({ fundo: 3.2, cor: 0x7c5c3e, corClara: 0x9b7653, corPiso: 0xc2ab82 }),
   agua: Object.freeze({ fundo: 3.4, cor: 0xbda77e, corClara: 0xd9c7a3, corPiso: 0xefe3c8 }),
+  nuvem: Object.freeze({ fundo: 2.6, cor: 0xcfe4fa, corClara: 0xe8f3ff, corPiso: 0xf7fbff }),
 });
 const CORUJA = Object.freeze({ x: 30, z: 286 });
 const GIRO_DO_VARAL = Math.PI * 0.95;
@@ -51,6 +56,10 @@ const PALCOS = Object.freeze({
   agua: Object.freeze({
     sopro: { dono: [-2.3, 4.2], ela: [0.9, 5.4], cam: [-7.2, 4.1, 9.8], mira: [-2.2, 1.8, 1.5] },
     dono: [0, 4.5], ela: [4.1, 3.8], pai: [-5.0, 4.3], cam: [-1.4, 4.5, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.8],
+  }),
+  nuvem: Object.freeze({
+    sopro: { dono: [-2.2, 4.0], ela: [0.9, 5.2], cam: [-7.0, 4.0, 9.6], mira: [-2.1, 1.8, 1.5] },
+    dono: [0, 4.4], ela: [4.0, 3.6], pai: [-4.8, 4.2], cam: [-1.4, 4.4, 16.0], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.6],
   }),
 });
 export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
@@ -125,6 +134,9 @@ export function criarCenaDasCasas(cena) {
   let canteiros = null;
   let latoes = null;
   let lixo = null;
+  let nuvemCarona = null;
+  let fitas = null;
+  let plantasCeu = null;
 
   const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
   const soltar = (o) => {
@@ -139,7 +151,11 @@ export function criarCenaDasCasas(cena) {
       soltar(c.malha);
       const casa = id === 'brasa'
         ? casaDoBrasa({ parede: pronta ? 1 : 0 })
-        : (id === 'gelo' ? casaDoGelo({ fechado: pronta }) : (id === 'folha' ? casaDaFolha({ pronta }) : casaDaAgua({ pronta })));
+        : (id === 'gelo'
+          ? casaDoGelo({ fechado: pronta })
+          : (id === 'folha'
+            ? casaDaFolha({ pronta })
+            : (id === 'agua' ? casaDaAgua({ pronta }) : casaDaNuvem({ pronta }))));
       const { x, z, piso, raio, giro } = CASAS[id];
       c.malha = por(casaInteira({ casa, lugar: PECAS[id], base: { raio, ...BASES[id] } }), { x, y: piso, z }, giro);
       c.pronta = pronta;
@@ -264,6 +280,32 @@ export function criarCenaDasCasas(cena) {
     } else {
       if (latoes) latoes.visible = false;
       if (lixo) lixo.visible = false;
+    }
+
+    const pertoCeu = noMundo && Math.hypot(camera.x + 90, camera.z + 95) < 220 && camera.y > 70;
+    if (pertoCeu || estado.casaNuvem) {
+      const bn = lerBrinquedoNuvem(estado.casas.casa.nuvem?.dados);
+      const regadas = jaCresceu(estado, 'nuvem') ? 31 : bn.regadas;
+      plantasCeu ??= por(plantasDasIlhasDoCeu(), { x: 0, y: 0, z: 0 });
+      plantasCeu.visible = true;
+      plantasCeu.userData.atualizar(regadas);
+      if (estado.casaNuvem) {
+        if (!nuvemCarona) {
+          nuvemCarona = por(nuvemDeCarona(), { x: 0, y: 0, z: 0 });
+          raiz.add(nuvemCarona.userData.pena);
+        }
+        nuvemCarona.userData.atualizar(estado.casaNuvem, t);
+        fitas ??= por(fitasDeVento(), { x: 0, y: 0, z: 0 });
+        fitas.visible = true;
+        fitas.userData.atualizar({ nivel: estado.nivel, penas: bn.penas, t });
+      } else {
+        if (nuvemCarona) nuvemCarona.userData.atualizar(null, t);
+        if (fitas) fitas.visible = false;
+      }
+    } else {
+      if (plantasCeu) plantasCeu.visible = false;
+      if (nuvemCarona) nuvemCarona.userData.atualizar(null, t);
+      if (fitas) fitas.visible = false;
     }
 
     const pedido = noMundo && !estado.casaPedido && !estado.casaCena ? pedidoEsperando(estado) : null;

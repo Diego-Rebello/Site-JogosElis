@@ -624,18 +624,29 @@ export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
   }
-  const { estadoDoVoo, eventos } = passoDoVoo(estado.posicao, entrada, dt, {
-    alturaDoChao: alturaDoTerreno,
-    idade: estado.dragao.idade,
-    poderes: estado.poderes,
-    zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
-    obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
-    // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
-    velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
-    // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
-    ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
-  });
+  let estadoDoVoo;
+  let eventos;
+  if (estado.casaNuvem?.emCima && casas()?.passoDaNuvem) {
+    const resN = casas().passoDaNuvem(estado, entrada, dt);
+    estado = resN.estado;
+    estadoDoVoo = resN.estado.posicao;
+    eventos = resN.eventos ?? [];
+  } else {
+    ({ estadoDoVoo, eventos } = passoDoVoo(estado.posicao, entrada, dt, {
+      alturaDoChao: alturaDoTerreno,
+      idade: estado.dragao.idade,
+      poderes: estado.poderes,
+      zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
+      carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
+      obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
+      // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
+      velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
+      // Na carona da nuvem (Parte 4), o teto sobe até 255 m na zona do céu.
+      tetoExtra: casas()?.tetoDaNuvem?.(estado) ?? null,
+      // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
+      ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
+    }));
+  }
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };
   let tempoNoAr = estado.tempoNoAr ?? 0;

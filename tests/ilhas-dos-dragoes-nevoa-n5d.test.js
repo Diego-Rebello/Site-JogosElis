@@ -69,7 +69,7 @@ describe('N5D — Depois do fim, 15 pedidos novos e fechamento', () => {
     expect(ENTRADAS.filter(e => e.aba === 'misteriosa')).toHaveLength(29);
     expect(ABAS_CADERNO.find(a => a.id === 'alem')?.total).toBe(32);
     expect(ENTRADAS.filter(e => e.aba === 'alem')).toHaveLength(32);
-    expect(ENTRADAS).toHaveLength(163);
+    expect(ENTRADAS).toHaveLength(172);
   });
 
   it('25 pedidos antigos intactos; 15 novos só entram depois do alem.etapa === fim', () => {
