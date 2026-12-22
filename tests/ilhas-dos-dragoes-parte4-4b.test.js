@@ -89,7 +89,7 @@ describe('4B — o chamado e a pista', () => {
     const r = pedaco.concluirDesenhos(e);
     expect(r.eventos.map(x => x.tipo)).toEqual(['casasNoMundo', 'salvar']);
     expect(r.estado.casas).toMatchObject({ etapa: 'casas', daVez: 'brasa' });
-    expect(pedaco.pisosDasCasas(r.estado)).toHaveLength(6);
+    expect(pedaco.pisosDasCasas(r.estado)).toHaveLength(9); // 5 bases, a laje e as 3 clareiras do jardim
     for (const nivel of NIVEIS) {
       expect(textoDaPista('casas', { ...r.estado, nivel }, nivel).texto).toContain(pedaco.nomeDoDono(e, 'brasa'));
     }

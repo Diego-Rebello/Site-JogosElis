@@ -5,7 +5,7 @@
 > Vem depois de [Os filhotes voam](PLANO-J16-EXPANSAO-PARTE3.md) (Parte 3) e do
 > [Além da névoa](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). É a terceira história do jogo depois do Festival.
 >
-> **Estado (2026-12-22): as Fases A e B estão prontas (R9 e etapas 4A a 4G) na branch `j16-expansao-parte4`, sem push, e esperam
+> **Estado (2026-12-22): as Fases A e B estão prontas (R9 e etapas 4A a 4G; a Fase B revista em 2026-12-22) na branch `j16-expansao-parte4`, sem push, e esperam
 > o ok do Diego para ir à `main`.** O que foi feito está no fim das seções da Fase A e da Fase B. O Diego decidiu Y1 a Y16 em
 > 2026-12-21, **todas como recomendado** (seção 2), com o ajuste abaixo.
 >
@@ -579,34 +579,58 @@ contagem de verdade; as partes perguntadas dão 10, 5 e 2, e o total, 20; recarr
 #### Como ficou a Fase B (2026-12-22)
 
 - **4E** (`5a95c42`): a casa da folha, “A água que sai limpa”, em `casa-folha.js`, `cena/pecas-casas-b.js` e `rampa.svg`.
-  As 3 rampas de madeira com potes transparentes (e sedimento assentado no fundo), 20 canteiros sobre o relevo sem alterar
-  relevo nem plantas existentes, e 3 entradas novas do caderno (`casa-da-folha`, `folha-jovem`, `terra-coberta`).
-- **4F** (`e0ba783`): a casa da água, “O que o mar trouxe”, em `casa-agua.js` e `latoes.svg`. 20 objetos na praia (12 areia
-  seca, 8 água rasa, distância >= 3,2 m entre si e >= 5 m de obstáculos), 4 latões nas cores do Brasil (CONAMA 275/2001)
-  com símbolo geométrico, gráfico de colunas calculado da contagem real, e 3 entradas novas (`casa-da-agua`, `agua-jovem`,
-  `lixo-que-viaja`).
-- **4G** (`7c86ced`): a casa da nuvem, “Carona no vento”, em `casa-nuvem.js` e `pena.svg`. 4 faixas de vento por altura
-  (`175–235 m`), soltar pena no Desafio, chuva nas 5 ilhas do céu, fitas de vento 3D, gancho mínimo `tetoExtra` em `voo.js`
-  (voo gravado N0A idêntico), acordar seguro na ilha do céu mais perto ao recarregar em cima da nuvem (`salvar.js`), e 3
-  entradas novas (`casa-da-nuvem`, `nuvem-jovem`, `ventos-de-cada-altura`).
-- **Caderno:** a lista passou de **163 para 172 entradas** (15 de 24 na aba “As Sete Casas”).
-- **Linha de visão** de `(-45, 235, -60)` até as 7 lanternas: **OK em todas as 7**.
-- **Piloto:** `docs/planos/j16-parte4-r10/piloto-fase-b.mjs` jogou com teclas de verdade no nível **Desafio** (Folha 15/15,
-  Água 13/13, Nuvem 26/26), incluindo recarregar no meio de cada brinquedo (mudas plantadas, 7 objetos separados e em cima
-  da nuvem acordando numa ilha do céu com a rega salva), dicas sem repetição, pedidos, cenas de crescer e 5 luzes acesas
-  (`brasa, gelo, folha, agua, nuvem`). Sem erro no console e sem fala estranha.
+- **4F** (`e0ba783`): a casa da água, “O que o mar trouxe”, em `casa-agua.js` e `latoes.svg`.
+- **4G** (`7c86ced`): a casa da nuvem, “Carona no vento”, em `casa-nuvem.js` e `pena.svg`, com o gancho `tetoExtra` em `voo.js`.
+- **Caderno:** a lista passou de 163 para 172 entradas (15 de 24 na aba “As Sete Casas”).
+- **Revisão (2026-12-22):** o jogo foi jogado nas três casas e corrigido. O que segue descreve como ficou depois dela.
 
-**Medidas** (`docs/planos/j16-parte4-r10/medir-fase-b.mjs`, Bonito, 10 h; chamadas · triângulos):
+**O que a revisão corrigiu:**
 
-| Ponto | Sem casas | Com as 5 casas | Diferença |
+| Casa | Antes | Agora |
+|---|---|---|
+| Nuvem | Espaço decolava, e em 0,6 s ela era puxada de volta | Voa livre; para voltar, desce com Shift em cima da nuvem |
+| Nuvem | Passar voando a 20 m do mar, embaixo da ilha, contava como chegada | Só conta lá em cima; a pista manda à corrente de ar |
+| Nuvem | Em cima da `ceu-3`, a mais de 170 m da casa, a obra parava e a chuva não valia | A obra continua enquanto há carona |
+| Nuvem | P soltava a pena e tirava a tecla da pausa | P é sempre a pausa; a pena é no E ou no botão |
+| Nuvem | Com ele crescido, o E ao lado dele era sempre da carona | A nuvem fica na doca, ao lado da casa, e o E dele é dele |
+| Nuvem | O dono ficava no chão, e as fitas de vento eram borrões | Ele vai junto; as fitas são flechas coloridas em volta da nuvem |
+| Folha | O jardim já nascia crescido, antes do pedido | As mudas esperam o sopro, e as dela crescem na frente dela |
+| Folha | Canteiros enterrados e embaixo dos degraus; potes flutuando e com a ordem à vista antes da chuva | Canteiros depois dos degraus, na altura do chão; potes sob as rampas, vazios até chover |
+| Água | “Na areia” era na grama (5 a 8 m de altura), e todo objeto era um cubo da cor do latão certo | 12 na areia e 8 na água rasa, cada um com a sua forma e cor |
+| Água | As perguntas do gráfico davam o número que ela ia ler | Ela lê no gráfico |
+| Água | Os latões atravessavam a mureta da casa | Um tablado na praia, com o objeto da vez em destaque |
+| Caderno | Cinco “De verdade” imprecisos | Corrigidos: o simulador de chuva da Embrapa, as folhas secas, as correntes do mar, a Conama 275 e os ventos |
+
+**Diferenças do que estava escrito:**
+- **A R10 não foi feita:** não houve referência com o ok do Diego antes da 4E. As capturas da revisão ficam no lugar dela, esperando esse ok.
+- Na borda da caixa do céu, a nuvem para e o dono avisa para trocar de altura; o vento não a traz de volta.
+- Os objetos da praia são separados num painel, ao lado dos latões, e não carregados um a um.
+- O jardim fica na frente da casa, que foi girada para ele caber entre as árvores. A floresta não ganhou nem perdeu planta.
+
+**Piloto** (`docs/planos/j16-parte4-r10/piloto-fase-b.mjs`): as três casas seguidas, com teclas (no Passeio, com o mouse), recarregando no
+meio de cada brinquedo. Agora também decola, pousa de volta na nuvem e confere a tecla P. Rodada final: tudo certo nos 3 níveis (52, 54 e 59 conferências), sem erro no console.
+
+**Medidas** (Mac, Chrome sem tela, `?parado`, Bonito, 10 h; chamadas · triângulos):
+
+| Ponto | Sem casas | No brinquedo | Casas prontas |
 |---|---|---|---|
-| Santuário (norte, 0°) | 254 · 426.144 | **259** · 427.220 | +5 (vs 297 · 479.974 antes da Parte 4) |
-| Folha (perto) | 166 · 498.471 | **176** · 516.385 | +10 · +17.914 |
-| Água (perto, inclui Marola jovem) | 250 · 584.136 | **287** · 593.690 | +37 · +9.554 |
-| Nuvem (`ceu-4`) | 128 · 207.892 | **142** · 211.192 | +14 · +3.300 |
+| Folha, no jardim | 306 · 664.215 | 326 · 679.207 | 317 · 683.757 |
+| Folha, de longe | 291 · 650.022 | 310 · 665.012 | 301 · 669.562 |
+| Folha, olhando o jardim | 139 · 480.766 | 181 · 495.730 | 171 · 500.270 |
+| Água, para os latões | 157 · 315.707 | 208 · 329.227 | 187 · 325.215 |
+| Água, do lado | 147 · 316.433 | 174 · 329.977 | 180 · 325.979 |
+| Água, para a casa | 252 · 584.146 | 260 · 586.040 | 289 · 593.700 |
+| Nuvem, para a casa | 130 · 198.916 | 138 · 222.492 | 137 · 207.334 |
+| Santuário, para o norte | 254 · 426.144 | — | 259 · 427.220 |
+| Santuário, para o leste | 269 · 438.845 | — | 276 · 441.139 |
+| Santuário, para o sul | 203 · 430.310 | — | 201 · 396.530 |
+| Santuário, para o oeste | 330 · 642.877 | — | 332 · 636.107 |
 
-- **Pedaços:** principal **499,80 kB** (gzip 170,58), `casas` **109,04 kB** (gzip 39,37), `expansao` **237,66 kB** (gzip 80,22), `alem` **233,70 kB** (gzip 76,92).
-- **Testes:** **190 arquivos · 1.953 passaram · 1 ignorado · 0 falhas** (incluindo os dois testes de ouro: `folha-1-ouro` e `ouro`). `typecheck` e `build` limpos.
+- No mesmo ponto, as casas somam no máximo 23.600 triângulos (o teto é 25 mil). Antes da revisão das plantas, eram 79 mil.
+- **No piloto inteiro:** até 416 chamadas, ao lado da casa da água; a Fase A chegava a 375.
+- **Pedaços:** principal 499,70 kB, `casas` 119,39 kB, `expansao` 237,66 kB, `alem` 233,70 kB.
+- **Testes:** 1.960 passaram e 1 é ignorado de propósito. Com duas metades ao mesmo tempo, dois testes que medem tempo estouraram o limite
+  (`relva` e `4b`); sozinhos, os dois passam. `typecheck` e `build` limpos.
 
 ### Fase C — As sete luzes
 

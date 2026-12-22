@@ -343,7 +343,7 @@ export function criarConstrucaoLivre({ obra, aoGuardar, aoSair, tocar, semMovime
 // ------------------------------------------------------------------------------------------------- folha
 
 /** Amostra visual de um pote (cor + camada de terra assentada no fundo, nunca só cor). */
-function amostraDePote(id) {
+function amostraDePote(id, vazio = false) {
   const mapa = {
     plantas: { agua: '#5cc4e8', sedimento: 14 },
     folhas: { agua: '#a6895b', sedimento: 34 },
@@ -351,8 +351,8 @@ function amostraDePote(id) {
   };
   const info = mapa[id] ?? mapa.folhas;
   return el('span', { class: `pote-amostra pote-amostra--${id}`, 'aria-hidden': 'true' },
-    el('i', { class: 'pote-amostra__agua', style: `background:${info.agua}` }),
-    el('i', { class: 'pote-amostra__terra', style: `height:${info.sedimento}%` }));
+    vazio ? null : el('i', { class: 'pote-amostra__agua', style: `background:${info.agua}` }),
+    vazio ? null : el('i', { class: 'pote-amostra__terra', style: `height:${info.sedimento}%` }));
 }
 
 function indicadorAguaJardim(plantados) {
@@ -399,8 +399,9 @@ export function criarBrinquedoFolha({ nivel, dados, aoGuardar, aoConcluir, aoSai
       teclas = [comecar];
       painel.mostrar('A água que sai limpa', [
         paragrafo(FALAS_FOLHA.chuva),
+        // Antes da chuva, os potes estão vazios: com a água já desenhada, a ordem vinha pronta.
         el('ul', { class: 'placas' }, ...RAMPAS.map(r => el('li', {}, el('div', { class: 'placa-linha' },
-          amostraDePote(r.id),
+          amostraDePote(r.id, true),
           el('span', { class: 'placa-nome' }, el('b', { texto: r.nome }), el('small', { texto: r.de })))))),
         el('button', { type: 'button', class: 'botao-primario', texto: 'Fazer chover!', fazer: comecar }),
       ]);
@@ -487,7 +488,7 @@ export function criarBrinquedoFolha({ nivel, dados, aoGuardar, aoConcluir, aoSai
     }
     painel.mostrar('Jardim pronto!', [
       indicadorAguaJardim(plantados),
-      paragrafo('A água do pote ficou bem mais clara! As outras mudas vão crescer juntas agora.'),
+      paragrafo('A água do pote ficou bem mais clara! Agora falta as mudas virarem plantas.'),
       el('button', { type: 'button', class: 'botao-primario', texto: 'Pronto para fazer crescer!', fazer: aoConcluir }),
     ]);
   }
@@ -555,7 +556,8 @@ function graficoDosLatoes(mascara) {
       el('b', { texto: String(qtd) }),
       el('span', { class: 'grafico-col__barra', 'aria-hidden': 'true' },
         el('i', { style: `height:${pct}%;background:${l.cor}` })),
-      el('small', { texto: `${SIMBOLO_LATAO[l.simbolo]} ${l.nome}` }));
+      el('span', { class: 'grafico-col__sinal', style: `background:${l.cor}`, 'aria-hidden': 'true', texto: SIMBOLO_LATAO[l.simbolo] }),
+      el('small', { texto: l.nome }));
   });
   return el('div', { class: 'agua-grafico', role: 'region', 'aria-label': `Gráfico da coleta (${cont.total} de ${TOTAL_OBJETOS_PRAIA}): ${resumo}` },
     el('div', { class: 'agua-grafico__topo' },
@@ -587,7 +589,7 @@ export function criarBrinquedoAgua({ nivel, dados, aoGuardar, aoConcluir, aoSair
         const novo = escolherLatao(b, l.id);
         mudar(novo, { som: novo.mascara !== b.mascara ? 'acerto' : 'clique', manterFoco: true });
       });
-      const onde = obj.onde === 'agua' ? 'Na água rasa — o filhote buscou!' : 'Na areia';
+      const onde = obj.onde === 'agua' ? 'Estava na água rasa e já veio para cá.' : 'Estava na areia.';
       painel.mostrar('O que o mar trouxe', [
         graf,
         el('div', { class: 'agua-objeto', role: 'status', 'aria-live': 'polite' },

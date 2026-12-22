@@ -9,16 +9,17 @@ import {
   CASAS, CASAS_PRONTAS, LAJE, PECAS, pisoEm, pontoDaCasa,
 } from '../casas-lugares.js';
 import {
-  HISTORIA_DAS_CASAS, casasNoMundo, jaCresceu, naObra, paredePronta, passoDaCasa, pedidoEsperando,
+  HISTORIA_DAS_CASAS, casasNoMundo, docaDaNuvem, jaCresceu, naObra, nuvemNaDoca, paredePronta, passoDaCasa, pedidoEsperando,
 } from '../casas-passos.js';
 import {
   bancadaDasPlacas, blocosDeGelo, casaDoBrasa, casaDoGelo, casaInteira, cursorDeBloco, lajeDosBlocos, lanternaDaCasa,
   marcaDoPedido, varalDosDesenhos,
 } from './pecas-casas-a.js';
 import {
-  bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, casaDaNuvem, fitasDeVento, latoesDaPraia,
+  VITRINE, bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, casaDaNuvem, fitasDeVento, latoesDaPraia,
   lixoDaPraia, nuvemDeCarona, plantasDasIlhasDoCeu,
 } from './pecas-casas-b.js';
+import { TEMPO_DA_CHUVA, TOTAL_CANTEIROS } from '../casa-folha.js';
 import { lerBrinquedoNuvem } from '../casa-nuvem.js';
 import { alturaDoTerreno } from '../mundo.js';
 
@@ -33,6 +34,7 @@ const BASES = Object.freeze({
   agua: Object.freeze({ fundo: 3.4, cor: 0xbda77e, corClara: 0xd9c7a3, corPiso: 0xefe3c8 }),
   nuvem: Object.freeze({ fundo: 2.6, cor: 0xcfe4fa, corClara: 0xe8f3ff, corPiso: 0xf7fbff }),
 });
+const TODOS_OS_CANTEIROS = (1 << TOTAL_CANTEIROS) - 1;
 const CORUJA = Object.freeze({ x: 30, z: 286 });
 const GIRO_DO_VARAL = Math.PI * 0.95;
 
@@ -55,18 +57,34 @@ const PALCOS = Object.freeze({
   }),
   agua: Object.freeze({
     sopro: { dono: [-2.3, 4.2], ela: [0.9, 5.4], cam: [-7.2, 4.1, 9.8], mira: [-2.2, 1.8, 1.5] },
-    dono: [0, 4.5], ela: [4.1, 3.8], pai: [-5.0, 4.3], cam: [-1.4, 4.5, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.8],
+    dono: [0, 4.5], ela: [4.1, 3.8], pai: [-5.0, 4.3], cam: [-1.4, 4.5, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [0.2, 6.8],
   }),
   nuvem: Object.freeze({
     sopro: { dono: [-2.2, 4.0], ela: [0.9, 5.2], cam: [-7.0, 4.0, 9.6], mira: [-2.1, 1.8, 1.5] },
-    dono: [0, 4.4], ela: [4.0, 3.6], pai: [-4.8, 4.2], cam: [-1.4, 4.4, 16.0], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.6],
+    dono: [0, 4.4], ela: [4.0, 3.6], pai: [-4.8, 4.2], cam: [-1.4, 4.4, 16.0], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [-0.5, 6.8],
   }),
+});
+const MODELOS = Object.freeze({
+  brasa: pronta => casaDoBrasa({ parede: pronta ? 1 : 0 }),
+  gelo: pronta => casaDoGelo({ fechado: pronta }),
+  folha: pronta => casaDaFolha({ pronta }),
+  agua: pronta => casaDaAgua({ pronta }),
+  nuvem: pronta => casaDaNuvem({ pronta }),
 });
 export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
 const T = TEMPOS_DE_CRESCER;
 
 const local = (id, [lx, lz]) => { const p = pontoDaCasa(id, lx, lz); return { ...p, y: pisoEm(p.x, p.z) }; };
 const local3 = (id, [lx, y, lz]) => ({ ...pontoDaCasa(id, lx, lz), y: CASAS[id].piso + y });
+/** O tablado dos latões, de frente para a casa e um palmo acima da parte mais alta do chão embaixo dele. */
+export function lugarDosLatoes() {
+  const L = PECAS.agua.latoes;
+  const alto = Math.max(...[-3.2, 0, 4].flatMap(dx => [-1.3, 1.3].map((dz) => {
+    const p = pontoDaCasa('agua', L.x + dx, L.z + dz);
+    return alturaDoTerreno(p.x, p.z);
+  })));
+  return { ...pontoDaCasa('agua', L.x, L.z), y: alto + 0.12, giro: CASAS.agua.giro + Math.PI };
+}
 const giroPara = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /** Giro do modelo (olha para +z) → direção de bússola do jogo. */
 const direcaoDe = giro => (((Math.PI - giro) * 180) / Math.PI + 360) % 360;
@@ -149,13 +167,7 @@ export function criarCenaDasCasas(cena) {
     const c = casas[id] ?? (casas[id] = { malha: null, pronta: null, luz: null });
     if (c.pronta !== pronta) {
       soltar(c.malha);
-      const casa = id === 'brasa'
-        ? casaDoBrasa({ parede: pronta ? 1 : 0 })
-        : (id === 'gelo'
-          ? casaDoGelo({ fechado: pronta })
-          : (id === 'folha'
-            ? casaDaFolha({ pronta })
-            : (id === 'agua' ? casaDaAgua({ pronta }) : casaDaNuvem({ pronta }))));
+      const casa = MODELOS[id](pronta);
       const { x, z, piso, raio, giro } = CASAS[id];
       c.malha = por(casaInteira({ casa, lugar: PECAS[id], base: { raio, ...BASES[id] } }), { x, y: piso, z }, giro);
       c.pronta = pronta;
@@ -242,38 +254,34 @@ export function criarCenaDasCasas(cena) {
     atualizarLaje(estado, perto(LAJE.x, LAJE.z), painel);
 
     const pertoFolha = perto(CASAS.folha.x, CASAS.folha.z);
+    const daFolha = estado.casas?.casa?.folha?.dados ?? {};
     const verRampas = pertoFolha && naObra(estado, 'folha') && !paredePronta(estado, 'folha')
       && passoDaCasa(estado, 'folha') === 'brinquedo';
     if (verRampas) {
       rampas ??= por(bancadaDasRampas(), local3('folha', [PECAS.folha.rampas.x, 0, PECAS.folha.rampas.z]), CASAS.folha.giro);
-      rampas.visible = true;
-      rampas.userData.atualizar({
-        chuva: Boolean(painel?.chuva),
-        nivel: painel?.nivelAgua ?? (estado.casas.casa.folha?.dados?.t ? estado.casas.casa.folha.dados.t / 3.5 : 0),
-        assentado: Boolean(painel?.assentado || (estado.casas.casa.folha?.dados?.t >= 3.5)),
-        t,
-      });
-    } else if (rampas) rampas.visible = false;
+      const choveu = (daFolha.t ?? 0) / TEMPO_DA_CHUVA;
+      rampas.userData.atualizar({ chuva: Boolean(painel?.chuva), nivel: painel?.nivelAgua ?? choveu, assentado: painel?.assentado ?? choveu >= 1, t });
+    }
+    if (rampas) rampas.visible = verRampas;
     if (pertoFolha) {
       canteiros ??= por(canteirosDaFolha((lx, lz) => {
         const p = pontoDaCasa('folha', lx, lz);
-        return { x: p.x, y: Math.max(0, alturaDoTerreno(p.x, p.z)), z: p.z };
-      }), { x: 0, y: 0, z: 0 });
-      canteiros.visible = true;
-      const mascara = painel?.mascara ?? (estado.casas.casa.folha?.dados?.m ?? 0);
-      canteiros.userData.atualizar({
-        mascara,
-        crescidas: paredePronta(estado, 'folha'),
-        piscar: painel?.piscar ?? [],
-        t,
-      });
-    } else if (canteiros) canteiros.visible = false;
+        return { ...p, y: Math.max(0, alturaDoTerreno(p.x, p.z)) };
+      }, CASAS.folha.giro), { x: 0, y: 0, z: 0 });
+      // As mudas esperam o pedido. Com o sopro, as dela crescem; as outras nascem quando a lanterna acende.
+      const mascara = painel?.mascara ?? daFolha.m ?? 0;
+      const acendeu = jaCresceu(estado, 'folha') || (estado.casaCena?.especie === 'folha' && estado.casaCena.acesa);
+      const crescidas = acendeu ? TODOS_OS_CANTEIROS : (passoDaCasa(estado, 'folha') === 'luz' ? mascara : 0);
+      canteiros.userData.atualizar({ mascara, crescidas, piscar: painel?.piscar ?? [], t });
+    }
+    if (canteiros) canteiros.visible = pertoFolha;
 
     const pertoAgua = perto(CASAS.agua.x, CASAS.agua.z);
     if (pertoAgua && naObra(estado, 'agua') && !paredePronta(estado, 'agua')) {
-      latoes ??= por(latoesDaPraia(), local3('agua', [PECAS.agua.latoes.x, 0, PECAS.agua.latoes.z]), CASAS.agua.giro);
+      const L = lugarDosLatoes();
+      latoes ??= por(latoesDaPraia(), L, L.giro);
       latoes.visible = true;
-      lixo ??= por(lixoDaPraia((x, z) => alturaDoTerreno(x, z)), { x: 0, y: 0, z: 0 });
+      lixo ??= por(lixoDaPraia(alturaDoTerreno, { ...pontoDaCasa('agua', PECAS.agua.latoes.x - VITRINE.x, PECAS.agua.latoes.z - VITRINE.z), y: L.y, giro: L.giro }), { x: 0, y: 0, z: 0 });
       lixo.visible = true;
       const m = painel?.especie === 'agua' ? painel.mascara : (estado.casas.casa.agua?.dados?.m ?? 0);
       lixo.userData.atualizar({ mascara: m, atual: painel?.especie === 'agua' ? painel.atual : null, t });
@@ -289,22 +297,20 @@ export function criarCenaDasCasas(cena) {
       plantasCeu ??= por(plantasDasIlhasDoCeu(), { x: 0, y: 0, z: 0 });
       plantasCeu.visible = true;
       plantasCeu.userData.atualizar(regadas);
-      if (estado.casaNuvem) {
-        if (!nuvemCarona) {
-          nuvemCarona = por(nuvemDeCarona(), { x: 0, y: 0, z: 0 });
-          raiz.add(nuvemCarona.userData.pena);
-        }
-        nuvemCarona.userData.atualizar(estado.casaNuvem, t);
-        fitas ??= por(fitasDeVento(), { x: 0, y: 0, z: 0 });
-        fitas.visible = true;
-        fitas.userData.atualizar({ nivel: estado.nivel, penas: bn.penas, t });
-      } else {
-        if (nuvemCarona) nuvemCarona.userData.atualizar(null, t);
-        if (fitas) fitas.visible = false;
+      if (!nuvemCarona) {
+        nuvemCarona = por(nuvemDeCarona(), { x: 0, y: 0, z: 0 });
+        raiz.add(nuvemCarona.userData.pena);
+      }
+      // Sem ninguém em cima, ela espera na grama ao lado da casa: é nela que a Elis sobe.
+      nuvemCarona.userData.atualizar(estado.casaNuvem ?? (nuvemNaDoca(estado) ? docaDaNuvem() : null), t);
+      if (estado.casaNuvem) fitas ??= por(fitasDeVento(), { x: 0, y: 0, z: 0 });
+      if (fitas) {
+        fitas.visible = Boolean(estado.casaNuvem);
+        if (fitas.visible) fitas.userData.atualizar({ nivel: jaCresceu(estado, 'nuvem') ? 'passeio' : estado.nivel, penas: bn.penas, t, nuvem: estado.casaNuvem });
       }
     } else {
       if (plantasCeu) plantasCeu.visible = false;
-      if (nuvemCarona) nuvemCarona.userData.atualizar(null, t);
+      nuvemCarona?.userData.atualizar(null, t);
       if (fitas) fitas.visible = false;
     }
 
@@ -329,17 +335,17 @@ export function criarCenaDasCasas(cena) {
     } else if (painel.especie === 'folha') {
       if (painel.parte === 'jardim') {
         const J = PECAS.folha.jardim;
-        cam = local3('folha', [J.x + 3.2, 10.5, J.z + 10.5]);
-        mira = local3('folha', [J.x + 1.8, -0.2, J.z]);
+        cam = local3('folha', [J.x + 2.4, 8.2, J.z + 9.4]);
+        mira = local3('folha', [J.x + 2.4, -1.4, J.z - 0.6]);
       } else {
         const R = PECAS.folha.rampas;
-        cam = local3('folha', [R.x + 2.1, 3.9, R.z + 6.4]);
-        mira = local3('folha', [R.x + 1.6, 1.1, R.z]);
+        cam = local3('folha', [R.x + 1.35, 3.3, R.z + 5]);
+        mira = local3('folha', [R.x + 1.35, 1.35, R.z]);
       }
     } else if (painel.especie === 'agua') {
       const L = PECAS.agua.latoes;
-      cam = local3('agua', [L.x + 2.4, 4.2, L.z + 6.8]);
-      mira = local3('agua', [L.x + 1.0, 0.9, L.z]);
+      cam = local3('agua', [L.x - 1.6, 1.9, L.z - 7]);
+      mira = local3('agua', [L.x - 1.6, -3.4, L.z + 0.9]);
     } else {
       ({ cam, mira } = cameraDaLaje(painel.angulo));
     }

@@ -1539,7 +1539,7 @@ async function iniciarJogo() {
     if (ev.tipo === 'casasNoMundo') sincronizarCasasNoMundo();
     else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie, ev.painel);
     else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
-    else if (ev.tipo === 'casaChuva') tocar('respingo');
+    else if (ev.tipo === 'casaCorte') controleCamera.posicionarImediato(estado);
     else if (ev.tipo === 'casaCresceu') {
       const c = casas();
       tocar('vitoria');
@@ -5152,11 +5152,6 @@ async function iniciarJogo() {
     if (nomeNevoaTela?.tratarTecla?.(e)) return;
     if (mapaInteiroTela?.tratarTecla?.(e)) return;
     if (casasTelas?.tratarTecla(e)) return;
-    if (estado.casaNuvem?.emCima && e.code === 'KeyP') {
-      e.preventDefault();
-      aplicarCasas(casas().soltarPenaDaNuvem(estado));
-      return;
-    }
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {

@@ -24,30 +24,30 @@ export const OPCOES_PARTE = Object.freeze([
 ]);
 
 /**
- * Os 20 objetos encontrados na areia (12) e na água rasa (8) perto de (349, 169).
- * Proporções: 10 plástico, 5 metal, 3 papel, 2 vidro.
+ * Os 20 objetos na areia (12, entre 0,5 e 2,3 m de altura) e na água rasa (8), na frente da casa.
+ * São 10 de plástico, 5 de metal, 3 de papel e 2 de vidro. `forma`: a peça que a cena desenha (`pecas-casas-b.js`).
  */
 export const OBJETOS_PRAIA = Object.freeze([
-  Object.freeze({ id: 0, nome: 'Garrafa de plástico', material: 'plastico', onde: 'areia', x: 337.0, z: 172.0 }),
-  Object.freeze({ id: 1, nome: 'Latão de suco', material: 'metal', onde: 'agua', x: 355.2, z: 195.4 }),
-  Object.freeze({ id: 2, nome: 'Tampinha de plástico', material: 'plastico', onde: 'areia', x: 337.0, z: 192.8 }),
-  Object.freeze({ id: 3, nome: 'Caixa de papelão', material: 'papel', onde: 'areia', x: 339.6, z: 190.2 }),
-  Object.freeze({ id: 4, nome: 'Pote de vidro', material: 'vidro', onde: 'agua', x: 357.8, z: 192.8 }),
-  Object.freeze({ id: 5, nome: 'Boia furada de plástico', material: 'plastico', onde: 'agua', x: 360.4, z: 190.2 }),
-  Object.freeze({ id: 6, nome: 'Lata amassada', material: 'metal', onde: 'areia', x: 339.6, z: 195.4 }),
-  Object.freeze({ id: 7, nome: 'Balde de plástico', material: 'plastico', onde: 'areia', x: 342.2, z: 187.6 }),
-  Object.freeze({ id: 8, nome: 'Copo de plástico', material: 'plastico', onde: 'agua', x: 363.0, z: 187.6 }),
-  Object.freeze({ id: 9, nome: 'Papel de embrulho', material: 'papel', onde: 'areia', x: 342.2, z: 192.8 }),
-  Object.freeze({ id: 10, nome: 'Colher de metal', material: 'metal', onde: 'areia', x: 344.8, z: 185.0 }),
-  Object.freeze({ id: 11, nome: 'Garrafinha de plástico', material: 'plastico', onde: 'agua', x: 365.6, z: 182.4 }),
-  Object.freeze({ id: 12, nome: 'Vidro arredondado', material: 'vidro', onde: 'agua', x: 368.2, z: 179.8 }),
-  Object.freeze({ id: 13, nome: 'Pente de plástico', material: 'plastico', onde: 'areia', x: 344.8, z: 190.2 }),
-  Object.freeze({ id: 14, nome: 'Anel de lata', material: 'metal', onde: 'agua', x: 370.8, z: 177.2 }),
-  Object.freeze({ id: 15, nome: 'Pedaço de papelão', material: 'papel', onde: 'areia', x: 344.8, z: 195.4 }),
-  Object.freeze({ id: 16, nome: 'Canudo de plástico', material: 'plastico', onde: 'areia', x: 347.4, z: 182.4 }),
-  Object.freeze({ id: 17, nome: 'Tampa de metal', material: 'metal', onde: 'areia', x: 347.4, z: 187.6 }),
-  Object.freeze({ id: 18, nome: 'Frasco de plástico', material: 'plastico', onde: 'agua', x: 373.4, z: 174.6 }),
-  Object.freeze({ id: 19, nome: 'Cesto de plástico', material: 'plastico', onde: 'areia', x: 347.4, z: 192.8 }),
+  Object.freeze({ id: 0, nome: 'Garrafa de plástico', material: 'plastico', onde: 'areia', forma: 'garrafa', x: 353.7, z: 187.8 }),
+  Object.freeze({ id: 1, nome: 'Lata de suco', material: 'metal', onde: 'agua', forma: 'lata', x: 365.3, z: 187.6 }),
+  Object.freeze({ id: 2, nome: 'Tampinha de plástico', material: 'plastico', onde: 'areia', forma: 'tampa', x: 364.4, z: 180.8 }),
+  Object.freeze({ id: 3, nome: 'Caixa de papelão', material: 'papel', onde: 'areia', forma: 'caixa', x: 359.4, z: 186.0 }),
+  Object.freeze({ id: 4, nome: 'Pote de vidro', material: 'vidro', onde: 'agua', forma: 'pote', x: 358.6, z: 191.3 }),
+  Object.freeze({ id: 5, nome: 'Boia furada de plástico', material: 'plastico', onde: 'agua', forma: 'boia', x: 368.5, z: 180.0 }),
+  Object.freeze({ id: 6, nome: 'Lata amassada', material: 'metal', onde: 'areia', forma: 'amassada', x: 366.3, z: 174.9 }),
+  Object.freeze({ id: 7, nome: 'Balde de plástico', material: 'plastico', onde: 'areia', forma: 'balde', x: 362.3, z: 183.9 }),
+  Object.freeze({ id: 8, nome: 'Copo de plástico', material: 'plastico', onde: 'agua', forma: 'copo', x: 361.2, z: 190.6 }),
+  Object.freeze({ id: 9, nome: 'Papel de embrulho', material: 'papel', onde: 'areia', forma: 'papel', x: 357.1, z: 188.9 }),
+  Object.freeze({ id: 10, nome: 'Colher de metal', material: 'metal', onde: 'areia', forma: 'colher', x: 364.0, z: 177.8 }),
+  Object.freeze({ id: 11, nome: 'Garrafinha de plástico', material: 'plastico', onde: 'agua', forma: 'garrafa', x: 367.8, z: 183.0 }),
+  Object.freeze({ id: 12, nome: 'Garrafa de vidro', material: 'vidro', onde: 'agua', forma: 'vidro', x: 362.1, z: 187.8 }),
+  Object.freeze({ id: 13, nome: 'Pente de plástico', material: 'plastico', onde: 'areia', forma: 'pente', x: 359.3, z: 183.2 }),
+  Object.freeze({ id: 14, nome: 'Lata de tinta vazia', material: 'metal', onde: 'agua', forma: 'tinta', x: 371.3, z: 179.4 }),
+  Object.freeze({ id: 15, nome: 'Pedaço de papelão', material: 'papel', onde: 'areia', forma: 'papelao', x: 369.0, z: 175.3 }),
+  Object.freeze({ id: 16, nome: 'Canudo de plástico', material: 'plastico', onde: 'areia', forma: 'canudo', x: 356.5, z: 185.5 }),
+  Object.freeze({ id: 17, nome: 'Tampa de metal', material: 'metal', onde: 'areia', forma: 'tampa', x: 366.9, z: 178.3 }),
+  Object.freeze({ id: 18, nome: 'Frasco de plástico', material: 'plastico', onde: 'agua', forma: 'frasco', x: 365.2, z: 183.8 }),
+  Object.freeze({ id: 19, nome: 'Cesto de plástico', material: 'plastico', onde: 'areia', forma: 'cesto', x: 361.5, z: 180.4 }),
 ]);
 
 export const PERGUNTAS_AGUA = Object.freeze({
@@ -55,14 +55,14 @@ export const PERGUNTAS_AGUA = Object.freeze({
     Object.freeze({ id: 'mais', tipo: 'material', texto: 'Olhando o gráfico, qual material apareceu mais?', opcoes: Object.freeze(['plastico', 'metal', 'papel', 'vidro']), resposta: 'plastico' }),
   ]),
   aventura: Object.freeze([
-    Object.freeze({ id: 'mais-que', tipo: 'opcoes', texto: 'Quantos plásticos apareceram a mais que metais?', opcoes: Object.freeze([3, 5, 10]), resposta: 5 }),
-    Object.freeze({ id: 'metade', tipo: 'material', texto: 'No total juntamos 20 objetos. Qual material é a metade de 20?', opcoes: Object.freeze(['plastico', 'metal', 'vidro']), resposta: 'plastico' }),
+    Object.freeze({ id: 'mais-que', tipo: 'opcoes', texto: 'Quantos objetos de plástico há a mais que os de metal?', opcoes: Object.freeze([3, 5, 10]), resposta: 5 }),
+    Object.freeze({ id: 'metade', tipo: 'material', texto: 'Juntamos 20 objetos. Que material é a metade deles?', opcoes: Object.freeze(['plastico', 'metal', 'vidro']), resposta: 'plastico' }),
   ]),
   desafio: Object.freeze([
-    Object.freeze({ id: 'parte-plastico', tipo: 'parte', texto: 'Dos 20 objetos, que parte é o plástico (10)?', resposta: 'metade', quantos: 10 }),
-    Object.freeze({ id: 'parte-metal', tipo: 'parte', texto: 'E que parte dos 20 é o metal (5)?', resposta: 'quarta', quantos: 5 }),
-    Object.freeze({ id: 'parte-vidro', tipo: 'parte', texto: 'E que parte dos 20 é o vidro (2)?', resposta: 'decima', quantos: 2 }),
-    Object.freeze({ id: 'diferenca', tipo: 'numero', texto: 'Quantos plásticos apareceram a mais que papelão (3)?', resposta: 7 }),
+    Object.freeze({ id: 'parte-plastico', tipo: 'parte', texto: 'Olhe o gráfico: dos 20 objetos, que parte é de plástico?', resposta: 'metade', quantos: 10 }),
+    Object.freeze({ id: 'parte-metal', tipo: 'parte', texto: 'E que parte dos 20 é de metal?', resposta: 'quarta', quantos: 5 }),
+    Object.freeze({ id: 'parte-vidro', tipo: 'parte', texto: 'E que parte dos 20 é de vidro?', resposta: 'decima', quantos: 2 }),
+    Object.freeze({ id: 'diferenca', tipo: 'numero', texto: 'Quantos objetos de plástico há a mais que os de papel?', resposta: 7 }),
   ]),
 });
 
@@ -81,37 +81,37 @@ export const FALAS_AGUA = Object.freeze({
 export const DICAS_LATAO_AGUA = Object.freeze([
   'Olhe o desenho e a cor do latão: vermelho é plástico, amarelo é metal, azul é papel e verde é vidro.',
   'Esse objeto volta para a sua mão para você tentar outro latão!',
-  'Confira o nome do objeto acima: ele combina com qual dos quatro latões?',
+  'Leia o nome do objeto outra vez: de que ele é feito?',
 ]);
 
 export const DICAS_GRAFICO_AGUA = Object.freeze({
   mais: Object.freeze([
     'Procure a coluna mais alta do gráfico!',
-    'Compare os números ao lado das quatro colunas.',
+    'Compare os números em cima das quatro colunas.',
   ]),
   'mais-que': Object.freeze([
+    'Leia o número em cima das colunas do plástico e do metal.',
     'Plástico tem 10 e metal tem 5. Quanto falta de 5 para chegar em 10?',
-    'Tire 5 de 10 e veja quanto sobra.',
   ]),
   metade: Object.freeze([
     'A metade de 20 é o número que somado com ele mesmo dá 20.',
     'Procure a coluna com 10 objetos.',
   ]),
   'parte-plastico': Object.freeze([
-    'Quantos montinhos de 10 cabem dentro de 20?',
-    '10 mais 10 dá 20: são 2 partes iguais!',
+    'Leia o número em cima da coluna do plástico. Quantos montinhos desse tamanho cabem em 20?',
+    'São 10 de plástico, e 10 mais 10 dá 20: quantas partes iguais?',
   ]),
   'parte-metal': Object.freeze([
-    'Quantos montinhos de 5 cabem dentro de 20?',
+    'Leia o número em cima da coluna do metal. Quantos montinhos desse tamanho cabem em 20?',
     'Conte de 5 em 5 até 20: 5, 10, 15, 20.',
   ]),
   'parte-vidro': Object.freeze([
-    'Quantos montinhos de 2 cabem dentro de 20?',
+    'Leia o número em cima da coluna do vidro. Quantos montinhos desse tamanho cabem em 20?',
     'Conte de 2 em 2 até 20 para descobrir em quantas partes iguais ele se divide.',
   ]),
   diferenca: Object.freeze([
-    'Plástico tem 10 e papelão tem 3. Quanto falta de 3 para chegar em 10?',
-    'Conte nos dedos: 4, 5, 6, 7, 8, 9, 10.',
+    'Leia o número em cima das colunas do plástico e do papel.',
+    'Plástico tem 10 e papel tem 3. Quanto falta de 3 para chegar em 10?',
   ]),
 });
 

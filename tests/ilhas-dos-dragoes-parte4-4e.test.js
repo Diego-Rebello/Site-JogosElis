@@ -7,8 +7,10 @@ import {
   guardarBrinquedoFolha, lerBrinquedoFolha, plantarCanteiro, porPoteNaOrdem, recomecarOrdemFolha, responderContaFolha,
   tomDaAgua,
 } from '../Games/ilhas-dos-dragoes/casa-folha.js';
-import { CASAS, CASAS_PRONTAS, pontoDaCasa } from '../Games/ilhas-dos-dragoes/casas-lugares.js';
-import { concluirBrinquedo, guardarDados, paredePronta } from '../Games/ilhas-dos-dragoes/casas-passos.js';
+import { CASAS, CASAS_PRONTAS, PECAS, pontoDaCasa } from '../Games/ilhas-dos-dragoes/casas-lugares.js';
+import {
+  atualizarCasas, comecarPedido, concluirBrinquedo, concluirCrescer, guardarDados, paredePronta, passoDaCasa, pedidoEsperando,
+} from '../Games/ilhas-dos-dragoes/casas-passos.js';
 import { localDoCanteiro } from '../Games/ilhas-dos-dragoes/cena/pecas-casas-b.js';
 import { alturaDoTerreno, definirIlhasExtras } from '../Games/ilhas-dos-dragoes/mundo.js';
 import { criarObstaculos } from '../Games/ilhas-dos-dragoes/obstaculos.js';
@@ -162,6 +164,23 @@ describe('4E — salvar no meio e floresta intacta', () => {
       const p = pontoDaCasa('folha', loc.x, loc.z);
       const menor = Math.min(...obs.map(o => Math.hypot(o.x - p.x, o.z - p.z) - (o.raio ?? o.r ?? 0)));
       expect(menor).toBeGreaterThan(2.5);
+      // Nem por baixo da base da casa e dos degraus.
+      expect(Math.hypot(loc.x, loc.z)).toBeGreaterThan(CASAS.folha.raio + 1);
     }
+    expect(Math.hypot(PECAS.folha.rampas.x, PECAS.folha.rampas.z)).toBeLessThan(CASAS.folha.raio);
+  });
+
+  it('as mudas plantadas ficam no jardim depois da conta, até ele crescer', () => {
+    const dados = { f: 'plantar', t: TEMPO_DA_CHUVA, p: 3, e: 2, m: 0b1111111111, g: 0 };
+    let s = concluirBrinquedo(criarFixtureCasa('folha', 'brinquedo', {
+      dados, luzes: ['brasa'], relogio: { hora: 9 }, posicao: { x: CASAS.folha.x, y: CASAS.folha.piso, z: CASAS.folha.z, modo: 'chao' },
+    }), 'folha').estado;
+    expect(s.casas.casa.folha.dados.m).toBe(dados.m);
+    const alvo = pedidoEsperando(s);
+    s = comecarPedido({ ...s, posicao: { ...s.posicao, x: alvo.x, y: alvo.y, z: alvo.z } }).estado;
+    for (let i = 0; i < 400 && s.casaPedido; i += 1) s = atualizarCasas(s, 0.05).estado;
+    expect(passoDaCasa(s, 'folha')).toBe('luz');
+    expect(s.casas.casa.folha.dados.m).toBe(dados.m);
+    expect(concluirCrescer(s, 'folha').estado.casas.casa.folha.dados).toEqual({});
   });
 });

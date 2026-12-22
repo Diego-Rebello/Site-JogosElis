@@ -2280,7 +2280,7 @@ const CASAS_CADERNO = [
     dica: 'acenda a luz da Floresta',
     figura: 'cogumelo',
     texto: 'A luz verde acendeu entre os cogumelos. As folhas da porta balançam junto com as asas novas.',
-    deVerdade: 'Muitos animais jovens aprendem a cuidar do próprio cantinho perto das plantas que dão sombra e abrigo.',
+    deVerdade: 'Folhas secas no chão também ajudam: elas seguram a água, viram adubo e protegem a terra do sol.',
   }),
   entrada({
     id: 'terra-coberta',
@@ -2292,7 +2292,7 @@ const CASAS_CADERNO = [
     dica: 'veja a chuva cair nas três rampas',
     figura: 'rampa',
     texto: 'A água da terra pelada levou mais barro. A água barrenta é uma mistura de água com terra que desce para o fundo.',
-    deVerdade: 'Testes da Embrapa com chuva de verdade mostram que o solo sem cobertura perde muito mais terra que o solo coberto.',
+    deVerdade: 'A Embrapa testou com uma máquina de fazer chuva: sem plantas nem palha, o chão perde mais terra.',
   }),
   entrada({
     id: 'casa-da-agua',
@@ -2316,7 +2316,7 @@ const CASAS_CADERNO = [
     dica: 'acenda a luz da Lagoa de Cristal',
     figura: 'gota',
     texto: 'A luz azul acendeu na beira da areia. Agora dá para mergulhar direto da porta de casa!',
-    deVerdade: 'Quando a praia fica limpa, a água fica livre para peixes, caranguejos e todos os bichos do mar.',
+    deVerdade: 'As correntes do mar levam objetos que boiam para muito longe. Por isso, praia longe da cidade também precisa de limpeza.',
   }),
   entrada({
     id: 'lixo-que-viaja',
@@ -2328,7 +2328,7 @@ const CASAS_CADERNO = [
     dica: 'separe os 20 objetos nos quatro latões',
     figura: 'latoes',
     texto: 'Cada material foi para o seu latão: vermelho para plástico, amarelo para metal, azul para papel e verde para vidro.',
-    deVerdade: 'No Brasil, essas cores são combinadas em todo lugar pela regra Conama 275, para ajudar a separar o lixo.',
+    deVerdade: 'No Brasil, essas quatro cores vêm de uma regra de 2001, a Conama 275. Assim, todos reconhecem o latão certo.',
   }),
   entrada({
     id: 'casa-da-nuvem',
@@ -2340,7 +2340,7 @@ const CASAS_CADERNO = [
     dica: 'uma casa lá em cima nas Ilhas do Céu',
     figura: 'casa',
     texto: 'Uma casinha macia de nuvem e madeira leve, na ilha mais alta do céu, com uma nuvem pronta para passear.',
-    deVerdade: 'No alto, o ar é mais leve e os ventos mudam bastante de direção conforme a altura.',
+    deVerdade: 'O vento pode soprar para um lado perto do chão e para outro lá no alto.',
   }),
   entrada({
     id: 'nuvem-jovem',

@@ -51,8 +51,8 @@ describe('4F — os 20 objetos na praia e na água rasa', () => {
       const menorObs = Math.min(...obs.map(o => Math.hypot(o.x - a.x, o.z - a.z) - (o.raio ?? o.r ?? 0)));
       expect(menorObs).toBeGreaterThan(3);
       const h = alturaDoTerreno(a.x, a.z);
-      if (a.onde === 'areia') expect(h).toBeGreaterThan(0.5);
-      else expect(h).toBeLessThan(0);
+      // De 2,8 m para cima já é grama: a frase “estava na areia” precisa ser verdade.
+      if (a.onde === 'areia') { expect(h).toBeGreaterThan(0.4); expect(h).toBeLessThan(2.8); } else { expect(h).toBeLessThan(0); expect(h).toBeGreaterThan(-3); }
     }
   });
 });
@@ -116,6 +116,12 @@ describe('4F — latões, gráfico e perguntas', () => {
     const fim = concluirBrinquedo(volta, 'agua');
     expect(paredePronta(fim.estado, 'agua')).toBe(true);
     expect(fim.estado.caderno['lixo-que-viaja']).toBeTruthy();
+  });
+
+  it('nenhuma pergunta entrega o número que ela precisa ler no gráfico', () => {
+    for (const q of Object.values(PERGUNTAS_AGUA).flat()) {
+      if (q.quantos) expect(q.texto).not.toMatch(new RegExp(`\\b${q.quantos}\\b`));
+    }
   });
 
   it('textos do 4.º ano: sem proibidas, sem "errado", sem bicho ferido', () => {

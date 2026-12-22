@@ -20,7 +20,9 @@ import {
 import { expansao } from './expansao-ponte.js';
 import { rumoPorExtenso } from './falas.js';
 import { folhaDe } from './folhas.js';
-import { LUGARES, criarSorteio, quadradoDe } from './mundo.js';
+import {
+  CORRENTE_DE_AR, ILHAS_DO_CEU, LUGARES, criarSorteio, quadradoDe, topoDaIlhaDoCeu,
+} from './mundo.js';
 
 /** A casa em obra tem o dono por perto quando ela chega a esta distância (m). Além de 150 m, ninguém o vê trocar de lugar. */
 export const RAIO_DA_OBRA = 170;
@@ -40,6 +42,7 @@ const JUNTO_NA_CHEGADA = 45;
 /**
  * O que muda de uma casa para outra. Pontos em metros da casa: `[para o lado, para a frente]`.
  * `obra`: onde ele espera enquanto a casa não fica pronta. `mora`: na porta, depois. `alvo`: `[lado, altura, frente]`.
+ * `noBrinquedo`: outro lugar para esperar enquanto o brinquedo não acaba. `lembra`: o andamento vale até a luz.
  */
 export const HISTORIA_DAS_CASAS = Object.freeze({
   brasa: Object.freeze({
@@ -70,7 +73,8 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     obra: [-3.4, 4.2],
     mora: [2.1, 4.2],
     brinquedo: { ...PECAS.folha.rampas, raio: 6, rotulo: 'ver as rampas e o jardim' },
-    pedido: { rotulo: 'fazer crescer', fala: FALAS_FOLHA.pedido, depois: FALAS_FOLHA.depois, alvo: [0, 0.8, 8.2], pe: [-2.2, 6.2], giro: 0 },
+    pedido: { rotulo: 'fazer crescer', fala: FALAS_FOLHA.pedido, depois: FALAS_FOLHA.depois, alvo: [0, 0.3, 8.7], pe: [-2.9, 6.6], giro: 0 },
+    lembra: true, // as mudas plantadas continuam no jardim, esperando o pedido
     naPista: 'Veja a chuva nas rampas e plante o jardim.',
     entradaDoBrinquedo: 'terra-coberta',
     entradas: ['casa-da-folha', 'folha-jovem'],
@@ -79,8 +83,9 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     falas: FALAS_AGUA,
     noLugar: 'na Lagoa de Cristal',
     obra: [-3.2, 4.3],
+    noBrinquedo: [4.9, 13.2], // na grama, ao lado do tablado dos latões
     mora: [2.0, 4.4],
-    brinquedo: { ...PECAS.agua.latoes, raio: 7, rotulo: 'separar o lixo da praia' },
+    brinquedo: { ...PECAS.agua.latoes, raio: 6, rotulo: 'separar o lixo da praia' },
     pedido: { rotulo: 'lavar a casa', fala: FALAS_AGUA.pedido, depois: FALAS_AGUA.depois, alvo: [0, 1.8, 2.2], pe: [0.5, 5.2], giro: 0 },
     naPista: 'Separe os 20 objetos da praia nos latões certos.',
     entradaDoBrinquedo: 'lixo-que-viaja',
@@ -91,7 +96,7 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     noLugar: 'nas Ilhas do Céu',
     obra: [-3.1, 4.2],
     mora: [2.0, 4.2],
-    brinquedo: { ...PECAS.nuvem.doca, raio: 7, rotulo: 'subir na nuvem' },
+    brinquedo: { ...PECAS.nuvem.doca, raio: 5.5, rotulo: 'subir na nuvem' },
     pedido: { rotulo: 'chover aqui', fala: FALAS_NUVEM.carona, depois: FALAS_NUVEM.todas, alvo: [0, 1.5, 4], pe: [0, 4], giro: 0 },
     naPista: 'Suba na nuvem e regue as plantinhas das ilhas do céu.',
     entradaDoBrinquedo: 'ventos-de-cada-altura',
@@ -145,14 +150,18 @@ export function casaDaPista(estado) {
 export const quemVai = estado => DONOS_DAS_CASAS.find(id => feito(estado, id, 'indo')) ?? null;
 
 const longeDaCasa = (estado, id) => Math.hypot((estado.posicao?.x ?? 0) - CASAS[id].x, (estado.posicao?.z ?? 0) - CASAS[id].z);
+/** A casa da nuvem fica a 160 m: passar voando por baixo dela não é chegar. */
+const embaixoDaCasa = (estado, id) => id === 'nuvem' && (estado.posicao?.y ?? 0) < CASAS.nuvem.piso - 12;
 const giroPara = (de, para) => Math.atan2(para.x - de.x, para.z - de.z);
 const noPiso = (id, [lx, lz]) => { const p = pontoDaCasa(id, lx, lz); return { ...p, y: pisoEm(p.x, p.z) }; };
 
 /** Ele está na obra: a casa começou, ela chegou perto e a luz ainda não acendeu. */
 export function naObra(estado, id) {
   const passo = passoDaCasa(estado, id);
+  // A nuvem de carona passa a mais de 170 m da casa, com ele em cima: a obra continua.
+  const perto = longeDaCasa(estado, id) <= RAIO_DA_OBRA || (id === 'nuvem' && Boolean(estado.casaNuvem));
   return Boolean(HISTORIA_DAS_CASAS[id]) && casasNoMundo(estado) && ['problema', 'brinquedo', 'luz'].includes(passo)
-    && !feito(estado, id, 'indo') && longeDaCasa(estado, id) <= RAIO_DA_OBRA;
+    && !feito(estado, id, 'indo') && perto;
 }
 
 /** Os 2 jovens que visitam os pais hoje (Y7). O mesmo dia dá sempre os mesmos dois. */
@@ -178,7 +187,8 @@ export function lugarDoDono(estado, id, { naIlha = false } = {}) {
   if (!h || !casasNoMundo(estado)) return null;
   const mora = jaCresceu(estado, id);
   if (!naObra(estado, id) && (!mora || naIlha || visitandoOsPais(estado, id))) return null;
-  const p = noPiso(id, mora ? h.mora : h.obra);
+  const espera = h.noBrinquedo && !paredePronta(estado, id) ? h.noBrinquedo : h.obra;
+  const p = noPiso(id, mora ? h.mora : espera);
   const frente = pontoDaCasa(id, mora ? h.mora[0] : 0, 13);
   return { ...p, giro: giroPara(p, frente), visita: false, casa: true };
 }
@@ -242,7 +252,7 @@ export function desfazerIda(estado) {
 export function concluirBrinquedo(estado, id) {
   if (passoDaCasa(estado, id) !== 'brinquedo' || feito(estado, id, 'conta')) return { estado, eventos: [] };
   const h = HISTORIA_DAS_CASAS[id];
-  const r = comEntradas(comCasa(estado, id, { mais: ['conta'], dados: {} }), [h.entradaDoBrinquedo], id);
+  const r = comEntradas(comCasa(estado, id, { mais: ['conta'], ...(h.lembra ? {} : { dados: {} }) }), [h.entradaDoBrinquedo], id);
   return { estado: r.estado, eventos: [falar(estado, id, h.pedido.fala, { duracao: 8 }), ...r.eventos, { tipo: 'som', som: 'acerto' }, { tipo: 'salvar' }] };
 }
 
@@ -325,6 +335,7 @@ export function acaoDasCasas(estado) {
   const p = estado?.posicao;
   if (!p || !casasNoMundo(estado) || folhaDe(p.x) !== 1) return null;
   if (estado.casaNuvem?.emCima) {
+    if (estado.casaNuvem.saindo) return null;
     const b = lerBrinquedoNuvem(andamento(estado, 'nuvem')?.dados);
     const sob = ilhaSobANuvem(estado.casaNuvem.x, estado.casaNuvem.z, 12);
     const alvos = ilhasAlvoDoNivel(estado.nivel);
@@ -371,7 +382,7 @@ export function acaoDasCasas(estado) {
     }
   }
   // Com a casa da nuvem pronta, a carona fica liberada para sempre.
-  if (jaCresceu(estado, 'nuvem') && perto('nuvem', PECAS.nuvem.doca.x, PECAS.nuvem.doca.z, 7)) {
+  if (jaCresceu(estado, 'nuvem') && perto('nuvem', PECAS.nuvem.doca.x, PECAS.nuvem.doca.z, HISTORIA_DAS_CASAS.nuvem.brinquedo.raio)) {
     return { tipo: 'casas-subir-nuvem', especie: 'nuvem', rotulo: 'E: andar de carona na nuvem' };
   }
   // Com o iglu pronto, a laje é para construir o que ela quiser.
@@ -388,33 +399,36 @@ const dentroDoCeuNuvem = (x, z) => Math.hypot(x + 90, z + 95) <= 155;
 /** Teto extra na zona do céu enquanto a nuvem está lá em cima. */
 export const tetoDaNuvem = estado => (estado?.casaNuvem && dentroDoCeuNuvem(estado.posicao?.x ?? 0, estado.posicao?.z ?? 0) ? 255 : null);
 
-/** Ela sobe na nuvem em cima da ceu-4. */
+/** Onde a nuvem fica parada, na grama ao lado da casa. */
+export function docaDaNuvem() {
+  const p = pontoDaCasa('nuvem', PECAS.nuvem.doca.x, PECAS.nuvem.doca.z);
+  return { ...p, y: pisoEm(p.x, p.z) + 1 };
+}
+/** A nuvem está parada ao lado da casa, à vista e pronta para sair. */
+export const nuvemNaDoca = estado => !estado?.casaNuvem
+  && (jaCresceu(estado, 'nuvem') || (naObra(estado, 'nuvem') && passoDaCasa(estado, 'nuvem') === 'brinquedo'));
+
+/** O dono vai junto na nuvem: na obra, sempre; depois de crescer, quando está em casa. */
+const donoNaNuvem = estado => Boolean(estado?.casaNuvem)
+  && (naObra(estado, 'nuvem') || Boolean(expansao()?.lugarDoFilhote?.(estado, 'nuvem')?.casa));
+
+/** Ela sobe na nuvem, ao lado da casa, e a nuvem sai do chão. Se a nuvem ficou longe, ela volta para buscar. */
 export function subirNaNuvem(estado, { livre = jaCresceu(estado, 'nuvem') } = {}) {
-  const nuvem = estado.casaNuvem && !estado.casaNuvem.emCima
-    ? { ...estado.casaNuvem, emCima: true, vy: 0, saiuHa: 0 }
-    : criarCaronaNuvem({ x: CASAS.nuvem.x, y: 197, z: CASAS.nuvem.z, livre });
-  const base = {
+  const nuvem = criarCaronaNuvem({ ...docaDaNuvem(), livre, saindo: true, direcao: estado.posicao?.direcao ?? 0 });
+  const proximo = {
     ...estado,
     casaNuvem: nuvem,
     posicao: {
-      ...estado.posicao,
-      x: nuvem.x,
-      y: nuvem.y + 0.55,
-      z: nuvem.z,
-      velocidade: 0,
-      vy: 0,
-      modo: 'chao',
-      naZonaDoCeu: true,
+      ...estado.posicao, x: nuvem.x, y: nuvem.y + 0.55, z: nuvem.z, velocidade: 0, vy: 0, modo: 'chao', naZonaDoCeu: true,
     },
   };
-  const eventos = [];
-  if (!livre && ['problema', 'convite'].includes(passoDaCasa(base, 'nuvem'))) {
-    const proximo = comCasas(comCasa(base, 'nuvem', { etapa: 'brinquedo' }), { daVez: 'nuvem' });
-    eventos.push(falar(proximo, 'nuvem', FALAS_NUVEM.carona, { duracao: 7 }), { tipo: 'salvar' });
-    return { estado: proximo, eventos };
+  const eventos = [{ tipo: 'som', som: 'rajada' }];
+  if (donoNaNuvem(proximo)) {
+    const texto = estado.nivel === 'desafio' && !livre ? FALAS_NUVEM.pena : FALAS_NUVEM.carona;
+    eventos.push(falar(proximo, 'nuvem', texto, { duracao: 7 }));
   }
-  eventos.push(falar(base, 'nuvem', estado.nivel === 'desafio' && !livre ? FALAS_NUVEM.pena : FALAS_NUVEM.carona, { duracao: 6 }));
-  return { estado: base, eventos };
+  eventos.push({ tipo: 'salvar' });
+  return { estado: proximo, eventos };
 }
 
 /** Volta em segurança para a porta da casa na ceu-4. */
@@ -426,14 +440,14 @@ export function descerNaCasaDaNuvem(estado) {
       casaNuvem: null,
       posicao: { ...estado.posicao, x: p.x, y: p.y, z: p.z, velocidade: 0, vy: 0, modo: 'chao', naZonaDoCeu: true },
     },
-    eventos: [{ tipo: 'som', som: 'clique' }],
+    eventos: [{ tipo: 'casaCorte' }, { tipo: 'salvar' }],
   };
 }
 
 /** Solta uma pena na altura atual para descobrir para onde o vento sopra. */
 export function soltarPenaDaNuvem(estado) {
   const n = estado.casaNuvem;
-  if (!n?.emCima) return { estado, eventos: [] };
+  if (!n?.emCima || n.saindo) return { estado, eventos: [] };
   const faixa = faixaDoVento(n.y);
   const b0 = lerBrinquedoNuvem(andamento(estado, 'nuvem')?.dados);
   const b1 = descobrirVentoComPena(b0, faixa.id);
@@ -448,9 +462,9 @@ export function soltarPenaDaNuvem(estado) {
   return {
     estado: proximo,
     eventos: [
-      falar(proximo, 'nuvem', `A pena foi para o ${faixa.nome} ${faixa.seta}!`, { duracao: 4 }),
+      ...(donoNaNuvem(estado) ? [falar(proximo, 'nuvem', `A pena foi para o ${faixa.nome.toLowerCase()}! ${faixa.seta}`, { duracao: 4 })] : []),
       { tipo: 'som', som: 'rajada' },
-      { tipo: 'salvar' },
+      ...(b1.penas !== b0.penas ? [{ tipo: 'salvar' }] : []),
     ],
   };
 }
@@ -458,7 +472,7 @@ export function soltarPenaDaNuvem(estado) {
 /** Faz chover na ilha do céu embaixo da nuvem. */
 export function choverDaNuvem(estado) {
   const n = estado.casaNuvem;
-  if (!n?.emCima) return { estado, eventos: [] };
+  if (!n?.emCima || n.saindo) return { estado, eventos: [] };
   const sob = ilhaSobANuvem(n.x, n.z, 12);
   if (!sob) {
     return { estado, eventos: [falar(estado, 'nuvem', 'Voe até ficar em cima de uma ilha do céu para chover!', { duracao: 4 })] };
@@ -467,7 +481,7 @@ export function choverDaNuvem(estado) {
     ...estado,
     casaNuvem: { ...n, chovendo: { ilhaId: sob.id, x: n.x, y: n.y, z: n.z, resta: DURACAO_CHUVA_NUVEM } },
   };
-  const eventos = [{ tipo: 'casaChuva', ilhaId: sob.id }, { tipo: 'som', som: 'respingo' }];
+  const eventos = [{ tipo: 'som', som: 'respingo' }];
   if (n.livre || jaCresceu(estado, 'nuvem') || passoDaCasa(estado, 'nuvem') !== 'brinquedo') {
     return { estado: proximo, eventos };
   }
@@ -479,6 +493,9 @@ export function choverDaNuvem(estado) {
     const r = comEntradas(comCasa(proximo, 'nuvem', { etapa: 'luz', mais: ['conta'] }), [HISTORIA_DAS_CASAS.nuvem.entradaDoBrinquedo], 'nuvem');
     proximo = r.estado;
     eventos.push(falar(proximo, 'nuvem', FALAS_NUVEM.todas, { duracao: 7 }), ...r.eventos, { tipo: 'som', som: 'acerto' }, { tipo: 'salvar' });
+  } else if (quantasRegadas(b1, estado.nivel) === quantasRegadas(b0, estado.nivel)) {
+    // Choveu, mas a conta não anda: sem dizer por quê, ela acharia que não funcionou.
+    eventos.push(falar(proximo, 'nuvem', FALAS_NUVEM.semSede, { duracao: 5 }));
   } else {
     const feitos = quantasRegadas(b1, estado.nivel);
     const total = ilhasAlvoDoNivel(estado.nivel).length;
@@ -489,9 +506,12 @@ export function choverDaNuvem(estado) {
 
 /** Um quadro com ela em cima da nuvem (substitui o passoDoVoo enquanto `emCima === true`). */
 export function passoDaNuvem(estado, entrada, dt) {
-  const { nuvem, decolar } = passoDaCarona(estado.casaNuvem, entrada, dt);
+  const { nuvem: andou, decolar } = passoDaCarona(estado.casaNuvem, entrada, dt);
   const giro = ((entrada.direita ? 1 : 0) - (entrada.esquerda ? 1 : 0)) * 120 * Math.max(0, Math.min(0.1, dt));
   const direcao = (((estado.posicao.direcao ?? 0) + giro) % 360 + 360) % 360;
+  const nuvem = { ...andou, direcao };
+  // Uma vez a cada chegada na borda: sem o aviso, a nuvem parada parecia travada.
+  const avisar = nuvem.naBorda && !estado.casaNuvem.naBorda && donoNaNuvem(estado);
   if (decolar) {
     return {
       estado: {
@@ -528,7 +548,7 @@ export function passoDaNuvem(estado, entrada, dt) {
         naZonaDoCeu: true,
       },
     },
-    eventos: [],
+    eventos: avisar ? [falar(estado, 'nuvem', FALAS_NUVEM.borda, { duracao: 5 })] : [],
   };
 }
 
@@ -594,6 +614,15 @@ export function corpoDoDono(estado, id) {
     const sopra = ped.fase === 'sopra';
     return { x: ped.x, y: ped.y, z: ped.z, giro: ped.giro, pose: sopra ? 'soprando' : 'voando', noAr: !sopra };
   }
+  // Sentado ao lado dela, à direita e um pouco à frente: fora do caminho da câmera, que vem de trás.
+  const n = id === 'nuvem' && donoNaNuvem(estado) ? estado.casaNuvem : null;
+  if (n) {
+    const rad = ((n.direcao ?? 0) * Math.PI) / 180;
+    const [s, k] = [Math.sin(rad), Math.cos(rad)];
+    return {
+      x: n.x + k * 2.7 + s * 1.5, y: n.y + 0.5, z: n.z + s * 2.7 - k * 1.5, giro: Math.PI - rad, pose: n.chovendo ? 'soprando' : 'sentado', noAr: false,
+    };
+  }
   const junto = estado?.casaJunto;
   if (junto?.amigoId === id) return { x: junto.x, y: junto.y, z: junto.z, giro: junto.giro, pose: junto.pose, noAr: true };
   return null;
@@ -614,7 +643,7 @@ function passoDaIda(estado, dt) {
   const f = exp.passoDaCompanhia(antes, estado.posicao, dt).companhia;
   const p = estado.posicao;
   const junto = Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) <= JUNTO_NA_CHEGADA;
-  if (!junto || longeDaCasa(estado, id) > RAIO_DA_CHEGADA) return { estado: { ...estado, casaJunto: f }, eventos: [] };
+  if (!junto || longeDaCasa(estado, id) > RAIO_DA_CHEGADA || embaixoDaCasa(estado, id)) return { estado: { ...estado, casaJunto: f }, eventos: [] };
   const primeira = passoDaCasa(estado, id) === 'convite';
   const proximo = comCasa({ ...estado, casaJunto: null }, id, { menos: ['indo'], ...(primeira ? { etapa: 'problema' } : {}) });
   return {
@@ -653,7 +682,7 @@ export function atualizarCasas(estado, dt = 0) {
   // Quando ela decolou da nuvem, a nuvem espera parada e permite pousar de volta.
   if (proximo.casaNuvem && !proximo.casaNuvem.emCima) {
     const r = passoDaCarona(proximo.casaNuvem, {}, dt);
-    if (podePousarNaNuvem(r.nuvem, proximo.posicao, {})) {
+    if (podePousarNaNuvem(r.nuvem, proximo.posicao)) {
       proximo = {
         ...proximo,
         casaNuvem: { ...r.nuvem, emCima: true, saiuHa: 0 },
@@ -686,6 +715,32 @@ export function temPistaCasas(estado) {
 
 const casaDaCoruja = () => LUGARES.find(l => l.id === 'casa-da-coruja');
 
+/** Ela está lá embaixo e o próximo passo é na casa da nuvem. */
+const precisaSubir = (estado, id) => embaixoDaCasa(estado, id) && !estado.casaNuvem
+  && (quemVai(estado) === id || !['convite', 'pronta'].includes(passoDaCasa(estado, id)));
+
+/** A ilha do nível que falta regar e está mais perto da nuvem, ou `null`. */
+function ilhaComSede(estado) {
+  const b = lerBrinquedoNuvem(andamento(estado, 'nuvem')?.dados);
+  const n = estado.casaNuvem ?? CASAS.nuvem;
+  const faltam = ilhasAlvoDoNivel(estado.nivel).filter(id => !ilhaRegada(b, id)).map(id => ILHAS_DO_CEU.find(ic => ic.id === id));
+  faltam.sort((p, q) => Math.hypot(p.x - n.x, p.z - n.z) - Math.hypot(q.x - n.x, q.z - n.z));
+  const ic = faltam[0];
+  return ic ? { x: ic.x, y: topoDaIlhaDoCeu(ic, ic.x, ic.z) + 4, z: ic.z, nome: 'Ilha com sede' } : null;
+}
+
+/** O que a pista diz com a nuvem no céu, ou ''. */
+function pistaDaCarona(estado, nivel, { nome, quadrado, rumo }) {
+  const n = estado.casaNuvem;
+  if (!n) return '';
+  if (!n.emCima) return `A nuvem espera por você, a ${rumo} daqui. Fique em cima dela e desça com Shift.`;
+  if (passoDaCasa(estado, 'nuvem') !== 'brinquedo') return `As ilhas estão regadas! Volte com ${nome} para acender a lanterna.`;
+  if (nivel === 'passeio') return 'Regue a ilha da seta! Suba ou desça até a fita que vai para lá.';
+  if (nivel === 'aventura') return `Falta regar uma ilha no quadrado ${quadrado}, a ${rumo} daqui. Que vento vai para lá?`;
+  const faltam = ilhasAlvoDoNivel(nivel).length - quantasRegadas(lerBrinquedoNuvem(andamento(estado, 'nuvem')?.dados), nivel);
+  return `${faltam === 1 ? 'Falta 1 ilha' : `Faltam ${faltam} ilhas`} para regar. Suba ou desça para trocar de vento.`;
+}
+
 /** Para onde a pista aponta: `{ x, y, z, nome }`. */
 export function alvoDasCasas(estado) {
   if (estado?.casas?.etapa === 'chamado') return { ...casaDaCoruja(), y: undefined, nome: 'Casa da Coruja' };
@@ -693,6 +748,14 @@ export function alvoDasCasas(estado) {
   if (!id) return null;
   const nome = nomeDoDono(estado, id);
   const casa = { x: CASAS[id].x, y: CASAS[id].piso + 5, z: CASAS[id].z, nome: CASAS[id].lugar };
+  if (id === 'nuvem') {
+    const n = estado.casaNuvem;
+    if (n && !n.emCima) return { x: n.x, y: n.y + 5, z: n.z, nome: 'Nuvem' };
+    if (n && passoDaCasa(estado, id) === 'brinquedo') return ilhaComSede(estado) ?? casa;
+    if (n) return casa;
+    // No Passeio, a seta leva primeiro a quem sobe até lá.
+    if (estado.nivel === 'passeio' && precisaSubir(estado, id)) return { x: CORRENTE_DE_AR.x, y: 20, z: CORRENTE_DE_AR.z, nome: 'Corrente de ar' };
+  }
   const pedido = pedidoEsperando(estado);
   if (pedido?.especie === id) return { x: pedido.x, y: pedido.y + 2.5, z: pedido.z, nome };
   if (quemVai(estado) === id || (passoDaCasa(estado, id) !== 'convite' && !naObra(estado, id))) return casa;
@@ -717,6 +780,8 @@ export function textoDaPistaCasas(estado, nivel, { pos, alvo, rumoEntre }) {
       aventura: `Apareceu uma coisa na minha porta! Venha ver, na Casa da Coruja, no quadrado ${quadrado}.`,
       desafio: `Apareceu uma coisa na minha porta, no quadrado ${quadrado}. Venha ver!`,
     }[nivel];
+  } else if (id === 'nuvem' && estado.casaNuvem) {
+    texto = pistaDaCarona(estado, nivel, { nome, quadrado, rumo });
   } else if (feito(estado, id, 'acendeu')) {
     texto = `A lanterna acendeu! Olhe só para ${nome}…`;
   } else if (quemVai(estado) === id) {
@@ -743,7 +808,9 @@ export function textoDaPistaCasas(estado, nivel, { pos, alvo, rumoEntre }) {
       luz: `A casa de ${nome} está pronta! Acenda a lanterna.`,
     }[passoDaCasa(estado, id)];
   }
-  const y = alvo?.y ?? (alvo ? pisoEm(alvo.x, alvo.z) + 6 : 0);
+  if (precisaSubir(estado, id)) texto += ' Fica lá no alto: suba pela corrente de ar.';
+  // Em cima da nuvem a fita sai reta: apontada para a ilha lá embaixo, ela atravessava a nuvem.
+  const y = estado.casaNuvem?.emCima ? estado.casaNuvem.y : alvo?.y ?? (alvo ? pisoEm(alvo.x, alvo.z) + 6 : 0);
   const comMarco = nivel !== 'desafio' && alvo;
   return {
     id: 'casas',
@@ -765,6 +832,8 @@ export function pisosDasCasas(estado) {
     { x: CASAS.brasa.x, z: CASAS.brasa.z, y: CASAS.brasa.piso, raio: CASAS.brasa.raio, clareira: CASAS.brasa.raio + 1.6 },
     { x: CASAS.gelo.x, z: CASAS.gelo.z, y: CASAS.gelo.piso, raio: CASAS.gelo.raio, clareira: CASAS.gelo.raio + 1 },
     { x: CASAS.folha.x, z: CASAS.folha.z, y: CASAS.folha.piso, raio: CASAS.folha.raio, clareira: CASAS.folha.raio + 1.4 },
+    // Os 20 canteiros não são piso (raio 0): só tiram o capim, que nascia no meio deles.
+    ...[-2.9, 0, 2.9].map(dz => ({ ...pontoDaCasa('folha', PECAS.folha.jardim.x, PECAS.folha.jardim.z + dz), y: 0, raio: 0, clareira: 4.1 })),
     { x: CASAS.agua.x, z: CASAS.agua.z, y: CASAS.agua.piso, raio: CASAS.agua.raio, clareira: CASAS.agua.raio + 1.4 },
     { x: CASAS.nuvem.x, z: CASAS.nuvem.z, y: CASAS.nuvem.piso, raio: CASAS.nuvem.raio, clareira: CASAS.nuvem.raio + 1.2 },
     { x: LAJE.x, z: LAJE.z, y: LAJE.topo, meio: MEIO_DA_LAJE, clareira: 6.4 },

@@ -5,13 +5,15 @@
 
 import { criarBrinquedoAgua, criarBrinquedoBrasa, criarBrinquedoFolha, criarBrinquedoGelo, criarConstrucaoLivre } from './casas-brinquedos.js';
 import {
-  FAIXAS_DE_VENTO, faixaDoVento, ilhaRegada, ilhasAlvoDoNivel, lerBrinquedoNuvem, quantasRegadas, ventoDescoberto,
+  FAIXAS_DE_VENTO, faixaDoVento, ilhasAlvoDoNivel, lerBrinquedoNuvem, quantasRegadas, ventoDescoberto,
 } from './casa-nuvem.js';
 import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
 import { criarElemento as el } from './elementos.js';
 
+const tecla = texto => el('kbd', { texto });
+const escrever = (no, texto) => { if (no.textContent !== texto) no.textContent = texto; };
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
 const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa, gelo: criarBrinquedoGelo, folha: criarBrinquedoFolha, agua: criarBrinquedoAgua });
 const TEMPO_DA_FAIXA = 9;
@@ -155,12 +157,12 @@ export function criarTelasDasCasas({
       const rega = el('span');
       const lista = el('ul', { class: 'nuvem-ventos' });
       const acoes = el('div', { class: 'nuvem-hud__acoes' },
-        el('button', { type: 'button', class: 'aviso-botao', texto: 'Soltar pena (P)', fazer: () => aoAcaoNuvem('pena') }),
+        el('button', { type: 'button', class: 'aviso-botao', texto: 'Soltar uma pena', fazer: () => aoAcaoNuvem('pena') }),
         el('button', { type: 'button', class: 'aviso-botao', texto: 'Voltar para a casa', fazer: () => aoAcaoNuvem('descer') }));
-      const raiz = el('aside', { class: 'casa-nuvem-hud painel', role: 'status', 'aria-live': 'polite', 'aria-label': 'Carona no vento' },
+      const raiz = el('aside', { class: 'casa-nuvem-hud painel', role: 'group', 'aria-label': 'Carona no vento' },
         el('div', { class: 'casa-nuvem-hud__topo' }, alt, rega),
         lista,
-        el('p', { class: 'casa-nota', texto: 'W sobe · S desce · E chove ou solta pena · Espaço decola' }),
+        el('p', { class: 'casa-nota', }, tecla('W'), ' sobe · ', tecla('S'), ' desce · ', tecla('Espaço'), ' voa'),
         acoes);
       nuvemHud = { raiz, alt, rega, lista, assinatura: '' };
       document.body.append(raiz);
@@ -168,14 +170,14 @@ export function criarTelasDasCasas({
     const f = faixaDoVento(n.y);
     const b = lerBrinquedoNuvem(estado.casas?.casa?.nuvem?.dados);
     const alvos = ilhasAlvoDoNivel(estado.nivel);
-    nuvemHud.alt.textContent = `${Math.round(n.y)} m`;
-    nuvemHud.rega.textContent = n.livre ? 'passeio livre' : `${quantasRegadas(b, estado.nivel)} de ${alvos.length} ilhas`;
+    escrever(nuvemHud.alt, `${Math.round(n.y)} m`);
+    escrever(nuvemHud.rega, n.livre ? 'passeio livre' : `${quantasRegadas(b, estado.nivel)} de ${alvos.length} ilhas regadas`);
     const sig = `${f.id}:${estado.nivel}:${b.penas}:${b.regadas}`;
     if (nuvemHud.assinatura !== sig) {
       nuvemHud.assinatura = sig;
       nuvemHud.lista.replaceChildren(...FAIXAS_DE_VENTO.map((v) => {
-        const sabe = estado.nivel !== 'desafio' || ventoDescoberto(b, v.id);
-        return el('li', { class: `nuvem-vento${v.id === f.id ? ' nuvem-vento--ativa' : ''}` },
+        const sabe = n.livre || estado.nivel !== 'desafio' || ventoDescoberto(b, v.id);
+        return el('li', { class: `nuvem-vento${v.id === f.id ? ' nuvem-vento--ativa' : ''}`, style: `--cor-vento:${v.css}`, ...(v.id === f.id ? { 'aria-current': 'true' } : {}) },
           el('span', { texto: `${v.min}–${v.max} m` }),
           el('b', { texto: sabe ? `${v.seta} ${v.nome}` : '?' }));
       }));

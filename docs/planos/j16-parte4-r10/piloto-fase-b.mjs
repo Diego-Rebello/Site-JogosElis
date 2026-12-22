@@ -5,7 +5,7 @@
 //   Nuvem (corrente de ar até ceu-4 + carona no vento + pena + chuva nas ilhas + recarrega na nuvem + crescer).
 //
 // Uso, com o servidor do Vite rodando (npm run dev):
-//   node docs/planos/j16-parte4-r10/piloto-fase-b.mjs [http://localhost:5173] [passeio|aventura|desafio] [pasta-das-fotos]
+//   node docs/planos/j16-parte4-r10/piloto-fase-b.mjs [http://localhost:5173] [passeio|aventura|desafio] [pasta-das-fotos] [tudo|agua|nuvem]
 import * as pedacoCasas from '../../../Games/ilhas-dos-dragoes/casas.js';
 import { definirCasas } from '../../../Games/ilhas-dos-dragoes/casas-ponte.js';
 import { definirExpansao } from '../../../Games/ilhas-dos-dragoes/expansao-ponte.js';
@@ -43,10 +43,12 @@ async function falarCom(id) {
     const ang = (f.giro ?? 0) + [0, 0.9, -0.9, 1.8, -1.8, 3.1][i];
     const s = Math.sin(ang);
     const k = Math.cos(ang);
-    if (id === 'nuvem' && (await estado()).posicao.y < 155) {
+    // No convite ele ainda está no Santuário; lá em cima, só depois da ida.
+    const noCeu = f.y > 150;
+    if (noCeu && (await estado()).posicao.y < 155) {
       await voarParaCeu4();
     } else {
-      await irAte(f.x + s * 2.2, f.z + k * 2.2, { raio: 1.8 + (i % 2) * 0.4, teto: id === 'nuvem' ? 168 : 45, limite: 150000 });
+      await irAte(f.x + s * 2.2, f.z + k * 2.2, { raio: 1.8 + (i % 2) * 0.4, teto: noCeu ? 168 : 45, limite: 90000 });
     }
     await esperar(300);
     if (serve(await acaoNaTela())) { achou = true; break; }
@@ -237,14 +239,53 @@ async function guiarNuvemAte(ilhaId) {
   return false;
 }
 
+/** Espaço sai voando de verdade (sem ser puxada de volta), e Shift em cima da nuvem pousa nela. */
+async function conferirDecolagem() {
+  const n0 = (await estado()).casaNuvem;
+  await prender(['Space']);
+  await esperar(700);
+  await soltar();
+  await esperar(900);
+  const s = await estado();
+  conferir('Nuvem: Espaço sai voando e ela não é puxada de volta', !s.casaNuvem?.emCima && s.posicao.modo === 'voo', `y ${n0.y.toFixed(0)} → ${s.posicao.y.toFixed(0)}`);
+  // Volta para cima da nuvem e desce com Shift.
+  const fim = Date.now() + 60000;
+  while (Date.now() < fim) {
+    const e = await estado();
+    const n = e.casaNuvem;
+    if (n?.emCima) break;
+    const p = e.posicao;
+    const d = Math.hypot(n.x - p.x, n.z - p.z);
+    const dd = ((((Math.atan2(n.x - p.x, -(n.z - p.z)) * 180) / Math.PI - p.direcao + 540) % 360) + 360) % 360 - 180;
+    const teclas = [];
+    if (d <= 6.5) { teclas.push('KeyS', 'ShiftLeft'); } else {
+      if (Math.abs(dd) > 7) teclas.push(dd > 0 ? 'KeyD' : 'KeyA');
+      if (Math.abs(dd) < 40) teclas.push(d > 25 || p.velocidade < 6 ? 'KeyW' : 'KeyS');
+      else teclas.push('KeyS');
+      if (p.y < n.y + 4) teclas.push('Space');
+      else if (p.y > n.y + 7) teclas.push('ShiftLeft');
+    }
+    await prender(teclas);
+    await esperar(60);
+  }
+  await soltar();
+  conferir('Nuvem: Shift em cima dela pousa de volta', Boolean((await estado()).casaNuvem?.emCima));
+}
+
 async function brincarNuvem() {
   conferir('Nuvem: subiu na nuvem', Boolean((await estado()).casaNuvem?.emCima));
-  await esperar(400);
+  conferir('Nuvem: sai do lado da casa até a altura dos ventos', await ate(s => s.casaNuvem?.emCima && !s.casaNuvem.saindo && s.casaNuvem.y >= 190, 8000));
+  await conferirDecolagem();
   if (nivel === 'desafio') {
-    await apertar('KeyP');
+    await clicar('.nuvem-hud__acoes button', 0);
     await esperar(300);
     conferir('Nuvem: soltou pena no desafio', ((await estado()).casas.casa.nuvem?.dados?.p ?? 0) > 0);
   }
+  await apertar('KeyP');
+  await esperar(250);
+  conferir('Nuvem: P continua sendo a pausa', await visivel('#tela-pausa'));
+  await apertar('Escape');
+  await esperar(250);
   await foto(`n-${nivel}-3-carona`);
   const alvos = ilhasAlvoDoNivel(nivel);
   for (let i = 0; i < alvos.length; i += 1) {
@@ -327,11 +368,11 @@ async function fazerCasa(id, letra) {
 }
 
 try {
-  const prontas = parte === 'nuvem' ? ['brasa', 'gelo', 'folha', 'agua'] : ['brasa', 'gelo'];
+  const prontas = { nuvem: ['brasa', 'gelo', 'folha', 'agua'], agua: ['brasa', 'gelo', 'folha'] }[parte] ?? ['brasa', 'gelo'];
   const inicial = criarFixtureParte4({
     nivel,
     casas: criarCasas('casas', {
-      daVez: parte === 'nuvem' ? 'nuvem' : 'folha',
+      daVez: parte === 'tudo' ? 'folha' : parte,
       luzes: prontas,
       casa: Object.fromEntries(prontas.map(id => [id, { etapa: 'pronta', feitos: [], dados: {} }])),
     }),
@@ -339,10 +380,8 @@ try {
     relogio: { hora: 8 },
   });
   await j.comecarDe(inicial);
-  if (parte !== 'nuvem') {
-    await fazerCasa('folha', 'f');
-    await fazerCasa('agua', 'g');
-  }
+  if (parte === 'tudo') await fazerCasa('folha', 'f');
+  if (parte !== 'nuvem') await fazerCasa('agua', 'g');
   await fazerCasa('nuvem', 'n');
 
   const sFim = await estado();

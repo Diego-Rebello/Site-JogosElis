@@ -2375,6 +2375,7 @@ canvas#mundo {
   padding: 0 6px;
 }
 .acoes-modal .aviso-botao img { margin-right: 6px; }
+.casa-painel .aviso-botao kbd { margin-left: 8px; }
 
 /* Na Festa dos Filhotes, do HUD só fica a fala (parte3). */
 .hud--so-fala > :not(#hud-coruja-conversa) { display: none !important; }
@@ -3760,6 +3761,7 @@ canvas#mundo {
 .casa-painel p.casa-nota { font-size: 18px; color: #4a5a6b; }
 .casa-painel p.mesa__dica { font-size: 19px; }
 .casa-painel kbd,
+.casa-nuvem-hud kbd,
 .construir kbd,
 .hud-acao-e kbd {
   display: inline-block;
@@ -3941,6 +3943,7 @@ body:has(.casa-cresceu) .hud-descoberta { visibility: hidden; }
 .grafico-col b { font-family: var(--titulo); font-weight: 400; font-size: 20px; line-height: 1; color: var(--tinta); }
 .grafico-col__barra { position: relative; width: 36px; height: 78px; border-radius: 8px; border: 2px solid #8aa3b5; background: #ebf3f8; overflow: hidden; display: block; }
 .grafico-col__barra i { position: absolute; left: 0; right: 0; bottom: 0; transition: height 180ms ease; }
+.grafico-col__sinal { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #fff; font-size: 14px; line-height: 1; }
 .grafico-col small { font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--tinta); }
 .agua-objeto { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 2px dashed #3f86b5; background: #eef7fd; }
 .agua-objeto b { font-family: var(--titulo); font-weight: 400; font-size: 20px; color: var(--tinta); }
@@ -3975,12 +3978,16 @@ body:has(.casa-cresceu) .hud-descoberta { visibility: hidden; }
 .latao-btn b { flex: 1; text-align: left; font-family: var(--titulo); font-weight: 400; font-size: 19px; }
 
 /* ---- Nuvem: HUD da carona no vento ---- */
-.casa-nuvem-hud { position: fixed; z-index: 31; top: 112px; right: 16px; width: 296px; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; color: var(--tinta); }
+.casa-nuvem-hud { position: fixed; z-index: 31; top: 112px; right: 16px; width: 312px; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; color: var(--tinta); }
 .casa-nuvem-hud__topo { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
 .casa-nuvem-hud__topo b { font-family: var(--titulo); font-weight: 400; font-size: 28px; line-height: 1; }
 .nuvem-ventos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.nuvem-vento { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 10px; border: 2px solid #c9d6df; background: #f4f8fb; font-size: 18px; }
+.nuvem-vento { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 10px; border: 2px solid #c9d6df; border-left: 10px solid var(--cor-vento); background: #f4f8fb; font-size: 18px; }
 .nuvem-vento b { font-family: var(--titulo); font-weight: 400; }
-.nuvem-vento--ativa { border-color: #e0a92a; background: #fff3c4; box-shadow: 0 0 0 3px #ffe59a; }
+.nuvem-vento--ativa { border-color: #e0a92a; border-left-color: var(--cor-vento); background: #fff3c4; box-shadow: 0 0 0 3px #ffe59a; }
+.casa-nuvem-hud .casa-nota { margin: 0; font-size: 17px; white-space: nowrap; }
+.casa-nuvem-hud kbd { padding: 0 4px; font-size: 16px; }
 .nuvem-hud__acoes { display: grid; gap: 6px; }
 .nuvem-hud__acoes button { min-height: 44px; font-size: 18px; }
+/* Na nuvem, W e S sobem e descem: a legenda de voar ensinaria errado. */
+body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }

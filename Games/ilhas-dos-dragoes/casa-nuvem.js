@@ -21,7 +21,7 @@ export const FAIXAS_DE_VENTO = Object.freeze([
   Object.freeze({ id: 'oeste', bit: 3, min: 175, max: 190, dx: -1, dz: 0, nome: 'Oeste', seta: '←', cor: 0xb97cf5, css: '#b97cf5' }),
 ]);
 
-/** Caixa das ilhas do céu com 35 m de folga; além dela o vento traz a nuvem de volta. */
+/** Caixa das ilhas do céu com folga: na borda, a nuvem para, e o dono avisa que é hora de trocar de altura. */
 export const LIMITES_CEU = Object.freeze({ minX: -200, maxX: 25, minZ: -200, maxZ: 5 });
 
 export const ILHAS_ALVO = Object.freeze({
@@ -31,14 +31,16 @@ export const ILHAS_ALVO = Object.freeze({
 });
 
 export const FALAS_NUVEM = Object.freeze({
-  problema: 'As plantinhas das ilhas do céu estão com sede, e a minha casa nuvem não tem volante! Cada altura tem um vento diferente.',
-  carona: 'Segure W para subir e S para descer! Em cima de uma ilha, aperte E para eu fazer chover.',
-  pena: 'No desafio, solte uma pena com E (ou P) para descobrir para onde o vento sopra em cada altura!',
+  problema: 'As plantinhas das ilhas do céu estão com sede! Eu tenho uma nuvem para levar chuva, mas ela não tem volante…',
+  carona: 'W sobe e S desce. Cada altura tem um vento! Em cima de uma ilha, aperte E que eu faço chover.',
+  pena: 'Cada altura tem um vento. Para onde será que vai cada um? W sobe, S desce, e a pena mostra o caminho!',
+  borda: 'Daqui o vento não passa! Suba ou desça para pegar outro.',
   choveu: 'Que chuva boa! Olha as plantinhas ficando verdes.',
-  todas: 'Todas as ilhas estão regadas! Vamos voltar para a minha casa e acender a luz!',
+  semSede: 'Aqui as plantinhas já estão bem. Vamos procurar uma ilha com sede!',
+  todas: 'Pronto, ninguém mais está com sede! Vamos voltar para a minha casa e acender a luz!',
   luz: 'As ilhas do céu estão floridas! Vamos acender a luz branca juntos?',
   pai: 'Você soube ler os ventos como um piloto de balão de verdade!',
-  cresceu: 'Cresci! E agora a minha casa nuvem flutua lá em cima para sempre. Pode pegar carona quando quiser!',
+  cresceu: 'Cresci! A minha nuvem fica aqui do lado da casa. Pode pegar carona quando quiser!',
 });
 
 export const ilhasAlvoDoNivel = nivel => ILHAS_ALVO[nivel] ?? ILHAS_ALVO.desafio;
@@ -129,12 +131,21 @@ export function todasRegadas(b, nivel = 'desafio') {
   return quantasRegadas(b, nivel) >= ilhasAlvoDoNivel(nivel).length;
 }
 
-/** Cria o estado temporário da carona em cima da nuvem. */
-export function criarCaronaNuvem({ x = -45, y = 197, z = -165, livre = false } = {}) {
+/** A altura em que a nuvem chega sozinha quando sai do lado da casa: no meio do vento sul. */
+export const ALTURA_DA_SAIDA = 197;
+
+/**
+ * Cria o estado temporário da carona em cima da nuvem. Com `saindo`, ela começa em `y` (parada ao lado da casa) e
+ * sobe reto até a altura dos ventos.
+ */
+export function criarCaronaNuvem({ x = -45, y = ALTURA_DA_SAIDA, z = -165, livre = false, saindo = false, direcao = 0 } = {}) {
   return {
     emCima: true,
+    saindo,
+    direcao,
+    naBorda: false,
     x: limitar(x, LIMITES_CEU.minX, LIMITES_CEU.maxX),
-    y: limitar(y, ALTURA_MIN_NUVEM, ALTURA_MAX_NUVEM),
+    y: saindo ? y : limitar(y, ALTURA_MIN_NUVEM, ALTURA_MAX_NUVEM),
     z: limitar(z, LIMITES_CEU.minZ, LIMITES_CEU.maxZ),
     vy: 0,
     saiuHa: 0,
@@ -186,32 +197,41 @@ export function passoDaCarona(nuvem, entrada = {}, dt = 1 / 60) {
     };
   }
 
+  // Saindo do lado da casa: sobe reto, e o vento só pega lá em cima.
+  if (nuvem.saindo) {
+    const y = Math.min(ALTURA_DA_SAIDA, nuvem.y + VELOCIDADE_SUBIDA_NUVEM * h);
+    return {
+      nuvem: { ...nuvem, y, vy: VELOCIDADE_SUBIDA_NUVEM, saindo: y < ALTURA_DA_SAIDA, chovendo, pena },
+      decolar: false,
+    };
+  }
+
   const querSubir = Boolean(entrada.frente);
   const querDescer = Boolean(entrada.freio || entrada.descer);
   const vy = querSubir ? VELOCIDADE_SUBIDA_NUVEM : (querDescer ? -VELOCIDADE_SUBIDA_NUVEM : 0);
   const y = limitar(nuvem.y + vy * h, ALTURA_MIN_NUVEM, ALTURA_MAX_NUVEM);
   const faixa = faixaDoVento(y);
 
-  // Move na direção do vento; perto das bordas, o vento de retorno traz de volta.
-  let x = nuvem.x + faixa.dx * VELOCIDADE_VENTO * h;
-  let z = nuvem.z + faixa.dz * VELOCIDADE_VENTO * h;
-  if (x < LIMITES_CEU.minX) x = LIMITES_CEU.minX;
-  else if (x > LIMITES_CEU.maxX) x = LIMITES_CEU.maxX;
-  if (z < LIMITES_CEU.minZ) z = LIMITES_CEU.minZ;
-  else if (z > LIMITES_CEU.maxZ) z = LIMITES_CEU.maxZ;
+  // Move na direção do vento e para na borda da caixa: ela nunca se perde.
+  const xLivre = nuvem.x + faixa.dx * VELOCIDADE_VENTO * h;
+  const zLivre = nuvem.z + faixa.dz * VELOCIDADE_VENTO * h;
+  const x = limitar(xLivre, LIMITES_CEU.minX, LIMITES_CEU.maxX);
+  const z = limitar(zLivre, LIMITES_CEU.minZ, LIMITES_CEU.maxZ);
 
   return {
-    nuvem: { ...nuvem, x, y, z, vy, chovendo, pena },
+    nuvem: { ...nuvem, x, y, z, vy, chovendo, pena, naBorda: x !== xLivre || z !== zLivre },
     decolar: false,
   };
 }
 
-/** Ela pode pousar de volta na nuvem esperando no céu? */
-export function podePousarNaNuvem(nuvem, pos, entrada = {}) {
+/**
+ * Ela pousa de volta na nuvem que espera? Só descendo (Shift) em cima dela: quem acabou de decolar ou passa voando
+ * reto não é puxada.
+ */
+export function podePousarNaNuvem(nuvem, pos) {
   if (!nuvem || nuvem.emCima || (nuvem.saiuHa ?? 0) < 0.6 || !pos) return false;
   if (pos.modo !== 'voo') return false;
   const distH = Math.hypot(pos.x - nuvem.x, pos.z - nuvem.z);
   const dy = pos.y - nuvem.y;
-  if (distH > 9 || dy < -3 || dy > 8) return false;
-  return Boolean(entrada.descer || entrada.freio || (pos.vy ?? 0) <= 1.2);
+  return distH <= 8 && dy >= -2 && dy <= 7 && (pos.vy ?? 0) < -0.5;
 }

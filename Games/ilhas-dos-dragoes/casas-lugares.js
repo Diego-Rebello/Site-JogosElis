@@ -8,7 +8,7 @@ import { ILHAS_DO_CEU, alturaDoTerreno, topoDaIlhaDoCeu } from './mundo.js';
 export const CASAS = Object.freeze({
   brasa: Object.freeze({ x: 161.5, z: -324.5, quadrado: 'E3', piso: 10.7, raio: 5.8, giro: Math.PI * 0.34, cor: 0xff8a3a, lugar: 'Monte Brasa' }),
   gelo: Object.freeze({ x: 312.5, z: -288.5, quadrado: 'F3', piso: 26.8, raio: 4.8, giro: Math.PI * 0.2, cor: 0x9fe4ff, lugar: 'Picos Gelados' }),
-  folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', piso: 38.2, raio: 5.8, giro: -Math.PI * 0.65, cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
+  folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', piso: 38.2, raio: 5.8, giro: -1.78, cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
   agua: Object.freeze({ x: 349, z: 169, quadrado: 'F5', piso: 9.75, raio: 5.8, giro: Math.PI * 0.25, cor: 0x58b8ff, lugar: 'Lagoa de Cristal' }),
   nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', piso: 163.3, raio: 5.5, giro: -Math.PI * 0.12, cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
   cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
@@ -41,18 +41,18 @@ export const PECAS = Object.freeze({
   folha: Object.freeze({
     cupula: { x: 0, z: -1.6, raio: 3.4 },
     lanterna: { x: -4.2, z: 2.4 },
-    rampas: { x: 2.2, z: 3.6 },
-    jardim: { x: 0, z: 9.8 },
+    rampas: { x: 1.95, z: 3.2 }, // na varanda, de frente para o jardim
+    jardim: { x: 0, z: 11.6 }, // o meio dos 20 canteiros, depois dos degraus
   }),
   agua: Object.freeze({
     cupula: { x: 0, z: -1.6, raio: 3.4 },
     lanterna: { x: -4.2, z: 2.3 },
-    latoes: { x: 2.4, z: 3.8 },
+    latoes: { x: 0, z: 13.4 }, // num tablado acima da areia, virados para a casa
   }),
   nuvem: Object.freeze({
     cupula: { x: 0, z: -1.4, raio: 3.3 },
     lanterna: { x: -3.9, z: 2.3 },
-    doca: { x: 2.8, z: 4.5 },
+    doca: { x: 9.8, z: -1 }, // onde a nuvem de carona fica parada, longe da porta
   }),
 });
 
