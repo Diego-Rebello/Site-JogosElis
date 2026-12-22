@@ -5,8 +5,8 @@
 > Vem depois de [Os filhotes voam](PLANO-J16-EXPANSAO-PARTE3.md) (Parte 3) e do
 > [Além da névoa](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). É a terceira história do jogo depois do Festival.
 >
-> **Estado (2026-12-21): a Fase A está pronta (R9 e etapas 4A a 4D) na branch `j16-expansao-parte4`, sem push, e espera
-> o ok do Diego para ir à `main`.** O que foi feito está no fim da seção da Fase A. O Diego decidiu Y1 a Y16 em
+> **Estado (2026-12-22): as Fases A e B estão prontas (R9 e etapas 4A a 4G) na branch `j16-expansao-parte4`, sem push, e esperam
+> o ok do Diego para ir à `main`.** O que foi feito está no fim das seções da Fase A e da Fase B. O Diego decidiu Y1 a Y16 em
 > 2026-12-21, **todas como recomendado** (seção 2), com o ajuste abaixo.
 >
 > **Ajuste do Diego em 2026-12-21: a Elis vai para o 4.º ano, e não para o 5.º.** Todo o conteúdo passou para o 4.º ano
@@ -575,6 +575,38 @@ contagem de verdade; as partes perguntadas dão 10, 5 e 2, e o total, 20; recarr
 - fora da nuvem, o voo é o de sempre (voo gravado da N0A).
 
 **Aceite:** ok do Diego. **A Fase B vai para a `main`.** É a etapa de maior risco da parte.
+
+#### Como ficou a Fase B (2026-12-22)
+
+- **4E** (`5a95c42`): a casa da folha, “A água que sai limpa”, em `casa-folha.js`, `cena/pecas-casas-b.js` e `rampa.svg`.
+  As 3 rampas de madeira com potes transparentes (e sedimento assentado no fundo), 20 canteiros sobre o relevo sem alterar
+  relevo nem plantas existentes, e 3 entradas novas do caderno (`casa-da-folha`, `folha-jovem`, `terra-coberta`).
+- **4F** (`e0ba783`): a casa da água, “O que o mar trouxe”, em `casa-agua.js` e `latoes.svg`. 20 objetos na praia (12 areia
+  seca, 8 água rasa, distância >= 3,2 m entre si e >= 5 m de obstáculos), 4 latões nas cores do Brasil (CONAMA 275/2001)
+  com símbolo geométrico, gráfico de colunas calculado da contagem real, e 3 entradas novas (`casa-da-agua`, `agua-jovem`,
+  `lixo-que-viaja`).
+- **4G** (`7c86ced`): a casa da nuvem, “Carona no vento”, em `casa-nuvem.js` e `pena.svg`. 4 faixas de vento por altura
+  (`175–235 m`), soltar pena no Desafio, chuva nas 5 ilhas do céu, fitas de vento 3D, gancho mínimo `tetoExtra` em `voo.js`
+  (voo gravado N0A idêntico), acordar seguro na ilha do céu mais perto ao recarregar em cima da nuvem (`salvar.js`), e 3
+  entradas novas (`casa-da-nuvem`, `nuvem-jovem`, `ventos-de-cada-altura`).
+- **Caderno:** a lista passou de **163 para 172 entradas** (15 de 24 na aba “As Sete Casas”).
+- **Linha de visão** de `(-45, 235, -60)` até as 7 lanternas: **OK em todas as 7**.
+- **Piloto:** `docs/planos/j16-parte4-r10/piloto-fase-b.mjs` jogou com teclas de verdade no nível **Desafio** (Folha 15/15,
+  Água 13/13, Nuvem 26/26), incluindo recarregar no meio de cada brinquedo (mudas plantadas, 7 objetos separados e em cima
+  da nuvem acordando numa ilha do céu com a rega salva), dicas sem repetição, pedidos, cenas de crescer e 5 luzes acesas
+  (`brasa, gelo, folha, agua, nuvem`). Sem erro no console e sem fala estranha.
+
+**Medidas** (`docs/planos/j16-parte4-r10/medir-fase-b.mjs`, Bonito, 10 h; chamadas · triângulos):
+
+| Ponto | Sem casas | Com as 5 casas | Diferença |
+|---|---|---|---|
+| Santuário (norte, 0°) | 254 · 426.144 | **259** · 427.220 | +5 (vs 297 · 479.974 antes da Parte 4) |
+| Folha (perto) | 166 · 498.471 | **176** · 516.385 | +10 · +17.914 |
+| Água (perto, inclui Marola jovem) | 250 · 584.136 | **287** · 593.690 | +37 · +9.554 |
+| Nuvem (`ceu-4`) | 128 · 207.892 | **142** · 211.192 | +14 · +3.300 |
+
+- **Pedaços:** principal **499,80 kB** (gzip 170,58), `casas` **109,04 kB** (gzip 39,37), `expansao` **237,66 kB** (gzip 80,22), `alem` **233,70 kB** (gzip 76,92).
+- **Testes:** **190 arquivos · 1.953 passaram · 1 ignorado · 0 falhas** (incluindo os dois testes de ouro: `folha-1-ouro` e `ouro`). `typecheck` e `build` limpos.
 
 ### Fase C — As sete luzes
 
