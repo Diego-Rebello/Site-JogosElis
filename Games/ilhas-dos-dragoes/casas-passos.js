@@ -40,7 +40,7 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     mora: [-1.9, 3.3],
     brinquedo: { ...PECAS.brasa.bancada, rotulo: 'ver as placas' },
     pedido: { rotulo: 'esquentar aqui', fala: FALAS_BRASA.prova, depois: FALAS_BRASA.prova_pronta, alvo: [2.75, 1.5, 0.5], pe: [4.6, 2], giro: 0.855 },
-    naPista: 'Descubra a melhor parede, com as três placas.',
+    naPista: 'Descubra a melhor parede, com as placas ao sol.',
     entradaDoBrinquedo: 'gelo-que-derrete',
     entradas: ['casa-do-brasa', 'brasa-jovem'],
   }),
@@ -58,7 +58,7 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
 });
 
 /** Casas cujo brinquedo ainda não tem tela: a conversa pula direto para o pedido (só no `npm run dev`, entre etapas). */
-const SEM_TELA = new Set(['brasa', 'gelo']);
+const SEM_TELA = new Set(['gelo']);
 
 export const FALAS_DAS_CASAS = Object.freeze({
   chamado: 'olhe o que apareceu na minha porta! Sete desenhos. São desenhos de casas…',

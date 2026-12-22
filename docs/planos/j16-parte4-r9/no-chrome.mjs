@@ -134,12 +134,24 @@ export async function abrirNoChrome({ base = 'http://localhost:5173', fotos = ''
   /** Voa (ou anda) até (x, z) com as teclas e pousa. `teto`: altura mínima no caminho. */
   async function irAte(x, z, { raio = 5, aPe = false, teto = 45, limite = 90000 } = {}) {
     const fim = Date.now() + limite;
+    let parado = { x: 0, z: 0, desde: Date.now() };
+    let lado = 'KeyA';
     while (Date.now() < fim) {
       const s = await estado();
       if (!s) { await esperar(100); continue; }
       const p = s.posicao;
       const d = Math.hypot(x - p.x, z - p.z);
       if (d <= raio && p.modo !== 'voo') { await soltar(); return s; }
+      // Encostou numa árvore ou numa pedra: dá a volta, cada vez por um lado.
+      if (Math.hypot(p.x - parado.x, p.z - parado.z) > 1) parado = { x: p.x, z: p.z, desde: Date.now() };
+      else if (p.modo === 'chao' && Date.now() - parado.desde > 1800) {
+        await prender([lado]);
+        await esperar(650);
+        await prender(['KeyW']);
+        await esperar(900);
+        lado = lado === 'KeyA' ? 'KeyD' : 'KeyA';
+        parado = { ...parado, desde: Date.now() };
+      }
       const teclas = [];
       const dd = diferenca(rumoAte(p, x, z), p.direcao);
       if (Math.abs(dd) > 6) teclas.push(dd > 0 ? 'KeyD' : 'KeyA');

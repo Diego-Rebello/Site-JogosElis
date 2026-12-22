@@ -3775,6 +3775,14 @@ canvas#mundo {
   text-align: center;
 }
 
+/* Com um brinquedo aberto, o que ela não pode usar sai da frente. */
+.casa-painel__corpo { display: grid; gap: 12px; }
+.casa-painel__sair { justify-self: end; min-width: 0; gap: 10px; padding: 6px 16px; }
+body:has(.casa-painel) :is(.hud-teclas, .hud-acao-e, .hud-descoberta, .hud-coruja-conversa),
+body:has(.construir) :is(.hud-teclas, .hud-acao-e, .hud-descoberta, .hud-coruja-conversa, .hud-pista) { display: none; }
+body:has(.casa-painel) .hud-botoes,
+body:has(.construir) .hud-botoes { pointer-events: none; opacity: 0.45; }
+
 /* ---- As placas ---- */
 .placas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .placa-linha {

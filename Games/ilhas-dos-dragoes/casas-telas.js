@@ -3,36 +3,39 @@
 // Só mostra e avisa: quem muda o jogo salvo é o casas-passos.js, pela página. O nome dos filhotes é a Elis quem
 // escreve, então entra sempre como texto, nunca como HTML.
 
+import { criarBrinquedoBrasa } from './casas-brinquedos.js';
 import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
+import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
+const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa });
 const TEMPO_DA_FAIXA = 9;
 const TEMPO_DA_PROVA = 5;
 /** Fora, a parede vai do ar da casa até onde o sopro leva; dentro, não muda. */
 export const PROVA_DA_PAREDE = Object.freeze({ de: 25, ate: 60, dentro: 25 });
 const ALTURA_DO_TUBO = grau => 14 + ((grau - 10) / 55) * 82;
 
-/** `el('p', { class: 'x', texto: 'oi' }, filho…)`. */
-export function criarElemento(tag, props = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k === 'texto') e.textContent = v;
-    else if (k === 'fazer') e.addEventListener('click', v);
-    else e.setAttribute(k, v === true ? '' : v);
-  }
-  e.append(...filhos.filter(f => f !== null && f !== undefined));
-  return e;
+
+/** O Tab dá a volta dentro da tela. */
+function prenderFoco(e, raiz) {
+  const lista = [...raiz.querySelectorAll('button, input')];
+  if (!lista.length) return;
+  e.preventDefault();
+  const i = lista.indexOf(document.activeElement);
+  lista[(i + (e.shiftKey ? -1 : 1) + lista.length) % lista.length].focus();
 }
-const el = criarElemento;
 
 /**
  * `obterEstado()`: o jogo agora. `aoVerDesenhos()`: ela escolheu começar pela primeira casa.
+ * `aoGuardarBrinquedo(especie, dados)` e `aoConcluirBrinquedo(especie)`: o andamento e o fim do brinquedo.
  * `aoFechar()`: uma tela que parava o jogo saiu da frente.
  */
-export function criarTelasDasCasas({ obterEstado, aoVerDesenhos, aoFechar = () => {}, tocar = () => {} }) {
+export function criarTelasDasCasas({
+  obterEstado, aoVerDesenhos, aoGuardarBrinquedo, aoConcluirBrinquedo, aoFechar = () => {}, tocar = () => {},
+}) {
+  let brinquedo = null;
   let desenhos = null;
   let faixa = null;
   let faixaResta = 0;
@@ -66,6 +69,29 @@ export function criarTelasDasCasas({ obterEstado, aoVerDesenhos, aoFechar = () =
     if (!desenhos) return;
     desenhos.remove();
     desenhos = null;
+    aoFechar();
+  }
+
+  function abrirBrinquedo(especie) {
+    if (brinquedo || !BRINQUEDOS[especie]) return;
+    const estado = obterEstado();
+    brinquedo = BRINQUEDOS[especie]({
+      nivel: estado.nivel,
+      dados: estado.casas.casa[especie]?.dados ?? {},
+      aoGuardar: dados => aoGuardarBrinquedo(especie, dados),
+      aoConcluir: () => { fecharBrinquedo(); aoConcluirBrinquedo(especie); },
+      aoSair: () => { tocar('clique'); fecharBrinquedo(); },
+      tocar,
+    });
+    document.body.append(brinquedo.raiz);
+    brinquedo.raiz.querySelector('button, input')?.focus();
+  }
+  function fecharBrinquedo() {
+    if (!brinquedo) return;
+    const b = brinquedo;
+    brinquedo = null;
+    b.aoFechar?.();
+    b.raiz.remove();
     aoFechar();
   }
 
@@ -129,16 +155,24 @@ export function criarTelasDasCasas({ obterEstado, aoVerDesenhos, aoFechar = () =
 
   return {
     abrirDesenhos,
+    abrirBrinquedo,
     mostrarCresceu,
     esconderCresceu,
     temFaixa: () => Boolean(faixa),
     atualizar,
     /** Com uma destas aberta, o mundo fica parado. */
-    estaAberta: () => Boolean(desenhos),
+    estaAberta: () => Boolean(desenhos || brinquedo),
+    /** Um quadro do brinquedo aberto, com o mundo parado. */
+    atualizarBrinquedo: dt => brinquedo?.atualizar(dt),
     /** O que a tela aberta quer mostrar na cena, ou `null`. */
-    quadro: () => null,
+    quadro: () => brinquedo?.quadro() ?? null,
     /** Devolve `true` se a tecla era da tela. */
     tratarTecla(e) {
+      if (brinquedo) {
+        if (e.code === 'Escape') { e.preventDefault(); tocar('clique'); fecharBrinquedo(); } else if (e.code === 'Tab') prenderFoco(e, brinquedo.raiz);
+        else brinquedo.tecla(e);
+        return true;
+      }
       if (!desenhos) return false;
       if (e.code === 'Escape') { e.preventDefault(); tocar('clique'); fecharDesenhos(); }
       if (e.code === 'Tab') { e.preventDefault(); desenhos.querySelector('button')?.focus(); }
@@ -147,6 +181,7 @@ export function criarTelasDasCasas({ obterEstado, aoVerDesenhos, aoFechar = () =
     },
     fechar() {
       fecharDesenhos();
+      fecharBrinquedo();
       esconderCresceu();
       esconderProva();
     },

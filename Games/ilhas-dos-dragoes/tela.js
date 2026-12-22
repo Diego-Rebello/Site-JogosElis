@@ -1456,7 +1456,16 @@ async function iniciarJogo() {
     casasTelas ??= mod.criarTelasDasCasas({
       obterEstado: () => estado,
       aoVerDesenhos: () => aplicarCasas(casas().concluirDesenhos(estado)),
-      aoFechar: () => teclas.clear(),
+      aoGuardarBrinquedo: (especie, dados) => {
+        estado = casas().guardarDados(estado, especie, dados);
+        salvarAgora();
+      },
+      aoConcluirBrinquedo: especie => aplicarCasas(casas().concluirBrinquedo(estado, especie)),
+      aoFechar: () => {
+        teclas.clear();
+        if (dragaoJogador) dragaoJogador.raiz.visible = true;
+        controleCamera.posicionarImediato(estado);
+      },
       tocar,
     });
     sincronizarCasasNoMundo();
@@ -1513,6 +1522,7 @@ async function iniciarJogo() {
   /** `true` se o evento era da Parte 4. */
   function tratarEventoDasCasas(ev) {
     if (ev.tipo === 'casasNoMundo') sincronizarCasasNoMundo();
+    else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie);
     else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
     else if (ev.tipo === 'casaCresceu') {
       const c = casas();
@@ -1557,6 +1567,22 @@ async function iniciarJogo() {
       mostrarConversaCoruja(quadro.fala, 4.5, ENTRADA_POR_ID[ENTRADA_DO_AMIGO[c.especie]]);
     }
     return quadro.ela;
+  }
+
+  /** Com um brinquedo aberto, o mundo para e a câmera fica em frente dele; ela sai de cena para não tapar. */
+  function quadroDoBrinquedo(t, dt) {
+    casasTelas.atualizarBrinquedo(dt);
+    const painel = casasTelas.quadro();
+    if (!painel) return;
+    casasCena.enquadrarPainel(camera, painel);
+    dragaoJogador.raiz.visible = false;
+    atualizarCasasNaCena(t, 0);
+    ilhaParte3Cena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido(), bando: estado.bandoParte3 ?? bandoParte3, dt });
+    ceu.focarSombra(camera.position.x, estado.posicao.y, camera.position.z);
+    terreno.atualizar(camera.position);
+    espalhar.atualizar(camera.position);
+    agua.atualizar(t, camera.position.x, camera.position.z);
+    relva.atualizar(t, camera.position, { congelarVento: movReduzido() });
   }
 
   function atualizarCasasNaCena(t, dt) {
@@ -6220,6 +6246,7 @@ async function iniciarJogo() {
       }
     }
 
+    if (casasTelas?.quadro() && !pausado) quadroDoBrinquedo(t, dt);
     if (!vistaFixa) ceu.seguirCamera(camera.position);
     if (!estado.opcoes?.movimentoReduzido && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       espalhar.balancar(t);
