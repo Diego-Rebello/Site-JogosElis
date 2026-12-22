@@ -3,7 +3,7 @@
 // De longe, uma casa é 1 malha e 1 halo. Nenhuma luz de verdade é criada: isso refaria os materiais no meio do jogo.
 
 import * as THREE from 'three';
-import { lerObra, listaDeBlocos } from '../casa-gelo.js';
+import { blocosDaPilha, lerObra, listaDeBlocos } from '../casa-gelo.js';
 import { placasDoNivel } from '../casa-brasa.js';
 import {
   CASAS, CASAS_PRONTAS, LAJE, PECAS, pisoEm, pontoDaCasa,
@@ -49,6 +49,14 @@ const local3 = (id, [lx, y, lz]) => ({ ...pontoDaCasa(id, lx, lz), y: CASAS[id].
 const giroPara = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /** Giro do modelo (olha para +z) → direção de bússola do jogo. */
 const direcaoDe = giro => (((Math.PI - giro) * 180) / Math.PI + 360) % 360;
+
+/** A câmera da pilha e da construção, girada `angulo` radianos em volta da laje. */
+export function cameraDaLaje(angulo = 0) {
+  const s = Math.sin(angulo);
+  const k = Math.cos(angulo);
+  const na = (x, y, z) => ({ x: LAJE.x + x * k + z * s, y: LAJE.topo + y, z: LAJE.z - x * s + z * k });
+  return { cam: na(7.6, 8, 9.4), mira: na(1.4, 0.9, 0.2) };
+}
 
 /** O que a cena de crescer mostra aos `t` segundos (puro): o corpo dele, onde ela e o pai estão, e a câmera. */
 export function quadroDeCrescer(id, t) {
@@ -142,6 +150,11 @@ export function criarCenaDasCasas(cena) {
     for (const [id, cubo] of Object.entries(bancada.userData.cubos)) cubo.userData.atualizar(resta?.[id] ?? 1);
   }
 
+  /** A pilha que falta fica à vista até o iglu fechar. A lista é a mesma de um quadro para o outro. */
+  const pilhas = {};
+  const pilhaDe = nivel => (pilhas[nivel] ??= blocosDaPilha(nivel).map(b => ({ ...b, cor: 2 })));
+  const faltaFechar = estado => naObra(estado, 'gelo') && !paredePronta(estado, 'gelo');
+
   function atualizarLaje(estado, visivel, painel) {
     if (!visivel) {
       for (const o of [laje, blocos, cursor]) if (o) o.visible = false;
@@ -152,7 +165,7 @@ export function criarCenaDasCasas(cena) {
     blocos ??= por(blocosDeGelo(), lugar);
     laje.visible = true;
     blocos.visible = true;
-    const mostrar = painel?.blocos ?? estado.casas.blocos ?? '';
+    const mostrar = painel?.blocos ?? (faltaFechar(estado) ? pilhaDe(estado.nivel) : estado.casas.blocos) ?? '';
     if (mostrar !== blocosDeAgora) {
       blocosDeAgora = mostrar;
       blocos.userData.definir(typeof mostrar === 'string' ? (mostrar ? listaDeBlocos(lerObra(mostrar)) : []) : mostrar);
@@ -213,11 +226,7 @@ export function criarCenaDasCasas(cena) {
       cam = local3('brasa', [B.x + 1.9, 3.9, B.z + 6.6]);
       mira = local3('brasa', [B.x + 1.9, 1.5, B.z]);
     } else {
-      const s = Math.sin(painel.angulo ?? 0);
-      const k = Math.cos(painel.angulo ?? 0);
-      const na = (x, y, z) => ({ x: LAJE.x + x * k + z * s, y: LAJE.topo + y, z: LAJE.z - x * s + z * k });
-      cam = na(7.6, 8, 9.4);
-      mira = na(1.4, 0.9, 0.2);
+      ({ cam, mira } = cameraDaLaje(painel.angulo));
     }
     camera.position.set(cam.x, cam.y, cam.z);
     camera.fov = 50;

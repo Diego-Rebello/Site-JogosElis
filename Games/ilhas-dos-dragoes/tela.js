@@ -1461,8 +1461,13 @@ async function iniciarJogo() {
         salvarAgora();
       },
       aoConcluirBrinquedo: especie => aplicarCasas(casas().concluirBrinquedo(estado, especie)),
+      aoGuardarObra: (blocos) => { estado = casas().guardarObraDeGelo(estado, blocos); },
+      semMovimento: movReduzido,
       aoFechar: () => {
         teclas.clear();
+        salvarAgora();
+        devolverMarcas?.();
+        devolverMarcas = null;
         if (dragaoJogador) dragaoJogador.raiz.visible = true;
         controleCamera.posicionarImediato(estado);
       },
@@ -1505,6 +1510,7 @@ async function iniciarJogo() {
     calarCasas();
     if (tipo === 'casas-conversa' || tipo === 'casas-luz') abrirConversaDaCasa(especie);
     if (tipo === 'casas-pedir') aplicarCasas(c.comecarPedido(estado, lugarDoFilhoteNaCena(especie)));
+    if (tipo === 'casas-construir') casasTelas?.abrirBrinquedo(especie, 'construir');
     if (tipo === 'casas-brinquedo') aplicarCasas(c.responderConversaDaCasa(estado, especie, 'comecar'));
   }
 
@@ -1522,7 +1528,7 @@ async function iniciarJogo() {
   /** `true` se o evento era da Parte 4. */
   function tratarEventoDasCasas(ev) {
     if (ev.tipo === 'casasNoMundo') sincronizarCasasNoMundo();
-    else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie);
+    else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie, ev.painel);
     else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
     else if (ev.tipo === 'casaCresceu') {
       const c = casas();
@@ -1570,12 +1576,15 @@ async function iniciarJogo() {
   }
 
   /** Com um brinquedo aberto, o mundo para e a câmera fica em frente dele; ela sai de cena para não tapar. */
+  /** Põe de volta a seta do Passeio, escondida enquanto o brinquedo está aberto. */
+  let devolverMarcas = null;
   function quadroDoBrinquedo(t, dt) {
     casasTelas.atualizarBrinquedo(dt);
     const painel = casasTelas.quadro();
     if (!painel) return;
     casasCena.enquadrarPainel(camera, painel);
     dragaoJogador.raiz.visible = false;
+    devolverMarcas ??= efeitos.esconderMarcas();
     atualizarCasasNaCena(t, 0);
     ilhaParte3Cena?.atualizar?.(t, estado, camera.position, { movimentoReduzido: movReduzido(), bando: estado.bandoParte3 ?? bandoParte3, dt });
     ceu.focarSombra(camera.position.x, estado.posicao.y, camera.position.z);

@@ -95,11 +95,62 @@ export const FALAS_GELO = Object.freeze({
   pai: 'Que casa firme. O vento vai ter de dar a volta.',
   cresceu: 'Cresci! E sobrou gelo. Quer construir o que quiser aqui do lado?',
 });
+/** Cada lista tem duas ou mais dicas, e nenhuma dica está em duas listas: assim, nunca vem a mesma duas vezes seguidas. */
 export const DICAS_CONTA = Object.freeze({
-  camada: 'Conte uma fileira. Depois, conte quantas fileiras a camada tem.',
-  poucos: 'Tem bloco escondido atrás. Quantas camadas a pilha tem?',
-  muitos: 'Veja a camada de cima: ela está completa?',
-  geral: 'Conte uma camada. Depois, conte quantas camadas a pilha tem.',
+  camada: Object.freeze([
+    'Conte uma fileira. Depois, conte quantas fileiras a camada tem.',
+    'A camada de baixo é um retângulo cheio. Gire a pilha para ver os dois lados.',
+  ]),
+  poucos: Object.freeze([
+    'Tem bloco escondido atrás. Quantas camadas a pilha tem?',
+    'Conte uma camada cheia. Depois, conte quantas camadas a pilha tem.',
+  ]),
+  muitos: Object.freeze([
+    'Veja a camada de cima: ela está completa?',
+    'Pense na pilha toda cheia. Quantos blocos faltam no canto de cima?',
+  ]),
 });
-/** A resposta que contou só o que aparece merece a dica do escondido. */
-export const dicaDaConta = (nivel, resposta) => (resposta < totalDaPilha(nivel) ? DICAS_CONTA.poucos : (PILHAS[nivel].falta ? DICAS_CONTA.muitos : DICAS_CONTA.geral));
+
+// ---- O brinquedo, passo a passo. Só o Desafio tem 2 passos: a camada e, depois, a pilha. ----
+export const RESPOSTAS_DA_AVENTURA = Object.freeze([14, 18, 9]);
+const PASSOS_DA_CONTA = nivel => (nivel === 'desafio' ? 2 : 1);
+/** A resposta certa do passo em que ela está. */
+export const contaCerta = (b, nivel) => (nivel === 'desafio' && b.passo === 1 ? camadaCheia(nivel) : totalDaPilha(nivel));
+
+/** Lê o andamento guardado. Valor estranho volta para o começo. */
+export function lerBrinquedoGelo(dados, nivel) {
+  const { p, r, e } = dados ?? {};
+  const passo = p === 2 && PASSOS_DA_CONTA(nivel) === 2 ? 2 : 1;
+  const enganos = Number.isInteger(e) && e > 0 && Number.isInteger(r) ? e : 0;
+  return { passo, enganos, resposta: enganos ? r : null, pronto: false };
+}
+export const guardarBrinquedoGelo = b => ({ p: b.passo, r: b.resposta, e: b.enganos });
+
+export function responderConta(b, texto, nivel) {
+  if (b.pronto || !/^\d{1,3}$/.test(String(texto).trim())) return b;
+  const n = Number(texto);
+  if (n !== contaCerta(b, nivel)) return { ...b, enganos: b.enganos + 1, resposta: n };
+  if (b.passo < PASSOS_DA_CONTA(nivel)) return { passo: b.passo + 1, enganos: 0, resposta: null, pronto: false };
+  return { ...b, enganos: 0, resposta: null, pronto: true };
+}
+/** Quem contou só o que aparece ganha a dica do escondido. */
+export function dicaDoGelo(b, nivel) {
+  if (!b.enganos) return '';
+  const lista = nivel === 'desafio' && b.passo === 1 ? DICAS_CONTA.camada : DICAS_CONTA[b.resposta < totalDaPilha(nivel) ? 'poucos' : 'muitos'];
+  return lista[(b.enganos - 1) % lista.length];
+}
+
+// ---- A construção livre: o cursor anda pelo chão, e o bloco cai em cima da coluna. ----
+export const criarConstrucao = texto => ({ obra: lerObra(texto), x: 3, z: 6, cor: 2, giro: 0 });
+/** A seta, vista de quem olha: `lado` e `frente` valem −1, 0 ou 1, e o giro da câmera entra na conta. */
+export function andarNaObra(c, lado, frente) {
+  const [s, k] = [[0, 1], [1, 0], [0, -1], [-1, 0]][c.giro];
+  const preso = v => Math.max(0, Math.min(LADO - 1, v));
+  return { ...c, x: preso(c.x + lado * k - frente * s), z: preso(c.z - lado * s - frente * k) };
+}
+export const girarObra = c => ({ ...c, giro: (c.giro + 1) % 4 });
+export const escolherCor = (c, cor) => (CORES_DE_BLOCO[cor] ? { ...c, cor } : c);
+export const porNaObra = c => ({ ...c, obra: porBloco(c.obra, c.x, c.z, c.cor) });
+export const tirarDaObra = c => ({ ...c, obra: tirarBloco(c.obra, c.x, c.z) });
+/** Onde o próximo bloco cai; com a coluna cheia, o de cima dela. */
+export const cursorDaObra = c => ({ x: c.x, z: c.z, y: Math.min(ALTO - 1, alturaDaColuna(c.obra, c.x, c.z)) });

@@ -5,8 +5,9 @@
 > Vem depois de [Os filhotes voam](PLANO-J16-EXPANSAO-PARTE3.md) (Parte 3) e do
 > [Além da névoa](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). É a terceira história do jogo depois do Festival.
 >
-> **Estado: a R9 está feita e espera o ok; nada foi implementado no jogo.** O Diego decidiu Y1 a Y16 em 2026-12-21, **todas como recomendado** (seção 2). As medidas vêm do código da branch `j16-alem-da-nevoa` (`63c2020`) e do jogo salvo
-> da Elis de 2026-12-21.
+> **Estado (2026-12-21): a Fase A está pronta (R9 e etapas 4A a 4D) na branch `j16-expansao-parte4`, sem push, e espera
+> o ok do Diego para ir à `main`.** O que foi feito está no fim da seção da Fase A. O Diego decidiu Y1 a Y16 em
+> 2026-12-21, **todas como recomendado** (seção 2), com o ajuste abaixo.
 >
 > **Ajuste do Diego em 2026-12-21: a Elis vai para o 4.º ano, e não para o 5.º.** Todo o conteúdo passou para o 4.º ano
 > (Y11, seções 4 e 8). Casas, etapas, lugares e jogo salvo não mudaram.
@@ -508,6 +509,43 @@ número nas 3 placas; 10 enganos seguidos na conta; fechar no meio.
 - com a construção aberta, nenhuma tecla move o dragão, e Esc sai.
 
 **Aceite:** as 256 peças em até 3 chamadas. Ok do Diego. **A Fase A vai para a `main`.**
+
+#### Como ficou a Fase A (2026-12-21)
+
+- **4A** (`6400197`): `casas-base.js`, a ponte e o pedaço `casas`, o jogo salvo na versão 4 e a manhã seguinte ao cartão.
+- **4B** (`53c3ed0`): os sete desenhos, a aba “As Sete Casas”, a ida com o dono, o pedido, a lanterna, a cena de crescer e
+  o jovem morando na casa. A lista do caderno passou a 163.
+- **4C** (`37cc344`): “O gelo que derrete”, em `casa-brasa.js` (contas) e `casas-brinquedos.js` (tela).
+- **4D:** a pilha de blocos (`casa-gelo.js`) e a construção livre, na laje ao lado do iglu.
+- **Piloto:** `docs/planos/j16-parte4-r9/piloto-fase-a.mjs` joga do chamado até a obra com teclas de verdade (no Passeio,
+  com o mouse), recarregando no meio de cada brinquedo.
+
+**Diferenças do que estava escrito:**
+- A casa de teste da 4B não foi preciso criar: a 4C e a 4D já trouxeram as duas casas de verdade.
+- Trocar a cor de um bloco é tirar e pôr outro; não há uma tecla só para isso.
+- Na construção, o Enter também põe um bloco, porque o foco começa no botão “pôr”.
+- O E constrói até 3,5 m da borda da laje. O piloto achou o defeito: com o alcance contado do meio, o E ao lado dela era do Geada.
+
+**Medidas** (Mac, Chrome sem tela, `?parado`, Bonito, 10 h; chamadas · triângulos; “antes” é o jogo sem nenhuma casa):
+
+| Ponto | Antes | Só a do brasa | Brasa e gelo |
+|---|---|---|---|
+| Santuário, para o norte (a medida de 297 da N0A) | 297 · 479.974 | 300 · 480.558 | **273** · 467.412 |
+| Santuário, para o leste | 319 · 510.017 | 321 · 499.197 | 293 · 486.049 |
+| Santuário, para o sul | 151 · 405.120 | 153 · 405.702 | 151 · 394.218 |
+| Santuário, para o oeste | 377 · 639.194 | 351 · 626.128 | 349 · 614.644 |
+
+- Com **só a do brasa**, três das quatro direções têm 2 ou 3 chamadas a mais, e não a menos; a soma das quatro cai de 1.144
+  para 1.125. Com as duas casas, cai para 1.066.
+- **Os 6 pontos da folha 1, na qualidade Normal:** Ninho 230 → 228, Santuário 270 → 273, G5 110 → 110, Monte Brasa 156 → 156,
+  Ilha Misteriosa 199 → 199 e Ilhas do Céu 169 → 169. O teto era 4 a mais.
+- **Ao lado das casas (Normal):** brasa 94 → 100; gelo 97 → 106 e, com os 256 blocos em 3 cores, 112. Os blocos são 3 chamadas de
+  desenho e outras 3 de sombra.
+- **No piloto, voando:** até 375 chamadas, perto da Ilha Misteriosa.
+- **Piloto, rodada final:** tudo certo nos 3 níveis (48, 49 e 50 conferências). Na rodada anterior, nos 3 níveis, o robô ficou 60 s em volta do
+  Geada, no Santuário, sem chegar ao ponto marcado. O lugar é aberto e o E responde em toda a volta; não se repetiu. O limite passou a 150 s.
+- **Pedaços:** principal 494,90 kB, `casas` 60,06 kB, `expansao` 237,66 kB, `alem` 233,70 kB.
+- **Testes:** 788 do jogo, 7 do capim e 1.116 dos outros jogos; o salvo real da Elis abre e volta igual.
 
 ### Fase B — Terra, mar e vento
 

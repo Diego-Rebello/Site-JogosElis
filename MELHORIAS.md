@@ -9,6 +9,11 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
+> Atualizado em 2026-12-21 (Parte 4): **J16 “Cada um na sua ilha” — Fase A · As primeiras casas (R9 + 4A–4D)** pronta na
+> branch `j16-expansao-parte4`, sem push, esperando o ok do Diego para a `main`. Casas do brasa (“O gelo que derrete”) e do
+> gelo (a pilha de blocos e a construção livre); caderno com 163 entradas na lista; jogo salvo na versão 4. Detalhes, medidas e piloto em
+> `docs/planos/PLANO-J16-EXPANSAO-PARTE4.md`, “Como ficou a Fase A”. Próxima: R10 (Fase B).
+>
 > Atualizado em 2026-12-21 (Fase 5): **J16 “Além da névoa” — Fase 5 · O Dragão-Névoa (R8 + Etapas N5A–N5D)**
 > concluída na branch `j16-alem-da-nevoa` (aguardando ok do Diego para a `main`).
 > Referência R8 (`docs/planos/j16-nevoa-r8/`, **17/17 OK, 0 erros**), tela dos três rumos na Mesa do Mapa (512 combinações

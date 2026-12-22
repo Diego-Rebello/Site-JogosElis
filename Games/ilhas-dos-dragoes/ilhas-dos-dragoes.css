@@ -3777,11 +3777,11 @@ canvas#mundo {
 
 /* Com um brinquedo aberto, o que ela não pode usar sai da frente. */
 .casa-painel__corpo { display: grid; gap: 12px; }
+.casa-painel__girar { justify-self: start; gap: 10px; padding: 6px 16px; }
 .casa-painel__sair { justify-self: end; min-width: 0; gap: 10px; padding: 6px 16px; }
 body:has(.casa-painel) :is(.hud-teclas, .hud-acao-e, .hud-descoberta, .hud-coruja-conversa),
-body:has(.construir) :is(.hud-teclas, .hud-acao-e, .hud-descoberta, .hud-coruja-conversa, .hud-pista) { display: none; }
-body:has(.casa-painel) .hud-botoes,
-body:has(.construir) .hud-botoes { pointer-events: none; opacity: 0.45; }
+body:has(.construir) .hud { display: none; }
+body:has(.casa-painel) .hud-botoes { pointer-events: none; opacity: 0.45; }
 
 /* ---- As placas ---- */
 .placas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -3876,7 +3876,11 @@ body:has(.casa-cresceu) .hud-descoberta { visibility: hidden; }
 .cor-bloco--riscos i { background: repeating-linear-gradient(135deg, #8fd4ff 0 8px, #fff 8px 11px); }
 .cor-bloco--pontos i { background: radial-gradient(circle, #fff 26%, transparent 30%) 0 0 / 11px 11px, #b48cf5; }
 .cor-bloco--ativa { border-color: #e0a92a; box-shadow: 0 0 0 4px #ffe59a; }
-.construir__teclas { margin: 0; font-size: 18px; white-space: nowrap; }
+.construir__teclas { margin: 0; font-size: 18px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.construir__tecla:focus-visible { outline: 3px solid var(--mar, #1f6f8b); outline-offset: -3px; }
+.construir__teclas span { margin-right: 8px; }
+.construir__tecla { min-width: 44px; min-height: 44px; padding: 4px; border-radius: 10px; border: 0; background: none; cursor: pointer; }
+.construir__tecla:hover kbd { background: #fff3c4; }
 .construir .botao-primario { gap: 10px; }
 .construir-conta { position: fixed; z-index: 31; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 22px; text-align: center; font-size: 19px; color: var(--tinta); }
 .construir-conta b { font-family: var(--titulo); font-weight: 400; font-size: 26px; }

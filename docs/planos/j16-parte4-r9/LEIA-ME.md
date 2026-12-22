@@ -82,7 +82,8 @@ medida do jogo inteiro. “Sem” é a mesma vista aberta com `?sem=casas`. Tudo
 
 - **A casa custa 4 chamadas** porque base, casa e poste são uma malha só (`casaInteira`). Separados, eram de 46 a 54.
 - **As outras 8 do gelo** são a laje e os blocos. A 4D precisa apagá-los de longe, como a lanterna já faz com o vidro.
-- O teto do plano (até 4 chamadas a mais nos pontos distantes da folha 1) **ainda não foi medido no jogo**: é da 4A à 4D.
+- O teto do plano (até 4 chamadas a mais nos pontos distantes da folha 1) foi medido no jogo no fim da 4D e cumprido; os números
+  estão em “Como ficou a Fase A”, no plano.
 
 Caixas das telas, em px (`x, y, largura × altura`):
 

@@ -7,6 +7,11 @@ import {
   FALAS_BRASA, PLACAS, TEMPERATURA, apostar, derreter, dicaDoBrasa, geloQueResta, guardarBrinquedoBrasa,
   lerBrinquedoBrasa, placasDoNivel, porNaOrdem, recomecarOrdem, responderVezes,
 } from './casa-brasa.js';
+import {
+  ALTO, CORES_DE_BLOCO, FALAS_GELO, LUGARES_DE_BLOCO, PILHAS, RESPOSTAS_DA_AVENTURA, andarNaObra, blocosDaPilha, camadaCheia,
+  criarConstrucao, cursorDaObra, dicaDoGelo, escolherCor, girarObra, guardarBrinquedoGelo, guardarObra, lerBrinquedoGelo,
+  listaDeBlocos, porNaObra, quantosBlocos, responderConta, tirarDaObra, totalDaPilha,
+} from './casa-gelo.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
@@ -170,6 +175,158 @@ export function criarBrinquedoBrasa({ nivel, dados, aoGuardar, aoConcluir, aoSai
     tecla(e) {
       const n = numeroDaTecla(e);
       if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- gelo
+
+/** O giro da câmera em volta da laje, de 90 em 90°, sem dar a volta por trás. */
+function criarGiro(semMovimento) {
+  let agora = 0;
+  let alvo = 0;
+  return {
+    girar() { alvo += Math.PI / 2; if (semMovimento()) agora = alvo; },
+    atualizar(dt) { agora += (alvo - agora) * (1 - Math.exp(-9 * dt)); },
+    angulo: () => agora,
+  };
+}
+
+/** A planta de uma camada, vista de cima. O quadradinho que falta fica tracejado. */
+function plantaDaCamada(nivel, y) {
+  const p = PILHAS[nivel];
+  const casas = [];
+  for (let z = 0; z < p.z; z += 1) {
+    for (let x = 0; x < p.x; x += 1) casas.push(el('i', { class: y === p.y - 1 && z === p.z - 1 && x >= p.x - p.falta ? 'falta' : null }));
+  }
+  return el('span', { class: 'camada__planta', style: `grid-template-columns:repeat(${p.x},1fr)`, 'aria-hidden': 'true' }, ...casas);
+}
+
+export function criarBrinquedoGelo({ nivel, dados, aoGuardar, aoConcluir, aoSair, tocar, semMovimento }) {
+  const painel = criarPainelDaCasa('A pilha de blocos', 'blocos', aoSair);
+  const giro = criarGiro(semMovimento);
+  const total = totalDaPilha(nivel);
+  const camada = camadaCheia(nivel);
+  const pilha = blocosDaPilha(nivel).map(b => ({ ...b, cor: 2 }));
+  let b = lerBrinquedoGelo(dados, nivel);
+  const girar = () => { giro.girar(); tocar('clique'); };
+
+  function responder(texto) {
+    const novo = responderConta(b, texto, nivel);
+    if (novo === b) return;
+    const certo = novo.pronto || novo.passo !== b.passo;
+    b = novo;
+    if (certo) tocar('acerto');
+    if (b.pronto) { aoConcluir(); return; }
+    aoGuardar(guardarBrinquedoGelo(b));
+    desenhar({ manterFoco: !certo });
+  }
+  function desenhar(opcoes = {}) {
+    const dica1 = dica(dicaDoGelo(b, nivel));
+    const botaoDeGirar = el('button', { type: 'button', class: 'aviso-botao casa-painel__girar', fazer: girar }, 'Girar a pilha', tecla('Q'));
+    let meio;
+    if (nivel === 'passeio') {
+      meio = [
+        paragrafo(FALAS_GELO.conta),
+        el('ul', { class: 'camadas' }, ...[1, 0].map(y => el('li', {}, plantaDaCamada(nivel, y), el('b', { texto: String(camada) }), el('small', { texto: `camada ${y ? 'de cima' : 'de baixo'}` })))),
+        el('p', { class: 'casa-soma' }, `${camada} + ${camada} = `, el('b', { texto: `${total} blocos` })),
+        el('button', { type: 'button', class: 'botao-primario', texto: `Levar os ${total} blocos`, fazer: () => responder(String(total)) }),
+      ];
+    } else if (nivel === 'aventura') {
+      meio = [
+        paragrafo(FALAS_GELO.conta),
+        paragrafo('Cada camada é igual. Quantas camadas você vê?', 'casa-nota'),
+        el('div', { class: 'mesa__respostas' }, ...RESPOSTAS_DA_AVENTURA.map(r => el('button', { type: 'button', class: 'mesa__resposta', texto: String(r), fazer: () => responder(String(r)) }))),
+      ];
+    } else {
+      meio = [
+        paragrafo(b.passo === 1 ? FALAS_GELO.conta_camada : FALAS_GELO.conta_pilha),
+        b.passo === 2 ? el('p', { class: 'casa-soma' }, '1 camada cheia = ', el('b', { texto: `${camada} blocos` })) : null,
+        digitar(b.passo === 1 ? 'Na camada:' : 'Na pilha:', responder),
+      ];
+    }
+    painel.mostrar('A pilha de blocos', [...meio, dica1, botaoDeGirar], opcoes);
+  }
+  desenhar();
+
+  return {
+    raiz: painel.raiz,
+    atualizar: dt => giro.atualizar(dt),
+    quadro: () => ({ especie: 'gelo', blocos: pilha, angulo: giro.angulo() }),
+    tecla(e) {
+      if (e.code === 'KeyQ') { e.preventDefault(); girar(); }
+      const botoes = [...painel.corpo.querySelectorAll('.mesa__resposta')];
+      const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code];
+      if (botoes.length && passo) {
+        e.preventDefault();
+        const i = botoes.indexOf(document.activeElement);
+        botoes[(i + passo + botoes.length) % botoes.length].focus();
+      }
+    },
+  };
+}
+
+/** A construção livre: 8 × 8, até 4 de altura, em 3 cores. Nenhuma obra é certa ou errada. */
+export function criarConstrucaoLivre({ obra, aoGuardar, aoSair, tocar, semMovimento }) {
+  const giro = criarGiro(semMovimento);
+  let c = criarConstrucao(obra ?? '');
+  let blocos = listaDeBlocos(c.obra);
+  const conta = el('b');
+  const aviso = el('span', { texto: `até ${ALTO} de altura` });
+
+  function mudar(novo) {
+    if (novo.obra !== c.obra) {
+      const mais = quantosBlocos(novo.obra) > quantosBlocos(c.obra);
+      blocos = listaDeBlocos(novo.obra);
+      tocar(mais ? 'pop' : 'clique');
+      aoGuardar(blocos.length ? guardarObra(novo.obra) : null);
+    }
+    c = novo;
+    desenhar();
+  }
+  const cores = CORES_DE_BLOCO.map((cor, i) => cor && el('button', { type: 'button', class: `cor-bloco cor-bloco--${cor.desenho}`, fazer: () => mudar(escolherCor(c, i)) }, el('i'), el('b', { texto: cor.nome }), tecla(String(i))));
+  const acoes = {
+    ArrowUp: () => mudar(andarNaObra(c, 0, 1)),
+    ArrowDown: () => mudar(andarNaObra(c, 0, -1)),
+    ArrowLeft: () => mudar(andarNaObra(c, -1, 0)),
+    ArrowRight: () => mudar(andarNaObra(c, 1, 0)),
+    KeyE: () => mudar(porNaObra(c)),
+    Backspace: () => mudar(tirarDaObra(c)),
+    KeyQ: () => { giro.girar(); mudar(girarObra(c)); },
+  };
+  acoes.Delete = acoes.Backspace;
+  const botao = (code, texto, nome) => el('button', { type: 'button', class: 'construir__tecla', 'aria-label': nome, fazer: acoes[code] }, tecla(texto));
+  const botaoDePor = botao('KeyE', 'E', 'Pôr um bloco');
+  const barra = el('section', { class: 'construir painel', role: 'toolbar', 'aria-label': 'Construir com gelo' },
+    el('div', { class: 'construir__cores' }, ...cores),
+    el('div', { class: 'construir__teclas' },
+      botao('ArrowUp', '↑', 'Para trás'), botao('ArrowDown', '↓', 'Para a frente'), botao('ArrowLeft', '←', 'Para a esquerda'), botao('ArrowRight', '→', 'Para a direita'), el('span', { texto: 'andar' }),
+      botaoDePor, el('span', { texto: 'pôr' }),
+      botao('Backspace', 'Apagar', 'Tirar um bloco'), el('span', { texto: 'tirar' }),
+      botao('KeyQ', 'Q', 'Girar'), el('span', { texto: 'girar' })),
+    el('button', { type: 'button', class: 'botao-primario', fazer: aoSair }, 'Pronto', tecla('Esc')));
+  const raiz = el('div', { class: 'construcao', role: 'dialog', 'aria-label': 'Construir com gelo' }, barra,
+    el('aside', { class: 'construir-conta painel', role: 'status' }, conta, ` de ${LUGARES_DE_BLOCO} blocos`, aviso));
+
+  function desenhar() {
+    conta.textContent = String(blocos.length);
+    cores.forEach((b, i) => {
+      if (!b) return;
+      b.classList.toggle('cor-bloco--ativa', c.cor === i);
+      b.setAttribute('aria-pressed', String(c.cor === i));
+    });
+  }
+  desenhar();
+
+  return {
+    raiz,
+    foco: botaoDePor, // assim o Enter também põe um bloco
+    atualizar: dt => giro.atualizar(dt),
+    quadro: () => ({ especie: 'gelo', blocos, cursor: cursorDaObra(c), angulo: giro.angulo() }),
+    tecla(e) {
+      const n = numeroDaTecla(e);
+      const acao = acoes[e.code] ?? (n && CORES_DE_BLOCO[n] ? () => mudar(escolherCor(c, Number(n))) : null);
+      if (acao) { e.preventDefault(); acao(); }
     },
   };
 }

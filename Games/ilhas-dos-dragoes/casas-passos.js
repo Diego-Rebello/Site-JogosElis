@@ -26,6 +26,8 @@ export const TEMPO_MAXIMO_DA_IDA = 6;
 export const TEMPO_DO_SOPRO = 1.5;
 const VELOCIDADE_DO_PEDIDO = 9;
 const RAIO_DO_BRINQUEDO = 5;
+/** Da borda da laje. O Geada jovem mora mais longe que isso: ao lado dele, o E é da conversa. */
+const RAIO_DE_CONSTRUIR = 3.5;
 const JUNTO_NA_CHEGADA = 45;
 
 /**
@@ -56,9 +58,6 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     entradas: ['casa-do-gelo', 'gelo-jovem'],
   }),
 });
-
-/** Casas cujo brinquedo ainda não tem tela: a conversa pula direto para o pedido (só no `npm run dev`, entre etapas). */
-const SEM_TELA = new Set(['gelo']);
 
 export const FALAS_DAS_CASAS = Object.freeze({
   chamado: 'olhe o que apareceu na minha porta! Sete desenhos. São desenhos de casas…',
@@ -209,6 +208,9 @@ export function concluirBrinquedo(estado, id) {
 /** Guarda o andamento do brinquedo (até 180 letras; ver `casas-base.js`). */
 export const guardarDados = (estado, id, dados) => (passoDaCasa(estado, id) === 'brinquedo' ? comCasa(estado, id, { dados }) : estado);
 
+/** A obra de gelo, em 88 letras, ou `null` se está vazia. */
+export const guardarObraDeGelo = (estado, blocos) => comCasas(estado, { blocos });
+
 /** As duas bocas sopram a lanterna: a cena começa. Fica guardado, e recarregar no meio toca a cena de novo. */
 export function acenderLuz(estado, id) {
   if (passoDaCasa(estado, id) !== 'luz') return { estado, eventos: [] };
@@ -257,7 +259,6 @@ export function responderConversaDaCasa(estado, id, resposta, { origem = null } 
   if (resposta === 'acender') return acenderLuz(estado, id);
   if (resposta !== 'comecar' || !['problema', 'brinquedo'].includes(passoDaCasa(estado, id))) return { estado, eventos: [] };
   const proximo = comCasas(comCasa(estado, id, { etapa: 'brinquedo' }), { daVez: id });
-  if (SEM_TELA.has(id)) return concluirBrinquedo(proximo, id);
   return { estado: proximo, eventos: [{ tipo: 'casasPainel', painel: 'brinquedo', especie: id }, { tipo: 'salvar' }] };
 }
 
@@ -273,6 +274,9 @@ export function pedidoEsperando(estado) {
   const { alvo: [lx, ly, lz], pe, rotulo, giro } = HISTORIA_DAS_CASAS[id].pedido;
   return { especie: id, rotulo, giro: CASAS[id].giro + giro, ...pontoDaCasa(id, lx, lz), y: CASAS[id].piso + ly, pe: noPiso(id, pe) };
 }
+
+/** Metros até a borda da laje; em cima dela, zero. */
+const ateABordaDaLaje = p => Math.hypot(...[p.x - LAJE.x, p.z - LAJE.z].map(d => Math.max(0, Math.abs(d) - LAJE.lado / 2)));
 
 /** O E perto das peças das casas (o pedido, o brinquedo e a lanterna), ou `null`. */
 export function acaoDasCasas(estado) {
@@ -296,6 +300,10 @@ export function acaoDasCasas(estado) {
     if (passo === 'luz' && perto(id, PECAS[id].lanterna.x, PECAS[id].lanterna.z, RAIO_DO_BRINQUEDO)) {
       return { tipo: 'casas-luz', especie: id, rotulo: 'E: acender a luz' };
     }
+  }
+  // Com o iglu pronto, a laje é para construir o que ela quiser.
+  if (jaCresceu(estado, 'gelo') && ateABordaDaLaje(p) <= RAIO_DE_CONSTRUIR && Math.abs(p.y - CASAS.gelo.piso) <= 5) {
+    return { tipo: 'casas-construir', especie: 'gelo', rotulo: 'E: construir com gelo' };
   }
   return null;
 }

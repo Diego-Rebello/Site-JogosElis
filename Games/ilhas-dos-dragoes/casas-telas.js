@@ -3,14 +3,14 @@
 // Só mostra e avisa: quem muda o jogo salvo é o casas-passos.js, pela página. O nome dos filhotes é a Elis quem
 // escreve, então entra sempre como texto, nunca como HTML.
 
-import { criarBrinquedoBrasa } from './casas-brinquedos.js';
+import { criarBrinquedoBrasa, criarBrinquedoGelo, criarConstrucaoLivre } from './casas-brinquedos.js';
 import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
-const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa });
+const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa, gelo: criarBrinquedoGelo });
 const TEMPO_DA_FAIXA = 9;
 const TEMPO_DA_PROVA = 5;
 /** Fora, a parede vai do ar da casa até onde o sopro leva; dentro, não muda. */
@@ -30,10 +30,11 @@ function prenderFoco(e, raiz) {
 /**
  * `obterEstado()`: o jogo agora. `aoVerDesenhos()`: ela escolheu começar pela primeira casa.
  * `aoGuardarBrinquedo(especie, dados)` e `aoConcluirBrinquedo(especie)`: o andamento e o fim do brinquedo.
+ * `aoGuardarObra(texto)`: a construção livre mudou. `semMovimento()`: ela pediu menos movimento na tela.
  * `aoFechar()`: uma tela que parava o jogo saiu da frente.
  */
 export function criarTelasDasCasas({
-  obterEstado, aoVerDesenhos, aoGuardarBrinquedo, aoConcluirBrinquedo, aoFechar = () => {}, tocar = () => {},
+  obterEstado, aoVerDesenhos, aoGuardarBrinquedo, aoConcluirBrinquedo, aoGuardarObra, aoFechar = () => {}, tocar = () => {}, semMovimento = () => false,
 }) {
   let brinquedo = null;
   let desenhos = null;
@@ -72,19 +73,23 @@ export function criarTelasDasCasas({
     aoFechar();
   }
 
-  function abrirBrinquedo(especie) {
+  function abrirBrinquedo(especie, painel = 'brinquedo') {
     if (brinquedo || !BRINQUEDOS[especie]) return;
     const estado = obterEstado();
-    brinquedo = BRINQUEDOS[especie]({
-      nivel: estado.nivel,
-      dados: estado.casas.casa[especie]?.dados ?? {},
-      aoGuardar: dados => aoGuardarBrinquedo(especie, dados),
-      aoConcluir: () => { fecharBrinquedo(); aoConcluirBrinquedo(especie); },
-      aoSair: () => { tocar('clique'); fecharBrinquedo(); },
-      tocar,
-    });
+    const aoSair = () => { tocar('clique'); fecharBrinquedo(); };
+    brinquedo = painel === 'construir'
+      ? criarConstrucaoLivre({ obra: estado.casas.blocos, aoGuardar: aoGuardarObra, aoSair, tocar, semMovimento })
+      : BRINQUEDOS[especie]({
+        nivel: estado.nivel,
+        dados: estado.casas.casa[especie]?.dados ?? {},
+        aoGuardar: dados => aoGuardarBrinquedo(especie, dados),
+        aoConcluir: () => { fecharBrinquedo(); aoConcluirBrinquedo(especie); },
+        aoSair,
+        tocar,
+        semMovimento,
+      });
     document.body.append(brinquedo.raiz);
-    brinquedo.raiz.querySelector('button, input')?.focus();
+    (brinquedo.foco ?? brinquedo.raiz.querySelector('button, input'))?.focus();
   }
   function fecharBrinquedo() {
     if (!brinquedo) return;
