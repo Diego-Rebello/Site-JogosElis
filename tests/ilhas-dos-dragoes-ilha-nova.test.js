@@ -56,7 +56,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(semLinhaImport(jogo)).toBe(semLinhaImport(ref));
   });
 
-  it('migração v1 → v2 → v3 mantém todos os campos de hoje e inicia ilhaNova e companhia', () => {
+  it('migração v1 → v4 mantém todos os campos de hoje e inicia ilhaNova e companhia', () => {
     const bruto = lerFixture('ilhas-salvo-completo-v1.json');
     const v1 = JSON.parse(bruto);
     expect(v1.versao).toBe(1);
@@ -64,10 +64,10 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     const res = carregar(bruto);
     expect(res.ok).toBe(true);
     expect(res.migrado).toBe(true);
-    expect(VERSAO_ATUAL).toBe(3);
+    expect(VERSAO_ATUAL).toBe(4);
 
     const v2 = JSON.parse(serializar(res.estado));
-    expect(v2.versao).toBe(3);
+    expect(v2.versao).toBe(4);
     expect(v2.ilhaNova).toEqual(criarEstadoIlhaNova());
     expect(v2.companhia).toBeNull();
 
@@ -230,7 +230,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     });
     expect(TOTAIS_JOGO_COMPLETO).toEqual({
       estrelas: 100,
-      entradas: ENTRADAS.filter(e => e.aba !== 'misteriosa' && e.aba !== 'alem').length,
+      entradas: ENTRADAS.filter(e => !['misteriosa', 'alem', 'casas'].includes(e.aba)).length,
       segredos: 24,
       amigos: 7,
       poderes: 7,
@@ -407,7 +407,7 @@ describe('Ilhas dos Dragões — Etapa 0B: cópia, salvo v2, jogoCompleto e aber
     expect(contagens(base).totalMaximo).toBe(96);
     expect(contagens(base).porAba.misteriosa).toEqual({ tem: 0, total: 29 });
     expect(ABAS_CADERNO.find(a => a.id === 'misteriosa')?.total).toBe(29);
-    expect(ENTRADAS).toHaveLength(157);
+    expect(ENTRADAS).toHaveLength(181);
 
     const comIlha = {
       ...base,

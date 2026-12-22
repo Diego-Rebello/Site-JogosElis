@@ -26,8 +26,8 @@ function contarFrases(texto) {
 }
 
 describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)', () => {
-  it('tem 128 entradas (96 originais em 8/20/18/16/10/24 + 29 na aba Ilha Misteriosa + 3 em Além da Névoa) com IDs únicos', () => {
-    expect(ENTRADAS).toHaveLength(157);
+  it('tem 181 entradas (96 originais em 8/20/18/16/10/24 + 29 na Ilha Misteriosa + 32 em Além da Névoa + 24 nas Sete Casas) com IDs únicos', () => {
+    expect(ENTRADAS).toHaveLength(181);
     const esperados = {
       dragoes: 8,
       lugares: 20,
@@ -37,13 +37,14 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
       segredos: 24,
       misteriosa: 29,
       alem: 32,
+      casas: 24,
     };
     for (const aba of ABAS_CADERNO) {
       const lista = ENTRADAS.filter(e => e.aba === aba.id);
       expect(lista).toHaveLength(esperados[aba.id]);
     }
     const ids = new Set(ENTRADAS.map(e => e.id));
-    expect(ids.size).toBe(157);
+    expect(ids.size).toBe(181);
 
     for (const e of ENTRADAS) {
       expect(e.nome.trim().length).toBeGreaterThan(0);
@@ -54,7 +55,7 @@ describe('Ilhas dos Dragões — Caderno da Exploradora e crescimento (Etapa A5)
       expect(typeof e.deVerdade).toBe('string');
       expect(e.deVerdade.length).toBeLessThanOrEqual(220);
       const nFrases = contarFrases(e.texto);
-      expect(nFrases).toBeGreaterThanOrEqual(e.aba === 'misteriosa' || e.aba === 'alem' ? 1 : 2);
+      expect(nFrases).toBeGreaterThanOrEqual(['misteriosa', 'alem', 'casas'].includes(e.aba) ? 1 : 2);
       expect(nFrases).toBeLessThanOrEqual(3);
     }
   });

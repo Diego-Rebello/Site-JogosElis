@@ -7,6 +7,7 @@ import {
   PRIMEIRO_PODER, lugarNoSantuario,
 } from '../ilha-parte3.js';
 import { POLEIROS_SANTUARIO } from '../amigos.js';
+import { casas } from '../casas-ponte.js';
 import { alturaDoTerreno } from '../mundo.js';
 import {
   DURACAO_DA_CHEGADA, bandoNoV, estaDormindo, falanteFilhote, lugarDelaNaChegada, lugarDoFilhote,
@@ -84,6 +85,7 @@ export function roteiroDaFesta(ordem = ORDEM_DOS_FILHOTES) {
 export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   let modoQualidade = qualidade;
   const modelos = new Map();
+  const guardados = new Map(); // `especie:idade` → modelo e estátuas; `modelos` e as estátuas apontam para o da vez
   const estatuasSentado = new Map();
   const estatuasVoando = new Map();
   const estatuasFeliz = new Map();
@@ -106,9 +108,23 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
   let ultimoT = 0;
   const desvioFila = {}; // 0..1 por espécie: quanto do DESVIO_DA_FILA está aplicado agora
 
-  function garantirFilhote(especie) {
-    if (modelos.has(especie)) return;
-    const d = montarDragao({ especie, idade: 0 });
+  /** O modelo inteiro e as 3 estátuas de um filhote ou, na Parte 4, do jovem que ele virou. Cada um é montado uma vez. */
+  function garantirFilhote(especie, idade = 0) {
+    const pronto = guardados.get(`${especie}:${idade}`);
+    if (pronto) {
+      if (modelos.get(especie) !== pronto.d) {
+        for (const o of [modelos.get(especie)?.raiz, estatuasSentado.get(especie), estatuasVoando.get(especie), estatuasFeliz.get(especie)]) if (o) o.visible = false;
+        modelos.set(especie, pronto.d);
+        estatuasSentado.set(especie, pronto.estS);
+        estatuasVoando.set(especie, pronto.estV);
+        estatuasFeliz.set(especie, pronto.estF);
+        poderes.delete(especie);
+      }
+      return;
+    }
+    for (const o of [modelos.get(especie)?.raiz, estatuasSentado.get(especie), estatuasVoando.get(especie), estatuasFeliz.get(especie)]) if (o) o.visible = false;
+    poderes.delete(especie);
+    const d = montarDragao({ especie, idade });
     d.raiz.visible = false;
     cena.add(d.raiz);
     modelos.set(especie, d);
@@ -133,6 +149,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     for (const m of estF.children) m.receiveShadow = false;
     cena.add(estF);
     estatuasFeliz.set(especie, estF);
+    guardados.set(`${especie}:${idade}`, { d, estS, estV, estF });
   }
 
   function garantirAneis() {
@@ -471,7 +488,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     for (let idx = 0; idx < ORDEM_DOS_FILHOTES.length; idx += 1) {
       const esp = ORDEM_DOS_FILHOTES[idx];
       if (!il.filhotes?.[esp]) continue;
-      garantirFilhote(esp);
+      garantirFilhote(esp, casas()?.idadeDoDono?.(estado, esp) ?? 0);
 
       let px;
       let py;
@@ -516,6 +533,11 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
           dorme = true;
           luaZzzPos = { x: px, y: py, z: pz };
         }
+      } else if (casas()?.corpoDoDono?.(estado, esp)) {
+        // Parte 4: indo para a casa com ela, fazendo um pedido ou crescendo. Na volta, ele sai daqui.
+        ({ x: px, y: py, z: pz, giro: rotY, pose } = casas().corpoDoDono(estado, esp));
+        if (pose === 'parado' && (felizAte.get(esp) ?? -1) > t) pose = 'feliz';
+        viagens[esp] = { x: px, y: py, z: pz, giro: rotY, noAr: pose === 'voando' || pose === 'planando' };
       } else if (estado.passeioParte3?.amigoId === esp) {
         // Passeando com ela (3.10): as regras são as da companhia. Na volta, ele sai voando daqui.
         const f = estado.passeioParte3;
@@ -553,6 +575,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         } else {
           dorme = estaDormindo(estado, esp);
           const feliz = (felizAte.get(esp) ?? -1) > t;
+          if (Number.isFinite(L?.giro)) rotY = L.giro;
           if (!dorme && Math.hypot(pJog.x - px, pJog.z - pz) <= 12) rotY = Math.atan2(pJog.x - px, pJog.z - pz);
           if (feliz) {
             pose = 'feliz';
@@ -611,7 +634,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
           && modoQualidade === 'bonito' && distCam <= DISTANCIA_ESTATUA_FILHOTE;
       }
 
-      if (etapa === 'festa' || poderes.has(esp)) {
+      if (etapa === 'festa' || pose === 'soprando' || poderes.has(esp)) {
         mostrarPoder(esp, usarInteiro && (pose === 'soprando' || (felizAte.get(esp) ?? -1) > t), tempoAnim);
       }
       if (usarInteiro) {
@@ -625,6 +648,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
         }
         md.raiz.position.set(px, py, pz);
         md.raiz.rotation.y = rotY;
+        md.raiz.scale.setScalar(casas()?.corpoDoDono?.(estado, esp)?.escala ?? 1);
         aplicarPose(md, pose, tempoAnim + idx * 0.37, {
           noAr,
           planando: pose === 'planando',
@@ -658,15 +682,18 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     }
   }
 
+  /** Monta o jovem antes da cena de crescer: feito no meio dela, dava um tranco. */
+  function prepararJovem(especie) {
+    garantirFilhote(especie, 0.5);
+    garantirFilhote(especie, 0);
+  }
+
   function aplicarQualidade(q) {
     modoQualidade = q;
   }
 
   function descartar() {
-    for (const d of modelos.values()) cena.remove(d.raiz);
-    for (const e of estatuasSentado.values()) cena.remove(e);
-    for (const e of estatuasVoando.values()) cena.remove(e);
-    for (const e of estatuasFeliz.values()) cena.remove(e);
+    for (const g of guardados.values()) cena.remove(g.d.raiz, g.estS, g.estV, g.estF);
     limparCirculo();
     if (grupoAneis) {
       cena.remove(grupoAneis);
@@ -688,6 +715,7 @@ export function criarIlhaParte3Cena(cena, { qualidade = 'normal' } = {}) {
     quadroDaCena,
     encerrarCenas,
     comemorarFilhote,
+    prepararJovem,
     roteiroDaFesta,
     coresDosFogos: () => CORES_DOS_FOGOS,
     posicoesFilhotes: () => posFilhotesAtuais,

@@ -2375,6 +2375,7 @@ canvas#mundo {
   padding: 0 6px;
 }
 .acoes-modal .aviso-botao img { margin-right: 6px; }
+.casa-painel .aviso-botao kbd { margin-left: 8px; }
 
 /* Na Festa dos Filhotes, do HUD só fica a fala (parte3). */
 .hud--so-fala > :not(#hud-coruja-conversa) { display: none !important; }
@@ -3722,4 +3723,489 @@ canvas#mundo {
   font-weight: 800;
   cursor: pointer;
   z-index: 55;
+}
+
+/* ==========================================================================
+   AS SETE CASAS — FASE A (copiado da R9, docs/planos/j16-parte4-r9/casas.css)
+   ========================================================================== */
+
+/* ---- O painel do brinquedo: à direita, embaixo dos botões redondos; a cena fica à vista ---- */
+.casa-painel {
+  position: fixed;
+  z-index: 32;
+  top: 112px;
+  right: 16px;
+  width: 404px;
+  max-height: calc(100vh - 128px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 16px 18px 18px;
+  display: grid;
+  gap: 12px;
+  font-family: var(--corpo);
+  color: var(--texto);
+}
+.casa-painel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--titulo);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--tinta);
+}
+.casa-painel h2 img { width: 38px; height: 38px; }
+.casa-painel p { margin: 0; font-size: 20px; line-height: 1.35; }
+.casa-painel p.casa-nota { font-size: 18px; color: #4a5a6b; }
+.casa-painel p.mesa__dica { font-size: 19px; }
+.casa-painel kbd,
+.casa-nuvem-hud kbd,
+.construir kbd,
+.hud-acao-e kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 7px;
+  border: 2px solid #b8c7d3;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  background: white;
+  color: var(--tinta);
+  font-family: var(--titulo);
+  font-size: 18px;
+  text-align: center;
+}
+
+/* Com um brinquedo aberto, o que ela não pode usar sai da frente. */
+.casa-painel__corpo { display: grid; gap: 12px; }
+.casa-painel__girar { justify-self: start; gap: 10px; padding: 6px 16px; }
+.casa-painel__sair { justify-self: end; min-width: 0; gap: 10px; padding: 6px 16px; }
+body:has(.casa-painel) :is(.hud-teclas, .hud-acao-e, .hud-descoberta, .hud-coruja-conversa),
+body:has(.construir) .hud { display: none; }
+body:has(.casa-painel) .hud-botoes { pointer-events: none; opacity: 0.45; }
+
+/* ---- As placas ---- */
+.placas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.placa-linha {
+  width: 100%;
+  min-height: 68px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 3px solid var(--borda);
+  border-radius: 14px;
+  background: white;
+  color: var(--tinta);
+  font-family: var(--corpo);
+  text-align: left;
+}
+button.placa-linha { cursor: pointer; }
+button.placa-linha:hover,
+button.placa-linha:focus-visible { background: #fff3c4; }
+.placa-linha--posta { background: #e3f4f2; border-style: dashed; }
+.placa-nome { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.placa-nome b { font-family: var(--titulo); font-weight: 400; font-size: 21px; line-height: 1.1; }
+.placa-nome small { font-size: 18px; line-height: 1.15; color: #4a5a6b; }
+.placa-grau { font-family: var(--titulo); font-size: 19px; white-space: nowrap; color: #b5301f; }
+.placa-lugar { width: 44px; height: 44px; display: grid; place-items: center; border: 2px dashed #8aa3b5; border-radius: 12px; font-family: var(--titulo); font-size: 20px; }
+.placa-amostra { flex: none; width: 46px; height: 46px; border-radius: 10px; border: 2px solid #3a3a48; box-sizing: border-box; }
+.placa-amostra--cobre { background: linear-gradient(90deg, #5aa693 30%, #d9793f 30%); }
+.placa-amostra--obsidiana { background: linear-gradient(130deg, #3a3048 42%, #a597c4 42% 50%, #3a3048 50%); }
+.placa-amostra--pomes { background: radial-gradient(circle, #a8977c 22%, transparent 25%) 0 0 / 13px 13px, #f0e6d2; }
+.placa-barra { display: block; height: 16px; border-radius: 8px; border: 2px solid #3f86b5; background: #dbeaf3; overflow: hidden; }
+.placa-barra i { display: block; height: 100%; background: #6fc3ee; }
+.casa-relogio { display: flex; align-items: baseline; gap: 12px; font-family: var(--titulo); color: var(--tinta); }
+.casa-relogio b { font-weight: 400; font-size: 38px; line-height: 1; }
+.casa-relogio span { font-size: 18px; color: #4a5a6b; }
+
+/* ---- Conta digitada (Desafio) ---- */
+.casa-conta { display: flex; align-items: center; gap: 10px; margin: 0; }
+.casa-conta label { font-family: var(--titulo); font-size: 20px; color: var(--tinta); }
+.casa-conta input {
+  width: 92px;
+  height: 52px;
+  box-sizing: border-box;
+  border: 3px solid var(--borda);
+  border-radius: 14px;
+  text-align: center;
+  font-family: var(--titulo);
+  font-size: 26px;
+  color: var(--tinta);
+  background: white;
+}
+.casa-conta .botao-primario { flex: 1; padding: 8px 10px; }
+
+/* ---- A prova da parede ---- */
+.casa-prova { position: fixed; z-index: 31; top: 112px; right: 16px; width: 232px; box-sizing: border-box; padding: 12px 14px 14px; text-align: center; color: var(--tinta); }
+.casa-prova__titulo { font-family: var(--titulo); font-size: 20px; margin-bottom: 8px; }
+.casa-prova__lados { display: flex; justify-content: center; gap: 14px; align-items: stretch; }
+.casa-prova__lados > div:not(.casa-prova__parede) { display: grid; justify-items: center; gap: 6px; width: 72px; }
+.casa-prova__lados small { font-size: 18px; font-weight: 700; }
+.casa-prova__lados b { font-family: var(--titulo); font-weight: 400; font-size: 20px; }
+.casa-prova__parede { width: 22px; border: 2px solid #a8977c; border-radius: 6px; background: radial-gradient(circle, #a8977c 22%, transparent 25%) 0 0 / 11px 11px, #f0e6d2; }
+.casa-tubo { position: relative; width: 24px; height: 150px; border: 3px solid #8aa3b5; border-radius: 14px; background: white; overflow: hidden; box-sizing: border-box; }
+.casa-tubo i { position: absolute; left: 3px; right: 3px; bottom: 3px; border-radius: 8px; background: #d8342c; }
+
+/* ---- Cresceu! ---- */
+.casa-cresceu { position: fixed; z-index: 31; top: 112px; left: 50%; transform: translateX(-50%); padding: 10px 26px 10px 16px; display: flex; align-items: center; gap: 14px; color: var(--tinta); border-color: #e0a92a; }
+.casa-cresceu img { width: 54px; height: 54px; }
+.casa-cresceu div { display: grid; }
+body:has(.casa-cresceu) .hud-descoberta { visibility: hidden; }
+.casa-cresceu b { font-family: var(--titulo); font-weight: 400; font-size: 28px; line-height: 1.1; }
+.casa-cresceu span { font-size: 18px; }
+
+/* ---- A pilha ---- */
+.camadas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.camadas li { display: flex; align-items: center; gap: 14px; }
+.camadas b { font-family: var(--titulo); font-weight: 400; font-size: 26px; color: var(--tinta); }
+.camadas small { font-size: 18px; }
+.camada__planta { display: grid; gap: 3px; width: 76px; }
+.camada__planta i { aspect-ratio: 1; border-radius: 5px; background: #8fd4ff; border: 2px solid #3f86b5; box-sizing: border-box; }
+.camada__planta i.falta { background: transparent; border-style: dashed; }
+.casa-painel p.casa-soma { font-family: var(--titulo); font-size: 24px; color: #23807a; }
+.casa-soma b { font-weight: 400; }
+
+/* ---- Construção livre: a barra de baixo ---- */
+.construir { position: fixed; z-index: 31; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 20px; font-family: var(--corpo); color: var(--tinta); }
+.construir__cores { display: flex; gap: 8px; }
+.cor-bloco { display: grid; grid-template-columns: 34px auto; align-items: center; column-gap: 8px; min-height: 56px; padding: 6px 12px 6px 8px; border: 3px solid #b8c7d3; border-radius: 14px; background: white; color: var(--tinta); cursor: pointer; text-align: left; }
+.cor-bloco i { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 6px; border: 2px solid #3f5a70; box-sizing: border-box; background: #fff; }
+.cor-bloco b { font-family: var(--titulo); font-weight: 400; font-size: 18px; line-height: 1.1; }
+.cor-bloco kbd { justify-self: start; }
+.cor-bloco--riscos i { background: repeating-linear-gradient(135deg, #8fd4ff 0 8px, #fff 8px 11px); }
+.cor-bloco--pontos i { background: radial-gradient(circle, #fff 26%, transparent 30%) 0 0 / 11px 11px, #b48cf5; }
+.cor-bloco--ativa { border-color: #e0a92a; box-shadow: 0 0 0 4px #ffe59a; }
+.construir__teclas { margin: 0; font-size: 18px; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.construir__tecla:focus-visible { outline: 3px solid var(--mar, #1f6f8b); outline-offset: -3px; }
+.construir__teclas span { margin-right: 8px; }
+.construir__tecla { min-width: 44px; min-height: 44px; padding: 4px; border-radius: 10px; border: 0; background: none; cursor: pointer; }
+.construir__tecla:hover kbd { background: #fff3c4; }
+.construir .botao-primario { gap: 10px; }
+.construir-conta { position: fixed; z-index: 31; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 22px; text-align: center; font-size: 19px; color: var(--tinta); }
+.construir-conta b { font-family: var(--titulo); font-weight: 400; font-size: 26px; }
+.construir-conta span { display: block; font-size: 18px; color: #4a5a6b; }
+
+/* ---- Os sete desenhos ---- */
+.cartao-modal.desenhos { width: min(1240px, 95vw); max-width: 1240px; gap: 16px; }
+.desenhos__lista { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.desenho { display: grid; justify-items: center; align-content: start; gap: 4px; }
+.desenho canvas { width: 100%; aspect-ratio: 1; box-sizing: border-box; border: 3px solid #c9b48c; border-radius: 6px; box-shadow: 0 4px 0 rgba(20, 50, 70, 0.18); }
+.desenho b { font-family: var(--titulo); font-weight: 400; font-size: 20px; line-height: 1.1; color: var(--tinta); overflow-wrap: anywhere; }
+.desenho small { font-size: 18px; line-height: 1.15; color: #4a5a6b; }
+.desenho--vez canvas { border-color: #e0a92a; box-shadow: 0 0 0 5px #ffe59a; }
+
+/* ==========================================================================
+   AS SETE CASAS — FASE B (Folha, Água e Nuvem)
+   ========================================================================== */
+
+/* ---- Folha: potes com sedimento e grade de 20 canteiros ---- */
+.pote-amostra {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 6px 6px 12px 12px;
+  border: 2px solid #23405a;
+  background: #eaf6fc;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.pote-amostra__agua { position: absolute; left: 0; right: 0; bottom: 0; height: 78%; }
+.pote-amostra__terra { position: absolute; left: 0; right: 0; bottom: 0; background: #5a361a; border-top: 2px solid #3f2410; }
+.folha-agua { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--borda); border-radius: 12px; background: #f4fbfe; }
+.folha-agua__topo { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; color: var(--tinta); }
+.folha-agua__topo b { font-family: var(--titulo); font-weight: 400; font-size: 20px; }
+.canteiros-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.canteiro-btn {
+  min-height: 46px;
+  border: 3px solid #7c5335;
+  border-radius: 10px;
+  background: #8c6643;
+  color: #fffaf0;
+  font-family: var(--titulo);
+  font-size: 20px;
+  cursor: pointer;
+}
+.canteiro-btn:hover,
+.canteiro-btn:focus-visible { outline: 3px solid #e0a92a; outline-offset: 2px; }
+.canteiro-btn--cheio { background: #4ea345; border-color: #2d6f2a; }
+.canteiro-btn--pisca { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffe59a; }
+
+/* ---- Água: gráfico de colunas e latões do Brasil ---- */
+.agua-grafico { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--borda); border-radius: 12px; background: #f8fcff; }
+.agua-grafico__topo { display: flex; justify-content: space-between; font-size: 18px; color: var(--tinta); }
+.agua-grafico__topo b { font-family: var(--titulo); font-weight: 400; font-size: 20px; }
+.agua-grafico__colunas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.grafico-col { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.grafico-col b { font-family: var(--titulo); font-weight: 400; font-size: 20px; line-height: 1; color: var(--tinta); }
+.grafico-col__barra { position: relative; width: 36px; height: 78px; border-radius: 8px; border: 2px solid #8aa3b5; background: #ebf3f8; overflow: hidden; display: block; }
+.grafico-col__barra i { position: absolute; left: 0; right: 0; bottom: 0; transition: height 180ms ease; }
+.grafico-col__sinal { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #fff; font-size: 14px; line-height: 1; }
+.grafico-col small { font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--tinta); }
+.agua-objeto { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 2px dashed #3f86b5; background: #eef7fd; }
+.agua-objeto b { font-family: var(--titulo); font-weight: 400; font-size: 20px; color: var(--tinta); }
+.agua-objeto span { font-size: 18px; color: #2b5a78; }
+.agua-latoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.latao-btn {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 3px solid var(--cor-latao);
+  border-radius: 14px;
+  background: white;
+  color: var(--tinta);
+  cursor: pointer;
+  font-family: var(--corpo);
+}
+.latao-btn:hover,
+.latao-btn:focus-visible { background: #fff3c4; outline: 3px solid var(--cor-latao); outline-offset: 2px; }
+.latao-btn__simbolo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--cor-latao);
+  color: #fff;
+  font-size: 18px;
+}
+.latao-btn b { flex: 1; text-align: left; font-family: var(--titulo); font-weight: 400; font-size: 19px; }
+
+/* ---- Nuvem: HUD da carona no vento ---- */
+.casa-nuvem-hud { position: fixed; z-index: 31; top: 112px; right: 16px; width: 312px; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; color: var(--tinta); }
+.casa-nuvem-hud__topo { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
+.casa-nuvem-hud__topo b { font-family: var(--titulo); font-weight: 400; font-size: 28px; line-height: 1; }
+.nuvem-ventos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nuvem-vento { display: flex; justify-content: space-between; padding: 4px 10px; border-radius: 10px; border: 2px solid #c9d6df; border-left: 10px solid var(--cor-vento); background: #f4f8fb; font-size: 18px; }
+.nuvem-vento b { font-family: var(--titulo); font-weight: 400; }
+.nuvem-vento--ativa { border-color: #e0a92a; border-left-color: var(--cor-vento); background: #fff3c4; box-shadow: 0 0 0 3px #ffe59a; }
+.casa-nuvem-hud .casa-nota { margin: 0; font-size: 17px; white-space: nowrap; }
+.casa-nuvem-hud kbd { padding: 0 4px; font-size: 16px; }
+.nuvem-hud__acoes { display: grid; gap: 6px; }
+.nuvem-hud__acoes button { min-height: 44px; font-size: 18px; }
+/* Na nuvem, W e S sobem e descem: a legenda de voar ensinaria errado. */
+body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
+
+/* ==========================================================================
+   AS SETE CASAS — FASE C (Cristal, Lua, Sete Luzes e Constelação)
+   ========================================================================== */
+
+.cristal-svg {
+  width: 100%;
+  max-width: min(300px, 40vh);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border-radius: 12px;
+  border: 2px solid #54466b;
+  background: #221b2e;
+}
+
+.cristal-lista {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.cristal-lista button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  font-size: 20px;
+}
+
+/* O do cristal é o mais comprido: ocupa também o lugar dos botões redondos, que não funcionam com ele aberto. */
+.casa-painel--alto { top: 12px; max-height: calc(100vh - 24px); gap: 8px; padding: 12px 18px 14px; }
+.casa-painel--alto .casa-painel__corpo { gap: 8px; }
+body:has(.casa-painel--alto) .hud-botoes,
+body:has(.casa-painel--periscopio) .hud,
+body:has(.constelacao-modal, .sete-casas-cartao) .hud-coruja-conversa { visibility: hidden; }
+.casa-painel p.periscopio-rumo { font-family: var(--titulo); color: #23807a; }
+/* O olho do periscópio: tudo escuro em volta de uma janelinha redonda. */
+body:has(.casa-painel--periscopio)::after {
+  content: '';
+  position: fixed;
+  z-index: 31;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 36% 54%, transparent 0 min(41vh, 30vw), #2c2118 calc(min(41vh, 30vw) + 2px) calc(min(41vh, 30vw) + 16px), rgb(10 9 14 / 94%) calc(min(41vh, 30vw) + 18px));
+}
+
+/* ---- Os palitos do Cruzeiro do Sul: 4 inteiros e mais meio ---- */
+.lua-palitos { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+.lua-palito { width: 10px; height: 44px; border: 2px dashed #7d8b9a; border-radius: 6px; }
+.lua-palito--meio { height: 22px; }
+.lua-palito--posto { border: 2px solid #8a5a00; background: #ffd23f; }
+.lua-palito--meio.lua-palito--posto { background: #ff9b3f; }
+
+.cristal-btn--ativo {
+  border-color: #e0a92a !important;
+  background: #fff3c4 !important;
+  box-shadow: 0 0 0 3px #ffe59a;
+}
+
+.cristal-rumos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cristal-rumo {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid var(--borda);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--tinta);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.cristal-rumo:hover,
+.cristal-rumo:focus-visible {
+  background: #fff3c4;
+  outline: 3px solid #d49b27;
+  outline-offset: 2px;
+}
+
+.cristal-rumo--ativo {
+  background: #e9d8ff;
+  border-color: #7c4dbd;
+}
+
+.periscopio-acoes,
+.lua-mira-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.periscopio-acoes button,
+.lua-mira-acoes button {
+  min-height: 46px;
+  font-size: 18px;
+  flex: 1 1 120px;
+}
+
+.constelacao-modal,
+.sete-casas-cartao {
+  width: min(960px, 94vw);
+  max-width: 960px;
+  max-height: 94vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 18px 24px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+/* O desenho à esquerda e as escolhas à direita: tudo cabe em 768 px de altura, com o botão à vista. */
+.constelacao-modal { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); align-items: start; column-gap: 20px; }
+.constelacao-modal > :is(h2, .constelacao-aviso, .acoes-modal) { grid-column: 1 / -1; margin: 0; }
+.constelacao-desenho,
+.constelacao-lado { width: 100%; display: grid; gap: 10px; }
+.constelacao-lado label { font-size: 20px; }
+.constelacao-conta { margin: 0; min-height: 52px; font-size: 19px; text-align: center; }
+.constelacao-sugestoes button { font-family: var(--corpo); }
+.constelacao-luzes button[aria-pressed='true'] { border-color: #e0a92a; background: #fff3c4; }
+@media (max-width: 760px) {
+  .constelacao-modal { grid-template-columns: minmax(0, 1fr); }
+}
+
+.constelacao-canvas {
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 3px solid #d49b27;
+  background: #071029;
+}
+.constelacao-modal .constelacao-canvas { cursor: pointer; }
+.sete-casas-cartao { gap: 8px; }
+.sete-casas-cartao > :is(h2, p) { margin: 0; }
+.sete-casas-cartao .constelacao-canvas { max-width: 500px; }
+
+.constelacao-luzes,
+.constelacao-sugestoes,
+.constelacao-acoes-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.constelacao-luzes button,
+.constelacao-sugestoes button,
+.constelacao-acoes-linha button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 18px;
+}
+
+.constelacao-modal input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--corpo);
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 3px solid var(--borda);
+  border-radius: 12px;
+  font-size: 20px;
+  color: var(--tinta);
+}
+
+.constelacao-aviso {
+  margin: 0;
+  min-height: 22px;
+  font-size: 18px;
+  color: #9e2a2b;
+}
+
+.sete-casas-nome {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 28px;
+  color: #23405a;
+}
+
+.sete-casas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.sete-casas-lista li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f4f8fb;
+  border: 2px solid #d6e2ec;
+  text-align: left;
+  line-height: 1.15;
+  font-size: 18px;
+}
+.sete-casas-lista .chip-filhote { grid-row: 1 / 3; }
+
+.sete-casas-lista small {
+  font-size: 18px;
+  color: #4a5a6b;
 }

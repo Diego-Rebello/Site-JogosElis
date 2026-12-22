@@ -228,6 +228,18 @@ export function definirMudasObstaculos(mudas = []) {
     : [];
 }
 
+let casasAtivas = [];
+let assinaturaCasas = '';
+
+/**
+ * As casas da Parte 4: a base, a cúpula, a lanterna e a laje, cada uma com o próprio `perfil`. É uma lista à parte,
+ * como a das mudas: os obstáculos de sempre não mudam.
+ */
+export function definirCasasObstaculos(lista = []) {
+  casasAtivas = Object.freeze([...lista]);
+  assinaturaCasas = casasAtivas.map(o => `${o.tipo}:${o.x.toFixed(2)},${o.z.toFixed(2)}`).join(';');
+}
+
 /**
  * Tudo que segura o dragão numa folha do mapa. `noLeve` é falso no que o modo Leve não desenha (ele
  * mostra só a primeira metade de cada tipo em cada ilha): pedra invisível não pode segurar ninguém.
@@ -236,7 +248,7 @@ export function criarObstaculos(folha = 1) {
   const { porIlha } = espalharMundo(mudasAtivas, folha);
   const lista = [];
   const por = (item, noLeve) => {
-    const perfil = PERFIS[item.tipo];
+    const perfil = item.perfil ?? PERFIS[item.tipo];
     const folga = item.folga ?? 0;
     const alcance = Math.max(...perfil.map(([, raio, desvio = 0]) => raio + desvio)) * item.escala + folga;
     lista.push(Object.freeze({
@@ -273,6 +285,7 @@ export function criarObstaculos(folha = 1) {
   }
   if (folha === 1) {
     for (const item of obstaculosDosLugares()) por(item, true);
+    for (const item of casasAtivas) por(item, true);
   } else if (folha === 2) {
     for (const item of alem()?.obstaculosDoAlem?.() ?? []) por(item, true);
   }
@@ -309,7 +322,7 @@ function assinaturaIlhasExtras() {
   const ilhas = ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}`).join(',');
   const mudas = mudasAtivas.map(m => `${m.tipo}:${m.x},${m.z}`).join(';');
   const temAlem = alem()?.obstaculosDoAlem ? '1' : '0';
-  return `${ilhas}|${mudas}|${temAlem}`;
+  return `${ilhas}|${mudas}|${temAlem}|${assinaturaCasas}`;
 }
 
 /** O que pode encostar num dragão com o meio do corpo em (x, z). */

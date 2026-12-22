@@ -4,6 +4,7 @@ import {
   CORRENTE_DE_AR, ILHAS, LUGARES, alturaDoTerreno, quadradoDe, rumoDe, todasAsIlhas,
 } from './mundo.js';
 import { alem } from './alem-ponte.js';
+import { casas } from './casas-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import { PISTA_ILHA_ABRIU } from './ilha-nova-base.js';
@@ -34,6 +35,7 @@ export const ORDEM_PISTAS = Object.freeze([
   'nuvem',
   'festival',
   'alem',
+  'casas',
   'ilha',
   'estrelas',
   'explorar',
@@ -211,6 +213,10 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
         }
         break;
       }
+      case 'casas':
+        // Sem o pedaço (ainda baixando), só a conversa da Coruja tem pista.
+        if (casas()?.temPistaCasas ? casas().temPistaCasas(estado) : estado?.casas?.etapa === 'chamado') return id;
+        break;
       case 'ilha': {
         const exp = expansao();
         if (exp?.temPistaIlha) {
@@ -255,6 +261,8 @@ function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
     case 'alem':
       return alem()?.alvoDoAlem?.(estado, { lugarPorId })
         ?? (estado?.alem?.etapa === 'chamado' ? lugarPorId('casa-da-coruja') : null);
+    case 'casas':
+      return casas()?.alvoDasCasas?.(estado) ?? lugarPorId('casa-da-coruja');
     case 'ilha':
       return alvoDaIlhaNova(estado);
     case 'pousar':
@@ -338,6 +346,12 @@ export function textoDaPista(pistaId, estado, nivel = estado?.nivel ?? 'aventura
   const pos = estado?.posicao ?? { x: -48, y: 8, z: 238 };
   const alvo = alvoDaPista(pistaId, estado);
   const nomeDragao = estado?.dragao?.nome || 'Faísca';
+
+  if (pistaId === 'casas') {
+    const pronto = casas()?.textoDaPistaCasas?.(estado, nivelValido, { pos, alvo, rumoEntre });
+    if (pronto) return pronto;
+    return { id: pistaId, texto: 'Apareceu uma coisa na minha porta! Venha ver, na Casa da Coruja.', guia: null, quadrado: null, rumo: null, marco: null };
+  }
 
   if (pistaId === 'alem') {
     const pedaco = alem();

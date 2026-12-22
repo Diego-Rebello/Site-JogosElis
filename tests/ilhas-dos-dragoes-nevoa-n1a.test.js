@@ -25,7 +25,7 @@ afterEach(() => {
 describe('N1A — caderno e entradas (3.11)', () => {
   it('ENTRADAS_ORIGINAIS continua com 96 e jogoCompleto segue verdadeiro', () => {
     expect(ENTRADAS_ORIGINAIS).toHaveLength(96);
-    expect(ENTRADAS).toHaveLength(157);
+    expect(ENTRADAS).toHaveLength(181);
     expect(ABAS_CADERNO.find(a => a.id === 'alem')).toEqual({
       id: 'alem',
       titulo: 'Além da Névoa',
@@ -66,7 +66,7 @@ describe('N1A — abertura (3.4 e V6)', () => {
       ilhaNova: { ...base.ilhaNova, parte3: { ...base.ilhaNova.parte3, etapa: 'escola' } },
     };
     expect(abrirAlemSeNaHora(antesDoFim).abriu).toBe(false);
-    expect(ORDEM_PISTAS.indexOf('alem')).toBe(ORDEM_PISTAS.indexOf('ilha') - 1);
+    expect(ORDEM_PISTAS.indexOf('alem')).toBe(ORDEM_PISTAS.indexOf('casas') - 1);
     expect(pistaAtual(antesDoFim)).not.toBe('alem');
   });
 

@@ -1,4 +1,5 @@
 import { alem } from './alem-ponte.js';
+import { casas } from './casas-ponte.js';
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
@@ -47,6 +48,8 @@ export function criarHud({
   const elIlha = document.getElementById('hud-ilha');
   const elAlemWrap = document.getElementById('hud-alem-wrap');
   const elAlem = document.getElementById('hud-alem');
+  const elCasasWrap = document.getElementById('hud-casas-wrap');
+  const elCasas = document.getElementById('hud-casas');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
@@ -243,10 +246,12 @@ export function criarHud({
   let ultimaIlhaAberta = null;
   let ultimaFolhaHud = null;
   let ultimoAlem = -1;
+  let ultimasLuzes = null;
   let ultimaPista = '';
   let ultimaFala = '';
 
-  function atualizarBussola(direcao, forcar = false) {
+  /** `olhando`: quem manda é a câmera de uma cena ou de um brinquedo, e não o voo dela. */
+  function atualizarBussola(direcao, forcar = false, olhando = false) {
     if (!elBussola) return;
     if (ultimaDirecao !== null && !forcar) {
       const dif = Math.abs((((direcao - ultimaDirecao) + 540) % 360) - 180);
@@ -266,7 +271,7 @@ export function criarHud({
       }
     }
     const rExt = RUMOS_EXTENSO[rumoDe(direcao)] ?? 'norte';
-    elBussola.setAttribute('aria-label', `Bússola: voando para o ${rExt}`);
+    elBussola.setAttribute('aria-label', `Bússola: ${olhando ? 'olhando' : 'voando'} para o ${rExt}`);
   }
 
   function atualizar(estado, {
@@ -286,6 +291,7 @@ export function criarHud({
     bandoDev = null,
     soFala = false,
     aoAcaoParte2 = null,
+    ocultarBussola = false,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -387,10 +393,19 @@ export function criarHud({
       ultimaFolhaHud = folhaHud;
       if (elAlemWrap) elAlemWrap.hidden = !naFolha2Hud;
       if (elIlhaWrap) elIlhaWrap.hidden = naFolha2Hud || !ilhaAberta;
+      ultimasLuzes = undefined;
       if (elDescobertasWrap) {
         elDescobertasWrap.hidden = ilhaAberta;
         if (naFolha2Hud) elDescobertasWrap.hidden = true;
       }
+    }
+    // Com as 7 casas no mundo, o contador da folha 1 é o das luzes (“1 de 7”).
+    const luzes = !naFolha2Hud && casas()?.casasNoMundo?.(estado) ? estado.casas.luzes.length : null;
+    if (luzes !== ultimasLuzes) {
+      ultimasLuzes = luzes;
+      if (elCasasWrap) elCasasWrap.hidden = luzes === null;
+      if (elCasas && luzes !== null) elCasas.textContent = `${luzes} de 7`;
+      if (elIlhaWrap) elIlhaWrap.hidden = luzes !== null || naFolha2Hud || !ilhaAberta;
     }
     if (naFolha2Hud && elAlem && temAlem !== ultimoAlem) {
       ultimoAlem = temAlem;
@@ -401,6 +416,7 @@ export function criarHud({
       elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }
 
+    if (elBussola) elBussola.hidden = Boolean(ocultarBussola);
     atualizarBussola(posicao.direcao);
     if (elSolBussola && elBussola) {
       const hora = estado.relogio?.hora ?? 9;
@@ -522,6 +538,7 @@ export function criarHud({
   return {
     atualizar,
     atualizarBussola,
+    definirBussolaOculta(oculta) { if (elBussola) elBussola.hidden = Boolean(oculta); },
     enfileirarDescoberta,
     anunciarCrescimento,
     avancarAvisos,

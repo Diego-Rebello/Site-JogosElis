@@ -344,6 +344,77 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   abobada.add(venus);
   const dirVenus = venus.position.clone().normalize();
 
+  // Constelação desenhada pela Elis (Parte 4, 4J): EXATAMENTE 2 chamadas (1 Points + 1 LineSegments).
+  const geoConsPts = new THREE.BufferGeometry();
+  geoConsPts.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(7 * 3), 3));
+  geoConsPts.setDrawRange(0, 0);
+  const matConsPts = new THREE.PointsMaterial({
+    color: 0xfff3b0,
+    size: 11,
+    sizeAttenuation: false,
+    fog: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 1 : 0,
+  });
+  // Estrela redonda e com o meio mais claro: sem isto, o ponto é um quadrado.
+  matConsPts.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_particle_fragment>', `#include <map_particle_fragment>
+      float raioEstrela = length(gl_PointCoord - 0.5) * 2.0;
+      if (raioEstrela > 1.0) discard;
+      diffuseColor.a *= 1.0 - smoothstep(0.45, 1.0, raioEstrela);`);
+  };
+  const consPontos = new THREE.Points(geoConsPts, matConsPts);
+  consPontos.visible = false;
+  consPontos.frustumCulled = false;
+
+  const geoConsLin = new THREE.BufferGeometry();
+  geoConsLin.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12 * 6), 3));
+  geoConsLin.setDrawRange(0, 0);
+  const matConsLin = new THREE.LineBasicMaterial({
+    color: 0xffe680,
+    fog: false,
+    transparent: true,
+    opacity: faixa === 'noite' ? 0.9 : 0,
+  });
+  const consLinhas = new THREE.LineSegments(geoConsLin, matConsLin);
+  consLinhas.visible = false;
+  consLinhas.frustumCulled = false;
+  abobada.add(consPontos, consLinhas);
+
+  let temConstelacao = false;
+  /** `{ pontos: 7 lugares, linhas: [[a, b]…] }`. Sem linhas, só as estrelas (a cena em que elas sobem). `null` apaga. */
+  function atualizarConstelacao(dadosCeu) {
+    if (!dadosCeu || !Array.isArray(dadosCeu.pontos) || dadosCeu.pontos.length !== 7) {
+      temConstelacao = false;
+      consPontos.visible = false;
+      consLinhas.visible = false;
+      geoConsPts.setDrawRange(0, 0);
+      geoConsLin.setDrawRange(0, 0);
+      return;
+    }
+    const arrPts = geoConsPts.attributes.position.array;
+    for (let i = 0; i < 7; i += 1) {
+      const p = dadosCeu.pontos[i];
+      arrPts[i * 3] = p[0];
+      arrPts[i * 3 + 1] = p[1];
+      arrPts[i * 3 + 2] = p[2];
+    }
+    geoConsPts.attributes.position.needsUpdate = true;
+    geoConsPts.setDrawRange(0, 7);
+
+    const arrLin = geoConsLin.attributes.position.array;
+    const nLin = Math.min(12, dadosCeu.linhas?.length ?? 0);
+    for (let i = 0; i < nLin; i += 1) {
+      const [a, b] = dadosCeu.linhas[i];
+      const pa = dadosCeu.pontos[a];
+      const pb = dadosCeu.pontos[b];
+      arrLin.set([pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]], i * 6);
+    }
+    geoConsLin.attributes.position.needsUpdate = true;
+    geoConsLin.setDrawRange(0, nLin * 2);
+    temConstelacao = true;
+  }
+
   // Vaga-lumes na Ilha do Ninho
   const vlPos = [];
   for (let i = 0; i < 90; i += 1) {
@@ -572,6 +643,10 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
       const opEstrelas = Math.min(1, Math.max(0, (fatorNoite - 0.1) / 0.7));
       pontosEstrelas.visible = opEstrelas > 0.02;
       matEstrelas.opacity = opEstrelas;
+      consPontos.visible = temConstelacao && opEstrelas > 0.02;
+      consLinhas.visible = temConstelacao && opEstrelas > 0.02;
+      matConsPts.opacity = opEstrelas;
+      matConsLin.opacity = opEstrelas * 0.9;
       cruz.visible = opEstrelas > 0.02;
       matCruz.opacity = opEstrelas;
       tresMarias.visible = opEstrelas > 0.02;
@@ -831,6 +906,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     posChuva,
     atualizarTempo,
     atualizarClima,
+    atualizarConstelacao,
     seguirCamera,
     focarSombra,
     iluminarFesta,

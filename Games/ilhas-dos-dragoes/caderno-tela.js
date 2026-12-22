@@ -4,6 +4,7 @@ import { contagens, mapaCaderno } from './caderno.js';
 import { formatarFala } from './falas.js';
 import { ESPECIES } from './cena/dragao.js';
 import { alem } from './alem-ponte.js';
+import { casas } from './casas-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { tocar } from '../../shared/sons.js';
 
@@ -16,6 +17,14 @@ const ICONE_ILHA = {
   canion: 'deserto',
   misteriosa: 'ilha',
   alem: 'nevoa',
+  'casas-vulcao': 'vulcao',
+  'casas-gelo': 'montanha-neve',
+  'casas-floresta': 'cogumelo',
+  'casas-lagoa': 'ilha',
+  'casas-ceu': 'nuvem',
+  'casas-canion': 'deserto',
+  'casas-ninho': 'lua',
+  'casas-fim': 'estrela',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -166,6 +175,14 @@ const NOME_ILHA = Object.fromEntries([
   ...ILHAS.map(i => [i.id, i.nome]),
   ['misteriosa', 'Ilha Misteriosa'],
   ['alem', 'Além da Névoa'],
+  ['casas-vulcao', 'Monte Brasa'],
+  ['casas-gelo', 'Picos Gelados'],
+  ['casas-floresta', 'Floresta dos Cogumelos'],
+  ['casas-lagoa', 'Lagoa de Cristal'],
+  ['casas-ceu', 'Ilhas do Céu'],
+  ['casas-canion', 'Cânion Cantante'],
+  ['casas-ninho', 'Ilha do Ninho'],
+  ['casas-fim', 'Noite das sete luzes'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
@@ -174,7 +191,7 @@ const NOME_ILHA = Object.fromEntries([
  * Controla a tela do Caderno da Exploradora: abas, grade de cartões, página de detalhe,
  * fotos em memória (`retratos.js`) e navegação completa pelo teclado.
  */
-export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}) {
+export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro, aoAbrirSeteCasas } = {}) {
   const elTela = document.getElementById('tela-caderno');
   const elPagEsquerda = elTela?.querySelector?.('.pagina--esquerda');
   const elAbas = document.getElementById('caderno-abas');
@@ -334,8 +351,9 @@ export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}
     pPrecisa.append(ic, document.createTextNode(' Precisa de '), bPrecisa, document.createTextNode('.'));
 
     const pEstado = document.createElement('p');
+    const casaNova = casas()?.ondeMora?.(estado, esp);
     pEstado.textContent = f?.nome
-      ? `Chocou no dia ${f.dia || 1} e agora mora ${estado.ilhaNova.parte3?.etapa === 'fim' ? 'no Santuário do Ninho' : 'na Ilha Misteriosa'}!`
+      ? `Chocou no dia ${f.dia || 1} e agora mora ${casaNova ? `na casa que vocês fizeram, ${casaNova}` : (estado.ilhaNova.parte3?.etapa === 'fim' ? 'no Santuário do Ninho' : 'na Ilha Misteriosa')}!`
       : 'Ainda está esperando. Ovo de dragão não esfria nem estraga: ele só espera a hora dele.';
 
     const pCur = document.createElement('p');
@@ -600,6 +618,7 @@ export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}
     const abasVisiveis = ABAS_CADERNO.filter(aba => (
       (aba.id !== 'misteriosa' || Boolean(estado?.ilhaNova?.aberta))
       && (aba.id !== 'alem' || Boolean(estado?.alem?.aberta && estado.alem.etapa !== 'chamado'))
+      && (aba.id !== 'casas' || Boolean(estado?.casas?.aberta && estado.casas.etapa !== 'chamado'))
     ));
     if (!abasVisiveis.some(a => a.id === abaAtual)) {
       abaAtual = 'dragoes';
@@ -682,6 +701,18 @@ export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}
       });
       extrasAlem.push(btnMapaInteiro);
     }
+    if (abaAtual === 'casas' && estado?.casas?.etapa === 'fim' && aoAbrirSeteCasas) {
+      const btnSeteCasas = document.createElement('button');
+      btnSeteCasas.type = 'button';
+      btnSeteCasas.className = 'aviso-botao';
+      btnSeteCasas.textContent = 'Ver cartão: As sete casas';
+      btnSeteCasas.addEventListener('click', () => {
+        tocar('clique');
+        fechar();
+        aoAbrirSeteCasas();
+      });
+      extrasAlem.push(btnSeteCasas);
+    }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),
       ...(abaAtual === 'misteriosa' ? [criarSecaoOvos(estado)] : []),
@@ -719,6 +750,15 @@ export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}
         });
         if (ativo) btnAtivoRef = btn;
         return btn;
+      }),
+      // As casas que ainda não chegaram: contam no total, mas não têm página.
+      ...Array.from({ length: abaAtual === 'casas' ? ABAS_CADERNO.find(a => a.id === 'casas').total - entradasAba.length : 0 }, () => {
+        const vazio = document.createElement('div');
+        vazio.className = 'cartao cartao--vazio';
+        const small = document.createElement('small');
+        small.textContent = 'ainda não';
+        vazio.append(document.createTextNode('?'), small);
+        return vazio;
       }),
     );
 

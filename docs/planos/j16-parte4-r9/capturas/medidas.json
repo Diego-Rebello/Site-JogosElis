@@ -1,0 +1,1198 @@
+{
+  "desenhos": {
+    "busca": "?vista=desenhos",
+    "chamadas": 267,
+    "triangulos": 349238,
+    "caixas": {},
+    "erros": []
+  },
+  "desenhos-jogo": {
+    "busca": "?vista=desenhos-jogo",
+    "chamadas": 149,
+    "triangulos": 291516,
+    "caixas": {},
+    "erros": []
+  },
+  "brasa-antes": {
+    "busca": "?vista=brasa-antes",
+    "chamadas": 156,
+    "triangulos": 230786,
+    "caixas": {},
+    "erros": []
+  },
+  "brasa-depois": {
+    "busca": "?vista=brasa-depois",
+    "chamadas": 159,
+    "triangulos": 240144,
+    "caixas": {},
+    "erros": []
+  },
+  "brasa-jogo": {
+    "busca": "?vista=brasa-jogo",
+    "chamadas": 191,
+    "triangulos": 283076,
+    "caixas": {},
+    "erros": []
+  },
+  "brasa-longe": {
+    "busca": "?vista=brasa-longe",
+    "chamadas": 180,
+    "triangulos": 385606,
+    "caixas": {},
+    "erros": []
+  },
+  "placas": {
+    "busca": "?vista=placas",
+    "chamadas": 127,
+    "triangulos": 216138,
+    "caixas": {},
+    "erros": []
+  },
+  "placas-10s": {
+    "busca": "?vista=placas-10s",
+    "chamadas": 127,
+    "triangulos": 215314,
+    "caixas": {},
+    "erros": []
+  },
+  "placas-fim": {
+    "busca": "?vista=placas-fim",
+    "chamadas": 123,
+    "triangulos": 215290,
+    "caixas": {},
+    "erros": []
+  },
+  "pedido": {
+    "busca": "?vista=pedido",
+    "chamadas": 185,
+    "triangulos": 245364,
+    "caixas": {},
+    "erros": []
+  },
+  "crescer": {
+    "busca": "?vista=crescer",
+    "chamadas": 226,
+    "triangulos": 267856,
+    "caixas": {},
+    "erros": []
+  },
+  "lanterna-dia": {
+    "busca": "?vista=lanterna-dia",
+    "chamadas": 101,
+    "triangulos": 215404,
+    "caixas": {},
+    "erros": []
+  },
+  "lanterna-noite": {
+    "busca": "?vista=lanterna-noite",
+    "chamadas": 109,
+    "triangulos": 202222,
+    "caixas": {},
+    "erros": []
+  },
+  "gelo-antes": {
+    "busca": "?vista=gelo-antes",
+    "chamadas": 164,
+    "triangulos": 255270,
+    "caixas": {},
+    "erros": []
+  },
+  "gelo-depois": {
+    "busca": "?vista=gelo-depois",
+    "chamadas": 172,
+    "triangulos": 256552,
+    "caixas": {},
+    "erros": []
+  },
+  "gelo-jogo": {
+    "busca": "?vista=gelo-jogo",
+    "chamadas": 167,
+    "triangulos": 243052,
+    "caixas": {},
+    "erros": []
+  },
+  "gelo-longe": {
+    "busca": "?vista=gelo-longe",
+    "chamadas": 102,
+    "triangulos": 205854,
+    "caixas": {},
+    "erros": []
+  },
+  "gelo-noite": {
+    "busca": "?vista=gelo-noite",
+    "chamadas": 122,
+    "triangulos": 232804,
+    "caixas": {},
+    "erros": []
+  },
+  "blocos-vazio": {
+    "busca": "?vista=blocos-vazio",
+    "chamadas": 108,
+    "triangulos": 220328,
+    "caixas": {},
+    "erros": []
+  },
+  "blocos-pilha": {
+    "busca": "?vista=blocos-pilha",
+    "chamadas": 107,
+    "triangulos": 220976,
+    "caixas": {},
+    "erros": []
+  },
+  "blocos-obra": {
+    "busca": "?vista=blocos-obra",
+    "chamadas": 117,
+    "triangulos": 221718,
+    "caixas": {},
+    "erros": []
+  },
+  "luzes-longe": {
+    "busca": "?vista=luzes-longe",
+    "chamadas": 156,
+    "triangulos": 248556,
+    "caixas": {},
+    "erros": []
+  },
+  "tela-chamado": {
+    "busca": "?vista=desenhos&tela=chamado",
+    "chamadas": 267,
+    "triangulos": 349238,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-desenhos": {
+    "busca": "?vista=desenhos&tela=desenhos",
+    "chamadas": 267,
+    "triangulos": 349238,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "desenhos": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "lista": {
+        "x": 99,
+        "y": 240,
+        "l": 1168,
+        "a": 228,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pista-passeio": {
+    "busca": "?vista=desenhos-jogo&tela=pista&nivel=passeio",
+    "chamadas": 149,
+    "triangulos": 291516,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "pista": {
+        "x": 16,
+        "y": 664,
+        "l": 468,
+        "a": 88,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pista": {
+    "busca": "?vista=desenhos-jogo&tela=pista",
+    "chamadas": 149,
+    "triangulos": 291516,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 546,
+        "y": 70,
+        "l": 273,
+        "a": 38,
+        "corta": false
+      },
+      "pista": {
+        "x": 16,
+        "y": 664,
+        "l": 468,
+        "a": 88,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-problema": {
+    "busca": "?vista=brasa-antes&tela=problema",
+    "chamadas": 156,
+    "triangulos": 230786,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-aposta-passeio": {
+    "busca": "?vista=placas&tela=aposta&nivel=passeio",
+    "chamadas": 122,
+    "triangulos": 215766,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 394,
+        "corta": false
+      },
+      "placas": {
+        "x": 967,
+        "y": 247,
+        "l": 362,
+        "a": 177,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-aposta": {
+    "busca": "?vista=placas&tela=aposta",
+    "chamadas": 127,
+    "triangulos": 216138,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 470,
+        "corta": false
+      },
+      "placas": {
+        "x": 967,
+        "y": 247,
+        "l": 362,
+        "a": 253,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-derretendo": {
+    "busca": "?vista=placas-10s&tela=derretendo",
+    "chamadas": 127,
+    "triangulos": 215314,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 421,
+        "corta": false
+      },
+      "relogio": {
+        "x": 967,
+        "y": 181,
+        "l": 362,
+        "a": 38,
+        "corta": true
+      },
+      "placas": {
+        "x": 967,
+        "y": 231,
+        "l": 362,
+        "a": 220,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-ordem": {
+    "busca": "?vista=placas-fim&tela=ordem&nivel=aventura",
+    "chamadas": 123,
+    "triangulos": 215290,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 471,
+        "corta": false
+      },
+      "placas": {
+        "x": 967,
+        "y": 247,
+        "l": 362,
+        "a": 253,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-vezes": {
+    "busca": "?vista=placas-fim&tela=vezes",
+    "chamadas": 123,
+    "triangulos": 215290,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 440,
+        "corta": false
+      },
+      "placas": {
+        "x": 967,
+        "y": 181,
+        "l": 362,
+        "a": 220,
+        "corta": false
+      },
+      "conta": {
+        "x": 967,
+        "y": 479,
+        "l": 362,
+        "a": 52,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-vezes-dica": {
+    "busca": "?vista=placas-fim&tela=vezes-dica",
+    "chamadas": 123,
+    "triangulos": 215290,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 512,
+        "corta": false
+      },
+      "placas": {
+        "x": 967,
+        "y": 181,
+        "l": 362,
+        "a": 220,
+        "corta": false
+      },
+      "conta": {
+        "x": 967,
+        "y": 479,
+        "l": 362,
+        "a": 52,
+        "corta": false
+      },
+      "dica": {
+        "x": 967,
+        "y": 543,
+        "l": 362,
+        "a": 60,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-pedido": {
+    "busca": "?vista=pedido&tela=pedido",
+    "chamadas": 185,
+    "triangulos": 245364,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "acao": {
+        "x": 16,
+        "y": 610,
+        "l": 350,
+        "a": 46,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "prova": {
+        "x": 1118,
+        "y": 112,
+        "l": 232,
+        "a": 274,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-cresceu": {
+    "busca": "?vista=crescer&tela=cresceu",
+    "chamadas": 226,
+    "triangulos": 267856,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 549,
+        "y": 70,
+        "l": 269,
+        "a": 38,
+        "corta": false
+      },
+      "teclas": {
+        "x": 896,
+        "y": 670,
+        "l": 454,
+        "a": 82,
+        "corta": false
+      },
+      "cresceu": {
+        "x": 524,
+        "y": 112,
+        "l": 318,
+        "a": 81,
+        "corta": false
+      },
+      "balao": {
+        "x": 16,
+        "y": 605,
+        "l": 560,
+        "a": 147,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-contagem-passeio": {
+    "busca": "?vista=blocos-pilha&tela=contagem&nivel=passeio",
+    "chamadas": 107,
+    "triangulos": 220352,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 499,
+        "corta": false
+      },
+      "camadas": {
+        "x": 967,
+        "y": 274,
+        "l": 362,
+        "a": 162,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-contagem-aventura": {
+    "busca": "?vista=blocos-pilha&tela=contagem&nivel=aventura",
+    "chamadas": 107,
+    "triangulos": 220592,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 342,
+        "corta": false
+      },
+      "respostas": {
+        "x": 967,
+        "y": 335,
+        "l": 362,
+        "a": 56,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-contagem": {
+    "busca": "?vista=blocos-pilha&tela=contagem",
+    "chamadas": 107,
+    "triangulos": 220976,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 277,
+        "corta": false
+      },
+      "conta": {
+        "x": 967,
+        "y": 274,
+        "l": 362,
+        "a": 52,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-contagem-pilha": {
+    "busca": "?vista=blocos-pilha&tela=contagem-pilha",
+    "chamadas": 107,
+    "triangulos": 220976,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 295,
+        "corta": false
+      },
+      "camada": {
+        "x": 967,
+        "y": 247,
+        "l": 362,
+        "a": 32,
+        "corta": false
+      },
+      "conta": {
+        "x": 967,
+        "y": 291,
+        "l": 362,
+        "a": 52,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-contagem-dica": {
+    "busca": "?vista=blocos-pilha&tela=contagem-dica",
+    "chamadas": 107,
+    "triangulos": 220976,
+    "caixas": {
+      "hud": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "cartao": {
+        "x": 16,
+        "y": 16,
+        "l": 378,
+        "a": 189,
+        "corta": false
+      },
+      "contador-casas": {
+        "x": 170,
+        "y": 165,
+        "l": 80,
+        "a": 25,
+        "corta": false
+      },
+      "onde": {
+        "x": 543,
+        "y": 70,
+        "l": 280,
+        "a": 38,
+        "corta": false
+      },
+      "painel": {
+        "x": 946,
+        "y": 112,
+        "l": 404,
+        "a": 378,
+        "corta": false
+      },
+      "camada": {
+        "x": 967,
+        "y": 247,
+        "l": 362,
+        "a": 32,
+        "corta": false
+      },
+      "conta": {
+        "x": 967,
+        "y": 291,
+        "l": 362,
+        "a": 52,
+        "corta": false
+      },
+      "dica": {
+        "x": 967,
+        "y": 355,
+        "l": 362,
+        "a": 71,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-construir": {
+    "busca": "?vista=blocos-obra&tela=construir",
+    "chamadas": 117,
+    "triangulos": 221718,
+    "caixas": {
+      "construir": {
+        "x": 96,
+        "y": 660,
+        "l": 1174,
+        "a": 92,
+        "corta": false
+      },
+      "cores": {
+        "x": 115,
+        "y": 673,
+        "l": 407,
+        "a": 66,
+        "corta": false
+      },
+      "pronto": {
+        "x": 1063,
+        "y": 678,
+        "l": 188,
+        "a": 57,
+        "corta": false
+      },
+      "construir-conta": {
+        "x": 581,
+        "y": 16,
+        "l": 205,
+        "a": 78,
+        "corta": false
+      }
+    },
+    "erros": []
+  },
+  "tela-caderno": {
+    "busca": "?vista=brasa-depois&tela=caderno",
+    "chamadas": 159,
+    "triangulos": 240144,
+    "caixas": {
+      "caderno": {
+        "x": 0,
+        "y": 0,
+        "l": 1366,
+        "a": 768,
+        "corta": false
+      },
+      "pagina": {
+        "x": 87,
+        "y": 38,
+        "l": 596,
+        "a": 692,
+        "corta": true
+      },
+      "abas": {
+        "x": 115,
+        "y": 113,
+        "l": 540,
+        "a": 144,
+        "corta": false
+      },
+      "detalhe": {
+        "x": 683,
+        "y": 38,
+        "l": 596,
+        "a": 692,
+        "corta": false
+      }
+    },
+    "erros": []
+  }
+}

@@ -294,7 +294,7 @@ export function criarCamera(camera, canvas) {
     camera.updateProjectionMatrix();
   }
 
-  function atualizar(estado, dt, { olharCeu = false, movimentoReduzido = false } = {}) {
+  function atualizar(estado, dt, { olharCeu = false, movimentoReduzido = false, dirAlvoCeu = null } = {}) {
     if (panorama) {
       panorama.tempo += Math.max(0, dt);
       const prog = Math.min(1, panorama.tempo / panorama.duracao);
@@ -326,6 +326,17 @@ export function criarCamera(camera, canvas) {
     olhandoCeu += (alvoCeu - olhandoCeu) * (1 - Math.exp(-8 * dt));
 
     const fovAlvo = calcularAlvos(estado, { olhandoParaCeu: olharCeu });
+    if (olhandoCeu > 0.01 && dirAlvoCeu) {
+      const dist = posDesejada.distanceTo(alvoDesejado) || 12;
+      const mx = posDesejada.x + dirAlvoCeu.x * dist;
+      const my = posDesejada.y + dirAlvoCeu.y * dist;
+      const mz = posDesejada.z + dirAlvoCeu.z * dist;
+      alvoDesejado.set(
+        alvoDesejado.x + (mx - alvoDesejado.x) * olhandoCeu,
+        alvoDesejado.y + (my - alvoDesejado.y) * olhandoCeu,
+        alvoDesejado.z + (mz - alvoDesejado.z) * olhandoCeu,
+      );
+    }
     desviarDasColunas(estado.posicao);
     const noBuraco = estado.posicao.modo === 'mergulho' && estado.posicao.y < -5 && estaNoBuraco(estado.posicao, buracoAzulCam);
     if (noBuraco) {

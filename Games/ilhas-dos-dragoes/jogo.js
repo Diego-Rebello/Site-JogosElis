@@ -11,6 +11,8 @@ import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import { abrirAlemSeNaHora, criarEstadoAlem } from './alem-base.js';
+import { abrirCasasSeNaHora, criarEstadoCasas } from './casas-base.js';
+import { casas } from './casas-ponte.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -162,6 +164,7 @@ export function criarEstado({
     ilhaNova: criarEstadoIlhaNova(),
     companhia: null,
     alem: criarEstadoAlem(),
+    casas: criarEstadoCasas(),
   };
 }
 
@@ -350,6 +353,9 @@ export function acaoPerto(estado, contexto = {}) {
   if (perto(CASA_CORUJA, 12)) {
     return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
   }
+  // Parte 4: o pedido, o brinquedo e a lanterna da casa em obra vêm antes da conversa com o dono dela.
+  const acaoCasa = casas()?.acaoDasCasas?.(estado) ?? null;
+  if (acaoCasa) return acaoCasa;
   // O dragão-lua conversa de até 45 m: perto assim do baú ou do meio do Ninho, quem manda é o lugar
   const acaoAmg = amigoPertoParaFalar(estado, contexto);
   const daLua = acaoAmg?.amigo === 'lua';
@@ -391,7 +397,7 @@ export function executarAcaoE(estado, contexto = {}) {
   const acao = acaoPerto(estado, contexto);
   // Tudo o que é do “Além da névoa” quem faz é a tela. O prefixo vale para todos: com uma lista escrita à mão,
   // as ações da Fase 4 ficaram de fora e o E soltava fogo em vez de conversar.
-  const daTela = acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo) || acao.tipo.startsWith('alem-'));
+  const daTela = acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo) || /^(alem|casas)-/.test(acao.tipo));
   if (acao && (daTela
     || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
@@ -500,7 +506,8 @@ export function dormirNoNinho(estado) {
   const semPasseio = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
   const resAlem = abrirAlemSeNaHora(semPasseio);
   const resJ = alem()?.aplicarSonoJardim?.(resAlem.estado, res.ate);
-  const estadoFinal = resJ?.estado ?? resAlem.estado;
+  const resCasas = abrirCasasSeNaHora(resJ?.estado ?? resAlem.estado);
+  const estadoFinal = resCasas.estado;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
@@ -509,6 +516,7 @@ export function dormirNoNinho(estado) {
     abriuIlha,
     abriuParte3: Boolean(resP3?.abriu),
     abriuAlem: Boolean(resAlem.abriu),
+    abriuCasas: resCasas.abriu,
     eventosAlem: resJ?.eventos ?? [],
   };
 }
@@ -616,18 +624,29 @@ export function passo(estado, entrada, dt, contexto = {}) {
   if (estado.etapa && estado.etapa !== 'jogando') {
     return { estado, eventos: [] };
   }
-  const { estadoDoVoo, eventos } = passoDoVoo(estado.posicao, entrada, dt, {
-    alturaDoChao: alturaDoTerreno,
-    idade: estado.dragao.idade,
-    poderes: estado.poderes,
-    zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
-    carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
-    obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
-    // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
-    velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
-    // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
-    ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
-  });
+  let estadoDoVoo;
+  let eventos;
+  if (estado.casaNuvem?.emCima && casas()?.passoDaNuvem) {
+    const resN = casas().passoDaNuvem(estado, entrada, dt);
+    estado = resN.estado;
+    estadoDoVoo = resN.estado.posicao;
+    eventos = resN.eventos ?? [];
+  } else {
+    ({ estadoDoVoo, eventos } = passoDoVoo(estado.posicao, entrada, dt, {
+      alturaDoChao: alturaDoTerreno,
+      idade: estado.dragao.idade,
+      poderes: estado.poderes,
+      zonaDoCeu: Boolean(estado.posicao?.naZonaDoCeu),
+      carregando: estaCarregandoBloco(estado) || Boolean(estado.ilhaNova?.dados?.carregando) || Boolean(estado.ilhaNova?.parte2?.dados?.carregando),
+      obstaculos: contexto.leve ? obstaculosLeve : obstaculosNormal,
+      // No grande voo com os filhotes, quem decide o limite é o pedaço da expansão (Parte 3).
+      velocidadeMaxima: expansao()?.velocidadeMaximaParte3?.(estado) ?? null,
+      // Na carona da nuvem (Parte 4), o teto sobe até 255 m na zona do céu.
+      tetoExtra: casas()?.tetoDaNuvem?.(estado) ?? null,
+      // No Buraco Azul (folha 2), a parede segura e o Passeio para aos 30 m (W7, W9).
+      ...(alem()?.contextoMergulhoAlem?.(estado) ?? {}),
+    }));
+  }
 
   const tutAtual = { ...(estado.progressoTutorial ?? {}) };
   let tempoNoAr = estado.tempoNoAr ?? 0;
@@ -671,6 +690,11 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (resAlem.abriu) {
       proximo = resAlem.estado;
       eventos.push({ tipo: 'alemAbriu' }, { tipo: 'salvar' });
+    }
+    const resCasas = abrirCasasSeNaHora(proximo);
+    if (resCasas.abriu) {
+      proximo = resCasas.estado;
+      eventos.push({ tipo: 'casasAbriu' }, { tipo: 'salvar' });
     }
   }
 
@@ -900,6 +924,12 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (resAlem1.eventos.length > 0) {
       eventos.push(...resAlem1.eventos);
     }
+  }
+
+  if (proximo.casas?.aberta && casas()?.atualizarCasas) {
+    const resCasa = casas().atualizarCasas(proximo, dt);
+    proximo = resCasa.estado;
+    eventos.push(...resCasa.eventos);
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);

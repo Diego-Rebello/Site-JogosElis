@@ -14,6 +14,7 @@ import { ENTRADAS } from '../dados.js';
 import { espalharMundo } from '../espalhamento.js';
 import { ESTRELAS_DO_MUNDO } from '../estrelas.js';
 import { circuloNaFaixa, obstaculosPerto } from '../obstaculos.js';
+import { assinaturaDosPisos, pisosExtras } from '../pisos.js';
 import { SEGREDOS_DADOS } from '../segredos.js';
 import { alturaDaMalha } from './rios.js';
 
@@ -94,7 +95,7 @@ let gradesProibidas = {}; // uma por folha do mapa
 let assinaturaGradeRelva = null;
 
 function assinaturaIlhasExtras() {
-  return ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}:${(i.marcas ?? []).join('+')}`).join(',');
+  return `${ilhasExtras().map(i => `${i.id}:${i.fase ?? 0}:${(i.marcas ?? []).join('+')}`).join(',')}|${assinaturaDosPisos()}`;
 }
 
 const chaveGrade = (gx, gz) => gx * 4096 + gz;
@@ -181,6 +182,8 @@ function proibirLugaresDaFolha1(grade) {
   for (const l of LUGARES) {
     if (l.plano) inserirDisco(grade, l.x, l.z, l.plano);
   }
+  // A base das casas da Parte 4: sem a clareira, o capim fura o piso.
+  for (const p of pisosExtras()) inserirDisco(grade, p.x, p.z, p.clareira);
   const fumarolas = misteriosa?.semCapim?.fumarolas ?? expansao()?.FUMAROLAS ?? [];
   if ((misteriosa?.fase ?? 0) >= 1) {
     for (const f of fumarolas) {
@@ -481,6 +484,7 @@ export function criarRelva(cena, { qualidade = 'normal', folha = 1 } = {}) {
   let ultimoX = Infinity;
   let ultimoZ = Infinity;
   let pendente = false;
+  let pisosUsados = assinaturaDosPisos();
 
   if (ativo) garantirGradeProibida(folha);
 
@@ -542,6 +546,14 @@ export function criarRelva(cena, { qualidade = 'normal', folha = 1 } = {}) {
     capim.visible = !alto;
     flores.visible = !alto;
     if (alto) return;
+
+    // As casas apareceram no meio do jogo: as quadras já plantadas ali são refeitas, sem capim.
+    if (pisosUsados !== assinaturaDosPisos()) {
+      pisosUsados = assinaturaDosPisos();
+      cache.clear();
+      ultimoX = Infinity;
+      ultimoZ = Infinity;
+    }
 
     const distMove = Math.hypot(foco.x - ultimoX, foco.z - ultimoZ);
     if (!imediato && !pendente && distMove < 3.5) return;
