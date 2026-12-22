@@ -261,7 +261,7 @@ try {
   await esperar(250);
   await clicar('.casa-painel .botao-primario');
   await esperar(400);
-  await irAoPontoDaCasa('lua', H.lua.pedido.pe[0], H.lua.pedido.pe[1], 'apagar a lanterna', 4.5);
+  await irAoPontoDaCasa('lua', H.lua.pedido.pe[0], H.lua.pedido.pe[1], 'apagar o lampião', 4.5);
   await ate(async () => pedacoCasas.passoDaCasa(await estado(), 'lua') === 'luz', 15000);
   await irAoPontoDaCasa('lua', pedacoCasas.PECAS.lua.lanterna.x, pedacoCasas.PECAS.lua.lanterna.z, 'acender a luz', 4.2);
   await clicar(BOTAO_DO_BALAO);
@@ -275,8 +275,20 @@ try {
     12000,
   );
   conferir('voo real até ceu-4 disparou a cena sete-luzes', abriuCenaOuModal);
-  const abriuConstelacao = await ate(() => visivel('.constelacao-modal'), 26000);
+  // A cena inteira, sem pular: cada um dos 7 fala na hora da sua luz.
+  const falaram = new Set();
+  const abriuConstelacao = await ate(async () => {
+    const quem = (await textoDe('#hud-coruja-conversa')).split(':')[0].trim();
+    if (quem) falaram.add(quem);
+    return visivel('.constelacao-modal');
+  }, 45000);
   conferir('modal da constelação abriu após a cena', abriuConstelacao);
+  const nomes = pedacoCasas.DONOS_DAS_CASAS ?? pedacoCasas.CASAS_PRONTAS;
+  const agora = await estado();
+  const mudos = nomes.map(id => pedacoCasas.nomeDoDono(agora, id)).filter(n => !falaram.has(n));
+  conferir('os 7 falaram na cena', mudos.length === 0, mudos.length ? `faltou ${mudos.join(', ')}` : [...falaram].join(', '));
+  const naTela = seletor => avaliar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)})?.getBoundingClientRect(); return Boolean(r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight); })()`);
+  conferir('botão “Subir as estrelas!” cabe na tela', await naTela('.constelacao-modal .botao-primario'));
 
   if (comMouse) {
     await clicar('.constelacao-luzes button:nth-child(1)');
@@ -289,21 +301,34 @@ try {
     await apertar('Digit2');
     await apertar('Digit3');
   }
-  const stConst = await avaliar('({ txt: document.querySelector(".constelacao-modal .casa-nota")?.innerText ?? "", dis: Boolean(document.querySelector(".constelacao-modal .botao-primario")?.disabled) })');
-  conferir('linhas desenhadas na constelação', !stConst.dis, `${stConst.txt} · dis=${stConst.dis}`);
+  const conta = await textoDe('.constelacao-conta');
+  conferir('linhas desenhadas na constelação', conta.startsWith('2 de 12'), conta);
+  if (fotos) await foto(`c-${nivel}-constelacao`);
   await clicar('.constelacao-modal .botao-primario');
-  const abriuCartao = await ate(() => visivel('.sete-casas-cartao'), 4000);
+  conferir('salvou o fim antes da cena das estrelas', await ate(async () => (await estado())?.casas?.etapa === 'fim', 2000));
+  await esperar(7600);
+  if (fotos) await foto(`c-${nivel}-luzes-sobem`);
+  const abriuCartao = await ate(() => visivel('.sete-casas-cartao'), 12000);
   conferir('cartão As sete casas abriu', abriuCartao);
   conferir('etapa virou fim', (await estado()).casas.etapa === 'fim');
+  conferir('cartão inteiro na tela', await naTela('#titulo-sete-casas') && await naTela('.sete-casas-cartao .botao-primario'));
   if (fotos) await foto(`c-${nivel}-cartao-final`);
+  await apertar('KeyF');
+  await esperar(500);
+  conferir('F tira a foto sem fechar o cartão', await visivel('.sete-casas-cartao'));
 
   // Recarrega e testa tecla V + refazer constelação na luneta
   await j.recarregar();
   await esperar(600);
   conferir('constelação persistiu ao recarregar', Boolean((await estado())?.casas?.constelacao?.linhas?.length));
+  // O V olha para cima do lado em que ela está virada: antes, sempre girava para o norte.
   await prender(['KeyV']);
-  await esperar(500);
+  await esperar(1200);
+  const olhar = await avaliar('(() => { const e = window.__cena.camera.matrixWorld.elements; return { x: -e[8], z: -e[10] }; })()');
   await soltar();
+  const rumoDela = ((await estado()).posicao.direcao * Math.PI) / 180;
+  const alinhado = (olhar.x * Math.sin(rumoDela) - olhar.z * Math.cos(rumoDela)) / (Math.hypot(olhar.x, olhar.z) || 1);
+  conferir('o V olha para o lado em que ela está virada', alinhado > 0.6, alinhado.toFixed(2));
 
   await irAoPontoDaCasa('lua', pedacoCasas.PECAS.lua.luneta.x, pedacoCasas.PECAS.lua.luneta.z, 'refazer constelação', 3.2);
   const abriuRefazer = await ate(() => visivel('.constelacao-modal'), 4000);

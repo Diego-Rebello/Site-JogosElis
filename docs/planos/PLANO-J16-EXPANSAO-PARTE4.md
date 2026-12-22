@@ -5,8 +5,8 @@
 > Vem depois de [Os filhotes voam](PLANO-J16-EXPANSAO-PARTE3.md) (Parte 3) e do
 > [Além da névoa](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). É a terceira história do jogo depois do Festival.
 >
-> **Estado (2026-12-22): as Fases A, B e C estão prontas (R9 e etapas 4A a 4K; a Fase B revista em 2026-12-22) na branch `j16-expansao-parte4`, sem push, e esperam
-> o ok do Diego para ir à `main`.** O que foi feito está no fim das seções das Fases A, B e C. O Diego decidiu Y1 a Y16 em
+> **Estado (2026-12-22): as Fases A, B e C estão prontas (R9 e etapas 4A a 4K; as Fases B e C revistas em 2026-12-22) e foram para
+> a `main` em 2026-12-22, com o ok do Diego.** O que foi feito está no fim das seções das Fases A, B e C. O Diego decidiu Y1 a Y16 em
 > 2026-12-21, **todas como recomendado** (seção 2), com o ajuste abaixo.
 >
 > **Ajuste do Diego em 2026-12-21: a Elis vai para o 4.º ano, e não para o 5.º.** Todo o conteúdo passou para o 4.º ano
@@ -672,7 +672,7 @@ horas da foto (12 h, meia volta; 6 h, um quarto de volta); a bússola some e
 
 #### Como ficou a Fase C (2026-12-22)
 
-- **4H** (`casa-cristal.js`, `cena/pecas-casas-c.js`, `periscopio.svg`): a casa do cristal, “O caminho da luz”, com os 3 tabuleiros testados por força bruta (64, 512 e 4.096 combinações → exatamente 1 solução única cada, usando todos os cristais, sem loop infinito), foco preservado ao trocar o rumo (`data-foco`), periscópio ao lado da gruta e gerador de caminho livre (`gerarTabuleiroLivre`, 30 sementes validadas).
+- **4H** (`casa-cristal.js`, `cena/pecas-casas-c.js`, `periscopio.svg`): a casa do cristal, “O caminho da luz”, com os 3 tabuleiros testados por força bruta (64, 512 e 4.096 combinações → exatamente 1 solução única cada, usando todos os cristais, sem loop infinito), foco preservado ao trocar o rumo (`data-foco`), periscópio ao lado da gruta e gerador de caminho livre (`gerarTabuleiroLivre`).
 - **4I** (`casa-lua.js`, `luneta.svg`): a casa da lua, “O observatório”, aberta apenas após as outras 6 luzes e só de noite (com “Dormir até a noite” de dia). Geometria exata do Cruzeiro do Sul (`4,5` palitos = `180,33°`, `< 1°` do sul), bússola que some apenas durante `'sul'` e sempre volta em `'comparar'`, ao fechar ou ao recarregar (`hud.definirBussolaOculta`), e foto longa das estrelas com arcos em **Δ +2 chamadas** (`12 h = π`, `6 h = π/2`).
 - **4J** (`sete-luzes.js`, `cena/ceu.js`, `cena/camera.js`): a noite das sete luzes com voo em V dos 7 jovens até `ceu-4`, cena final em `(-45, 235, -60)` com linha de visão livre até as 7 lanternas (e 7 cortes em movimento reduzido), modal de constelação (`1–7` / clique, até 12 linhas, nome com sugestão padrão), `casas.etapa = 'fim'` salvo **antes** do cartão **“As sete casas”**, e constelação ao norte (`32°`, ≥ `30°` da Lua e ≥ `82°` do Cruzeiro, Três Marias e Vênus) olhável pela tecla `V`.
 - **4K** (`parte3.js`, `caderno-tela.js`, `casas-passos.js`): as 7 casas entram nos pedidos de passeio só depois do `fim` (os 40 pedidos anteriores ficam intactos e na mesma ordem → **47 pedidos**), botão “Ver cartão: As sete casas” na aba do caderno, refazer constelação na luneta (com o Luar em `[-2.2, 4.2]`, longe da luneta) e **24 de 24 entradas** na aba “As Sete Casas” (total **181**, com 96 originais, 29 na Ilha Misteriosa e 32 em Além da Névoa intactos).
@@ -694,6 +694,45 @@ horas da foto (12 h, meia volta; 6 h, um quarto de volta); a bússola some e
 - **Pedaços:** principal **506,48 kB** (gzip 172,49 kB), `casas` **164,06 kB** (gzip 58,41 kB), `expansao` **239,47 kB** (gzip 80,72 kB), `alem` **233,70 kB** (gzip 76,92 kB), SW **485** itens.
 - **Capturas:** `docs/planos/j16-parte4-r11/capturas/` (cristal, lua, foto das estrelas, noite das sete luzes, constelação ao norte, Santuário e cartões finais).
 - **Diferenças do que estava escrito:** a R11 não foi feita antes da implementação; as capturas de `medir-fase-c.mjs` e `piloto-fase-c.mjs` acompanham a entrega aguardando o ok do Diego.
+
+#### Revisão da Fase C (Claude, 2026-12-22)
+
+Joguei a fase inteira e olhei cada tela em 1366 × 768. As contas do 4.º ano, o salvo e os 47 pedidos estavam certos. O
+que estava errado, e já foi corrigido:
+
+- **Cristal.** “Novo caminho” repetia sempre os mesmos 2 quadros: 4 dos 5 desenhos tinham uma pedra no próprio caminho e
+  caíam no quadro reserva. Agora cada quadro é sorteado, tem **uma** solução só e nunca repete o anterior. A mesa 3D não
+  tinha pedras, porta nem norte, e ficava torta em relação à bússola: agora é igual ao painel. O painel cortava o “Sair”.
+  As setas ← e → giram o cristal. O periscópio olhava de dentro do paredão; agora olha por cima dele e diz para que lado.
+- **Lua.** A casa tapava metade do céu do sul, e os palitos só existiam num desenho do painel. A casa virou para o sul, e
+  os palitos, o ponto do sul e a marca ficam **no céu**, sobre o Cruzeiro de verdade. Na comparação, a bússola mostrava NE
+  em vez de S. O texto “2 de 4,5” usava vírgula (fora do 4.º ano). O pedido era apagar uma lanterna que já estava apagada:
+  agora é o **lampião da obra**, que está aceso. De dia, o E na luneta abria o brinquedo; agora oferece dormir.
+- **O voo em V.** Os 7 trocavam de ideia a cada quadro (vaivém), atravessavam uma ilha do céu e ficavam parados no ar de
+  dia. Agora decolam de onde moram, sobem pela **corrente de ar** (o caminho que ela também usa), esperam dando voltas e
+  voltam para casa de manhã. A pista avisa da corrente de ar.
+- **A volta pelas 7 luzes.** A câmera saltava, e só 3 dos 7 falavam, atrasados. Agora é uma volta só, sempre para a
+  direita, com cada um falando na hora da sua luz (33 s; Esc pula).
+- **Faltava o passo 5 da seção 3.3**, “as luzes sobem e viram estrelas”: é a cena nova `luzes-sobem` (9 s), com ela e os
+  7 no ar. O fim continua salvo antes dela.
+- **Constelação e cartão.** O botão “Subir as estrelas!” ficava fora da tela; as luzes só se distinguiam pela cor (agora
+  têm número); o cartão não respondia ao F e não abria na folha 2.
+- **Tecla V.** Com a constelação no céu, o V sempre girava para o norte, e não dava mais para ver o Cruzeiro nem a Lua.
+  Agora só mira a constelação quando ela já olha para esse lado.
+- **Caderno.** Dois “De verdade” não eram fatos reais; troquei por andorinhas e pelas luzes vistas do espaço.
+
+**Piloto depois da revisão:** 42 de 42 em cada um dos 3 níveis, sem erro de console. Agora ele confere também se os 7 falam,
+se os botões cabem na tela, a tecla F e para onde o V olha. **Medidas de depois** (valem no lugar das de cima; mesma máquina):
+
+| Ponto | Sem casas | Com casa / cena |
+|---|---|---|
+| Cristal, para a gruta (10 h) | 91 · 156.676 | 102 · 174.034 |
+| Lua, para o observatório (22 h) | 193 · 480.302 | 207 · 494.206 |
+| Foto das estrelas, com e sem os arcos no mesmo quadro (teto ≤ +2) | 157 · 325.011 | 159 · 325.395 (**Δ +2**) |
+| Noite das sete luzes, **pior quadro da volta** (teto ≤ 330) | — | **293 · 513.767** |
+
+O número de antes (272) era só do primeiro quadro, com a cena parada. Pedaços: principal **508,21 kB** (gzip 173,01 kB),
+`casas` **174,10 kB** (gzip 62,53 kB). `npm run conferir`: 34 páginas, 0 com erro.
 
 ---
 

@@ -15,8 +15,9 @@ import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
 import { criarElemento as el } from './elementos.js';
+import { expansao } from './expansao-ponte.js';
 import {
-  PONTOS_CONSTELACAO, SUGESTOES_CONSTELACAO, alternarLinhaConstelacao, nomeFinalConstelacao, podeConfirmarConstelacao,
+  PONTOS_CONSTELACAO, SUGESTOES_CONSTELACAO, alternarLinhaConstelacao, nomeFinalConstelacao, podeConfirmarConstelacao, posicaoNoDesenho,
 } from './sete-luzes.js';
 
 const tecla = texto => el('kbd', { texto });
@@ -233,26 +234,32 @@ export function criarTelasDasCasas({
     ctx.fillStyle = '#071029';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = 'rgba(255, 240, 168, 0.9)';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     for (const [a, b] of linhas) {
-      const pa = PONTOS_CONSTELACAO[a];
-      const pb = PONTOS_CONSTELACAO[b];
-      if (!pa || !pb) continue;
+      if (!PONTOS_CONSTELACAO[a] || !PONTOS_CONSTELACAO[b]) continue;
+      const pa = posicaoNoDesenho(a, w, h);
+      const pb = posicaoNoDesenho(b, w, h);
       ctx.beginPath();
-      ctx.moveTo(pa.u * w, pa.v * h);
-      ctx.lineTo(pb.u * w, pb.v * h);
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
       ctx.stroke();
     }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 22px sans-serif';
     for (const pt of PONTOS_CONSTELACAO) {
-      const x = pt.u * w;
-      const y = pt.v * h;
+      const { x, y } = posicaoNoDesenho(pt.indice, w, h);
+      const marcada = selecionado === pt.indice;
       ctx.beginPath();
-      ctx.arc(x, y, selecionado === pt.indice ? 11 : 7, 0, Math.PI * 2);
+      ctx.arc(x, y, marcada ? 21 : 17, 0, Math.PI * 2);
       ctx.fillStyle = `#${pt.cor.toString(16).padStart(6, '0')}`;
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = marcada ? 6 : 3;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
+      // O mesmo número do botão: a cor sozinha não diz qual é.
+      ctx.fillStyle = '#0a1530';
+      ctx.fillText(String(pt.indice + 1), x, y + 1);
     }
   }
 
@@ -268,8 +275,9 @@ export function criarTelasDasCasas({
     const estado = obterEstado();
     let linhas = Array.isArray(estado.casas?.constelacao?.linhas) ? estado.casas.constelacao.linhas.map(l => [...l]) : [];
     let escolhido = null;
-    const canvas = el('canvas', { width: 420, height: 190, class: 'constelacao-canvas', role: 'img', 'aria-label': 'As sete luzes do arquipélago' });
-    const contador = el('p', { class: 'casa-nota', role: 'status' });
+    const canvas = el('canvas', { width: 640, height: 400, class: 'constelacao-canvas', role: 'img', 'aria-label': 'As sete luzes do arquipélago' });
+    let recado = '';
+    const contador = el('p', { class: 'constelacao-conta', role: 'status' });
     const input = el('input', {
       id: 'constelacao-nome', type: 'text', maxLength: 24,
       value: estado.casas?.constelacao?.nome || SUGESTOES_CONSTELACAO[0],
@@ -281,6 +289,7 @@ export function criarTelasDasCasas({
       fazer: () => {
         if (!podeConfirmarConstelacao(linhas)) {
           aviso.textContent = 'Ligue pelo menos 2 luzes para formar a sua constelação.';
+          botoesLuzes.querySelector('button')?.focus();
           return;
         }
         const nome = nomeFinalConstelacao(input.value);
@@ -291,8 +300,8 @@ export function criarTelasDasCasas({
     const atualizarUI = () => {
       desenharConstelacaoEmCanvas(canvas, linhas, { selecionado: escolhido });
       contador.textContent = `${linhas.length} de ${MAX_LINHAS_DA_CONSTELACAO} linhas`
-        + (escolhido !== null ? ` · Luz ${escolhido + 1} marcada: escolha outra para ligar.` : ' · Escolha duas luzes para ligar.');
-      btnOk.disabled = !podeConfirmarConstelacao(linhas);
+        + (escolhido !== null ? ` · Luz ${escolhido + 1} marcada: escolha outra para ligar.` : ` · ${recado || 'Escolha duas luzes para ligar.'}`);
+      botoesLuzes.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === escolhido ? 'true' : 'false'));
       if (podeConfirmarConstelacao(linhas)) aviso.textContent = '';
     };
     const tocarPonto = (idx) => {
@@ -302,7 +311,11 @@ export function criarTelasDasCasas({
       } else if (escolhido === idx) {
         escolhido = null;
       } else {
+        const antes = linhas.length;
         linhas = alternarLinhaConstelacao(linhas, escolhido, idx);
+        if (linhas.length < antes) recado = `A linha entre ${escolhido + 1} e ${idx + 1} foi apagada.`;
+        else if (linhas.length === antes) recado = `As ${MAX_LINHAS_DA_CONSTELACAO} linhas já foram usadas. Apague uma para trocar.`;
+        else recado = '';
         escolhido = null;
       }
       atualizarUI();
@@ -316,12 +329,13 @@ export function criarTelasDasCasas({
       el('button', { type: 'button', class: 'nevoa-sugestao', texto: s, fazer: () => { input.value = s; input.focus(); } })));
     canvas.addEventListener('click', (e) => {
       const rect = canvas.getBoundingClientRect();
-      const ux = (e.clientX - rect.left) / rect.width;
-      const uy = (e.clientY - rect.top) / rect.height;
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
       let mais = null;
-      let menor = 0.1;
+      let menor = 48;
       for (const pt of PONTOS_CONSTELACAO) {
-        const d = Math.hypot(ux - pt.u, uy - pt.v);
+        const q = posicaoNoDesenho(pt.indice, canvas.width, canvas.height);
+        const d = Math.hypot(x - q.x, y - q.y);
         if (d < menor) { menor = d; mais = pt.indice; }
       }
       if (mais !== null) tocarPonto(mais);
@@ -331,19 +345,22 @@ export function criarTelasDasCasas({
     },
       el('div', { class: 'cartao-modal constelacao-modal' },
         el('h2', { id: 'titulo-constelacao', texto: refazer ? 'Refazer a constelação' : 'Desenhe a sua constelação' }),
-        canvas,
-        contador,
-        botoesLuzes,
-        el('div', { class: 'constelacao-acoes-linha' },
-          el('button', { type: 'button', class: 'aviso-botao', texto: 'Desfazer última', fazer: () => { linhas = linhas.slice(0, -1); escolhido = null; atualizarUI(); } }),
-          el('button', { type: 'button', class: 'aviso-botao', texto: 'Limpar tudo', fazer: () => { linhas = []; escolhido = null; atualizarUI(); } })),
-        el('label', { for: 'constelacao-nome', texto: 'Nome da constelação:' }),
-        input,
-        sugestoes,
+        el('div', { class: 'constelacao-desenho' }, canvas, contador),
+        el('div', { class: 'constelacao-lado' },
+          botoesLuzes,
+          el('div', { class: 'constelacao-acoes-linha' },
+            el('button', { type: 'button', class: 'aviso-botao', texto: 'Desfazer', fazer: () => { linhas = linhas.slice(0, -1); escolhido = null; recado = ''; atualizarUI(); } }),
+            el('button', { type: 'button', class: 'aviso-botao', texto: 'Limpar tudo', fazer: () => { linhas = []; escolhido = null; recado = ''; atualizarUI(); } })),
+          el('label', { for: 'constelacao-nome', texto: 'Nome da constelação:' }),
+          input,
+          sugestoes),
         aviso,
         el('div', { class: 'acoes-modal' },
-          el('button', { type: 'button', class: 'aviso-botao', texto: 'Cancelar', fazer: () => { tocar('clique'); fecharConstelacao(); } }),
+          el('button', { type: 'button', class: 'aviso-botao', texto: refazer ? 'Deixar como está' : 'Desenhar depois', fazer: () => { tocar('clique'); fecharConstelacao(); } }),
           btnOk)));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); btnOk.click(); }
+    });
     atualizarUI();
     document.body.append(constelacaoModal);
     constelacaoModal.querySelector('.constelacao-luzes button')?.focus();
@@ -356,14 +373,19 @@ export function criarTelasDasCasas({
     aoFechar();
   }
 
+  function chipDoFilhote(id) {
+    const chip = expansao()?.criarChipFilhote?.(id, 52);
+    return chip ?? el('span', { 'aria-hidden': 'true' });
+  }
+
   function abrirCartaoSeteCasas() {
     if (cartaoFinal) return;
     const estado = obterEstado();
     const cons = estado.casas?.constelacao ?? { nome: SUGESTOES_CONSTELACAO[0], linhas: [] };
-    const canvas = el('canvas', { width: 460, height: 240, class: 'constelacao-canvas', role: 'img', 'aria-label': `Constelação ${cons.nome}` });
+    const canvas = el('canvas', { width: 640, height: 300, class: 'constelacao-canvas', role: 'img', 'aria-label': `Constelação ${cons.nome}` });
     desenharConstelacaoEmCanvas(canvas, cons.linhas ?? []);
     const lista = el('ul', { class: 'sete-casas-lista' }, ...DONOS_DAS_CASAS.map(id =>
-      el('li', {}, el('b', { texto: nomeDoDono(estado, id) }), el('small', { texto: CASAS[id].lugar }))));
+      el('li', {}, chipDoFilhote(id), el('b', { texto: nomeDoDono(estado, id) }), el('small', { texto: CASAS[id].lugar }))));
     const btnOk = el('button', {
       type: 'button', class: 'botao-primario', texto: 'Continuar explorando',
       fazer: () => { tocar('clique'); fecharCartaoSeteCasas(); },
@@ -405,6 +427,7 @@ export function criarTelasDasCasas({
       if (cartaoFinal) {
         if (e.code === 'Escape') { e.preventDefault(); tocar('clique'); fecharCartaoSeteCasas(); }
         else if (e.code === 'Tab') prenderFoco(e, cartaoFinal);
+        else if (e.code === 'KeyF') { e.preventDefault(); tocar('clique'); aoTirarFoto(); }
         return true;
       }
       if (constelacaoModal) {

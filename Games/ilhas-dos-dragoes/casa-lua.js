@@ -26,8 +26,8 @@ export const FALAS_LUA = Object.freeze({
   sul: 'Sem bússola! Ponha o palito no braço maior do Cruzeiro do Sul e repita para baixo: 4 palitos e mais meio.',
   comparar: 'Veja só! A bússola voltou: o ponto que você achou pelas estrelas é o sul de verdade!',
   foto: 'Agora deixe a luneta aberta olhando para esse ponto: as estrelas vão desenhar arcos no céu!',
-  pedido: 'Agora chegue perto do anel laranja e me peça: apagar a lanterna!',
-  depois: 'Escureceu! Agora o céu inteiro brilha daqui de cima!',
+  pedido: 'Falta apagar o lampião da obra, para o céu ficar bem escuro. Chegue perto do anel laranja e me peça!',
+  depois: 'Escureceu! Agora dá para ver muito mais estrelas!',
   luz: 'Está pronto! Vamos acender a sétima e última lanterna juntos?',
   cresceu: 'As sete luzes estão acesas! A Coruja já está nos esperando para a noite das sete luzes!',
   pai: 'Você achou o sul pelas estrelas e abriu o céu do Ninho! Que lindo!',
@@ -35,9 +35,13 @@ export const FALAS_LUA = Object.freeze({
 });
 
 export const DICAS_LUA = Object.freeze({
-  sul: Object.freeze([
+  palitos: Object.freeze([
     'Conte os palitos para baixo a partir do pé do Cruzeiro: 1, 2, 3, 4 e mais meio.',
-    'O sul fica logo abaixo da ponta do último palito, bem no horizonte!',
+    'Ainda faltam palitos! Quantos você já pôs?',
+  ]),
+  marca: Object.freeze([
+    'Desça os olhos reto da ponta do último palito até o horizonte. A marca está bem embaixo?',
+    'Para que lado a marca precisa andar para ficar embaixo do último palito?',
   ]),
   horas: Object.freeze([
     'Das 20 h até a meia-noite são 4 horas. Depois, da meia-noite até as 2 h, são mais 2 horas.',
@@ -156,7 +160,14 @@ export function montarCristalNaLuneta(b) {
   return { ...b, f: 'sul', e: 0 };
 }
 
-/** Põe mais 1 palito (ou 0,5 no último, chegando em 4,5). */
+/** O que o botão do palito diz. Sem vírgula: ela conta palitos (regra do 4.º ano). */
+export function rotuloDoPalito(b) {
+  if (b.p >= PALITOS_DO_SUL) return '4 palitos e meio!';
+  if (b.p >= 4) return 'Pôr mais meio palito';
+  return `Pôr o ${Math.floor(b.p) + 1}.º palito`;
+}
+
+/** Põe mais 1 palito (ou meio, no último). */
 export function porPalito(b) {
   if (b.f !== 'sul') return b;
   const prox = b.p < 4 ? Math.min(4, b.p + 1) : PALITOS_DO_SUL;
@@ -213,8 +224,8 @@ export function responderParteDia(b, escolhaId, nivel = 'aventura') {
 
 export function dicaDaLua(b, nivel = 'aventura') {
   if (b.f === 'sul' && b.e > 0) {
-    if (b.p < PALITOS_DO_SUL) return DICAS_LUA.sul[0];
-    return DICAS_LUA.sul[b.e % DICAS_LUA.sul.length];
+    const lista = b.p < PALITOS_DO_SUL ? DICAS_LUA.palitos : DICAS_LUA.marca;
+    return lista[(b.e + 1) % lista.length];
   }
   if (b.f === 'pergunta' && b.e > 0) {
     const lista = b.s === 'horas' ? DICAS_LUA.horas : DICAS_LUA.parte;

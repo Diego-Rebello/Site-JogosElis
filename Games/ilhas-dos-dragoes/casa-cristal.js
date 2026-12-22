@@ -57,7 +57,9 @@ const RUMOS_INICIAIS = Object.freeze({
   desafio: Object.freeze(['L', 'L', 'L', 'L']),
 });
 
+/** Quanto o periscópio vira para cada lado (rad) e a que altura ele olha: acima do paredão que fica ao sul da gruta. */
 export const PERISCOPIO_ANGULO_MAX = 1.25;
+export const PERISCOPIO_ALTURA = 30;
 
 export const FALAS_CRISTAL = Object.freeze({
   problema: 'Minha gruta é linda, mas é escura demais! Quero trazer a luz do Sol lá para dentro.',
@@ -86,6 +88,7 @@ export const DICAS_CRISTAL = Object.freeze({
   ]),
   porta: Object.freeze([
     'Quase lá! Veja se todos os cristais ajudaram a levar a luz até a porta.',
+    'A luz chegou, mas algum cristal ficou apagado. Qual deles?',
   ]),
   geral: Object.freeze([
     'Comece pelo cristal onde o raio entra pelo oeste.',
@@ -174,63 +177,77 @@ export function resolveuTabuleiro(tabuleiro, rumos) {
  * Gera um tabuleiro 6×6 para brincar depois da casa pronta, sempre com solução verificada por `tracarRaio`
  * e usando todos os 3 cristais.
  */
-export function gerarTabuleiroLivre(semente = 1) {
-  const sorteio = criarSorteio(40801 + Math.max(0, Math.floor(semente)) * 977);
-  const tamanho = 6;
-  const bases = [
-    {
-      entradaLin: 2,
-      cristais: [[2, 2], [2, 4], [4, 2]],
-      porta: [4, 0],
-      pedras: [[3, 2], [1, 4], [4, 4]],
-      solucao: ['S', 'NE', 'N'],
-    },
-    {
-      entradaLin: 1,
-      cristais: [[1, 1], [1, 4], [4, 4]],
-      porta: [4, 1],
-      pedras: [[2, 1], [3, 4], [2, 2]],
-      solucao: ['S', 'L', 'N'],
-    },
-    {
-      entradaLin: 4,
-      cristais: [[2, 4], [2, 1], [5, 1]],
-      porta: [5, 4],
-      pedras: [[3, 4], [2, 2], [4, 2]],
-      solucao: ['N', 'L', 'S'],
-    },
-    {
-      entradaLin: 2,
-      cristais: [[1, 2], [3, 0], [3, 3]],
-      porta: [5, 3],
-      pedras: [[2, 2], [3, 1], [4, 0]],
-      solucao: ['NE', 'S', 'L'],
-    },
-    {
-      entradaLin: 3,
-      cristais: [[2, 3], [2, 1], [4, 3]],
-      porta: [4, 5],
-      pedras: [[3, 3], [2, 0], [5, 3]],
-      solucao: ['N', 'SE', 'S'],
-    },
-  ];
-  const escolha = bases[Math.floor(sorteio() * bases.length) % bases.length];
-  // Espelha horizontalmente (ou não) e mantém sempre a solução válida conferida.
-  const espelharV = sorteio() > 0.5;
-  const invV = { N: 'S', S: 'N', NE: 'SE', SE: 'NE', NO: 'SO', SO: 'NO', L: 'L', O: 'O' };
-  const mapLin = l => (espelharV ? tamanho - 1 - l : l);
-  const mapRumo = r => (espelharV ? invV[r] : r);
+export function gerarTabuleiroLivre(semente = 1, anterior = null) {
+  const tab = sortearTabuleiro(semente);
+  // “Novo caminho” nunca devolve o que ela acabou de resolver.
+  for (let k = 1; anterior && k < 40; k += 1) {
+    const outro = k === 1 ? tab : sortearTabuleiro(semente + k * 101);
+    if (JSON.stringify(outro) !== JSON.stringify(anterior)) return outro;
+  }
+  return tab;
+}
 
-  const tab = {
-    tamanho,
-    entradaLin: mapLin(escolha.entradaLin),
-    cristais: escolha.cristais.map(([c, l]) => [c, mapLin(l)]),
-    porta: [escolha.porta[0], mapLin(escolha.porta[1])],
-    pedras: escolha.pedras.map(([c, l]) => [c, mapLin(l)]),
-    solucao: escolha.solucao.map(mapRumo),
-  };
-  if (resolveuTabuleiro(tab, tab.solucao)) return tab;
-  return { tamanho, ...bases[0] };
+/** Quantas combinações de rumos resolvem o tabuleiro (512 para 3 cristais). */
+export function contarSolucoes(tabuleiro, parar = Infinity) {
+  const n = tabuleiro.cristais.length;
+  const total = IDS_RUMOS_CRISTAL.length ** n;
+  let achadas = 0;
+  for (let k = 0; k < total && achadas < parar; k += 1) {
+    const rumos = [];
+    for (let i = 0, resto = k; i < n; i += 1, resto = Math.floor(resto / 8)) rumos.push(IDS_RUMOS_CRISTAL[resto % 8]);
+    if (resolveuTabuleiro(tabuleiro, rumos)) achadas += 1;
+  }
+  return achadas;
+}
+
+/**
+ * Desenha o caminho primeiro (entrada → 3 cristais → porta) e só depois espalha as pedras fora dele. Só vale o quadro
+ * com uma solução; em 400 tentativas sem sorte, fica o quadro da Aventura, que já foi conferido.
+ */
+function sortearTabuleiro(semente) {
+  const sorteio = criarSorteio(40801 + Math.max(0, Math.floor(semente)) * 977);
+  const inteiro = (de, ate) => de + Math.floor(sorteio() * (ate - de + 1));
+  const tamanho = 6;
+  for (let tentativa = 0; tentativa < 400; tentativa += 1) {
+    const entradaLin = inteiro(1, tamanho - 2);
+    let col = inteiro(1, 3);
+    let lin = entradaLin;
+    let chegou = 'L';
+    const usadas = new Set();
+    for (let c = 0; c <= col; c += 1) usadas.add(chavePos(c, lin));
+    const cristais = [[col, lin]];
+    const solucao = [];
+    let porta = null;
+    while (solucao.length < 3) {
+      const r = RUMOS_CRISTAL[inteiro(0, 7)];
+      const de = RUMO_CRISTAL_POR_ID[chegou];
+      const passos = inteiro(2, 4);
+      const casas = [];
+      for (let k = 1; k <= passos; k += 1) casas.push([col + r.dx * k, lin + r.dy * k]);
+      const [fc, fl] = casas[passos - 1];
+      const segueReto = r.id === chegou;
+      const voltaAtras = r.dx === -de.dx && r.dy === -de.dy;
+      if (segueReto || voltaAtras || fc < 0 || fl < 0 || fc >= tamanho || fl >= tamanho
+        || casas.some(([c, l]) => usadas.has(chavePos(c, l)))) break;
+      for (const [c, l] of casas) usadas.add(chavePos(c, l));
+      solucao.push(r.id);
+      chegou = r.id;
+      [col, lin] = [fc, fl];
+      if (solucao.length < 3) cristais.push([col, lin]);
+      else porta = [col, lin];
+    }
+    if (!porta) continue;
+    const pedras = [];
+    for (let k = 0; k < 40 && pedras.length < 4; k += 1) {
+      const p = [inteiro(0, tamanho - 1), inteiro(0, tamanho - 1)];
+      if (usadas.has(chavePos(...p))) continue;
+      usadas.add(chavePos(...p));
+      pedras.push(p);
+    }
+    const tab = { tamanho, entradaLin, cristais, porta, pedras, solucao };
+    if (contarSolucoes(tab, 2) === 1) return tab;
+  }
+  return TABULEIROS_CRISTAL.aventura;
 }
 
 /** Lê o estado salvo do brinquedo (ou começa com os cristais apontando para o lado inicial). */
@@ -256,6 +273,13 @@ export function lerBrinquedoCristal(dados = {}, nivel = 'aventura') {
 /** Salva de forma compacta (bem abaixo de 180 letras JSON). */
 export function guardarBrinquedoCristal(b) {
   return { f: b.f, r: [...b.r], c: b.c, e: b.e };
+}
+
+/** Gira o cristal escolhido: `passo` 1 é para a direita, como o ponteiro do relógio. */
+export function girarCristal(b, passo, tabuleiro) {
+  const n = IDS_RUMOS_CRISTAL.length;
+  const i = IDS_RUMOS_CRISTAL.indexOf(b.r[b.c]);
+  return definirRumoCristal(b, b.c, IDS_RUMOS_CRISTAL[(((i + passo) % n) + n) % n], tabuleiro);
 }
 
 export function escolherCristal(b, indice, tabuleiro) {

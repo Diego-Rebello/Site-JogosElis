@@ -1338,7 +1338,8 @@ export function textoDoPedido(estado, { entrada, doDia }, nivel = estado?.nivel 
   if (!pt) return `Quero ver ${nome}!`;
   if (nivel === 'passeio' && naIlha) return `Quero ver ${nome}! ${sujeito} ${naIlha}. A seta mostra o caminho!`;
   // Nas Ilhas do Céu, só o quadrado levaria ela para o chão embaixo.
-  const onde = `${e.ilha === 'ceu' ? `${naIlha}, ` : ''}no quadrado ${quadradoDe(pt.x, pt.z)}`;
+  const noAlto = ['ceu', 'casas-ceu'].includes(e.ilha);
+  const onde = `${noAlto ? `${naIlha}, ` : ''}no quadrado ${quadradoDe(pt.x, pt.z)}`;
   if (nivel === 'desafio') return `Quero ver ${nome}! ${sujeito} ${onde}.`;
   const p = estado.posicao;
   const rumo = rumoPorExtenso(rumoDe((Math.atan2(pt.x - p.x, -(pt.z - p.z)) * 180) / Math.PI));

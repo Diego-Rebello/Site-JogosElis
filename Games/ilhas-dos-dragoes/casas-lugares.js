@@ -11,10 +11,12 @@ export const CASAS = Object.freeze({
   folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', piso: 38.2, raio: 5.8, giro: -1.78, cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
   agua: Object.freeze({ x: 349, z: 169, quadrado: 'F5', piso: 9.75, raio: 5.8, giro: Math.PI * 0.25, cor: 0x58b8ff, lugar: 'Lagoa de Cristal' }),
   nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', piso: 163.3, raio: 5.5, giro: -Math.PI * 0.12, cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
-  cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', piso: 26.5, raio: 5.8, giro: Math.PI * 0.15, cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
-  lua: Object.freeze({ x: -97, z: 217, quadrado: 'D6', piso: 12.9, raio: 5.6, giro: Math.PI * 0.85, cor: 0xfff0a8, lugar: 'Ilha do Ninho' }),
+  cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', piso: 26.5, raio: 5.8, giro: 0, cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
+  lua: Object.freeze({ x: -97, z: 217, quadrado: 'D6', piso: 12.9, raio: 5.6, giro: 0, cor: 0xfff0a8, lugar: 'Ilha do Ninho' }),
 });
 
+// A do cristal e a da lua olham reto para o sul: o tabuleiro da mesa fica igual à bússola, e a cúpula não tapa o céu
+// onde fica o Cruzeiro do Sul.
 /** As casas que já estão no ar (cresce uma fase por vez). */
 export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo', 'folha', 'agua', 'nuvem', 'cristal', 'lua']);
 export const PASSOS = Object.freeze(['convite', 'problema', 'brinquedo', 'luz', 'pronta']);
@@ -64,6 +66,7 @@ export const PECAS = Object.freeze({
     cupula: { x: 0, z: -1.5, raio: 3.3 },
     lanterna: { x: -4.0, z: 2.2 },
     luneta: { x: 1.6, z: 3.6 },
+    lampiao: { x: 4.5, z: -0.9 }, // o da obra: apagá-lo é o pedido
   }),
 });
 

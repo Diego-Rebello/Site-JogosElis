@@ -3,8 +3,9 @@
 
 import * as THREE from 'three';
 import { criarSorteio } from '../mundo.js';
+import { RUMO_CRISTAL_POR_ID } from '../casa-cristal.js';
 import {
-  PALITOS_DO_SUL, anguloDosArcos, pontoDoPalito,
+  CRUZEIRO_PONTOS, PALITOS_DO_SUL, anguloDosArcos, pontoDoPalito,
 } from '../casa-lua.js';
 import { juntarComCores, mat } from './pecas.js';
 
@@ -79,69 +80,99 @@ export function casaDoCristal({ pronta = false } = {}) {
     g.add(malha(geos.octa, faceta(0xfff4c2, { emissive: 0xffe07d, emissiveIntensity: 0.9 }), {
       pos: [0, 1.35, -0.8], esc: [0.55, 0.72, 0.55], sombra: false,
     }));
+    // A luz do Sol que entrou: o chão e o fundo claros, à vista pela porta.
+    const claro = faceta(0xffe9b0, { emissive: 0xffd27a, emissiveIntensity: 0.6 });
+    g.add(malha(geos.cil, claro, { pos: [0, 0.05, 0.4], esc: [2.3, 0.1, 2.0], sombra: false }));
+    g.add(malha(geos.caixa, claro, { pos: [0, 1.5, -2.35], esc: [2.9, 2.8, 0.12], sombra: false }));
   } else {
     g.add(malha(geos.cil, faceta(0x282130), { pos: [0, 0.05, 0.4], esc: [2.3, 0.1, 2.0], sombra: false }));
   }
   return g;
 }
 
-/** Pedestais com cristais orientáveis e o raio dourado ao vivo. */
+const LADO_DA_MESA = 3.2;
+const LADO_DO_QUADRO = 2.7;
+const ALTURA_DO_RAIO = 0.86;
+/** O 3D não tem “errado” nem certo: mostra o mesmo tabuleiro do painel, com o norte para o fundo (−z). */
+function tampoDaMesa({ tamanho: n, cristais, pedras, porta, entradaLin }, rumos, atingidos, iluminou) {
+  const g = new THREE.Group();
+  const casa = LADO_DO_QUADRO / n;
+  const em = (col, lin) => [((col + 0.5) / n - 0.5) * LADO_DO_QUADRO, ((lin + 0.5) / n - 0.5) * LADO_DO_QUADRO];
+  g.add(malha(geos.caixa, faceta(0x5f556e), { pos: [0, 0.2, 0], esc: [LADO_DA_MESA, 0.4, LADO_DA_MESA] }));
+  for (let l = 0; l < n; l += 1) {
+    for (let c = 0; c < n; c += 1) {
+      const [x, z] = em(c, l);
+      g.add(malha(geos.caixa, faceta((l + c) % 2 ? 0x8d7fa3 : 0xa598ba), { pos: [x, 0.42, z], esc: [casa * 0.96, 0.05, casa * 0.96] }));
+    }
+  }
+  for (const [c, l] of pedras) {
+    const [x, z] = em(c, l);
+    g.add(malha(geos.esfera, faceta(0x5a5752), { pos: [x, 0.58, z], esc: [casa * 0.36, 0.34, casa * 0.33], rot: [0, c + l, 0] }));
+  }
+  // A porta: um arco que acende quando a luz chega.
+  const [px, pz] = em(...porta);
+  const arco = faceta(iluminou ? 0xfff0a8 : 0xe8dff5, iluminou ? { emissive: 0xffd23f, emissiveIntensity: 0.7 } : {});
+  for (const lado of [-1, 1]) g.add(malha(geos.caixa, arco, { pos: [px + lado * casa * 0.34, 0.72, pz], esc: [casa * 0.16, 0.6, casa * 0.2] }));
+  g.add(malha(geos.caixa, arco, { pos: [px, 1.06, pz], esc: [casa * 0.9, 0.12, casa * 0.24] }));
+  // Por onde o Sol entra, e o N vermelho da bússola.
+  const [, ez] = em(0, entradaLin);
+  g.add(malha(geos.cone, faceta(0xffc845, { emissive: 0xffa400, emissiveIntensity: 0.5 }), { pos: [-LADO_DO_QUADRO / 2 - 0.12, ALTURA_DO_RAIO, ez], esc: [0.13, 0.26, 0.13], rot: [0, 0, -Math.PI / 2] }));
+  g.add(malha(geos.cone, faceta(0xd8353a), { pos: [0, 0.46, -LADO_DO_QUADRO / 2 - 0.13], esc: [0.16, 0.2, 0.08], rot: [-Math.PI / 2, 0, 0] }));
+  cristais.forEach(([c, l], i) => {
+    const [x, z] = em(c, l);
+    const r = RUMO_CRISTAL_POR_ID[rumos[i]] ?? RUMO_CRISTAL_POR_ID.L;
+    const tam = Math.hypot(r.dx, r.dy);
+    const [sx, sz] = [r.dx / tam, r.dy / tam];
+    const vivo = atingidos.includes(i);
+    g.add(malha(geos.cil6, faceta(0x7c708e), { pos: [x, 0.56, z], esc: [casa * 0.26, 0.26, casa * 0.26] }));
+    g.add(malha(geos.octa, faceta(vivo ? 0xf0c8ff : 0xb98bdc, { emissive: 0x9b5de5, emissiveIntensity: vivo ? 0.75 : 0.2 }), { pos: [x, 0.9, z], esc: [casa * 0.25, 0.3, casa * 0.25] }));
+    // O bico branco mostra o rumo, mesmo quando a luz ainda não chegou nele.
+    g.add(malha(geos.cone, faceta(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 }), {
+      pos: [x + sx * casa * 0.36, 0.72, z + sz * casa * 0.36], esc: [casa * 0.12, casa * 0.3, casa * 0.12], rot: [Math.PI / 2, 0, -Math.atan2(sx, sz)],
+    }));
+  });
+  return juntarComCores(g);
+}
+
+/** A mesa do caminho da luz: uma malha para o tampo e outra para o raio, refeitas só quando ela mexe num cristal. */
 export function mesaDeCristais() {
   const g = new THREE.Group();
   g.name = 'mesa-de-cristais';
-  const base = malha(geos.caixa, faceta(0x5f556e), { pos: [0, 0.22, 0], esc: [3.2, 0.44, 3.2] });
-  g.add(base);
+  const matRaio = new THREE.MeshBasicMaterial({ color: 0xffb21f });
+  const MAX_SEGMENTOS = 96;
+  const raio = new THREE.InstancedMesh(geos.caixa, matRaio, MAX_SEGMENTOS);
+  raio.frustumCulled = false;
+  raio.count = 0;
+  g.add(raio);
+  let tampo = null;
+  let assinatura = '';
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const V = new THREE.Vector3();
+  const E = new THREE.Vector3();
+  const CIMA = new THREE.Vector3(0, 1, 0);
 
-  const pedMat = faceta(0x7c708e);
-  const crisMat = faceta(0xd8a8ff, { emissive: 0x9b5de5, emissiveIntensity: 0.4 });
-  const cristaisMesh = [];
-  for (let i = 0; i < 4; i += 1) {
-    const ped = new THREE.Group();
-    ped.add(malha(geos.cil6, pedMat, { pos: [0, 0.56, 0], esc: [0.22, 0.48, 0.22], sombra: false }));
-    ped.add(malha(geos.octa, crisMat, { pos: [0, 0.95, 0], esc: [0.18, 0.3, 0.18], sombra: false }));
-    ped.visible = false;
-    g.add(ped);
-    cristaisMesh.push(ped);
-  }
-
-  const maxSegs = 64;
-  const posRaio = new Float32Array(maxSegs * 6);
-  const geoRaio = new THREE.BufferGeometry();
-  geoRaio.setAttribute('position', new THREE.BufferAttribute(posRaio, 3));
-  geoRaio.setDrawRange(0, 0);
-  const matRaio = new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95 });
-  const linha = new THREE.LineSegments(geoRaio, matRaio);
-  linha.frustumCulled = false;
-  g.add(linha);
-
-  g.userData.atualizar = ({ tabuleiro = null, segmentos = [], iluminou = false } = {}) => {
-    if (!tabuleiro) {
-      for (const m of cristaisMesh) m.visible = false;
-      geoRaio.setDrawRange(0, 0);
-      return;
+  g.userData.atualizar = ({ tabuleiro, rumos = [], segmentos = [], atingidos = [], iluminou = false }) => {
+    const agora = JSON.stringify([tabuleiro.cristais, tabuleiro.pedras, rumos, iluminou]);
+    if (agora === assinatura) return;
+    assinatura = agora;
+    if (tampo) {
+      g.remove(tampo);
+      tampo.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });
     }
+    tampo = tampoDaMesa(tabuleiro, rumos, atingidos, iluminou);
+    g.add(tampo);
     const n = tabuleiro.tamanho;
-    const conv = (col, lin) => [((col + 0.5) / n - 0.5) * 2.7, ((lin + 0.5) / n - 0.5) * 2.7];
-    tabuleiro.cristais.forEach(([col, lin], i) => {
-      const m = cristaisMesh[i];
-      if (!m) return;
-      const [px, pz] = conv(col, lin);
-      m.position.set(px, 0, pz);
-      m.visible = true;
-    });
-    for (let i = tabuleiro.cristais.length; i < cristaisMesh.length; i += 1) {
-      cristaisMesh[i].visible = false;
-    }
-    const qtd = Math.min(maxSegs, segmentos.length);
-    for (let i = 0; i < qtd; i += 1) {
+    const em = v => ((v + 0.5) / n - 0.5) * LADO_DO_QUADRO;
+    raio.count = Math.min(MAX_SEGMENTOS, segmentos.length);
+    for (let i = 0; i < raio.count; i += 1) {
       const [[c0, l0], [c1, l1]] = segmentos[i];
-      const [x0, z0] = conv(c0, l0);
-      const [x1, z1] = conv(c1, l1);
-      posRaio.set([x0, 0.95, z0, x1, 0.95, z1], i * 6);
+      const [x0, z0, x1, z1] = [em(c0), em(l0), em(c1), em(l1)];
+      Q.setFromAxisAngle(CIMA, Math.atan2(x1 - x0, z1 - z0));
+      raio.setMatrixAt(i, M.compose(V.set((x0 + x1) / 2, ALTURA_DO_RAIO, (z0 + z1) / 2), Q, E.set(0.075, 0.075, Math.hypot(x1 - x0, z1 - z0) + 0.05)));
     }
-    geoRaio.attributes.position.needsUpdate = true;
-    geoRaio.setDrawRange(0, qtd * 2);
-    matRaio.color.setHex(iluminou ? 0xfff5a8 : 0xffc845);
+    raio.instanceMatrix.needsUpdate = true;
+    matRaio.color.setHex(iluminou ? 0xfff2a0 : 0xffb21f);
   };
   return g;
 }
@@ -240,9 +271,105 @@ export function lunetaDaLua() {
   return juntarComCores(g);
 }
 
+/** O lampião da obra: aceso, ele estraga o escuro; apagá-lo é o pedido da casa da lua. */
+export function lampiaoDaObra() {
+  const g = new THREE.Group();
+  g.name = 'lampiao-da-obra';
+  const corpo = new THREE.Group();
+  const ferro = faceta(0x4a4038);
+  corpo.add(malha(geos.cil6, ferro, { pos: [0, 0.45, 0], esc: [0.08, 0.9, 0.08] }));
+  corpo.add(malha(geos.cil6, ferro, { pos: [0, 0.05, 0], esc: [0.34, 0.1, 0.34] }));
+  corpo.add(malha(geos.cil6, ferro, { pos: [0, 0.95, 0], esc: [0.27, 0.09, 0.27] }));
+  corpo.add(malha(geos.cone, ferro, { pos: [0, 1.72, 0], esc: [0.33, 0.26, 0.33] }));
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2;
+    corpo.add(malha(geos.cil6, ferro, { pos: [Math.sin(a) * 0.23, 1.3, Math.cos(a) * 0.23], esc: [0.025, 0.65, 0.025] }));
+  }
+  g.add(juntarComCores(corpo));
+  const vidro = new THREE.MeshBasicMaterial({ color: 0xffc45a });
+  const chama = malha(geos.octa, vidro, { pos: [0, 1.3, 0], esc: [0.17, 0.29, 0.17], sombra: false });
+  g.add(chama);
+  g.userData.atualizar = ({ aceso, t = 0 }) => {
+    vidro.color.setHex(aceso ? 0xffc45a : 0x3a3f4c);
+    chama.scale.y = aceso ? 0.29 + Math.sin(t * 11) * 0.03 : 0.12;
+  };
+  return g;
+}
+
+/**
+ * Os palitos do Cruzeiro do Sul, desenhados no céu de verdade: ela conta olhando as estrelas, e não um desenho no
+ * painel. Uma malha só, refeita quando muda. `marcas`: as 5 linhas de cada palito (Passeio). `marca`: a seta do
+ * horizonte, em graus de azimute, ou `null`. `descida`: a linha da ponta até o horizonte.
+ */
+export function guiaDoCruzeiro() {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, transparent: true, side: THREE.DoubleSide });
+  const g = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  g.name = 'guia-do-cruzeiro';
+  g.frustumCulled = false;
+  g.renderOrder = 4;
+  const R = 1900;
+  const dir = ({ x, y, z }) => new THREE.Vector3(x, y, z).normalize();
+  const pe = dir(CRUZEIRO_PONTOS[0]);
+  const polo = dir(pontoDoPalito(PALITOS_DO_SUL));
+  const noAzimute = (graus, elevacao) => {
+    const a = (graus * Math.PI) / 180;
+    const e = (elevacao * Math.PI) / 180;
+    return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a));
+  };
+  let assinatura = '';
+  g.userData.atualizar = ({ palitos = 0, marcas = false, marca = null, descida = false, centro }) => {
+    g.position.set(centro.x, 0, centro.z);
+    const agora = `${palitos}:${marcas}:${marca}:${descida}`;
+    if (agora === assinatura) return;
+    assinatura = agora;
+    const pos = [];
+    const cores = [];
+    const tri = (cor, ...pontos) => {
+      const c = new THREE.Color(cor);
+      for (const p of pontos) { pos.push(p.x * R, p.y * R, p.z * R); cores.push(c.r, c.g, c.b); }
+    };
+    const traco = (a, b, largura, cor) => {
+      const lado = new THREE.Vector3().subVectors(b, a).cross(a).normalize().multiplyScalar(largura / 2);
+      const [a1, a2, b1, b2] = [a.clone().add(lado), a.clone().sub(lado), b.clone().add(lado), b.clone().sub(lado)];
+      tri(cor, a1, a2, b1, a2, b2, b1);
+    };
+    // O ponto a `n` palitos do pé, na mesma reta em que o polo é calculado.
+    const em = n => dir(pontoDoPalito(n));
+    if (marcas) {
+      const lado = new THREE.Vector3().subVectors(polo, pe).cross(pe).normalize().multiplyScalar(0.017);
+      for (let k = 1; k <= 4; k += 1) traco(em(k).add(lado), em(k).sub(lado), 0.0035, 0x9cc4ff);
+    }
+    for (let k = 0; k < palitos; k += 1) {
+      const ate = Math.min(palitos, k + 1);
+      traco(em(k + 0.05), em(ate - 0.05), 0.0085, ate - k < 1 ? 0xff9b3f : 0xffd23f);
+    }
+    if (palitos >= PALITOS_DO_SUL) {
+      const lado = new THREE.Vector3(0, 1, 0).cross(polo).normalize();
+      const cima = new THREE.Vector3().crossVectors(polo, lado);
+      const noAnel = (a, r) => polo.clone().addScaledVector(lado, Math.cos(a) * r).addScaledVector(cima, Math.sin(a) * r);
+      for (let i = 0; i < 20; i += 1) {
+        const [a, b] = [(i / 20) * Math.PI * 2, ((i + 1) / 20) * Math.PI * 2];
+        tri(0xffe680, noAnel(a, 0.013), noAnel(a, 0.017), noAnel(b, 0.013), noAnel(a, 0.017), noAnel(b, 0.017), noAnel(b, 0.013));
+      }
+      if (descida) for (const e of [3.6, 2.7, 1.8]) traco(noAzimute(180.33, e), noAzimute(180.33, e - 0.5), 0.004, 0xffe680);
+    }
+    if (marca !== null) {
+      // Uma seta apontando para o horizonte, com haste: dá para ver se ela está embaixo do anel.
+      tri(0xff8a3a, noAzimute(marca, 0.6), noAzimute(marca - 1.3, 2.6), noAzimute(marca + 1.3, 2.6));
+      traco(noAzimute(marca, 2.5), noAzimute(marca, 4), 0.012, 0xff8a3a);
+    }
+    g.geometry.dispose();
+    g.geometry = new THREE.BufferGeometry();
+    g.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.geometry.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  };
+  return g;
+}
+
 /**
  * Os arcos das estrelas da foto longa (EXATAMENTE 2 chamadas de desenho!):
- * 1 `LineSegments` com 40 arcos concêntricos centrados em `pontoDoPalito(4.5)` + 1 anel marcando o polo celeste.
+ * 1 `LineSegments` com 41 arcos concêntricos centrados em `pontoDoPalito(4.5)`, 5 deles os do próprio Cruzeiro, + 1 anel
+ * marcando o ponto que não gira.
  */
 export function arcosDasEstrelas() {
   const g = new THREE.Group();
@@ -257,7 +384,7 @@ export function arcosDasEstrelas() {
   const u = new THREE.Vector3().crossVectors(ref, poloDir).normalize();
   const v = new THREE.Vector3().crossVectors(poloDir, u).normalize();
 
-  const numArcos = 36;
+  const numArcos = 41;
   const passosPorArco = 28;
   const totalSegs = numArcos * passosPorArco;
   const posicoes = new Float32Array(totalSegs * 6);
@@ -265,7 +392,13 @@ export function arcosDasEstrelas() {
   const sorteio = criarSorteio(40901);
 
   const infoArcos = [];
-  for (let i = 0; i < numArcos; i += 1) {
+  // Os 5 primeiros saem de onde o Cruzeiro está no céu: ela reconhece as estrelas dela dentro da foto.
+  for (const p of CRUZEIRO_PONTOS) {
+    const d = new THREE.Vector3(p.x, p.y, p.z).normalize();
+    d.multiplyScalar(2050 / d.dot(poloDir)).sub(base);
+    infoArcos.push({ raio: d.length(), ang0: Math.atan2(d.dot(v), d.dot(u)), tom: 1, cruz: true });
+  }
+  for (let i = 0; i < numArcos - 5; i += 1) {
     infoArcos.push({
       raio: 110 + i * 24 + sorteio() * 14,
       ang0: sorteio() * Math.PI * 2,
@@ -309,14 +442,15 @@ export function arcosDasEstrelas() {
     }
     let idx = 0;
     for (let i = 0; i < numArcos; i += 1) {
-      const { raio, ang0, tom } = infoArcos[i];
+      const { raio, ang0, tom, cruz = false } = infoArcos[i];
+      const azul = tom * (cruz ? 0.45 : 0.85);
       for (let s = 0; s < passosPorArco; s += 1) {
         const a0 = ang0 + (s / passosPorArco) * abertura;
         const a1 = ang0 + ((s + 1) / passosPorArco) * abertura;
         p0.copy(base).addScaledVector(u, Math.cos(a0) * raio).addScaledVector(v, Math.sin(a0) * raio);
         p1.copy(base).addScaledVector(u, Math.cos(a1) * raio).addScaledVector(v, Math.sin(a1) * raio);
         posicoes.set([p0.x, p0.y, p0.z, p1.x, p1.y, p1.z], idx * 6);
-        cores.set([tom, tom * 0.96, tom * 0.85, tom, tom * 0.96, tom * 0.85], idx * 6);
+        cores.set([tom, tom * 0.96, azul, tom, tom * 0.96, azul], idx * 6);
         idx += 1;
       }
     }

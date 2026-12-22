@@ -7,10 +7,10 @@ import * as pedaco from '../Games/ilhas-dos-dragoes/casas.js';
 import { definirCasas } from '../Games/ilhas-dos-dragoes/casas-ponte.js';
 import { ENTRADA_POR_ID } from '../Games/ilhas-dos-dragoes/dados.js';
 import {
-  CAMERA_SETE_LUZES, DIR_CONSTELACAO, FALAS_SETE_LUZES, ORDEM_CENA_LUZES, SUGESTOES_CONSTELACAO,
-  TEMPO_CENA_SETE_LUZES, adicionarLinhaConstelacao, alternarLinhaConstelacao, criarVooSeteLuzes,
+  CAMERA_SETE_LUZES, DIR_CONSTELACAO, FALAS_SETE_LUZES, ORDEM_CENA_LUZES, ROTA_DO_V, SUGESTOES_CONSTELACAO,
+  TEMPO_CENA_ESTRELAS, TEMPO_CENA_SETE_LUZES, TEMPO_POR_LUZ, adicionarLinhaConstelacao, alternarLinhaConstelacao, criarVooSeteLuzes,
   linhaDeVisaoLivre, nomeFinalConstelacao, passoDoVooSeteLuzes, podeConfirmarConstelacao,
-  posicaoLanterna, posicoesConstelacaoNoCeu, quadroDasSeteLuzes,
+  posicaoLanterna, posicoesConstelacaoNoCeu, quadroDasEstrelas, quadroDasSeteLuzes,
 } from '../Games/ilhas-dos-dragoes/sete-luzes.js';
 import { carregar, serializar } from '../Games/ilhas-dos-dragoes/salvar.js';
 import { direcaoDaLua } from '../Games/ilhas-dos-dragoes/tempo.js';
@@ -64,29 +64,96 @@ describe('4J — linha de visão e constelação no céu', () => {
 });
 
 describe('4J — voo em V, cena final e gravação antes do cartão', () => {
-  it('com ela parada ou longe, o V circula esperando; ao chegar em ceu-4, conclui', () => {
-    let voo = criarVooSeteLuzes(DONOS_DAS_CASAS);
-    const parada = { x: 0, y: 20, z: 250 };
-    let circulou = false;
-    for (let i = 0; i < 400; i += 1) {
-      voo = passoDoVooSeteLuzes(voo, parada, 0.1);
-      if (voo.fase === 'circulando') circulou = true;
+  const rodar = (voo, onde, segundos, passo = 0.05) => {
+    const fases = [];
+    for (let t = 0; t < segundos; t += passo) {
+      voo = passoDoVooSeteLuzes(voo, typeof onde === 'function' ? onde(t, voo) : onde, passo);
+      if (fases[fases.length - 1] !== voo.fase) fases.push(voo.fase);
     }
-    expect(circulou).toBe(true);
-    voo = passoDoVooSeteLuzes(voo, { x: -45, y: 165, z: -165 }, 0.1);
+    return { voo, fases };
+  };
+
+  it('com ela parada, o V decola de onde cada um está e espera dando voltas, sem vaivém', () => {
+    const casa = { x: 161, y: 11, z: -324 };
+    const criado = criarVooSeteLuzes(DONOS_DAS_CASAS, { brasa: casa });
+    expect(criado.jovens.brasa).toMatchObject(casa);
+    const { voo, fases } = rodar(criado, { x: 0, y: 20, z: 250 }, 90);
+    expect(fases.slice(0, 3)).toEqual(['reunindo', 'voando', 'esperando']);
+    expect(fases.length).toBeLessThan(6);
+    expect(Object.keys(voo.jovens)).toHaveLength(7);
+  });
+
+  it('seguindo o V, ela chega; ele nunca pula mais que 3 m num quadro nem atravessa uma ilha do céu', () => {
+    const inicio = criarVooSeteLuzes(DONOS_DAS_CASAS);
+    let antes = null;
+    let maior = 0;
+    const { voo } = rodar(inicio, (t, v) => {
+      // No quadro em que ela chega, a cena corta para outra câmera.
+      if (antes && v.fase !== 'chegou') maior = Math.max(maior, Math.hypot(v.x - antes.x, v.y - antes.y, v.z - antes.z));
+      antes = v;
+      return { x: v.x, y: v.y - 4, z: v.z + 12 };
+    }, 60);
     expect(voo.fase).toBe('chegou');
+    expect(maior).toBeLessThan(3);
+    for (let i = 1; i < ROTA_DO_V.length; i += 1) expect(linhaDeVisaoLivre(ROTA_DO_V[i - 1], ROTA_DO_V[i]), `trecho ${i}`).toBe(true);
   });
 
-  it('cena final visita as 7 luzes e funciona em movimento reduzido', () => {
-    const q0 = quadroDasSeteLuzes(0);
-    const qFim = quadroDasSeteLuzes(TEMPO_CENA_SETE_LUZES - 0.1);
-    expect(q0.cam).toEqual(CAMERA_SETE_LUZES);
-    expect(qFim.acesas).toHaveLength(7);
-    const qRed = quadroDasSeteLuzes(3.2, { movimentoReduzido: true });
-    expect(qRed.mira).toEqual(posicaoLanterna(qRed.pisca));
+  it('chegando ao alto por qualquer lado, a cena vem; de dia, o V some e cada um volta para casa', () => {
+    const casa = Object.fromEntries(DONOS_DAS_CASAS.map(id => [id, { etapa: 'pronta', feitos: [], dados: {} }]));
+    const noite = criarFixtureParte4({
+      relogio: { hora: 21 }, casas: criarCasas('luzes', { luzes: [...DONOS_DAS_CASAS], casa }),
+      posicao: { x: 0, y: 20, z: 250, modo: 'chao', direcao: 0 },
+    });
+    const voando = pedaco.atualizarCasas(noite, 0.05).estado;
+    expect(Object.keys(voando.vooSeteLuzes.jovens)).toHaveLength(7);
+    const dia = pedaco.atualizarCasas({ ...voando, relogio: { ...voando.relogio, hora: 8 } }, 0.05).estado;
+    expect(dia.vooSeteLuzes).toBe(null);
+    const noAlto = pedaco.atualizarCasas({ ...voando, posicao: { ...voando.posicao, x: -45, y: 165, z: -180 } }, 0.05);
+    expect(noAlto.eventos).toContainEqual(expect.objectContaining({ tipo: 'cenaIlha', cena: 'sete-luzes' }));
+    const pista = pedaco.textoDaPistaCasas(noite, 'aventura', { pos: noite.posicao, alvo: pedaco.alvoDasCasas(noite), rumoEntre: () => 'N' });
+    expect(pista.texto).toMatch(/corrente de ar/);
   });
 
-  it('grava etapa = fim antes de abrir o cartão e persiste após recarregar', () => {
+  it('a volta gira uma vez só, sempre para o mesmo lado, e para nas 7 casas o tempo de ler', () => {
+    expect(quadroDasSeteLuzes(0)).toMatchObject({ cam: CAMERA_SETE_LUZES, pisca: null, acesas: [] });
+    expect(quadroDasSeteLuzes(TEMPO_CENA_SETE_LUZES - 0.1).acesas).toHaveLength(7);
+    const az = q => Math.atan2(q.mira.x - q.cam.x, -(q.mira.z - q.cam.z));
+    let total = 0;
+    let antes = az(quadroDasSeteLuzes(0));
+    for (let t = 0.05; t < TEMPO_CENA_SETE_LUZES; t += 0.05) {
+      const agora = az(quadroDasSeteLuzes(t));
+      const d = ((agora - antes + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      expect(d).toBeGreaterThan(-1e-6);
+      expect(d).toBeLessThan(0.15);
+      total += d;
+      antes = agora;
+    }
+    expect(total).toBeCloseTo(Math.PI * 2, 1);
+    expect(TEMPO_POR_LUZ).toBeGreaterThanOrEqual(4);
+    const vistos = new Set();
+    for (let t = 0; t < TEMPO_CENA_SETE_LUZES; t += 0.5) {
+      const q = quadroDasSeteLuzes(t, { movimentoReduzido: true });
+      if (!q.pisca) continue;
+      vistos.add(q.pisca);
+      // A lanterna que pisca está no meio da tela.
+      const olhar = norm({ x: q.mira.x - q.cam.x, y: q.mira.y - q.cam.y, z: q.mira.z - q.cam.z });
+      const luz = posicaoLanterna(q.pisca);
+      expect(angulo(olhar, norm({ x: luz.x - q.cam.x, y: luz.y - q.cam.y, z: luz.z - q.cam.z }))).toBeLessThan(1);
+    }
+    expect([...vistos]).toEqual([...ORDEM_CENA_LUZES]);
+    expect(ORDEM_CENA_LUZES[6]).toBe('lua');
+  });
+
+  it('as luzes sobem até o lugar da constelação, e só então as linhas aparecem', () => {
+    const fim = quadroDasEstrelas(TEMPO_CENA_ESTRELAS, 5);
+    expect(quadroDasEstrelas(0, 5).pontos.every(p => p[1] < 0)).toBe(true);
+    expect(quadroDasEstrelas(0, 5).linhas).toBe(0);
+    expect(fim.linhas).toBe(5);
+    fim.pontos.forEach((p, i) => p.forEach((v, k) => expect(v).toBeCloseTo(posicoesConstelacaoNoCeu()[i][k], 3)));
+    expect(Object.keys(fim.jovens)).toHaveLength(7);
+  });
+
+  it('grava etapa = fim antes da cena das estrelas e persiste após recarregar', () => {
     const base = criarFixtureParte4({
       relogio: { hora: 22 },
       casas: criarCasas('luzes', {
@@ -98,9 +165,11 @@ describe('4J — voo em V, cena final e gravação antes do cartão', () => {
     expect(res.estado.casas.etapa).toBe('fim');
     expect(res.estado.casas.constelacao).toEqual({ nome: 'Asa Norte', linhas: [[0, 1], [1, 2]] });
     const iSalvar = res.eventos.findIndex(e => e.tipo === 'salvar');
-    const iCartao = res.eventos.findIndex(e => e.tipo === 'casasCartaoFinal');
+    const iCena = res.eventos.findIndex(e => e.tipo === 'cenaIlha' && e.cena === 'luzes-sobem');
     expect(iSalvar).toBeGreaterThanOrEqual(0);
-    expect(iCartao).toBeGreaterThan(iSalvar);
+    expect(iCena).toBeGreaterThan(iSalvar);
+    // Os avisos do caderno vêm depois da cena.
+    expect(res.eventos[iCena].depois.map(e => e.id)).toEqual(['achar-o-sul', 'minha-constelacao', 'sete-luzes']);
     const volta = carregar(serializar(res.estado)).estado;
     expect(volta.casas.etapa).toBe('fim');
     expect(volta.casas.constelacao.nome).toBe('Asa Norte');

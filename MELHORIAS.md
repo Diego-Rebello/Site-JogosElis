@@ -9,11 +9,11 @@
 > [MELHORIAS-historico.md](MELHORIAS-historico.md).** Consulte lá se uma tarefa nova precisar
 > entender uma decisão do passado; este arquivo só traz o que ainda falta.
 >
-> Atualizado em 2026-12-22 (Parte 4 — **concluída**): **J16 “Cada um na sua ilha” — Fase C · As sete luzes (4H–4K)** pronta na
-> branch `j16-expansao-parte4`, sem push, esperando o ok do Diego para a `main`. Casas do cristal (“O caminho da luz” + periscópio)
-> e da lua (“O observatório” + Cruzeiro do Sul + arcos das estrelas), noite das sete luzes (`272` chamadas em Bonito), constelação
+> Atualizado em 2026-12-22 (Parte 4 — **concluída**): **J16 “Cada um na sua ilha” — Fase C · As sete luzes (4H–4K)** pronta;
+> a Parte 4 inteira (Fases A, B e C) foi para a `main` em 2026-12-22, com o ok do Diego. Casas do cristal (“O caminho da luz” + periscópio)
+> e da lua (“O observatório” + Cruzeiro do Sul + arcos das estrelas), noite das sete luzes (`293` chamadas no pior quadro, em Bonito), constelação
 > no céu ao norte (tecla `V`, refazer na luneta), cartão “As sete casas”, **47 pedidos de passeio** e **24/24** na aba “As Sete Casas”
-> (**181** entradas no caderno; 96/29/32 intactas). Piloto `piloto-fase-c.mjs` passou **36/36** em `passeio`, `aventura` e `desafio`,
+> (**181** entradas no caderno; 96/29/32 intactas). **Revista e corrigida no mesmo dia** (lista em “Revisão da Fase C” do plano). Piloto `piloto-fase-c.mjs` passou **42/42** em `passeio`, `aventura` e `desafio`,
 > com 0 erros de console. Detalhes em `docs/planos/PLANO-J16-EXPANSAO-PARTE4.md`, “Como ficou a Fase C”.
 >
 > Atualizado em 2026-12-22 (Parte 4): **J16 “Cada um na sua ilha” — Fase B · Terra, mar e vento (4E–4G)** pronta e revista na

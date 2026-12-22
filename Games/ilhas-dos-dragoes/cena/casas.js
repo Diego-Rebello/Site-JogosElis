@@ -20,10 +20,13 @@ import {
   lixoDaPraia, nuvemDeCarona, plantasDasIlhasDoCeu,
 } from './pecas-casas-b.js';
 import {
-  arcosDasEstrelas, casaDoCristal, casaDaLua, lunetaDaLua, mesaDeCristais, periscopioDaGruta,
+  arcosDasEstrelas, casaDoCristal, casaDaLua, guiaDoCruzeiro, lampiaoDaObra, lunetaDaLua, mesaDeCristais, periscopioDaGruta,
 } from './pecas-casas-c.js';
 import { TEMPO_DA_CHUVA, TOTAL_CANTEIROS } from '../casa-folha.js';
-import { TEMPO_CENA_SETE_LUZES, quadroDasSeteLuzes } from '../sete-luzes.js';
+import { PERISCOPIO_ALTURA, lerBrinquedoCristal, tabuleiroDoNivel, tracarRaio } from '../casa-cristal.js';
+import {
+  TEMPO_CENA_ESTRELAS, TEMPO_CENA_SETE_LUZES, quadroDasEstrelas, quadroDasSeteLuzes,
+} from '../sete-luzes.js';
 import { lerBrinquedoNuvem } from '../casa-nuvem.js';
 import { alturaDoTerreno } from '../mundo.js';
 
@@ -175,6 +178,9 @@ export function criarCenaDasCasas(cena) {
   let periscopio = null;
   let luneta = null;
   let arcosEstrelas = null;
+  let guiaCeu = null;
+  let mesaParada = null;
+  let lampiao = null;
 
   const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
   const soltar = (o) => {
@@ -198,6 +204,30 @@ export function criarCenaDasCasas(cena) {
       c.luz.updateWorldMatrix(true, true);
     }
     return c;
+  }
+
+  /**
+   * A casa já tem o jeito de pronta? Quase sempre, quando a conta acaba. A gruta só clareia quando ele segura a luz, e
+   * as janelas do observatório acendem junto com a lanterna (antes, o pedido é justo deixar tudo escuro).
+   */
+  function jeitoDePronta(estado, id) {
+    if (id === 'cristal') return ['luz', 'pronta'].includes(passoDaCasa(estado, id));
+    if (id === 'lua') return jaCresceu(estado, id) || Boolean(estado.casaCena?.especie === id && estado.casaCena.acesa);
+    return paredePronta(estado, id);
+  }
+
+  /** O tabuleiro que a mesa mostra: o da tela aberta, o salvo ou, com a casa pronta, o resolvido. */
+  function quadroDaMesa(estado, painel) {
+    if (painel?.especie === 'cristal') return painel;
+    const resolvido = paredePronta(estado, 'cristal');
+    const { nivel } = estado;
+    const dados = estado.casas.casa.cristal?.dados;
+    if (mesaParada?.dados === dados && mesaParada.nivel === nivel && mesaParada.iluminou === resolvido) return mesaParada;
+    const tabuleiro = tabuleiroDoNivel(nivel);
+    const rumos = resolvido ? tabuleiro.solucao : lerBrinquedoCristal(dados, nivel).r;
+    const { segmentos, atingidos } = tracarRaio(tabuleiro, rumos);
+    mesaParada = { dados, nivel, tabuleiro, rumos, segmentos, atingidos, iluminou: resolvido };
+    return mesaParada;
   }
 
   function atualizarBancada(estado, visivel, resta) {
@@ -260,7 +290,7 @@ export function criarCenaDasCasas(cena) {
         continue;
       }
       const dist = Math.hypot(camera.x - CASAS[id].x, camera.y - CASAS[id].piso, camera.z - CASAS[id].z);
-      const c = garantirCasa(id, paredePronta(estado, id));
+      const c = garantirCasa(id, jeitoDePronta(estado, id));
       c.malha.visible = dist < CASA_VISIVEL;
       c.malha.castShadow = dist < COM_SOMBRA && qualidade !== 'leve';
       const naCena = estado.casaCena?.especie === id;
@@ -347,11 +377,7 @@ export function criarCenaDasCasas(cena) {
       const P = PECAS.cristal.pedestais;
       mesaCristal ??= por(mesaDeCristais(), local3('cristal', [P.x, 0, P.z]), CASAS.cristal.giro);
       mesaCristal.visible = true;
-      mesaCristal.userData.atualizar(painel?.especie === 'cristal' ? {
-        tabuleiro: painel.tabuleiro,
-        segmentos: painel.segmentos,
-        iluminou: painel.iluminou,
-      } : { tabuleiro: null, segmentos: [] });
+      mesaCristal.userData.atualizar(quadroDaMesa(estado, painel));
       const PR = PECAS.cristal.periscopio;
       periscopio ??= por(periscopioDaGruta(), local3('cristal', [PR.x, 0, PR.z]), CASAS.cristal.giro);
       periscopio.visible = true;
@@ -368,6 +394,19 @@ export function criarCenaDasCasas(cena) {
     } else if (luneta) {
       luneta.visible = false;
     }
+    const comLampiao = pertoLua && !jaCresceu(estado, 'lua');
+    if (comLampiao) {
+      const LP = PECAS.lua.lampiao;
+      lampiao ??= por(lampiaoDaObra(), local3('lua', [LP.x, 0, LP.z]), CASAS.lua.giro);
+      lampiao.userData.atualizar({ aceso: passoDaCasa(estado, 'lua') !== 'luz', t });
+    }
+    if (lampiao) lampiao.visible = comLampiao;
+    const guia = painel?.especie === 'lua' ? painel.guia : null;
+    if (guia) {
+      guiaCeu ??= por(guiaDoCruzeiro(), { x: camera.x, y: 0, z: camera.z });
+      guiaCeu.userData.atualizar({ ...guia, centro: camera });
+    }
+    if (guiaCeu) guiaCeu.visible = Boolean(guia);
     const mostrarArcos = Boolean(painel?.especie === 'lua' && painel.mostrarArcos);
     if (mostrarArcos) {
       arcosEstrelas ??= por(arcosDasEstrelas(), { x: camera.x, y: 0, z: camera.z });
@@ -410,17 +449,21 @@ export function criarCenaDasCasas(cena) {
       cam = local3('agua', [L.x - 1.6, 1.9, L.z - 7]);
       mira = local3('agua', [L.x - 1.6, -3.4, L.z + 0.9]);
     } else if (painel.especie === 'cristal') {
+      // Olha reto para o norte: o tabuleiro da mesa fica igual ao do painel e à bússola.
       const P = PECAS.cristal.pedestais;
-      cam = local3('cristal', [P.x + 1.8, 5.2, P.z + 5.6]);
-      mira = local3('cristal', [P.x + 0.4, 0.9, P.z]);
+      cam = local3('cristal', [P.x + 1.45, 5.3, P.z + 3.9]);
+      mira = local3('cristal', [P.x + 1.45, 0.5, P.z - 0.1]);
     } else if (painel.especie === 'periscopio') {
+      const PR = PECAS.cristal.periscopio;
       const ang = painel.angulo ?? 0;
-      const base = local3('cristal', [0, 18, 0]);
-      cam = base;
-      mira = { x: base.x + Math.sin(ang) * 90, y: base.y - 6, z: base.z + Math.cos(ang) * 90 };
+      cam = local3('cristal', [PR.x, PERISCOPIO_ALTURA, PR.z]);
+      mira = { x: cam.x + Math.sin(ang) * 90, y: cam.y - 8, z: cam.z + Math.cos(ang) * 90 };
     } else if (painel.especie === 'lua') {
-      cam = local3('lua', [0, 3.2, 5.4]);
-      mira = { x: cam.x - 16, y: cam.y + 34, z: cam.z + 180 };
+      // Quase reto para o sul, um pouco à direita dele: o Cruzeiro e o ponto do sul ficam no lado livre da tela.
+      cam = local3('lua', [3.4, 2.6, -0.3]);
+      // Na comparação, reto para o sul: a seta do horizonte fica embaixo do S da bússola.
+      const az = ((painel.paraOSul ? 180 : 198) * Math.PI) / 180;
+      mira = { x: cam.x + Math.sin(az) * 100, y: cam.y + 23, z: cam.z - Math.cos(az) * 100 };
     } else {
       ({ cam, mira } = cameraDaLaje(painel.angulo));
     }
@@ -430,7 +473,7 @@ export function criarCenaDasCasas(cena) {
     camera.lookAt(mira.x, mira.y, mira.z);
   }
 
-  function quadroDaCena(tipo, t, especie, camera, { movimentoReduzido = false } = {}) {
+  function quadroDaCena(tipo, t, especie, camera, { movimentoReduzido = false, linhas = [], ordem } = {}) {
     if (tipo === 'sete-luzes') {
       const q = quadroDasSeteLuzes(t, { movimentoReduzido });
       camera.position.set(q.cam.x, q.cam.y, q.cam.z);
@@ -439,8 +482,23 @@ export function criarCenaDasCasas(cena) {
       camera.lookAt(q.mira.x, q.mira.y, q.mira.z);
       return {
         ...q,
-        casaCena: { especie: q.pisca, t, pisca: q.pisca, acesas: q.acesas, acesa: true },
+        casaCena: { especie: q.pisca, t, pisca: q.pisca, acesas: q.acesas, acesa: true, jovens: q.jovens },
         fala: q.fala,
+      };
+    }
+    if (tipo === 'luzes-sobem') {
+      const q = quadroDasEstrelas(t, linhas.length, { ordem, movimentoReduzido });
+      camera.position.set(q.cam.x, q.cam.y, q.cam.z);
+      camera.fov = 58;
+      camera.updateProjectionMatrix();
+      camera.lookAt(q.mira.x, q.mira.y, q.mira.z);
+      return {
+        cam: q.cam,
+        mira: q.mira,
+        ela: q.ela,
+        ceu: { pontos: q.pontos, linhas: linhas.slice(0, q.linhas) },
+        casaCena: { especie: null, t, jovens: q.jovens },
+        fala: null,
       };
     }
     if (tipo !== 'casa-cresce' || !PALCOS[especie]) return null;
@@ -465,6 +523,6 @@ export function criarCenaDasCasas(cena) {
       const p = local(especie, PALCOS[especie].fim);
       return { ...p, direcao: direcaoDe(giroPara(p, CASAS[especie])), modo: 'chao' };
     },
-    duracaoDaCena: tipo => (tipo === 'casa-cresce' ? T.fim : (tipo === 'sete-luzes' ? TEMPO_CENA_SETE_LUZES : null)),
+    duracaoDaCena: tipo => ({ 'casa-cresce': T.fim, 'sete-luzes': TEMPO_CENA_SETE_LUZES, 'luzes-sobem': TEMPO_CENA_ESTRELAS }[tipo] ?? null),
   };
 }

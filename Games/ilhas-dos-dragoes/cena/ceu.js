@@ -350,12 +350,19 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   geoConsPts.setDrawRange(0, 0);
   const matConsPts = new THREE.PointsMaterial({
     color: 0xfff3b0,
-    size: 7.5,
+    size: 11,
     sizeAttenuation: false,
     fog: false,
     transparent: true,
     opacity: faixa === 'noite' ? 1 : 0,
   });
+  // Estrela redonda e com o meio mais claro: sem isto, o ponto é um quadrado.
+  matConsPts.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_particle_fragment>', `#include <map_particle_fragment>
+      float raioEstrela = length(gl_PointCoord - 0.5) * 2.0;
+      if (raioEstrela > 1.0) discard;
+      diffuseColor.a *= 1.0 - smoothstep(0.45, 1.0, raioEstrela);`);
+  };
   const consPontos = new THREE.Points(geoConsPts, matConsPts);
   consPontos.visible = false;
   consPontos.frustumCulled = false;
@@ -375,8 +382,9 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
   abobada.add(consPontos, consLinhas);
 
   let temConstelacao = false;
+  /** `{ pontos: 7 lugares, linhas: [[a, b]…] }`. Sem linhas, só as estrelas (a cena em que elas sobem). `null` apaga. */
   function atualizarConstelacao(dadosCeu) {
-    if (!dadosCeu || !Array.isArray(dadosCeu.pontos) || dadosCeu.pontos.length !== 7 || !dadosCeu.linhas?.length) {
+    if (!dadosCeu || !Array.isArray(dadosCeu.pontos) || dadosCeu.pontos.length !== 7) {
       temConstelacao = false;
       consPontos.visible = false;
       consLinhas.visible = false;
@@ -395,7 +403,7 @@ export function criarCeu(cena, { hora = 'dia', qualidade = 'normal' } = {}) {
     geoConsPts.setDrawRange(0, 7);
 
     const arrLin = geoConsLin.attributes.position.array;
-    const nLin = Math.min(12, dadosCeu.linhas.length);
+    const nLin = Math.min(12, dadosCeu.linhas?.length ?? 0);
     for (let i = 0; i < nLin; i += 1) {
       const [a, b] = dadosCeu.linhas[i];
       const pa = dadosCeu.pontos[a];

@@ -250,7 +250,8 @@ export function criarHud({
   let ultimaPista = '';
   let ultimaFala = '';
 
-  function atualizarBussola(direcao, forcar = false) {
+  /** `olhando`: quem manda é a câmera de uma cena ou de um brinquedo, e não o voo dela. */
+  function atualizarBussola(direcao, forcar = false, olhando = false) {
     if (!elBussola) return;
     if (ultimaDirecao !== null && !forcar) {
       const dif = Math.abs((((direcao - ultimaDirecao) + 540) % 360) - 180);
@@ -270,7 +271,7 @@ export function criarHud({
       }
     }
     const rExt = RUMOS_EXTENSO[rumoDe(direcao)] ?? 'norte';
-    elBussola.setAttribute('aria-label', `Bússola: voando para o ${rExt}`);
+    elBussola.setAttribute('aria-label', `Bússola: ${olhando ? 'olhando' : 'voando'} para o ${rExt}`);
   }
 
   function atualizar(estado, {

@@ -2400,7 +2400,7 @@ const CASAS_CADERNO = [
     dica: 'alinhe os cristais e olhe por cima do paredão',
     figura: 'periscopio',
     texto: 'Com dois espelhos inclinados, um de frente para o outro, dá para espiar por cima do paredão sem sair da gruta.',
-    deVerdade: 'Submarinos usam periscópios de verdade com dois espelhos inclinados para ver o que está acima da água.',
+    deVerdade: 'Submarinos usam periscópio para ver o que está acima da água. Dá para fazer um de brinquedo com dois espelhinhos inclinados.',
   }),
   entrada({
     id: 'casa-da-lua',
@@ -2424,7 +2424,7 @@ const CASAS_CADERNO = [
     dica: 'acenda a sétima luz',
     figura: 'lua',
     texto: 'A sétima e última luz acendeu de noite no Ninho! Todos os sete amigos agora têm a sua própria casa.',
-    deVerdade: 'Mesmo depois que crescem e mudam de lugar, muitos animais continuam visitando o lugar onde nasceram.',
+    deVerdade: 'As andorinhas viajam para muito longe e, no ano seguinte, muitas voltam ao mesmo lugar para cuidar do ninho.',
   }),
   entrada({
     id: 'estrelas-que-giram',
@@ -2472,7 +2472,7 @@ const CASAS_CADERNO = [
     dica: 'suba na ilha do céu mais alta de noite',
     figura: 'lanterna',
     texto: 'Lá do alto, as sete casas piscaram uma por uma na noite. Os sete amigos voaram em V com o primeiro que chocou na frente.',
-    deVerdade: 'Com todas as casas acesas, cada amigo agora mora na sua ilha e segue visitando os pais no Santuário.',
+    deVerdade: 'Lá do espaço, os astronautas conseguem ver as luzes das cidades acesas de noite, como pontinhos brilhantes.',
   }),
 ];
 

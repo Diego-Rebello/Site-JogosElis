@@ -53,12 +53,18 @@ try {
   await j.esperar(600);
   await j.apertar('KeyE');
   await j.esperar(500);
-  const rComp = await j.avaliar('window.__cena.renderer.info.render');
   await j.clicar('.casa-painel .botao-primario');
   await j.esperar(1200);
-  const rFoto = await j.avaliar('window.__cena.renderer.info.render');
+  const ler = () => j.avaliar('({ calls: window.__cena.renderer.info.render.calls, triangles: window.__cena.renderer.info.render.triangles })');
+  const rFoto = await ler();
   await j.foto('lua-foto-arcos');
-  console.log(`| Foto das estrelas (arcos, teto ≤ +2) | ${rComp.calls} · ${rComp.triangles.toLocaleString('pt-BR')} | ${rFoto.calls} · ${rFoto.triangles.toLocaleString('pt-BR')} (Δ ${rFoto.calls - rComp.calls >= 0 ? '+' : ''}${rFoto.calls - rComp.calls}) |`);
+  // O mesmo quadro sem os arcos: entre a comparação e a foto a câmera muda de lado, e a conta mudaria junto.
+  const arcos = visivel => j.avaliar(`(() => { let n = 0; window.__cena.cena.getObjectByName('arcos-das-estrelas').children.forEach((o) => { o.visible = ${visivel}; n += 1; }); return n; })()`);
+  await arcos(false);
+  await j.esperar(400);
+  const rSem = await ler();
+  await arcos(true);
+  console.log(`| Foto das estrelas (arcos, teto ≤ +2) | ${rSem.calls} · ${rSem.triangles.toLocaleString('pt-BR')} | ${rFoto.calls} · ${rFoto.triangles.toLocaleString('pt-BR')} (Δ +${rFoto.calls - rSem.calls}) |`);
 
   // Cena da noite das sete luzes em (-45, 235, -60)
   const luzesEstado = criarFixtureParte4({
@@ -67,13 +73,22 @@ try {
     posicao: { x: -45, y: 164, z: -158, modo: 'chao', direcao: 0, naZonaDoCeu: true },
     casas: criarCasas('luzes', { luzes: SETE, casa: Object.fromEntries(SETE.map(id => [id, { etapa: 'pronta', feitos: [], dados: {} }])) }),
   });
-  await j.comecarDe(luzesEstado, 'parado');
-  await j.esperar(600);
-  await j.avaliar('window.__cena.iniciarCenaIlha("sete-luzes")');
-  await j.esperar(900);
-  const rSete = await j.avaliar('window.__cena.renderer.info.render');
-  await j.foto('sete-luzes-noite');
-  console.log(`| Noite das sete luzes (teto ≤ 330) | — | ${rSete.calls} · ${rSete.triangles.toLocaleString('pt-BR')} |`);
+  // Com o jogo andando (no `?parado` a cena não sai do 1.º quadro). Ela já está no alto: a cena começa sozinha.
+  await j.comecarDe(luzesEstado);
+  // A volta inteira: o pior quadro, e não o primeiro.
+  const pior = async (segundos, nomeFoto, aos) => {
+    let max = { calls: 0, triangles: 0 };
+    let fotografou = false;
+    for (let t = 0; t < segundos; t += 0.4) {
+      await j.esperar(400);
+      const r = await j.avaliar('({ calls: window.__cena.renderer.info.render.calls, triangles: window.__cena.renderer.info.render.triangles })');
+      if (r.calls > max.calls) max = r;
+      if (!fotografou && t >= aos) { fotografou = true; await j.foto(nomeFoto); }
+    }
+    return max;
+  };
+  const rSete = await pior(30, 'sete-luzes-noite', 12);
+  console.log(`| Noite das sete luzes, pior quadro da volta (teto ≤ 330) | — | ${rSete.calls} · ${rSete.triangles.toLocaleString('pt-BR')} |`);
 
   // Santuário com os 7 mudados
   for (const [rumo, direcao] of [['norte', 0], ['leste', 90], ['sul', 180], ['oeste', 270]]) {
@@ -90,11 +105,12 @@ try {
     posicao: { x: 0, y: 20, z: 250, modo: 'chao', direcao: 0 },
     casas: prontas,
   });
-  await j.comecarDe(consEstado, 'parado');
+  await j.comecarDe(consEstado);
   await j.esperar(600);
-  await j.avaliar('window.__cena.camera.lookAt(0, 600, -1000); window.__cena.renderizarAgora(); 1');
-  await j.esperar(300);
+  await j.prender(['KeyV']);
+  await j.esperar(1500);
   await j.foto('constelacao-norte');
+  await j.soltar();
 
   console.log('Erros de console:', j.erros.length, j.erros.slice(0, 5));
 } finally {

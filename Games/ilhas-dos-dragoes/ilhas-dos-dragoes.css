@@ -3996,10 +3996,9 @@ body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
    AS SETE CASAS — FASE C (Cristal, Lua, Sete Luzes e Constelação)
    ========================================================================== */
 
-.cristal-svg,
-.lua-svg {
+.cristal-svg {
   width: 100%;
-  max-width: 280px;
+  max-width: min(300px, 40vh);
   height: auto;
   display: block;
   margin: 0 auto;
@@ -4009,15 +4008,42 @@ body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
 }
 
 .cristal-lista {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
 }
 
 .cristal-lista button {
+  min-width: 0;
   min-height: 44px;
-  font-size: 18px;
+  padding: 4px 6px;
+  font-size: 20px;
 }
+
+/* O do cristal é o mais comprido: ocupa também o lugar dos botões redondos, que não funcionam com ele aberto. */
+.casa-painel--alto { top: 12px; max-height: calc(100vh - 24px); gap: 8px; padding: 12px 18px 14px; }
+.casa-painel--alto .casa-painel__corpo { gap: 8px; }
+body:has(.casa-painel--alto) .hud-botoes,
+body:has(.casa-painel--periscopio) .hud,
+body:has(.constelacao-modal, .sete-casas-cartao) .hud-coruja-conversa { visibility: hidden; }
+.casa-painel p.periscopio-rumo { font-family: var(--titulo); color: #23807a; }
+/* O olho do periscópio: tudo escuro em volta de uma janelinha redonda. */
+body:has(.casa-painel--periscopio)::after {
+  content: '';
+  position: fixed;
+  z-index: 31;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 36% 54%, transparent 0 min(41vh, 30vw), #2c2118 calc(min(41vh, 30vw) + 2px) calc(min(41vh, 30vw) + 16px), rgb(10 9 14 / 94%) calc(min(41vh, 30vw) + 18px));
+}
+
+/* ---- Os palitos do Cruzeiro do Sul: 4 inteiros e mais meio ---- */
+.lua-palitos { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+.lua-palito { width: 10px; height: 44px; border: 2px dashed #7d8b9a; border-radius: 6px; }
+.lua-palito--meio { height: 22px; }
+.lua-palito--posto { border: 2px solid #8a5a00; background: #ffd23f; }
+.lua-palito--meio.lua-palito--posto { background: #ff9b3f; }
 
 .cristal-btn--ativo {
   border-color: #e0a92a !important;
@@ -4073,24 +4099,42 @@ body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
 
 .constelacao-modal,
 .sete-casas-cartao {
-  width: min(760px, 94vw);
-  max-width: 760px;
-  max-height: 92vh;
+  width: min(960px, 94vw);
+  max-width: 960px;
+  max-height: 94vh;
+  box-sizing: border-box;
   overflow-y: auto;
+  padding: 18px 24px;
   display: grid;
   gap: 10px;
   justify-items: center;
 }
 
+/* O desenho à esquerda e as escolhas à direita: tudo cabe em 768 px de altura, com o botão à vista. */
+.constelacao-modal { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); align-items: start; column-gap: 20px; }
+.constelacao-modal > :is(h2, .constelacao-aviso, .acoes-modal) { grid-column: 1 / -1; margin: 0; }
+.constelacao-desenho,
+.constelacao-lado { width: 100%; display: grid; gap: 10px; }
+.constelacao-lado label { font-size: 20px; }
+.constelacao-conta { margin: 0; min-height: 52px; font-size: 19px; text-align: center; }
+.constelacao-sugestoes button { font-family: var(--corpo); }
+.constelacao-luzes button[aria-pressed='true'] { border-color: #e0a92a; background: #fff3c4; }
+@media (max-width: 760px) {
+  .constelacao-modal { grid-template-columns: minmax(0, 1fr); }
+}
+
 .constelacao-canvas {
   width: 100%;
-  max-width: 420px;
   height: auto;
+  box-sizing: border-box;
   border-radius: 14px;
   border: 3px solid #d49b27;
   background: #071029;
-  cursor: pointer;
 }
+.constelacao-modal .constelacao-canvas { cursor: pointer; }
+.sete-casas-cartao { gap: 8px; }
+.sete-casas-cartao > :is(h2, p) { margin: 0; }
+.sete-casas-cartao .constelacao-canvas { max-width: 500px; }
 
 .constelacao-luzes,
 .constelacao-sugestoes,
@@ -4104,12 +4148,16 @@ body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
 .constelacao-luzes button,
 .constelacao-sugestoes button,
 .constelacao-acoes-linha button {
+  min-width: 0;
   min-height: 44px;
+  padding: 6px 12px;
   font-size: 18px;
 }
 
 .constelacao-modal input {
-  width: min(360px, 100%);
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--corpo);
   min-height: 48px;
   padding: 6px 12px;
   border: 3px solid var(--borda);
@@ -4137,21 +4185,25 @@ body:has(.casa-nuvem-hud) .hud-teclas { visibility: hidden; }
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
 
 .sete-casas-lista li {
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
   padding: 8px 10px;
   border-radius: 10px;
   background: #f4f8fb;
   border: 2px solid #d6e2ec;
-  text-align: center;
+  text-align: left;
+  line-height: 1.15;
   font-size: 18px;
 }
+.sete-casas-lista .chip-filhote { grid-row: 1 / 3; }
 
 .sete-casas-lista small {
   font-size: 18px;

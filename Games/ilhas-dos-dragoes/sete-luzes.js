@@ -1,12 +1,13 @@
-// sete-luzes.js — a noite das sete luzes, o voo em V, o desenho da constelação e o cartão final (PURO).
+// sete-luzes.js — a noite das sete luzes: o voo em V, a volta pelas 7 casas, o desenho, as luzes que viram
+// estrelas e o cartão final (PURO).
 //
 // A constelação dela fica ao norte (az = 0°, elev = 32°), longe (> 15°) do Cruzeiro do Sul, das Três Marias,
 // de Vênus e do arco da Lua (62° de elevação). A câmera final fica em (-45, 235, -60), de onde as 7 lanternas
 // aparecem sem nenhum obstáculo.
 
 import { DONOS_DAS_CASAS, MAX_LINHAS_DA_CONSTELACAO } from './casas-base.js';
-import { CASAS, PECAS, pontoDaCasa } from './casas-lugares.js';
-import { ILHAS_DO_CEU, alturaDoTerreno } from './mundo.js';
+import { CASAS, PECAS, pisoEm, pontoDaCasa } from './casas-lugares.js';
+import { CORRENTE_DE_AR, ILHAS_DO_CEU, alturaDoTerreno } from './mundo.js';
 
 export const CAMERA_SETE_LUZES = Object.freeze({ x: -45, y: 235, z: -60 });
 export const SUGESTOES_CONSTELACAO = Object.freeze([
@@ -26,8 +27,10 @@ export const FALAS_SETE_LUZES = Object.freeze({
   lua: 'E a casa da lua completa as sete luzes do arquipélago!',
 });
 
-export const TEMPO_POR_LUZ = 2.6;
-export const TEMPO_CENA_SETE_LUZES = TEMPO_POR_LUZ * DONOS_DAS_CASAS.length + 1.8;
+/** Segundos: a volta começa no escuro, para em cada casa o tempo de ler a frase, e acaba com as 7 acesas. */
+export const TEMPO_ANTES_DAS_LUZES = 1.6;
+export const TEMPO_POR_LUZ = 4.4;
+export const TEMPO_CENA_SETE_LUZES = TEMPO_ANTES_DAS_LUZES + TEMPO_POR_LUZ * DONOS_DAS_CASAS.length + 1;
 
 /** Direção central da constelação no céu (norte, 32° acima do horizonte). */
 const ELEV_CONSTELACAO_RAD = (32 * Math.PI) / 180;
@@ -80,14 +83,39 @@ export const PONTOS_CONSTELACAO = (() => {
   })));
 })();
 
-/** Ordem em que a câmera gira uma volta inteira pelas 7 casas em torno de `(-45, 235, -60)`. */
-export const ORDEM_CENA_LUZES = Object.freeze([...DONOS_DAS_CASAS].sort((a, b) => {
-  const pa = posicaoLanterna(a);
-  const pb = posicaoLanterna(b);
-  const aa = Math.atan2(pa.x - CAMERA_SETE_LUZES.x, -(pa.z - CAMERA_SETE_LUZES.z));
-  const ab = Math.atan2(pb.x - CAMERA_SETE_LUZES.x, -(pb.z - CAMERA_SETE_LUZES.z));
-  return aa - ab;
-}));
+/** Onde a luz `i` fica num desenho de `w` × `h` pixels, com folga para o círculo e o número. */
+export function posicaoNoDesenho(i, w, h) {
+  const { u, v } = PONTOS_CONSTELACAO[i];
+  return { x: u * w, y: v * h };
+}
+
+const VOLTA = Math.PI * 2;
+/** Para que lado (rad, 0 = norte, crescendo para leste) e quanto para baixo a câmera olha cada lanterna. */
+const olharPara = (id) => {
+  const p = posicaoLanterna(id);
+  const dx = p.x - CAMERA_SETE_LUZES.x;
+  const dz = p.z - CAMERA_SETE_LUZES.z;
+  return { az: Math.atan2(dx, -dz), el: Math.atan2(p.y - CAMERA_SETE_LUZES.y, Math.hypot(dx, dz)) };
+};
+
+/** A ordem da volta: sempre para a direita, e a casa da lua por último (a frase dela fecha a conta das sete). */
+export const ORDEM_CENA_LUZES = (() => {
+  const roda = [...DONOS_DAS_CASAS].sort((a, b) => olharPara(a).az - olharPara(b).az);
+  const lua = roda.indexOf('lua');
+  return Object.freeze([...roda.slice(lua + 1), ...roda.slice(0, lua + 1)]);
+})();
+
+/** Os olhares da volta inteira: sai da casa da lua, ainda apagada, e volta a ela. O azimute só cresce. */
+const OLHARES = (() => {
+  const lista = [olharPara('lua')];
+  for (const id of ORDEM_CENA_LUZES) {
+    const { az, el } = olharPara(id);
+    const antes = lista[lista.length - 1].az;
+    const anda = (((az - antes) % VOLTA) + VOLTA) % VOLTA;
+    lista.push({ az: antes + (anda < 1e-6 ? VOLTA : anda), el });
+  }
+  return Object.freeze(lista);
+})();
 
 const chaveLinha = (a, b) => `${Math.min(a, b)}:${Math.max(a, b)}`;
 
@@ -117,43 +145,59 @@ export function nomeFinalConstelacao(texto = '') {
   return limpo || SUGESTOES_CONSTELACAO[0];
 }
 
+const noCeu = (az, el, raio) => [Math.cos(el) * Math.sin(az) * raio, Math.sin(el) * raio, -Math.cos(el) * Math.cos(az) * raio];
+/** Onde cada estrela fica: ±12° para os lados do norte e ±7° de altura, em volta dos 32°. */
+const lugarDaEstrela = pt => ({ az: (pt.u - 0.5) * 0.42, el: ELEV_CONSTELACAO_RAD + (0.5 - pt.v) * 0.24 });
+
 /** Coordenadas 3D na abóbada (`raio = 2150`), ao norte, 32° acima do horizonte. */
 export function posicoesConstelacaoNoCeu(raio = 2150) {
-  const baseAz = 0; // norte (-z)
-  const baseEl = ELEV_CONSTELACAO_RAD;
   return PONTOS_CONSTELACAO.map((pt) => {
-    const az = baseAz + (pt.u - 0.5) * 0.42; // ±12° em azimute
-    const el = baseEl + (0.5 - pt.v) * 0.24; // ±7° em elevação
-    return [
-      Math.cos(el) * Math.sin(az) * raio,
-      Math.sin(el) * raio,
-      -Math.cos(el) * Math.cos(az) * raio,
-    ];
+    const { az, el } = lugarDaEstrela(pt);
+    return noCeu(az, el, raio);
   });
 }
 
+const limitar = v => Math.max(0, Math.min(1, v));
+const suave = (v) => { const u = limitar(v); return u * u * (3 - 2 * u); };
+
 // ---------------- Voo em V dos 7 jovens (do Ninho até ceu-4) ----------------
 
-const DESTINO_CEU4 = Object.freeze({ x: -45, y: 175, z: -165 });
-const SAIDA_NINHO = Object.freeze({ x: 0, y: 26, z: 250 });
+/** Ela já está lá em cima, na ilha do céu mais alta. */
+const TOPO = Object.freeze({ x: -45, z: -165, raio: 32, y: 152 });
+export const noTopoDasSeteLuzes = p => Boolean(p) && Math.hypot(p.x - TOPO.x, p.z - TOPO.z) <= TOPO.raio && (p.y ?? 0) >= TOPO.y;
 
-function posicoesEmV(liderPos, giro, ordem) {
+const SAIDA_NINHO = Object.freeze({ x: 0, y: 36, z: 250 });
+/**
+ * O caminho que ela também consegue fazer: do Ninho até a corrente de ar, que sobe, e dali para a ilha. Reto do Ninho
+ * até o alto, o V passava por dentro de uma ilha do céu, e ela, sem a corrente, não tinha como subir atrás.
+ */
+export const ROTA_DO_V = Object.freeze([
+  Object.freeze({ x: 0, y: 46, z: 190 }),
+  Object.freeze({ x: CORRENTE_DE_AR.x, y: 50, z: CORRENTE_DE_AR.z }),
+  Object.freeze({ x: CORRENTE_DE_AR.x, y: 180, z: CORRENTE_DE_AR.z }),
+  Object.freeze({ x: -45, y: 180, z: -150 }),
+]);
+export const TEMPO_DE_REUNIR = 5;
+/** Além de 60 m, eles param e dão voltas; além de 130, vão buscar; a 35, seguem. A folga entre os três evita o vaivém. */
+const LONGE = 60;
+const LONGE_DEMAIS = 130;
+const PERTO_DE_NOVO = 35;
+const VELOCIDADE_DO_V = 20;
+const VELOCIDADE_DA_BUSCA = 30;
+const SUBIDA_DO_V = 12;
+const RAIO_DA_ESPERA = 14;
+
+function posicoesEmV({ x, y, z }, giro, ordem) {
   const fx = Math.sin(giro);
   const fz = Math.cos(giro);
-  const rx = Math.cos(giro);
-  const rz = -Math.sin(giro);
   const jovens = {};
   ordem.forEach((esp, idx) => {
-    if (idx === 0) {
-      jovens[esp] = { x: liderPos.x, y: liderPos.y, z: liderPos.z, giro, pose: 'voando', noAr: true };
-      return;
-    }
     const lado = idx % 2 === 1 ? -1 : 1;
     const fila = Math.ceil(idx / 2);
     jovens[esp] = {
-      x: liderPos.x - fx * fila * 6.5 + rx * lado * fila * 5.2,
-      y: liderPos.y + fila * 0.5,
-      z: liderPos.z - fz * fila * 6.5 + rz * lado * fila * 5.2,
+      x: x - fx * fila * 6.5 + fz * lado * fila * 5.2,
+      y: y + fila * 0.5,
+      z: z - fz * fila * 6.5 - fx * lado * fila * 5.2,
       giro,
       pose: 'voando',
       noAr: true,
@@ -162,115 +206,159 @@ function posicoesEmV(liderPos, giro, ordem) {
   return jovens;
 }
 
-export function criarVooSeteLuzes(ordem = DONOS_DAS_CASAS) {
+/** `lugares`: onde cada um está agora (`{ brasa: { x, y, z } }`); dali ele decola até o lugar dele no V. */
+export function criarVooSeteLuzes(ordem = DONOS_DAS_CASAS, lugares = {}) {
   const fila = Array.isArray(ordem) && ordem.length === 7 ? [...ordem] : [...DONOS_DAS_CASAS];
-  const inicio = { ...SAIDA_NINHO };
-  const giro = Math.atan2(DESTINO_CEU4.x - inicio.x, DESTINO_CEU4.z - inicio.z);
-  return {
-    ordem: fila,
-    x: inicio.x,
-    y: inicio.y,
-    z: inicio.z,
-    giro,
-    fase: 'voando', // voando | circulando | chegou
-    anguloCirculo: 0,
-    jovens: posicoesEmV(inicio, giro, fila),
+  const giro = Math.atan2(ROTA_DO_V[0].x - SAIDA_NINHO.x, ROTA_DO_V[0].z - SAIDA_NINHO.z);
+  const voo = {
+    ordem: fila, ...SAIDA_NINHO, giro, fase: 'reunindo', t: 0, trecho: 0, volta: null, lugares,
   };
+  return { ...voo, jovens: jovensReunindo(voo) };
+}
+
+function jovensReunindo(voo) {
+  const vaga = posicoesEmV(voo, voo.giro, voo.ordem);
+  const u = suave(voo.t / TEMPO_DE_REUNIR);
+  for (const esp of voo.ordem) {
+    const de = voo.lugares[esp];
+    if (!de) continue;
+    const v = vaga[esp];
+    const giro = u < 0.95 ? Math.atan2(v.x - de.x, v.z - de.z) : v.giro;
+    vaga[esp] = {
+      ...v, x: de.x + (v.x - de.x) * u, y: de.y + (v.y - de.y) * u + Math.sin(u * Math.PI) * 6, z: de.z + (v.z - de.z) * u, giro,
+    };
+  }
+  return vaga;
+}
+
+/** Um passo reto até `alvo`. Subindo na corrente de ar, eles não viram para trás. */
+function irAte(voo, alvo, velocidade, dt) {
+  const dx = alvo.x - voo.x;
+  const dy = alvo.y - voo.y;
+  const dz = alvo.z - voo.z;
+  const lado = Math.hypot(dx, dz);
+  const tempo = Math.max(lado / velocidade, Math.abs(dy) / SUBIDA_DO_V);
+  const k = tempo > 1e-6 ? Math.min(1, dt / tempo) : 1;
+  const giro = lado > 2 ? virar(voo.giro, Math.atan2(dx, dz), 2.2 * dt) : voo.giro;
+  return { ...voo, x: voo.x + dx * k, y: voo.y + dy * k, z: voo.z + dz * k, giro, chegouLa: k >= 1 };
+}
+function virar(de, para, maximo) {
+  const dif = ((((para - de + Math.PI) % VOLTA) + VOLTA) % VOLTA) - Math.PI;
+  return de + Math.max(-maximo, Math.min(maximo, dif));
 }
 
 /**
- * Avança o V dos 7 jovens. Se a Elis ficar para trás (> 55 m), eles dão voltas esperando.
- * Quando ela chega ao topo de `ceu-4`, `fase = 'chegou'`.
+ * Um quadro do V. Ela para trás: eles dão voltas esperando. Muito longe: vão buscar. Quando ela pousa ou passa em
+ * cima da ilha mais alta, `fase = 'chegou'`, na frente ou atrás deles.
  */
 export function passoDoVooSeteLuzes(voo, posJog, dt = 0.05) {
-  if (!voo || !posJog) return voo;
-  const passoDt = Math.max(0, Math.min(0.2, dt));
-  const distElaCeu = Math.hypot(posJog.x - DESTINO_CEU4.x, posJog.z - DESTINO_CEU4.z);
-  if (distElaCeu <= 32 && (posJog.y ?? 0) >= 152) {
-    return { ...voo, fase: 'chegou', jovens: posicoesEmV({ x: DESTINO_CEU4.x, y: DESTINO_CEU4.y, z: DESTINO_CEU4.z }, voo.giro, voo.ordem) };
+  if (!voo || !posJog || voo.fase === 'chegou') return voo;
+  const passo = Math.max(0, Math.min(0.2, dt));
+  const pos = { x: posJog.x, y: posJog.y ?? 0, z: posJog.z };
+  if (noTopoDasSeteLuzes(pos)) {
+    const fim = ROTA_DO_V[ROTA_DO_V.length - 1];
+    return { ...voo, ...fim, fase: 'chegou', giro: Math.PI, jovens: posicoesEmV(fim, Math.PI, voo.ordem) };
   }
-  const distV = Math.hypot(voo.x - posJog.x, voo.z - posJog.z);
-  const distVDestino = Math.hypot(DESTINO_CEU4.x - voo.x, DESTINO_CEU4.z - voo.z);
-
-  let x = voo.x;
-  let y = voo.y;
-  let z = voo.z;
-  let giro = voo.giro;
-  let fase = 'voando';
-  let anguloCirculo = voo.anguloCirculo ?? 0;
-
-  // Se ela ficou longe ou parada muito atrás, o V circula esperando
-  if (distV > 55 && distVDestino < distElaCeu + 35) {
-    fase = 'circulando';
-    anguloCirculo = (anguloCirculo + passoDt * 0.9) % (Math.PI * 2);
-    const raioEspera = 18;
-    const cx = posJog.x;
-    const cz = posJog.z;
-    const tx = cx + Math.cos(anguloCirculo) * raioEspera;
-    const tz = cz + Math.sin(anguloCirculo) * raioEspera;
-    const ty = Math.max(30, (posJog.y ?? 20) + 12);
-    const vel = 18 * passoDt;
-    const dx = tx - x;
-    const dy = ty - y;
-    const dz = tz - z;
-    const d = Math.hypot(dx, dy, dz) || 1;
-    const k = Math.min(1, vel / d);
-    x += dx * k;
-    y += dy * k;
-    z += dz * k;
-    giro = Math.atan2(dx, dz);
-  } else if (distVDestino > 4) {
-    const vel = 20 * passoDt;
-    const dx = DESTINO_CEU4.x - x;
-    const dy = DESTINO_CEU4.y - y;
-    const dz = DESTINO_CEU4.z - z;
-    const d = Math.hypot(dx, dy, dz) || 1;
-    const k = Math.min(1, vel / d);
-    x += dx * k;
-    y += dy * k;
-    z += dz * k;
-    giro = Math.atan2(dx, dz);
+  if (voo.fase === 'reunindo') {
+    const agora = { ...voo, t: voo.t + passo };
+    if (agora.t < TEMPO_DE_REUNIR) return { ...agora, jovens: jovensReunindo(agora) };
+    return { ...agora, fase: 'voando', jovens: posicoesEmV(agora, agora.giro, agora.ordem) };
+  }
+  const longe = Math.hypot(voo.x - pos.x, voo.y - pos.y, voo.z - pos.z);
+  let { fase, trecho, volta } = voo;
+  if (longe > LONGE_DEMAIS) fase = 'buscando';
+  else if (fase === 'voando' && longe > LONGE) {
+    fase = 'esperando';
+    const cx = voo.x + Math.cos(voo.giro) * RAIO_DA_ESPERA;
+    const cz = voo.z - Math.sin(voo.giro) * RAIO_DA_ESPERA;
+    volta = { x: cx, z: cz, a: Math.atan2(voo.z - cz, voo.x - cx) };
+  } else if (fase !== 'voando' && longe < PERTO_DE_NOVO) {
+    // Depois de buscar, o caminho recomeça de onde ela está: embaixo, pela corrente de ar.
+    if (fase === 'buscando') trecho = pos.y >= 140 ? ROTA_DO_V.length - 1 : 1;
+    fase = 'voando';
   }
 
-  return {
-    ...voo,
-    x,
-    y,
-    z,
-    giro,
-    fase,
-    anguloCirculo,
-    jovens: posicoesEmV({ x, y, z }, giro, voo.ordem),
-  };
+  let novo = { ...voo, fase, trecho, volta };
+  if (fase === 'esperando') {
+    const a = volta.a - passo;
+    const giro = Math.atan2(Math.sin(a), -Math.cos(a));
+    novo = { ...novo, volta: { ...volta, a }, x: volta.x + Math.cos(a) * RAIO_DA_ESPERA, z: volta.z + Math.sin(a) * RAIO_DA_ESPERA, giro };
+  } else if (fase === 'buscando') {
+    const chao = Math.max(0, alturaDoTerreno(voo.x, voo.z)) + 20;
+    novo = irAte(novo, { x: pos.x, y: Math.max(chao, 40, pos.y + 10), z: pos.z }, VELOCIDADE_DA_BUSCA, passo);
+  } else {
+    novo = irAte(novo, ROTA_DO_V[trecho], VELOCIDADE_DO_V, passo);
+    if (novo.chegouLa) novo.trecho = Math.min(ROTA_DO_V.length - 1, trecho + 1);
+  }
+  return { ...novo, jovens: posicoesEmV(novo, novo.giro, novo.ordem) };
 }
 
+// ---------------- As duas cenas ----------------
+
 /**
- * Quadro da cena final “As sete luzes”.
- * A câmera fica em `(-45, 235, -60)` e gira uma volta inteira (ou 7 cortes em movimento reduzido).
+ * A volta pelas 7 casas. A câmera fica em `(-45, 235, -60)` e gira uma volta inteira, sempre para a direita, parando
+ * em cada casa; em movimento reduzido, são 7 cortes.
  */
 export function quadroDasSeteLuzes(t, { movimentoReduzido = false } = {}) {
   const n = ORDEM_CENA_LUZES.length;
-  const idx = Math.min(n - 1, Math.max(0, Math.floor(t / TEMPO_POR_LUZ)));
-  const atual = ORDEM_CENA_LUZES[idx];
-  const prox = ORDEM_CENA_LUZES[(idx + 1) % n];
-  const localT = Math.min(1, Math.max(0, (t - idx * TEMPO_POR_LUZ) / TEMPO_POR_LUZ));
-  const pAtual = posicaoLanterna(atual);
-  const pProx = posicaoLanterna(prox);
-  const u = movimentoReduzido ? 0 : localT * localT * (3 - 2 * localT) * 0.35;
-
-  const mira = {
-    x: pAtual.x + (pProx.x - pAtual.x) * u,
-    y: pAtual.y + (pProx.y - pAtual.y) * u,
-    z: pAtual.z + (pProx.z - pAtual.z) * u,
-  };
+  const relogio = t - TEMPO_ANTES_DAS_LUZES;
+  const idx = relogio < 0 ? -1 : Math.min(n - 1, Math.floor(relogio / TEMPO_POR_LUZ));
+  let u;
+  if (idx < 0) u = suave(t / TEMPO_ANTES_DAS_LUZES);
+  else u = idx < n - 1 ? suave(((relogio - idx * TEMPO_POR_LUZ) / TEMPO_POR_LUZ - 0.7) / 0.3) : 0;
+  // OLHARES[0] é o começo da volta; a casa `idx` está em OLHARES[idx + 1].
+  const de = OLHARES[idx + 1];
+  const para = OLHARES[Math.min(n, idx + 2)];
+  if (movimentoReduzido) u = idx < 0 ? 1 : 0;
+  const az = de.az + (para.az - de.az) * u;
+  const el = de.el + (para.el - de.el) * u;
+  const [x, y, z] = noCeu(az, el, 200);
+  const cam = CAMERA_SETE_LUZES;
+  const atual = idx < 0 ? null : ORDEM_CENA_LUZES[idx];
   return {
-    cam: CAMERA_SETE_LUZES,
-    mira,
+    cam,
+    mira: { x: cam.x + x, y: cam.y + y, z: cam.z + z },
     pisca: atual,
-    especie: atual,
     acesas: ORDEM_CENA_LUZES.slice(0, idx + 1),
-    fala: FALAS_SETE_LUZES[atual],
+    fala: atual ? FALAS_SETE_LUZES[atual] : null,
     idx,
-    ela: { x: -45, y: 164, z: -158, direcao: 0, modo: 'chao', pose: 'feliz' },
+    jovens: posicoesEmV(ROTA_DO_V[ROTA_DO_V.length - 1], Math.PI, DONOS_DAS_CASAS),
+    ela: { x: -45, y: pisoEm(-45, -183), z: -183, direcao: 180, modo: 'chao', pose: 'feliz' },
+  };
+}
+
+/** Acima das árvores da ilha: de dentro delas, uma copa tapava o céu inteiro. */
+const CAMERA_DAS_ESTRELAS = Object.freeze({ x: -45, y: 186, z: -170 });
+const OLHAR_DAS_ESTRELAS = 0.3;
+const ESPERA_ENTRE_ESTRELAS = 0.4;
+const TEMPO_DE_UMA_ESTRELA = 2.4;
+const TEMPO_DE_SUBIR = ESPERA_ENTRE_ESTRELAS * 6 + TEMPO_DE_UMA_ESTRELA;
+const TEMPO_DAS_LINHAS = 2;
+export const TEMPO_CENA_ESTRELAS = TEMPO_DE_SUBIR + TEMPO_DAS_LINHAS + 2.4;
+
+/**
+ * As luzes sobem do horizonte e viram a constelação dela (3.3, passo 5). `pontos` já vem no formato do céu, e `linhas`
+ * diz quantas das `total` linhas já apareceram. O último quadro é o fundo do cartão e da foto: os 7 e a constelação.
+ */
+export function quadroDasEstrelas(t, total = 12, { ordem = DONOS_DAS_CASAS, movimentoReduzido = false } = {}) {
+  const tempo = movimentoReduzido ? TEMPO_CENA_ESTRELAS : t;
+  const pontos = PONTOS_CONSTELACAO.map((pt) => {
+    const fim = lugarDaEstrela(pt);
+    const u = suave((tempo - pt.indice * ESPERA_ENTRE_ESTRELAS) / TEMPO_DE_UMA_ESTRELA);
+    return noCeu(fim.az * (1.6 - 0.6 * u), -0.1 + (fim.el + 0.1) * u, 2150);
+  });
+  const cam = CAMERA_DAS_ESTRELAS;
+  const jovens = Object.fromEntries(ordem.map((esp, i) => {
+    // O primeiro que chocou no meio, e os outros para os dois lados.
+    const lugar = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? -1 : 1);
+    return [esp, { x: cam.x + lugar * 7.2, y: cam.y + (lugar ? 2.4 + Math.abs(lugar) * 0.5 : 6.5), z: cam.z - 30 + Math.abs(lugar) * 1.2, giro: Math.PI, pose: 'voando', noAr: true }];
+  }));
+  return {
+    cam,
+    mira: { x: cam.x, y: cam.y + Math.sin(OLHAR_DAS_ESTRELAS) * 100, z: cam.z - Math.cos(OLHAR_DAS_ESTRELAS) * 100 },
+    pontos,
+    linhas: Math.floor(limitar((tempo - TEMPO_DE_SUBIR) / TEMPO_DAS_LINHAS) * total + 1e-6),
+    jovens,
+    ela: { x: cam.x, y: cam.y - 3.4, z: cam.z - 16, direcao: 0, modo: 'voo', pose: 'planando' },
   };
 }
