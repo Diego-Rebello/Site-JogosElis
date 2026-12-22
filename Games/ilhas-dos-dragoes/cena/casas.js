@@ -15,6 +15,8 @@ import {
   bancadaDasPlacas, blocosDeGelo, casaDoBrasa, casaDoGelo, casaInteira, cursorDeBloco, lajeDosBlocos, lanternaDaCasa,
   marcaDoPedido, varalDosDesenhos,
 } from './pecas-casas-a.js';
+import { bancadaDasRampas, canteirosDaFolha, casaDaFolha } from './pecas-casas-b.js';
+import { alturaDoTerreno } from '../mundo.js';
 
 /** Além disto (m) da câmera, só a luz da casa aparece. */
 const CASA_VISIVEL = 450;
@@ -23,6 +25,7 @@ const COM_SOMBRA = 80;
 const BASES = Object.freeze({
   brasa: Object.freeze({ fundo: 3.4 }),
   gelo: Object.freeze({ fundo: 4, cor: 0x7f98ab, corClara: 0xa9c4d6, corPiso: 0xdcebf4 }),
+  folha: Object.freeze({ fundo: 3.2, cor: 0x7c5c3e, corClara: 0x9b7653, corPiso: 0xc2ab82 }),
 });
 const CORUJA = Object.freeze({ x: 30, z: 286 });
 const GIRO_DO_VARAL = Math.PI * 0.95;
@@ -39,6 +42,10 @@ const PALCOS = Object.freeze({
   gelo: Object.freeze({
     sopro: { dono: [1.6, 5.6], ela: [-2, 6.8], cam: [7.6, 4.2, 10.4], mira: [2, 1.9, 2.6] },
     dono: [0.6, 6.4], ela: [-4.8, 5.4], pai: [5.8, 4], cam: [1.4, 5, 17], mira: [0.6, 1.9, 2], olhar: [1, 16], fim: [-1.6, 11],
+  }),
+  folha: Object.freeze({
+    sopro: { dono: [-2.4, 4.1], ela: [0.9, 5.3], cam: [-7.2, 4.0, 9.8], mira: [-2.2, 1.8, 1.5] },
+    dono: [0, 4.6], ela: [4.2, 3.8], pai: [-5.1, 4.4], cam: [-1.5, 4.6, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.8],
   }),
 });
 export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
@@ -109,6 +116,8 @@ export function criarCenaDasCasas(cena) {
   let cursor = null;
   let varal = null;
   let marca = null;
+  let rampas = null;
+  let canteiros = null;
 
   const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
   const soltar = (o) => {
@@ -121,7 +130,9 @@ export function criarCenaDasCasas(cena) {
     const c = casas[id] ?? (casas[id] = { malha: null, pronta: null, luz: null });
     if (c.pronta !== pronta) {
       soltar(c.malha);
-      const casa = id === 'brasa' ? casaDoBrasa({ parede: pronta ? 1 : 0 }) : casaDoGelo({ fechado: pronta });
+      const casa = id === 'brasa'
+        ? casaDoBrasa({ parede: pronta ? 1 : 0 })
+        : (id === 'gelo' ? casaDoGelo({ fechado: pronta }) : casaDaFolha({ pronta }));
       const { x, z, piso, raio, giro } = CASAS[id];
       c.malha = por(casaInteira({ casa, lugar: PECAS[id], base: { raio, ...BASES[id] } }), { x, y: piso, z }, giro);
       c.pronta = pronta;
@@ -207,6 +218,34 @@ export function criarCenaDasCasas(cena) {
     atualizarBancada(estado, placas, painel?.resta);
     atualizarLaje(estado, perto(LAJE.x, LAJE.z), painel);
 
+    const pertoFolha = perto(CASAS.folha.x, CASAS.folha.z);
+    const verRampas = pertoFolha && naObra(estado, 'folha') && !paredePronta(estado, 'folha')
+      && passoDaCasa(estado, 'folha') === 'brinquedo';
+    if (verRampas) {
+      rampas ??= por(bancadaDasRampas(), local3('folha', [PECAS.folha.rampas.x, 0, PECAS.folha.rampas.z]), CASAS.folha.giro);
+      rampas.visible = true;
+      rampas.userData.atualizar({
+        chuva: Boolean(painel?.chuva),
+        nivel: painel?.nivelAgua ?? (estado.casas.casa.folha?.dados?.t ? estado.casas.casa.folha.dados.t / 3.5 : 0),
+        assentado: Boolean(painel?.assentado || (estado.casas.casa.folha?.dados?.t >= 3.5)),
+        t,
+      });
+    } else if (rampas) rampas.visible = false;
+    if (pertoFolha) {
+      canteiros ??= por(canteirosDaFolha((lx, lz) => {
+        const p = pontoDaCasa('folha', lx, lz);
+        return { x: p.x, y: Math.max(0, alturaDoTerreno(p.x, p.z)), z: p.z };
+      }), { x: 0, y: 0, z: 0 });
+      canteiros.visible = true;
+      const mascara = painel?.mascara ?? (estado.casas.casa.folha?.dados?.m ?? 0);
+      canteiros.userData.atualizar({
+        mascara,
+        crescidas: paredePronta(estado, 'folha'),
+        piscar: painel?.piscar ?? [],
+        t,
+      });
+    } else if (canteiros) canteiros.visible = false;
+
     const pedido = noMundo && !estado.casaPedido && !estado.casaCena ? pedidoEsperando(estado) : null;
     if (pedido) {
       marca ??= por(marcaDoPedido(0.95), pedido);
@@ -225,6 +264,16 @@ export function criarCenaDasCasas(cena) {
       const B = PECAS.brasa.bancada;
       cam = local3('brasa', [B.x + 1.9, 3.9, B.z + 6.6]);
       mira = local3('brasa', [B.x + 1.9, 1.5, B.z]);
+    } else if (painel.especie === 'folha') {
+      if (painel.parte === 'jardim') {
+        const J = PECAS.folha.jardim;
+        cam = local3('folha', [J.x + 3.2, 10.5, J.z + 10.5]);
+        mira = local3('folha', [J.x + 1.8, -0.2, J.z]);
+      } else {
+        const R = PECAS.folha.rampas;
+        cam = local3('folha', [R.x + 2.1, 3.9, R.z + 6.4]);
+        mira = local3('folha', [R.x + 1.6, 1.1, R.z]);
+      }
     } else {
       ({ cam, mira } = cameraDaLaje(painel.angulo));
     }

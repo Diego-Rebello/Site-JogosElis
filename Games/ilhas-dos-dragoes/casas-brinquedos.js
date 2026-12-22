@@ -12,6 +12,11 @@ import {
   criarConstrucao, cursorDaObra, dicaDoGelo, escolherCor, girarObra, guardarBrinquedoGelo, guardarObra, lerBrinquedoGelo,
   listaDeBlocos, porNaObra, quantosBlocos, responderConta, tirarDaObra, totalDaPilha,
 } from './casa-gelo.js';
+import {
+  COLUNAS_CANTEIROS, FALAS_FOLHA, ORDEM_LIMPA, RAMPAS, TEMPO_DA_CHUVA, TOTAL_CANTEIROS, avancarChuva, canteiroPlantado,
+  canteirosPiscando, clarezaDaAgua, contarPlantados, dicaDaFolha, etapaAtualFolha, fazerChover, guardarBrinquedoFolha,
+  lerBrinquedoFolha, plantarCanteiro, porPoteNaOrdem, recomecarOrdemFolha, responderContaFolha, tomDaAgua,
+} from './casa-folha.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
@@ -327,6 +332,206 @@ export function criarConstrucaoLivre({ obra, aoGuardar, aoSair, tocar, semMovime
       const n = numeroDaTecla(e);
       const acao = acoes[e.code] ?? (n && CORES_DE_BLOCO[n] ? () => mudar(escolherCor(c, Number(n))) : null);
       if (acao) { e.preventDefault(); acao(); }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- folha
+
+/** Amostra visual de um pote (cor + camada de terra assentada no fundo, nunca só cor). */
+function amostraDePote(id) {
+  const mapa = {
+    plantas: { agua: '#5cc4e8', sedimento: 14 },
+    folhas: { agua: '#a6895b', sedimento: 34 },
+    pelada: { agua: '#7d4e28', sedimento: 56 },
+  };
+  const info = mapa[id] ?? mapa.folhas;
+  return el('span', { class: `pote-amostra pote-amostra--${id}`, 'aria-hidden': 'true' },
+    el('i', { class: 'pote-amostra__agua', style: `background:${info.agua}` }),
+    el('i', { class: 'pote-amostra__terra', style: `height:${info.sedimento}%` }));
+}
+
+function indicadorAguaJardim(plantados) {
+  const clareza = clarezaDaAgua(plantados);
+  const tom = tomDaAgua(plantados);
+  const barra = el('i', { style: `width:${Math.round(clareza * 100)}%;background:${tom.cor}` });
+  return el('div', { class: 'folha-agua', role: 'status', 'aria-live': 'polite' },
+    el('div', { class: 'folha-agua__topo' },
+      el('b', { texto: `${plantados} de ${TOTAL_CANTEIROS} canteiros` }),
+      el('span', { texto: `água ${tom.nome}` })),
+    el('span', { class: 'placa-barra', role: 'img', 'aria-label': `Água ${tom.nome}, ${plantados} canteiros plantados` }, barra));
+}
+
+export function criarBrinquedoFolha({ nivel, dados, aoGuardar, aoConcluir, aoSair, tocar }) {
+  const painel = criarPainelDaCasa('A água que sai limpa', 'rampa', aoSair);
+  let b = lerBrinquedoFolha(dados, nivel);
+  let teclas = [];
+  let barraChuva = null;
+  let focoGrade = 0;
+
+  function mudar(novo, { som = null, manterFoco = false } = {}) {
+    const guardar = novo !== b;
+    b = novo;
+    if (guardar) aoGuardar(guardarBrinquedoFolha(b));
+    if (som) tocar(som);
+    desenhar({ manterFoco });
+  }
+
+  function plantarProximoLivre() {
+    for (let i = 0; i < TOTAL_CANTEIROS; i += 1) {
+      if (!canteiroPlantado(b.mascara, i)) {
+        focoGrade = i;
+        mudar(plantarCanteiro(b, i, nivel), { som: 'pop' });
+        return;
+      }
+    }
+  }
+
+  function desenhar(opcoes = {}) {
+    teclas = [];
+    barraChuva = null;
+    if (b.fase === 'chuva') {
+      const comecar = () => mudar(fazerChover(b), { som: 'respingo' });
+      teclas = [comecar];
+      painel.mostrar('A água que sai limpa', [
+        paragrafo(FALAS_FOLHA.chuva),
+        el('ul', { class: 'placas' }, ...RAMPAS.map(r => el('li', {}, el('div', { class: 'placa-linha' },
+          amostraDePote(r.id),
+          el('span', { class: 'placa-nome' }, el('b', { texto: r.nome }), el('small', { texto: r.de })))))),
+        el('button', { type: 'button', class: 'botao-primario', texto: 'Fazer chover!', fazer: comecar }),
+      ]);
+      return;
+    }
+    if (b.fase === 'chovendo') {
+      barraChuva = el('i', { style: `width:${Math.round((b.t / TEMPO_DA_CHUVA) * 100)}%` });
+      painel.mostrar('Chovendo nas rampas', [
+        paragrafo(FALAS_FOLHA.chovendo),
+        el('div', { class: 'placa-barra', role: 'progressbar', 'aria-label': 'Enchendo os potes' }, barraChuva),
+        paragrafo('Observe a terra descendo para o fundo dos potes.', 'casa-nota'),
+      ]);
+      return;
+    }
+    if (b.fase === 'ordem') {
+      const misturadas = [RAMPAS[1], RAMPAS[2], RAMPAS[0]];
+      teclas = misturadas.map(r => () => {
+        const novo = porPoteNaOrdem(b, r.id, nivel);
+        mudar(novo, { som: novo.postas > b.postas || novo.fase !== 'ordem' ? 'acerto' : 'clique', manterFoco: true });
+      });
+      painel.mostrar('Do mais limpo ao mais sujo', [
+        paragrafo(FALAS_FOLHA.ordem),
+        el('ol', { class: 'placas' }, ...misturadas.map((r, i) => {
+          const lugar = ORDEM_LIMPA.indexOf(r.id);
+          const posta = lugar < b.postas;
+          return el('li', {}, el('button', { type: 'button', class: `placa-linha${posta ? ' placa-linha--posta' : ''}`, fazer: teclas[i] },
+            tecla(String(i + 1)),
+            amostraDePote(r.id),
+            el('span', { class: 'placa-nome' }, el('b', { texto: r.nome }), el('small', { texto: r.de })),
+            el('span', { class: 'placa-lugar', texto: posta ? `${lugar + 1}.º` : '' })));
+        })),
+        dica(dicaDaFolha(b, nivel)),
+        el('button', { type: 'button', class: 'aviso-botao', texto: 'Começar de novo', fazer: () => mudar(recomecarOrdemFolha(b)) }),
+      ], opcoes);
+      return;
+    }
+    const etapa = etapaAtualFolha(b, nivel);
+    const plantados = contarPlantados(b.mascara);
+    if (b.fase === 'conta') {
+      const responder = (texto) => {
+        const novo = responderContaFolha(b, texto, nivel);
+        mudar(novo, { som: novo.fase !== 'conta' || novo.passo !== b.passo ? 'acerto' : 'clique', manterFoco: novo.fase === 'conta' });
+      };
+      const pergunta = paragrafo(`O jardim tem 20 canteiros. Quantos são ${etapa.parte}?`);
+      const entrada = nivel === 'aventura'
+        ? el('div', { class: 'mesa__respostas' }, ...etapa.opcoes.map(o => el('button', { type: 'button', class: 'mesa__resposta', texto: String(o), fazer: () => responder(String(o)) })))
+        : digitar('Canteiros:', responder);
+      painel.mostrar('Contar o jardim', [
+        indicadorAguaJardim(plantados),
+        pergunta,
+        entrada,
+        dica(dicaDaFolha(b, nivel)),
+      ], opcoes);
+      return;
+    }
+    if (b.fase === 'plantar') {
+      const piscar = new Set(canteirosPiscando(b, nivel));
+      const botoes = Array.from({ length: TOTAL_CANTEIROS }, (_, i) => {
+        const tem = canteiroPlantado(b.mascara, i);
+        const btn = el('button', {
+          type: 'button',
+          class: `canteiro-btn${tem ? ' canteiro-btn--cheio' : ''}${piscar.has(i) ? ' canteiro-btn--pisca' : ''}`,
+          'aria-label': `Canteiro ${i + 1}${tem ? ', plantado' : ', vazio'}`,
+          'aria-pressed': String(tem),
+          fazer: () => {
+            focoGrade = i;
+            if (!tem) mudar(plantarCanteiro(b, i, nivel), { som: 'pop', manterFoco: true });
+          },
+        }, el('span', { texto: tem ? '✿' : String(i + 1) }));
+        btn.dataset.idx = String(i);
+        return btn;
+      });
+      const atalho = () => plantarProximoLivre();
+      teclas = [atalho];
+      painel.mostrar('Plantar no jardim', [
+        indicadorAguaJardim(plantados),
+        paragrafo(`Plante até completar ${etapa.meta} canteiros (${etapa.parte} de 20).`),
+        el('div', { class: 'canteiros-grade', role: 'group', 'aria-label': '20 canteiros do jardim' }, ...botoes),
+        el('button', { type: 'button', class: 'aviso-botao', fazer: atalho }, 'Plantar uma muda ', tecla('E')),
+      ]);
+      const alvo = painel.corpo.querySelector(`[data-idx="${focoGrade}"]`);
+      alvo?.focus();
+      return;
+    }
+    painel.mostrar('Jardim pronto!', [
+      indicadorAguaJardim(plantados),
+      paragrafo('A água do pote ficou bem mais clara! As outras mudas vão crescer juntas agora.'),
+      el('button', { type: 'button', class: 'botao-primario', texto: 'Pronto para fazer crescer!', fazer: aoConcluir }),
+    ]);
+  }
+  desenhar();
+
+  return {
+    raiz: painel.raiz,
+    atualizar(dt) {
+      if (b.fase !== 'chovendo') return;
+      const novo = avancarChuva(b, dt);
+      if (novo.fase !== 'chovendo') { mudar(novo, { som: 'acerto' }); return; }
+      b = novo;
+      if (barraChuva) barraChuva.style.width = `${Math.round((b.t / TEMPO_DA_CHUVA) * 100)}%`;
+    },
+    quadro: () => ({
+      especie: 'folha',
+      parte: ['conta', 'plantar', 'fim'].includes(b.fase) ? 'jardim' : 'rampas',
+      chuva: b.fase === 'chovendo',
+      nivelAgua: b.fase === 'chuva' ? 0 : b.t / TEMPO_DA_CHUVA,
+      assentado: !['chuva', 'chovendo'].includes(b.fase),
+      mascara: b.mascara,
+      piscar: canteirosPiscando(b, nivel),
+    }),
+    aoFechar() { if (b.fase === 'chovendo') aoGuardar(guardarBrinquedoFolha(b)); },
+    tecla(e) {
+      if (b.fase === 'plantar') {
+        const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUNAS_CANTEIROS, ArrowDown: COLUNAS_CANTEIROS }[e.code];
+        if (delta) {
+          e.preventDefault();
+          const cur = Number(document.activeElement?.dataset?.idx ?? focoGrade);
+          focoGrade = Math.max(0, Math.min(TOTAL_CANTEIROS - 1, cur + delta));
+          painel.corpo.querySelector(`[data-idx="${focoGrade}"]`)?.focus();
+          return;
+        }
+        if (e.code === 'KeyE') { e.preventDefault(); plantarProximoLivre(); return; }
+      }
+      if (b.fase === 'conta' && nivel === 'aventura') {
+        const botoes = [...painel.corpo.querySelectorAll('.mesa__resposta')];
+        const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code];
+        if (botoes.length && passo) {
+          e.preventDefault();
+          const i = botoes.indexOf(document.activeElement);
+          botoes[(i + passo + botoes.length) % botoes.length].focus();
+          return;
+        }
+      }
+      const n = numeroDaTecla(e);
+      if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }
     },
   };
 }

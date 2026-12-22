@@ -5,6 +5,7 @@
 
 import { descobrir } from './caderno.js';
 import { FALAS_BRASA } from './casa-brasa.js';
+import { FALAS_FOLHA } from './casa-folha.js';
 import { FALAS_GELO } from './casa-gelo.js';
 import { DONOS_DAS_CASAS } from './casas-base.js';
 import {
@@ -56,6 +57,17 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     naPista: 'Conte a pilha de blocos que falta.',
     entradaDoBrinquedo: 'blocos-de-neve',
     entradas: ['casa-do-gelo', 'gelo-jovem'],
+  }),
+  folha: Object.freeze({
+    falas: FALAS_FOLHA,
+    noLugar: 'na Floresta dos Cogumelos',
+    obra: [-3.4, 4.2],
+    mora: [2.1, 4.2],
+    brinquedo: { ...PECAS.folha.rampas, raio: 6, rotulo: 'ver as rampas e o jardim' },
+    pedido: { rotulo: 'fazer crescer', fala: FALAS_FOLHA.pedido, depois: FALAS_FOLHA.depois, alvo: [0, 0.8, 8.2], pe: [-2.2, 6.2], giro: 0 },
+    naPista: 'Veja a chuva nas rampas e plante o jardim.',
+    entradaDoBrinquedo: 'terra-coberta',
+    entradas: ['casa-da-folha', 'folha-jovem'],
   }),
 });
 
@@ -525,6 +537,7 @@ export function pisosDasCasas(estado) {
   return [
     { x: CASAS.brasa.x, z: CASAS.brasa.z, y: CASAS.brasa.piso, raio: CASAS.brasa.raio, clareira: CASAS.brasa.raio + 1.6 },
     { x: CASAS.gelo.x, z: CASAS.gelo.z, y: CASAS.gelo.piso, raio: CASAS.gelo.raio, clareira: CASAS.gelo.raio + 1 },
+    { x: CASAS.folha.x, z: CASAS.folha.z, y: CASAS.folha.piso, raio: CASAS.folha.raio, clareira: CASAS.folha.raio + 1.4 },
     { x: LAJE.x, z: LAJE.z, y: LAJE.topo, meio: MEIO_DA_LAJE, clareira: 6.4 },
   ];
 }

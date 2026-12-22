@@ -8,7 +8,7 @@ import { alturaDoTerreno } from './mundo.js';
 export const CASAS = Object.freeze({
   brasa: Object.freeze({ x: 161.5, z: -324.5, quadrado: 'E3', piso: 10.7, raio: 5.8, giro: Math.PI * 0.34, cor: 0xff8a3a, lugar: 'Monte Brasa' }),
   gelo: Object.freeze({ x: 312.5, z: -288.5, quadrado: 'F3', piso: 26.8, raio: 4.8, giro: Math.PI * 0.2, cor: 0x9fe4ff, lugar: 'Picos Gelados' }),
-  folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
+  folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', piso: 38.2, raio: 5.8, giro: -Math.PI * 0.65, cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
   agua: Object.freeze({ x: 349, z: 169, quadrado: 'F5', cor: 0x58b8ff, lugar: 'Lagoa de Cristal' }),
   nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
   cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
@@ -16,7 +16,7 @@ export const CASAS = Object.freeze({
 });
 
 /** As casas que já estão no ar (cresce uma fase por vez). */
-export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo']);
+export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo', 'folha']);
 export const PASSOS = Object.freeze(['convite', 'problema', 'brinquedo', 'luz', 'pronta']);
 
 /** Ponto local (x para o lado, z para a frente da porta) → mundo. */
@@ -37,6 +37,12 @@ export const PECAS = Object.freeze({
   gelo: Object.freeze({
     cupula: { x: 0, z: 0, raio: 3.5 },
     lanterna: { x: 3.7, z: 3 },
+  }),
+  folha: Object.freeze({
+    cupula: { x: 0, z: -1.6, raio: 3.4 },
+    lanterna: { x: -4.2, z: 2.4 },
+    rampas: { x: 2.2, z: 3.6 },
+    jardim: { x: 0, z: 9.8 },
   }),
 });
 
