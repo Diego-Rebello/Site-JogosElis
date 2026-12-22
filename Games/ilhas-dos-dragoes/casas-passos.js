@@ -4,6 +4,7 @@
 // a tela só mostra e devolve o que ela escolheu.
 
 import { descobrir } from './caderno.js';
+import { FALAS_AGUA, OBJETOS_PRAIA } from './casa-agua.js';
 import { FALAS_BRASA } from './casa-brasa.js';
 import { FALAS_FOLHA } from './casa-folha.js';
 import { FALAS_GELO } from './casa-gelo.js';
@@ -68,6 +69,17 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     naPista: 'Veja a chuva nas rampas e plante o jardim.',
     entradaDoBrinquedo: 'terra-coberta',
     entradas: ['casa-da-folha', 'folha-jovem'],
+  }),
+  agua: Object.freeze({
+    falas: FALAS_AGUA,
+    noLugar: 'na Lagoa de Cristal',
+    obra: [-3.2, 4.3],
+    mora: [2.0, 4.4],
+    brinquedo: { ...PECAS.agua.latoes, raio: 7, rotulo: 'separar o lixo da praia' },
+    pedido: { rotulo: 'lavar a casa', fala: FALAS_AGUA.pedido, depois: FALAS_AGUA.depois, alvo: [0, 1.8, 2.2], pe: [0.5, 5.2], giro: 0 },
+    naPista: 'Separe os 20 objetos da praia nos latões certos.',
+    entradaDoBrinquedo: 'lixo-que-viaja',
+    entradas: ['casa-da-agua', 'agua-jovem'],
   }),
 });
 
@@ -309,6 +321,12 @@ export function acaoDasCasas(estado) {
     if (passo === 'brinquedo' && !feito(estado, id, 'conta') && perto(id, h.brinquedo.x, h.brinquedo.z, h.brinquedo.raio ?? RAIO_DO_BRINQUEDO)) {
       return { tipo: 'casas-brinquedo', especie: id, rotulo: `E: ${h.brinquedo.rotulo}` };
     }
+    // Na Lagoa, E perto de qualquer objeto ainda na praia também abre a separação.
+    if (id === 'agua' && passo === 'brinquedo' && !feito(estado, 'agua', 'conta')) {
+      const m = andamento(estado, 'agua')?.dados?.m ?? 0;
+      const achou = OBJETOS_PRAIA.some(o => !((m >>> o.id) & 1) && Math.hypot(p.x - o.x, p.z - o.z) <= 5.5);
+      if (achou) return { tipo: 'casas-brinquedo', especie: 'agua', rotulo: `E: ${h.brinquedo.rotulo}` };
+    }
     if (passo === 'luz' && perto(id, PECAS[id].lanterna.x, PECAS[id].lanterna.z, RAIO_DO_BRINQUEDO)) {
       return { tipo: 'casas-luz', especie: id, rotulo: 'E: acender a luz' };
     }
@@ -538,6 +556,7 @@ export function pisosDasCasas(estado) {
     { x: CASAS.brasa.x, z: CASAS.brasa.z, y: CASAS.brasa.piso, raio: CASAS.brasa.raio, clareira: CASAS.brasa.raio + 1.6 },
     { x: CASAS.gelo.x, z: CASAS.gelo.z, y: CASAS.gelo.piso, raio: CASAS.gelo.raio, clareira: CASAS.gelo.raio + 1 },
     { x: CASAS.folha.x, z: CASAS.folha.z, y: CASAS.folha.piso, raio: CASAS.folha.raio, clareira: CASAS.folha.raio + 1.4 },
+    { x: CASAS.agua.x, z: CASAS.agua.z, y: CASAS.agua.piso, raio: CASAS.agua.raio, clareira: CASAS.agua.raio + 1.4 },
     { x: LAJE.x, z: LAJE.z, y: LAJE.topo, meio: MEIO_DA_LAJE, clareira: 6.4 },
   ];
 }

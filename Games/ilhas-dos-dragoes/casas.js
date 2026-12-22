@@ -3,6 +3,7 @@
 // Só baixa quando os 7 desenhos aparecem. Nenhum nome daqui pode existir também em expansao.js ou alem.js, nem em
 // dois arquivos daqui: com `export *` repetido, um dos dois some sem erro nenhum. O teste da 4A compara as listas.
 
+export * from './casa-agua.js';
 export * from './casa-brasa.js';
 export * from './casa-folha.js';
 export * from './casa-gelo.js';

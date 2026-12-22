@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { criarSorteio } from '../mundo.js';
 import { COLUNAS_CANTEIROS, LINHAS_CANTEIROS, RAMPAS, TOTAL_CANTEIROS } from '../casa-folha.js';
+import { LATAO_POR_ID, LATOES, OBJETOS_PRAIA } from '../casa-agua.js';
 import { juntar, juntarComCores, mat } from './pecas.js';
 import { COR_CASAS } from './pecas-casas-a.js';
 
@@ -292,3 +293,105 @@ export function canteirosDaFolha(alturaEm) {
 }
 
 export { LINHAS_CANTEIROS };
+
+// ------------------------------------------------------------------------------------- 4F — casa da água
+
+/** A casa da água: madeira de deriva e pedra de coral. `pronta` adiciona painéis reaproveitados e telhado colorido. */
+export function casaDaAgua({ pronta = false } = {}) {
+  const g = new THREE.Group();
+  g.name = 'casa-da-agua';
+  const deriva = faceta(0xb59a74);
+  const derivaEscura = faceta(0x8c6e49);
+  const coral = faceta(0xf0dfd0);
+  const vidroMar = faceta(0x69c7b8, { transparent: true, opacity: 0.9 });
+  const azulReap = faceta(0x4f9ee0);
+  const vermelhoReap = faceta(0xd96b52);
+
+  // Quatro pilares de madeira nos cantos
+  for (const [x, z] of [[-2.6, -2.2], [2.6, -2.2], [-2.6, 2.2], [2.6, 2.2]]) {
+    g.add(malha(geos.cil6, derivaEscura, { pos: [x, 1.5, z], esc: [0.3, 3.0, 0.3] }));
+  }
+  // Vigas do telhado
+  for (const z of [-2.2, 2.2]) {
+    g.add(malha(geos.caixa, deriva, { pos: [0, 3.0, z], esc: [5.6, 0.3, 0.34] }));
+  }
+  if (pronta) {
+    // Paredes reaproveitadas (deixando a porta aberta em +z)
+    g.add(malha(geos.caixa, coral, { pos: [0, 1.4, -2.2], esc: [5.1, 2.7, 0.36] }));
+    g.add(malha(geos.caixa, vidroMar, { pos: [-2.6, 1.4, 0], esc: [0.32, 2.7, 4.3] }));
+    g.add(malha(geos.caixa, azulReap, { pos: [2.6, 1.4, 0], esc: [0.32, 2.7, 4.3] }));
+    // Fachada com porta ampla
+    g.add(malha(geos.caixa, coral, { pos: [-1.95, 1.4, 2.2], esc: [1.3, 2.7, 0.32] }));
+    g.add(malha(geos.caixa, coral, { pos: [1.95, 1.4, 2.2], esc: [1.3, 2.7, 0.32] }));
+    // Telhado inclinado colorido
+    g.add(malha(geos.caixa, deriva, { pos: [-1.5, 3.65, 0], esc: [3.6, 0.24, 5.4], rot: [0, 0, 0.36] }));
+    g.add(malha(geos.caixa, vermelhoReap, { pos: [1.5, 3.65, 0], esc: [3.6, 0.24, 5.4], rot: [0, 0, -0.36] }));
+    g.add(malha(geos.cil6, derivaEscura, { pos: [0, 4.28, 0], esc: [0.22, 5.6, 0.22], rot: [Math.PI / 2, 0, 0] }));
+  } else {
+    // Só a armação esperando o material reaproveitado
+    g.add(malha(geos.caixa, derivaEscura, { pos: [0, 3.2, -1.2], esc: [5.2, 0.16, 0.22] }));
+    g.add(malha(geos.caixa, derivaEscura, { pos: [0, 3.2, 1.2], esc: [5.2, 0.16, 0.22] }));
+  }
+
+  const cama = caminha(1.4, 0xe8d59b);
+  cama.position.set(0, 0, -0.5);
+  g.add(cama);
+  return g;
+}
+
+/** Os 4 latões coloridos do Brasil, cada um com forma geométrica branca na frente. */
+export function latoesDaPraia() {
+  const g = new THREE.Group();
+  g.name = 'latoes-da-praia';
+  const branco = faceta(0xffffff);
+  LATOES.forEach((l, i) => {
+    const x = (i - 1.5) * 1.15;
+    const matLatao = faceta(l.hex);
+    g.add(malha(geos.caixa, matLatao, { pos: [x, 0.62, 0], esc: [0.86, 1.24, 0.72] }));
+    g.add(malha(geos.caixa, matLatao, { pos: [x, 1.32, 0], esc: [0.96, 0.2, 0.82] }));
+    // Símbolo geométrico para nunca depender só da cor
+    if (l.simbolo === 'garrafa') g.add(malha(geos.bola, branco, { pos: [x, 0.68, 0.39], esc: [0.16, 0.16, 0.05], sombra: false }));
+    else if (l.simbolo === 'lata') g.add(malha(geos.cone, branco, { pos: [x, 0.68, 0.39], esc: [0.18, 0.3, 0.05], sombra: false }));
+    else if (l.simbolo === 'caixa') g.add(malha(geos.caixa, branco, { pos: [x, 0.68, 0.39], esc: [0.28, 0.28, 0.06], sombra: false }));
+    else g.add(malha(geos.caixa, branco, { pos: [x, 0.68, 0.39], esc: [0.22, 0.22, 0.06], rot: [0, 0, Math.PI / 4], sombra: false }));
+  });
+  return juntarComCores(g);
+}
+
+/** Os 20 objetos na areia e água rasa. `alturaEm(x, z)` devolve `y` do chão/água. */
+export function lixoDaPraia(alturaEm) {
+  const g = new THREE.Group();
+  g.name = 'lixo-da-praia';
+  const itens = OBJETOS_PRAIA.map((obj) => {
+    const cor = LATAO_POR_ID[obj.material]?.hex ?? 0xffffff;
+    const baseY = obj.onde === 'agua' ? 0.18 : Math.max(0, alturaEm(obj.x, obj.z)) + 0.24;
+    const m = malha(obj.onde === 'agua' ? geos.bola : geos.caixa, faceta(cor), {
+      pos: [obj.x, baseY, obj.z],
+      esc: obj.material === 'papel' ? [0.58, 0.32, 0.48] : [0.42, 0.42, 0.42],
+      sombra: false,
+    });
+    g.add(m);
+    return { obj, m, baseY };
+  });
+  const aro = malha(geos.cil, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7 }), { esc: [0.68, 0.06, 0.68], sombra: false });
+  aro.visible = false;
+  g.add(aro);
+
+  g.userData.atualizar = ({ mascara = 0, atual = null, t = 0 } = {}) => {
+    let achou = null;
+    for (const { obj, m, baseY } of itens) {
+      const visivel = !((mascara >>> obj.id) & 1);
+      m.visible = visivel;
+      if (visivel && obj.onde === 'agua') {
+        m.position.y = baseY + Math.sin(t * 2.4 + obj.id) * 0.09;
+      }
+      if (visivel && obj.id === atual) achou = m;
+    }
+    aro.visible = Boolean(achou);
+    if (achou) {
+      aro.position.set(achou.position.x, achou.position.y - 0.12, achou.position.z);
+    }
+  };
+  g.userData.atualizar();
+  return g;
+}

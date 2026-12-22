@@ -17,6 +17,10 @@ import {
   canteirosPiscando, clarezaDaAgua, contarPlantados, dicaDaFolha, etapaAtualFolha, fazerChover, guardarBrinquedoFolha,
   lerBrinquedoFolha, plantarCanteiro, porPoteNaOrdem, recomecarOrdemFolha, responderContaFolha, tomDaAgua,
 } from './casa-folha.js';
+import {
+  FALAS_AGUA, LATAO_POR_ID, LATOES, OPCOES_PARTE, TOTAL_OBJETOS_PRAIA, contagemDoGrafico, dicaDaAgua, escolherLatao,
+  guardarBrinquedoAgua, lerBrinquedoAgua, perguntaAtualAgua, proximoObjeto, responderGraficoAgua,
+} from './casa-agua.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
@@ -529,6 +533,138 @@ export function criarBrinquedoFolha({ nivel, dados, aoGuardar, aoConcluir, aoSai
           botoes[(i + passo + botoes.length) % botoes.length].focus();
           return;
         }
+      }
+      const n = numeroDaTecla(e);
+      if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- agua
+
+const SIMBOLO_LATAO = Object.freeze({ garrafa: '●', lata: '▲', caixa: '■', pote: '◆' });
+
+/** Gráfico de colunas sempre calculado da contagem real, com alternativa semântica acessível. */
+function graficoDosLatoes(mascara) {
+  const cont = contagemDoGrafico(mascara);
+  const resumo = LATOES.map(l => `${l.nome}: ${cont[l.id]}`).join(', ');
+  const colunas = LATOES.map((l) => {
+    const qtd = cont[l.id];
+    const pct = Math.round((qtd / 10) * 100);
+    return el('div', { class: 'grafico-col' },
+      el('b', { texto: String(qtd) }),
+      el('span', { class: 'grafico-col__barra', 'aria-hidden': 'true' },
+        el('i', { style: `height:${pct}%;background:${l.cor}` })),
+      el('small', { texto: `${SIMBOLO_LATAO[l.simbolo]} ${l.nome}` }));
+  });
+  return el('div', { class: 'agua-grafico', role: 'region', 'aria-label': `Gráfico da coleta (${cont.total} de ${TOTAL_OBJETOS_PRAIA}): ${resumo}` },
+    el('div', { class: 'agua-grafico__topo' },
+      el('b', { texto: `Total: ${cont.total} de ${TOTAL_OBJETOS_PRAIA}` })),
+    el('div', { class: 'agua-grafico__colunas' }, ...colunas));
+}
+
+export function criarBrinquedoAgua({ nivel, dados, aoGuardar, aoConcluir, aoSair, tocar }) {
+  const painel = criarPainelDaCasa('O que o mar trouxe', 'latoes', aoSair);
+  let b = lerBrinquedoAgua(dados, nivel);
+  let teclas = [];
+
+  function mudar(novo, { som = null, manterFoco = false } = {}) {
+    const guardar = novo !== b;
+    b = novo;
+    if (guardar) aoGuardar(guardarBrinquedoAgua(b));
+    if (som) tocar(som);
+    desenhar({ manterFoco });
+  }
+
+  function desenhar(opcoes = {}) {
+    teclas = [];
+    const cont = contagemDoGrafico(b.mascara);
+    const graf = graficoDosLatoes(b.mascara);
+
+    if (b.fase === 'separar') {
+      const obj = proximoObjeto(b.mascara);
+      teclas = LATOES.map(l => () => {
+        const novo = escolherLatao(b, l.id);
+        mudar(novo, { som: novo.mascara !== b.mascara ? 'acerto' : 'clique', manterFoco: true });
+      });
+      const onde = obj.onde === 'agua' ? 'Na água rasa — o filhote buscou!' : 'Na areia';
+      painel.mostrar('O que o mar trouxe', [
+        graf,
+        el('div', { class: 'agua-objeto', role: 'status', 'aria-live': 'polite' },
+          el('b', { texto: `${cont.total + 1} de ${TOTAL_OBJETOS_PRAIA}: ${obj.nome}` }),
+          el('span', { texto: onde })),
+        el('div', { class: 'agua-latoes' }, ...LATOES.map((l, i) =>
+          el('button', {
+            type: 'button',
+            class: 'latao-btn',
+            style: `--cor-latao:${l.cor}`,
+            fazer: teclas[i],
+          },
+            el('span', { class: 'latao-btn__simbolo', 'aria-hidden': 'true', texto: SIMBOLO_LATAO[l.simbolo] }),
+            el('b', { texto: l.nome }),
+            tecla(l.tecla)))),
+        dica(dicaDaAgua(b, nivel)),
+      ], opcoes);
+      return;
+    }
+
+    if (b.fase === 'grafico') {
+      const q = perguntaAtualAgua(b, nivel);
+      const responder = (valor) => {
+        const novo = responderGraficoAgua(b, valor, nivel);
+        mudar(novo, { som: novo.fase !== 'grafico' || novo.passo !== b.passo ? 'acerto' : 'clique', manterFoco: novo.fase === 'grafico' });
+      };
+      let entrada;
+      if (q.tipo === 'numero') {
+        entrada = digitar('A mais:', responder);
+      } else if (q.tipo === 'parte') {
+        teclas = OPCOES_PARTE.map(op => () => responder(op.id));
+        entrada = el('div', { class: 'mesa__respostas' }, ...OPCOES_PARTE.map((op, i) =>
+          el('button', { type: 'button', class: 'mesa__resposta', texto: op.texto, fazer: teclas[i] })));
+      } else if (q.tipo === 'material') {
+        teclas = q.opcoes.map(id => () => responder(id));
+        entrada = el('div', { class: 'mesa__respostas' }, ...q.opcoes.map((id, i) => {
+          const l = LATAO_POR_ID[id];
+          return el('button', { type: 'button', class: 'mesa__resposta', texto: `${SIMBOLO_LATAO[l.simbolo]} ${l.nome}`, fazer: teclas[i] });
+        }));
+      } else {
+        teclas = q.opcoes.map(n => () => responder(n));
+        entrada = el('div', { class: 'mesa__respostas' }, ...q.opcoes.map((n, i) =>
+          el('button', { type: 'button', class: 'mesa__resposta', texto: String(n), fazer: teclas[i] })));
+      }
+      painel.mostrar('Lendo o gráfico', [
+        graf,
+        paragrafo(q.texto),
+        entrada,
+        dica(dicaDaAgua(b, nivel)),
+      ], opcoes);
+      return;
+    }
+
+    painel.mostrar('Praia limpa!', [
+      graf,
+      paragrafo(FALAS_AGUA.reaproveitar),
+      el('button', { type: 'button', class: 'botao-primario', texto: 'Fazer a casa!', fazer: aoConcluir }),
+    ]);
+  }
+  desenhar();
+
+  return {
+    raiz: painel.raiz,
+    atualizar() {},
+    quadro: () => ({
+      especie: 'agua',
+      mascara: b.mascara,
+      atual: b.fase === 'separar' ? (proximoObjeto(b.mascara)?.id ?? null) : null,
+    }),
+    tecla(e) {
+      const botoes = [...painel.corpo.querySelectorAll('.mesa__resposta, .latao-btn')];
+      const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code];
+      if (botoes.length && passo) {
+        e.preventDefault();
+        const i = botoes.indexOf(document.activeElement);
+        botoes[(i + passo + botoes.length) % botoes.length].focus();
+        return;
       }
       const n = numeroDaTecla(e);
       if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }

@@ -3,14 +3,14 @@
 // Só mostra e avisa: quem muda o jogo salvo é o casas-passos.js, pela página. O nome dos filhotes é a Elis quem
 // escreve, então entra sempre como texto, nunca como HTML.
 
-import { criarBrinquedoBrasa, criarBrinquedoFolha, criarBrinquedoGelo, criarConstrucaoLivre } from './casas-brinquedos.js';
+import { criarBrinquedoAgua, criarBrinquedoBrasa, criarBrinquedoFolha, criarBrinquedoGelo, criarConstrucaoLivre } from './casas-brinquedos.js';
 import { CASAS } from './casas-lugares.js';
 import { FALAS_DAS_CASAS, TEMPO_DO_SOPRO, nomeDoDono } from './casas-passos.js';
 import { ORDEM_DOS_DESENHOS, desenharCasa } from './desenhos.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
-const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa, gelo: criarBrinquedoGelo, folha: criarBrinquedoFolha });
+const BRINQUEDOS = Object.freeze({ brasa: criarBrinquedoBrasa, gelo: criarBrinquedoGelo, folha: criarBrinquedoFolha, agua: criarBrinquedoAgua });
 const TEMPO_DA_FAIXA = 9;
 const TEMPO_DA_PROVA = 5;
 /** Fora, a parede vai do ar da casa até onde o sopro leva; dentro, não muda. */

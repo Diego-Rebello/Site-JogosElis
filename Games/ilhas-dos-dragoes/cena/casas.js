@@ -15,7 +15,7 @@ import {
   bancadaDasPlacas, blocosDeGelo, casaDoBrasa, casaDoGelo, casaInteira, cursorDeBloco, lajeDosBlocos, lanternaDaCasa,
   marcaDoPedido, varalDosDesenhos,
 } from './pecas-casas-a.js';
-import { bancadaDasRampas, canteirosDaFolha, casaDaFolha } from './pecas-casas-b.js';
+import { bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, latoesDaPraia, lixoDaPraia } from './pecas-casas-b.js';
 import { alturaDoTerreno } from '../mundo.js';
 
 /** Além disto (m) da câmera, só a luz da casa aparece. */
@@ -26,6 +26,7 @@ const BASES = Object.freeze({
   brasa: Object.freeze({ fundo: 3.4 }),
   gelo: Object.freeze({ fundo: 4, cor: 0x7f98ab, corClara: 0xa9c4d6, corPiso: 0xdcebf4 }),
   folha: Object.freeze({ fundo: 3.2, cor: 0x7c5c3e, corClara: 0x9b7653, corPiso: 0xc2ab82 }),
+  agua: Object.freeze({ fundo: 3.4, cor: 0xbda77e, corClara: 0xd9c7a3, corPiso: 0xefe3c8 }),
 });
 const CORUJA = Object.freeze({ x: 30, z: 286 });
 const GIRO_DO_VARAL = Math.PI * 0.95;
@@ -46,6 +47,10 @@ const PALCOS = Object.freeze({
   folha: Object.freeze({
     sopro: { dono: [-2.4, 4.1], ela: [0.9, 5.3], cam: [-7.2, 4.0, 9.8], mira: [-2.2, 1.8, 1.5] },
     dono: [0, 4.6], ela: [4.2, 3.8], pai: [-5.1, 4.4], cam: [-1.5, 4.6, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.8],
+  }),
+  agua: Object.freeze({
+    sopro: { dono: [-2.3, 4.2], ela: [0.9, 5.4], cam: [-7.2, 4.1, 9.8], mira: [-2.2, 1.8, 1.5] },
+    dono: [0, 4.5], ela: [4.1, 3.8], pai: [-5.0, 4.3], cam: [-1.4, 4.5, 16.5], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [1.2, 6.8],
   }),
 });
 export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
@@ -118,6 +123,8 @@ export function criarCenaDasCasas(cena) {
   let marca = null;
   let rampas = null;
   let canteiros = null;
+  let latoes = null;
+  let lixo = null;
 
   const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
   const soltar = (o) => {
@@ -132,7 +139,7 @@ export function criarCenaDasCasas(cena) {
       soltar(c.malha);
       const casa = id === 'brasa'
         ? casaDoBrasa({ parede: pronta ? 1 : 0 })
-        : (id === 'gelo' ? casaDoGelo({ fechado: pronta }) : casaDaFolha({ pronta }));
+        : (id === 'gelo' ? casaDoGelo({ fechado: pronta }) : (id === 'folha' ? casaDaFolha({ pronta }) : casaDaAgua({ pronta })));
       const { x, z, piso, raio, giro } = CASAS[id];
       c.malha = por(casaInteira({ casa, lugar: PECAS[id], base: { raio, ...BASES[id] } }), { x, y: piso, z }, giro);
       c.pronta = pronta;
@@ -246,6 +253,19 @@ export function criarCenaDasCasas(cena) {
       });
     } else if (canteiros) canteiros.visible = false;
 
+    const pertoAgua = perto(CASAS.agua.x, CASAS.agua.z);
+    if (pertoAgua && naObra(estado, 'agua') && !paredePronta(estado, 'agua')) {
+      latoes ??= por(latoesDaPraia(), local3('agua', [PECAS.agua.latoes.x, 0, PECAS.agua.latoes.z]), CASAS.agua.giro);
+      latoes.visible = true;
+      lixo ??= por(lixoDaPraia((x, z) => alturaDoTerreno(x, z)), { x: 0, y: 0, z: 0 });
+      lixo.visible = true;
+      const m = painel?.especie === 'agua' ? painel.mascara : (estado.casas.casa.agua?.dados?.m ?? 0);
+      lixo.userData.atualizar({ mascara: m, atual: painel?.especie === 'agua' ? painel.atual : null, t });
+    } else {
+      if (latoes) latoes.visible = false;
+      if (lixo) lixo.visible = false;
+    }
+
     const pedido = noMundo && !estado.casaPedido && !estado.casaCena ? pedidoEsperando(estado) : null;
     if (pedido) {
       marca ??= por(marcaDoPedido(0.95), pedido);
@@ -274,6 +294,10 @@ export function criarCenaDasCasas(cena) {
         cam = local3('folha', [R.x + 2.1, 3.9, R.z + 6.4]);
         mira = local3('folha', [R.x + 1.6, 1.1, R.z]);
       }
+    } else if (painel.especie === 'agua') {
+      const L = PECAS.agua.latoes;
+      cam = local3('agua', [L.x + 2.4, 4.2, L.z + 6.8]);
+      mira = local3('agua', [L.x + 1.0, 0.9, L.z]);
     } else {
       ({ cam, mira } = cameraDaLaje(painel.angulo));
     }

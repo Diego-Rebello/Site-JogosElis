@@ -20,6 +20,7 @@ const ICONE_ILHA = {
   'casas-vulcao': 'vulcao',
   'casas-gelo': 'montanha-neve',
   'casas-floresta': 'cogumelo',
+  'casas-lagoa': 'ilha',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -173,6 +174,7 @@ const NOME_ILHA = Object.fromEntries([
   ['casas-vulcao', 'Monte Brasa'],
   ['casas-gelo', 'Picos Gelados'],
   ['casas-floresta', 'Floresta dos Cogumelos'],
+  ['casas-lagoa', 'Lagoa de Cristal'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
