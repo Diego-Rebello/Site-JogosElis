@@ -21,6 +21,15 @@ import {
   FALAS_AGUA, LATAO_POR_ID, LATOES, OPCOES_PARTE, TOTAL_OBJETOS_PRAIA, contagemDoGrafico, dicaDaAgua, escolherLatao,
   guardarBrinquedoAgua, lerBrinquedoAgua, perguntaAtualAgua, proximoObjeto, responderGraficoAgua,
 } from './casa-agua.js';
+import {
+  FALAS_CRISTAL, PERISCOPIO_ANGULO_MAX, RUMOS_CRISTAL, RUMO_CRISTAL_POR_ID, definirRumoCristal, dicaDoCristal,
+  escolherCristal, gerarTabuleiroLivre, guardarBrinquedoCristal, lerBrinquedoCristal, tabuleiroDoNivel, tracarRaio,
+} from './casa-cristal.js';
+import {
+  FALAS_LUA, FOTO_POR_NIVEL, OPCOES_PARTE_DIA, PALITOS_DO_SUL, TEMPO_EXPOSICAO_FOTO, avancarFotoEstrelas,
+  confirmarSul, continuarAposComparar, dicaDaLua, escondeBussolaNoBrinquedoLua, guardarBrinquedoLua,
+  lerBrinquedoLua, montarCristalNaLuneta, moverMiraSul, porPalito, responderHorasFoto, responderParteDia,
+} from './casa-lua.js';
 import { criarElemento as el } from './elementos.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
@@ -667,6 +676,403 @@ export function criarBrinquedoAgua({ nivel, dados, aoGuardar, aoConcluir, aoSair
         const i = botoes.indexOf(document.activeElement);
         botoes[(i + passo + botoes.length) % botoes.length].focus();
         return;
+      }
+      const n = numeroDaTecla(e);
+      if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- cristal
+
+function criarSvgTabuleiroCristal(tab, rumos, traco) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const tam = tab.tamanho;
+  const passo = 40;
+  const margem = 26;
+  const lado = tam * passo + margem * 2;
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${lado} ${lado}`);
+  svg.setAttribute('class', 'cristal-svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', traco.iluminou ? 'A luz chegou na porta da gruta!' : 'Tabuleiro de cristais com o raio dourado');
+
+  const mk = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  const cx = col => margem + (col + 0.5) * passo;
+  const cy = lin => margem + (lin + 0.5) * passo;
+
+  for (let l = 0; l < tam; l += 1) {
+    for (let c = 0; c < tam; c += 1) {
+      svg.append(mk('rect', {
+        x: margem + c * passo, y: margem + l * passo, width: passo, height: passo,
+        fill: (l + c) % 2 ? '#2b2438' : '#352c44', stroke: '#54466b', 'stroke-width': 1,
+      }));
+    }
+  }
+  const ent = mk('text', { x: 8, y: cy(tab.entradaLin) + 6, fill: '#ffe066', 'font-size': 18, 'font-weight': 'bold' });
+  ent.textContent = '→';
+  svg.append(ent);
+  for (const [[c0, l0], [c1, l1]] of traco.segmentos) {
+    svg.append(mk('line', {
+      x1: cx(c0), y1: cy(l0), x2: cx(c1), y2: cy(l1),
+      stroke: traco.iluminou ? '#fff394' : '#ffbf3b', 'stroke-width': 5, 'stroke-linecap': 'round',
+    }));
+  }
+  for (const [c, l] of tab.pedras) {
+    svg.append(mk('rect', {
+      x: cx(c) - 13, y: cy(l) - 13, width: 26, height: 26, rx: 5,
+      fill: '#756f7d', stroke: '#221d2b', 'stroke-width': 2,
+    }));
+  }
+  svg.append(mk('circle', {
+    cx: cx(tab.porta[0]), cy: cy(tab.porta[1]), r: 15,
+    fill: traco.iluminou ? '#fff0a8' : '#4a3d5c', stroke: traco.iluminou ? '#ffbf3b' : '#b8a8d1', 'stroke-width': 3,
+  }));
+  tab.cristais.forEach(([c, l], i) => {
+    const r = RUMO_CRISTAL_POR_ID[rumos[i]] ?? RUMO_CRISTAL_POR_ID.L;
+    const brilho = traco.atingidos.includes(i);
+    svg.append(mk('circle', {
+      cx: cx(c), cy: cy(l), r: 15,
+      fill: brilho ? '#c98aff' : '#6c4d8a', stroke: '#fff', 'stroke-width': 2,
+    }));
+    const t = mk('text', { x: cx(c), y: cy(l) + 6, 'text-anchor': 'middle', fill: '#fff', 'font-size': 15, 'font-weight': 'bold' });
+    t.textContent = `${i + 1}${r.seta}`;
+    svg.append(t);
+  });
+  return svg;
+}
+
+export function criarBrinquedoCristal({ nivel, dados, livre = false, aoGuardar, aoConcluir, aoSair, tocar }) {
+  const painel = criarPainelDaCasa(livre ? 'Novo caminho da luz' : 'O caminho da luz', 'cristal', aoSair);
+  let sementeLivre = 1;
+  let tab = livre ? gerarTabuleiroLivre(sementeLivre) : tabuleiroDoNivel(nivel);
+  let b = livre
+    ? { f: 'alinhar', r: tab.cristais.map(() => 'L'), c: 0, e: 0, ultimoMotivo: '' }
+    : lerBrinquedoCristal(dados, nivel);
+
+  function mudar(novo, { som = null, chaveFoco = null } = {}) {
+    const guardar = novo !== b;
+    b = novo;
+    if (!livre && guardar) aoGuardar(guardarBrinquedoCristal(b));
+    if (som) tocar(som);
+    desenhar({ chaveFoco });
+  }
+
+  function desenhar({ chaveFoco = null } = {}) {
+    const traco = tracarRaio(tab, b.r);
+    const svg = criarSvgTabuleiroCristal(tab, b.r, traco);
+    const ativo = b.c;
+
+    if (b.f === 'pronto') {
+      const acoes = livre
+        ? el('div', { class: 'cristal-acoes' },
+          el('button', {
+            type: 'button', class: 'botao-primario', texto: 'Novo caminho',
+            fazer: () => {
+              sementeLivre += 1;
+              tab = gerarTabuleiroLivre(sementeLivre);
+              mudar({ f: 'alinhar', r: tab.cristais.map(() => 'L'), c: 0, e: 0, ultimoMotivo: '' }, { som: 'clique' });
+            },
+          }))
+        : el('button', { type: 'button', class: 'botao-primario', texto: 'Levar a luz para a gruta!', fazer: aoConcluir });
+      painel.mostrar('A luz chegou!', [
+        svg,
+        paragrafo(livre ? 'Caminho novo resolvido! Quer tentar outro?' : 'Todos os cristais levaram a luz do Sol até a porta da gruta!'),
+        acoes,
+      ]);
+      return;
+    }
+
+    const botoesCristais = el('div', { class: 'cristal-lista' }, ...tab.cristais.map((_, i) =>
+      el('button', {
+        type: 'button',
+        class: `aviso-botao${i === ativo ? ' cristal-btn--ativo' : ''}`,
+        'aria-pressed': i === ativo ? 'true' : 'false',
+        'data-foco': `c-${i}`,
+        texto: `Cristal ${i + 1} (${RUMO_CRISTAL_POR_ID[b.r[i]]?.seta ?? '→'})`,
+        fazer: () => mudar(escolherCristal(b, i, tab), { som: 'clique', chaveFoco: `c-${i}` }),
+      })));
+
+    const botoesRumos = el('div', { class: 'cristal-rumos' }, ...RUMOS_CRISTAL.map(r =>
+      el('button', {
+        type: 'button',
+        class: `cristal-rumo${b.r[ativo] === r.id ? ' cristal-rumo--ativo' : ''}`,
+        'aria-pressed': b.r[ativo] === r.id ? 'true' : 'false',
+        'aria-label': `Cristal ${ativo + 1}: ${r.nome}`,
+        'data-foco': `r-${r.id}`,
+        fazer: () => {
+          const novo = definirRumoCristal(b, ativo, r.id, tab);
+          mudar(novo, { som: novo.f === 'pronto' ? 'acerto' : 'clique', chaveFoco: `r-${r.id}` });
+        },
+      }, el('span', { texto: r.seta }), el('b', { texto: r.id }))));
+
+    const textoStatus = traco.iluminou
+      ? 'A luz chegou na porta! Agora veja se usou todos os cristais.'
+      : (traco.motivo === 'pedra' ? 'O raio bateu numa pedra.' : (traco.motivo === 'volta' ? 'O raio ficou dando voltas.' : 'O raio saiu do quadro.'));
+
+    painel.mostrar(livre ? 'Novo caminho da luz' : 'O caminho da luz', [
+      svg,
+      paragrafo(`Cristal ${ativo + 1} escolhido · ${textoStatus}`, 'casa-nota'),
+      botoesCristais,
+      botoesRumos,
+      dica(dicaDoCristal(b, traco, nivel)),
+    ]);
+
+    if (chaveFoco) {
+      painel.corpo.querySelector(`[data-foco="${chaveFoco}"]`)?.focus();
+    }
+  }
+  desenhar();
+
+  return {
+    raiz: painel.raiz,
+    atualizar() {},
+    quadro: () => ({
+      especie: 'cristal',
+      tabuleiro: tab,
+      segmentos: tracarRaio(tab, b.r).segmentos,
+      iluminou: b.f === 'pronto',
+    }),
+    tecla(e) {
+      const n = numeroDaTecla(e);
+      if (n && Number(n) >= 1 && Number(n) <= tab.cristais.length) {
+        e.preventDefault();
+        const i = Number(n) - 1;
+        mudar(escolherCristal(b, i, tab), { som: 'clique', chaveFoco: `c-${i}` });
+      }
+    },
+  };
+}
+
+export function criarPainelPeriscopio({ aoSair, tocar }) {
+  const painel = criarPainelDaCasa('Periscópio da gruta', 'periscopio', aoSair);
+  let angulo = 0;
+  const mover = (delta) => {
+    angulo = Math.max(-PERISCOPIO_ANGULO_MAX, Math.min(PERISCOPIO_ANGULO_MAX, angulo + delta));
+    tocar('clique');
+  };
+  painel.mostrar('Periscópio da gruta', [
+    paragrafo(FALAS_CRISTAL.periscopio),
+    el('div', { class: 'periscopio-acoes' },
+      el('button', { type: 'button', class: 'aviso-botao', texto: '← Olhar à esquerda', fazer: () => mover(0.25) }),
+      el('button', { type: 'button', class: 'aviso-botao', texto: 'Olhar à direita →', fazer: () => mover(-0.25) })),
+    paragrafo('Use as setas ou os botões para espiar por cima do paredão.', 'casa-nota'),
+  ]);
+  return {
+    raiz: painel.raiz,
+    atualizar() {},
+    quadro: () => ({ especie: 'periscopio', angulo }),
+    tecla(e) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); mover(0.25); }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); mover(-0.25); }
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- lua
+
+function criarSvgPalitosCruzeiro(b, nivel) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 260 210');
+  svg.setAttribute('class', 'lua-svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Cruzeiro do Sul com ${b.p} palitos para baixo`);
+  const mk = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  svg.append(mk('rect', { x: 0, y: 0, width: 260, height: 210, rx: 12, fill: '#0b1433' }));
+  svg.append(mk('line', { x1: 0, y1: 184, x2: 260, y2: 184, stroke: '#5c78a8', 'stroke-width': 2 }));
+  const hTxt = mk('text', { x: 10, y: 202, fill: '#b8cde8', 'font-size': 13 });
+  hTxt.textContent = 'Horizonte';
+  svg.append(hTxt);
+
+  const topo = [130, 16];
+  const pe = [130, 44];
+  svg.append(mk('line', { x1: topo[0], y1: topo[1], x2: pe[0], y2: pe[1], stroke: '#fff0a8', 'stroke-width': 2.5 }));
+  svg.append(mk('line', { x1: 112, y1: 30, x2: 148, y2: 30, stroke: '#d8e6ff', 'stroke-width': 1.5, opacity: 0.7 }));
+  for (const [x, y, r] of [[130, 16, 4], [130, 44, 4.5], [112, 30, 3.5], [148, 30, 3], [138, 36, 2.2]]) {
+    svg.append(mk('circle', { cx: x, cy: y, r, fill: '#fff8d6' }));
+  }
+
+  if (nivel === 'passeio') {
+    for (let k = 1; k <= 4; k += 1) {
+      svg.append(mk('line', { x1: 122, y1: 44 + k * 28, x2: 138, y2: 44 + k * 28, stroke: '#7fa8e8', 'stroke-dasharray': '3 3', opacity: 0.6 }));
+    }
+  }
+
+  const inteiros = Math.floor(b.p);
+  for (let k = 0; k < inteiros; k += 1) {
+    svg.append(mk('line', {
+      x1: 130, y1: 44 + k * 28 + 2, x2: 130, y2: 44 + (k + 1) * 28 - 2,
+      stroke: '#ffd23f', 'stroke-width': 4, 'stroke-linecap': 'round',
+    }));
+  }
+  if (b.p > inteiros) {
+    svg.append(mk('line', {
+      x1: 130, y1: 44 + inteiros * 28 + 2, x2: 130, y2: 44 + inteiros * 28 + 14,
+      stroke: '#ff9b3f', 'stroke-width': 4, 'stroke-linecap': 'round',
+    }));
+  }
+  if (b.p >= PALITOS_DO_SUL) {
+    svg.append(mk('circle', { cx: 130, cy: 170, r: 5, fill: 'none', stroke: '#ffe680', 'stroke-width': 2 }));
+    svg.append(mk('line', { x1: 130, y1: 175, x2: 130, y2: 184, stroke: '#ffe680', 'stroke-dasharray': '2 2' }));
+  }
+
+  const miraX = 130 + (b.m - 180) * 3.5;
+  svg.append(mk('polygon', { points: `${miraX},178 ${miraX - 7},190 ${miraX + 7},190`, fill: '#ff8a3a' }));
+  return svg;
+}
+
+export function criarBrinquedoLua({ nivel, dados, aoGuardar, aoConcluir, aoSair, tocar }) {
+  const painel = criarPainelDaCasa('O observatório', 'luneta', aoSair);
+  const cfgFoto = FOTO_POR_NIVEL[nivel] ?? FOTO_POR_NIVEL.aventura;
+  let b = lerBrinquedoLua(dados, nivel);
+  let barraFoto = null;
+  let relogioFoto = null;
+  let teclas = [];
+
+  function mudar(novo, { som = null, manterFoco = false } = {}) {
+    const guardar = novo !== b;
+    b = novo;
+    if (guardar) aoGuardar(guardarBrinquedoLua(b));
+    if (som) tocar(som);
+    desenhar({ manterFoco });
+  }
+
+  function desenhar(opcoes = {}) {
+    teclas = [];
+    barraFoto = null;
+    relogioFoto = null;
+
+    if (b.f === 'montar') {
+      painel.mostrar('Montar a luneta', [
+        paragrafo(FALAS_LUA.montar),
+        el('button', { type: 'button', class: 'botao-primario', texto: 'Encaixar o cristal polido', fazer: () => mudar(montarCristalNaLuneta(b), { som: 'acerto' }) }),
+      ]);
+      return;
+    }
+
+    if (b.f === 'sul') {
+      const botoes = [];
+      if (nivel !== 'passeio') {
+        botoes.push(el('button', {
+          type: 'button', class: 'aviso-botao', texto: b.p >= PALITOS_DO_SUL ? '4 palitos e meio postos!' : `Pôr palito (${b.p} de 4,5)`,
+          fazer: () => mudar(porPalito(b), { som: 'clique', manterFoco: true }),
+        }));
+      }
+      if (nivel === 'desafio') {
+        botoes.push(el('div', { class: 'lua-mira-acoes' },
+          el('button', { type: 'button', class: 'aviso-botao', texto: '← Mover marca', fazer: () => mudar(moverMiraSul(b, -4), { som: 'clique', manterFoco: true }) }),
+          el('button', { type: 'button', class: 'aviso-botao', texto: 'Mover marca →', fazer: () => mudar(moverMiraSul(b, 4), { som: 'clique', manterFoco: true }) })));
+      }
+      painel.mostrar('Achar o sul sem bússola', [
+        criarSvgPalitosCruzeiro(b, nivel),
+        paragrafo(FALAS_LUA.sul, 'casa-nota'),
+        ...botoes,
+        el('button', {
+          type: 'button', class: 'botao-primario', texto: 'Marcar o sul!',
+          fazer: () => {
+            const novo = confirmarSul(b, nivel);
+            mudar(novo, { som: novo.f === 'comparar' ? 'acerto' : 'clique', manterFoco: novo.f === 'sul' });
+          },
+        }),
+        dica(dicaDaLua(b, nivel)),
+      ], opcoes);
+      return;
+    }
+
+    if (b.f === 'comparar') {
+      painel.mostrar('A bússola voltou!', [
+        criarSvgPalitosCruzeiro({ ...b, p: PALITOS_DO_SUL, m: 180 }, 'passeio'),
+        paragrafo(FALAS_LUA.comparar),
+        el('button', { type: 'button', class: 'botao-primario', texto: 'Fazer a foto das estrelas', fazer: () => mudar(continuarAposComparar(b), { som: 'clique' }) }),
+      ]);
+      return;
+    }
+
+    if (b.f === 'foto') {
+      barraFoto = el('i', { style: `width:${Math.round((b.t / TEMPO_EXPOSICAO_FOTO) * 100)}%` });
+      relogioFoto = el('b', { texto: `${Math.ceil(TEMPO_EXPOSICAO_FOTO - b.t)} s` });
+      painel.mostrar('A foto das estrelas', [
+        paragrafo(`Luneta aberta ${cfgFoto.rotulo}. Olhe para o céu!`),
+        el('div', { class: 'casa-relogio' }, relogioFoto, el('span', { texto: 'tempo da foto' })),
+        el('span', { class: 'placa-barra', role: 'img', 'aria-label': 'Foto das estrelas em andamento' }, barraFoto),
+      ]);
+      return;
+    }
+
+    if (b.f === 'pergunta') {
+      const explica = paragrafo('Quem gira somos nós! A Terra dá uma volta inteira em 24 horas.', 'casa-nota');
+      if (nivel === 'passeio') {
+        painel.mostrar('Quanto do dia?', [
+          explica,
+          paragrafo(`A foto durou ${cfgFoto.rotulo}: ${cfgFoto.duracao} horas — exatamente a metade de um dia de 24 horas!`),
+          el('button', { type: 'button', class: 'botao-primario', texto: 'Entendi!', fazer: () => mudar(responderParteDia(b, cfgFoto.parte, nivel), { som: 'acerto' }) }),
+        ]);
+        return;
+      }
+      if (b.s === 'horas') {
+        painel.mostrar('Quantas horas durou?', [
+          explica,
+          paragrafo(`A foto foi ${cfgFoto.rotulo}. Quantas horas ela ficou aberta?`),
+          digitar('Horas:', texto => mudar(responderHorasFoto(b, texto, nivel), { som: 'clique' })),
+          dica(dicaDaLua(b, nivel)),
+        ]);
+        return;
+      }
+      teclas = OPCOES_PARTE_DIA.map(op => () => {
+        const novo = responderParteDia(b, op.id, nivel);
+        mudar(novo, { som: novo.f === 'pronto' ? 'acerto' : 'clique', manterFoco: novo.f === 'pergunta' });
+      });
+      painel.mostrar('Que parte do dia?', [
+        explica,
+        paragrafo(`Uma foto de ${cfgFoto.duracao} horas é que parte do dia de 24 horas?`),
+        el('div', { class: 'mesa__respostas' }, ...OPCOES_PARTE_DIA.map((op, i) =>
+          el('button', { type: 'button', class: 'mesa__resposta', texto: op.texto, fazer: teclas[i] }))),
+        dica(dicaDaLua(b, nivel)),
+      ], opcoes);
+      return;
+    }
+
+    painel.mostrar('Foto pronta!', [
+      paragrafo('Os arcos ficaram lindos no céu! Agora falta apagar a lanterna para ver tudo mais escuro.'),
+      el('button', { type: 'button', class: 'botao-primario', texto: 'Voltar para o terraço', fazer: aoConcluir }),
+    ]);
+  }
+  desenhar();
+
+  return {
+    raiz: painel.raiz,
+    escondeBussola: () => escondeBussolaNoBrinquedoLua(b),
+    atualizar(dt) {
+      if (b.f !== 'foto') return;
+      const antes = b.f;
+      b = avancarFotoEstrelas(b, dt);
+      if (barraFoto) barraFoto.style.width = `${Math.round((b.t / TEMPO_EXPOSICAO_FOTO) * 100)}%`;
+      if (relogioFoto) relogioFoto.textContent = `${Math.max(0, Math.ceil(TEMPO_EXPOSICAO_FOTO - b.t))} s`;
+      if (b.f !== antes) {
+        aoGuardar(guardarBrinquedoLua(b));
+        tocar('acerto');
+        desenhar();
+      }
+    },
+    quadro: () => ({
+      especie: 'lua',
+      mostrarArcos: b.f === 'foto' || b.f === 'pergunta' || b.f === 'pronto',
+      duracaoHoras: cfgFoto.duracao,
+      progressoFoto: b.f === 'foto' ? b.t / TEMPO_EXPOSICAO_FOTO : 1,
+    }),
+    tecla(e) {
+      if (b.f === 'sul' && nivel === 'desafio') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); mudar(moverMiraSul(b, -4), { som: 'clique', manterFoco: true }); }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); mudar(moverMiraSul(b, 4), { som: 'clique', manterFoco: true }); }
       }
       const n = numeroDaTecla(e);
       if (n && teclas[n - 1]) { e.preventDefault(); teclas[n - 1](); }

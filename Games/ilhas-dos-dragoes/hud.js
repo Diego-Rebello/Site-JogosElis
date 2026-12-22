@@ -290,6 +290,7 @@ export function criarHud({
     bandoDev = null,
     soFala = false,
     aoAcaoParte2 = null,
+    ocultarBussola = false,
   } = {}) {
     if (!raiz) return;
     raiz.hidden = !visivel;
@@ -414,6 +415,7 @@ export function criarHud({
       elIlha.textContent = `${ultimasIlha} de ${cntHud.porAba?.misteriosa?.total ?? 29}`;
     }
 
+    if (elBussola) elBussola.hidden = Boolean(ocultarBussola);
     atualizarBussola(posicao.direcao);
     if (elSolBussola && elBussola) {
       const hora = estado.relogio?.hora ?? 9;
@@ -535,6 +537,7 @@ export function criarHud({
   return {
     atualizar,
     atualizarBussola,
+    definirBussolaOculta(oculta) { if (elBussola) elBussola.hidden = Boolean(oculta); },
     enfileirarDescoberta,
     anunciarCrescimento,
     avancarAvisos,

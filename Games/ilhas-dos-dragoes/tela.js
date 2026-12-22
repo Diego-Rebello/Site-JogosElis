@@ -1467,9 +1467,17 @@ async function iniciarJogo() {
         if (qual === 'pena') aplicarCasas(c.soltarPenaDaNuvem(estado));
         else if (qual === 'descer') aplicarCasas(c.descerNaCasaDaNuvem(estado));
       },
+      aoConfirmarConstelacao: (dados) => {
+        const c = casas();
+        aplicarCasas(c.concluirConstelacao(estado, dados));
+        sincronizarConstelacaoNoCeu();
+        salvarAgora();
+      },
+      aoTirarFoto: () => pedirFoto(),
       semMovimento: movReduzido,
       aoFechar: () => {
         teclas.clear();
+        hud.definirBussolaOculta?.(false);
         salvarAgora();
         devolverMarcas?.();
         devolverMarcas = null;
@@ -1479,6 +1487,16 @@ async function iniciarJogo() {
       tocar,
     });
     sincronizarCasasNoMundo();
+    sincronizarConstelacaoNoCeu();
+  }
+  function sincronizarConstelacaoNoCeu() {
+    const c = casas();
+    const cons = estado?.casas?.constelacao;
+    if (!c?.posicoesConstelacaoNoCeu || !cons?.linhas?.length || !naFolha1) {
+      ceu.atualizarConstelacao?.(null);
+      return;
+    }
+    ceu.atualizarConstelacao?.({ pontos: c.posicoesConstelacaoNoCeu(), linhas: cons.linhas });
   }
   function garantirCasasEmSegundoPlano() {
     return carregarCasas().then(() => garantirCenaDasCasas()).catch(() => null);
@@ -1521,6 +1539,10 @@ async function iniciarJogo() {
     if (tipo === 'casas-chover') aplicarCasas(c.choverDaNuvem(estado));
     if (tipo === 'casas-pena') aplicarCasas(c.soltarPenaDaNuvem(estado));
     if (tipo === 'casas-descer-nuvem') aplicarCasas(c.descerNaCasaDaNuvem(estado));
+    if (tipo === 'casas-periscopio') casasTelas?.abrirBrinquedo('cristal', 'periscopio');
+    if (tipo === 'casas-cristal-livre') casasTelas?.abrirBrinquedo('cristal', 'cristal-livre');
+    if (tipo === 'casas-constelacao') casasTelas?.abrirConstelacao({ refazer: false });
+    if (tipo === 'casas-refazer-constelacao') casasTelas?.abrirConstelacao({ refazer: true });
   }
 
   /** Um sopro do filhote até o alvo, com o som do poder da família dele. */
@@ -1540,12 +1562,17 @@ async function iniciarJogo() {
     else if (ev.tipo === 'casasPainel') casasTelas?.abrirBrinquedo(ev.especie, ev.painel);
     else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
     else if (ev.tipo === 'casaCorte') controleCamera.posicionarImediato(estado);
+    else if (ev.tipo === 'casaDormirNoite') dormirAgora({ noNinho: false });
+    else if (ev.tipo === 'casasCartaoFinal') {
+      sincronizarConstelacaoNoCeu();
+      casasTelas?.abrirCartaoSeteCasas();
+    }
     else if (ev.tipo === 'casaCresceu') {
       const c = casas();
       tocar('vitoria');
       tempoFeliz = 3;
       casasTelas?.mostrarCresceu(ev.especie, ev.luzes);
-      if (!c.casaDaPista(estado)) convitePendente = c.FALAS_DAS_CASAS.fimDaFaseB;
+      if (estado.casas?.etapa === 'luzes') convitePendente = c.FALAS_DAS_CASAS.chamadoLuzes;
       abrirBalaoDeOpcoes({
         quem: c.nomeDoDono(estado, ev.especie),
         texto: c.HISTORIA_DAS_CASAS[ev.especie].falas.cresceu,
@@ -1559,6 +1586,13 @@ async function iniciarJogo() {
   function desenharCenaDaCasa(quadro, t) {
     const c = cenaIlhaAtiva;
     estado = { ...estado, casaCena: quadro.casaCena };
+    if (c.tipo === 'sete-luzes') {
+      if (quadro.fala && c.falaIdx !== quadro.idx + 1) {
+        c.falaIdx = quadro.idx + 1;
+        mostrarConversaCoruja(quadro.fala, 2.5, expansao()?.falanteFilhote?.(estado.ilhaNova, quadro.pisca) ?? null);
+      }
+      return quadro.ela;
+    }
     amigosCena.atualizar(t, estado, camera.position, { qualidade: rend.qualidade, companhiaEstado: quadro.pai });
     efeitos.atualizarCrescimento(quadro.crescendo, quadro.corpo);
     // As duas bocas sopram a lanterna: primeiro ele, depois ela.
@@ -1590,6 +1624,7 @@ async function iniciarJogo() {
   let devolverMarcas = null;
   function quadroDoBrinquedo(t, dt) {
     casasTelas.atualizarBrinquedo(dt);
+    hud.definirBussolaOculta?.(Boolean(casasTelas?.escondeBussola?.()));
     const painel = casasTelas.quadro();
     if (!painel) return;
     casasCena.enquadrarPainel(camera, painel);
@@ -2422,6 +2457,7 @@ async function iniciarJogo() {
   const cadernoTela = criarCadernoTela({
     retratos,
     aoAbrirMapaInteiro: () => garantirMapaInteiroTela()?.abrir(estado),
+    aoAbrirSeteCasas: () => casasTelas?.abrirCartaoSeteCasas(),
     aoFechar: () => {
       teclas.clear();
       const p2 = estado.ilhaNova?.parte2;
@@ -3123,6 +3159,11 @@ async function iniciarJogo() {
     } else if (casasCena?.duracaoDaCena(tipo)) {
       efeitos.atualizarCrescimento(0, estado.posicao);
       if (filaFalas.atual) fecharConversaAtual();
+      if (tipo === 'sete-luzes') {
+        estado = { ...estado, casaCena: null };
+        casasTelas?.abrirConstelacao({ refazer: false });
+        return;
+      }
       // Ela fica onde a cena a deixou: no lugar de antes, podia estar em cima do dono da casa.
       estado = { ...estado, posicao: { ...estado.posicao, ...casasCena.lugarDelaNoFim(especieChoca), velocidade: 0, vy: 0 } };
       aplicarCasas(casas().concluirCrescer(estado, especieChoca));
@@ -5897,7 +5938,7 @@ async function iniciarJogo() {
           } else {
             const quadroAlem = alemCena?.quadroDaCena?.(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, estado, camera);
             const quadroP2 = quadroAlem ? null : ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
-            const quadroCasa = casasCena?.quadroDaCena(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, cenaIlhaAtiva.especie, camera);
+            const quadroCasa = casasCena?.quadroDaCena(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, cenaIlhaAtiva.especie, camera, { movimentoReduzido: movRed });
             if (quadroCasa) {
               lugarDelaNaCena = desenharCenaDaCasa(quadroCasa, t);
             } else if (quadroAlem) {
@@ -6221,7 +6262,10 @@ async function iniciarJogo() {
         if (!controlesLivres) {
           const movRed = estado.opcoes?.movimentoReduzido
             || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-          controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed });
+          const dirConstelacaoV = naFolha1 && ultimoFatorNoite > 0.3 && estado?.casas?.constelacao?.linhas?.length
+            ? casas()?.DIR_CONSTELACAO ?? null
+            : null;
+          controleCamera.atualizar(estado, dt, { olharCeu: entrada.olharCeu, movimentoReduzido: movRed, dirAlvoCeu: dirConstelacaoV });
         }
         ceu.focarSombra(p.x, p.y, p.z);
         terreno.atualizar(camera.position);
@@ -6247,6 +6291,7 @@ async function iniciarJogo() {
           visivel: opcoesDev.hudForcado !== false,
           mostrarTeclas,
           acaoE: calcularAcaoE()?.rotulo || '',
+          ocultarBussola: Boolean(casasTelas?.escondeBussola?.()),
           cadeado: avisoDeSegredo(),
           conversaCoruja: filaFalas.atual?.texto || '',
           quemFala: filaFalas.atual?.falante || null,

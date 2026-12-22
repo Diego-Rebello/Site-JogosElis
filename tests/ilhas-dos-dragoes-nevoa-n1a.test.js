@@ -25,7 +25,7 @@ afterEach(() => {
 describe('N1A — caderno e entradas (3.11)', () => {
   it('ENTRADAS_ORIGINAIS continua com 96 e jogoCompleto segue verdadeiro', () => {
     expect(ENTRADAS_ORIGINAIS).toHaveLength(96);
-    expect(ENTRADAS).toHaveLength(172);
+    expect(ENTRADAS).toHaveLength(181);
     expect(ABAS_CADERNO.find(a => a.id === 'alem')).toEqual({
       id: 'alem',
       titulo: 'Além da Névoa',

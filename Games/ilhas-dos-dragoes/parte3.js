@@ -1104,6 +1104,31 @@ const NOME_NA_FRASE = Object.freeze({
   'anel-de-coral': 'a Ilha do Buraco Azul',
   'farol-do-buraco-azul': 'o Farol do Buraco Azul',
   'ilha-escondida': 'a ilha escondida',
+  // As 7 casas (Parte 4, 4K): só entram na roda depois do `casas.etapa === 'fim'`.
+  'casa-do-brasa': 'a casa do vulcão',
+  'casa-do-gelo': 'a casa de blocos',
+  'casa-da-folha': 'a casa do jardim',
+  'casa-da-agua': 'a casa da praia',
+  'casa-da-nuvem': 'a casa no céu',
+  'casa-do-cristal': 'a gruta iluminada',
+  'casa-da-lua': 'o observatório',
+});
+/** As 7 casas (Parte 4, 4K): só entram depois do cartão “As sete casas”. */
+export const PEDIDOS_DAS_CASAS = Object.freeze([
+  'casa-do-brasa', 'casa-do-gelo', 'casa-da-folha', 'casa-da-agua', 'casa-da-nuvem', 'casa-do-cristal', 'casa-da-lua',
+]);
+const CASA_DO_PEDIDO = Object.freeze({
+  'casa-do-brasa': 'brasa', 'casa-do-gelo': 'gelo', 'casa-da-folha': 'folha', 'casa-da-agua': 'agua',
+  'casa-da-nuvem': 'nuvem', 'casa-do-cristal': 'cristal', 'casa-da-lua': 'lua',
+});
+export const PONTOS_PEDIDOS_CASAS = Object.freeze({
+  'casa-do-brasa': Object.freeze({ x: 161.5, y: 10.7, z: -324.5 }),
+  'casa-do-gelo': Object.freeze({ x: 312.5, y: 26.8, z: -288.5 }),
+  'casa-da-folha': Object.freeze({ x: -393, y: 38.2, z: 87 }),
+  'casa-da-agua': Object.freeze({ x: 349, y: 9.75, z: 169 }),
+  'casa-da-nuvem': Object.freeze({ x: -45, y: 163.3, z: -165 }),
+  'casa-do-cristal': Object.freeze({ x: -319, y: 26.5, z: -381 }),
+  'casa-da-lua': Object.freeze({ x: -97, y: 12.9, z: 217 }),
 });
 /** Os 15 pedidos novos do lado de lá (só entram na roda depois do `alem.etapa === 'fim'`). */
 export const PEDIDOS_DO_ALEM = Object.freeze([
@@ -1149,6 +1174,13 @@ const NOME_DA_ILHA = Object.freeze({
   canion: ['no Cânion Cantante', 'o Cânion Cantante'],
   ceu: ['nas Ilhas do Céu', 'as Ilhas do Céu'],
   alem: ['Além da Névoa', 'Além da Névoa'],
+  'casas-vulcao': ['no Monte Brasa', 'o Monte Brasa'],
+  'casas-gelo': ['nos Picos Gelados', 'os Picos Gelados'],
+  'casas-floresta': ['na Floresta dos Cogumelos', 'a Floresta dos Cogumelos'],
+  'casas-lagoa': ['na Lagoa de Cristal', 'a Lagoa de Cristal'],
+  'casas-ceu': ['nas Ilhas do Céu', 'as Ilhas do Céu'],
+  'casas-canion': ['no Cânion Cantante', 'o Cânion Cantante'],
+  'casas-ninho': ['na Ilha do Ninho', 'a Ilha do Ninho'],
 });
 
 /** “o pinguim”, “a Geleira”: o nome da entrada com o artigo. */
@@ -1197,6 +1229,21 @@ export function listaDePedidosDoAlem() {
   return listaAlemPronta;
 }
 
+let listaCasasPronta = null;
+/** Os ids dos 7 pedidos das casas, sempre na mesma ordem embaralhada. */
+export function listaDePedidosDasCasas() {
+  if (!listaCasasPronta) {
+    const ids = [...PEDIDOS_DAS_CASAS];
+    const sorteio = criarSorteio(SEMENTE_DOS_PEDIDOS + 701);
+    for (let i = ids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(sorteio() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    listaCasasPronta = Object.freeze(ids);
+  }
+  return listaCasasPronta;
+}
+
 /** O dia em que a festa acabou (o dia 0 dos pedidos). */
 function diaDoFim(estado) {
   return Math.floor(estado?.caderno?.['festa-dos-filhotes']?.dia ?? obterParte3(estado?.ilhaNova).diaAbre ?? 1);
@@ -1209,6 +1256,17 @@ export function pedidoDoDia(estado, dia = diaDe(estado)) {
   const diaInt = Math.floor(dia);
   const n = Math.max(0, diaInt - diaDoFim(estado));
   const ordem = ordemDaFila(il);
+  // Parte 4 (4K): depois do cartão “As sete casas”, dia 2 (mod 3) sorteia das 7 casas (40 → 47 pedidos).
+  const usarCasas = estado?.casas?.etapa === 'fim' && diaInt % 3 === 2;
+  if (usarCasas) {
+    const especie = ordem[n % ordem.length];
+    const listaCasas = listaDePedidosDasCasas();
+    const inicio = Math.floor(n / 3);
+    for (let k = 0; k < listaCasas.length; k += 1) {
+      const entrada = listaCasas[(inicio + k) % listaCasas.length];
+      if (CASA_DO_PEDIDO[entrada] !== especie && estado.caderno?.[entrada]) return { especie, entrada };
+    }
+  }
   // Seção 3.8: depois do fim do Além da Névoa, dia ímpar sorteia dos 15 novos; dia par, dos 25 antigos.
   const usarAlem = estado?.alem?.etapa === 'fim' && diaInt % 2 === 1;
   if (usarAlem) {
@@ -1251,7 +1309,7 @@ export function pedidoDoFilhote(estado, especie) {
 
 /** O ponto da entrada mais perto de `pos` (com o `y` de verdade). */
 export function pontoDoPasseio(entradaId, pos) {
-  const fixoAlem = PONTOS_PEDIDOS_ALEM[entradaId];
+  const fixoAlem = PONTOS_PEDIDOS_ALEM[entradaId] ?? PONTOS_PEDIDOS_CASAS[entradaId];
   const pts = pontosDaEntrada(ENTRADA_POR_ID[entradaId]);
   const lista = pts.length > 0 ? pts : [fixoAlem ?? []].flat();
   let melhor = null;

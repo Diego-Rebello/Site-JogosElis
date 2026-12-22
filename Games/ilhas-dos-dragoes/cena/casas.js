@@ -19,7 +19,11 @@ import {
   VITRINE, bancadaDasRampas, canteirosDaFolha, casaDaAgua, casaDaFolha, casaDaNuvem, fitasDeVento, latoesDaPraia,
   lixoDaPraia, nuvemDeCarona, plantasDasIlhasDoCeu,
 } from './pecas-casas-b.js';
+import {
+  arcosDasEstrelas, casaDoCristal, casaDaLua, lunetaDaLua, mesaDeCristais, periscopioDaGruta,
+} from './pecas-casas-c.js';
 import { TEMPO_DA_CHUVA, TOTAL_CANTEIROS } from '../casa-folha.js';
+import { TEMPO_CENA_SETE_LUZES, quadroDasSeteLuzes } from '../sete-luzes.js';
 import { lerBrinquedoNuvem } from '../casa-nuvem.js';
 import { alturaDoTerreno } from '../mundo.js';
 
@@ -33,6 +37,8 @@ const BASES = Object.freeze({
   folha: Object.freeze({ fundo: 3.2, cor: 0x7c5c3e, corClara: 0x9b7653, corPiso: 0xc2ab82 }),
   agua: Object.freeze({ fundo: 3.4, cor: 0xbda77e, corClara: 0xd9c7a3, corPiso: 0xefe3c8 }),
   nuvem: Object.freeze({ fundo: 2.6, cor: 0xcfe4fa, corClara: 0xe8f3ff, corPiso: 0xf7fbff }),
+  cristal: Object.freeze({ fundo: 3.2, cor: 0x5c4f6e, corClara: 0x806e98, corPiso: 0xb8a8c9 }),
+  lua: Object.freeze({ fundo: 3.0, cor: 0x626b8c, corClara: 0x8f98bd, corPiso: 0xdcd6eb }),
 });
 const TODOS_OS_CANTEIROS = (1 << TOTAL_CANTEIROS) - 1;
 const CORUJA = Object.freeze({ x: 30, z: 286 });
@@ -63,6 +69,14 @@ const PALCOS = Object.freeze({
     sopro: { dono: [-2.2, 4.0], ela: [0.9, 5.2], cam: [-7.0, 4.0, 9.6], mira: [-2.1, 1.8, 1.5] },
     dono: [0, 4.4], ela: [4.0, 3.6], pai: [-4.8, 4.2], cam: [-1.4, 4.4, 16.0], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [-0.5, 6.8],
   }),
+  cristal: Object.freeze({
+    sopro: { dono: [-2.4, 4.0], ela: [0.8, 5.2], cam: [-7.2, 4.0, 9.8], mira: [-2.2, 1.8, 1.5] },
+    dono: [0, 4.4], ela: [4.1, 3.6], pai: [-4.9, 4.3], cam: [-1.4, 4.4, 16.4], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [0.4, 6.8],
+  }),
+  lua: Object.freeze({
+    sopro: { dono: [-2.2, 3.9], ela: [0.8, 5.0], cam: [-7.0, 3.9, 9.5], mira: [-2.0, 1.8, 1.5] },
+    dono: [0, 4.2], ela: [3.9, 3.5], pai: [-4.7, 4.1], cam: [-1.3, 4.2, 15.8], mira: [-0.8, 1.7, 1.4], olhar: [0, 14], fim: [0.2, 6.6],
+  }),
 });
 const MODELOS = Object.freeze({
   brasa: pronta => casaDoBrasa({ parede: pronta ? 1 : 0 }),
@@ -70,6 +84,8 @@ const MODELOS = Object.freeze({
   folha: pronta => casaDaFolha({ pronta }),
   agua: pronta => casaDaAgua({ pronta }),
   nuvem: pronta => casaDaNuvem({ pronta }),
+  cristal: pronta => casaDoCristal({ pronta }),
+  lua: pronta => casaDaLua({ pronta }),
 });
 export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
 const T = TEMPOS_DE_CRESCER;
@@ -155,6 +171,10 @@ export function criarCenaDasCasas(cena) {
   let nuvemCarona = null;
   let fitas = null;
   let plantasCeu = null;
+  let mesaCristal = null;
+  let periscopio = null;
+  let luneta = null;
+  let arcosEstrelas = null;
 
   const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
   const soltar = (o) => {
@@ -244,8 +264,16 @@ export function criarCenaDasCasas(cena) {
       c.malha.visible = dist < CASA_VISIVEL;
       c.malha.castShadow = dist < COM_SOMBRA && qualidade !== 'leve';
       const naCena = estado.casaCena?.especie === id;
+      const pisca = estado.casaCena?.pisca === id;
       c.luz.visible = true;
-      c.luz.userData.atualizar({ acesa: naCena ? Boolean(estado.casaCena.acesa) : jaCresceu(estado, id), noite, camera });
+      const acesa = estado.casaCena?.acesas ? estado.casaCena.acesas.includes(id) : (naCena && !estado.casaCena.pisca ? Boolean(estado.casaCena.acesa) : jaCresceu(estado, id));
+      c.luz.userData.atualizar({ acesa: acesa || pisca, noite: noite || pisca, camera });
+      if (pisca) {
+        const s = 1.6 + Math.sin(t * 9) * 0.45;
+        c.luz.scale.setScalar(s);
+      } else if (c.luz.scale.x !== 1) {
+        c.luz.scale.setScalar(1);
+      }
     }
     const perto = (x, z) => noMundo && Math.hypot(camera.x - x, camera.z - z) < PERTO;
     const placas = perto(CASAS.brasa.x, CASAS.brasa.z) && naObra(estado, 'brasa') && !paredePronta(estado, 'brasa')
@@ -314,6 +342,41 @@ export function criarCenaDasCasas(cena) {
       if (fitas) fitas.visible = false;
     }
 
+    const pertoCristal = perto(CASAS.cristal.x, CASAS.cristal.z);
+    if (pertoCristal) {
+      const P = PECAS.cristal.pedestais;
+      mesaCristal ??= por(mesaDeCristais(), local3('cristal', [P.x, 0, P.z]), CASAS.cristal.giro);
+      mesaCristal.visible = true;
+      mesaCristal.userData.atualizar(painel?.especie === 'cristal' ? {
+        tabuleiro: painel.tabuleiro,
+        segmentos: painel.segmentos,
+        iluminou: painel.iluminou,
+      } : { tabuleiro: null, segmentos: [] });
+      const PR = PECAS.cristal.periscopio;
+      periscopio ??= por(periscopioDaGruta(), local3('cristal', [PR.x, 0, PR.z]), CASAS.cristal.giro);
+      periscopio.visible = true;
+    } else {
+      if (mesaCristal) mesaCristal.visible = false;
+      if (periscopio) periscopio.visible = false;
+    }
+
+    const pertoLua = perto(CASAS.lua.x, CASAS.lua.z);
+    if (pertoLua) {
+      const LN = PECAS.lua.luneta;
+      luneta ??= por(lunetaDaLua(), local3('lua', [LN.x, 0, LN.z]), CASAS.lua.giro);
+      luneta.visible = true;
+    } else if (luneta) {
+      luneta.visible = false;
+    }
+    const mostrarArcos = Boolean(painel?.especie === 'lua' && painel.mostrarArcos);
+    if (mostrarArcos) {
+      arcosEstrelas ??= por(arcosDasEstrelas(), { x: camera.x, y: 0, z: camera.z });
+      arcosEstrelas.visible = true;
+      arcosEstrelas.userData.atualizar({ duracaoHoras: painel.duracaoHoras ?? 12, progresso: painel.progressoFoto ?? 1, centro: camera });
+    } else if (arcosEstrelas) {
+      arcosEstrelas.visible = false;
+    }
+
     const pedido = noMundo && !estado.casaPedido && !estado.casaCena ? pedidoEsperando(estado) : null;
     if (pedido) {
       marca ??= por(marcaDoPedido(0.95), pedido);
@@ -346,6 +409,18 @@ export function criarCenaDasCasas(cena) {
       const L = PECAS.agua.latoes;
       cam = local3('agua', [L.x - 1.6, 1.9, L.z - 7]);
       mira = local3('agua', [L.x - 1.6, -3.4, L.z + 0.9]);
+    } else if (painel.especie === 'cristal') {
+      const P = PECAS.cristal.pedestais;
+      cam = local3('cristal', [P.x + 1.8, 5.2, P.z + 5.6]);
+      mira = local3('cristal', [P.x + 0.4, 0.9, P.z]);
+    } else if (painel.especie === 'periscopio') {
+      const ang = painel.angulo ?? 0;
+      const base = local3('cristal', [0, 18, 0]);
+      cam = base;
+      mira = { x: base.x + Math.sin(ang) * 90, y: base.y - 6, z: base.z + Math.cos(ang) * 90 };
+    } else if (painel.especie === 'lua') {
+      cam = local3('lua', [0, 3.2, 5.4]);
+      mira = { x: cam.x - 16, y: cam.y + 34, z: cam.z + 180 };
     } else {
       ({ cam, mira } = cameraDaLaje(painel.angulo));
     }
@@ -355,7 +430,19 @@ export function criarCenaDasCasas(cena) {
     camera.lookAt(mira.x, mira.y, mira.z);
   }
 
-  function quadroDaCena(tipo, t, especie, camera) {
+  function quadroDaCena(tipo, t, especie, camera, { movimentoReduzido = false } = {}) {
+    if (tipo === 'sete-luzes') {
+      const q = quadroDasSeteLuzes(t, { movimentoReduzido });
+      camera.position.set(q.cam.x, q.cam.y, q.cam.z);
+      camera.fov = 52;
+      camera.updateProjectionMatrix();
+      camera.lookAt(q.mira.x, q.mira.y, q.mira.z);
+      return {
+        ...q,
+        casaCena: { especie: q.pisca, t, pisca: q.pisca, acesas: q.acesas, acesa: true },
+        fala: q.fala,
+      };
+    }
     if (tipo !== 'casa-cresce' || !PALCOS[especie]) return null;
     const q = quadroDeCrescer(especie, t);
     camera.position.set(q.cam.x, q.cam.y, q.cam.z);
@@ -378,6 +465,6 @@ export function criarCenaDasCasas(cena) {
       const p = local(especie, PALCOS[especie].fim);
       return { ...p, direcao: direcaoDe(giroPara(p, CASAS[especie])), modo: 'chao' };
     },
-    duracaoDaCena: tipo => (tipo === 'casa-cresce' ? T.fim : null),
+    duracaoDaCena: tipo => (tipo === 'casa-cresce' ? T.fim : (tipo === 'sete-luzes' ? TEMPO_CENA_SETE_LUZES : null)),
   };
 }

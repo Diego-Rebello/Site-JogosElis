@@ -5,11 +5,14 @@
 
 export * from './casa-agua.js';
 export * from './casa-brasa.js';
+export * from './casa-cristal.js';
 export * from './casa-folha.js';
 export * from './casa-gelo.js';
+export * from './casa-lua.js';
 export * from './casa-nuvem.js';
 export * from './casas-lugares.js';
 export * from './casas-passos.js';
 export * from './casas-telas.js';
 export * from './cena/casas.js';
 export * from './desenhos.js';
+export * from './sete-luzes.js';

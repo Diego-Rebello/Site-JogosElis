@@ -5,8 +5,8 @@
 > Vem depois de [Os filhotes voam](PLANO-J16-EXPANSAO-PARTE3.md) (Parte 3) e do
 > [Além da névoa](PLANO-J16-ALEM-DA-NEVOA-FASES-2-A-5.md). É a terceira história do jogo depois do Festival.
 >
-> **Estado (2026-12-22): as Fases A e B estão prontas (R9 e etapas 4A a 4G; a Fase B revista em 2026-12-22) na branch `j16-expansao-parte4`, sem push, e esperam
-> o ok do Diego para ir à `main`.** O que foi feito está no fim das seções da Fase A e da Fase B. O Diego decidiu Y1 a Y16 em
+> **Estado (2026-12-22): as Fases A, B e C estão prontas (R9 e etapas 4A a 4K; a Fase B revista em 2026-12-22) na branch `j16-expansao-parte4`, sem push, e esperam
+> o ok do Diego para ir à `main`.** O que foi feito está no fim das seções das Fases A, B e C. O Diego decidiu Y1 a Y16 em
 > 2026-12-21, **todas como recomendado** (seção 2), com o ajuste abaixo.
 >
 > **Ajuste do Diego em 2026-12-21: a Elis vai para o 4.º ano, e não para o 5.º.** Todo o conteúdo passou para o 4.º ano
@@ -669,6 +669,31 @@ horas da foto (12 h, meia volta; 6 h, um quarto de volta); a bússola some e
 **Testes:** os 40 pedidos de hoje iguais e na mesma ordem; os 7 novos só depois do `fim`; 24 de 24 na aba; as contas de
 96, 29 e 32 intactas; robô do chamado ao cartão, nos 3 níveis, salvando e carregando em cada passo; `npm run conferir`.
 **Aceite:** ok do Diego. **A Fase C vai para a `main`.**
+
+#### Como ficou a Fase C (2026-12-22)
+
+- **4H** (`casa-cristal.js`, `cena/pecas-casas-c.js`, `periscopio.svg`): a casa do cristal, “O caminho da luz”, com os 3 tabuleiros testados por força bruta (64, 512 e 4.096 combinações → exatamente 1 solução única cada, usando todos os cristais, sem loop infinito), foco preservado ao trocar o rumo (`data-foco`), periscópio ao lado da gruta e gerador de caminho livre (`gerarTabuleiroLivre`, 30 sementes validadas).
+- **4I** (`casa-lua.js`, `luneta.svg`): a casa da lua, “O observatório”, aberta apenas após as outras 6 luzes e só de noite (com “Dormir até a noite” de dia). Geometria exata do Cruzeiro do Sul (`4,5` palitos = `180,33°`, `< 1°` do sul), bússola que some apenas durante `'sul'` e sempre volta em `'comparar'`, ao fechar ou ao recarregar (`hud.definirBussolaOculta`), e foto longa das estrelas com arcos em **Δ +2 chamadas** (`12 h = π`, `6 h = π/2`).
+- **4J** (`sete-luzes.js`, `cena/ceu.js`, `cena/camera.js`): a noite das sete luzes com voo em V dos 7 jovens até `ceu-4`, cena final em `(-45, 235, -60)` com linha de visão livre até as 7 lanternas (e 7 cortes em movimento reduzido), modal de constelação (`1–7` / clique, até 12 linhas, nome com sugestão padrão), `casas.etapa = 'fim'` salvo **antes** do cartão **“As sete casas”**, e constelação ao norte (`32°`, ≥ `30°` da Lua e ≥ `82°` do Cruzeiro, Três Marias e Vênus) olhável pela tecla `V`.
+- **4K** (`parte3.js`, `caderno-tela.js`, `casas-passos.js`): as 7 casas entram nos pedidos de passeio só depois do `fim` (os 40 pedidos anteriores ficam intactos e na mesma ordem → **47 pedidos**), botão “Ver cartão: As sete casas” na aba do caderno, refazer constelação na luneta (com o Luar em `[-2.2, 4.2]`, longe da luneta) e **24 de 24 entradas** na aba “As Sete Casas” (total **181**, com 96 originais, 29 na Ilha Misteriosa e 32 em Além da Névoa intactos).
+- **Piloto** (`docs/planos/j16-parte4-r11/piloto-fase-c.mjs`): joga da Fase B pronta até o pós-fim nos 3 níveis (`passeio`, `aventura`, `desafio`) com teclas e mouse de verdade, incluindo **voo real pela corrente de ar até `ceu-4`**, recarga no meio do tabuleiro e durante `'sul'` (conferindo a bússola), periscópio, tecla `V` e refazer constelação na luneta. **Resultado: 36/36 `tudo certo` nos 3 níveis, 0 erros de console.**
+
+**Medidas** (Mac, Chrome sem tela, `?parado`, Bonito; chamadas · triângulos):
+
+| Ponto | Sem casas | Com casa / cena |
+|---|---|---|
+| Cristal, para a gruta (10 h) | 91 · 162.398 | 102 · 176.116 |
+| Lua, para o observatório (22 h) | 196 · 338.979 | 233 · 352.877 |
+| Foto das estrelas (arcos, teto ≤ +2) | 121 · 309.033 | 123 · 309.417 (**Δ +2**) |
+| Noite das sete luzes (teto ≤ 330) | — | **272 · 496.491** |
+| Santuário, para o norte (10 h) | 254 · 426.144 | 256 · 424.940 |
+| Santuário, para o leste (10 h) | 269 · 438.845 | 271 · 438.311 |
+| Santuário, para o sul (10 h) | 203 · 430.310 | **170 · 382.006** (−33 chamadas) |
+| Santuário, para o oeste (10 h) | 330 · 642.877 | 332 · 625.177 |
+
+- **Pedaços:** principal **506,48 kB** (gzip 172,49 kB), `casas` **164,06 kB** (gzip 58,41 kB), `expansao` **239,47 kB** (gzip 80,72 kB), `alem` **233,70 kB** (gzip 76,92 kB), SW **485** itens.
+- **Capturas:** `docs/planos/j16-parte4-r11/capturas/` (cristal, lua, foto das estrelas, noite das sete luzes, constelação ao norte, Santuário e cartões finais).
+- **Diferenças do que estava escrito:** a R11 não foi feita antes da implementação; as capturas de `medir-fase-c.mjs` e `piloto-fase-c.mjs` acompanham a entrega aguardando o ok do Diego.
 
 ---
 

@@ -6,8 +6,10 @@
 import { descobrir } from './caderno.js';
 import { FALAS_AGUA, OBJETOS_PRAIA } from './casa-agua.js';
 import { FALAS_BRASA } from './casa-brasa.js';
+import { FALAS_CRISTAL } from './casa-cristal.js';
 import { FALAS_FOLHA } from './casa-folha.js';
 import { FALAS_GELO } from './casa-gelo.js';
+import { FALAS_LUA } from './casa-lua.js';
 import {
   DURACAO_CHUVA_NUVEM, DURACAO_PENA, FALAS_NUVEM, criarCaronaNuvem, descobrirVentoComPena,
   faixaDoVento, guardarBrinquedoNuvem, ilhaRegada, ilhaSobANuvem, ilhasAlvoDoNivel,
@@ -17,6 +19,9 @@ import { DONOS_DAS_CASAS } from './casas-base.js';
 import {
   CASAS, CASAS_PRONTAS, LAJE, PASSOS, PECAS, pisoEm, pontoDaCasa,
 } from './casas-lugares.js';
+import {
+  criarVooSeteLuzes, nomeFinalConstelacao, passoDoVooSeteLuzes, podeConfirmarConstelacao,
+} from './sete-luzes.js';
 import { expansao } from './expansao-ponte.js';
 import { rumoPorExtenso } from './falas.js';
 import { folhaDe } from './folhas.js';
@@ -102,6 +107,28 @@ export const HISTORIA_DAS_CASAS = Object.freeze({
     entradaDoBrinquedo: 'ventos-de-cada-altura',
     entradas: ['casa-da-nuvem', 'nuvem-jovem'],
   }),
+  cristal: Object.freeze({
+    falas: FALAS_CRISTAL,
+    noLugar: 'no Cânion Cantante',
+    obra: [-3.3, 4.1],
+    mora: [2.1, 4.1],
+    brinquedo: { ...PECAS.cristal.pedestais, raio: 5.5, rotulo: 'alinhar os cristais' },
+    pedido: { rotulo: 'segurar a luz', fala: FALAS_CRISTAL.pedido, depois: FALAS_CRISTAL.depois, alvo: [0.4, 1.5, 4.1], pe: [-2.2, 4.8], giro: 0 },
+    naPista: 'Alinhe os cristais nos pedestais para levar a luz do Sol até a gruta.',
+    entradaDoBrinquedo: 'periscopio',
+    entradas: ['casa-do-cristal', 'cristal-jovem'],
+  }),
+  lua: Object.freeze({
+    falas: FALAS_LUA,
+    noLugar: 'na Ilha do Ninho',
+    obra: [-3.2, 4.0],
+    mora: [-2.2, 4.2], // do lado oposto ao da luneta ([1.6, 3.6]), para o E de cada um nunca disputar
+    brinquedo: { ...PECAS.lua.luneta, raio: 5.5, rotulo: 'olhar na luneta' },
+    pedido: { rotulo: 'apagar a lanterna', fala: FALAS_LUA.pedido, depois: FALAS_LUA.depois, alvo: [-4.0, 2.2, 2.2], pe: [-2.0, 3.8], giro: 0 },
+    naPista: 'Monte a luneta, ache o sul pelas estrelas e faça a foto do céu.',
+    entradaDoBrinquedo: 'estrelas-que-giram',
+    entradas: ['casa-da-lua', 'lua-jovem'],
+  }),
 });
 
 export const FALAS_DAS_CASAS = Object.freeze({
@@ -115,6 +142,7 @@ export const FALAS_DAS_CASAS = Object.freeze({
   continuar: 'Vamos continuar de onde a gente parou?',
   fimDaFaseA: 'Duas luzes acesas! Os outros ainda estão pensando na casa deles. Quando alguém resolver, eu conto!',
   fimDaFaseB: 'Cinco luzes acesas! Agora faltam só as casas do cristal e da lua. Quando eles resolverem, eu conto!',
+  chamadoLuzes: 'As sete luzes estão acesas! Hoje, quando escurecer, suba na ilha do céu mais alta.',
 });
 
 // ------------------------------------------------------------------------------------------------- perguntas
@@ -136,9 +164,19 @@ export function passoDaCasa(estado, id) {
 const feito = (estado, id, f) => Boolean(andamento(estado, id)?.feitos.includes(f));
 /** A conta acabou: a parede sobe, e falta só o pedido. */
 export const paredePronta = (estado, id) => ['luz', 'pronta'].includes(passoDaCasa(estado, id)) || feito(estado, id, 'conta');
-/** Brasa primeiro. Depois da luz dele, a ordem é livre (Y4). */
-export const podeComecar = (estado, id) => casasNoMundo(estado) && CASAS_PRONTAS.includes(id)
-  && (id === CASAS_PRONTAS[0] || jaCresceu(estado, CASAS_PRONTAS[0]));
+/** É noite para a casa da lua e para a noite das sete luzes (19 h às 5 h). */
+export const ehNoiteCasas = estado => {
+  const h = estado?.relogio?.hora ?? 12;
+  return h >= 19 || h < 5;
+};
+const SEIS_OUTRAS = Object.freeze(['brasa', 'gelo', 'folha', 'agua', 'nuvem', 'cristal']);
+/** Brasa primeiro. Depois da luz dele, a ordem é livre (Y4). Lua só abre com as outras 6 prontas. */
+export const podeComecar = (estado, id) => {
+  if (!casasNoMundo(estado) || !CASAS_PRONTAS.includes(id)) return false;
+  if (id === 'brasa') return true;
+  if (id === 'lua') return SEIS_OUTRAS.every(o => jaCresceu(estado, o));
+  return jaCresceu(estado, 'brasa');
+};
 const emAberto = (estado, id) => podeComecar(estado, id) && !['pronta', null].includes(passoDaCasa(estado, id));
 /** A casa que a pista segue: a última em que ela mexeu ou, se não há, a próxima. */
 export function casaDaPista(estado) {
@@ -287,6 +325,12 @@ export function conversaDaCasa(estado, id) {
   const passo = passoDaCasa(estado, id);
   const h = HISTORIA_DAS_CASAS[id];
   const nao = { id: 'nao', texto: 'Agora não' };
+  if (id === 'lua' && !ehNoiteCasas(estado)) {
+    return {
+      texto: FALAS_LUA.soNoite,
+      botoes: [{ id: 'dormir-noite', texto: 'Dormir até a noite' }, nao],
+    };
+  }
   if (!naObra(estado, id)) {
     // No Santuário (ou na ilha), quem quiser passear com ele também pode.
     const outra = expansao()?.pedidoDoFilhote?.(estado, id) ? { id: 'passear', texto: 'Vamos passear' } : nao;
@@ -302,6 +346,7 @@ export function conversaDaCasa(estado, id) {
 
 /** Ela escolheu um botão. `abrir` nos eventos é a tela que a página abre. */
 export function responderConversaDaCasa(estado, id, resposta, { origem = null } = {}) {
+  if (resposta === 'dormir-noite') return { estado, eventos: [{ tipo: 'casaDormirNoite' }] };
   if (resposta === 'ir') return iniciarIda(estado, id, { origem });
   if (resposta === 'passear') {
     const pedido = expansao()?.pedidoDoFilhote?.(estado, id);
@@ -388,6 +433,21 @@ export function acaoDasCasas(estado) {
   // Com o iglu pronto, a laje é para construir o que ela quiser.
   if (jaCresceu(estado, 'gelo') && ateABordaDaLaje(p) <= RAIO_DE_CONSTRUIR && Math.abs(p.y - CASAS.gelo.piso) <= 5) {
     return { tipo: 'casas-construir', especie: 'gelo', rotulo: 'E: construir com gelo' };
+  }
+  // Com a casa do cristal pronta, dá para brincar no periscópio e montar caminhos de luz novos.
+  if (jaCresceu(estado, 'cristal') && perto('cristal', PECAS.cristal.periscopio.x, PECAS.cristal.periscopio.z, 4.2)) {
+    return { tipo: 'casas-periscopio', especie: 'cristal', rotulo: 'E: olhar no periscópio' };
+  }
+  if (jaCresceu(estado, 'cristal') && perto('cristal', PECAS.cristal.pedestais.x, PECAS.cristal.pedestais.z, 4.2)) {
+    return { tipo: 'casas-cristal-livre', especie: 'cristal', rotulo: 'E: montar um caminho de luz novo' };
+  }
+  // Na noite das sete luzes, no topo de ceu-4 à noite, dá para abrir o desenho da constelação.
+  if (estado.casas?.etapa === 'luzes' && ehNoiteCasas(estado) && Math.hypot(p.x - CASAS.nuvem.x, p.z - CASAS.nuvem.z) <= 32 && p.y >= 152) {
+    return { tipo: 'casas-constelacao', especie: 'lua', rotulo: 'E: desenhar a constelação' };
+  }
+  // Depois do fim, a luneta deixa refazer a constelação e o nome.
+  if (estado.casas?.etapa === 'fim' && perto('lua', PECAS.lua.luneta.x, PECAS.lua.luneta.z, 4.5)) {
+    return { tipo: 'casas-refazer-constelacao', especie: 'lua', rotulo: 'E: olhar na luneta e refazer constelação' };
   }
   return null;
 }
@@ -609,6 +669,7 @@ export function passoDoPedido(ped, dt) {
 export function corpoDoDono(estado, id) {
   const cena = estado?.casaCena;
   if (cena?.especie === id && cena.corpo) return cena.corpo;
+  if (estado?.vooSeteLuzes?.jovens?.[id]) return estado.vooSeteLuzes.jovens[id];
   const ped = estado?.casaPedido;
   if (ped?.especie === id) {
     const sopra = ped.fase === 'sopra';
@@ -699,6 +760,41 @@ export function atualizarCasas(estado, dt = 0) {
     proximo = { ...proximo, casaCena: { especie: cresce, t: 0 }, casaPedido: null, casaNuvem: null };
     eventos.push({ tipo: 'cenaIlha', cena: 'casa-cresce', especie: cresce });
   }
+  // Noite das sete luzes: voo em V dos 7 jovens até ceu-4 (só de noite e na folha 1).
+  if (proximo.casas?.etapa === 'luzes' && ehNoiteCasas(proximo) && folhaDe(proximo.posicao.x) === 1 && !proximo.casaCena) {
+    const p = proximo.posicao;
+    const ordem = expansao()?.ordemDaFila?.(proximo.ilhaNova) ?? DONOS_DAS_CASAS;
+    const vooAntes = proximo.vooSeteLuzes ?? criarVooSeteLuzes(ordem);
+    if (vooAntes.fase !== 'chegou') {
+      const voo = passoDoVooSeteLuzes(vooAntes, p, dt);
+      proximo = { ...proximo, vooSeteLuzes: voo };
+      if (voo.fase === 'chegou') {
+        eventos.push({ tipo: 'cenaIlha', cena: 'sete-luzes', especie: ordem[0] });
+      }
+    }
+  } else if (proximo.vooSeteLuzes && proximo.casas?.etapa !== 'luzes') {
+    proximo = { ...proximo, vooSeteLuzes: null };
+  }
+  return { estado: proximo, eventos };
+}
+
+/** Grava a constelação dela. Na primeira vez, grava `etapa = 'fim'` ANTES de abrir o cartão final. */
+export function concluirConstelacao(estado, { nome, linhas }) {
+  if (!podeConfirmarConstelacao(linhas)) return { estado, eventos: [] };
+  const constelacao = { nome: nomeFinalConstelacao(nome), linhas: linhas.map(([a, b]) => [a, b]) };
+  const primeiraVez = estado?.casas?.etapa === 'luzes';
+  let proximo = comCasas({ ...estado, vooSeteLuzes: null }, {
+    constelacao,
+    ...(primeiraVez ? { etapa: 'fim', daVez: null } : {}),
+  });
+  const eventos = [];
+  if (primeiraVez) {
+    const r = comEntradas(proximo, ['achar-o-sul', 'minha-constelacao', 'sete-luzes'], 'lua');
+    proximo = r.estado;
+    eventos.push({ tipo: 'salvar' }, ...r.eventos, { tipo: 'casasCartaoFinal' });
+  } else {
+    eventos.push({ tipo: 'som', som: 'acerto' }, { tipo: 'salvar' });
+  }
   return { estado: proximo, eventos };
 }
 
@@ -708,7 +804,7 @@ export function atualizarCasas(estado, dt = 0) {
 export function temPistaCasas(estado) {
   const c = estado?.casas;
   if (!c?.aberta) return false;
-  if (c.etapa === 'chamado') return true;
+  if (c.etapa === 'chamado' || c.etapa === 'luzes') return true;
   const passeio = estado.ilhaNova?.parte3?.passeio;
   return casaDaPista(estado) !== null && !(passeio && !passeio.chegou);
 }
@@ -744,6 +840,10 @@ function pistaDaCarona(estado, nivel, { nome, quadrado, rumo }) {
 /** Para onde a pista aponta: `{ x, y, z, nome }`. */
 export function alvoDasCasas(estado) {
   if (estado?.casas?.etapa === 'chamado') return { ...casaDaCoruja(), y: undefined, nome: 'Casa da Coruja' };
+  if (estado?.casas?.etapa === 'luzes') {
+    if (!ehNoiteCasas(estado)) return { ...casaDaCoruja(), y: undefined, nome: 'Casa da Coruja' };
+    return { x: CASAS.nuvem.x, y: CASAS.nuvem.piso + 5, z: CASAS.nuvem.z, nome: 'Ilha do Céu mais alta' };
+  }
   const id = casaDaPista(estado);
   if (!id) return null;
   const nome = nomeDoDono(estado, id);
@@ -780,6 +880,14 @@ export function textoDaPistaCasas(estado, nivel, { pos, alvo, rumoEntre }) {
       aventura: `Apareceu uma coisa na minha porta! Venha ver, na Casa da Coruja, no quadrado ${quadrado}.`,
       desafio: `Apareceu uma coisa na minha porta, no quadrado ${quadrado}. Venha ver!`,
     }[nivel];
+  } else if (estado.casas.etapa === 'luzes') {
+    texto = !ehNoiteCasas(estado)
+      ? 'As sete luzes acenderam! Durma até a noite e suba na ilha do céu mais alta para ver todas lá de cima.'
+      : (nivel === 'passeio'
+        ? `Suba na ilha do céu mais alta e siga os sete amigos em V!${seta}`
+        : `Hoje à noite, suba na ilha do céu mais alta,${onde}!`);
+  } else if (id === 'lua' && !ehNoiteCasas(estado)) {
+    texto = `A casa da lua só abre de noite! Vá dormir até escurecer ou fale com ${nome}.`;
   } else if (id === 'nuvem' && estado.casaNuvem) {
     texto = pistaDaCarona(estado, nivel, { nome, quadrado, rumo });
   } else if (feito(estado, id, 'acendeu')) {
@@ -836,6 +944,8 @@ export function pisosDasCasas(estado) {
     ...[-2.9, 0, 2.9].map(dz => ({ ...pontoDaCasa('folha', PECAS.folha.jardim.x, PECAS.folha.jardim.z + dz), y: 0, raio: 0, clareira: 4.1 })),
     { x: CASAS.agua.x, z: CASAS.agua.z, y: CASAS.agua.piso, raio: CASAS.agua.raio, clareira: CASAS.agua.raio + 1.4 },
     { x: CASAS.nuvem.x, z: CASAS.nuvem.z, y: CASAS.nuvem.piso, raio: CASAS.nuvem.raio, clareira: CASAS.nuvem.raio + 1.2 },
+    { x: CASAS.cristal.x, z: CASAS.cristal.z, y: CASAS.cristal.piso, raio: CASAS.cristal.raio, clareira: CASAS.cristal.raio + 1.2 },
+    { x: CASAS.lua.x, z: CASAS.lua.z, y: CASAS.lua.piso, raio: CASAS.lua.raio, clareira: CASAS.lua.raio + 1.2 },
     { x: LAJE.x, z: LAJE.z, y: LAJE.topo, meio: MEIO_DA_LAJE, clareira: 6.4 },
   ];
 }

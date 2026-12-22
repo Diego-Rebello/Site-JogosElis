@@ -198,7 +198,7 @@ describe('4A — o pedaço casas.js', () => {
     definirCasas(null);
     expect(casas()).toBeNull();
     const a = await carregarCasas();
-    expect(a.CASAS_PRONTAS).toEqual(['brasa', 'gelo', 'folha', 'agua', 'nuvem']);
+    expect(a.CASAS_PRONTAS).toEqual(['brasa', 'gelo', 'folha', 'agua', 'nuvem', 'cristal', 'lua']);
     expect(await carregarCasas()).toBe(a);
   });
 

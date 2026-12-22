@@ -22,6 +22,9 @@ const ICONE_ILHA = {
   'casas-floresta': 'cogumelo',
   'casas-lagoa': 'ilha',
   'casas-ceu': 'nuvem',
+  'casas-canion': 'deserto',
+  'casas-ninho': 'lua',
+  'casas-fim': 'estrela',
   ceu: 'nuvem',
   arquipelago: 'bussola',
 };
@@ -177,6 +180,9 @@ const NOME_ILHA = Object.fromEntries([
   ['casas-floresta', 'Floresta dos Cogumelos'],
   ['casas-lagoa', 'Lagoa de Cristal'],
   ['casas-ceu', 'Ilhas do Céu'],
+  ['casas-canion', 'Cânion Cantante'],
+  ['casas-ninho', 'Ilha do Ninho'],
+  ['casas-fim', 'Noite das sete luzes'],
   ['ceu', 'Ilhas do Céu'],
   ['arquipelago', 'Céu do arquipélago'],
 ]);
@@ -185,7 +191,7 @@ const NOME_ILHA = Object.fromEntries([
  * Controla a tela do Caderno da Exploradora: abas, grade de cartões, página de detalhe,
  * fotos em memória (`retratos.js`) e navegação completa pelo teclado.
  */
-export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}) {
+export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro, aoAbrirSeteCasas } = {}) {
   const elTela = document.getElementById('tela-caderno');
   const elPagEsquerda = elTela?.querySelector?.('.pagina--esquerda');
   const elAbas = document.getElementById('caderno-abas');
@@ -694,6 +700,18 @@ export function criarCadernoTela({ retratos, aoFechar, aoAbrirMapaInteiro } = {}
         aoAbrirMapaInteiro();
       });
       extrasAlem.push(btnMapaInteiro);
+    }
+    if (abaAtual === 'casas' && estado?.casas?.etapa === 'fim' && aoAbrirSeteCasas) {
+      const btnSeteCasas = document.createElement('button');
+      btnSeteCasas.type = 'button';
+      btnSeteCasas.className = 'aviso-botao';
+      btnSeteCasas.textContent = 'Ver cartão: As sete casas';
+      btnSeteCasas.addEventListener('click', () => {
+        tocar('clique');
+        fechar();
+        aoAbrirSeteCasas();
+      });
+      extrasAlem.push(btnSeteCasas);
     }
     elCartoes.replaceChildren(
       ...(abaAtual === 'ceu' ? [criarCalendarioLuaEl(estado)] : []),

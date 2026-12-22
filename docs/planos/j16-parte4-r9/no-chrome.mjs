@@ -9,7 +9,7 @@ import { CHAVE_SALVO, serializar } from '../../../Games/ilhas-dos-dragoes/salvar
 
 const TECLAS = {
   KeyW: ['w', 87], KeyA: ['a', 65], KeyD: ['d', 68], KeyS: ['s', 83], KeyE: ['e', 69], KeyR: ['r', 82], KeyQ: ['q', 81],
-  KeyP: ['p', 80], KeyC: ['c', 67], Enter: ['Enter', 13], Space: [' ', 32], Escape: ['Escape', 27], Tab: ['Tab', 9], Backspace: ['Backspace', 8],
+  KeyP: ['p', 80], KeyC: ['c', 67], KeyV: ['v', 86], Enter: ['Enter', 13], Space: [' ', 32], Escape: ['Escape', 27], Tab: ['Tab', 9], Backspace: ['Backspace', 8],
   ArrowRight: ['ArrowRight', 39], ArrowLeft: ['ArrowLeft', 37], ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38],
   ...Object.fromEntries([...'0123456789'].map(n => [`Digit${n}`, [n, 48 + Number(n)]])),
 };
