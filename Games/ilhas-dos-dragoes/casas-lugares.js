@@ -1,0 +1,54 @@
+// casas-lugares.js — onde ficam as 7 casas e as peças de cada uma (sem three.js: dá para testar no Node).
+// Vai para Games/ilhas-dos-dragoes/casas-lugares.js (4A e 4B), trocando só o import.
+// Cada casa é desenhada com a porta para +z local; `giro` vira a porta para o lado certo do mundo.
+
+import { alturaDoTerreno } from './mundo.js';
+
+/** Os 7 pontos (seção 5 do plano). `cor` é a da luz da lanterna. */
+export const CASAS = Object.freeze({
+  brasa: Object.freeze({ x: 161.5, z: -324.5, quadrado: 'E3', piso: 10.7, raio: 5.8, giro: Math.PI * 0.34, cor: 0xff8a3a, lugar: 'Monte Brasa' }),
+  gelo: Object.freeze({ x: 312.5, z: -288.5, quadrado: 'F3', piso: 26.8, raio: 4.8, giro: Math.PI * 0.2, cor: 0x9fe4ff, lugar: 'Picos Gelados' }),
+  folha: Object.freeze({ x: -393, z: 87, quadrado: 'C5', cor: 0x9be07a, lugar: 'Floresta dos Cogumelos' }),
+  agua: Object.freeze({ x: 349, z: 169, quadrado: 'F5', cor: 0x58b8ff, lugar: 'Lagoa de Cristal' }),
+  nuvem: Object.freeze({ x: -45, z: -165, quadrado: 'D4', cor: 0xe6f1ff, lugar: 'Ilhas do Céu' }),
+  cristal: Object.freeze({ x: -319, z: -381, quadrado: 'C3', cor: 0xe0a6ff, lugar: 'Cânion Cantante' }),
+  lua: Object.freeze({ x: -97, z: 217, quadrado: 'D6', cor: 0xfff0a8, lugar: 'Ilha do Ninho' }),
+});
+
+/** As casas que já estão no ar (cresce uma fase por vez). */
+export const CASAS_PRONTAS = Object.freeze(['brasa', 'gelo']);
+export const PASSOS = Object.freeze(['convite', 'problema', 'brinquedo', 'luz', 'pronta']);
+
+/** Ponto local (x para o lado, z para a frente da porta) → mundo. */
+export function pontoDaCasa(id, lx, lz) {
+  const c = CASAS[id];
+  const s = Math.sin(c.giro);
+  const k = Math.cos(c.giro);
+  return { x: c.x + lx * k + lz * s, z: c.z - lx * s + lz * k };
+}
+
+/** Peças de cada casa, em metros locais. */
+export const PECAS = Object.freeze({
+  brasa: Object.freeze({
+    cupula: { x: 0, z: -1.9, raio: 3.5 },
+    lanterna: { x: -4.3, z: 2.2 },
+    bancada: { x: 0.5, z: 3.9 }, // as 3 placas, na varanda, de frente para o mar
+  }),
+  gelo: Object.freeze({
+    cupula: { x: 0, z: 0, raio: 3.5 },
+    lanterna: { x: 3.7, z: 3 },
+  }),
+});
+
+/** O chão de blocos do gelo: 8 × 8 lugares de 1 m, ao lado do iglu. `x, z` é o meio dele. */
+export const LAJE = Object.freeze({ x: 307.5, z: -277.5, lado: 8, topo: 27.35, giro: 0 });
+
+/** Altura em que se pisa: o relevo, a base da casa ou a laje. */
+export function pisoEm(x, z) {
+  let y = Math.max(0, alturaDoTerreno(x, z));
+  for (const c of Object.values(CASAS)) {
+    if (c.piso && Math.hypot(x - c.x, z - c.z) <= c.raio) y = Math.max(y, c.piso);
+  }
+  if (Math.abs(x - LAJE.x) <= 4.4 && Math.abs(z - LAJE.z) <= 4.4) y = Math.max(y, LAJE.topo);
+  return y;
+}

@@ -4,6 +4,7 @@
 // e N5D (morro dormindo no mar em 1 de cada 3 dias).
 
 import { descobrir } from './caderno.js';
+import { criarEstadoCasas, diaAbreAposOMapa } from './casas-base.js';
 import { folhaDe, centroDoQuadradoDasFolhas, quadradoDasFolhas } from './folhas.js';
 import { FAROIS_ALEM, estadoDaIlha } from './alem-ilhas.js';
 import {
@@ -692,6 +693,10 @@ export function concluirCenaNevoaFinal(estado) {
         eventos.push({ tipo: 'descoberta', id, entrada: desc.entrada });
       }
     }
+  }
+  // A manhã seguinte ao cartão é a dos 7 desenhos da Parte 4 (Y2). Quem já tinha acabado conta pelo caderno.
+  if (!proximo.casas?.aberta) {
+    proximo = { ...proximo, casas: { ...criarEstadoCasas(), ...proximo.casas, diaAbre: diaAbreAposOMapa(estado?.relogio) } };
   }
   // A fala da chegada dos 14 é da cena (`FALA_DA_CHEGADA`), na hora em que eles pousam.
   eventos.push(

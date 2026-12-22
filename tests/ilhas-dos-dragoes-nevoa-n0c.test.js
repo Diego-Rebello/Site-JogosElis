@@ -38,12 +38,12 @@ describe('Ilhas dos Dragões — névoa, Etapa N0C (jogo salvo, versão 3)', () 
 
   it.each(Object.entries(MOMENTOS))('%s migra da versão 2 sem perder nada', (_, montar) => {
     const v3 = JSON.parse(serializar(montar()));
-    const { alem, ...semAlem } = v3;
+    const { alem, casas, ...semAlem } = v3;
     const res = carregar(JSON.stringify({ ...semAlem, versao: 2 }));
     expect(res.ok).toBe(true);
     expect(res.migrado).toBe(true);
     const migrado = JSON.parse(serializar(res.estado));
-    expect(migrado).toEqual({ ...semAlem, versao: VERSAO_ATUAL, alem });
+    expect(migrado).toEqual({ ...semAlem, versao: VERSAO_ATUAL, alem, casas });
     expect(migrado.alem.aberta).toBe(false);
     expect(serializar(carregar(JSON.stringify(migrado)).estado)).toBe(JSON.stringify(migrado));
   });

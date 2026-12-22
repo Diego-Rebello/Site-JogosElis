@@ -11,6 +11,7 @@ import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import { abrirAlemSeNaHora, criarEstadoAlem } from './alem-base.js';
+import { abrirCasasSeNaHora, criarEstadoCasas } from './casas-base.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -162,6 +163,7 @@ export function criarEstado({
     ilhaNova: criarEstadoIlhaNova(),
     companhia: null,
     alem: criarEstadoAlem(),
+    casas: criarEstadoCasas(),
   };
 }
 
@@ -500,7 +502,8 @@ export function dormirNoNinho(estado) {
   const semPasseio = expansao()?.desfazerPasseioParte3?.(acordou) ?? acordou;
   const resAlem = abrirAlemSeNaHora(semPasseio);
   const resJ = alem()?.aplicarSonoJardim?.(resAlem.estado, res.ate);
-  const estadoFinal = resJ?.estado ?? resAlem.estado;
+  const resCasas = abrirCasasSeNaHora(resJ?.estado ?? resAlem.estado);
+  const estadoFinal = resCasas.estado;
   const abriuIlha = !estado?.ilhaNova?.aberta && Boolean(estadoFinal?.ilhaNova?.aberta);
   return {
     estado: estadoFinal,
@@ -509,6 +512,7 @@ export function dormirNoNinho(estado) {
     abriuIlha,
     abriuParte3: Boolean(resP3?.abriu),
     abriuAlem: Boolean(resAlem.abriu),
+    abriuCasas: resCasas.abriu,
     eventosAlem: resJ?.eventos ?? [],
   };
 }
@@ -671,6 +675,11 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (resAlem.abriu) {
       proximo = resAlem.estado;
       eventos.push({ tipo: 'alemAbriu' }, { tipo: 'salvar' });
+    }
+    const resCasas = abrirCasasSeNaHora(proximo);
+    if (resCasas.abriu) {
+      proximo = resCasas.estado;
+      eventos.push({ tipo: 'casasAbriu' }, { tipo: 'salvar' });
     }
   }
 

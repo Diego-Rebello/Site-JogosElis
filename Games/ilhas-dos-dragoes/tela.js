@@ -3,6 +3,7 @@ import {
   ILHAS, ILHAS_DO_CEU, LUGARES, alturaDoTerreno, definirIlhasExtras, ilhaMaisProxima, ilhasExtras, noChao,
 } from './mundo.js';
 import { alem, carregarAlem } from './alem-ponte.js';
+import { carregarCasas, casas } from './casas-ponte.js';
 import { carregarExpansao, expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import {
@@ -302,7 +303,10 @@ async function iniciarJogo() {
     ? (opcoesDev.passo.startsWith('n1.') ? opcoesDev.passo.split('.')[1] : opcoesDev.passo)
     : '';
   const precisaAlemInicial = Boolean(salvoInicial.existe && salvoInicial.estado?.alem?.aberta) || Boolean(passoN1);
-  if (precisaExpansaoInicial || precisaAlemInicial) {
+  // Com os 7 desenhos na porta da Coruja, o pedaço da Parte 4 vem junto.
+  const passoC4 = import.meta.env.DEV && opcoesDev.passo.startsWith('c4.') ? opcoesDev.passo.slice(3) : '';
+  const precisaCasasInicial = Boolean(salvoInicial.existe && salvoInicial.estado?.casas?.aberta) || Boolean(passoC4);
+  if (precisaExpansaoInicial || precisaAlemInicial || precisaCasasInicial) {
     const btnContinuarTmp = document.getElementById('btn-continuar-inicio');
     let avisoDemora = null;
     if (btnContinuarTmp && salvoInicial.existe) {
@@ -316,6 +320,7 @@ async function iniciarJogo() {
     await Promise.allSettled([
       precisaExpansaoInicial ? carregarExpansao() : null,
       precisaAlemInicial ? carregarAlem() : null,
+      precisaCasasInicial ? carregarCasas() : null,
     ]);
     if (avisoDemora) clearTimeout(avisoDemora);
     if (btnContinuarTmp) {
@@ -1430,6 +1435,10 @@ async function iniciarJogo() {
       },
     });
     return folhaRasgadaTela;
+  }
+
+  function garantirCasasEmSegundoPlano() {
+    return carregarCasas().catch(() => null);
   }
 
   function garantirAlemEmSegundoPlano() {
@@ -3186,6 +3195,10 @@ async function iniciarJogo() {
         salvarPorEvento = true;
         garantirAlemEmSegundoPlano();
       }
+      if (ev.tipo === 'casasAbriu') {
+        salvarPorEvento = true;
+        garantirCasasEmSegundoPlano();
+      }
       if (ev.tipo === 'balaoAcampamento') {
         abrirBalaoAcampamento();
       }
@@ -4095,6 +4108,7 @@ async function iniciarJogo() {
     if (estado.alem?.aberta && !alem()) {
       garantirAlemEmSegundoPlano();
     }
+    if (estado.casas?.aberta && !casas()) garantirCasasEmSegundoPlano();
     const pAtual = pistaAtual(estado);
     estado = {
       ...estado,
@@ -4432,6 +4446,7 @@ async function iniciarJogo() {
       if (res.abriuAlem || estado.alem?.aberta) {
         garantirAlemEmSegundoPlano();
       }
+      if (estado.casas?.aberta) garantirCasasEmSegundoPlano();
       sincronizarAmbienteDoTempo();
       const falaDormir = res.abriuIlha
         ? (expSono?.PISTAS_ILHA_NOVA?.['0.mar'] ?? PISTA_ILHA_ABRIU)

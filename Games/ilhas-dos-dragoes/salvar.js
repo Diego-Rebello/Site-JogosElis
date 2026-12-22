@@ -7,6 +7,7 @@ import { alem } from './alem-ponte.js';
 import { expansao } from './expansao-ponte.js';
 import { criarEstadoIlhaNova, normalizarIlhaNovaRaso } from './ilha-nova-base.js';
 import { IDS_DO_ALEM, criarEstadoAlem, normalizarAlem } from './alem-base.js';
+import { IDS_DAS_CASAS, criarEstadoCasas, normalizarCasas } from './casas-base.js';
 import {
   DIVISA, TAMANHO_DA_FOLHA, distanciaAoCentroDaFolha, folhaDe,
 } from './folhas.js';
@@ -21,7 +22,7 @@ import {
 import { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo } from './chaves.js';
 
 export { CHAVE_QUEBRADO, CHAVE_SALVO, apagarMundo, zerarSalvo };
-export const VERSAO_ATUAL = 3;
+export const VERSAO_ATUAL = 4;
 
 const AMIGOS_VALIDOS = new Set(['folha', 'brasa', 'gelo', 'agua', 'cristal', 'nuvem', 'lua']);
 const PODERES_VALIDOS = new Set(['faro', 'brasa', 'gelo', 'mergulho', 'canto', 'rajada', 'lua']);
@@ -48,11 +49,16 @@ export const MIGRACOES = Object.freeze({
     versao: 3,
     alem: dados.alem ?? criarEstadoAlem(),
   }),
+  3: dados => ({
+    ...dados,
+    versao: 4,
+    casas: dados.casas ?? criarEstadoCasas(),
+  }),
 });
 
-const DO_ALEM = new Set(IDS_DO_ALEM);
-/** Ids que o caderno guarda: os que têm texto e os do “Além da névoa”, mesmo antes de o texto existir. */
-const idDoCaderno = id => Boolean(ENTRADA_POR_ID[id]) || DO_ALEM.has(id);
+const RESERVADOS = new Set([...IDS_DO_ALEM, ...IDS_DAS_CASAS]);
+/** Ids que o caderno guarda: os que têm texto e os do “Além da névoa” e das “Sete Casas”, mesmo antes de o texto existir. */
+const idDoCaderno = id => Boolean(ENTRADA_POR_ID[id]) || RESERVADOS.has(id);
 
 /** Tamanho máximo do texto de um mundo salvo; um save real tem uns 2 KB. */
 export const TAMANHO_MAXIMO_SALVO = 64 * 1024;
@@ -216,6 +222,10 @@ export function normalizar(dados) {
     diaDaFesta: ilhaNova.parte3?.etapa === 'fim' ? caderno['festa-dos-filhotes']?.dia ?? null : null,
   });
 
+  const casas = normalizarCasas(src.casas, {
+    limparDadosAmigo, normalizarNome, alem, caderno,
+  });
+
   // Na divisa exata o ponto já seria da folha 2: com a névoa fechada, para um passo antes.
   const xMaximo = alem.aberta ? DIVISA + TAMANHO_DA_FOLHA : DIVISA - 0.01;
   const alfRaw = src.alfinete;
@@ -292,6 +302,7 @@ export function normalizar(dados) {
       ? src.companhia
       : null,
     alem,
+    casas,
   };
 
   return estadoNormalizado;
@@ -342,6 +353,7 @@ export function serializar(estado) {
     ilhaNova: n.ilhaNova,
     companhia: n.companhia,
     alem: n.alem,
+    casas: n.casas,
   });
 }
 
