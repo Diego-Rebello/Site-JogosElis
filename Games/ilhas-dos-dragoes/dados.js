@@ -10,6 +10,7 @@ export const ABAS_CADERNO = Object.freeze([
   { id: 'segredos', titulo: 'Segredos', rotuloConta: 'Segredos', total: 24 },
   { id: 'misteriosa', titulo: 'Ilha Misteriosa', rotuloConta: 'Ilha Misteriosa', total: 29 },
   { id: 'alem', titulo: 'Além da Névoa', rotuloConta: 'Além da Névoa', total: 32 },
+  { id: 'casas', titulo: 'As Sete Casas', rotuloConta: 'As Sete Casas', total: 24 },
 ]);
 
 export const RAIO_PADRAO = Object.freeze({
@@ -21,6 +22,7 @@ export const RAIO_PADRAO = Object.freeze({
   segredos: 25,
   misteriosa: 25,
   alem: 25,
+  casas: 25,
 });
 
 function entrada({
@@ -2180,6 +2182,84 @@ const ALEM_CADERNO = [
   }),
 ];
 
+// =============================================================================================
+// B.9 As Sete Casas (24; as 6 da Fase A já têm texto, as outras aparecem como “?” no caderno)
+// =============================================================================================
+const CASAS_CADERNO = [
+  entrada({
+    id: 'casa-do-brasa',
+    aba: 'casas',
+    nome: 'A casa do vulcão',
+    ilha: 'casas-vulcao',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'uma parede que não deixa o calor passar',
+    figura: 'casa',
+    texto: 'De dia não torra, de noite não gela. A parede é toda de pedra-pomes.',
+    deVerdade: 'A pedra-pomes é pedra de vulcão cheia de furinhos com ar. Por isso o calor passa devagar por ela.',
+  }),
+  entrada({
+    id: 'brasa-jovem',
+    aba: 'casas',
+    nome: 'Cresceu no vulcão',
+    ilha: 'casas-vulcao',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'acenda a primeira luz',
+    figura: 'fogo',
+    texto: 'Acendeu a luz da casa e virou um dragão jovem. O nome é o mesmo que você deu.',
+    deVerdade: 'Muitas aves, quando crescem, saem do lugar onde nasceram e procuram um só delas.',
+  }),
+  entrada({
+    id: 'gelo-que-derrete',
+    aba: 'casas',
+    nome: 'O gelo que derrete',
+    ilha: 'casas-vulcao',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'três placas e três cubos de gelo',
+    figura: 'placas',
+    texto: 'As três placas tinham a mesma temperatura. No cobre, o gelo virou água primeiro.',
+    deVerdade: 'O calor faz o gelo virar água. Se esfriar bastante, a água vira gelo de novo. Dá para ir e voltar!',
+  }),
+  entrada({
+    id: 'casa-do-gelo',
+    aba: 'casas',
+    nome: 'A casa de blocos',
+    ilha: 'casas-gelo',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'um iglu com um rombo do lado',
+    figura: 'iglu',
+    texto: 'Um iglu com túnel na porta. O vento dá a volta e vai embora.',
+    deVerdade: 'A neve tem muito ar preso, e o ar segura o calor. Dentro de um iglu faz bem menos frio do que fora.',
+  }),
+  entrada({
+    id: 'gelo-jovem',
+    aba: 'casas',
+    nome: 'Cresceu na neve',
+    ilha: 'casas-gelo',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'acenda a luz dos Picos',
+    figura: 'floco',
+    texto: 'As asas ficaram compridas de um dia para o outro. Já quer construir outra coisa!',
+    deVerdade: 'Cientistas seguiram 24 águias jovens. Uma se mudou 39 dias depois de aprender a voar, e outra só depois de 250.',
+  }),
+  entrada({
+    id: 'blocos-de-neve',
+    aba: 'casas',
+    nome: 'Blocos que não aparecem',
+    ilha: 'casas-gelo',
+    onde: { tipo: 'historia' },
+    fase: 'D',
+    dica: 'conte uma pilha inteira',
+    figura: 'blocos',
+    texto: 'Conte uma camada e multiplique pelo número de camadas. Assim, nenhum bloco escondido escapa.',
+    deVerdade: 'Fileiras iguais ajudam a contar depressa: 3 fileiras de 4 blocos são 3 × 4 = 12.',
+  }),
+];
+
 export const ENTRADAS = Object.freeze([
   ...DRAGOES,
   ...LUGARES_CADERNO,
@@ -2189,10 +2269,11 @@ export const ENTRADAS = Object.freeze([
   ...SEGREDOS,
   ...MISTERIOSA_CADERNO,
   ...ALEM_CADERNO,
+  ...CASAS_CADERNO,
 ]);
 
 export const ENTRADAS_ORIGINAIS = Object.freeze(
-  ENTRADAS.filter(e => e.aba !== 'misteriosa' && e.aba !== 'alem'),
+  ENTRADAS.filter(e => !['misteriosa', 'alem', 'casas'].includes(e.aba)),
 );
 
 export const ENTRADA_POR_ID = Object.freeze(

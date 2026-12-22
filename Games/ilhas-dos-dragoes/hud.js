@@ -1,4 +1,5 @@
 import { alem } from './alem-ponte.js';
+import { casas } from './casas-ponte.js';
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
 import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
@@ -47,6 +48,8 @@ export function criarHud({
   const elIlha = document.getElementById('hud-ilha');
   const elAlemWrap = document.getElementById('hud-alem-wrap');
   const elAlem = document.getElementById('hud-alem');
+  const elCasasWrap = document.getElementById('hud-casas-wrap');
+  const elCasas = document.getElementById('hud-casas');
   const elBussola = document.getElementById('hud-bussola');
   const elOnde = document.getElementById('hud-onde');
   const elAcaoE = document.getElementById('hud-acao-e');
@@ -243,6 +246,7 @@ export function criarHud({
   let ultimaIlhaAberta = null;
   let ultimaFolhaHud = null;
   let ultimoAlem = -1;
+  let ultimasLuzes = null;
   let ultimaPista = '';
   let ultimaFala = '';
 
@@ -387,10 +391,19 @@ export function criarHud({
       ultimaFolhaHud = folhaHud;
       if (elAlemWrap) elAlemWrap.hidden = !naFolha2Hud;
       if (elIlhaWrap) elIlhaWrap.hidden = naFolha2Hud || !ilhaAberta;
+      ultimasLuzes = undefined;
       if (elDescobertasWrap) {
         elDescobertasWrap.hidden = ilhaAberta;
         if (naFolha2Hud) elDescobertasWrap.hidden = true;
       }
+    }
+    // Com as 7 casas no mundo, o contador da folha 1 é o das luzes (“1 de 7”).
+    const luzes = !naFolha2Hud && casas()?.casasNoMundo?.(estado) ? estado.casas.luzes.length : null;
+    if (luzes !== ultimasLuzes) {
+      ultimasLuzes = luzes;
+      if (elCasasWrap) elCasasWrap.hidden = luzes === null;
+      if (elCasas && luzes !== null) elCasas.textContent = `${luzes} de 7`;
+      if (elIlhaWrap) elIlhaWrap.hidden = luzes !== null || naFolha2Hud || !ilhaAberta;
     }
     if (naFolha2Hud && elAlem && temAlem !== ultimoAlem) {
       ultimoAlem = temAlem;

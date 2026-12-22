@@ -1,0 +1,253 @@
+// cena/casas.js — as casas da Parte 4 no mundo: as bases, as lanternas, a bancada, a laje, o varal e a cena de crescer.
+//
+// De longe, uma casa é 1 malha e 1 halo. Nenhuma luz de verdade é criada: isso refaria os materiais no meio do jogo.
+
+import * as THREE from 'three';
+import { lerObra, listaDeBlocos } from '../casa-gelo.js';
+import { placasDoNivel } from '../casa-brasa.js';
+import {
+  CASAS, CASAS_PRONTAS, LAJE, PECAS, pisoEm, pontoDaCasa,
+} from '../casas-lugares.js';
+import {
+  HISTORIA_DAS_CASAS, casasNoMundo, jaCresceu, naObra, paredePronta, passoDaCasa, pedidoEsperando,
+} from '../casas-passos.js';
+import {
+  bancadaDasPlacas, blocosDeGelo, casaDoBrasa, casaDoGelo, casaInteira, cursorDeBloco, lajeDosBlocos, lanternaDaCasa,
+  marcaDoPedido, varalDosDesenhos,
+} from './pecas-casas-a.js';
+
+/** Além disto (m) da câmera, só a luz da casa aparece. */
+const CASA_VISIVEL = 450;
+const PERTO = 130;
+const COM_SOMBRA = 80;
+const BASES = Object.freeze({
+  brasa: Object.freeze({ fundo: 3.4 }),
+  gelo: Object.freeze({ fundo: 4, cor: 0x7f98ab, corClara: 0xa9c4d6, corPiso: 0xdcebf4 }),
+});
+const CORUJA = Object.freeze({ x: 30, z: 286 });
+const GIRO_DO_VARAL = Math.PI * 0.95;
+
+/**
+ * A cena de crescer: `[para o lado, altura, para a frente]` em metros da casa. Primeiro os dois sopram a lanterna;
+ * depois do corte, ele cresce no meio, com ela de um lado e o pai do outro.
+ */
+const PALCOS = Object.freeze({
+  brasa: Object.freeze({
+    sopro: { dono: [-2.5, 3.7], ela: [0.7, 5.2], cam: [-7.4, 3.7, 9.6], mira: [-2.4, 1.9, 1.4] },
+    dono: [0, 3.9], ela: [4.3, 3.2], pai: [-5.6, 5.6], cam: [-1.6, 4.4, 17], mira: [-0.9, 1.7, 1], olhar: [-2, 13], fim: [1, 6.4],
+  }),
+  gelo: Object.freeze({
+    sopro: { dono: [1.6, 5.6], ela: [-2, 6.8], cam: [7.6, 4.2, 10.4], mira: [2, 1.9, 2.6] },
+    dono: [0.6, 6.4], ela: [-4.8, 5.4], pai: [5.8, 4], cam: [1.4, 5, 17], mira: [0.6, 1.9, 2], olhar: [1, 16], fim: [-1.6, 11],
+  }),
+});
+export const TEMPOS_DE_CRESCER = Object.freeze({ acende: 1.7, corte: 2.6, vira: 4.1, cresceu: 5.6, fala: 6, fim: 10.5 });
+const T = TEMPOS_DE_CRESCER;
+
+const local = (id, [lx, lz]) => { const p = pontoDaCasa(id, lx, lz); return { ...p, y: pisoEm(p.x, p.z) }; };
+const local3 = (id, [lx, y, lz]) => ({ ...pontoDaCasa(id, lx, lz), y: CASAS[id].piso + y });
+const giroPara = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+/** Giro do modelo (olha para +z) → direção de bússola do jogo. */
+const direcaoDe = giro => (((Math.PI - giro) * 180) / Math.PI + 360) % 360;
+
+/** O que a cena de crescer mostra aos `t` segundos (puro): o corpo dele, onde ela e o pai estão, e a câmera. */
+export function quadroDeCrescer(id, t) {
+  const P = PALCOS[id];
+  const luz = pontoDaCasa(id, PECAS[id].lanterna.x, PECAS[id].lanterna.z);
+  if (t < T.corte) {
+    const dono = local(id, P.sopro.dono);
+    const ela = local(id, P.sopro.ela);
+    return {
+      acesa: t >= T.acende,
+      jovem: false,
+      crescendo: 0,
+      corpo: { ...dono, giro: giroPara(dono, luz), pose: 'soprando', noAr: false },
+      ela: { ...ela, direcao: direcaoDe(giroPara(ela, luz)), modo: 'chao', pose: 'soprando' },
+      pai: null,
+      sopro: t < 0.3 ? null : { vez: Math.floor((t - 0.3) / 0.5), quem: Math.floor((t - 0.3) / 0.5) % 2 ? 'ela' : 'dono', alvo: { ...luz, y: CASAS[id].piso + 2.6 } },
+      cam: local3(id, P.sopro.cam),
+      mira: local3(id, P.sopro.mira),
+    };
+  }
+  const dono = local(id, P.dono);
+  const ela = local(id, P.ela);
+  const pai = local(id, P.pai);
+  const crescendo = Math.min(1, (t - T.corte) / (T.cresceu - T.corte));
+  const jovem = t >= T.vira;
+  // Estica até a metade, vira jovem e termina do tamanho certo.
+  const escala = t >= T.cresceu ? 1 : (jovem ? 0.8 + 0.4 * (crescendo - 0.5) : 1 + 0.36 * crescendo);
+  return {
+    acesa: true,
+    jovem,
+    crescendo,
+    corpo: { ...dono, giro: giroPara(dono, pontoDaCasa(id, ...P.olhar)), pose: 'feliz', noAr: false, escala },
+    ela: { ...ela, direcao: direcaoDe(giroPara(ela, dono)), modo: 'chao', pose: jovem ? 'feliz' : 'parado' },
+    pai: { amigoId: id, ...pai, giro: giroPara(pai, dono), pose: jovem ? 'feliz' : 'parado', estado: 'seguindo' },
+    cam: local3(id, P.cam),
+    mira: local3(id, P.mira),
+  };
+}
+
+export function criarCenaDasCasas(cena) {
+  const raiz = new THREE.Group();
+  raiz.name = 'as-sete-casas';
+  cena.add(raiz);
+  const casas = {}; // id → { malha, pronta, luz }
+  let bancada = null;
+  let idsDaBancada = '';
+  let laje = null;
+  let blocos = null;
+  let blocosDeAgora = null;
+  let cursor = null;
+  let varal = null;
+  let marca = null;
+
+  const por = (o, { x, y, z }, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; raiz.add(o); return o; };
+  const soltar = (o) => {
+    if (!o) return;
+    raiz.remove(o);
+    o.traverse((m) => { if (m.isMesh) m.geometry?.dispose?.(); });
+  };
+
+  function garantirCasa(id, pronta) {
+    const c = casas[id] ?? (casas[id] = { malha: null, pronta: null, luz: null });
+    if (c.pronta !== pronta) {
+      soltar(c.malha);
+      const casa = id === 'brasa' ? casaDoBrasa({ parede: pronta ? 1 : 0 }) : casaDoGelo({ fechado: pronta });
+      const { x, z, piso, raio, giro } = CASAS[id];
+      c.malha = por(casaInteira({ casa, lugar: PECAS[id], base: { raio, ...BASES[id] } }), { x, y: piso, z }, giro);
+      c.pronta = pronta;
+    }
+    if (!c.luz) {
+      const L = PECAS[id].lanterna;
+      c.luz = por(lanternaDaCasa(CASAS[id].cor), { ...pontoDaCasa(id, L.x, L.z), y: CASAS[id].piso }, CASAS[id].giro + Math.PI);
+      c.luz.updateWorldMatrix(true, true);
+    }
+    return c;
+  }
+
+  function atualizarBancada(estado, visivel, resta) {
+    if (!visivel) {
+      if (bancada) bancada.visible = false;
+      return;
+    }
+    const ids = placasDoNivel(estado.nivel).map(p => p.id);
+    if (idsDaBancada !== ids.join()) {
+      soltar(bancada);
+      idsDaBancada = ids.join();
+      const B = PECAS.brasa.bancada;
+      bancada = por(bancadaDasPlacas({ placas: ids, resta: Object.fromEntries(ids.map(id => [id, 1])) }), local3('brasa', [B.x, 0, B.z]), CASAS.brasa.giro);
+    }
+    bancada.visible = true;
+    for (const [id, cubo] of Object.entries(bancada.userData.cubos)) cubo.userData.atualizar(resta?.[id] ?? 1);
+  }
+
+  function atualizarLaje(estado, visivel, painel) {
+    if (!visivel) {
+      for (const o of [laje, blocos, cursor]) if (o) o.visible = false;
+      return;
+    }
+    const lugar = { x: LAJE.x, y: LAJE.topo, z: LAJE.z };
+    laje ??= por(lajeDosBlocos(), lugar);
+    blocos ??= por(blocosDeGelo(), lugar);
+    laje.visible = true;
+    blocos.visible = true;
+    const mostrar = painel?.blocos ?? estado.casas.blocos ?? '';
+    if (mostrar !== blocosDeAgora) {
+      blocosDeAgora = mostrar;
+      blocos.userData.definir(typeof mostrar === 'string' ? (mostrar ? listaDeBlocos(lerObra(mostrar)) : []) : mostrar);
+    }
+    if (painel?.cursor) {
+      cursor ??= por(cursorDeBloco(), lugar);
+      cursor.userData.definir(painel.cursor);
+    }
+    if (cursor) cursor.visible = Boolean(painel?.cursor);
+  }
+
+  /** `painel`: o que a tela aberta quer mostrar (`resta`, `blocos`, `cursor`). */
+  function atualizar(t, estado, { camera, noite = false, painel = null, qualidade = 'bonito' } = {}) {
+    const daCoruja = ['chamado', 'casas'].includes(estado?.casas?.etapa) && Math.hypot(camera.x - CORUJA.x, camera.z - CORUJA.z) < PERTO;
+    if (daCoruja && !varal) {
+      const x = CORUJA.x + 6.2 * Math.sin(GIRO_DO_VARAL);
+      const z = CORUJA.z + 6.2 * Math.cos(GIRO_DO_VARAL);
+      varal = por(varalDosDesenhos(), { x, y: pisoEm(x, z), z }, GIRO_DO_VARAL);
+    }
+    if (varal) varal.visible = daCoruja;
+
+    const noMundo = casasNoMundo(estado);
+    for (const id of CASAS_PRONTAS) {
+      if (!noMundo) {
+        if (casas[id]) { casas[id].malha.visible = false; casas[id].luz.visible = false; }
+        continue;
+      }
+      const dist = Math.hypot(camera.x - CASAS[id].x, camera.y - CASAS[id].piso, camera.z - CASAS[id].z);
+      const c = garantirCasa(id, paredePronta(estado, id));
+      c.malha.visible = dist < CASA_VISIVEL;
+      c.malha.castShadow = dist < COM_SOMBRA && qualidade !== 'leve';
+      const naCena = estado.casaCena?.especie === id;
+      c.luz.visible = true;
+      c.luz.userData.atualizar({ acesa: naCena ? Boolean(estado.casaCena.acesa) : jaCresceu(estado, id), noite, camera });
+    }
+    const perto = (x, z) => noMundo && Math.hypot(camera.x - x, camera.z - z) < PERTO;
+    const placas = perto(CASAS.brasa.x, CASAS.brasa.z) && naObra(estado, 'brasa') && !paredePronta(estado, 'brasa')
+      && passoDaCasa(estado, 'brasa') === 'brinquedo';
+    atualizarBancada(estado, placas, painel?.resta);
+    atualizarLaje(estado, perto(LAJE.x, LAJE.z), painel);
+
+    const pedido = noMundo && !estado.casaPedido && !estado.casaCena ? pedidoEsperando(estado) : null;
+    if (pedido) {
+      marca ??= por(marcaDoPedido(0.95), pedido);
+      marca.position.set(pedido.x, pedido.y, pedido.z);
+      marca.rotation.y = pedido.giro;
+      marca.userData.atualizar?.(t);
+    }
+    if (marca) marca.visible = Boolean(pedido);
+  }
+
+  /** A câmera parada do brinquedo. `angulo`: o giro em volta da laje, em radianos. */
+  function enquadrarPainel(camera, painel) {
+    let cam;
+    let mira;
+    if (painel.especie === 'brasa') {
+      const B = PECAS.brasa.bancada;
+      cam = local3('brasa', [B.x + 1.9, 3.9, B.z + 6.6]);
+      mira = local3('brasa', [B.x + 1.9, 1.5, B.z]);
+    } else {
+      const s = Math.sin(painel.angulo ?? 0);
+      const k = Math.cos(painel.angulo ?? 0);
+      const na = (x, y, z) => ({ x: LAJE.x + x * k + z * s, y: LAJE.topo + y, z: LAJE.z - x * s + z * k });
+      cam = na(7.6, 8, 9.4);
+      mira = na(1.4, 0.9, 0.2);
+    }
+    camera.position.set(cam.x, cam.y, cam.z);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    camera.lookAt(mira.x, mira.y, mira.z);
+  }
+
+  function quadroDaCena(tipo, t, especie, camera) {
+    if (tipo !== 'casa-cresce' || !PALCOS[especie]) return null;
+    const q = quadroDeCrescer(especie, t);
+    camera.position.set(q.cam.x, q.cam.y, q.cam.z);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    camera.lookAt(q.mira.x, q.mira.y, q.mira.z);
+    return {
+      ...q,
+      casaCena: { especie, t, corpo: q.corpo, acesa: q.acesa, jovem: q.jovem ? especie : null },
+      fala: t >= T.fala ? HISTORIA_DAS_CASAS[especie].falas.pai : null,
+    };
+  }
+
+  return {
+    atualizar,
+    enquadrarPainel,
+    quadroDaCena,
+    /** De frente para a casa, com o jovem ao lado: na câmera do jogo, os três cabem na tela. */
+    lugarDelaNoFim(especie) {
+      const p = local(especie, PALCOS[especie].fim);
+      return { ...p, direcao: direcaoDe(giroPara(p, CASAS[especie])), modo: 'chao' };
+    },
+    duracaoDaCena: tipo => (tipo === 'casa-cresce' ? T.fim : null),
+  };
+}

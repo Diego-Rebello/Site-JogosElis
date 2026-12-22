@@ -6,6 +6,7 @@ import {
   DISTANCIA_TELEPORTE, criarBando, distanciaNaFila, giroDaDirecao, passoDoBando, pisoSeguro,
 } from './bando.js';
 import { descobrir, pontosDaEntrada } from './caderno.js';
+import { casas } from './casas-ponte.js';
 import { criarCompanhia, passoDaCompanhia } from './companhia.js';
 import { ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { formatarFala, rumoPorExtenso } from './falas.js';
@@ -939,10 +940,16 @@ export function lugarDaVisita(especie, il = null) {
   return { x: p.x, y: chao(p.x, p.z), z: p.z };
 }
 
-/** Onde o filhote está de `esperar-noite` em diante: no Santuário, ou no canto dele na hora da visita. */
+/**
+ * Onde o filhote está de `esperar-noite` em diante: no Santuário, ou no canto dele na hora da visita. Na Parte 4,
+ * quem está fazendo a casa espera na obra, e quem já cresceu mora nela (`casa: true`).
+ */
 export function lugarDoFilhote(estado, especie) {
   const il = estado?.ilhaNova;
-  if (obterParte3(il).etapa === 'fim' && estaVisitando(especie, estado?.relogio?.hora ?? 12)) {
+  const naIlha = obterParte3(il).etapa === 'fim' && estaVisitando(especie, estado?.relogio?.hora ?? 12);
+  const daCasa = casas()?.lugarDoDono?.(estado, especie, { naIlha });
+  if (daCasa) return daCasa;
+  if (naIlha) {
     return { ...lugarDaVisita(especie, il), visita: true };
   }
   const L = lugarNoSantuario(especie);
@@ -992,7 +999,7 @@ export function passoDaViagem(atual, alvo, dt, camera) {
 export function estaDormindo(estado, especie) {
   if (obterParte3(estado?.ilhaNova).etapa !== 'fim') return false;
   const hora = estado?.relogio?.hora ?? 12;
-  if (estaVisitando(especie, hora)) return false;
+  if (estaVisitando(especie, hora) || casas()?.naObra?.(estado, especie)) return false;
   return ehNoiteDaFesta(hora) ? especie !== 'lua' : especie === 'lua';
 }
 
@@ -1007,7 +1014,7 @@ export function filhotePertoParaFalar(estado, contexto = {}) {
   let perto = null;
   const noPasseio = obterParte3(il).passeio?.especie;
   for (const esp of ORDEM_DOS_FILHOTES) {
-    if (!il.filhotes?.[esp] || esp === noPasseio) continue;
+    if (!il.filhotes?.[esp] || esp === noPasseio || casas()?.corpoDoDono?.(estado, esp)) continue;
     const f = contexto.posFilhotes?.[esp] ?? lugarDoFilhote(estado, esp);
     if (f.noAr) continue;
     const dist = Math.hypot(p.x - f.x, p.z - f.z);
@@ -1019,7 +1026,7 @@ export function filhotePertoParaFalar(estado, contexto = {}) {
 }
 
 function acaoDoFilhote(estado, especie) {
-  return {
+  return casas()?.acaoDoDono?.(estado, especie) ?? {
     tipo: 'ilha',
     acao: 'brincar-filhote',
     especie,
@@ -1349,7 +1356,7 @@ export function darAteLogoParte3(estado) {
     eventos: [
       {
         tipo: 'falaIlha',
-        texto: 'Até logo! Vou contar tudo para o papai!',
+        texto: casas()?.jaCresceu?.(estado, passeio.especie) ? 'Até logo! Vou voando para a minha casa!' : 'Até logo! Vou contar tudo para o papai!',
         falante: falanteFilhote(estado.ilhaNova, passeio.especie),
         chave: 'p3-passeio',
       },
@@ -2155,9 +2162,9 @@ export function textoDaPistaParte3(estado, nivelValido = 'aventura', { pos, alvo
     entrada: pedido ? comArtigo(pedido.entrada) : '',
   });
   if (pedido && !pedido.passeando) {
-    texto += lugarDoFilhote(estado, pedido.especie).visita
-      ? ` ${nomeDoFilhote(il, pedido.especie)} está na Ilha Misteriosa.`
-      : ` ${nomeDoFilhote(il, pedido.especie)} está no Santuário.`;
+    const la = lugarDoFilhote(estado, pedido.especie);
+    const onde = la.casa ? (casas().jaCresceu(estado, pedido.especie) ? `em casa, ${casas().ondeMora(estado, pedido.especie)}` : 'na obra da casa') : (la.visita ? 'na Ilha Misteriosa' : 'no Santuário');
+    texto += ` ${nomeDoFilhote(il, pedido.especie)} está ${onde}.`;
   }
   // Plano 3.5, lição 3: o aviso do cochilo aparece na hora, junto com a pista dos anéis.
   if (chave === 'p3.licao3' && p3.dados?.luaDormindo && !p3.dados?.luaAcordou) {

@@ -9,7 +9,8 @@ import { folhaDe } from './folhas.js';
 import {
   ENTRADAS_ORIGINAIS, MIRANTES_IDS, PISTA_ILHA_ABRIU, PODERES_IDS,
 } from './ilha-nova-base.js';
-import { definirMudasObstaculos } from './obstaculos.js';
+import { definirCasasObstaculos, definirMudasObstaculos } from './obstaculos.js';
+import { definirPisosExtras } from './pisos.js';
 import {
   DURACAO_FESTIVAL,
   PALETA_CORES,
@@ -1385,6 +1386,7 @@ async function iniciarJogo() {
   const falasQueVem = [];
 
   function atualizarAlem(t, dt) {
+    atualizarCasasNaCena(t, dt);
     if (!alemCena) return;
     alemCena.atualizar(t, estado, {
       fatorNoite: ultimoFatorNoite,
@@ -1437,8 +1439,130 @@ async function iniciarJogo() {
     return folhaRasgadaTela;
   }
 
+  // ---------------- As sete casas (Parte 4) ----------------
+  let casasCena = null;
+  let casasTelas = null;
+
+  /** O chão e as paredes novas entram no voo, na câmera e no capim (`pisos.js`, `obstaculos.js`). */
+  function sincronizarCasasNoMundo() {
+    definirPisosExtras(casas()?.pisosDasCasas?.(estado) ?? []);
+    definirCasasObstaculos(casas()?.obstaculosDasCasas?.(estado) ?? []);
+  }
+  /** Só a folha 1 tem casas. */
+  function garantirCenaDasCasas() {
+    const mod = casas();
+    if (!mod?.criarCenaDasCasas || vistaFixa || !naFolha1) return;
+    casasCena ??= mod.criarCenaDasCasas(cena);
+    casasTelas ??= mod.criarTelasDasCasas({
+      obterEstado: () => estado,
+      aoVerDesenhos: () => aplicarCasas(casas().concluirDesenhos(estado)),
+      aoFechar: () => teclas.clear(),
+      tocar,
+    });
+    sincronizarCasasNoMundo();
+  }
   function garantirCasasEmSegundoPlano() {
-    return carregarCasas().catch(() => null);
+    return carregarCasas().then(() => garantirCenaDasCasas()).catch(() => null);
+  }
+  function aplicarCasas(res) {
+    estado = res.estado;
+    if (res.eventos?.length) processarEventosJogo(res.eventos);
+    const pid = pistaAtual(estado);
+    estado = { ...estado, pistaAtual: pid, pistaTexto: textoDaPista(pid, estado, estado.nivel).texto };
+  }
+  const lugarDoFilhoteNaCena = especie => ilhaParte3Cena?.posicoesFilhotes?.()?.[especie] ?? null;
+
+  /** O balão do dono da casa: o que ele diz agora e os botões (`casas-passos.js`). */
+  function abrirConversaDaCasa(especie) {
+    const conversa = casas().conversaDaCasa(estado, especie);
+    if (!conversa) return;
+    abrirBalaoDeOpcoes({
+      quem: casas().nomeDoDono(estado, especie),
+      texto: conversa.texto,
+      chip: expansao().criarChipFilhote(especie, 64),
+      botoes: conversa.botoes.map(b => ({
+        texto: b.texto,
+        fazer: () => aplicarCasas(casas().responderConversaDaCasa(estado, especie, b.id, { origem: lugarDoFilhoteNaCena(especie) })),
+      })),
+    });
+  }
+  /** A fala nova da casa toma o lugar da anterior: elas contam a mesma história, em ordem. */
+  function calarCasas() {
+    descartarChave(filaFalas, 'casas');
+    if (filaFalas.atual?.chave === 'casas') fecharConversaAtual();
+  }
+  function acionarCasas({ tipo, especie }) {
+    const c = casas();
+    calarCasas();
+    if (tipo === 'casas-conversa' || tipo === 'casas-luz') abrirConversaDaCasa(especie);
+    if (tipo === 'casas-pedir') aplicarCasas(c.comecarPedido(estado, lugarDoFilhoteNaCena(especie)));
+    if (tipo === 'casas-brinquedo') aplicarCasas(c.responderConversaDaCasa(estado, especie, 'comecar'));
+  }
+
+  /** Um sopro do filhote até o alvo, com o som do poder da família dele. */
+  function soprarDoFilhote(especie, de, alvo) {
+    const dx = alvo.x - de.x;
+    const dz = alvo.z - de.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const boca = { x: de.x + (dx / d) * 0.7, y: de.y + 1.1, z: de.z + (dz / d) * 0.7 };
+    const poder = PODER_DO_AMIGO[especie];
+    efeitos.dispararSopro(poder, boca, { x: alvo.x - boca.x, y: alvo.y - boca.y, z: alvo.z - boca.z });
+    tocar({ brasa: 'soproFogo', gelo: 'soproGelo' }[poder] ?? 'rajada');
+  }
+
+  /** `true` se o evento era da Parte 4. */
+  function tratarEventoDasCasas(ev) {
+    if (ev.tipo === 'casasNoMundo') sincronizarCasasNoMundo();
+    else if (ev.tipo === 'casaSopro') soprarDoFilhote(ev.especie, ev.de, ev.alvo);
+    else if (ev.tipo === 'casaCresceu') {
+      const c = casas();
+      tocar('vitoria');
+      tempoFeliz = 3;
+      casasTelas?.mostrarCresceu(ev.especie, ev.luzes);
+      if (!c.casaDaPista(estado)) convitePendente = c.FALAS_DAS_CASAS.fimDaFaseA;
+      abrirBalaoDeOpcoes({
+        quem: c.nomeDoDono(estado, ev.especie),
+        texto: c.HISTORIA_DAS_CASAS[ev.especie].falas.cresceu,
+        chip: expansao().criarChipFilhote(ev.especie, 64),
+        botoes: [{ texto: 'Que lindo!', fazer: () => casasTelas?.esconderCresceu() }],
+      });
+    }
+  }
+
+  /** O que a tela mostra num quadro da cena de crescer. Devolve onde ela está, para a página pôr o dragão. */
+  function desenharCenaDaCasa(quadro, t) {
+    const c = cenaIlhaAtiva;
+    estado = { ...estado, casaCena: quadro.casaCena };
+    amigosCena.atualizar(t, estado, camera.position, { qualidade: rend.qualidade, companhiaEstado: quadro.pai });
+    efeitos.atualizarCrescimento(quadro.crescendo, quadro.corpo);
+    // As duas bocas sopram a lanterna: primeiro ele, depois ela.
+    const { sopro } = quadro;
+    if (sopro && c.sopros !== sopro.vez) {
+      c.sopros = sopro.vez;
+      if (sopro.quem === 'dono') soprarDoFilhote(c.especie, quadro.corpo, sopro.alvo);
+      else {
+        const boca = new THREE.Vector3(quadro.ela.x, quadro.ela.y + 1.6, quadro.ela.z);
+        dragaoJogador?.partes?.boca?.getWorldPosition(boca);
+        const { x, y, z } = sopro.alvo;
+        efeitos.dispararSopro('brasa', boca, { x: x - boca.x, y: y - boca.y, z: z - boca.z });
+        tocar('soproFogo');
+      }
+    }
+    if (quadro.jovem && !c.cresceuSom) {
+      c.cresceuSom = true;
+      tocar('crescer');
+    }
+    if (quadro.fala && c.falaIdx === 0) {
+      c.falaIdx = 1;
+      mostrarConversaCoruja(quadro.fala, 4.5, ENTRADA_POR_ID[ENTRADA_DO_AMIGO[c.especie]]);
+    }
+    return quadro.ela;
+  }
+
+  function atualizarCasasNaCena(t, dt) {
+    if (!casasCena) return;
+    casasCena.atualizar(t, estado, { camera: camera.position, noite: ultimoFatorNoite > 0.5, painel: casasTelas.quadro(), qualidade: rend.qualidade });
+    casasTelas.atualizar(dt, estado);
   }
 
   function garantirAlemEmSegundoPlano() {
@@ -2229,7 +2353,8 @@ async function iniciarJogo() {
       || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
       || Boolean(dancaTela?.estaAberta?.()) || Boolean(fracaoTela?.estaAberta?.())
       || Boolean(coresAzulTela?.estaAberta?.()) || Boolean(estalactiteTela?.estaAberta?.())
-      || Boolean(nomeNevoaTela?.estaAberta?.()) || Boolean(mapaInteiroTela?.estaAberta?.());
+      || Boolean(nomeNevoaTela?.estaAberta?.()) || Boolean(mapaInteiroTela?.estaAberta?.())
+      || Boolean(casasTelas?.estaAberta());
   }
   // A travessia NÃO é janela: o laço só anda o `fechar` quando não há janela aberta. As teclas param
   // durante ela e enquanto a cortina de névoa abre do outro lado (3.6), como no sono.
@@ -2819,14 +2944,14 @@ async function iniciarJogo() {
     cenaIlhaAtiva = {
       tipo,
       t: 0,
-      duracao: alemCena?.duracaoDaCena?.(tipo) ?? ilhaParte3Cena?.duracaoDaCena?.(tipo) ?? ilhaParte2Cena?.duracaoDaCena?.(tipo) ?? (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24)),
+      duracao: casasCena?.duracaoDaCena(tipo) ?? alemCena?.duracaoDaCena?.(tipo) ?? ilhaParte3Cena?.duracaoDaCena?.(tipo) ?? ilhaParte2Cena?.duracaoDaCena?.(tipo) ?? (tipo === 'chegada' ? 8 : (tipo === 'choca' ? 3.5 : 24)),
       falaIdx: 0,
       amigoFalando: null,
       ovosPostos: [],
       especie: extra.especie || 'brasa',
       cascaSolta: false,
     };
-    if (alemCena?.duracaoDaCena?.(tipo)) {
+    if (casasCena?.duracaoDaCena(tipo) || alemCena?.duracaoDaCena?.(tipo)) {
       // O passo do jogo para durante a cena: sem isto, a pista antiga ficava na tela até o fim do salto.
       const pid = pistaAtual(estado);
       estado = { ...estado, pistaAtual: pid, pistaTexto: textoDaPista(pid, estado, estado.nivel).texto };
@@ -2950,6 +3075,13 @@ async function iniciarJogo() {
       else if (especieChoca === 'folha') estado = { ...estado, ilhaNova: { ...estado.ilhaNova, etapa: 'nome' } };
       abrirNomeFilhote(especieChoca);
       return;
+    } else if (casasCena?.duracaoDaCena(tipo)) {
+      efeitos.atualizarCrescimento(0, estado.posicao);
+      if (filaFalas.atual) fecharConversaAtual();
+      // Ela fica onde a cena a deixou: no lugar de antes, podia estar em cima do dono da casa.
+      estado = { ...estado, posicao: { ...estado.posicao, ...casasCena.lugarDelaNoFim(especieChoca), velocidade: 0, vy: 0 } };
+      aplicarCasas(casas().concluirCrescer(estado, especieChoca));
+      salvarAgora();
     } else if (alemCena?.duracaoDaCena?.(tipo)) {
       alemCena.encerrarCenas();
       sincronizarAmbienteDoTempo();
@@ -3001,6 +3133,7 @@ async function iniciarJogo() {
     let salvarPorEvento = false;
     let teveDescoberta = false;
     for (const ev of eventos) {
+      if (ev.tipo.startsWith('casa')) tratarEventoDasCasas(ev);
       if (ev.tipo === 'respingo') tocar('respingo');
       if (ev.tipo === 'estrela') {
         salvarPorEvento = true;
@@ -3211,6 +3344,7 @@ async function iniciarJogo() {
           falasQueVem.push({ ev: fala, falta: atraso });
           continue;
         }
+        if (ev.chave === 'casas') calarCasas();
         mostrarConversaCoruja(ev.texto, ev.duracao ?? 9, ev.falante ?? null, ev.chave ?? null);
       }
       if (ev.tipo === 'descartarFala') {
@@ -3262,6 +3396,12 @@ async function iniciarJogo() {
       if (ev.tipo === 'balaoFestaNoite') balaoFestaPendente = true;
       if (ev.tipo === 'iniciarConversaNevoa') {
         garantirNomeNevoaTela()?.abrir({ pularConversa: false });
+      }
+      if (ev.tipo === 'cenaIlha' && ev.cena === 'casa-cresce') {
+        // Nada pode ficar por cima da cena, e o modelo do jovem tem de estar pronto antes do brilho.
+        fecharBalaoAmigo();
+        calarCasas();
+        ilhaParte3Cena?.prepararJovem?.(ev.especie);
       }
       if (ev.tipo === 'iniciarCenaNevoaFinal') {
         iniciarCenaIlha('nevoa-final');
@@ -3379,8 +3519,21 @@ async function iniciarJogo() {
       abrirBalaoAmigo(acao.amigo);
       return;
     }
+    if (acao.tipo.startsWith('casas-')) {
+      acionarCasas(acao);
+      return;
+    }
     if (acao.tipo === 'coruja') {
       const a = alem();
+      if (estado.casas?.aberta && estado.casas.etapa === 'chamado' && casasTelas) {
+        abrirBalaoDeOpcoes({
+          quem: 'Coruja',
+          figura: 'coruja',
+          texto: `${nomeDaCrianca()}, ${casas().FALAS_DAS_CASAS.chamado}`,
+          botoes: [{ texto: 'Ver os desenhos', fazer: () => casasTelas.abrirDesenhos() }],
+        });
+        return;
+      }
       if (estado.alem?.aberta && estado.alem.etapa === 'chamado' && a?.falaAberturaAlem) {
         abrirBalaoDeOpcoes({
           quem: 'Coruja',
@@ -3746,6 +3899,7 @@ async function iniciarJogo() {
     mapaTela.fechar();
     folhaRasgadaTela?.fechar?.();
     mesaDoMapaTela?.fechar?.();
+    casasTelas?.fechar();
     if (telaArmario) telaArmario.hidden = true;
     if (telaFestival) telaFestival.hidden = true;
     if (telaEmBreve) telaEmBreve.hidden = true;
@@ -4109,6 +4263,9 @@ async function iniciarJogo() {
       garantirAlemEmSegundoPlano();
     }
     if (estado.casas?.aberta && !casas()) garantirCasasEmSegundoPlano();
+    else garantirCenaDasCasas();
+    sincronizarCasasNoMundo();
+    casasTelas?.fechar();
     const pAtual = pistaAtual(estado);
     estado = {
       ...estado,
@@ -4647,7 +4804,8 @@ async function iniciarJogo() {
     const exp = expansao();
     abrirBalaoDeOpcoes({
       quem: estado.ilhaNova.filhotes?.[especie]?.nome ?? 'Filhote',
-      texto: exp.textoDoPedido(estado, { entrada, doDia }),
+      // Quem ainda não escolheu o lugar da casa conta isso antes de pedir o passeio.
+      texto: [doDia ? '' : casas()?.aindaPensando?.(estado, especie), exp.textoDoPedido(estado, { entrada, doDia })].filter(Boolean).join(' '),
       chip: exp.criarChipFilhote(especie, 64),
       botoes: [
         {
@@ -4948,6 +5106,7 @@ async function iniciarJogo() {
     if (estalactiteTela?.tratarTecla?.(e)) return;
     if (nomeNevoaTela?.tratarTecla?.(e)) return;
     if (mapaInteiroTela?.tratarTecla?.(e)) return;
+    if (casasTelas?.tratarTecla(e)) return;
     if (expansao()?.tratarTeclaParte2?.(e)) return;
 
     if (e.code === 'Escape') {
@@ -5302,6 +5461,7 @@ async function iniciarJogo() {
 
   sincronizarAmbienteDoTempo();
   if (alem()) garantirCenaDoAlem();
+  garantirCenaDasCasas();
 
   let ultimoSomAsa = -1;
   let ultimoSomRajada = -1;
@@ -5320,7 +5480,7 @@ async function iniciarJogo() {
       if (passoFila.entrou || passoFila.saiu) {
         sincronizarRegistroFala(passoFila.entrou, passoFila.saiu);
       }
-      if (convitePendente && !filaFalas.atual && estado.estadoRelogio?.etapa !== 'animando') {
+      if (convitePendente && !filaFalas.atual && !amigoBalao && estado.estadoRelogio?.etapa !== 'animando') {
         mostrarConversaCoruja(convitePendente, 10);
         convitePendente = '';
       }
@@ -5692,7 +5852,10 @@ async function iniciarJogo() {
           } else {
             const quadroAlem = alemCena?.quadroDaCena?.(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, estado, camera);
             const quadroP2 = quadroAlem ? null : ilhaParte2Cena?.quadroDaCena?.(cenaIlhaAtiva.tipo, t, cenaIlhaAtiva.t, estado, camera);
-            if (quadroAlem) {
+            const quadroCasa = casasCena?.quadroDaCena(cenaIlhaAtiva.tipo, cenaIlhaAtiva.t, cenaIlhaAtiva.especie, camera);
+            if (quadroCasa) {
+              lugarDelaNaCena = desenharCenaDaCasa(quadroCasa, t);
+            } else if (quadroAlem) {
               lugarDelaNaCena = quadroAlem.ela;
               const a5 = alem();
               if (cenaIlhaAtiva.tipo === 'nevoa-final' && !cenaIlhaAtiva.falouChegada && a5?.FALA_DA_CHEGADA
@@ -5731,7 +5894,7 @@ async function iniciarJogo() {
           dragaoJogador.raiz.position.set(pCena.x, pCena.y, pCena.z);
           dragaoJogador.raiz.rotation.y = Math.PI - (pCena.direcao * Math.PI) / 180;
           const poseNoAr = cenaIlhaAtiva.tipo === 'p3-chegada' ? 'voando' : 'planando';
-          aplicarPose(dragaoJogador, pCena.modo === 'chao' ? 'parado' : poseNoAr, t, { noAr: pCena.modo === 'voo' });
+          aplicarPose(dragaoJogador, pCena.pose ?? (pCena.modo === 'chao' ? 'parado' : poseNoAr), t, { noAr: pCena.modo === 'voo' });
           ceu.focarSombra(pCena.x, pCena.y, pCena.z);
           terreno.atualizar(camera.position);
           espalhar.atualizar(camera.position);
@@ -5892,7 +6055,8 @@ async function iniciarJogo() {
         });
         estado = posAntesMedida ? { ...res.estado, posicao: posAntesMedida } : res.estado;
         sincronizarAmbienteDoTempo(t);
-        hud.avancarAvisos(dt);
+        // Os cartões de descoberta esperam a faixa “cresceu!” sair.
+        if (!casasTelas?.temFaixa()) hud.avancarAvisos(dt);
 
         const salvouNoPasso = processarEventosJogo(res.eventos);
         if (!salvouNoPasso && tempoSemSalvar >= 15) {

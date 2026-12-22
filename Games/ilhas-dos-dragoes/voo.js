@@ -4,6 +4,7 @@
 import { FOLHAS, folhaDe } from './folhas.js';
 import { ILHAS, ILHAS_DO_CEU, CORRENTE_DE_AR, LIMITE_DO_MUNDO, limitar, topoDaIlhaDoCeu } from './mundo.js';
 import { circuloNaFaixa } from './obstaculos.js';
+import { pisoExtraEm } from './pisos.js';
 
 const NINHO_ILHA = ILHAS.find(i => i.id === 'ninho');
 const VULCAO_ILHA = ILHAS.find(i => i.id === 'vulcao');
@@ -167,14 +168,14 @@ function lerChao(alturaDoChao, x, z) {
   return typeof alturaDoChao === 'function' ? alturaDoChao(x, z) : alturaDoChao;
 }
 
-/** O chão embaixo do dragão: o terreno ou, para quem está na altura dela, a grama de uma Ilha do Céu. */
+/** O chão embaixo do dragão: o terreno, a grama de uma Ilha do Céu ou a base de uma casa, para quem está na altura dela. */
 export function alturaDoSuporte(alturaDoChao, x, z, yAtual) {
   let base = lerChao(alturaDoChao, x, z);
   for (const ic of ILHAS_DO_CEU) {
     if (yAtual < ic.y - 3) continue;
     base = Math.max(base, topoDaIlhaDoCeu(ic, x, z));
   }
-  return base;
+  return Math.max(base, pisoExtraEm(x, z, yAtual));
 }
 
 /**

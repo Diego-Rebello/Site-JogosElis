@@ -4,6 +4,7 @@
 import { alturaDoTerreno, ilhaMaisProxima } from './mundo.js';
 import { distanciaAteIlhasDoCeu } from './caderno.js';
 import { ehNoite } from './amigos.js';
+import { pisoExtraEm } from './pisos.js';
 import { CAPINZAL, CASINHA, NINHO_TARTARUGA, PISCINA } from './ilha-parte2.js';
 
 const GRAUS_PARA_RAD = Math.PI / 180;
@@ -83,6 +84,9 @@ function pisoSeguro(x, z, folgaNormal = 1.2) {
   const folga = prox.ilha?.id === 'floresta' && prox.d <= 1.05 ? 6 : folgaNormal;
   return chao + folga;
 }
+
+/** Onde ele pisa: o relevo ou, se ela está em cima, a base de uma casa (Parte 4). */
+const pisoDele = (x, z, yDela) => Math.max(0, alturaDoTerreno(x, z), pisoExtraEm(x, z, yDela));
 
 export function criarCompanhia(amigoId, dragao, { origem = null } = {}) {
   const dirRad = ((dragao?.direcao ?? 0) * GRAUS_PARA_RAD);
@@ -211,7 +215,7 @@ export function passoDaCompanhia(companhia, dragao, dt, _contexto = {}) {
   if (dragao.modo === 'chao') {
     tx = dragao.x + rx * lado * 5;
     tz = dragao.z + rz * lado * 5;
-    ty = Math.max(0, alturaDoTerreno(tx, tz));
+    ty = pisoDele(tx, tz, dragao.y);
   } else if (naAgua) {
     tx = dragao.x + rx * lado * 2.5;
     tz = dragao.z + rz * lado * 2.5;
@@ -250,7 +254,7 @@ export function passoDaCompanhia(companhia, dragao, dt, _contexto = {}) {
   let tempoParado = companhia.tempoParado ?? 0;
 
   if (dragao.modo === 'chao' && distHorizAlvo <= 6 && Math.abs(ny - ty) <= 2) {
-    ny = Math.max(0, alturaDoTerreno(nx, nz));
+    ny = pisoDele(nx, nz, dragao.y);
     if (velDragao < 0.3 && passo <= 0.05) {
       tempoParado += dtLimpo;
       pose = tempoParado >= 8 ? 'sentado' : 'parado';

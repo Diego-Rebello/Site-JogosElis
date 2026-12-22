@@ -12,6 +12,7 @@ import { expansao } from './expansao-ponte.js';
 import { folhaDe } from './folhas.js';
 import { abrirAlemSeNaHora, criarEstadoAlem } from './alem-base.js';
 import { abrirCasasSeNaHora, criarEstadoCasas } from './casas-base.js';
+import { casas } from './casas-ponte.js';
 import { PISTA_ILHA_ABRIU, abrirNoAmanhecer, criarEstadoIlhaNova } from './ilha-nova-base.js';
 import { ENTRADAS } from './dados.js';
 import {
@@ -352,6 +353,9 @@ export function acaoPerto(estado, contexto = {}) {
   if (perto(CASA_CORUJA, 12)) {
     return { tipo: 'coruja', rotulo: 'E: conversar com a Coruja' };
   }
+  // Parte 4: o pedido, o brinquedo e a lanterna da casa em obra vêm antes da conversa com o dono dela.
+  const acaoCasa = casas()?.acaoDasCasas?.(estado) ?? null;
+  if (acaoCasa) return acaoCasa;
   // O dragão-lua conversa de até 45 m: perto assim do baú ou do meio do Ninho, quem manda é o lugar
   const acaoAmg = amigoPertoParaFalar(estado, contexto);
   const daLua = acaoAmg?.amigo === 'lua';
@@ -393,7 +397,7 @@ export function executarAcaoE(estado, contexto = {}) {
   const acao = acaoPerto(estado, contexto);
   // Tudo o que é do “Além da névoa” quem faz é a tela. O prefixo vale para todos: com uma lista escrita à mão,
   // as ações da Fase 4 ficaram de fora e o E soltava fogo em vez de conversar.
-  const daTela = acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo) || acao.tipo.startsWith('alem-'));
+  const daTela = acao && (['coruja', 'relogio', 'armario', 'dormir', 'festival'].includes(acao.tipo) || /^(alem|casas)-/.test(acao.tipo));
   if (acao && (daTela
     || (acao.tipo === 'santuario' && contexto.abrirBalaoSantuario))) {
     return { estado, eventos: [], acao };
@@ -909,6 +913,12 @@ export function passo(estado, entrada, dt, contexto = {}) {
     if (resAlem1.eventos.length > 0) {
       eventos.push(...resAlem1.eventos);
     }
+  }
+
+  if (proximo.casas?.aberta && casas()?.atualizarCasas) {
+    const resCasa = casas().atualizarCasas(proximo, dt);
+    proximo = resCasa.estado;
+    eventos.push(...resCasa.eventos);
   }
 
   const novaPistaId = pistaAtual(proximo, contexto.faseAtual ?? FASE_ATIVA);
