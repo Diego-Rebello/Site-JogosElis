@@ -1,0 +1,20 @@
+export default async ({ abrir, vai, foto, ev }) => {
+  await abrir('?controlado');
+  const antes = await ev('__caixa.volume()');
+  await vai(3, 2.0, -1.6, false);
+  await foto('7-castelo-antes');
+  await vai(1.1, 2.1, -1.6, true);
+  await vai(1.2, 2.7, -1.5, true);
+  await foto('8-castelo-caindo');
+  await vai(3, 0.4, 0.9, false);
+  await vai(2.6, 0.4, 0.9, true);
+  await vai(0.6, 0.4, 0.9, false);
+  await vai(1.2, 0.75, 0.35, true);
+  await vai(1.5, 0.9, 1.6, false);
+  await foto('9-bolinha');
+  await vai(5, 0.5, 2.6, false);
+  await foto('10-frente');
+  await vai(6, -3.4, 2.2, false);
+  await foto('11-canto');
+  console.log('areia no começo e no fim:', antes.toFixed(4), (await ev('__caixa.volume()')).toFixed(4), await ev('JSON.stringify(__caixa.coisas.bolinhas.map(b => b.estado))'));
+};
