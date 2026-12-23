@@ -19,7 +19,9 @@ import { ruido } from './mundo.js';
 import {
   LUGARES_DA_MESA, lugaresDaMesaPara, pedidoDaMesa, quadradoDoLugar, respostasDaConta, textoDaConta,
 } from './travessia.js';
-import { proximoLugarDaMesa, tentarContaNaMesa, tentarQuadradoNaMesa } from './alem-fase1.js';
+import {
+  proximoLugarDaMesa, tentarContaNaMesa, tentarQuadradoNaMesa, textoDaPistaAlem,
+} from './alem-fase1.js';
 
 const FIG = nome => `/figuras/dragoes/${nome}.svg`;
 const COLUNAS_2 = [...FOLHAS[2].colunas];
@@ -451,7 +453,8 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
     }
 
     const marcas = [];
-    if (modo === 'pedido' && vez && (estadoAtual.nivel ?? 'aventura') === 'passeio') {
+    // No Passeio o quadrado pisca desde o começo; nos outros níveis, depois de 2 enganos.
+    if (modo === 'pedido' && vez && ((estadoAtual.nivel ?? 'aventura') === 'passeio' || tentativa >= 2)) {
       const c = centroDoQuadradoDasFolhas(quadradoDoLugar(vez.id));
       if (c) {
         const p = document.createElement('div');
@@ -548,9 +551,17 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
       const box = document.createElement('div');
       box.className = 'mesa__pedido mesa__pedido--pronto';
       const h3 = document.createElement('h3');
-      h3.textContent = 'O mapa começou!';
+      const primeira = etapaAlem === 'pegadas';
+      h3.textContent = primeira ? 'O mapa começou!' : 'O mapa está pronto!';
       const p = document.createElement('p');
-      p.textContent = 'Antes era só papel. Agora tem uma ilha, e foi você quem desenhou.';
+      p.textContent = primeira
+        ? 'Antes era só papel. Agora tem uma ilha, e foi você quem desenhou.'
+        : 'Tem ilha nova no mapa, e foi você quem desenhou.';
+      const pAgora = document.createElement('p');
+      pAgora.className = 'mesa__agora';
+      const agora = document.createElement('b');
+      agora.textContent = 'Agora: ';
+      pAgora.append(agora, document.createTextNode(textoDaPistaAlem(estadoAtual, estadoAtual.nivel ?? 'aventura')?.texto ?? ''));
       const pConta = document.createElement('p');
       pConta.className = 'mesa__conta';
       const ultimoId = disponiveis[disponiveis.length - 1]?.id ?? 'pegadas';
@@ -563,7 +574,7 @@ export function criarMesaDoMapaTela({ aoAtualizarEstado, aoFechar } = {}) {
         tocar('clique');
         fechar();
       });
-      box.append(h3, p, pConta, btn);
+      box.append(h3, p, pConta, pAgora, btn);
       filhosPedido.push(box);
     } else if (vez) {
       const box = document.createElement('div');

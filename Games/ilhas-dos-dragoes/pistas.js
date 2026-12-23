@@ -233,6 +233,8 @@ export function pistaAtual(estado, faseAtual = FASE_ATIVA) {
         }
         break;
       case 'explorar':
+        // Ela voltou para casa no meio do “Além da névoa” e aqui não sobrou nada: a pista chama de volta.
+        if (estado?.alem?.aberta && estado.alem.etapa !== 'fim' && alem()?.textoDaPistaAlem) return 'alem';
         return 'explorar';
       default:
         break;
@@ -259,8 +261,7 @@ function alvoDaPista(pistaId, estado, faseAtual = FASE_ATIVA) {
   const mirantes = estado?.mirantes ?? [];
   switch (pistaId) {
     case 'alem':
-      return alem()?.alvoDoAlem?.(estado, { lugarPorId })
-        ?? (estado?.alem?.etapa === 'chamado' ? lugarPorId('casa-da-coruja') : null);
+      return null; // a pista do “Além da névoa” já vem pronta do pedaço, com o lugar
     case 'casas':
       return casas()?.alvoDasCasas?.(estado) ?? lugarPorId('casa-da-coruja');
     case 'ilha':

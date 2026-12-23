@@ -47,12 +47,13 @@ describe('Revisão da Fase 5', () => {
     expect(res.dica).not.toMatch(/O5/);
   });
 
-  it('a pista do presente diz “na Ilha das Pegadas, a leste daqui”, e não “na ilha Ilha…, a L daqui”', () => {
+  it('a pista do presente diz qual é, em que ilha está e o rumo por extenso', () => {
     const e = noMorro({});
     const p = pistaDaFase5({ ...e, posicao: { ...e.posicao, x: 1094, z: 20 } }, 'aventura', { rumoEntre: () => 'L' });
-    expect(p.texto).toBe('Um presente para ele brilha na Ilha das Pegadas, a leste daqui.');
+    expect(p.texto).toContain('pegue o ramo do vale, na Ilha das Pegadas');
+    expect(p.onde).toMatch(/^Vá para o leste: \d+ metros, quadrado K5\.$/);
     const pf = pistaDaFase5({ ...e, alem: { ...e.alem, presentes: { ramo: 'guardado' } } }, 'desafio');
-    expect(pf.texto).toBe('Um presente para ele ficou no Jardim Gigante.');
+    expect(pf.texto).toContain('pegue a flor caída, no Jardim Gigante');
   });
 
   it('o 3.º presente não solta fala: “Você não correu.” abre a conversa, antes das outras três frases', () => {

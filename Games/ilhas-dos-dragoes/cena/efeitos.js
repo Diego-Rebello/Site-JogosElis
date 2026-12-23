@@ -895,9 +895,9 @@ export function criarEfeitos(cena, { folha = 1 } = {}) {
       luzAlfinete.visible = false;
     }
 
-    // Fita guia (apenas no Passeio quando há alvo a >= 30 m)
+    // Fita guia, com alvo a >= 30 m: no Passeio e, no “Além da névoa” (`sempre`), nos 3 níveis
     const guia = contexto.guia && folhaDe(contexto.guia.x) === folha ? contexto.guia : null;
-    if (estado.nivel === 'passeio' && guia) {
+    if (guia && (estado.nivel === 'passeio' || guia.sempre)) {
       const distAlvo = Math.hypot(guia.x - ref.x, guia.z - ref.z);
       if (distAlvo >= 30) {
         fitaGuia.visible = true;

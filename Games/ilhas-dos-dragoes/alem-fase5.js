@@ -6,7 +6,7 @@
 import { descobrir } from './caderno.js';
 import { criarEstadoCasas, diaAbreAposOMapa } from './casas-base.js';
 import { folhaDe, centroDoQuadradoDasFolhas, quadradoDasFolhas } from './folhas.js';
-import { FAROIS_ALEM, estadoDaIlha } from './alem-ilhas.js';
+import { FAROIS_ALEM, estadoDaIlha, pistaDoPasso, tituloDoPasso } from './alem-ilhas.js';
 import {
   COLISOES_DRAGAO_NEVOA, ILHA_DA_NEVOA, LUGARES_NEVOA, QUADRADOS_MORRO_MAR,
 } from './ilha-da-nevoa.js';
@@ -14,9 +14,7 @@ import { LUGARES_PEGADAS } from './ilha-das-pegadas.js';
 import { LUGARES_JARDIM } from './jardim-gigante.js';
 import { LUGARES_AZUL } from './buraco-azul.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
-import { ACAMPAMENTO } from './ilha-das-pegadas.js';
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
-import { rumoPorExtenso } from './falas.js';
 
 export const RUMOS_CERTOS = Object.freeze({
   pegadas: 90,
@@ -52,9 +50,9 @@ export const NOMES_RUMOS = Object.freeze({
 export const PRESENTES_NECESSARIOS = Object.freeze(['ramo', 'flor', 'concha']);
 
 export const PRESENTES_INFO = Object.freeze({
-  ramo: Object.freeze({ id: 'ramo', nome: 'ramo do vale', ilha: 'Ilha das Pegadas', naIlha: 'na Ilha das Pegadas', x: LUGARES_PEGADAS.ramo.x, z: LUGARES_PEGADAS.ramo.z }),
-  flor: Object.freeze({ id: 'flor', nome: 'flor caída', ilha: 'Jardim Gigante', naIlha: 'no Jardim Gigante', x: LUGARES_JARDIM.florPresente.x, z: LUGARES_JARDIM.florPresente.z }),
-  concha: Object.freeze({ id: 'concha', nome: 'concha que brilha', ilha: 'Buraco Azul', naIlha: 'no Buraco Azul', x: LUGARES_AZUL.concha.x, z: LUGARES_AZUL.concha.z }),
+  ramo: Object.freeze({ id: 'ramo', artigo: 'o', nome: 'ramo do vale', ilha: 'Ilha das Pegadas', naIlha: 'na Ilha das Pegadas', x: LUGARES_PEGADAS.ramo.x, z: LUGARES_PEGADAS.ramo.z }),
+  flor: Object.freeze({ id: 'flor', artigo: 'a', nome: 'flor caída', ilha: 'Jardim Gigante', naIlha: 'no Jardim Gigante', x: LUGARES_JARDIM.florPresente.x, z: LUGARES_JARDIM.florPresente.z }),
+  concha: Object.freeze({ id: 'concha', artigo: 'a', nome: 'concha que brilha', ilha: 'Buraco Azul', naIlha: 'no Buraco Azul', x: LUGARES_AZUL.concha.x, y: LUGARES_AZUL.concha.y, z: LUGARES_AZUL.concha.z }),
 });
 
 export const SUGGESTIONS_FALLBACK = Object.freeze(['Sereno', 'Nimbo', 'Vovô']);
@@ -118,7 +116,7 @@ export function avaliarTresRumos(rumos = {}) {
       tipo: 'incompleto',
       quadrado: null,
       errado: null,
-      dica: 'Escolha o rumo da névoa em cada um dos três faróis.',
+      dica: 'Escolha um lado em cada farol. A ilha escondida fica à direita, no meio do mapa: aponte as três linhas para lá.',
     };
   }
   const certo = quadradoDaIlhaNevoa();
@@ -160,7 +158,7 @@ export function avaliarTresRumos(rumos = {}) {
     tipo: 'nao-cruza',
     quadrado: null,
     errado: null,
-    dica: 'Ainda não se cruzam. Para onde a névoa corria, vista de cada farol?',
+    dica: 'Ainda não se cruzam. A ilha escondida fica à direita, no meio do mapa: aponte as três linhas para lá.',
   };
 }
 
@@ -305,96 +303,42 @@ export function empurrarForaDoDragaoNevoa(pos, centro = LUGARES_NEVOA.dragao, gi
   return mudou ? { ...pos, x, z } : pos;
 }
 
-/** Pista da Coruja nas etapas da Fase 5 (Apêndice A.1). */
+/** O que fazer agora no fim da história: a Mesa, os presentes, o Dragão-Névoa e o nome. */
 export function pistaDaFase5(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const etapa = estado?.alem?.etapa;
-  const pos = estado?.posicao ?? { x: ACAMPAMENTO.x, z: ACAMPAMENTO.z };
+  const montar = (passo, texto, alvo, figura) => pistaDoPasso({
+    estado, titulo: tituloDoPasso('nevoa', passo), texto, alvo, figura, rumoEntre,
+    y: alvo ? (alvo.y ?? Math.max(0, alturaDoTerreno(alvo.x, alvo.z))) + 2 : 0,
+  });
   if (etapa === 'tres-rumos') {
-    const mesa = PECAS_DO_ACAMPAMENTO.mesa;
-    const quad = quadradoDe(mesa.x, mesa.z);
-    const naFolha = folhaDe(mesa.x) === folhaDe(pos.x);
-    return {
-      id: 'alem',
-      texto: nivel === 'passeio'
-        ? 'Na Mesa do Mapa, as três linhas se cruzam. Onde?'
-        : 'Dos três faróis, a névoa corre para o mesmo lugar. Trace as linhas na Mesa do Mapa!',
-      guia: nivel === 'passeio' && naFolha ? { x: mesa.x, y: ACAMPAMENTO.altura + 2, z: mesa.z } : null,
-      quadrado: nivel === 'desafio' ? null : quad,
-      rumo: rumoEntre ? rumoEntre(pos, mesa) : null,
-      marco: nivel === 'desafio' ? null : { x: mesa.x, z: mesa.z, figura: 'barraca', rotulo: quad },
-    };
+    return montar('mesa', nivel === 'passeio'
+      ? 'Os 3 faróis estão acesos! Na Mesa do Mapa, aperte E e clique onde as três linhas se cruzam.'
+      : 'Os 3 faróis estão acesos! Na Mesa do Mapa, aperte E e aponte as três linhas para a ilha escondida.',
+    PECAS_DO_ACAMPAMENTO.mesa, 'barraca');
   }
   if (etapa === 'morro') {
     const faltam = presentesFaltando(estado);
     if (faltam.length > 0) {
       const info = PRESENTES_INFO[faltam[0]];
-      const quad = quadradoDe(info.x, info.z);
-      const rumo = rumoEntre ? rumoEntre(pos, info) : null;
-      const naFolha = folhaDe(info.x) === folhaDe(pos.x);
-      return {
-        id: 'alem',
-        // “na ilha {ilha}” do Apêndice A.1 dava “na ilha Ilha das Pegadas”: o nome já diz o que é.
-        texto: nivel === 'passeio'
-          ? `Um presente para ele espera ${info.naIlha}. Siga a seta!`
-          : (nivel === 'aventura'
-            ? `Um presente para ele brilha ${info.naIlha}${rumo ? `, a ${rumoPorExtenso(rumo)} daqui` : ''}.`
-            : `Um presente para ele ficou ${info.naIlha}.`),
-        guia: nivel === 'passeio' && naFolha ? { x: info.x, y: Math.max(0, alturaDoTerreno(info.x, info.z)) + 2, z: info.z } : null,
-        quadrado: nivel === 'desafio' ? null : quad,
-        rumo,
-        marco: nivel === 'desafio' ? null : { x: info.x, z: info.z, figura: 'brilho', rotulo: quad },
-      };
+      const tem = PRESENTES_NECESSARIOS.length - faltam.length;
+      return montar(
+        'presentes',
+        `Junte 3 presentes para o dragão escondido. Agora, pegue ${info.artigo} ${info.nome}, ${info.naIlha}: chegue perto e aperte E. Você tem ${tem} de 3.`,
+        info, 'brilho',
+      );
     }
     const entregues = presentesEntregues(estado).length;
     const alvo = LUGARES_NEVOA.marcas[Math.min(entregues, LUGARES_NEVOA.marcas.length - 1)] ?? LUGARES_NEVOA.praia;
-    const quad = quadradoDe(alvo.x, alvo.z);
-    const naFolha = folhaDe(alvo.x) === folhaDe(pos.x);
-    return {
-      id: 'alem',
-      texto: 'Pouse longe do morro e ande bem devagar.',
-      guia: nivel === 'passeio' && naFolha ? { x: alvo.x, y: Math.max(0, alturaDoTerreno(alvo.x, alvo.z)) + 2, z: alvo.z } : null,
-      quadrado: nivel === 'desafio' ? null : quad,
-      rumo: rumoEntre ? rumoEntre(pos, alvo) : null,
-      marco: nivel === 'desafio' ? null : { x: alvo.x, z: alvo.z, figura: 'morro', rotulo: quad },
-    };
+    return montar(
+      'morro',
+      `Pouse longe do morro e ande bem devagar até a marca no chão. Aperte E para deixar o presente. Se ele erguer a cabeça, pare! Já deixou ${entregues} de 3.`,
+      alvo, 'morro',
+    );
   }
   if (etapa === 'nome') {
-    return {
-      id: 'alem',
-      texto: 'Ele quer conversar com você! Chegue perto e dê um nome para ele.',
-      guia: null,
-      quadrado: null,
-      rumo: null,
-      marco: null,
-    };
+    return montar('nome', 'Ele quer conversar com você! Chegue perto dele e aperte E.', LUGARES_NEVOA.cabeca, 'morro');
   }
-  if (etapa === 'festa') {
-    return {
-      id: 'alem',
-      texto: 'A névoa está se abrindo!',
-      guia: null,
-      quadrado: null,
-      rumo: null,
-      marco: null,
-    };
-  }
-  return null;
-}
-
-export function alvoDaFase5(estado) {
-  const etapa = estado?.alem?.etapa;
-  if (etapa === 'tres-rumos') {
-    return { x: PECAS_DO_ACAMPAMENTO.mesa.x, y: ACAMPAMENTO.altura + 2, z: PECAS_DO_ACAMPAMENTO.mesa.z, nome: 'Mesa do Mapa' };
-  }
-  if (etapa === 'morro') {
-    const faltam = presentesFaltando(estado);
-    if (faltam.length > 0) {
-      const info = PRESENTES_INFO[faltam[0]];
-      return { x: info.x, y: Math.max(0, alturaDoTerreno(info.x, info.z)) + 2, z: info.z, nome: info.nome };
-    }
-    const alvo = LUGARES_NEVOA.marcas[Math.min(presentesEntregues(estado).length, 2)] ?? LUGARES_NEVOA.praia;
-    return { x: alvo.x, y: Math.max(0, alturaDoTerreno(alvo.x, alvo.z)) + 2, z: alvo.z, nome: 'Ilha do Dragão-Névoa' };
-  }
+  if (etapa === 'festa') return montar('', 'A névoa está se abrindo!', null, 'nevoa');
   return null;
 }
 

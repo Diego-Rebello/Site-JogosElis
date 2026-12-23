@@ -10,8 +10,7 @@ import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { VELOCIDADE_FILA, criarBando, passoDoBando } from './bando.js';
 import { inclinacao, quadradoDe } from './mundo.js';
 import { circuloNaFaixa, obstaculosPerto } from './obstaculos.js';
-import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol } from './alem-ilhas.js';
-import { rumoPorExtenso } from './falas.js';
+import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol, pistaDoPasso, tituloDoPasso } from './alem-ilhas.js';
 
 export const ETAPAS_PEGADAS = Object.freeze([
   'amigo', 'trilhas', 'filhote', 'fujao', 'farol', 'pegadona', 'fim',
@@ -39,7 +38,8 @@ export const FALAS_FASE2 = Object.freeze({
   fujaoSaiu: 'Eu vim escondido na sua bagagem!',
   pegadonaFim: '4 metros de pegada. A perna dele tem 16 metros. Isso não é dinossauro nenhum…',
   ramoGuardado: 'Que ramo cheiroso! Vou guardar.',
-  ilhaFim: '16 metros de perna? Nem eu conheço alguém desse tamanho… O primeiro farol está aceso. Muito bem!',
+  ilhaFim: '16 metros de perna? Nem eu conheço alguém desse tamanho… O primeiro farol está aceso! Agora vá à Mesa do Mapa abrir a próxima ilha.',
+  trilhasJaMedidas: 'Você já mediu todas as pegadas? Que rápida! Agora ajude um filhotinho que se perdeu da manada.',
   manadaChamou: 'A manada inteira levantou o pescoço para agradecer!',
 });
 
@@ -261,93 +261,75 @@ export function tentarPassoRegua(estado, trilhaId, passoAtual, resposta, { tenta
   return { acertou: true, dica: '', proximoPasso: 'pronta', concluiu: true, estado: proximo, eventos };
 }
 
-/** Pistas da Coruja para a Fase 2 (Apêndice A.1). */
+/** O que fazer agora na Ilha das Pegadas (o mesmo texto nos 3 níveis; o nível só muda quantas trilhas há). */
 export function pistaDaFase2(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const p = estadoPegadas(estado);
-  const pos = estado?.posicao ?? { x: 1094, z: 20 };
   const farolAceso = Boolean(estado?.alem?.farois?.includes?.('pegadas'));
   const feitos = new Set(p.feitos);
-  const trilhaPendente = TRILHAS_PEGADAS.find(t => (
-    (nivel !== 'passeio' || t.id !== 'gordinha') && !feitos.has(t.id)
-  )) ?? TRILHAS_PEGADAS[0];
-
-  let alvo = LUGARES_PEGADAS.posto;
-  let texto = 'Fale com o dragão-folha, no acampamento.';
+  const passo = p.etapa === 'pegadona' && !farolAceso ? 'farol' : p.etapa;
+  let alvo;
+  let texto;
   let figura = 'pinheiro';
 
-  if (p.etapa === 'amigo') {
+  if (passo === 'amigo') {
     alvo = PECAS_DO_ACAMPAMENTO.amigo;
-    texto = 'Fale com o dragão-folha, no acampamento.';
-  } else if (p.etapa === 'trilhas') {
-    alvo = { x: trilhaPendente.inicio.x, z: trilhaPendente.inicio.z };
-    const q = quadradoDe(alvo.x, alvo.z);
-    const r = rumoPorExtenso(rumoEntre ? rumoEntre(pos, alvo) : 'L');
+    texto = 'Fale com o dragão-folha, no acampamento. Chegue perto dele e aperte E.';
+  } else if (passo === 'trilhas') {
+    const trilhas = trilhasDoNivel(nivel);
+    const falta = trilhas.find(t => !feitos.has(t.id)) ?? trilhas[0];
+    alvo = falta.inicio;
     figura = 'pegada';
-    if (nivel === 'passeio') texto = 'Siga a seta até as pegadas que brilham!';
-    else if (nivel === 'aventura') texto = `Há pegadas a ${r} daqui. Quem passou por ali?`;
-    else texto = `Há pegadas no quadrado ${q}. Leve a régua!`;
-  } else if (p.etapa === 'filhote') {
-    const fDados = p.dados?.filhote;
-    const seguindo = Boolean(fDados?.seguindo);
-    if (!seguindo) {
-      alvo = LUGARES_PEGADAS.filhote;
-      const q = quadradoDe(alvo.x, alvo.z);
-      const r = rumoPorExtenso(rumoEntre ? rumoEntre(pos, alvo) : 'L');
-      if (nivel === 'passeio') texto = 'Um filhotinho está chamando. Siga a seta!';
-      else if (nivel === 'aventura') texto = `Um filhotinho se perdeu da manada, a ${r} daqui.`;
-      else texto = `Um filhotinho chama no quadrado ${q}. A manada está do outro lado do rio.`;
-    } else {
-      const raso = LUGARES_PEGADAS.raso;
-      const fx = fDados.x ?? LUGARES_PEGADAS.filhote.x;
-      const passouRaso = fx > raso.x - 4;
-      alvo = nivel === 'passeio' && !passouRaso ? raso : LUGARES_PEGADAS.manada;
-      const q = quadradoDe(LUGARES_PEGADAS.manada.x, LUGARES_PEGADAS.manada.z);
-      const r = rumoPorExtenso(rumoEntre ? rumoEntre(pos, LUGARES_PEGADAS.manada) : 'L');
-      if (nivel === 'passeio') texto = passouRaso ? 'Leve o filhotinho até a manada!' : 'Leve o filhotinho pelo raso do rio!';
-      else if (nivel === 'aventura') texto = `A manada está a ${r} daqui, do outro lado do rio.`;
-      else texto = `Leve o filhotinho até o quadrado ${q}.`;
-    }
+    texto = `Meça as pegadas do chão. Pouse em cima delas e aperte E. Você já mediu ${trilhas.filter(t => feitos.has(t.id)).length} de ${trilhas.length}.`;
+  } else if (passo === 'filhote') {
+    const f = p.dados?.filhote;
     figura = 'pescocudo';
-  } else if (p.etapa === 'fujao') {
+    if (!f?.seguindo) {
+      alvo = { x: f?.x ?? LUGARES_PEGADAS.filhote.x, z: f?.z ?? LUGARES_PEGADAS.filhote.z };
+      texto = 'Um filhotinho se perdeu da manada. Chegue perto dele e aperte E para chamar.';
+    } else if ((f.x ?? LUGARES_PEGADAS.filhote.x) <= LUGARES_PEGADAS.raso.x - 4) {
+      alvo = LUGARES_PEGADAS.raso;
+      texto = 'O filhotinho está seguindo você! Vá andando, devagar, e atravesse o rio pela parte rasa.';
+    } else {
+      alvo = LUGARES_PEGADAS.manada;
+      texto = 'Vocês passaram o rio! Agora leve o filhotinho, andando, até a manada.';
+    }
+  } else if (passo === 'fujao') {
     alvo = LUGARES_PEGADAS.moita;
-    texto = 'Uma moita está se mexendo perto do farol…';
+    texto = 'Tem alguém escondido na moita que se mexe, perto do farol. Chegue perto e aperte E.';
     figura = 'dragao';
-  } else if (p.etapa === 'farol' || (!farolAceso && p.etapa === 'pegadona')) {
+  } else if (passo === 'farol') {
     alvo = LUGARES_PEGADAS.farol;
-    texto = 'Acenda o farol com o Sopro de brasa.';
+    texto = 'Hora de acender o farol! Chegue perto dele e aperte E.';
     figura = 'farol';
-  } else if (p.etapa === 'pegadona') {
-    alvo = feitos.has('pegadona') ? LUGARES_PEGADAS.posto : LUGARES_PEGADAS.pegadona;
-    texto = feitos.has('pegadona')
-      ? 'Conte ao dragão-folha o que você descobriu perto do farol!'
-      : 'A névoa abriu e mostrou uma coisa no chão. Venha medir!';
-    figura = 'pegada';
+  } else if (passo === 'pegadona') {
+    const medida = feitos.has('pegadona');
+    alvo = medida ? LUGARES_PEGADAS.posto : LUGARES_PEGADAS.pegadona;
+    texto = medida
+      ? 'Conte ao dragão-folha o que você descobriu. Chegue perto dele e aperte E.'
+      : 'Apareceu uma pegada gigante perto do farol! Chegue perto e aperte E para medir.';
+    figura = medida ? 'pinheiro' : 'pegada';
   } else {
     return null;
   }
 
-  const quadrado = quadradoDe(alvo.x, alvo.z);
-  const rumo = rumoEntre ? rumoEntre(pos, alvo) : null;
-  const naFolha = folhaDe(alvo.x) === folhaDe(pos.x);
-  return {
-    id: 'alem',
-    texto,
-    guia: nivel === 'passeio' && naFolha ? { x: alvo.x, y: Math.max(0, alturaDaIlhaDasPegadas(alvo.x, alvo.z)) + 2.5, z: alvo.z } : null,
-    quadrado: nivel === 'desafio' ? null : quadrado,
-    rumo,
-    marco: nivel === 'desafio' ? null : { x: alvo.x, z: alvo.z, figura, rotulo: quadrado },
-  };
+  return pistaDoPasso({
+    estado, titulo: tituloDoPasso('pegadas', passo), texto, alvo, figura, rumoEntre,
+    y: Math.max(0, alturaDaIlhaDasPegadas(alvo.x, alvo.z)) + 2.5,
+  });
 }
 
 /** Conversa com o dragão-folha no posto do vale (ou conclui a ilha depois da pegadona). */
 export function conversarComFolhaNoVale(estado, { rumoEntre } = {}) {
   const p = estadoPegadas(estado);
   if (p.etapa === 'amigo') {
-    const novo = atualizarEstadoIlha(estado, 'pegadas', { etapa: 'trilhas' }, { daVez: 'pegadas' });
+    // Dá para medir as pegadas antes da conversa: aí a história já segue para o filhotinho.
+    const jaMediu = trilhasDoNivel(estado?.nivel ?? 'aventura').every(t => p.feitos.includes(t.id));
+    const novo = atualizarEstadoIlha(estado, 'pegadas', { etapa: jaMediu ? 'filhote' : 'trilhas' }, { daVez: 'pegadas' });
+    const fala = jaMediu ? FALAS_FASE2.trilhasJaMedidas : FALAS_FASE2.amigoInicio;
     return {
       estado: novo,
-      fala: FALAS_FASE2.amigoInicio,
-      eventos: [{ tipo: 'falaIlha', texto: FALAS_FASE2.amigoInicio, falante: FALANTE_FOLHA, duracao: 8 }, { tipo: 'salvar' }],
+      fala,
+      eventos: [{ tipo: 'falaIlha', texto: fala, falante: FALANTE_FOLHA, duracao: 8 }, { tipo: 'salvar' }],
     };
   }
   if (p.etapa === 'pegadona' && p.feitos.includes('pegadona')) {

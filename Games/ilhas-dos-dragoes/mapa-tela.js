@@ -200,6 +200,15 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
     return el;
   }
 
+  /** A marca da pista de agora. No Desafio ela fica escondida, menos no “Além da névoa”. */
+  function marcaDaPista(estado) {
+    const { id, marco } = textoDaPista(estado.pistaAtual ?? pistaAtual(estado), estado, estado.nivel) ?? {};
+    if (!marco || folhaDe(marco.x) !== pagina || (estado.nivel === 'desafio' && id !== 'alem')) return [];
+    return [iconeNoMapa({
+      x: marco.x, z: marco.z, figura: marco.figura || 'dragao', classe: 'mapa__marca--pista', rotulo: marco.rotulo,
+    })];
+  }
+
   function renderizar(estado) {
     if (!canvas || !camadaMarcas) return;
     estadoAtual = estado;
@@ -251,6 +260,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
         nomeEl.textContent = ilha.nome;
         marcas.push(nomeEl);
       }
+      marcas.push(...marcaDaPista(estado));
       if (estado.alfinete && folhaDe(estado.alfinete.x) === 2) {
         marcas.push(iconeNoMapa({
           x: estado.alfinete.x,
@@ -280,36 +290,30 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
         }
       }
       if (elLista) {
-        const itens = [];
-        for (const ilha of ilhasNoMapa) {
+        // A ordem em que as ilhas se abrem, e o que falta para abrir cada uma.
+        const itens = (alem()?.caminhoDasIlhas?.(estado) ?? []).map((ilha) => {
           const li = document.createElement('li');
+          li.className = `ilha-caminho ilha-caminho--${ilha.situacao}`;
           const img = document.createElement('img');
           img.src = `/figuras/dragoes/${ilha.figura}.svg`;
           img.alt = '';
+          const nome = document.createElement('div');
           const b = document.createElement('b');
           b.textContent = ilha.nome;
-          const bar = document.createElement('span');
-          bar.className = 'barrinha';
-          const fill = document.createElement('i');
-          fill.style.width = `${progressoDaIlha(estado, ilha.id)}%`;
-          bar.append(fill);
-          li.append(img, b, bar);
-          itens.push(li);
-        }
-        const faltam = ILHAS_DA_FOLHA_2.filter(i => i.id !== 'pegadas' && !mesaFeita.includes(i.id)).length;
-        for (let k = 0; k < faltam; k += 1) {
-          const li = document.createElement('li');
-          li.className = 'nevoa';
-          const img = document.createElement('img');
-          img.src = '/figuras/dragoes/nevoa.svg';
-          img.alt = '';
-          const b = document.createElement('b');
-          b.textContent = '???';
-          const span = document.createElement('span');
-          span.textContent = 'ainda tem névoa demais';
-          li.append(img, b, span);
-          itens.push(li);
-        }
+          const small = document.createElement('small');
+          small.textContent = ilha.texto;
+          nome.append(b, small);
+          li.append(img, nome);
+          if (ilha.situacao === 'aberta' && ilha.id !== 'nevoa') {
+            const bar = document.createElement('span');
+            bar.className = 'barrinha';
+            const fill = document.createElement('i');
+            fill.style.width = `${progressoDaIlha(estado, ilha.id)}%`;
+            bar.append(fill);
+            li.append(bar);
+          }
+          return li;
+        });
         elLista.replaceChildren(...itens);
       }
       return;
@@ -377,18 +381,7 @@ export function criarMapaTela({ aoFechar, aoAlternarAlfinete } = {}) {
       marcas.push(nomeEl);
     }
 
-    // Marca da pista atual (visível em Passeio e Aventura, oculta em Desafio)
-    const idPista = estado.pistaAtual ?? pistaAtual(estado);
-    const infoPista = textoDaPista(idPista, estado, estado.nivel);
-    if (estado.nivel !== 'desafio' && infoPista.marco) {
-      marcas.push(iconeNoMapa({
-        x: infoPista.marco.x,
-        z: infoPista.marco.z,
-        figura: infoPista.marco.figura || 'dragao',
-        classe: 'mapa__marca--pista',
-        rotulo: infoPista.marco.rotulo,
-      }));
-    }
+    marcas.push(...marcaDaPista(estado));
 
     // Marca da passagem na página A–H depois da 1.ª travessia
     if (estado.alem?.aberta && !['chamado', 'passagem'].includes(estado.alem.etapa)) {

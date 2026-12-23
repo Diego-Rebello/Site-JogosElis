@@ -61,7 +61,7 @@ describe('N4E — farol, concha, canto grave e fechamento', () => {
     const e = criarFixtureFase4('fim', { farois: ['pegadas', 'jardim', 'azul'], jardimEtapa: 'fim' });
     const p = pedacoAlem.promoverParaTresRumosSePronto(e);
     expect(p.alem.etapa).toBe('tres-rumos');
-    const pista = textoDaPistaAlem(p, 'desafio');
+    const pista = textoDaPistaAlem({ ...p, posicao: { x: 1094, y: 3, z: 20, modo: 'chao' } }, 'desafio');
     expect(pista.texto).toMatch(/Mesa do Mapa/i);
   });
 
@@ -74,12 +74,12 @@ describe('N4E — farol, concha, canto grave e fechamento', () => {
   it('Jardim e Buraco Azul funcionam nas duas ordens e misturados nos 3 níveis', () => {
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       // Ordem 1: Jardim pronto, começa Buraco Azul
-      const o1 = criarFixtureFase4('cores', { nivel, jardimEtapa: 'fim', farois: ['pegadas', 'jardim'] });
-      expect(textoDaPistaAlem(o1, nivel).texto).toMatch(/placa|vermelho|profundidade/i);
+      const o1 = criarFixtureFase4('cores', { nivel, jardimEtapa: 'fim', farois: ['pegadas', 'jardim'], posicao: { x: 1094, y: 3, z: 20, modo: 'chao' } });
+      expect(textoDaPistaAlem(o1, nivel).texto).toMatch(/poço azul/i);
 
       // Ordem 2: Buraco Azul pronto, começa Jardim
       const o2 = {
-        ...criarFixtureFase4('fim', { nivel, jardimEtapa: 'danca', jardimFeitos: [], jardimDados: {}, farois: ['pegadas', 'azul'] }),
+        ...criarFixtureFase4('fim', { nivel, jardimEtapa: 'danca', jardimFeitos: [], jardimDados: {}, farois: ['pegadas', 'azul'], posicao: { x: 1094, y: 3, z: 20, modo: 'chao' } }),
       };
       o2.alem = { ...o2.alem, daVez: 'jardim' };
       expect(textoDaPistaAlem(o2, nivel).texto).toMatch(/abelha/i);

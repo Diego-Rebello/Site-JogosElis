@@ -189,7 +189,7 @@ describe('Revisão da Fase 4 — a baleia', () => {
   it('a pista aponta primeiro para o filhote e, depois do 1.º Canto, para a saída', () => {
     const e = criarFixtureFase4('baleia');
     expect(pistaDaFase4(e, 'aventura').marco).toMatchObject({ x: F.x, z: F.z });
-    expect(pistaDaFase4(e, 'desafio').marco).toBeNull();
+    expect(pistaDaFase4(e, 'desafio').marco).toMatchObject({ x: F.x, z: F.z }); // o caminho é igual nos 3 níveis
   });
 
   it('o Canto só alcança 60 m; de longe, dica, e o filhote não vem', () => {
@@ -249,6 +249,7 @@ describe('Revisão da Fase 4 — som e pista', () => {
     const e = criarFixtureFase4('amigo');
     delete e.alem.ilhas.azul;
     e.alem = { ...e.alem, mesa: e.alem.mesa.filter(id => id !== 'azul'), daVez: 'jardim' };
-    for (const nivel of NIVEIS) expect(textoDaPistaAlem(e, nivel).texto).toMatch(/mais uma ilha/);
+    e.posicao = { x: 1094, y: 3, z: 20, modo: 'chao' };
+    for (const nivel of NIVEIS) expect(textoDaPistaAlem(e, nivel).texto).toMatch(/abrir o Buraco Azul/);
   });
 });

@@ -9,9 +9,8 @@ import {
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { quadradoDe } from './mundo.js';
 import { direcaoDoSol } from './tempo.js';
-import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol } from './alem-ilhas.js';
+import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol, pistaDoPasso, tituloDoPasso } from './alem-ilhas.js';
 import { promoverParaTresRumosSePronto } from './alem-fase5.js';
-import { rumoPorExtenso } from './falas.js';
 
 export const ETAPAS_JARDIM = Object.freeze([
   'amigo', 'danca', 'polen', 'noite', 'frutos', 'fujao', 'farol', 'rabo', 'fim',
@@ -518,81 +517,79 @@ export function pegarFlorJardim(estado) {
 // Pistas, ações de E e laço de atualização
 // ---------------------------------------------------------------------------------------------
 
+/** O que fazer agora no Jardim Gigante (o mesmo texto nos 3 níveis; o nível muda quantos botões há). */
 export function pistaDaFase3(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const j = estadoJardim(estado);
   if (j.etapa === 'fim') return null;
-  const pos = estado?.posicao ?? { x: 1094, z: 20 };
   const hora = estado?.relogio?.hora ?? 9;
+  const DORMIR = 'Vá à fogueira do acampamento e aperte E para dormir';
 
   let alvo = LUGARES_JARDIM.posto;
-  let texto = 'O dragão-nuvem espera no acampamento.';
+  let texto = '';
   let figura = 'nuvem';
 
   if (j.etapa === 'amigo') {
     alvo = PECAS_DO_ACAMPAMENTO.amigoNuvem;
+    texto = 'Fale com o dragão-nuvem, no acampamento. Chegue perto dele e aperte E.';
   } else if (j.etapa === 'danca') {
+    const boas = FLORES_DANCA.filter(f => f.boa);
+    const conta = `Você já achou ${boas.filter(f => j.feitos.includes(f.id)).length} de ${boas.length} flores.`;
+    figura = 'abelha';
     if (ehHoraAbelhaDormindo(hora)) {
       alvo = PECAS_DO_ACAMPAMENTO.fogueira;
-      texto = 'As abelhas dormem de noite. Que tal dormir também?';
+      texto = `As abelhas só dançam de dia. ${DORMIR} até de manhã.`;
       figura = 'barraca';
+    } else if (!viuADanca(estado)) {
+      alvo = LUGARES_JARDIM.colmeia;
+      texto = `Vá até a colmeia e aperte E para ver a dança da abelha. ${conta}`;
+    } else if (nivel === 'passeio' || j.dados?.enganoDanca) {
+      alvo = florAlvoAtualDanca(estado) ?? LUGARES_JARDIM.colmeia;
+      texto = `A flor com néctar é esta! Chegue perto dela e aperte E. ${conta}`;
     } else {
-      const florAlvo = florAlvoAtualDanca(estado);
-      const irAFlor = nivel === 'passeio' && florAlvo && viuADanca(estado);
-      alvo = irAFlor ? florAlvo : LUGARES_JARDIM.colmeia;
-      texto = irAFlor
-        ? 'Siga a seta até a flor com néctar!'
-        : 'A abelha está dançando! Vá até a colmeia.';
-      figura = 'abelha';
+      // Aqui a brincadeira é achar a flor pela dança. Se ela errar uma, a seta aparece.
+      alvo = null;
+      texto = `Voe para o lado que a abelha mostrou e aperte E perto da flor. Se errar, eu mostro o caminho. ${conta}`;
     }
   } else if (j.etapa === 'polen') {
     const passo = proximoDoPolen({ ...estado, nivel });
     const nomes = CORES_FLORES[passo.cor];
+    const { abertos, total } = fracaoDoJardim({ ...estado, nivel });
+    const conta = `Já abriram ${abertos} de ${total} botões.`;
     alvo = passo.alvo;
-    if (passo.tipo === 'pegar') texto = `Encoste em uma flor aberta ${nomes.nome} para pegar o pólen.`;
-    else if (passo.tipo === 'levar') texto = 'Leve o pólen até um botão da mesma cor.';
-    else if (passo.tipo === 'rajada') texto = 'Os botões com espinhos só abrem com vento. Sopre com a Rajada (R) perto do dragão-nuvem!';
-    else texto = 'O dragão-nuvem tem uma pergunta sobre o jardim. Fale com ele!';
+    if (passo.tipo === 'pegar') texto = `Encoste em uma flor aberta ${nomes.nome} para pegar o pólen. ${conta}`;
+    else if (passo.tipo === 'levar') texto = `Leve o pólen até um botão ${nomes.masc}: é só encostar nele. ${conta}`;
+    else if (passo.tipo === 'rajada') texto = `Os botões com espinhos só abrem com vento. Perto do dragão-nuvem, aperte R para soprar! ${conta}`;
+    else texto = 'O dragão-nuvem tem uma pergunta para você. Chegue perto dele e aperte E.';
     figura = 'flor-gigante';
   } else if (j.etapa === 'noite') {
     const abriu = ehHoraFlorDaNoite(hora);
     alvo = abriu ? LUGARES_JARDIM.florDaNoite : PECAS_DO_ACAMPAMENTO.fogueira;
     texto = abriu
-      ? 'A flor branca abriu! Chegue pertinho dela com a Luz da lua.'
-      : 'Uma flor branca só abre de noite. Volte depois das 19 horas!';
+      ? 'A flor branca abriu! Chegue pertinho dela e espere um pouco: a sua Luz da lua chama as mariposas.'
+      : `A flor branca só abre de noite. ${DORMIR} até a noite.`;
     figura = 'flor-da-noite';
   } else if (j.etapa === 'frutos') {
     alvo = PECAS_DO_ACAMPAMENTO.fogueira;
-    texto = 'Durma no acampamento. De manhã, o jardim vai ter novidade!';
+    texto = `Os frutos nascem de manhã. ${DORMIR}.`;
     figura = 'fruto';
   } else if (j.etapa === 'fujao') {
     alvo = LUGARES_JARDIM.moita;
-    texto = 'Uma moita está se mexendo perto do farol…';
+    texto = 'Tem alguém escondido na moita que se mexe, perto do farol. Chegue perto e aperte E.';
     figura = 'dragao';
   } else if (j.etapa === 'farol') {
     alvo = LUGARES_JARDIM.farol;
-    texto = 'Acenda o farol com o Sopro de brasa.';
+    texto = 'Hora de acender o farol! Chegue perto dele e aperte E.';
     figura = 'farol';
   } else if (j.etapa === 'rabo') {
     alvo = LUGARES_JARDIM.rabo;
-    texto = 'Suba bem alto e olhe as flores amassadas. Que forma é essa?';
+    texto = 'Há flores amassadas no chão. Voe bem alto em cima delas para ver que forma é essa.';
     figura = 'flor-gigante';
   }
 
-  const quadrado = quadradoDe(alvo.x, alvo.z);
-  const rumo = rumoEntre ? rumoEntre(pos, alvo) : null;
-  const naFolha = folhaDe(alvo.x) === folhaDe(pos.x);
-  return {
-    id: 'alem',
-    texto: rumo && nivel === 'aventura' && texto === 'Leve o pólen até um botão da mesma cor.'
-      ? `Leve o pólen até um botão da mesma cor, a ${rumoPorExtenso(rumo)} daqui.`
-      : texto,
-    guia: nivel === 'passeio' && naFolha
-      ? { x: alvo.x, y: Math.max(0, alturaDoJardimGigante(alvo.x, alvo.z)) + 4.5, z: alvo.z }
-      : null,
-    quadrado: nivel === 'desafio' ? null : quadrado,
-    rumo,
-    marco: nivel === 'desafio' ? null : { x: alvo.x, z: alvo.z, figura, rotulo: quadrado },
-  };
+  return pistaDoPasso({
+    estado, titulo: tituloDoPasso('jardim', j.etapa), texto, alvo, figura, rumoEntre,
+    y: alvo ? Math.max(0, alturaDoJardimGigante(alvo.x, alvo.z)) + 4.5 : 0,
+  });
 }
 
 export function candidatosAcaoJardim(estado) {

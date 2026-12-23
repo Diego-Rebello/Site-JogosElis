@@ -274,8 +274,8 @@ describe('as falas e as dicas', () => {
 
   it('as pistas dizem o rumo por extenso, e não a letra da bússola', () => {
     for (const etapa of ['trilhas', 'filhote']) {
-      const texto = textoDaPista('alem', naEtapa(etapa), 'aventura').texto;
-      expect(texto).toMatch(/a (norte|sul|leste|oeste|nordeste|noroeste|sudeste|sudoeste) daqui/);
+      const { onde } = textoDaPista('alem', { ...naEtapa(etapa), posicao: { x: 1094, y: 3, z: 20, modo: 'chao' } }, 'aventura');
+      expect(onde).toMatch(/^Vá para o (norte|sul|leste|oeste|nordeste|noroeste|sudeste|sudoeste): \d+ metros, quadrado \w\d\.$/);
     }
   });
 

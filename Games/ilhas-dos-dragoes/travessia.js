@@ -164,10 +164,10 @@ export function pedidoDaMesa(id, nivel = 'aventura') {
   const q = quadradoDoLugar(id);
   if (nivel === 'passeio') return 'Clique no quadrado que está piscando.';
   const quem = l.meio ? 'O meio dela fica' : 'Fica'; // uma ilha ocupa vários quadrados
-  if (nivel === 'aventura') return `${quem} no quadrado ${q}. Onde ele está no mapa?`;
-  if (!l.de) return `${quem} na primeira coluna desta folha, na linha ${LINHA(q)}.`;
+  if (nivel === 'aventura') return `${quem} no quadrado ${q}. Clique nesse quadrado do mapa.`;
+  if (!l.de) return `${quem} na primeira coluna desta folha, na linha ${LINHA(q)}. Clique nesse quadrado do mapa.`;
   const de = POR_ID[l.de];
-  return `${quem} ${caminhoPorExtenso(quadradoDoLugar(l.de), q)} d${de.artigo} ${curto(de)}.`;
+  return `${quem} ${caminhoPorExtenso(quadradoDoLugar(l.de), q)} d${de.artigo} ${curto(de)}. Clique nesse quadrado do mapa.`;
 }
 
 /** A conta por extenso: a pergunta do Desafio e o resumo que os outros níveis só leem. */

@@ -71,7 +71,7 @@ describe('o farol apagado diz o que fazer', () => {
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       const fala = falaDoFarolFrio(noFarol({ etapa: 'acampamento' }, nivel), 'pegadas', { rumoEntre });
       expect(fala).toContain('barraca');
-      expect(fala).toContain('Vá para o oeste.');
+      expect(fala).toMatch(/Vá para o oeste: \d+ metros, quadrado J5\./);
     }
   });
 
@@ -80,7 +80,7 @@ describe('o farol apagado diz o que fazer', () => {
       noFarol({ etapa: 'pegadas', mesa: MESA, ilhas: { pegadas: { etapa, feitos, dados: {} } } }), 'pegadas', { rumoEntre },
     );
     expect(em('amigo')).toContain('dragão-folha');
-    expect(em('trilhas')).toMatch(/pegadas no quadrado \w\d.*Vá para o/);
+    expect(em('trilhas')).toMatch(/Meça as pegadas.*aperte E.*Vá para o .*quadrado \w\d/);
     expect(em('filhote', ['fina', 'gordinha', 'redonda'])).toContain('filhotinho');
     expect(em('fujao')).toContain('moita');
   });

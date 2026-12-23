@@ -116,7 +116,7 @@ describe('N1A — pistas, cartão e ativos', () => {
     const concluida = pedacoAlem.concluirFolhaRasgada(base).estado;
     expect(concluida.alem.etapa).toBe('passagem');
     expect(pistaAtual(concluida)).toBe('alem');
-    expect(textoDaPista('alem', concluida, 'desafio').texto).toBe('A passagem fica no quadrado H5.');
+    expect(textoDaPista('alem', concluida, 'desafio')).toMatchObject({ quadrado: 'H5', texto: expect.stringContaining('parede branca') });
     expect(textoDaPista('alem', concluida, 'passeio').guia).toBeTruthy();
 
     const depois = criarFixtureAlem({ alem: criarAlem('acampamento'), posicao: { x: 0, z: 250 } });

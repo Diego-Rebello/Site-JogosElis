@@ -1,3 +1,4 @@
+import { textoDaPista } from './pistas.js';
 import { alem } from './alem-ponte.js';
 import { casas } from './casas-ponte.js';
 import { contagens, distanciaAteIlhasDoCeu } from './caderno.js';
@@ -56,6 +57,9 @@ export function criarHud({
   const elCadeado = document.getElementById('hud-cadeado');
   const elPistaTexto = document.getElementById('hud-pista-texto');
   const elPista = document.getElementById('hud-pista');
+  const elPistaOnde = document.getElementById('hud-pista-onde');
+  const elPistaOndeTexto = document.getElementById('hud-pista-onde-texto');
+  const elPistaSeta = document.getElementById('hud-pista-seta');
   const elDescoberta = document.getElementById('hud-descoberta');
   const elDescobertaImg = document.getElementById('hud-descoberta-img');
   const elDescobertaTitulo = document.getElementById('hud-descoberta-titulo');
@@ -317,7 +321,9 @@ export function criarHud({
     alem()?.atualizarHudAlem?.(raiz, estado);
     const perguntaAberta = Boolean(exp?.perguntaParte2Aberta?.());
 
-    const { dragao, posicao, estrelas, poderes, pistaTexto, avisoDescoberta } = estado;
+    const { dragao, posicao, estrelas, poderes, avisoDescoberta } = estado;
+    const infoPista = estado.pistaAtual === 'alem' ? textoDaPista('alem', estado, estado.nivel) : null;
+    const pistaTexto = infoPista?.texto ?? estado.pistaTexto;
 
     if (dragao.nome !== ultimoNome) {
       ultimoNome = dragao.nome;
@@ -449,11 +455,27 @@ export function criarHud({
       );
     }
 
-    if (pistaTexto !== ultimaPista && elPistaTexto) {
-      ultimaPista = pistaTexto;
+    // No “Além da névoa” a pista tem título (a ilha e o passo) e uma linha com a seta e a distância.
+    const tituloPista = infoPista?.titulo ?? 'Pista da Coruja';
+    const chavePista = `${tituloPista}|${pistaTexto}`;
+    if (chavePista !== ultimaPista && elPistaTexto) {
+      ultimaPista = chavePista;
       const strong = document.createElement('strong');
-      strong.textContent = 'Pista da Coruja: ';
+      strong.textContent = infoPista?.titulo ? tituloPista : `${tituloPista}: `;
+      elPista?.classList.toggle('hud-pista--passo', Boolean(infoPista?.titulo));
       elPistaTexto.replaceChildren(strong, document.createTextNode(pistaTexto || 'Explore as ilhas!'));
+    }
+
+    if (elPistaOnde) {
+      const onde = infoPista?.onde ?? '';
+      elPistaOnde.hidden = !onde;
+      if (elPistaOndeTexto && elPistaOndeTexto.textContent !== onde) elPistaOndeTexto.textContent = onde;
+      const marco = onde ? infoPista?.marco : null;
+      if (elPistaSeta && marco) {
+        // A seta gira com ela: para cima é em frente.
+        const graus = (Math.atan2(marco.x - posicao.x, -(marco.z - posicao.z)) * 180) / Math.PI;
+        elPistaSeta.style.transform = `rotate(${Math.round(graus - posicao.direcao)}deg)`;
+      }
     }
 
     const avisoVisivel = avisoAtual ?? avisoDescoberta;

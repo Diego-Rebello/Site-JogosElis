@@ -82,7 +82,7 @@ export function renderizarPainelTresRumos({
   pIntro.style.margin = '0';
   pIntro.textContent = nivel === 'passeio'
     ? 'As três linhas já estão traçadas. Clique no quadrado onde elas se cruzam!'
-    : 'Para onde a névoa corria em cada farol?';
+    : 'A névoa dos três faróis corre para a ilha escondida. Escolha o lado de cada linha até as três se cruzarem no mesmo lugar.';
   wrap.append(pIntro);
 
   // A dica (ou o “se cruzam”) vem logo depois do título: embaixo dos faróis, no Desafio, ela ficava fora da tela.

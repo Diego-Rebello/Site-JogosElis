@@ -13,7 +13,9 @@ import {
   ABERTURA_RECIFE, BURACO_AZUL, CAVERNA_AZUL, CORES_ABSORCAO, GRUPOS_LUZES_AZUL, GRUPOS_LUZES_PASSEIO,
   LUGARES_AZUL, POCO_AZUL, fatorCorNaProfundidade, raioLivreNoPoco,
 } from './buraco-azul.js';
-import { atualizarEstadoIlha, estadoDaIlha, marcarFeitoIlha, noAlcanceDoFarol } from './alem-ilhas.js';
+import {
+  atualizarEstadoIlha, estadoDaIlha, marcarFeitoIlha, noAlcanceDoFarol, pistaDoPasso, tituloDoPasso,
+} from './alem-ilhas.js';
 import { promoverParaTresRumosSePronto } from './alem-fase5.js';
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
@@ -137,54 +139,50 @@ export function orientarNoFundoDoPoco(estado) {
   return { ...estado, posicao: { ...p, direcao } };
 }
 
-/** Pistas da Coruja da Fase 4 (Apêndice A.1). */
+/** O que fazer agora no Buraco Azul (o nível muda só o que se anota nas cores). */
 export function pistaDaFase4(estado, nivel = 'aventura', { rumoEntre } = {}) {
   const a = estadoAzul(estado);
-  const p = estado?.posicao ?? { x: 0, z: 0 };
-  const naFolha = folhaDe(p.x) === 2;
-  const montar = (texto, alvo, figura = 'anel-de-coral', { forcarSemMarco = false } = {}) => {
-    const quad = alvo ? quadradoDe(alvo.x, alvo.z) : null;
-    const rumo = alvo && rumoEntre ? rumoEntre(p, alvo) : null;
-    return {
-      id: 'alem',
-      texto,
-      guia: nivel === 'passeio' && naFolha && alvo ? { x: alvo.x, y: (alvo.y ?? 2) + 1.5, z: alvo.z } : null,
-      quadrado: nivel === 'desafio' || forcarSemMarco ? null : quad,
-      rumo,
-      marco: nivel === 'desafio' || forcarSemMarco || !alvo ? null : { x: alvo.x, z: alvo.z, figura, rotulo: quad },
-    };
-  };
+  const montar = (texto, alvo, figura = 'anel-de-coral') => pistaDoPasso({
+    estado, titulo: tituloDoPasso('azul', a.etapa), texto, alvo, figura, rumoEntre, y: (alvo.y ?? 2) + 1.5,
+  });
   switch (a.etapa) {
     case 'amigo':
-      return montar('O dragão-d’água espera no acampamento.', PECAS_DO_ACAMPAMENTO.amigoAgua, 'gota');
+      return montar('Fale com o dragão-d’água, no acampamento. Chegue perto dele e aperte E.', PECAS_DO_ACAMPAMENTO.amigoAgua, 'gota');
     case 'cores': {
+      const cores = ['vermelho', 'amarelo', 'verde'];
+      const anotadas = coresAnotadasAzul(estado);
+      const falta = cores.filter(c => !Number.isFinite(anotadas[c]));
       if (nivel === 'passeio') {
-        return montar('Desça com a placa de corais e olhe o vermelho.', LUGARES_AZUL.poco, 'cores');
+        return montar('Mergulhe no poço azul: segure Shift e desça até 15 metros.', LUGARES_AZUL.poco, 'cores');
       }
       if (nivel === 'aventura') {
-        return montar('Desça e aperte E quando o vermelho ficar cinza.', LUGARES_AZUL.poco, 'cores');
+        return montar('Mergulhe no poço azul: segure Shift para descer. Quando o vermelho ficar cinza, aperte E.', LUGARES_AZUL.poco, 'cores');
       }
-      return montar('Desça e anote em que profundidade cada cor some.', LUGARES_AZUL.poco, 'cores');
+      return montar(`Mergulhe no poço azul: segure Shift para descer. Quando uma cor ficar cinza, aperte E para anotar. Falta: ${falta.join(', ')}.`, LUGARES_AZUL.poco, 'cores');
     }
     case 'caverna':
-      if (nivel === 'passeio') {
-        return montar('Há uma caverna na parede. Siga a seta!', LUGARES_AZUL.caverna, 'estalactite');
-      }
-      return montar('Há uma caverna na parede, a uns 26 metros de fundo.', LUGARES_AZUL.caverna, 'estalactite');
-    case 'luzes':
-      return montar('Apague a lanterna com o E e siga as luzinhas.', gruposLuzesDoNivel(nivel)[Math.min(5, a.dados?.luzAtual ?? 0)], 'luzinhas');
-    case 'baleia': {
-      const texto = 'Um filhote de baleia não acha a saída. Use o Canto!';
-      // Primeiro ela acha o filhote; depois do 1.º Canto, a ajuda aponta a saída.
-      const alvo = a.dados?.ultimoCanto ? LUGARES_AZUL.abertura : lugarDoFilhoteDeBaleia(estado);
-      return montar(texto, alvo, 'baleinha', { forcarSemMarco: nivel === 'desafio' });
+      return montar('Entre na caverna, na parede do poço. Lá dentro, chegue perto das pedras do teto e aperte E.', LUGARES_AZUL.caverna, 'estalactite');
+    case 'luzes': {
+      const grupos = gruposLuzesDoNivel(nivel);
+      const n = Math.min(grupos.length - 1, a.dados?.luzAtual ?? 0);
+      return montar(
+        a.dados?.lanternaApagada
+          ? `Siga as luzinhas na água, uma por uma. Você já achou ${n} de ${grupos.length}.`
+          : 'Dentro do poço, aperte E para apagar a lanterna. Depois siga as luzinhas.',
+        grupos[n], 'luzinhas',
+      );
     }
+    case 'baleia':
+      // Primeiro ela acha o filhote; depois do 1.º Canto, a seta aponta a saída.
+      return a.dados?.ultimoCanto
+        ? montar('O filhote de baleia segue o seu Canto! Vá um pouco na frente dele, para a saída, e aperte E de novo.', LUGARES_AZUL.abertura, 'baleinha')
+        : montar('Um filhote de baleia está preso dentro do anel. Chegue perto dele e aperte E para cantar.', lugarDoFilhoteDeBaleia(estado), 'baleinha');
     case 'fujao':
-      return montar('Uma moita está se mexendo perto do farol…', LUGARES_AZUL.moita, 'gota');
+      return montar('Tem alguém escondido na moita que se mexe, perto do farol. Chegue perto e aperte E.', LUGARES_AZUL.moita, 'gota');
     case 'farol':
-      return montar('Acenda o farol com o Sopro de brasa.', LUGARES_AZUL.farol, 'farol');
+      return montar('Hora de acender o farol! Chegue perto dele e aperte E.', LUGARES_AZUL.farol, 'farol');
     case 'canto':
-      return montar('Use o Canto mais uma vez… e escute.', LUGARES_AZUL.farol, 'baleia');
+      return montar('Perto do farol, aperte E para usar o Canto mais uma vez. Depois escute.', LUGARES_AZUL.farol, 'baleia');
     default:
       return null;
   }

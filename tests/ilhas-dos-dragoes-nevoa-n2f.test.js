@@ -50,7 +50,7 @@ describe('N2F — fechamento da Fase 2', () => {
     });
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       const p = textoDaPista('alem', base, nivel);
-      expect(p.texto).toBe('Na Mesa do Mapa cabem mais duas ilhas. Qual vai ser a primeira?');
+      expect(p.texto).toMatch(/abrir o Jardim Gigante.*Mesa do Mapa.*aperte E/);
     }
     const depois = criarFixtureAlem({
       alem: criarAlem('duas-ilhas', {
@@ -65,7 +65,7 @@ describe('N2F — fechamento da Fase 2', () => {
     });
     for (const nivel of ['passeio', 'aventura', 'desafio']) {
       const p = textoDaPista('alem', depois, nivel);
-      expect(p.texto).toBe('Na Mesa do Mapa ainda cabe mais uma ilha. Vamos lá?');
+      expect(p.texto).toMatch(/abrir o Buraco Azul.*Mesa do Mapa.*aperte E/);
       expect(p.marco === null || typeof p.marco === 'object').toBe(true);
       expect(p.guia === null || typeof p.guia === "object").toBe(true);
     }
