@@ -481,6 +481,40 @@ export function gravarSalvo(estado, armazenamento) {
   }
 }
 
+/**
+ * Quem grava o mundo nesta página. Com o jogo aberto em duas abas, a que ficou para trás gravava o mundo velho por
+ * cima do novo ao ser fechada. Por isso cada aba só grava por cima do que ela mesma leu ou gravou.
+ */
+export function criarGravador(armazenamento) {
+  const ler = () => {
+    try {
+      return armazenamento?.getItem(CHAVE_SALVO) ?? null;
+    } catch {
+      return undefined; // bloqueado: não dá para saber
+    }
+  };
+  let conhecido = ler();
+  const mudouFora = () => {
+    const agora = ler();
+    return agora !== undefined && conhecido !== undefined && agora !== conhecido;
+  };
+  return {
+    /** Outra aba gravou (ou apagou) o mundo depois desta. */
+    mudouFora,
+    /** `'ok'`, `'outra-aba'` (não gravou, para não perder o avanço de lá) ou `'falhou'`. */
+    gravar(estado) {
+      if (mudouFora()) return 'outra-aba';
+      if (!gravarSalvo(estado, armazenamento)) return 'falhou';
+      conhecido = ler();
+      return 'ok';
+    },
+    /** Esta aba trocou o que está guardado de propósito (Novo jogo). */
+    aceitarAtual() {
+      conhecido = ler();
+    },
+  };
+}
+
 export function nomeArquivoCopia(nomeDragao, data = new Date()) {
   const limpo = String(nomeDragao || 'faisca')
     .normalize('NFD')

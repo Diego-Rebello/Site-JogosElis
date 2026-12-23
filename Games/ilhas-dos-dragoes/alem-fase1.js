@@ -24,6 +24,7 @@ import {
   LUGARES_DA_MESA, PASSAGEM, PECAS_DO_ACAMPAMENTO, RAIO_DO_E,
   contaDoLugar, dicaDoQuadrado, lugaresDaMesaPara, quadradoDoLugar, saidaDaPassagem, textoDaConta,
 } from './travessia.js';
+import { rumoPorExtenso } from './falas.js';
 import { dormir as avancarDormir } from './tempo.js';
 
 export const FALA_CORTINA_PRIMEIRA = 'Tudo ficou branquinho… e morninho, como um sopro.';
@@ -56,14 +57,14 @@ export const PISTAS_DO_ALEM = Object.freeze({
     desafio: 'A passagem fica no quadrado H5.',
   }),
   acampamento: Object.freeze({
-    passeio: 'Uma ilha que não está em mapa nenhum! Pouse na praia, perto da barraca.',
-    aventura: 'Uma ilha que não está em mapa nenhum! Pouse na praia, perto da barraca.',
-    desafio: 'Uma ilha que não está em mapa nenhum! Pouse na praia, perto da barraca.',
+    passeio: 'Uma ilha que não está em mapa nenhum! Procure a barraca na praia do oeste e pouse perto dela.',
+    aventura: 'Uma ilha que não está em mapa nenhum! Procure a barraca na praia do oeste e pouse perto dela.',
+    desafio: 'Uma ilha que não está em mapa nenhum! Procure a barraca na praia do oeste e pouse perto dela.',
   }),
   mesa: Object.freeze({
-    passeio: 'Chegue perto da Mesa do Mapa e aperte E.',
-    aventura: 'Chegue perto da Mesa do Mapa e aperte E.',
-    desafio: 'Chegue perto da Mesa do Mapa e aperte E.',
+    passeio: 'No acampamento, chegue perto da Mesa do Mapa e aperte E.',
+    aventura: 'No acampamento, chegue perto da Mesa do Mapa e aperte E.',
+    desafio: 'No acampamento, chegue perto da Mesa do Mapa e aperte E.',
   }),
   pegadas: Object.freeze({
     passeio: 'Fale com o dragão-folha, no acampamento.',
@@ -219,6 +220,25 @@ export function textoDaPistaAlem(estado, nivel = 'aventura', { lugarPorId, rumoE
       rotulo: quadrado,
     },
   };
+}
+
+/**
+ * O farol ainda apagado: diz que ele é o fim da aventura da ilha e o que fazer agora, com o lado para onde ir.
+ * “Ainda falta alguma coisa” sozinho deixava a criança rodando em volta do farol, sobretudo no Desafio, que não tem
+ * seta nem marca no mapa.
+ */
+export function falaDoFarolFrio(estado, ilha, { rumoEntre } = {}) {
+  const nivel = estado?.nivel ?? 'aventura';
+  // Com duas ilhas abertas, vale a aventura da ilha deste farol.
+  const daqui = estado?.alem?.mesa?.includes?.(ilha) ? { ...estado, alem: { ...estado.alem, daVez: ilha } } : estado;
+  const pista = textoDaPistaAlem(daqui, nivel, { rumoEntre });
+  const alvo = textoDaPistaAlem(daqui, 'aventura', { rumoEntre }).marco; // no Desafio a pista não traz o lugar
+  const p = estado?.posicao;
+  const longe = alvo && p && Math.hypot(alvo.x - p.x, alvo.z - p.z) > 25;
+  const rumo = longe && rumoEntre ? rumoPorExtenso(rumoEntre(p, alvo)) : '';
+  const onde = rumo && !pista.texto.includes(` ${rumo} daqui`) ? ` Vá para o ${rumo}.` : '';
+  const oQueFazer = pista.texto.replace(/^Uma ilha que não está em mapa nenhum! /, '');
+  return `Este farol só acende no fim da aventura da ilha. Agora: ${oQueFazer}${onde}`;
 }
 
 /** Fecha a etapa `chamado` quando ela confirma “Vou procurar a outra metade!”. */

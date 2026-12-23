@@ -13,7 +13,7 @@ import {
   ABERTURA_RECIFE, BURACO_AZUL, CAVERNA_AZUL, CORES_ABSORCAO, GRUPOS_LUZES_AZUL, GRUPOS_LUZES_PASSEIO,
   LUGARES_AZUL, POCO_AZUL, fatorCorNaProfundidade, raioLivreNoPoco,
 } from './buraco-azul.js';
-import { atualizarEstadoIlha, estadoDaIlha, marcarFeitoIlha } from './alem-ilhas.js';
+import { atualizarEstadoIlha, estadoDaIlha, marcarFeitoIlha, noAlcanceDoFarol } from './alem-ilhas.js';
 import { promoverParaTresRumosSePronto } from './alem-fase5.js';
 import { alturaDoTerreno, quadradoDe } from './mundo.js';
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
@@ -79,7 +79,6 @@ export const FALAS_FASE4 = Object.freeze({
   maeRespondeu: 'A mãe respondeu lá de fora, a oeste!',
   saltoBaleias: 'Que salto lindo! Mãe e filhote juntos de novo!',
   fujao: 'Surpresa! Eu segui você!',
-  farolFrioAntes: 'Este farol está tão frio… Ainda falta alguma coisa nesta ilha.',
   farolFrio: 'Este farol está tão frio… Sopra com a gente?',
   farolAceso: 'Olhe! A névoa está correndo para algum lugar…',
   cantoGrave: 'Essa primeira foi a baleia. Mas e a outra, tão grave? Isso não é baleia…',
@@ -687,7 +686,7 @@ export function candidatosAcaoAzul(estado) {
   if (a.etapa === 'fujao' && dist(LUGARES_AZUL.moita) <= RAIO_DO_E_AZUL.moita && Math.abs(p.y - LUGARES_AZUL.moita.altura) <= 8) {
     cands.push({ dist: dist(LUGARES_AZUL.moita), acao: { tipo: 'alem-fujao-azul', rotulo: 'E: olhar a moita' } });
   }
-  if (dist(LUGARES_AZUL.farol) <= RAIO_DO_E_AZUL.farol && Math.abs(p.y - LUGARES_AZUL.farol.altura) <= 16) {
+  if (dist(LUGARES_AZUL.farol) <= RAIO_DO_E_AZUL.farol && noAlcanceDoFarol(p.y, LUGARES_AZUL.farol.altura)) {
     if (a.etapa === 'farol') {
       cands.push({ dist: dist(LUGARES_AZUL.farol), acao: { tipo: 'alem-farol-azul', rotulo: 'E: acender o farol' } });
     } else if (!estado?.alem?.farois?.includes?.('azul')) {

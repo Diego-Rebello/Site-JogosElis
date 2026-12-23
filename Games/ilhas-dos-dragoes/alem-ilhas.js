@@ -36,6 +36,12 @@ export const FAROIS_ALEM = Object.freeze({
   azul: Object.freeze({ id: 'azul', nome: 'Buraco Azul', x: ILHAS_DO_ALEM.buracoAzul.x, z: ILHAS_DO_ALEM.buracoAzul.z }),
 });
 
+/**
+ * O E vale do pé do farol (`chao`) até um pouco acima da lanterna, que fica a 19 m: o natural é voar até a luz e
+ * soprar nela, e lá em cima o E só soltava fogo no ar.
+ */
+export const noAlcanceDoFarol = (y, chao) => y >= chao - 14 && y <= chao + 30;
+
 /** Rumo de bússola (0 = N, 90 = L, 180 = S, 270 = O) de um farol até a Ilha do Dragão-Névoa. */
 export function rumoDoFarol(id) {
   const f = FAROIS_ALEM[id];

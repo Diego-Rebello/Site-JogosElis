@@ -114,6 +114,9 @@ export const FALAS_MIRANTE = Object.freeze({
   mapa: 'O mapa desta ilha apareceu! Aperte M para ver.',
 });
 
+/** O navegador recusou gravar: sem este aviso, ela jogava horas e perdia tudo ao fechar. */
+export const AVISO_NAO_SALVOU = 'O jogo não está conseguindo guardar o seu mundo. Chame um adulto!';
+
 export const AVISOS = Object.freeze({
   teto: 'O ar está fininho aqui em cima!',
   longeNinho: 'Ainda sou pequeno para voar tão longe! Faltam {n} descobertas para eu crescer.',

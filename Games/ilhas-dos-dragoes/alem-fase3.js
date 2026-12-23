@@ -9,7 +9,7 @@ import {
 import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { quadradoDe } from './mundo.js';
 import { direcaoDoSol } from './tempo.js';
-import { atualizarEstadoIlha, estadoDaIlha } from './alem-ilhas.js';
+import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol } from './alem-ilhas.js';
 import { promoverParaTresRumosSePronto } from './alem-fase5.js';
 import { rumoPorExtenso } from './falas.js';
 
@@ -48,7 +48,6 @@ export const FALAS_FASE3 = Object.freeze({
   jardimAmanheceu: 'O jardim amanheceu diferente. Venha ver!',
   frutosAbertos: 'O jardim inteiro abriu e já tem frutos gigantes!',
   fujaoSaiu: 'Pssiu! Sou eu!',
-  farolFrioAntes: 'O farol está frio. Ainda falta alguma coisa nesta ilha.',
   farolAntes: 'Este farol está tão frio… Sopra com a gente?',
   farolAceso: 'Olhe! A névoa está correndo para algum lugar…',
   raboDescoberto: 'É a forma de um rabo… do tamanho de uma rua!',
@@ -643,7 +642,7 @@ export function candidatosAcaoJardim(estado) {
   }
   // Farol do Jardim
   const dfr = dist(LUGARES_JARDIM.farol);
-  if (dfr <= RAIO_JARDIM_E.farol && Math.abs(p.y - LUGARES_JARDIM.farol.altura) <= 14 && !farolAceso) {
+  if (dfr <= RAIO_JARDIM_E.farol && noAlcanceDoFarol(p.y, LUGARES_JARDIM.farol.altura) && !farolAceso) {
     if (j.etapa === 'farol') {
       lista.push({ dist: dfr, acao: { tipo: 'alem-farol-jardim', rotulo: 'E: acender o farol' } });
     } else {

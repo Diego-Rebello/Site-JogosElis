@@ -46,7 +46,7 @@ import {
 import { PODERES_INFO } from './poderes.js';
 import { SEGREDOS_DADOS, segredoBloqueadoPerto } from './segredos.js';
 import {
-  AVISOS, FALAS_COMECAR, FALAS_FESTIVAL, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
+  AVISOS, AVISO_NAO_SALVOU, FALAS_COMECAR, FALAS_FESTIVAL, FALAS_MIRANTE, PISTAS_TUTORIAL, formatarFala,
 } from './falas.js';
 import { ABAS_CADERNO, ENTRADAS, ENTRADA_POR_ID } from './dados.js';
 import { contagens } from './caderno.js';
@@ -63,6 +63,7 @@ import {
   acordarNoNinho,
   carregar,
   estrelasDoPassaporte,
+  criarGravador,
   gravarSalvo,
   lerSalvo,
   nomeArquivoCopia,
@@ -335,6 +336,7 @@ async function iniciarJogo() {
       salvoInicial = { ...salvoInicial, estado: acordarNoNinho(salvoInicial.estado) };
     }
   }
+  const gravador = criarGravador(window.localStorage);
   const expInicial = expansao();
   let bandoParte3 = null;
   let passoP3EmMedida = false;
@@ -2386,6 +2388,10 @@ async function iniciarJogo() {
   /** Da confirmação até a cortina abrir: o mundo para e nenhuma tecla vale. */
   let dormindo = false;
   let lembreteAberto = false;
+  /** Outra aba gravou o mundo depois desta: esta para e não grava mais. */
+  let outraAbaAberta = false;
+  /** Outro mundo já está guardado e a página vai recarregar: o `pagehide` não pode gravar o de agora por cima. */
+  let trocandoDeMundo = false;
   let armarioAberto = false;
   let cartaoFestivalAberto = false;
   let cartaoFinalAberto = false;
@@ -2441,7 +2447,7 @@ async function iniciarJogo() {
 
   /** Com qualquer uma destas abertas, o mundo e as falas ficam parados. */
   function temJanelaAberta() {
-    return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto
+    return pausado || avisoBreveAberto || confirmarAberto || dormirAberto || dormindo || lembreteAberto || outraAbaAberta
       || armarioAberto || cartaoFestivalAberto || cartaoFinalAberto || Boolean(nomeFilhoteEspecie)
       || cadernoTela.estaAberto() || mapaTela.estaAberto() || Boolean(folhaRasgadaTela?.estaAberta?.())
       || Boolean(mesaDoMapaTela?.estaAberta?.()) || Boolean(reguaTela?.estaAberta?.())
@@ -2635,10 +2641,26 @@ async function iniciarJogo() {
   }
 
   function salvarAgora() {
-    if (!podeSalvar || estado.etapa !== 'jogando') return false;
-    const ok = gravarSalvo(estado, window.localStorage);
-    if (ok) tempoSemSalvar = 0;
-    return ok;
+    if (!podeSalvar || trocandoDeMundo || estado.etapa !== 'jogando') return false;
+    tempoSemSalvar = 0; // se falhar, tenta de novo daqui a 15 s, e não a cada quadro
+    const resultado = gravador.gravar(estado);
+    if (resultado === 'outra-aba') avisarOutraAba();
+    if (resultado === 'falhou') mostrarAviso('nao-salvou', AVISO_NAO_SALVOU, 60);
+    return resultado === 'ok';
+  }
+
+  function avisarOutraAba() {
+    if (outraAbaAberta) return;
+    outraAbaAberta = true;
+    teclas.clear();
+    const tela = document.getElementById('tela-outra-aba');
+    if (tela) tela.hidden = false;
+    document.getElementById('btn-outra-aba-continuar')?.focus();
+  }
+
+  /** Ao voltar para esta aba, avisa logo, antes de ela jogar no mundo velho. */
+  function conferirOutraAba() {
+    if (podeSalvar && !modoDevEstado && !trocandoDeMundo && estado.etapa === 'jogando' && gravador.mudouFora()) avisarOutraAba();
   }
 
   function registrarPassaporteSePreciso(houveEvento = false) {
@@ -3784,8 +3806,8 @@ async function iniciarJogo() {
     }
     if (acao.tipo === 'alem-farol-frio') {
       const a = alem();
-      if (a?.FALAS_FASE2?.farolFrioAntes) {
-        mostrarConversaCoruja(a.FALAS_FASE2.farolFrioAntes, 7);
+      if (a?.falaDoFarolFrio) {
+        mostrarConversaCoruja(a.falaDoFarolFrio(estado, 'pegadas', { rumoEntre }), 12);
       }
       return;
     }
@@ -3815,8 +3837,8 @@ async function iniciarJogo() {
     }
     if (acao.tipo === 'alem-farol-frio-jardim') {
       const a = alem();
-      if (a?.FALAS_FASE3?.farolFrioAntes) {
-        mostrarConversaCoruja(a.FALAS_FASE3.farolFrioAntes, 7);
+      if (a?.falaDoFarolFrio) {
+        mostrarConversaCoruja(a.falaDoFarolFrio(estado, 'jardim', { rumoEntre }), 12);
       }
       return;
     }
@@ -3961,8 +3983,8 @@ async function iniciarJogo() {
     }
     if (acao.tipo === 'alem-farol-frio-azul') {
       const a = alem();
-      if (a?.FALAS_FASE4?.farolFrioAntes) {
-        mostrarConversaCoruja(a.FALAS_FASE4.farolFrioAntes, 7, a.FALANTE_AGUA);
+      if (a?.falaDoFarolFrio) {
+        mostrarConversaCoruja(a.falaDoFarolFrio(estado, 'azul', { rumoEntre }), 12);
       }
       return;
     }
@@ -4443,13 +4465,20 @@ async function iniciarJogo() {
   btnContinuarInicio?.addEventListener('click', () => {
     if (!salvoDisponivel) return;
     tocar('clique');
+    if (gravador.mudouFora()) { // jogou em outra aba com esta parada no começo: abre o mundo de lá
+      recarregarJogo({ continuar: true });
+      return;
+    }
     carregarEstadoJogavel(salvoDisponivel);
   });
 
   document.getElementById('btn-novo-jogo')?.addEventListener('click', () => {
     tocar('clique');
     const irNovo = () => {
-      if (podeSalvar) apagarMundo(window.localStorage);
+      if (podeSalvar) {
+        apagarMundo(window.localStorage);
+        gravador.aceitarAtual();
+      }
       salvoDisponivel = null;
       if (btnContinuarInicio) btnContinuarInicio.hidden = true;
       if (ilhasExtras().length > 0) {
@@ -4615,7 +4644,11 @@ async function iniciarJogo() {
       }
       abrirConfirmacao('Trocar o mundo de agora por este?', () => {
         fecharModais();
-        if (podeSalvar) gravarSalvo(res.estado, window.localStorage);
+        if (podeSalvar && !gravarSalvo(res.estado, window.localStorage)) {
+          abrirEmBreve('Não consegui guardar este mundo no navegador. O de agora continua aqui.');
+          return;
+        }
+        trocandoDeMundo = true; // sem isto, o `pagehide` gravava o mundo de agora por cima da cópia
         recarregarJogo({ continuar: true });
       });
     } catch {
@@ -5105,6 +5138,10 @@ async function iniciarJogo() {
     if (telaDormir) telaDormir.hidden = true;
   });
 
+  document.getElementById('btn-outra-aba-continuar')?.addEventListener('click', () => {
+    recarregarJogo({ continuar: true });
+  });
+
   document.getElementById('btn-lembrete-pausar')?.addEventListener('click', () => {
     tocar('clique');
     lembreteAberto = false;
@@ -5230,6 +5267,7 @@ async function iniciarJogo() {
     if (!emCampoTexto && TECLAS_BLOQUEADAS.has(e.code) && !(menuAberto && emControle)) {
       e.preventDefault();
     }
+    if (outraAbaAberta) return; // só o botão da janela, pelo Enter ou pelo clique
     teclas.add(e.code);
 
     if (e.repeat) return;
@@ -5368,9 +5406,13 @@ async function iniciarJogo() {
     if (document.hidden) {
       teclas.clear();
       salvarAgora();
+    } else {
+      conferirOutraAba();
     }
   });
   window.addEventListener('pagehide', salvarAgora);
+  window.addEventListener('pageshow', conferirOutraAba);
+  window.addEventListener('storage', conferirOutraAba);
 
   let clarao = null;
   let avisoFoto = null;

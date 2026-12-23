@@ -10,7 +10,7 @@ import { PECAS_DO_ACAMPAMENTO } from './travessia.js';
 import { VELOCIDADE_FILA, criarBando, passoDoBando } from './bando.js';
 import { inclinacao, quadradoDe } from './mundo.js';
 import { circuloNaFaixa, obstaculosPerto } from './obstaculos.js';
-import { atualizarEstadoIlha, estadoDaIlha } from './alem-ilhas.js';
+import { atualizarEstadoIlha, estadoDaIlha, noAlcanceDoFarol } from './alem-ilhas.js';
 import { rumoPorExtenso } from './falas.js';
 
 export const ETAPAS_PEGADAS = Object.freeze([
@@ -30,7 +30,6 @@ export const RAIO_PEGADAS_E = Object.freeze({
 // Falas oficiais do Apêndice A.2 e A.3
 export const FALAS_FASE2 = Object.freeze({
   amigoInicio: 'Com o meu Faro, as pegadas brilham. Você leva a régua!',
-  farolFrioAntes: 'O farol está frio. Ainda falta alguma coisa nesta ilha.',
   farolAntes: 'Este farol está tão frio… Sopra com a gente?',
   farolAceso: 'Olhe! A névoa está correndo para algum lugar…',
   reguaRoubada: 'Ei! A régua!',
@@ -398,7 +397,7 @@ export function candidatosAcaoPegadas(estado) {
 
   // Farol (sempre responde ao E; na etapa `farol` usa Sopro de brasa seja qual for o poder escolhido)
   const df = dist(LUGARES_PEGADAS.farol);
-  if (df <= RAIO_PEGADAS_E.farol && Math.abs(p.y - LUGARES_PEGADAS.farol.altura) <= 14) {
+  if (df <= RAIO_PEGADAS_E.farol && noAlcanceDoFarol(p.y, LUGARES_PEGADAS.farol.altura)) {
     if (!farolAceso) {
       if (ip.etapa === 'farol') {
         lista.push({ dist: df, acao: { tipo: 'alem-farol', ilha: 'pegadas', rotulo: 'E: acender o farol' } });
