@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Céu dos Dragões, dos Jogos da Elis: voe num dragão entre nuvens gigantes.">
+  <meta name="theme-color" content="#2b3a52">
+  <title>Céu dos Dragões — Jogos da Elis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../shared/base.css">
+  <link rel="stylesheet" href="./ceu.css">
+  <script type="module" src="../../shared/pwa.js"></script>
+</head>
+<body>
+  <canvas id="ceu" role="img" aria-label="Uma menina voa num dragão azul entre nuvens gigantes, no fim da tarde"></canvas>
+  <div id="abrindo" role="status">Abrindo o céu…</div>
+  <main id="capa" class="capa" hidden>
+    <h1>Céu dos Dragões</h1>
+    <button id="voar" type="button">Voar</button>
+    <button id="novo" class="leve" type="button" hidden>Começar um céu novo</button>
+  </main>
+  <nav class="cantos">
+    <a class="canto" href="../../index.html" aria-label="Voltar para o início"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 50L50 18l36 32M25 44v38h50V44"/></svg></a>
+    <div class="juntos"><button class="canto" id="tirar" type="button" aria-label="Tirar foto (tecla F)"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 34h18l8-12h20l8 12h18v44H14z"/><circle cx="50" cy="55" r="14"/></svg></button>
+    <button class="canto" id="som" type="button" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 40h16l22-18v56L32 60H16z" fill="currentColor"/><path class="ondas" d="M66 36q12 14 0 28M77 26q22 24 0 48"/><path class="sem" d="M66 38l22 24M88 38L66 62"/></svg></button></div>
+  </nav>
+  <div id="clarao" aria-hidden="true"></div>
+  <figure id="foto" hidden><img alt="Foto do voo"><figcaption><a id="guardar" class="guardar">Guardar foto</a><button id="fechar" type="button" aria-label="Fechar a foto"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 28l44 44M72 28L28 72"/></svg></button></figcaption></figure>
+  <div id="dica" class="dica" role="status" hidden></div>
+  <script type="module" src="./tela.js"></script>
+</body>
+</html>

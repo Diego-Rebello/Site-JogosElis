@@ -1,0 +1,53 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3a52; font-family: var(--fonte-corpo); }
+button, kbd { font-family: inherit; }
+#ceu { position: fixed; inset: 0; display: block; width: 100vw; height: 100dvh; touch-action: none; opacity: 0; transition: opacity 1.4s ease; }
+#ceu.pronto { opacity: 1; }
+.jogando #ceu { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23000' stroke-opacity='.25' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff3dc' stroke-width='2.5'/%3E%3C/svg%3E") 16 16, crosshair; }
+
+#abrindo { position: fixed; inset: 0; display: grid; place-items: center; color: #f6e3c8; font-size: 22px; pointer-events: none; transition: opacity .6s; }
+.pronto + #abrindo { opacity: 0; }
+#abrindo[hidden] { display: none; }
+
+.capa { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 22px; padding: 0 20px 9vh; text-align: center; background: linear-gradient(to top, rgb(12 20 38 / .62), transparent 52%); transition: opacity .7s; }
+.capa[hidden] { display: none; }
+.capa.sai { opacity: 0; pointer-events: none; }
+.capa h1 { margin: 0; color: #fff4e0; font-size: clamp(40px, 7vw, 92px); line-height: 1; font-weight: 400; text-shadow: 0 2px 6px rgb(10 14 30 / .5), 0 4px 40px rgb(10 14 30 / .75); }
+.capa button { min-width: 190px; padding: 16px 44px; border: 0; border-radius: 999px; background: #ffb24a; color: #35200a; font: inherit; font-size: 28px; font-weight: 400; cursor: pointer; box-shadow: 0 8px 28px rgb(10 14 30 / .4); transition: transform .15s, background .15s; }
+.capa button:hover { background: #ffc470; transform: scale(1.04); }
+
+.capa button.leve { min-width: 0; padding: 10px 22px; margin-top: -8px; background: rgb(16 26 48 / .55); color: #fff4e0; font-size: 18px; box-shadow: none; }
+.capa button.leve:hover { background: rgb(16 26 48 / .8); }
+.capa button.leve.certeza { background: #b8402c; }
+#clarao { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#clarao.pisca { animation: clarao .5s ease-out; }
+@keyframes clarao { 0% { opacity: .75; } 100% { opacity: 0; } }
+#foto { position: fixed; right: 26px; bottom: 26px; width: min(400px, 60vw); margin: 0; padding: 12px 12px 10px; border-radius: 6px; background: #fffaf0; box-shadow: 0 14px 44px rgb(10 14 30 / .5); rotate: 2.5deg; animation: revela .6s cubic-bezier(.2, 1.3, .4, 1) both; transition: opacity .4s, translate .4s; }
+#foto[hidden] { display: none; }
+#foto.sai { opacity: 0; translate: 0 30px; }
+#foto img { display: block; width: 100%; border-radius: 3px; }
+#foto figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; }
+.guardar { padding: 10px 22px; border-radius: 999px; background: #ffb24a; color: #35200a; font-size: 19px; text-decoration: none; }
+.guardar:hover { background: #ffc470; }
+#fechar { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #35200a; cursor: pointer; }
+#fechar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 10; stroke-linecap: round; }
+:is(.guardar, #fechar):focus-visible { outline: 3px solid #2b3a52; outline-offset: 2px; }
+@keyframes revela { from { opacity: 0; translate: 0 60px; } }
+.juntos { display: flex; gap: 12px; }
+.cantos { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; pointer-events: none; }
+.canto { pointer-events: auto; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgb(16 26 48 / .42); color: #fff4e0; cursor: pointer; opacity: .8; transition: opacity .2s; }
+.canto:hover, .canto:focus-visible { opacity: 1; }
+:is(.canto, .capa button):focus-visible { outline: 3px solid #fff4e0; outline-offset: 3px; }
+.canto svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+#som .sem, #som[aria-pressed=false] .ondas { display: none; }
+#som[aria-pressed=false] .sem { display: inline; }
+
+.dica { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 12px 24px 12px 18px; border-radius: 999px; background: rgb(16 26 48 / .55); color: #fff4e0; font-size: 20px; font-weight: 400; white-space: nowrap; pointer-events: none; animation: chega .5s both; }
+.dica[hidden] { display: none; }
+.dica.feita { opacity: 0; transition: opacity .5s; }
+.dica svg { width: 38px; height: 50px; fill: none; stroke: #fff4e0; stroke-width: 4; }
+.dica svg .aperta { fill: #ffb24a; stroke: none; }
+.dica kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 10px; background: #fff4e0; color: #1b2742; font: inherit; font-size: 19px; box-shadow: 0 4px 0 #b9a88a; }
+.dica .mexe { animation: mexe 1.8s ease-in-out infinite; }
+@keyframes chega { from { opacity: 0; translate: 0 18px; } }
+@keyframes mexe { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { .dica, .dica .mexe, #foto, #clarao.pisca { animation: none; } }

@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Dezesseis jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
+    <meta name="description" content="Dezoito jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="pt_BR">
     <meta property="og:title" content="Jogos da Elis">
-    <meta property="og:description" content="Dezesseis jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
+    <meta property="og:description" content="Dezoito jogos educativos em português para crianças, com matemática, palavras, lógica, memória e ciências. Sem cadastro, sem anúncios e funciona no celular.">
     <meta name="theme-color" content="#c8146a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Elis">
@@ -964,11 +964,11 @@
                 <section class="secao-vitrine" aria-label="Todos os jogos">
                     <div class="filtros-cabecalho">
                         <div class="filtros" role="toolbar" aria-label="Filtrar jogos por assunto">
-                            <button type="button" class="filtro-chip" data-filtro="todos" aria-pressed="true">✨ Todos <span class="filtro-chip__qtd">17</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="todos" aria-pressed="true">✨ Todos <span class="filtro-chip__qtd">18</span></button>
                             <button type="button" class="filtro-chip" data-filtro="palavras" aria-pressed="false">📝 Palavras <span class="filtro-chip__qtd">5</span></button>
                             <button type="button" class="filtro-chip" data-filtro="contas" aria-pressed="false">🧮 Contas <span class="filtro-chip__qtd">5</span></button>
                             <button type="button" class="filtro-chip" data-filtro="logica" aria-pressed="false">🧩 Lógica <span class="filtro-chip__qtd">4</span></button>
-                            <button type="button" class="filtro-chip" data-filtro="aventura" aria-pressed="false">🧭 Descobertas <span class="filtro-chip__qtd">3</span></button>
+                            <button type="button" class="filtro-chip" data-filtro="aventura" aria-pressed="false">🧭 Descobertas <span class="filtro-chip__qtd">4</span></button>
                         </div>
                     </div>
                     <p id="status-filtro" class="status-filtro" aria-live="polite"></p>
@@ -1195,6 +1195,19 @@
                                     <span class="game-card__rodape" data-progresso="ilhas-dos-dragoes"></span>
                                 </a>
                             </li>
+
+                            <!-- Brincadeira livre: não tem estrelas nem partidas, por isso fica fora do Passaporte e do sorteio. -->
+                            <li class="games-grid__item" data-categoria="aventura" style="view-transition-name: jogo-ceu-dos-dragoes">
+                                <a href="Games/ceu-dos-dragoes/index.html" class="game-card" data-tema="aventura" data-jogo="ceu-dos-dragoes">
+                                    <span class="game-card__capa">
+                                        <span class="game-card__tema">Descobertas</span>
+                                        <span class="icone" aria-hidden="true">🐲</span>
+                                    </span>
+                                    <span class="nome">Céu dos Dragões</span>
+                                    <span class="game-card__resumo">Voe livre entre nuvens gigantes e ache surpresas</span>
+                                    <span class="game-card__rodape"><span class="game-card__vezes">✨ Novo!</span><span class="game-card__acao">Voar →</span></span>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </section>
@@ -1232,7 +1245,7 @@
     };
 
     const rotulosFiltro = {
-        todos: 'Todos os 17 jogos',
+        todos: 'Todos os 18 jogos',
         palavras: 'Palavras',
         contas: 'Contas',
         logica: 'Lógica',
