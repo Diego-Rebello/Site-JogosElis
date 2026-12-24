@@ -1,8 +1,8 @@
 // escavadeira-3d.js — a escavadeira de brinquedo: lataria amarela, esteiras que rodam e pistões que esticam de verdade.
 import * as THREE from 'three';
-import { alturaEm } from '../areia.js';
+import { alturaEm, suave } from '../areia.js';
 import { BRACO, CONCHA, PERFIL, dobrarBraco } from '../maquina.js';
-import { areiaCarregada, caixa, chapa, cil, deitado, materiais, peca, pistao } from './pecas.js';
+import { areiaCarregada, caixa, chapa, cil, deitado, fundir, materiais, peca, pistao } from './pecas.js';
 
 const ELOS = 30, RODA = 0.115, MEIO = 0.33;
 const VOLTA = MEIO * 4 + Math.PI * 2 * RODA;
@@ -67,7 +67,7 @@ export function criarEscavadeira(cena) {
   peca(cabeca, new THREE.SphereGeometry(0.074, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), M.branco, 0, 0.014, 0);
   peca(cabeca, cil(0.09, 0.009, 28), M.branco, 0, 0.018, 0.01);
   for (const x of [-0.05, 0.05]) { const a = peca(cab, caixa(0.012, 0.09, 0.012, 0.005), M.grafite, x, 0.2, 0.09, false); a.rotation.x = 0.3; }
-  const giroflex = peca(torre, cil(0.028, 0.045, 20, 0.022), M.giroflex, -0.165, 0.585, -0.1);
+  peca(torre, cil(0.028, 0.045, 20, 0.022), M.giroflex, -0.165, 0.585, -0.1);
   for (const x of [-0.25, -0.08]) {
     peca(torre, deitado(0.026, 0.04, 18).rotateY(Math.PI / 2), M.grafite, x, 0.545, 0.235);
     peca(torre, deitado(0.02, 0.008, 18).rotateY(Math.PI / 2), M.luz, x, 0.545, 0.256, false);
@@ -119,6 +119,10 @@ export function criarEscavadeira(cena) {
     lancaE: pistao(torre, M, 0.028, meioX - 0.085), lancaD: pistao(torre, M, 0.028, meioX + 0.085),
     ante: pistao(torre, M, 0.027, meioX), concha: pistao(torre, M, 0.021, meioX),
   };
+
+  fundir(raiz, ...rodas.map(([r]) => r)); fundir(concha, carga);
+  [torre, cab, cabeca, lanca, antebraco].forEach(g => fundir(g));
+  for (const [r] of rodas) fundir(r);
 
   // ------------------------------------------------------------------ a cada quadro
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new THREE.Vector3(), um = new THREE.Vector3(1, 1, 1), eixo = new THREE.Vector3(1, 0, 0);
@@ -182,14 +186,14 @@ export function criarEscavadeira(cena) {
       const cheia = m.carga / CONCHA.cabe;
       carga.visible = cheia > 0.03;
       const t = 0.62 + 0.38 * Math.min(1, cheia * 1.3);
-      carga.scale.set((larg / 2 - 0.02), 0.03 + 0.1 * cheia, 0.185 * t);
+      carga.scale.set((larg / 2 - 0.02), (0.03 + 0.1 * cheia) * (1 - 0.7 * suave(0.45, 1.3, m.vira)), 0.185 * t); // boca virada: o monte não fica colado de pé
       carga.position.y = -0.235 + 0.205 * Math.min(1, cheia * 1.15);
       carga.position.z = -0.15 - 0.01 * cheia;
 
       cabeca.rotation.y = Math.sin(tempo * 0.6) * 0.25;
       cabeca.position.y = 0.335 + Math.sin(tempo * 9) * 0.002 * (1 + m.esforco * 3);
       piso = Math.max(0, Math.sin(tempo * 5)) ** 3;
-      giroflex.material.emissiveIntensity = 0.25 + piso * (m.modo === 'passeia' && Math.abs(m.velocidade) < 0.05 ? 0.5 : 3.4);
+      M.giroflex.emissiveIntensity = 0.25 + piso * (m.modo === 'passeia' && Math.abs(m.velocidade) < 0.05 ? 0.5 : 3.4);
     },
   };
 }

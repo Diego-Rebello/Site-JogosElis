@@ -14,7 +14,16 @@ export function criarCaminhao() {
 /** O ponto está em cima do caminhão? */
 export const noCaminhao = (c, x, z, folga = 0) => x < c.x + FRENTE + folga && x > c.x - TRAS - folga && Math.abs(z - c.z) < LADO + folga;
 export const centroDaCacamba = c => ({ x: c.x + CACAMBA.centro, z: c.z });
+/** Onde a concha despeja: o meio da caçamba, um pouco para o lado de onde a máquina está. */
+export const pontoDaCacamba = (c, x) => ({ x: c.x + CACAMBA.centro + limitar(x - c.x - CACAMBA.centro, -0.12, 0.12), z: c.z });
 const naCacamba = (c, x, z) => Math.abs(x - c.x - CACAMBA.centro) < CACAMBA.meioComprimento && Math.abs(z - c.z) < CACAMBA.meiaLargura;
+
+/** O ponto mais perto que não encosta no caminhão, na frente dele ou do lado da caixa. */
+export function aoLado(c, p, folga) {
+  if (!noCaminhao(c, p.x, p.z, folga)) return p;
+  const x = c.x + FRENTE + folga, z = c.z - LADO - folga;
+  return x - p.x < p.z - z ? { x, z: p.z } : { x: p.x, z };
+}
 
 /** Altura que a concha precisa vencer para passar por cima; 0 longe dele. */
 export function topoDoCaminhao(c, x, z) {

@@ -2,7 +2,7 @@
 //
 // A mangueira só enche até o nível do laguinho. Como a areia fica acima dele, a caixa nunca inunda:
 // a água só vai aonde ele cavar.
-import { CEL, LAGO, LARGURA, NX as SX, NZ as SZ, PROFUNDIDADE, acordarEm, limitar } from './areia.js';
+import { CEL, LAGO, LARGURA, MORRO, NX as SX, NZ as SZ, PROFUNDIDADE, acordarEm, limitar } from './areia.js';
 
 export const AX = SX / 2;
 export const AZ = SZ / 2;
@@ -10,7 +10,7 @@ export const L = CEL * 2;
 const G = 9;
 const PASSO = 1 / 120;
 const TAMPA = LAGO.nivel - 0.13;
-export const VAZAO = 0.24; // volume por segundo, com a mangueira aberta toda
+export const VAZAO = 0.3; // volume por segundo, com a mangueira aberta toda
 
 export const xAgua = i => (i + 0.5) * L - LARGURA / 2;
 export const zAgua = j => (j + 0.5) * L - PROFUNDIDADE / 2;
@@ -20,17 +20,19 @@ export function criarAgua(areia) {
   const a = {
     d: new Float32Array(n), chao: new Float32Array(n),
     e: new Float32Array(n), r: new Float32Array(n), c: new Float32Array(n), b: new Float32Array(n), // esq., dir., cima, baixo
-    vx: new Float32Array(n), vz: new Float32Array(n), nivel: new Float32Array(n), molhado: new Uint8Array(n),
-    sobra: 0, mangueira: 0,
+    vx: new Float32Array(n), vz: new Float32Array(n), nivel: new Float32Array(n), molhado: new Uint8Array(n), guarda: new Uint8Array(n),
+    sobra: 0, mangueira: 0, total: 0, noComeco: 0,
   };
   lerChao(a, areia);
   for (let j = 0; j < AZ; j += 1) {
     for (let i = 0; i < AX; i += 1) {
       const dl = Math.hypot((xAgua(i) - LAGO.x) / LAGO.rx, (zAgua(j) - LAGO.z) / LAGO.rz);
       if (dl < 1.1) a.d[j * AX + i] = Math.max(0, LAGO.nivel - a.chao[j * AX + i]);
+      if (Math.hypot(xAgua(i) - MORRO.x, zAgua(j) - MORRO.z) < MORRO.topo) { a.d[j * AX + i] = Math.max(0, MORRO.nivel - a.chao[j * AX + i]); a.guarda[j * AX + i] = 1; }
     }
   }
   marcarMolhado(a, areia);
+  a.noComeco = a.total;
   nivelar(a);
   return a;
 }
@@ -57,8 +59,15 @@ const K_FONTE = (() => {
 })();
 export const FONTE = Object.freeze({ x: xAgua(K_FONTE % AX), z: zAgua((K_FONTE / AX) | 0) });
 
+const K_NASCENTE = Math.floor((MORRO.z + PROFUNDIDADE / 2) / L) * AX + Math.floor((MORRO.x + LARGURA / 2) / L);
+
 function umPasso(a, dt) {
   const { d, chao, e, r, c, b, vx, vz } = a;
+  // No alto do morro nasce um fiozinho de água, e o laguinho enche de novo. Com água demais solta na caixa, ele espera secar.
+  if (chao[K_NASCENTE] + d[K_NASCENTE] < MORRO.nivel - 0.005 && a.total < a.noComeco + 0.22) {
+    const nasce = (0.022 * dt) / (L * L) / 9;
+    for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) d[K_NASCENTE + y * AX + x] += nasce;
+  }
   // A mangueira abre mais quanto mais baixo estiver o laguinho.
   const falta = LAGO.nivel - (chao[K_FONTE] + d[K_FONTE]);
   a.mangueira += (limitar(falta * 90, 0, 1) - a.mangueira) * Math.min(1, dt * 3);
@@ -127,6 +136,7 @@ function carregar(a, areia, dt) {
     for (const k of [k0, k0 + 1, k0 + SX, k0 + SX + 1]) {
       for (const p of [2, SX * 2]) {
         if (k < p || k + p >= h.length || !submersa[k - p] || !submersa[k + p]) continue;
+        if (Math.abs(h[k + p] - h[k - p]) > 0.03) continue; // pé do barranco: comer aqui derrubaria a margem no canal
         const m = (h[k - p] - 2 * h[k] + h[k + p]) * 0.02;
         if (Math.abs(m) < 0.00002) continue;
         h[k] += 2 * m; h[k - p] -= m; h[k + p] -= m;
@@ -139,8 +149,11 @@ function carregar(a, areia, dt) {
 
 /** A areia bebe a água devagar; onde molhou, a areia muda de cor e amolece. */
 function marcarMolhado(a, areia, dt = 0) {
+  let total = 0;
   for (let k = 0; k < a.d.length; k += 1) {
-    if (a.d[k] > 0) a.d[k] = Math.max(0, a.d[k] - dt * (a.d[k] < 0.012 ? 0.004 : 0.0009));
+    // O laguinho do morro não tem mangueira: enquanto está cheio, não seca.
+    if (a.d[k] > 0 && !(a.guarda[k] && a.d[k] > 0.03)) a.d[k] = Math.max(0, a.d[k] - dt * (a.d[k] < 0.012 ? 0.004 : 0.0009));
+    total += a.d[k];
     const m = a.d[k] > 0.006 ? 1 : 0;
     if (m === a.molhado[k]) continue;
     a.molhado[k] = m;
@@ -148,13 +161,14 @@ function marcarMolhado(a, areia, dt = 0) {
     areia.submersa[s] = m; areia.submersa[s + 1] = m; areia.submersa[s + SX] = m; areia.submersa[s + SX + 1] = m;
     if (dt > 0) { acordarEm(areia, i, j); acordarEm(areia, i + 1, j + 1); }
   }
+  a.total = total * L * L;
 }
 
 /**
  * O nível que se desenha. No seco ao lado da água ele continua reto para dentro do barranco, e assim quem
- * recorta a margem é a própria areia, nítida, e não a grade grossa da água.
+ * recorta a margem é a própria areia, nítida, e não a grade grossa da água. Só o desenho usa: uma vez por quadro basta.
  */
-function nivelar(a) {
+export function nivelar(a) {
   const { d, chao, nivel } = a;
   for (let k = 0; k < d.length; k += 1) nivel[k] = d[k] > 0.004 ? chao[k] + d[k] : -1;
   for (let volta = 0; volta < 2; volta += 1) {
@@ -163,9 +177,11 @@ function nivelar(a) {
         const k = j * AX + i;
         if (nivel[k] > -1) continue;
         let s = 0, n = 0;
-        for (const m of [i > 0 ? k - 1 : -1, i < AX - 1 ? k + 1 : -1, j > 0 ? k - AX : -1, j < AZ - 1 ? k + AX : -1]) {
-          if (m >= 0 && nivel[m] > -1 && nivel[m] < 90) { s += nivel[m]; n += 1; }
-        }
+        const e = i > 0 ? nivel[k - 1] : -1, r = i < AX - 1 ? nivel[k + 1] : -1, c = j > 0 ? nivel[k - AX] : -1, b = j < AZ - 1 ? nivel[k + AX] : -1;
+        if (e > -1 && e < 90) { s += e; n += 1; }
+        if (r > -1 && r < 90) { s += r; n += 1; }
+        if (c > -1 && c < 90) { s += c; n += 1; }
+        if (b > -1 && b < 90) { s += b; n += 1; }
         if (n) nivel[k] = 100 + Math.min(s / n, chao[k] + 0.002); // 100 = marcado nesta volta
       }
     }
@@ -180,7 +196,6 @@ export function correr(a, areia, dt) {
   while (a.sobra >= PASSO) { umPasso(a, PASSO); a.sobra -= PASSO; }
   carregar(a, areia, dt);
   marcarMolhado(a, areia, dt);
-  nivelar(a);
 }
 
 /** Água num ponto: { fundura, nivel, vx, vz }. */

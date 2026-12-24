@@ -10,10 +10,11 @@
   <link rel="stylesheet" href="../../shared/base.css">
   <link rel="stylesheet" href="../../shared/tema-rael.css">
   <link rel="stylesheet" href="./escavadeira.css">
+  <script type="module" src="../../shared/pwa.js"></script>
 </head>
 <body>
   <main class="quintal">
-    <canvas id="caixa" role="img" aria-label="Caixa de areia em 3D com uma escavadeira que segue o mouse"></canvas>
+    <canvas id="caixa" role="img" aria-label="Caixa de areia em 3D com uma escavadeira: as setas andam, o mouse mexe o braço, o botão esquerdo cava e o direito solta"></canvas>
     <nav class="cantos">
       <a class="botao-canto segura" id="casa" href="../index.html" aria-label="Segure para voltar para o início">
         <svg class="anel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" pathLength="100" fill="none" stroke="#ff8f00" stroke-width="9"/></svg>
@@ -26,12 +27,16 @@
         <svg class="anel" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" pathLength="100" fill="none" stroke="#ff8f00" stroke-width="9"/></svg>
         <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 88V48h10v9h10v-9h10v9h16v-9h10v9h10v-9h10v40H60V74a10 10 0 0 0-20 0v14z" fill="currentColor"/><path d="M50 57V14l24 10-24 10" fill="#e5402f" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>
       </button>
+      <button class="botao-canto" id="vista" type="button" aria-label="Câmera presa atrás da escavadeira" aria-pressed="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="34" width="58" height="46" rx="10" fill="currentColor"/><path d="M70 52l22-13v36L70 62z" fill="currentColor"/><circle cx="24" cy="21" r="11" fill="currentColor"/><circle cx="49" cy="21" r="11" fill="currentColor"/></svg>
+      </button>
       <button class="botao-canto" id="som" type="button" aria-label="Som" aria-pressed="true">
         <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 40h16l22-18v56L32 60H16z" fill="currentColor"/><path class="ondas" d="M66 36q12 14 0 28M77 26q22 24 0 48" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><path class="mudo" d="M66 38l22 24M88 38L66 62" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>
       </button>
     </nav>
     <div id="mostra" class="mostra" aria-hidden="true" hidden>
-      <svg viewBox="0 0 64 90"><rect x="6" y="4" width="52" height="82" rx="26" fill="#fffaf0" stroke="#3a2a18" stroke-width="4"/><path class="tecla" d="M32 6a24 24 0 0 0-24 24v10h24z" fill="#ffb300"/><path d="M8 40h48M32 6v34" stroke="#3a2a18" stroke-width="3.5"/></svg>
+      <svg class="rato" viewBox="0 0 64 90"><rect x="6" y="4" width="52" height="82" rx="26" fill="#fffaf0" stroke="#3a2a18" stroke-width="4"/><path class="tecla esquerda" d="M32 6a24 24 0 0 0-24 24v10h24z" fill="#ff9100"/><path class="tecla direita" d="M32 6a24 24 0 0 1 24 24v10H32z" fill="#ff9100"/><path d="M8 40h48M32 6v34" stroke="#3a2a18" stroke-width="3.5"/></svg>
+      <svg class="setas" viewBox="0 0 156 104"><g stroke="#3a2a18" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g class="cima"><rect x="54" y="3" width="47" height="47" rx="11"/><path d="M66 32l11.5-12L89 32"/></g><g><rect x="3" y="54" width="47" height="47" rx="11"/><path d="M32 66L20 77.5 32 89"/></g><g><rect x="54" y="54" width="47" height="47" rx="11"/><path d="M66 72l11.5 12L89 72"/></g><g><rect x="105" y="54" width="47" height="47" rx="11"/><path d="M123 66l12 11.5L123 89"/></g></g></svg>
     </div>
     <section id="sem-3d" class="sem-3d" role="alert" hidden>
       <img src="/figuras/trator.svg" alt="" width="140" height="140">

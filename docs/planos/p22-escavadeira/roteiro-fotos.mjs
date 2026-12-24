@@ -1,17 +1,16 @@
-export default async ({ abrir, vai, foto }) => {
+// As fotos do plano, com o relógio na mão.
+export default async ({ abrir, vai, por, foto, ev, esperar }) => {
   await abrir('?controlado');
-  await vai(1.5, 0.75, 0.75, false);
-  await foto('1-inicio');
-  await vai(0.55, 0.75, 0.75, true);
-  await vai(0.5, 0.7, 0.55, true);
-  await foto('2-cavando');
-  await vai(1.2, 0.2, 1.4, false);
-  await foto('3-carregando');
-  await vai(0.75, 0.2, 1.4, true);
-  await foto('4-despejando');
-  await vai(2, 0.2, 1.4, false);
-  for (let i = 0; i <= 40; i += 1) await vai(0.22, -2.75 + (4.8 * i) / 40, -1.75 + (2.9 * i) / 40, true);
-  await foto('5-canal');
-  await vai(14, 0.6, -0.9, false);
-  await foto('6-rio');
+  const antes = await ev('__caixa.volume()');
+  await vai(1.5); await esperar(1000); await foto('f1-inicio');
+  await vai(0.6, null, null, 'cava'); await foto('f2-cavando');
+  await vai(1.2, -0.9, 1.2); await foto('f3-carregando');
+  await vai(0.8, -0.9, 1.2, 'solta'); await foto('f4-soltando');
+  await vai(2);
+  await por(0.8, 0.13, Math.atan2(5.6, 3.1)); await vai(0.6); await vai(0.6, null, null, 'cava'); await vai(3, null, null, 'cava', -1); await foto('f5-canal-de-re');
+  await por(1.9, -2.2, 1.65); await vai(1); await vai(1, null, null, 'cava'); await vai(0.8, null, null, 'cava', 0, 1); await foto('f6-castelo');
+  await vai(1.5);
+  // Os cantos: a máquina e a concha têm que aparecer.
+  for (const [nome, x, z, f] of [['f7-canto-frente-dir', 4, 2.8, 0.8], ['f8-canto-fundo-dir', 4, -2.8, 2.4], ['f9-canto-fundo-esq', -4, -2.8, -2.4], ['f10-frente-esq', -4, 2.07, -0.8]]) { await por(x, z, f); await vai(3); await foto(nome); }
+  console.log('areia no começo e no fim:', antes.toFixed(4), (await ev('__caixa.volume()')).toFixed(4));
 };

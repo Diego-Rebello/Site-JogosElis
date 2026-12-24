@@ -75,7 +75,7 @@ export function criarQuintal(cena, { tufos }) {
   // ------------------------------------------------------------------ grama
   const chao = sombra(new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), comSol(new THREE.MeshStandardMaterial({ color: 0x3d5a1c, roughness: 1 }))), false);
   cena.add(chao);
-  const folha = new THREE.PlaneGeometry(0.035, 1, 1, 4).translate(0, 0.5, 0);
+  const folha = new THREE.PlaneGeometry(0.038, 1, 1, 3).translate(0, 0.5, 0);
   const pf = folha.attributes.position;
   for (let i = 0; i < pf.count; i += 1) { const y = pf.getY(i); pf.setX(i, pf.getX(i) * (1 - y * 0.85)); pf.setZ(i, y * y * 0.35); }
   folha.computeVertexNormals();
@@ -88,24 +88,36 @@ export function criarQuintal(cena, { tufos }) {
           transformed.x += (sin(uTempo * 1.6 + o.x * 1.3 + o.z) * .09 + sin(uTempo * 3.1 + o.z * 3.) * .03) * f; }`)
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz + normalMatrix * mat3(instanceMatrix) * objectNormal * .35);');
   };
-  const grama = new THREE.InstancedMesh(folha, mGrama, tufos);
+  // Em canteiros: com a câmera atrás da máquina, os que ficaram fora da tela nem são desenhados.
+  const canteiros = new Map(), LADO = 5;
   const cor = new THREE.Color(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(), eu = new THREE.Euler();
   for (let i = 0; i < tufos; i += 1) {
     let x, z;
-    do { x = (r() - 0.5) * 17; z = -8.5 + r() * 14.5; } while (Math.abs(x) < lx + 0.17 && Math.abs(z) < lz + 0.17);
+    // Mais cheia perto da caixa, rala longe, onde o desfoque completa.
+    do {
+      const longe = r() * r() * 8.5, lado = r() < 0.55;
+      x = lado ? (r() - 0.5) * 2 * (lx + longe) : (r() < 0.5 ? -1 : 1) * (lx + longe);
+      z = lado ? (r() < 0.5 ? -1 : 1) * (lz + longe) : (r() - 0.5) * 2 * (lz + longe);
+    } while (Math.abs(x) < lx + 0.17 && Math.abs(z) < lz + 0.17);
     pos.set(x, 0, z);
     q.setFromEuler(eu.set(r() * 0.35, r() * 6.3, 0));
     e.set(1, 0.42 + r() * 0.55, 1);
-    grama.setMatrixAt(i, mt.compose(pos, q, e));
-    grama.setColorAt(i, cor.setHSL(0.2 + r() * 0.075, 0.62, 0.17 + r() * 0.16));
+    const qual = `${Math.floor(x / LADO)},${Math.floor(z / LADO)}`;
+    if (!canteiros.has(qual)) canteiros.set(qual, []);
+    canteiros.get(qual).push([mt.compose(pos, q, e).clone(), cor.setHSL(0.2 + r() * 0.075, 0.62, 0.17 + r() * 0.16).clone()]);
   }
-  grama.receiveShadow = true;
-  cena.add(grama);
+  for (const folhas of canteiros.values()) {
+    const grama = new THREE.InstancedMesh(folha, mGrama, folhas.length);
+    folhas.forEach(([onde, tinta], i) => { grama.setMatrixAt(i, onde); grama.setColorAt(i, tinta); });
+    grama.receiveShadow = true;
+    grama.computeBoundingSphere();
+    cena.add(grama);
+  }
   // Margaridas e dentes-de-leão, que viram bolinhas de luz no desfoque
-  const flor = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.45, 1), new THREE.MeshStandardMaterial({ roughness: 0.7 }), 90);
-  for (let i = 0; i < 90; i += 1) {
+  const flor = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.45, 1), new THREE.MeshStandardMaterial({ roughness: 0.7 }), 170);
+  for (let i = 0; i < 170; i += 1) {
     let x, z;
-    do { x = (r() - 0.5) * 16; z = -8 + r() * 13.5; } while (Math.abs(x) < lx + 0.35 && Math.abs(z) < lz + 0.35);
+    do { x = (r() - 0.5) * 24; z = (r() - 0.5) * 21; } while (Math.abs(x) < lx + 0.35 && Math.abs(z) < lz + 0.35);
     flor.setMatrixAt(i, mt.makeTranslation(x, 0.7 + r() * 0.25, z));
     flor.setColorAt(i, cor.set([0xfff6ea, 0xffd21e, 0xff8fb0][i % 5 === 0 ? 2 : i % 2]));
   }
@@ -114,8 +126,8 @@ export function criarQuintal(cena, { tufos }) {
   // ------------------------------------------------------------------ mangueira
   const plastico = (color, extra = {}) => comSol(new THREE.MeshPhysicalMaterial({ color, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25, ...extra }));
   const boca = new THREE.Vector3(FONTE.x - 0.1, 1.17, FONTE.z - 0.34);
-  const curva = new THREE.CatmullRomCurve3([[-7.5, 0.2, -5.2], [-5.6, 0.18, -4.6], [-4.3, 0.55, -3.9], [-3.55, 1.13, -3.28], [boca.x - 0.12, 1.24, boca.z - 0.3], [boca.x, boca.y, boca.z]].map(p => new THREE.Vector3(...p)));
-  cena.add(sombra(new THREE.Mesh(new THREE.TubeGeometry(curva, 90, 0.062, 14), plastico(0x1f8f4e))));
+  const curva = new THREE.CatmullRomCurve3([[-15, 0.2, -7.4], [-9.5, 0.2, -6.2], [-6.6, 0.18, -5.5], [-5.2, 0.55, -4.75], [-4.4, 1.13, -4.1], [boca.x - 0.12, 1.24, boca.z - 0.3], [boca.x, boca.y, boca.z]].map(p => new THREE.Vector3(...p)));
+  cena.add(sombra(new THREE.Mesh(new THREE.TubeGeometry(curva, 140, 0.062, 14), plastico(0x1f8f4e))));
   const direcao = curva.getTangent(1);
   const latao = new THREE.MeshStandardMaterial({ color: 0xd8a441, metalness: 1, roughness: 0.25 });
   const bico = sombra(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.078, 0.2, 24), latao));
@@ -145,11 +157,11 @@ export function criarQuintal(cena, { tufos }) {
   const alca = sombra(new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.022, 10, 40, Math.PI), plastico(0xfff3dc)));
   alca.position.y = 0.78; alca.rotation.x = 1.15;
   balde.add(alca);
-  balde.position.set(4.95, 0.45, -3.75); balde.rotation.set(0.1, 0.5, -0.12); balde.scale.setScalar(1.25);
+  balde.position.set(6.0, 0.45, -4.5); balde.rotation.set(0.1, 0.5, -0.12); balde.scale.setScalar(1.25);
   cena.add(balde);
   const bola = new THREE.Group(), cores = [0xe5402f, 0xfff4e2, 0x2a7de0, 0xfff4e2, 0xffc21a, 0xfff4e2];
   cores.forEach((c, i) => bola.add(sombra(new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 32, (i * Math.PI) / 3, Math.PI / 3), plastico(c)))));
-  bola.position.set(1.4, 0.95, -5.3); bola.rotation.set(0.6, 0.2, 0.7);
+  bola.position.set(1.6, 0.95, -6.0); bola.rotation.set(0.6, 0.2, 0.7);
   cena.add(bola);
   // Pazinha azul espetada na areia
   const pa = new THREE.Group(), azul = plastico(0x1d7fe0);
@@ -157,7 +169,7 @@ export function criarQuintal(cena, { tufos }) {
   pa.add(sombra(new THREE.Mesh(new THREE.ExtrudeGeometry(lam, { depth: 0.02, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 }), azul)));
   const cabo = sombra(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 16), azul)); cabo.position.set(0, 0.48, 0.01); pa.add(cabo);
   const punho = sombra(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 12, 28), azul)); punho.position.set(0, 0.86, 0.01); pa.add(punho);
-  pa.position.set(3.6, NIVEL + 0.1, -2.62); pa.rotation.set(-0.22, -0.35, 0.16);
+  pa.position.set(4.55, NIVEL + 0.1, -3.42); pa.rotation.set(-0.22, -0.35, 0.16);
   cena.add(pa);
   // Bandeirinha do castelo
   const haste = sombra(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.55, 8), comSol(new THREE.MeshStandardMaterial({ color: 0xe9d2a4, roughness: 0.8 }))));
@@ -226,6 +238,7 @@ export function criarBrinquedos(cena, coisas) {
   return () => {
     coisas.barcos.forEach((b) => {
       const g = modelos[b.tipo];
+      if (!g) return; // o baú é de achados-3d.js
       g.position.set(b.x, b.y, b.z);
       g.rotation.set(b.arfa, b.rumo, b.tomba, 'YXZ');
     });

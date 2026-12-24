@@ -14,12 +14,12 @@ export function criarLente(renderer, { amostras, desfoque }) {
   cena.add(tela);
   const u = {
     uCor: { value: alvo.texture }, uFundo: { value: alvo.depthTexture }, uMetade: { value: metade.texture }, uBorrado: { value: borrado.texture },
-    uPerto: { value: 0.1 }, uLonge: { value: 60 }, uFoco: { value: 8 }, uPasso: { value: new THREE.Vector2() }, uAspecto: { value: 1 }, uTempo: { value: 0 }, uLigado: { value: desfoque ? 1 : 0 },
+    uPerto: { value: 0.1 }, uLonge: { value: 60 }, uFoco: { value: 8 }, uPasso: { value: new THREE.Vector2() }, uAspecto: { value: 1 }, uTempo: { value: 0 }, uLigado: { value: desfoque ? 1 : 0 }, uMole: { value: 0.1 },
   };
   const COC = /* glsl */`
-    uniform sampler2D uFundo; uniform float uPerto, uLonge, uFoco;
+    uniform sampler2D uFundo; uniform float uPerto, uLonge, uFoco, uMole;
     float distancia(vec2 p) { float z = texture2D(uFundo, p).r; return uPerto * uLonge / (uLonge - z * (uLonge - uPerto)); }
-    float circulo(float d) { float s = (d - uFoco); float a = max(0., abs(s) - .85); return clamp(a * (s < 0. ? .26 : .17) , 0., 1.); }`;
+    float circulo(float d) { float s = (d - uFoco); float a = max(0., abs(s) - .85); return clamp(a * (s < 0. ? 1.6 : 1.) * uMole , 0., 1.); }`;
   const material = (fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: TELA, fragmentShader, depthTest: false, depthWrite: false, ...extra });
   const mMetade = material(`varying vec2 vUv; uniform sampler2D uCor; uniform vec2 uPasso; ${COC}
     void main() { vec3 c = vec3(0.); for (int i = 0; i < 4; i++) c += min(texture2D(uCor, vUv + (vec2(i % 2, i / 2) - .5) * uPasso).rgb, vec3(2.6));
@@ -58,6 +58,8 @@ export function criarLente(renderer, { amostras, desfoque }) {
       metade.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); borrado.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
       u.uPasso.value.set(1 / w, 1 / h); u.uAspecto.value = w / h;
     },
+    /** Quanto o fundo amolece: pouco, para ele reconhecer de longe o que quer visitar. */
+    fundo(quanto) { u.uMole.value = quanto; },
     ligarDesfoque(sim) { u.uLigado.value = sim ? 1 : 0; },
     desenhar(mundo, camera, foco, tempo) {
       u.uPerto.value = camera.near; u.uLonge.value = camera.far; u.uFoco.value = foco; u.uTempo.value = tempo;

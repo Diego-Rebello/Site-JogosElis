@@ -1,6 +1,7 @@
 // pecas.js — as peças com que se montam os brinquedos: lataria, rodas, chapas recortadas e pistões.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { comSol, comuns } from './luz.js';
 
 let prontos = null;
@@ -32,7 +33,23 @@ export function peca(pai, geo, mat, x = 0, y = 0, z = 0, sombra = true) {
   pai.add(m);
   return m;
 }
-export const caixa = (l, a, c, r = 0.03) => new RoundedBoxGeometry(l, a, c, 4, Math.min(r, l / 2.01, a / 2.01, c / 2.01));
+/** Junta as peças soltas de um grupo numa só por material: o desenho é o mesmo, com muito menos trabalho por quadro. As que se mexem vão em `menos`. */
+export function fundir(grupo, ...menos) {
+  const porMaterial = new Map();
+  for (const m of grupo.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.children.length && !o.renderOrder && !menos.includes(o))) {
+    m.updateMatrix();
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    for (const nome of Object.keys(g.attributes)) if (nome !== 'position' && nome !== 'normal') g.deleteAttribute(nome);
+    if (!porMaterial.has(m.material)) porMaterial.set(m.material, []);
+    porMaterial.get(m.material).push([g, m]);
+  }
+  for (const [material, lista] of porMaterial) {
+    grupo.remove(...lista.map(([, m]) => m));
+    peca(grupo, mergeGeometries(lista.map(([g]) => g)), material, 0, 0, 0, lista.some(([, m]) => m.castShadow));
+  }
+  return grupo;
+}
+export const caixa = (l, a, c, r = 0.03) => new RoundedBoxGeometry(l, a, c, 3, Math.min(r, l / 2.01, a / 2.01, c / 2.01));
 export const cil = (r, a, n = 24, r2 = r) => new THREE.CylinderGeometry(r2, r, a, n);
 export const deitado = (r, a, n = 24) => cil(r, a, n).rotateZ(Math.PI / 2);
 

@@ -3,7 +3,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #7d5a33; }
 .quintal { position: fixed; inset: 0; padding: 0; margin: 0; max-width: none; }
 #caixa { display: block; width: 100%; height: 100%; touch-action: none; cursor: none; opacity: 0; transition: opacity .9s ease; }
 #caixa.pronta { opacity: 1; }
-.cantos { position: absolute; inset: max(16px, env(safe-area-inset-top)) 16px auto 16px; display: flex; gap: 12px; pointer-events: none; }
+#caixa.longe { cursor: default; } /* fora do alcance do braço: mostra onde o mouse está */
+/* Embaixo: é atrás da escavadeira, onde ele quase nunca mira. */
+.cantos { position: absolute; inset: auto 16px max(16px, env(safe-area-inset-bottom)) 16px; display: flex; gap: 12px; pointer-events: none; }
 .botao-canto { pointer-events: auto; display: grid; place-items: center; width: 64px; height: 64px; padding: 14px; box-sizing: border-box; border: 0; border-radius: 50%; color: #4a3115; background: rgb(255 248 234 / .82); box-shadow: 0 4px 14px rgb(60 34 8 / .35); cursor: pointer; transition: transform .15s ease, background .15s ease; }
 .botao-canto:hover { transform: scale(1.06); background: #fff8ea; }
 .botao-canto:focus-visible { outline: 4px solid #ffb300; outline-offset: 3px; }
@@ -16,10 +18,22 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #7d5a33; }
 #som[aria-pressed="false"] .mudo { display: inline; }
 .mostra { position: absolute; left: 0; top: 0; width: 46px; margin: 26px 0 0 30px; pointer-events: none; filter: drop-shadow(0 4px 6px rgb(40 20 0 / .45)); }
 .mostra[hidden], .sem-3d[hidden] { display: none; }
+.mostra svg { display: none; width: 100%; }
+.mostra[data-licao="mexe"] .rato, .mostra[data-licao="cava"] .rato, .mostra[data-licao="solta"] .rato, .mostra[data-licao="setas"] .setas { display: block; }
+.mostra[data-licao="cava"] .direita, .mostra[data-licao="solta"] .esquerda { display: none; }
+.mostra.atras { margin: -40px 0 0 74px; } /* ao lado da concha, fora da cabine */
+.mostra[data-licao="mexe"] .tecla { display: none; }
+.mostra[data-licao="mexe"] .rato { animation: passeia 1.8s ease-in-out infinite; }
+@keyframes passeia { 0%, 100% { transform: translateX(-22px); } 50% { transform: translateX(22px); } }
+.mostra[data-licao="setas"], .mostra.atras[data-licao="setas"] { width: 138px; margin: 0 0 0 -138px; }
+.mostra .setas rect { fill: #fffaf0; }
+.mostra .setas path { fill: none; stroke-width: 6; }
+.mostra .cima rect { animation: acende 1.8s ease-in-out infinite; }
+@keyframes acende { 0%, 45%, 100% { fill: #fffaf0; } 55%, 90% { fill: #ff9100; } }
 .mostra .tecla { animation: aperta 1.8s ease-in-out infinite; }
 @keyframes aperta { 0%, 45%, 100% { opacity: .15; } 55%, 90% { opacity: 1; } }
 .sem-3d { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #e9c791; }
-@media (prefers-reduced-motion: reduce) { .mostra .tecla { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mostra .tecla, .mostra[data-licao="mexe"] .rato { animation: none; } .mostra .cima rect { animation: none; fill: #ff9100; } }
 #casa { margin-right: auto; }
 #desfaz[hidden] { display: none; }
 #desfaz { background: #ffd873; animation: chama 1.6s ease-in-out infinite; }

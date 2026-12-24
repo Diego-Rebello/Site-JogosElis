@@ -36,6 +36,18 @@ export function criarSom() {
     o.connect(g); g.connect(geral); o.start(t); o.stop(t + dura + 0.02);
   }
 
+  /** Um rugidinho de brinquedo, mais bocejo do que susto. */
+  function rugir() {
+    if (!ctx) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), treme = ctx.createOscillator(), quanto = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 620;
+    o.frequency.setValueAtTime(130, t); o.frequency.linearRampToValueAtTime(215, t + 0.35); o.frequency.exponentialRampToValueAtTime(75, t + 1.3);
+    treme.frequency.value = 23; quanto.gain.value = 16; treme.connect(quanto); quanto.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.17, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o.connect(f); f.connect(g); g.connect(geral);
+    for (const x of [o, treme]) { x.start(t); x.stop(t + 1.45); }
+  }
+
   return {
     ligar,
     mudo: () => mudo,
@@ -48,6 +60,8 @@ export function criarSom() {
       if (que === 'jaVou') [880, 1175].forEach((f, i) => sino(f, 0.09, 0.14, i * 0.12));
       if (que === 'chegou') [784, 1047].forEach((f, i) => sino(f, 0.08, 0.35, i * 0.1));
       if (que === 'bateu') { sino(3100 + Math.random() * 500, 0.06, 0.09); sino(4700, 0.03, 0.06); }
+      if (que === 'tesouro') [659, 784, 988, 1319, 1568, 2093].forEach((f, i) => sino(f, 0.1, 0.7, i * 0.09));
+      if (que === 'dino') rugir();
       if (que === 'boiou') [523, 659, 784, 1047].forEach((f, i) => sino(f, 0.1, 0.6, i * 0.12));
     },
     mover({ anda, gira, esforco, cai, correnteza }) {

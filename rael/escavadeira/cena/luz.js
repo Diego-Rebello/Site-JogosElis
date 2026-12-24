@@ -79,8 +79,8 @@ uniform sampler2D uFolhas; uniform float uTempo; uniform vec3 uSol;
 float solEntreFolhas(vec3 p) {
   vec2 q = p.xz - uSol.xz / uSol.y * p.y;
   vec2 vento = vec2(sin(uTempo * .7) + .5 * sin(uTempo * 1.9 + q.y), cos(uTempo * .53) + .4 * sin(uTempo * 1.5 + q.x)) * .045;
-  vec2 a = (q + vento - vec2(-2.6, -2.9)) / 6.2 + .5;
-  vec2 b = (vec2(q.y, -q.x) + vento.yx * 1.2 - vec2(3.4, -4.6)) / 5.6 + .5;
+  vec2 a = (q + vento - vec2(-3.2, -3.6)) / 7.2 + .5;
+  vec2 b = (vec2(q.y, -q.x) + vento.yx * 1.2 - vec2(4.2, -5.6)) / 6.4 + .5;
   float s = texture2D(uFolhas, clamp(a, 0., 1.), 1.).r * texture2D(uFolhas, clamp(b, 0., 1.), 1.5).r;
   return mix(.16, 1., s);
 }`;
@@ -120,7 +120,7 @@ export function criarLuz(renderer, cena, tamanhoDaSombra) {
   sol.castShadow = true;
   sol.shadow.mapSize.set(tamanhoDaSombra, tamanhoDaSombra);
   const cam = sol.shadow.camera;
-  cam.left = -5.2; cam.right = 5.2; cam.top = 4.6; cam.bottom = -4.6; cam.near = 4; cam.far = 20;
+  cam.left = -6.5; cam.right = 6.5; cam.top = 5.6; cam.bottom = -5.6; cam.near = 2; cam.far = 24;
   sol.shadow.bias = -0.0006;
   sol.shadow.normalBias = 0.012;
   sol.shadow.radius = 2.5;

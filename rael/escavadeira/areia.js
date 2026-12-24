@@ -3,11 +3,11 @@
 // Nada some: o que sai do chão está na concha, no ar (grãos) ou em outro lugar da caixa.
 // Só os quadradinhos ("ladrilhos") mexidos são calculados; areia quieta não custa nada.
 
-export const NX = 320;
-export const NZ = 240;
+export const NX = 400;
+export const NZ = 304;
 export const CEL = 0.025;
-export const LARGURA = NX * CEL; // 8
-export const PROFUNDIDADE = NZ * CEL; // 6
+export const LARGURA = NX * CEL; // 10
+export const PROFUNDIDADE = NZ * CEL; // 7,6
 export const NIVEL = 0.75;
 export const FUNDO = 0.07;
 const LAD = 16;
@@ -27,11 +27,25 @@ export function ruido(x, z) {
 }
 
 /** O laguinho da mangueira, a poça seca do barquinho e o castelo: o que já está na caixa ao abrir. */
-export const LAGO = Object.freeze({ x: -2.75, z: -1.75, rx: 0.92, rz: 0.78, nivel: 0.65 });
-export const BACIA = Object.freeze({ x: 2.15, z: 1.2, raio: 1.15 });
+export const LAGO = Object.freeze({ x: -3.4, z: -2.2, rx: 0.92, rz: 0.78, nivel: 0.67 });
+export const BACIA = Object.freeze({ x: 2.2, z: 0.9, raio: 1 });
 /** A pista do caminhão: estaciona em x = vaga e dá ré até x = fundo. A escavadeira não para nela. */
-export const PISTA = Object.freeze({ z: 2.15, vaga: 0, fundo: -1.3, limiteX: 1.5, limiteZ: 1.27 });
-export const CASTELO = Object.freeze({ x: 2.45, z: -1.7 });
+export const PISTA = Object.freeze({ z: 2.95, vaga: 0, fundo: -1.3, limiteX: 1.5, limiteZ: 2.07 });
+export const CASTELO = Object.freeze({ x: 3.3, z: -2.4 });
+export const PIRAMIDE = Object.freeze({ x: 4.15, z: -0.5 });
+/** O morro com um laguinho no alto: é só abrir a beirada que a água desce. Ladeira mansa, para não desmoronar sozinho. */
+export const MORRO = Object.freeze({ x: 0.1, z: -2.55, topo: 0.62, alto: 0.45, nivel: 1.1, fundo: 0.68 });
+/** Enterrados: o dinossauro (só o crânio já aparece um pouco) e o baú, debaixo do X. */
+export const DINO = Object.freeze({ x: -3.95, z: 1.55, y: 0.6, rumo: 0.45 });
+export const BAU = Object.freeze({ x: 4.05, z: 2.6, y: 0.12, topo: 0.6 });
+/** Do desenho do esqueleto (u = para o focinho, v = para as costas) para o mundo. */
+export const noDino = (u, v) => ({ x: DINO.x + Math.sin(DINO.rumo) * u + Math.cos(DINO.rumo) * v, z: DINO.z + Math.cos(DINO.rumo) * u - Math.sin(DINO.rumo) * v });
+const CRANIO = noDino(0.72, 0.36);
+/** 0 = no meio dos ossos, 1 = na beirada do lugar onde ele está. */
+export function longeDoDino(x, z) {
+  const dx = x - DINO.x, dz = z - DINO.z, s = Math.sin(DINO.rumo), c = Math.cos(DINO.rumo);
+  return Math.hypot((dx * s + dz * c) / 1.15, (dx * c - dz * s) / 0.62);
+}
 
 export function criarAreia() {
   const n = NX * NZ;
@@ -61,6 +75,14 @@ export function criarAreia() {
       u = Math.max(u, 0.35 * (1 - suave(0.4, 0.9, db)));
       const c = alturaDoCastelo(x - CASTELO.x, z - CASTELO.z);
       if (c > 0) { h = NIVEL + 0.02 + c; u = 0.42; }
+      const p = Math.floor((0.64 - Math.max(Math.abs(x - PIRAMIDE.x), Math.abs(z - PIRAMIDE.z))) / 0.15);
+      if (p >= 0) { h = NIVEL + 0.02 + 0.14 * (p + 1); u = 0.42; }
+      const dm = Math.hypot(x - MORRO.x, z - MORRO.z);
+      const morro = MORRO.alto - 0.47 * Math.sqrt(Math.max(0, dm - MORRO.topo) ** 2 + 0.004) + 0.03;
+      if (morro > 0) { h += morro; u = Math.max(u, 0.3); }
+      h = Math.min(h, dm < MORRO.topo ? MORRO.fundo + Math.max(0, dm - 0.08) ** 2 * 1.9 : 9);
+      h += (0.705 - h) * (1 - suave(0.8, 1.15, longeDoDino(x, z))); // uma camada fina cobre os ossos
+      h -= 0.13 * (1 - suave(0.08, 0.27, Math.hypot(x - CRANIO.x, z - CRANIO.z))); // e o crânio já espia
       areia.h[k] = h;
       areia.umidade[k] = u;
       areia.aspereza[k] = 0.86 + 0.28 * acaso(i * 3 + 1, j * 5 + 2);
@@ -226,7 +248,7 @@ export function amassar(areia, x, z, rumo, andado, andando, meiaLargura = 0.1, m
     sv += v; sh += h; svv += v * v; svh += v * h;
   });
   const n = ks.length;
-  if (n < 8) return;
+  if (n < 8 || n < todos * 0.85) return; // com um canal embaixo, faz ponte: amassar a beirada derrubaria a areia nele
   const rampa = (svh - (sv * sh) / n) / (svv - (sv * sv) / n || 1), base = (sh - rampa * sv) / n;
   let saldo = 0, maior = 0;
   for (let q = 0; q < n; q += 1) {

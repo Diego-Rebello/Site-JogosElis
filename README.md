@@ -34,6 +34,7 @@ São **dois sites irmãos no mesmo endereço**, com abas para trocar de um para 
 | Quiz Sabe-Tudo | `Games/quiz/index.html` | HTML/CSS/JS puro |
 | Labirinto de Aventuras | `Games/labirinto/index.html` | HTML/CSS/JS puro |
 | Jogo da Velha | `Games/velha/` | React 19 + Vite 7 |
+| Céu dos Dragões — voo livre num dragão, com nuvens que ela fura e junta | `Games/ceu-dos-dragoes/index.html` | JS puro + three.js |
 
 A página inicial (`index.html`) é o índice: ela lista os jogos em cartões e aponta para os
 caminhos acima. Todos os links são relativos, então o site funciona em qualquer subpasta.
@@ -59,6 +60,7 @@ alvos de toque de 64 px, instrução falada em toda tela e nenhum cronômetro, v
 | Corrida 3D | `rael/corrida-3d/index.html` | A mesma corrida vista de trás, com estrada em perspectiva, três dificuldades (Fácil, Médio, Difícil), álbum e conquistas próprios |
 | Passeio na Cidade | `rael/passeio-na-cidade/index.html` | Cidade em 3D vista de cima: o carrinho azul anda de cruzamento em cruzamento e a voz pede uma coisa de cada vez (balão de uma cor, casa com número, ponte, chave e portão, pulos do dino no parque) até a garagem. Passeio curto, médio ou longo, e o Passeio livre |
 | Vale dos Dinos | `rael/vale-dos-dinos/index.html` | Passeio em 3D como dinossauro: 12 missões, 60 estrelinhas e 4 dinos (o quarto voa). Não tem palavras na tela, e a voz só sai quando ele pede ajuda com Enter ou no botão |
+| Escavadeira | `rael/escavadeira/index.html` | Caixa de areia em 3D: as setas andam, o botão esquerdo cava e o direito solta. Caminhão, água, castelo e coisas enterradas; sem palavras, sem missão e sem álbum |
 | Configurações | `rael/configuracoes.html` | Nome, opções, tema, voz, formato do labirinto, conjunto de letras e álbum |
 
 O número de opções das configurações é o único botão de dificuldade da etapa: nas brincadeiras
@@ -131,7 +133,8 @@ Desde a T23 o repositório é **um único projeto Vite**, com uma entrada por p�
 │   ├── grande-premio/               index.html + jogo.js + tela.js + CSS; motor importa de corrida-do-rael/
 │   ├── corrida-3d/                  index.html + tela.js + projecao.js + renderizador.js + CSS; motor importa de grande-premio/
 │   ├── passeio-na-cidade/           three.js: mapa.js, missoes.js, jogo.js, animacoes.js (puros) + tela.js + cena/ (desenho)
-│   └── vale-dos-dinos/              three.js: vale.js, missoes.js, estrelas.js, voar.js… (puros) + tela.js + hud.js + cena/ (desenho)
+│   ├── vale-dos-dinos/              three.js: vale.js, missoes.js, estrelas.js, voar.js… (puros) + tela.js + hud.js + cena/ (desenho)
+│   └── escavadeira/                 three.js: areia.js, agua.js, maquina.js, caminhao.js… (puros) + tela.js + cena/ (desenho)
 └── Games/
     ├── forca/                       index.html + jogo.js
     ├── m-ou-n/                      index.html + jogo.js

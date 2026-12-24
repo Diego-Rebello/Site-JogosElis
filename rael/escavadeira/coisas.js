@@ -1,22 +1,39 @@
 // coisas.js — o que vive na caixa além da areia: bolinhas de gude enterradas, o barquinho e o pato. Sem three.js.
-import { LARGURA, PROFUNDIDADE, alturaEm, limitar } from './areia.js';
+import { BAU, DINO, LARGURA, PROFUNDIDADE, alturaEm, limitar, noDino } from './areia.js';
 import { aguaEm, ondular } from './agua.js';
 import { CACAMBA, noCaminhao } from './caminhao.js';
 import { CONCHA, girar } from './maquina.js';
 
 const BOLINHAS = [
-  [0.75, 0.35, 0.5, 0], [-1.2, 0.9, 0.46, 1], [0.35, -1.75, 0.42, 2], [-0.9, 2.1, 0.5, 3], [3.1, -0.4, 0.45, 4],
-  [-3.1, 1.1, 0.4, 5], [1.0, 2.2, 0.38, 1], [2.45, -1.7, 0.62, 3],
+  [-0.9, 0.45, 0.5, 0], [-1.6, 1.7, 0.46, 1], [0.35, -2.3, 0.42, 2], [-1.1, 2.9, 0.5, 3], [4.0, -0.5, 0.45, 4],
+  [-4.2, 0.0, 0.4, 5], [1.2, 2.9, 0.38, 1], [4.15, -0.5, 0.8, 2], [0.1, -2.55, 0.6, 0], [3.3, -2.4, 0.62, 3],
 ];
 
 export function criarCoisas() {
   return {
     bolinhas: BOLINHAS.map(([x, z, y, cor], i) => ({ x, y, z, vx: 0, vy: 0, vz: 0, raio: 0.068 + (i % 3) * 0.008, cor, estado: 'enterrada', rolou: 0, dirX: 1, dirZ: 0 })),
     barcos: [
-      { tipo: 'barco', x: 2.3, z: 1.35, y: 0, vx: 0, vz: 0, rumo: 0.7, vRumo: 0, tomba: 0.2, arfa: 0, raio: 0.27, calado: 0.04, boia: false },
-      { tipo: 'pato', x: -2.55, z: -1.55, y: 0, vx: 0, vz: 0, rumo: -0.6, vRumo: 0, tomba: 0, arfa: 0, raio: 0.15, calado: 0.03, boia: true },
+      { tipo: 'barco', x: 2.35, z: 1.05, y: 0, vx: 0, vz: 0, rumo: 0.7, vRumo: 0, tomba: 0.2, arfa: 0, raio: 0.27, calado: 0.04, boia: false },
+      { tipo: 'pato', x: -3.2, z: -2.0, y: 0, vx: 0, vz: 0, rumo: -0.6, vRumo: 0, tomba: 0, arfa: 0, raio: 0.15, calado: 0.03, boia: true },
+      { tipo: 'bau', x: BAU.x, z: BAU.z, y: BAU.y, vx: 0, vz: 0, rumo: -2.4, vRumo: 0, tomba: 0, arfa: 0, raio: 0.36, calado: 0.24, boia: false, enterrado: true, pulou: 9 },
     ],
+    dino: { acordou: false, desde: 99, visto: 0, x: DINO.x, z: DINO.z, y: DINO.y, dePe: 0, longe: false, raio: 0.5 },
   };
+}
+
+/** Onde estão os ossos, para saber quanto do dinossauro já apareceu. */
+const OSSOS = [[0.72, 0.36], [0.9, 0.33], [0.5, 0.26], [0.3, 0.16], [0.1, 0.12], [-0.1, 0.12], [-0.35, 0.16], [-0.6, 0.2], [-0.85, 0.16], [0.3, -0.08], [0.1, -0.12], [-0.05, -0.2], [0.08, -0.4]].map(([u, v]) => noDino(u, v));
+const TAMPA_DO_BAU = [[0, 0], [0.15, 0], [-0.15, 0], [0, 0.12], [0, -0.12]];
+
+/** A escavadeira afasta o que está solto: o retângulo das esteiras, com a folga do brinquedo. Diz se encostou. */
+function afastar(b, m, dt) {
+  const sf = Math.sin(m.frente), cf = Math.cos(m.frente);
+  const lado = (b.x - m.x) * cf - (b.z - m.z) * sf, longo = (b.x - m.x) * sf + (b.z - m.z) * cf;
+  const entraL = 0.42 + b.raio * 0.7 - Math.abs(lado), entraC = 0.48 + b.raio * 0.7 - Math.abs(longo);
+  if (entraL <= 0 || entraC <= 0) return false;
+  const f = Math.min(1, dt * 9), eL = entraL < entraC ? Math.sign(lado || 1) * entraL * f : 0, eC = entraL < entraC ? 0 : Math.sign(longo || 1) * entraC * f;
+  b.x += eL * cf + eC * sf; b.z += -eL * sf + eC * cf;
+  return true;
 }
 
 const inclinacao = (areia, x, z, e = 0.05) => [
@@ -24,7 +41,7 @@ const inclinacao = (areia, x, z, e = 0.05) => [
   (alturaEm(areia, x, z + e) - alturaEm(areia, x, z - e)) / (2 * e),
 ];
 
-/** Devolve os acontecimentos do quadro: ['achou' | 'bateu' | 'boiou']. */
+/** Devolve os acontecimentos do quadro: ['achou' | 'bateu' | 'boiou' | 'dino' | 'tesouro']. */
 export function moverCoisas(c, areia, agua, m, dt, tempo, caminhao = null) {
   const novas = [];
   const cavando = m.modo === 'cava';
@@ -92,7 +109,32 @@ export function moverCoisas(c, areia, agua, m, dt, tempo, caminhao = null) {
     if (v > 0.01) { b.dirX = b.vx / v; b.dirZ = b.vz / v; b.rolou += (v * dt) / b.raio; }
   }
 
+  const d = c.dino;
+  d.desde += dt;
+  d.visto = OSSOS.filter(o => alturaEm(areia, o.x, o.z) < DINO.y + 0.03).length / OSSOS.length;
+  if (!d.acordou && d.visto >= 0.55) { d.acordou = true; d.desde = 0; d.longe = false; novas.push('dino'); } // desenterrado: fica em pé e ruge
+  if (d.acordou) {
+    // Em pé, sai do caminho quando empurrado; e ruge de novo cada vez que a escavadeira volta para perto.
+    afastar(d, m, dt);
+    if (caminhao && noCaminhao(caminhao, d.x, d.z, 0.3)) d.z -= 0.9 * dt;
+    d.x = limitar(d.x, -LARGURA / 2 + 0.6, LARGURA / 2 - 0.6); d.z = limitar(d.z, -PROFUNDIDADE / 2 + 0.6, PROFUNDIDADE / 2 - 0.6);
+    const perto = Math.hypot(d.x - m.x, d.z - m.z);
+    if (perto > 2.6) d.longe = true;
+    if (d.longe && perto < 1.7 && d.desde > 5) { d.longe = false; d.desde = 0; novas.push('dino'); }
+  }
+  d.dePe += ((d.acordou ? 1 : 0) - d.dePe) * Math.min(1, dt * 2.4);
+
+  d.y += ((d.acordou ? alturaEm(areia, d.x, d.z) : DINO.y) - d.y) * Math.min(1, dt * 4);
+
   for (const b of c.barcos) {
+    if (b.enterrado) {
+      if (TAMPA_DO_BAU.filter(([x, z]) => alturaEm(areia, b.x + x, b.z + z) < BAU.topo).length < 3) continue;
+      // Pula para fora da areia, já abrindo, e cai ao lado da escavadeira, onde o braço não o esconde.
+      b.enterrado = false; b.pulou = 0;
+      const s = Math.cos(m.giro), g = -Math.sin(m.giro), lado = s * b.x + g * b.z > 0 ? -1 : 1; // para o lado do meio da caixa
+      b.vx = s * lado * 4.6; b.vz = g * lado * 4.6;
+      novas.push('tesouro');
+    }
     const p = aguaEm(agua, b.x, b.z);
     const chao = alturaEm(areia, b.x, b.z);
     const boiando = p.fundura > b.calado * 1.15;
@@ -109,20 +151,22 @@ export function moverCoisas(c, areia, agua, m, dt, tempo, caminhao = null) {
     } else {
       b.vx *= Math.exp(-dt * 6); b.vz *= Math.exp(-dt * 6); b.vRumo *= Math.exp(-dt * 6);
       const [gx, gz] = inclinacao(areia, b.x, b.z, 0.12);
+      // Empurrado para o barranco, escorrega de volta para o fundo, onde a água chega.
+      if (Math.hypot(gx, gz) > 0.14) { b.vx -= gx * 4 * dt; b.vz -= gz * 4 * dt; }
+      // A água chegou do lado: ela puxa o casco para dentro, em vez de deixá-lo na beirada olhando.
+      let fundo = p.fundura + 0.01, para = null;
+      for (let a = 0; a < 6.2; a += 0.785) {
+        const f = aguaEm(agua, b.x + Math.cos(a) * 0.35, b.z + Math.sin(a) * 0.35).fundura;
+        if (f > 0.02 && f > fundo) { fundo = f; para = a; }
+      }
+      if (para !== null) { b.vx += Math.cos(para) * 1.1 * dt; b.vz += Math.sin(para) * 1.1 * dt; }
       const s = Math.sin(b.rumo), g = Math.cos(b.rumo);
       tomba = limitar(gx * g - gz * s, -0.5, 0.5) + (b.tipo === 'barco' ? 0.13 : 0);
       arfa = -limitar(gx * s + gz * g, -0.5, 0.5);
     }
     const dx = b.x - m.concha.x, dz = b.z - m.concha.z, d = Math.hypot(dx, dz) || 1, perto = b.raio + 0.2;
     if (d < perto && m.alto < b.y + 0.3) { b.vx += (dx / d) * 4 * dt; b.vz += (dz / d) * 4 * dt; b.vRumo += dt * 2; }
-    // A escavadeira afasta o barco: o retângulo das esteiras, com a folga do casco.
-    const sf = Math.sin(m.frente), cf = Math.cos(m.frente);
-    const lado = (b.x - m.x) * cf - (b.z - m.z) * sf, longo = (b.x - m.x) * sf + (b.z - m.z) * cf;
-    const entraL = 0.42 + b.raio * 0.7 - Math.abs(lado), entraC = 0.48 + b.raio * 0.7 - Math.abs(longo);
-    if (entraL > 0 && entraC > 0) {
-      const f = Math.min(1, dt * 9), eL = entraL < entraC ? Math.sign(lado || 1) * entraL * f : 0, eC = entraL < entraC ? 0 : Math.sign(longo || 1) * entraC * f;
-      b.x += eL * cf + eC * sf; b.z += -eL * sf + eC * cf;
-    }
+    afastar(b, m, dt);
     if (caminhao && noCaminhao(caminhao, b.x, b.z, b.raio * 0.7)) b.z += Math.sign(b.z - caminhao.z || -1) * 0.9 * dt;
     // Encalha devagar na margem, em vez de atravessar o barranco.
     const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
@@ -134,7 +178,8 @@ export function moverCoisas(c, areia, agua, m, dt, tempo, caminhao = null) {
     b.z = limitar(nz, -PROFUNDIDADE / 2 + b.raio, PROFUNDIDADE / 2 - b.raio);
     b.rumo += b.vRumo * dt;
     if (!b.y) b.y = alvoY;
-    b.y += (alvoY - b.y) * Math.min(1, dt * 7);
+    if (b.pulou < 0.7) { b.pulou += dt; alvoY += Math.sin(Math.min(1, b.pulou / 0.7) * Math.PI) * 0.75; }
+    b.y += (alvoY - b.y) * Math.min(1, dt * (b.pulou < 0.7 ? 14 : 7));
     b.tomba += (tomba - b.tomba) * Math.min(1, dt * 4);
     b.arfa += (arfa - b.arfa) * Math.min(1, dt * 4);
     if (boiando && Math.hypot(b.vx, b.vz) > 0.08) ondular(agua, b.x, b.z, 0.002);

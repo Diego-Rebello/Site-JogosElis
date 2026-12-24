@@ -36,6 +36,7 @@ const paginas = {
   memoria: 'Games/memoria/index.html',
   velha: 'Games/velha/index.html',
   'ilhas-dos-dragoes': 'Games/ilhas-dos-dragoes/index.html',
+  'ceu-dos-dragoes': 'Games/ceu-dos-dragoes/index.html',
   // Jogos do Rael: o site irmão de pré-alfabetização (seção 6 do MELHORIAS).
   rael: 'rael/index.html',
   'rael-configuracoes': 'rael/configuracoes.html',
@@ -52,6 +53,7 @@ const paginas = {
   'rael-corrida-3d': 'rael/corrida-3d/index.html',
   'rael-passeio-na-cidade': 'rael/passeio-na-cidade/index.html',
   'rael-vale-dos-dinos': 'rael/vale-dos-dinos/index.html',
+  'rael-escavadeira': 'rael/escavadeira/index.html',
 };
 
 export default defineConfig({

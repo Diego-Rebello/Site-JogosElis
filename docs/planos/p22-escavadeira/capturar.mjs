@@ -40,9 +40,26 @@ try {
     for (let i = 0; i < 100; i += 1) { await esperar(100); if (await ev('Boolean(window.__caixa)').catch(() => false)) return; }
     throw new Error(`o jogo não abriu: ${erros.join('\n')}`);
   };
-  const vai = (s, x, z, ap) => ev(`__caixa.avancar(${s}, ${x}, ${z}, ${ap})`);
+  const vai = (s, x = null, z = null, botao = '', anda = 0, gira = 0) => ev(`__caixa.avancar(${s}, ${x}, ${z}, '${botao}', ${anda}, ${gira})`);
+  /** Põe a máquina num lugar, só para fotografar. */
+  const por = (x, z, frente) => ev(`(Object.assign(__caixa.m, { x: ${x}, z: ${z}, frente: ${frente}, giro: ${frente}, mira: null }), 0)`);
+  // Mouse e teclado de verdade.
+  let segura = 0, onde = [700, 400];
+  const NOME = { 1: 'left', 2: 'right' };
+  const rato = {
+    ir: async (x, y, passos = 6) => { const [a, b] = onde; for (let i = 1; i <= passos; i += 1) { await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a + ((x - a) * i) / passos, y: b + ((y - b) * i) / passos, button: NOME[segura] ?? 'none', buttons: segura }); await esperar(12); } onde = [x, y]; },
+    aperta: async (bit) => { segura |= bit; await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: onde[0], y: onde[1], button: NOME[bit], buttons: segura, clickCount: 1 }); },
+    solta: async (bit) => { segura &= ~bit; await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: onde[0], y: onde[1], button: NOME[bit], buttons: segura, clickCount: 1 }); },
+    clica: async (bit, ms = 90) => { await rato.aperta(bit); if (ms) await esperar(ms); await rato.solta(bit); },
+  };
+  const CODIGO = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const tecla = (key, baixo) => cmd('Input.dispatchKeyEvent', { type: baixo ? 'rawKeyDown' : 'keyUp', key, code: key, windowsVirtualKeyCode: CODIGO[key] });
+  const seta = async (key, ms) => { await tecla(key, true); await esperar(ms); await tecla(key, false); };
+  const naTela = async (x, y, z) => JSON.parse(await ev(`(() => { const c = __caixa.camera, v = c.position.clone().set(${x}, ${y}, ${z}).project(c); return JSON.stringify([(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]); })()`));
+  const parou = async (ms = 9000) => { const t = Date.now(); await esperar(300); while (Date.now() - t < ms && await ev(`__caixa.m.modo !== 'passeia'`)) await esperar(80); };
+  const conferir = (sim, nome) => console.log(sim ? 'OK  ' : 'FAIL', nome);
   const { default: roteiro } = await import(`./roteiro-${QUAL}.mjs`);
-  await roteiro({ abrir, vai, ev, foto, cmd, esperar });
+  await roteiro({ abrir, vai, por, ev, foto, cmd, esperar, rato, tecla, seta, naTela, parou, conferir });
 } finally {
   if (erros.length) console.log('ERROS NO CONSOLE:\n', [...new Set(erros)].join('\n---\n')); else console.log('console limpo');
   chrome.kill(); vite.kill();

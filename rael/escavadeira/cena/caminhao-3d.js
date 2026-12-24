@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { alturaEm } from '../areia.js';
 import { CACAMBA } from '../caminhao.js';
 import { comSol } from './luz.js';
-import { areiaCarregada, caixa, chapa, cil, deitado, materiais, peca, pistao } from './pecas.js';
+import { areiaCarregada, caixa, chapa, cil, deitado, fundir, materiais, peca, pistao } from './pecas.js';
 
 const RODA = 0.12;
 
@@ -60,9 +60,8 @@ export function criarCaminhao3d(cena) {
     peca(cab, cil(0.036, 0.02, 24).rotateX(Math.PI / 2), M.cromo, x, 0.075, 0.226);
     peca(cab, cil(0.029, 0.024, 24).rotateX(Math.PI / 2), farol, x, 0.075, 0.229, false);
   }
-  const piscas = [];
-  for (const x of [-0.17, 0, 0.17]) piscas.push(peca(cab, new THREE.SphereGeometry(0.03, 18, 12), pisca, x, 0.4, 0.1, false));
-  for (const x of [-0.2, 0.2]) piscas.push(peca(raiz, caixa(0.05, 0.03, 0.015, 0.006), pisca, x, 0.17, -0.618, false));
+  for (const x of [-0.17, 0, 0.17]) peca(cab, new THREE.SphereGeometry(0.03, 18, 12), pisca, x, 0.4, 0.1, false);
+  for (const x of [-0.2, 0.2]) peca(raiz, caixa(0.05, 0.03, 0.015, 0.006), pisca, x, 0.17, -0.618, false);
   peca(cab, cil(0.018, 0.34, 16), M.cromo, 0.275, 0.22, -0.2);
   peca(cab, new THREE.CapsuleGeometry(0.052, 0.05, 6, 16), M.amarelo, -0.1, 0.21, -0.03);
   const cabeca = peca(cab, new THREE.SphereGeometry(0.056, 24, 18), M.pele, -0.1, 0.302, -0.02);
@@ -90,6 +89,9 @@ export function criarCaminhao3d(cena) {
   for (const x of [-0.15, 0, 0.15]) peca(tampa, caixa(0.026, A - 0.05, 0.016, 0.005), M.amarelo, x, -A / 2 + 0.005, -0.028);
   const carga = peca(cac, ...areiaCarregada(), 0, 0.06, L / 2);
   const macaco = pistao(raiz, M, 0.03, 0);
+
+  fundir(cac, carga);
+  [raiz, cab, cabeca, tampa, ...rodas].forEach(g => fundir(g));
 
   const cima = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), qI = new THREE.Quaternion(), qF = new THREE.Quaternion();
   let cheia = -1;
