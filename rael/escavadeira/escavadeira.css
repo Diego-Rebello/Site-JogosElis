@@ -1,0 +1,27 @@
+/* Escavadeira: a caixa de areia ocupa a tela toda; por cima, só dois botões e nenhuma palavra. */
+html, body { height: 100%; margin: 0; overflow: hidden; background: #7d5a33; }
+.quintal { position: fixed; inset: 0; padding: 0; margin: 0; max-width: none; }
+#caixa { display: block; width: 100%; height: 100%; touch-action: none; cursor: none; opacity: 0; transition: opacity .9s ease; }
+#caixa.pronta { opacity: 1; }
+.cantos { position: absolute; inset: max(16px, env(safe-area-inset-top)) 16px auto 16px; display: flex; gap: 12px; pointer-events: none; }
+.botao-canto { pointer-events: auto; display: grid; place-items: center; width: 64px; height: 64px; padding: 14px; box-sizing: border-box; border: 0; border-radius: 50%; color: #4a3115; background: rgb(255 248 234 / .82); box-shadow: 0 4px 14px rgb(60 34 8 / .35); cursor: pointer; transition: transform .15s ease, background .15s ease; }
+.botao-canto:hover { transform: scale(1.06); background: #fff8ea; }
+.botao-canto:focus-visible { outline: 4px solid #ffb300; outline-offset: 3px; }
+.botao-canto svg { width: 100%; height: 100%; }
+.segura { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.segura .anel { position: absolute; inset: 0; transform: rotate(-90deg); }
+.segura .anel circle { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset .25s ease, opacity .25s; }
+.segura.enchendo .anel circle { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .9s linear, opacity .05s; }
+#som .mudo, #som[aria-pressed="false"] .ondas { display: none; }
+#som[aria-pressed="false"] .mudo { display: inline; }
+.mostra { position: absolute; left: 0; top: 0; width: 46px; margin: 26px 0 0 30px; pointer-events: none; filter: drop-shadow(0 4px 6px rgb(40 20 0 / .45)); }
+.mostra[hidden], .sem-3d[hidden] { display: none; }
+.mostra .tecla { animation: aperta 1.8s ease-in-out infinite; }
+@keyframes aperta { 0%, 45%, 100% { opacity: .15; } 55%, 90% { opacity: 1; } }
+.sem-3d { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #e9c791; }
+@media (prefers-reduced-motion: reduce) { .mostra .tecla { animation: none; } }
+#casa { margin-right: auto; }
+#desfaz[hidden] { display: none; }
+#desfaz { background: #ffd873; animation: chama 1.6s ease-in-out infinite; }
+@keyframes chama { 50% { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { #desfaz { animation: none; } }
